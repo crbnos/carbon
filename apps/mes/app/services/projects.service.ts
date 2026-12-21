@@ -280,22 +280,22 @@ export function groupTimesheetRows(
 
 /**
  * Saves one cell of the user's own timesheet through the ERP's
- * `save-timesheet-entry` posting, the one place the DCAA rules live. System
- * scope, as `postTimesheetEntries`: the route saves only the user's own
- * time, and an operator does not hold `projects_update`.
+ * `save-timesheet-entry` posting, the one place the DCAA rules live. It runs
+ * as `client`'s user: their own time needs company membership.
  */
 export async function saveTimesheetEntry(
   args: Omit<z.infer<typeof timesheetCellValidator>, "projectElementId"> & {
     projectElementId?: string | null;
+    client: Client;
     companyId: string;
     employeeId: string;
     userId: string;
   }
 ) {
-  const { companyId, userId, ...input } = args;
+  const { client, companyId, userId, ...input } = args;
   return erpPosting(
     "save-timesheet-entry",
-    { companyId, userId },
+    { client, companyId, userId },
     {
       employeeId: input.employeeId,
       entryDate: input.entryDate,
@@ -326,9 +326,11 @@ export async function saveTimesheetEntry(
 
 /**
  * Submits a week of the user's own timesheet through the ERP's
- * `submit-timesheet-week` posting. System scope, as `saveTimesheetEntry`.
+ * `submit-timesheet-week` posting, as `client`'s user (their own time needs
+ * company membership).
  */
 export async function submitTimesheetWeek(args: {
+  client: Client;
   companyId: string;
   employeeId: string;
   weekStart: string;
@@ -338,7 +340,7 @@ export async function submitTimesheetWeek(args: {
 }) {
   return erpPosting(
     "submit-timesheet-week",
-    { companyId: args.companyId, userId: args.userId },
+    { client: args.client, companyId: args.companyId, userId: args.userId },
     {
       employeeId: args.employeeId,
       weekStart: args.weekStart,
@@ -350,17 +352,18 @@ export async function submitTimesheetWeek(args: {
 /**
  * Posts the user's own just-submitted entries through the ERP's
  * `post-timesheet` posting, for a company that does not require approval.
- * System scope: the route has already checked that the entries are the
- * user's own Submitted time, and an operator does not hold `projects_update`.
+ * `client` is the service role: the cost is a side effect of the submit, as
+ * in the ERP's `submitTimesheetWeek`. The ids are the ones the submit returned.
  */
 export async function postTimesheetEntries(args: {
+  client: Client;
   timesheetEntryIds: string[];
   companyId: string;
   userId: string;
 }) {
   return erpPosting(
     "post-timesheet",
-    { companyId: args.companyId, userId: args.userId },
+    { client: args.client, companyId: args.companyId, userId: args.userId },
     { timesheetEntryIds: args.timesheetEntryIds }
   );
 }

@@ -18,6 +18,7 @@
  */
 
 import { DOCS_URL } from "@carbon/content/links";
+import { PAGES } from "@carbon/database/access";
 import toolMetadataJson from "./tool-metadata.json";
 
 type ToolSummary = {
@@ -98,6 +99,28 @@ const CLASSIFICATIONS = [
   ...new Set(toolMetadata.tools.map((tool) => tool.classification))
 ].sort();
 
+/** `A, B and C`. */
+const listed = (items: readonly string[]) =>
+  items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+
+/** The pages whose records RLS reads on that page only (`privateReads`). */
+const PRIVATE_READ_PAGES = PAGES.filter((page) => "privateReads" in page).map(
+  (page) => page.label
+);
+
+/** The pages whose record tools check that page only (`exactReads`). */
+const EXACT_READ_PAGES = PAGES.filter((page) => "exactReads" in page).map(
+  (page) => page.label
+);
+
+const SCOPE_MODEL = [
+  "A key is scoped to one company and to explicit page permissions (View, Create, Edit or Full on each page).",
+  `Row-level security in the database checks each table's module, except the records of ${listed(PRIVATE_READ_PAGES)}, which it reads on that exact page only.`,
+  `The record tools of ${listed(EXACT_READ_PAGES)} also check that exact page.`
+].join(" ");
+
 /**
  * Build the manifest for a given origin.
  *
@@ -145,8 +168,7 @@ export function buildMcpManifest(origin: string) {
           /** RFC 9728 metadata, served by this same app. */
           protectedResourceMetadata: `${origin}/.well-known/oauth-protected-resource`,
           authorizationServerMetadata: `${origin}/.well-known/oauth-authorization-server`,
-          scopeModel:
-            "A key is scoped to one company and to explicit page permissions (View, Create, Edit or Full on each page); row-level security in the database enforces the same boundary as the app."
+          scopeModel: SCOPE_MODEL
         },
         tools: TOOLS,
         operations: {

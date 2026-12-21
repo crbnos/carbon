@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { dissolveBatches } from "~/modules/production/production.server";
 import { serviceContext } from "~/modules/service-context.server";
@@ -20,7 +21,7 @@ import { startBackgroundBulkAction } from "~/utils/table-jobs.server";
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const auth = await authorize(request, { "production.batches": "Edit" });
+  const auth = await authorize(request, Permissions.Production.Batches.Edit);
 
   const json = (await request.json().catch(() => null)) as {
     batchIds?: string[];

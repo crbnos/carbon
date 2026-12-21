@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DateTimePicker, Hidden, Select, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -35,10 +36,6 @@ import {
 } from "~/components";
 import { Location, Procedure, WorkCenter } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
-import type { action as eventsAction } from "~/routes/x+/maintenance+/$dispatchId.events";
-import type { action as updateAction } from "~/routes/x+/maintenance+/update";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   isMaintenanceDispatchLocked,
   maintenanceDispatchEventValidator,
@@ -46,11 +43,15 @@ import {
   maintenanceSeverity,
   maintenanceSource,
   oeeImpact
-} from "../../resources.models";
+} from "~/modules/resources/resources.models";
 import type {
   MaintenanceDispatchDetail,
   MaintenanceDispatchEvent
-} from "../../types";
+} from "~/modules/resources/types";
+import type { action as eventsAction } from "~/routes/x+/maintenance+/$dispatchId.events";
+import type { action as updateAction } from "~/routes/x+/maintenance+/update";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import MaintenanceOeeImpact from "./MaintenanceOeeImpact";
 import MaintenancePriority from "./MaintenancePriority";
 import MaintenanceSeverity from "./MaintenanceSeverity";
@@ -207,7 +208,7 @@ const MaintenanceDispatchProperties = () => {
           table="maintenanceDispatch"
           size="sm"
           value={assignee ?? ""}
-          isReadOnly={!permissions.has({ "resources.dispatches": "Edit" })}
+          isReadOnly={!permissions.has(Permissions.Resources.Dispatches.Edit)}
         />
       </VStack>
 
@@ -222,7 +223,7 @@ const MaintenanceDispatchProperties = () => {
       >
         <Location
           isReadOnly={
-            isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+            isLocked || !permissions.has(Permissions.Resources.Dispatches.Edit)
           }
           label={t`Location`}
           name="locationId"
@@ -245,7 +246,7 @@ const MaintenanceDispatchProperties = () => {
       >
         <WorkCenter
           isReadOnly={
-            isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+            isLocked || !permissions.has(Permissions.Resources.Dispatches.Edit)
           }
           label={t`Work Center`}
           name="workCenterId"
@@ -277,7 +278,7 @@ const MaintenanceDispatchProperties = () => {
             )
           }))}
           isReadOnly={
-            isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+            isLocked || !permissions.has(Permissions.Resources.Dispatches.Edit)
           }
           label={t`Priority`}
           name="priority"
@@ -311,7 +312,7 @@ const MaintenanceDispatchProperties = () => {
             label: severity
           }))}
           isReadOnly={
-            isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+            isLocked || !permissions.has(Permissions.Resources.Dispatches.Edit)
           }
           label={t`Severity`}
           name="severity"
@@ -345,7 +346,7 @@ const MaintenanceDispatchProperties = () => {
             label: <MaintenanceSource source={source} />
           }))}
           isReadOnly={
-            isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+            isLocked || !permissions.has(Permissions.Resources.Dispatches.Edit)
           }
           label={t`Source`}
           name="source"
@@ -375,7 +376,7 @@ const MaintenanceDispatchProperties = () => {
       >
         <Procedure
           isReadOnly={
-            isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+            isLocked || !permissions.has(Permissions.Resources.Dispatches.Edit)
           }
           label={t`Procedure`}
           name="procedureId"
@@ -405,7 +406,7 @@ const MaintenanceDispatchProperties = () => {
             label: <MaintenanceOeeImpact oeeImpact={impact} />
           }))}
           isReadOnly={
-            isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+            isLocked || !permissions.has(Permissions.Resources.Dispatches.Edit)
           }
           label={t`OEE Impact`}
           name="oeeImpact"
@@ -439,7 +440,7 @@ const MaintenanceDispatchProperties = () => {
           label={t`Planned Start`}
           inline
           isDisabled={
-            !permissions.has({ "resources.dispatches": "Edit" }) || isLocked
+            !permissions.has(Permissions.Resources.Dispatches.Edit) || isLocked
           }
           onChange={(date) => {
             onUpdate(
@@ -464,7 +465,7 @@ const MaintenanceDispatchProperties = () => {
           label={t`Planned End`}
           inline
           isDisabled={
-            !permissions.has({ "resources.dispatches": "Edit" }) || isLocked
+            !permissions.has(Permissions.Resources.Dispatches.Edit) || isLocked
           }
           onChange={(date) => {
             onUpdate(
@@ -489,7 +490,7 @@ const MaintenanceDispatchProperties = () => {
           label={t`Actual Start`}
           inline
           isDisabled={
-            !permissions.has({ "resources.dispatches": "Edit" }) || isLocked
+            !permissions.has(Permissions.Resources.Dispatches.Edit) || isLocked
           }
           onChange={(date) => {
             onUpdate(
@@ -514,7 +515,7 @@ const MaintenanceDispatchProperties = () => {
           label={t`Actual End`}
           inline
           isDisabled={
-            !permissions.has({ "resources.dispatches": "Edit" }) || isLocked
+            !permissions.has(Permissions.Resources.Dispatches.Edit) || isLocked
           }
           onChange={(date) => {
             onUpdate(
@@ -543,7 +544,8 @@ const MaintenanceDispatchProperties = () => {
                 label: mode.name
               }))}
               isReadOnly={
-                isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+                isLocked ||
+                !permissions.has(Permissions.Resources.Dispatches.Edit)
               }
               label={t`Suspected Failure Mode`}
               name="suspectedFailureModeId"
@@ -578,7 +580,8 @@ const MaintenanceDispatchProperties = () => {
                 label: mode.name
               }))}
               isReadOnly={
-                isLocked || !permissions.has({ "resources.dispatches": "Edit" })
+                isLocked ||
+                !permissions.has(Permissions.Resources.Dispatches.Edit)
               }
               label={t`Actual Failure Mode`}
               name="actualFailureModeId"
@@ -669,14 +672,14 @@ const MaintenanceDispatchProperties = () => {
                     name="startTime"
                     label={t`Start Time`}
                     isDisabled={
-                      !permissions.has({ "resources.dispatches": "Edit" })
+                      !permissions.has(Permissions.Resources.Dispatches.Edit)
                     }
                   />
                   <DateTimePicker
                     name="endTime"
                     label={t`End Time`}
                     isDisabled={
-                      !permissions.has({ "resources.dispatches": "Edit" })
+                      !permissions.has(Permissions.Resources.Dispatches.Edit)
                     }
                   />
                 </VStack>
@@ -695,7 +698,7 @@ const MaintenanceDispatchProperties = () => {
                   type="submit"
                   isLoading={eventFetcher.state !== "idle"}
                   isDisabled={
-                    !permissions.has({ "resources.dispatches": "Edit" })
+                    !permissions.has(Permissions.Resources.Dispatches.Edit)
                   }
                 >
                   <Trans>Save</Trans>

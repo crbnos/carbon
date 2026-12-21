@@ -5,6 +5,7 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { deleteWebhook } from "@carbon/ee/webhooks.server";
 import { useRouteDialog } from "@carbon/react";
@@ -16,7 +17,7 @@ import { ConfirmDelete } from "~/components/Modals";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "settings.webhooks": "View" });
+  const { api } = await authorize(request, Permissions.Settings.Webhooks.View);
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -35,13 +36,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.webhooks": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Webhooks.Edit
+  );
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WEBHOOKS",
     redirectTo: path.to.webhooks

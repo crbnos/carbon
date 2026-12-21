@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -39,9 +40,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.shipment?.shipmentId, "Shipment");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "inventory.shipments": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Inventory.Shipments.View
+  );
 
   const { shipmentId } = params;
   if (!shipmentId) throw new Error("Could not find shipmentId");

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import {
   Drawer,
@@ -27,12 +28,12 @@ import { MAX_RUN_STEPS } from "~/modules/workflows/workflows.utils";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "workflows.runs": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Workflows.Runs.View
+  );
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WORKFLOWS",
     redirectTo: path.to.workflows

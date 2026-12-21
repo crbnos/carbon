@@ -5,12 +5,13 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getOutsideOperationsByJobId } from "~/modules/production/production.service";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const authorized = await authorize(request, { "production.jobs": "View" });
+  const authorized = await authorize(request, Permissions.Production.Jobs.View);
 
   const { jobId } = params;
 

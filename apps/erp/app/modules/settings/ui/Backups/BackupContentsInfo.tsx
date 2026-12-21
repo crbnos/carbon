@@ -7,7 +7,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuInfo, LuLoaderCircle } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { AREA_LABELS, BACKUP_SUMMARY_GROUPS } from "../../settings.utils";
+import {
+  AREA_LABELS,
+  BACKUP_SUMMARY_GROUPS
+} from "~/modules/settings/settings.utils";
 
 /**
  * "i" popover with a compact table of how much of what a backup carries.

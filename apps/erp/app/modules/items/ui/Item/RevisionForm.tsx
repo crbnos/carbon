@@ -23,8 +23,8 @@ import { useFetcher, useNavigate } from "react-router";
 import type { z } from "zod";
 import { Boolean, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { revisionValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { revisionValidator } from "../../items.models";
 
 type RevisionFormProps = {
   initialValues: z.infer<typeof revisionValidator>;

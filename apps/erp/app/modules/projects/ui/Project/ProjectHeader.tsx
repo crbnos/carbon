@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Command,
@@ -42,12 +43,12 @@ import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useOptimisticLocation, usePermissions, useRouteData } from "~/hooks";
+import type { ProjectStatus as ProjectStatusType } from "~/modules/projects/projects.models";
+import { canChangeProjectStatus } from "~/modules/projects/projects.models";
+import type { Project } from "~/modules/projects/types";
+import { PlaceInServiceModal } from "~/modules/projects/ui/Element/PlaceInServiceModal";
+import ProjectStatus from "~/modules/projects/ui/Projects/ProjectStatus";
 import { path } from "~/utils/path";
-import type { ProjectStatus as ProjectStatusType } from "../../projects.models";
-import { canChangeProjectStatus } from "../../projects.models";
-import type { Project } from "../../types";
-import { PlaceInServiceModal } from "../Element/PlaceInServiceModal";
-import ProjectStatus from "../Projects/ProjectStatus";
 import StopWorkModal from "./StopWorkModal.ee";
 
 type ProjectSwitcherOption = { id: string; identifier: string; name: string };
@@ -79,7 +80,7 @@ const ProjectHeader = () => {
   const [stoppingWork, setStoppingWork] = useState(false);
 
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "projects.projects": "Edit" });
+  const canUpdate = permissions.has(Permissions.Projects.Projects.Edit);
   const statusFetcher = useFetcher<{}>();
   const templateFetcher = useFetcher<{}>();
   const resumeFetcher = useFetcher<{}>();
@@ -171,7 +172,7 @@ const ProjectHeader = () => {
       {canPlaceInService && (
         <DropdownMenuItem
           disabled={
-            !canUpdate || !permissions.has({ "accounting.assets": "Create" })
+            !canUpdate || !permissions.has(Permissions.Accounting.Assets.Create)
           }
           onClick={placeModal.onOpen}
         >
@@ -206,7 +207,7 @@ const ProjectHeader = () => {
         </Link>
       </DropdownMenuItem>
       <DropdownMenuItem
-        disabled={!permissions.has({ "projects.projects": "Create" })}
+        disabled={!permissions.has(Permissions.Projects.Projects.Create)}
         asChild
       >
         <Link to={`${path.to.newProject}?copyFrom=${projectId}`}>

@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { EntitlementRefusal } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database, Json } from "@carbon/database";
 import { fetchAllByIds } from "@carbon/database";
 import type { Gate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   type FkDisplayTable,
   fkDisplayRegistry,
@@ -35,6 +35,7 @@ import {
   validateDefinition
 } from "@carbon/ee/workflows";
 import { requireWorkflowsEntitlement } from "@carbon/ee/workflows.server";
+import { EntitlementError } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import {
   CONNECTION_PROVIDER,
@@ -736,7 +737,7 @@ export async function publishWorkflowVersion(
   // entitlement check sits here inside the server path (backstopping the route's
   // strippable `requireFeature` UX gate). Throws `EntitlementError` on a
   // non-entitled company.
-  await requireWorkflowsEntitlement(client, companyId);
+  await requireWorkflowsEntitlement(companyId);
 
   // A published workflow runs as its owner, so only the owner may publish it, as only the
   // owner may test it ($id.test-run.tsx). The database refuses any API change of ownerId.
@@ -881,13 +882,11 @@ export async function syncAfterWorkflowDelete(
 
 /** A refusal unless the company's plan includes workflows. */
 export async function refuseUnlessWorkflowsEnabled(ctx: ServiceContext) {
-  const enabled = await companyHasFeature(
-    ctx.asCaller.supabase,
-    ctx.company.id,
-    { feature: "WORKFLOWS" }
-  );
+  const enabled = await companyHasFeature(ctx.company.id, {
+    feature: "WORKFLOWS"
+  });
   if (enabled) return null;
-  return new EntitlementRefusal({
+  return new EntitlementError({
     message: defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
   });
 }
@@ -943,7 +942,7 @@ export type OptionsProvider = {
  * picking it builds a workflow that cannot run.
  */
 const connectionProvider: OptionsProvider = {
-  permission: { "workflows.workflows": "View" },
+  permission: Permissions.Workflows.Workflows.View,
   resolve: async ({ companyId, params }) => {
     const piece = params.piece;
     if (!piece) return { options: [] };
@@ -982,7 +981,7 @@ const connectionProvider: OptionsProvider = {
  * so it cannot reach a vendor a user could not otherwise call.
  */
 const propertyProvider: OptionsProvider = {
-  permission: { "workflows.workflows": "Edit" },
+  permission: Permissions.Workflows.Workflows.Edit,
   resolve: async ({ companyId, params, values }) => {
     const { piece, action: actionName, prop } = params;
     const connectionId = values[INTEGRATION_CONNECTION_INPUT];

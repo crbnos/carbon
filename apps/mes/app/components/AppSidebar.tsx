@@ -83,7 +83,7 @@ export function AppSidebar({
   openMaterialRequestCount,
   company,
   companies,
-  consoleEnabled,
+  canToggleConsoleMode,
   consoleMode,
   location,
   locations,
@@ -99,7 +99,7 @@ export function AppSidebar({
   openMaterialRequestCount: number;
   company: Company;
   companies: Company[];
-  consoleEnabled?: boolean;
+  canToggleConsoleMode?: boolean;
   consoleMode: boolean;
   location: string;
   locations: Location[];
@@ -181,7 +181,7 @@ export function AppSidebar({
           }
           company={company}
           companies={companies}
-          consoleEnabled={consoleEnabled}
+          canToggleConsoleMode={canToggleConsoleMode}
           consoleMode={consoleMode}
           location={location}
           locations={locations}
@@ -213,7 +213,7 @@ export function AppSidebar({
           <BackToErpLink />
           {timeCard}
           <UserNav
-            consoleEnabled={consoleEnabled}
+            canToggleConsoleMode={canToggleConsoleMode}
             consoleMode={consoleMode}
             pinnedInUser={pinnedInUser}
           />

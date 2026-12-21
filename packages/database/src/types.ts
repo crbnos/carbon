@@ -19023,10 +19023,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey";
-            columns: ["employeeTypeId"];
+            columns: ["employeeTypeId", "companyId"];
             isOneToOne: false;
             referencedRelation: "employeeType";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "companyId"];
           }
         ];
       };
@@ -96340,10 +96340,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey";
-            columns: ["employeeTypeId"];
+            columns: ["employeeTypeId", "companyId"];
             isOneToOne: false;
             referencedRelation: "employeeType";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "companyId"];
           }
         ];
       };
@@ -117106,6 +117106,10 @@ export type Database = {
         Args: { p_receipt_id: string };
         Returns: undefined;
       };
+      request_company_scope: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       resolve_shelf_life_start_for_receipt: {
         Args: { p_item_id: string; p_receipt_id: string };
         Returns: string;
@@ -117187,6 +117191,25 @@ export type Database = {
           p_company_id: string;
           p_entity_types: string[];
           p_limit?: number;
+          p_query: string;
+        };
+        Returns: {
+          description: string;
+          entityId: string;
+          entityType: string;
+          id: number;
+          link: string;
+          metadata: Json;
+          tags: string[];
+          title: string;
+        }[];
+      };
+      search_company_index_scoped: {
+        Args: {
+          p_company_id: string;
+          p_entity_types: string[];
+          p_limit: number;
+          p_link_patterns: string[];
           p_query: string;
         };
         Returns: {

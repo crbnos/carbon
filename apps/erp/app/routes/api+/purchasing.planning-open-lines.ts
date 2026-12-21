@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { fetchAllByIds, fetchAllRecords } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
@@ -41,9 +42,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const { itemId, locationId } = parsed.data;
 
-  const { client, companyId } = await authorize(request, {
-    "purchasing.materialPlanning": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Purchasing.MaterialPlanning.View
+  );
 
   // The view keeps only the statuses MRP counts as supply (Planned, To
   // Receive, To Receive and Invoice), so no status filter here. Paged: a bare

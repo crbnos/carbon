@@ -49,6 +49,43 @@ describe("planIndexWrites", () => {
   });
 });
 
+describe("items", () => {
+  it("indexes an item of a type a page opens", () => {
+    const plan = planIndexWrites([
+      event("item", "UPDATE", "item_1", { id: "item_1", type: "Material" })
+    ]);
+    expect(plan.upserts.map((u) => u.record.id)).toEqual(["item_1"]);
+    expect(plan.deletes).toEqual([]);
+  });
+
+  // A type missing from the page map, such as a Fixture, which no page opens,
+  // is removed from the index and never stored as "undefined<id>".
+  it.each(["Fixture", "constructor", undefined])(
+    "builds no link and no index row for an item of type %s",
+    (type) => {
+      const record = { id: "item_3", type };
+      expect(SEARCH_ENTITY_CONFIGS.item!.getLink(record)).toBeNull();
+      expect(
+        toIndexRow(
+          {
+            config: SEARCH_ENTITY_CONFIGS.item!,
+            recordId: "item_3",
+            record
+          },
+          new Map()
+        )
+      ).toBeNull();
+      expect(
+        planIndexWrites([event("item", "INSERT", "item_3", record)])
+      ).toEqual({
+        deletes: [{ entity_type: "item", entity_id: "item_3" }],
+        upserts: [],
+        skipped: 0
+      });
+    }
+  );
+});
+
 describe("lookups", () => {
   const { upserts } = planIndexWrites([
     event("job", "INSERT", "job_1", {
@@ -123,7 +160,7 @@ describe("lookups", () => {
       tags: ["Ready"],
       metadata: { quantity: undefined, dueDate: undefined }
     });
-    expect(toIndexRow(upserts[1]!, resolved).description).toBe("Bracket ");
+    expect(toIndexRow(upserts[1]!, resolved)?.description).toBe("Bracket ");
   });
 });
 
@@ -145,7 +182,7 @@ describe("search links", () => {
           ? itemTypes.map((type) => ({ id: "r1", type }))
           : [{ id: "r1" }];
       for (const record of records) {
-        const [, x, segment] = config.getLink(record).split("/");
+        const [, x, segment] = config.getLink(record)?.split("/") ?? [];
         expect(x).toBe("x");
         expect(existsSync(new URL(`${segment}+`, routes)), segment).toBe(true);
       }

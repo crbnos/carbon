@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -22,11 +23,9 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(
-    request,
-    { "users.accounts": "View" },
-    { bypassRls: true }
-  );
+  const { api } = await authorize(request, Permissions.Users.Accounts.View, {
+    bypassRls: true
+  });
 
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);

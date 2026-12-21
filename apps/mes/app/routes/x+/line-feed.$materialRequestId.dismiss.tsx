@@ -5,7 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { dismissMaterialRequest } from "@carbon/database/material-request";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -24,13 +24,14 @@ const refuse = (message: string) => ({ success: false as const, message });
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId, permissions } = await authorize(request, {
-    "mes.lineFeed": "View"
-  });
+  const { companyId, userId, permissions } = await authorize(
+    request,
+    Permissions.Mes.LineFeed.View
+  );
   const { materialRequestId } = params;
   if (!materialRequestId) return refuse("Missing materialRequestId");
   if (
-    !holdsGate(permissions, { "inventory.pickingLists": "Edit" }, companyId)
+    !holdsGate(permissions, Permissions.Inventory.PickingLists.Edit, companyId)
   ) {
     return refuse("Only an inventory editor can dismiss a material request");
   }

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { pagesOf } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import { openInMemoryProgram } from "../../../../../../../scripts/lib/program";
 import { buildServiceFnTools } from "../../../../../../../scripts/lib/service-fn-metadata";
@@ -142,6 +143,39 @@ describe("buildServiceFnTools", () => {
         mode: { type: "string", enum: ["A", "B"] }
       },
       required: ["level", "mode"]
+    });
+  });
+
+  it("publishes every page of a gate of two pages in one module", () => {
+    // Any one page of the module is refused: both are needed.
+    const [ledger] = published({
+      permission: `{ "production.jobs": "View", "production.batches": "View" }`
+    });
+    expect(ledger?.permission).toEqual({
+      module: "production",
+      actions: ["view"],
+      allOf: [
+        { page: "production.jobs", level: "View" },
+        { page: "production.batches", level: "View" }
+      ]
+    });
+  });
+
+  // Its pages are the registry's, not the call's TYPE, so the reader calls it.
+  it("publishes a table's read gate as the pages RLS reads it on", () => {
+    const [locations] = published({
+      name: "getLocations",
+      before: `declare function tableReadGate(table: string): unknown;`,
+      permission: `tableReadGate("customerLocation")`
+    });
+    expect(locations?.permission).toEqual({
+      module: null,
+      actions: [],
+      oneOf: {
+        pages: ["invoicing.salesInvoices", ...pagesOf("sales")],
+        level: "View",
+        by: []
+      }
     });
   });
 

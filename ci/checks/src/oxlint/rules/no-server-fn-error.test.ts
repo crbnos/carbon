@@ -12,25 +12,17 @@ describe("no-server-fn-error", () => {
       snippets(
         noServerFnError,
         `import { InvalidInputError } from "./errors";
-if (!order) throw new NotFoundError("Order not found");
 if (error instanceof ServerFnError) report(error);
-class ForbiddenError extends Error {}
 export const voided = fromServerFn(ctx, error, "Failed to void");`
       )
-    ).toEqual([
-      "InvalidInputError",
-      "NotFoundError",
-      "ServerFnError",
-      "ForbiddenError",
-      "fromServerFn"
-    ]);
+    ).toEqual(["InvalidInputError", "ServerFnError", "fromServerFn"]);
   });
 
   it("accepts a refusal, and another package's error of a similar name", () => {
     expect(
       snippets(
         noServerFnError,
-        `if (!order) throw new NotFoundRefusal({ message: "Order not found" });
+        `if (!order) throw new NotFoundError({ message: "Order not found" });
 if (!existing) throw new MountNotFoundError("record", mountId);
 if (error instanceof NotFoundError) retry();
 const names = [["NotFoundError", "unavailable"]];`

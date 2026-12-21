@@ -44,9 +44,9 @@ import { Assignee, DateTime } from "~/components";
 import { useQuantityFormatter } from "~/hooks";
 import type { planningActionType } from "~/modules/production/production.models";
 import type { PlanningAction } from "~/modules/production/types";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { path } from "~/utils/path";
-import JobStatus from "../Jobs/JobStatus";
 import {
   isPlanningActionLate,
   type PlanningPurchaseOrder,

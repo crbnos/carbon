@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type {
   WorkflowRunDetail,
   WorkflowRunStep
-} from "../../workflows.service";
+} from "~/modules/workflows/workflows.service";
 import { runOutcome } from "./runOutcome";
 
 const run = (overrides: Partial<WorkflowRunDetail> = {}): WorkflowRunDetail =>

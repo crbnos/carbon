@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Badge, HStack } from "@carbon/react";
 import { Plural, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -29,10 +30,10 @@ import { Enumerable } from "~/components/Enumerable";
 import { useItemPostingGroups } from "~/components/Form/ItemPostingGroup";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { InspectionPlanPart } from "~/modules/quality/types";
+import QualityDocumentStatus from "~/modules/quality/ui/Documents/QualityDocumentStatus";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import type { InspectionPlanPart } from "../../types";
-import QualityDocumentStatus from "../Documents/QualityDocumentStatus";
 
 type InspectionDocumentTableProps = {
   data: InspectionPlanPart[];
@@ -233,7 +234,7 @@ const InspectionDocumentTable = memo(
         renderExpandedRow={renderExpandedRow}
         expandRowsFor={search}
         primaryAction={
-          permissions.has({ "quality.inspectionPlans": "Create" }) && (
+          permissions.has(Permissions.Quality.InspectionPlans.Create) && (
             <New
               label={t`Inspection Plan`}
               to={`${path.to.newInspectionDocument}?${params?.toString()}`}

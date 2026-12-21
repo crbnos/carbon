@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, it } from "vitest";
-import raw from "../../mcp+/lib/tool-metadata.json";
+import raw from "~/routes/api+/mcp+/lib/tool-metadata.json";
 
 // What the scope keeps out is in
 // `tests/integration/platform/api-company-scope.test.ts`.

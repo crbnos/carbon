@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import type { IndirectPool } from "@carbon/ee/indirect-rates";
 import {
   indirectBaseTypes,
@@ -116,7 +117,7 @@ const IndirectPoolsTable = memo(({ data, count }: IndirectPoolsTableProps) => {
       <>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.edit}
-          disabled={!permissions.has({ "accounting.indirectPools": "Edit" })}
+          disabled={!permissions.has(Permissions.Accounting.IndirectPools.Edit)}
           onClick={() => navigate(path.to.indirectPool(row.id))}
         >
           <MenuIcon icon={<LuPencil />} />
@@ -125,7 +126,7 @@ const IndirectPoolsTable = memo(({ data, count }: IndirectPoolsTableProps) => {
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
-          disabled={!permissions.has({ "accounting.indirectPools": "Full" })}
+          disabled={!permissions.has(Permissions.Accounting.IndirectPools.Full)}
           onClick={() => navigate(path.to.deleteIndirectPool(row.id))}
         >
           <MenuIcon icon={<LuTrash />} />
@@ -142,7 +143,7 @@ const IndirectPoolsTable = memo(({ data, count }: IndirectPoolsTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "accounting.indirectPools": "Create" }) && (
+        permissions.has(Permissions.Accounting.IndirectPools.Create) && (
           <New label={t`Pool`} to={path.to.newIndirectPool} />
         )
       }

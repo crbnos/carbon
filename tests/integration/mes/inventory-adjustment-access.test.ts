@@ -8,12 +8,11 @@
 
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { action as adjust } from "@mes/routes/x+/adjustment";
-import { ADJUST_INVENTORY_GATE } from "@mes/services/inventory.service";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
-import { postingPermissions } from "~/modules/postings.server";
 
 let erp: ReturnType<typeof interceptErpPostings>;
 beforeAll(() => {
@@ -33,15 +32,14 @@ async function adjustAs(
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   try {
-    await adjust({
-      request: new Request("http://mes.test/x/adjustment", {
+    await callRoute(
+      adjust,
+      new Request("http://mes.test/x/adjustment", {
         method: "POST",
         headers,
         body
-      }),
-      params: {},
-      context: {}
-    } as unknown as Parameters<typeof adjust>[0]);
+      })
+    );
     return "answered";
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;
@@ -96,10 +94,4 @@ test("a person with Edit on Quantities adjusts stock as themselves", async ({
       userId: caller?.userId
     }))
   ).toEqual([{ name: "post-inventory-adjustment", mode: "caller", userId }]);
-});
-
-test("the MES asks for the level the ERP's adjustment posting checks", () => {
-  expect(ADJUST_INVENTORY_GATE).toEqual(
-    postingPermissions["post-inventory-adjustment"]
-  );
 });

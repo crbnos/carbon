@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
@@ -11,7 +12,7 @@ const escapeAttribute = (value: string) =>
   value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export let loader = async ({ request }: LoaderFunctionArgs) => {
-  await authorize(request, { documents: "View" });
+  await authorize(request, Permissions.Documents.View);
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);
   const file = decodeURIComponent(searchParams.get("file") ?? "");

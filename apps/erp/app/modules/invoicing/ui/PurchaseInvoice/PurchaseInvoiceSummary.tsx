@@ -39,14 +39,14 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
-import { useItems } from "~/stores";
-import { getPrivateUrl, path } from "~/utils/path";
-import { isPurchaseInvoiceLocked } from "../../invoicing.models";
+import { isPurchaseInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import type {
   PurchaseInvoice,
   PurchaseInvoiceDelivery,
   PurchaseInvoiceLine
-} from "../../types";
+} from "~/modules/invoicing/types";
+import { useItems } from "~/stores";
+import { getPrivateUrl, path } from "~/utils/path";
 
 const LineItems = ({
   currencyCode,

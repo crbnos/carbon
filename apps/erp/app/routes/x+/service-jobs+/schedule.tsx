@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { formatDate } from "@carbon/utils/date";
 import { redirect } from "@carbon/utils/redirect";
 import { richTextToPlainText } from "@carbon/utils/tiptap";
@@ -68,9 +69,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, client, companyId, userId } = await authorize(request, {
-    "service.schedule": "View"
-  });
+  const { api, client, companyId, userId } = await authorize(
+    request,
+    Permissions.Service.Schedule.View
+  );
 
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);

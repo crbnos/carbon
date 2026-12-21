@@ -34,10 +34,10 @@ import {
   Submit
 } from "~/components/Form";
 import { useUser } from "~/hooks";
+import type { projectIssueDirections } from "~/modules/projects/projects.models";
+import { projectIssueValidator } from "~/modules/projects/projects.models";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { projectIssueDirections } from "../../projects.models";
-import { projectIssueValidator } from "../../projects.models";
 
 type Direction = (typeof projectIssueDirections)[number];
 

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import type { BuilderEdge, BuilderNode } from "../../types";
+import type { BuilderEdge, BuilderNode } from "~/modules/workflows/types";
 import { layoutPositions } from "./layout";
 
 const node = (

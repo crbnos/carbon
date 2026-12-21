@@ -7,7 +7,12 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
-import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import {
+  anyOf,
+  holdsGate,
+  pagesOf,
+  Permissions
+} from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import type { ApprovalRequest } from "@carbon/ee/approvals";
 import { getPendingApprovalsForApprover } from "@carbon/ee/approvals.server";
@@ -128,10 +133,10 @@ const OPEN_PURCHASE_ORDER_STATUSES = [
 
 // The page that owns each force deleted document type.
 const FORCE_DELETE_DOCUMENT_GATES = {
-  purchaseInvoice: { "invoicing.purchaseInvoices": "View" },
-  salesInvoice: { "invoicing.salesInvoices": "View" },
-  receipt: { "inventory.receipts": "View" },
-  payment: { "invoicing.payments": "View" }
+  purchaseInvoice: Permissions.Invoicing.PurchaseInvoices.View,
+  salesInvoice: Permissions.Invoicing.SalesInvoices.View,
+  receipt: Permissions.Inventory.Receipts.View,
+  payment: Permissions.Invoicing.Payments.View
 } as const satisfies Record<
   Database["public"]["Enums"]["forceDeleteDocumentType"],
   PageGate
@@ -153,22 +158,22 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const can = {
     purchaseOrders: holdsGate(
       permissions,
-      { "purchasing.purchaseOrders": "View" },
+      Permissions.Purchasing.PurchaseOrders.View,
       companyId
     ),
     supplierQuotes: holdsGate(
       permissions,
-      { "purchasing.supplierQuotes": "View" },
+      Permissions.Purchasing.SupplierQuotes.View,
       companyId
     ),
     purchaseInvoices: holdsGate(
       permissions,
-      { "invoicing.purchaseInvoices": "View" },
+      Permissions.Invoicing.PurchaseInvoices.View,
       companyId
     ),
     suppliers: holdsGate(
       permissions,
-      { "purchasing.suppliers": "View" },
+      Permissions.Purchasing.Suppliers.View,
       companyId
     )
   };

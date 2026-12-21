@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { Card, CardContent, CardHeader, Heading } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -27,7 +28,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "inventory.warehouseTransfers": "Create" });
+  await authorize(request, Permissions.Inventory.WarehouseTransfers.Create);
 
   return null;
 }

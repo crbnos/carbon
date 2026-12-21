@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHmac } from "node:crypto";
-import { setAuthSession } from "@carbon/auth/session.server";
+import { setAuthSession, setConsoleDevice } from "@carbon/auth/session.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { testId } from "./database";
@@ -33,13 +33,17 @@ function accessToken(userId: string): string {
  * it): call routes for what they refuse and for what they read as the service
  * role. A route that runs operations (`api`) needs
  * `import "~/modules/carbon.server"`, which registers them.
+ *
+ * `consoleTerminal` signs in on a browser that is a console terminal of the
+ * company, so the session starts in console mode with nobody pinned in.
  */
 export async function employeeSession(
   f: { db: Kysely<KyselyDatabase>; companyId: string; groupId: string },
   grants: Pick<
     Insertable<KyselyDatabase["permission"]>,
     "module" | "page" | "level"
-  >[]
+  >[],
+  { consoleTerminal = false }: { consoleTerminal?: boolean } = {}
 ) {
   const userId = crypto.randomUUID();
   const email = `${testId()}@example.com`;
@@ -74,19 +78,27 @@ export async function employeeSession(
       .execute();
   });
   const token = accessToken(userId);
-  const cookie = await setAuthSession(new Request("http://localhost"), {
-    authSession: {
-      accessToken: token,
-      refreshToken: "test",
-      userId,
-      companyId,
-      companyGroupId: f.groupId,
-      email,
-      expiresIn: 3600,
-      expiresAt: Number.MAX_SAFE_INTEGER,
-      mfaVerified: true
+  const device = consoleTerminal
+    ? (await setConsoleDevice(companyId)).split(";")[0]!
+    : null;
+  const cookie = await setAuthSession(
+    new Request("http://localhost", {
+      headers: device ? { Cookie: device } : {}
+    }),
+    {
+      authSession: {
+        accessToken: token,
+        refreshToken: "test",
+        userId,
+        companyId,
+        companyGroupId: f.groupId,
+        email,
+        expiresIn: 3600,
+        expiresAt: Number.MAX_SAFE_INTEGER,
+        mfaVerified: true
+      }
     }
-  });
+  );
   return {
     userId,
     headers: { Cookie: cookie.split(";")[0]! },

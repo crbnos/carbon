@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
@@ -18,9 +19,10 @@ const logger = getLogger("erp", "api-purchase-order-finalize");
  * the PO page would default to — the supplier's own, else the company's.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, api } = await authorize(request, {
-    "purchasing.purchaseOrders": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.View
+  );
 
   const { id } = params;
   if (!id) {

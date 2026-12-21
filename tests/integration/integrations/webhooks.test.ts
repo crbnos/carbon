@@ -23,6 +23,7 @@ import {
   receivedEvents,
   refusingEvents
 } from "@tests/helpers/inngest-receiver";
+import { callRoute } from "@tests/helpers/route";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { afterEach, describe, vi } from "vitest";
@@ -104,20 +105,17 @@ const deliver = async (
   headers: Headers = {},
   query = ""
 ) =>
-  action({
-    request: new Request(
-      `http://localhost/api/webhook/${company.companyId}${query}`,
-      {
-        method: "POST",
-        body,
-        headers: Object.fromEntries(
-          Object.entries(headers).filter(([, value]) => value !== undefined)
-        ) as Record<string, string>
-      }
-    ),
-    params: { companyId: company.companyId },
-    context: {}
-  } as unknown as Parameters<Action>[0]);
+  callRoute(
+    action,
+    new Request(`http://localhost/api/webhook/${company.companyId}${query}`, {
+      method: "POST",
+      body,
+      headers: Object.fromEntries(
+        Object.entries(headers).filter(([, value]) => value !== undefined)
+      ) as Record<string, string>
+    }),
+    { params: { companyId: company.companyId } }
+  );
 
 const hmac = (
   body: string,

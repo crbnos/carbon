@@ -238,9 +238,11 @@ export async function createQualityIssue(
     };
   }
 
+  // As the system: the issue is already written, and the route's gate is
+  // Create while the tasks posting asks Edit.
   const tasks = await erpPosting(
     "create",
-    { companyId, userId },
+    { companyId, userId, client: serviceRole },
     {
       type: "nonConformanceTasks",
       id: nonConformanceId
@@ -481,6 +483,19 @@ export async function getInspectionOutcomeState(
   };
 }
 
+/** The `issue` type that completes units at the inspected operation. */
+export function completionIssueType(
+  state: Pick<
+    InspectionOutcomeState,
+    "requiresSerialTracking" | "requiresBatchTracking" | "batchTrackedEntityId"
+  >
+) {
+  if (state.requiresSerialTracking) return "jobOperationSerialComplete";
+  return state.requiresBatchTracking && state.batchTrackedEntityId
+    ? "jobOperationBatchComplete"
+    : "jobOperation";
+}
+
 /**
  * One `issue` serial-complete per unit (quantity 1), carrying the provenance
  * links. Sequential on purpose: each complete mints the next Reserved entity
@@ -500,6 +515,8 @@ export async function postSerialCompletions(
     workCenterId: string | null;
     inspectionId: string;
     eventIds: ProductionEventIds;
+    /** The operator's client: each completion posts as them. */
+    client: SupabaseClient<Database>;
     companyId: string;
     userId: string;
   }
@@ -509,7 +526,7 @@ export async function postSerialCompletions(
   for (const candidate of args.candidates) {
     const response = await erpPosting(
       "issue",
-      { companyId: args.companyId, userId: args.userId },
+      { client: args.client, companyId: args.companyId, userId: args.userId },
       {
         type: "jobOperationSerialComplete",
         trackedEntityId: candidate.trackedEntityId,
@@ -569,10 +586,13 @@ export async function postBulkCompletion(
     (s) => s.status === "Passed" && !state.linkedSampleIds.has(s.id)
   );
 
-  if (state.requiresBatchTracking && state.batchTrackedEntityId) {
+  if (
+    completionIssueType(state) === "jobOperationBatchComplete" &&
+    state.batchTrackedEntityId
+  ) {
     const response = await erpPosting(
       "issue",
-      { companyId: args.companyId, userId: args.userId },
+      { client, companyId: args.companyId, userId: args.userId },
       {
         type: "jobOperationBatchComplete",
         trackedEntityId: state.batchTrackedEntityId,
@@ -624,9 +644,10 @@ export async function postBulkCompletion(
     };
   }
 
+  // The backflush is a side effect of the completion: it posts as the system.
   const issued = await erpPosting(
     "issue",
-    { companyId: args.companyId, userId: args.userId },
+    { client: serviceRole, companyId: args.companyId, userId: args.userId },
     {
       id: state.jobOperationId,
       type: "jobOperation",
@@ -644,17 +665,20 @@ export async function postBulkCompletion(
 }
 
 /** Strict backflush dry run of the operation's backflush. Call it before a
- *  completion's first write; a no-op when the setting is off. */
+ *  completion's first write; a no-op when the setting is off. It runs as
+ *  `client`: as the operator it also refuses one who may not issue. */
 export async function checkStrictBackflush(args: {
   jobOperationId: string;
   quantity: number;
   companyId: string;
   userId: string;
+  client: SupabaseClient<Database>;
+  post?: typeof erpPosting;
 }): Promise<{ error: unknown | null; message: string | null }> {
   if (args.quantity <= 0) return { error: null, message: null };
-  const check = await erpPosting(
+  const check = await (args.post ?? erpPosting)(
     "issue",
-    { companyId: args.companyId, userId: args.userId },
+    { companyId: args.companyId, userId: args.userId, client: args.client },
     {
       id: args.jobOperationId,
       type: "jobOperationDryRun",

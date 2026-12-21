@@ -7,6 +7,7 @@
 import { action } from "@mes/routes/x+/inspection-lot.$id.measurement";
 import { type Company, seedBatch } from "@tests/helpers/company";
 import { inspectionLot, readLot } from "@tests/helpers/inspection-lot";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 
@@ -24,13 +25,11 @@ async function save(
   const body = new FormData();
   for (const [key, value] of Object.entries(cell)) body.set(key, value);
   const url = `http://mes.test/x/inspection-lot/${lotId}/measurement`;
-  const response = await action({
-    request: new Request(url, { method: "POST", headers, body }),
-    params: { id: lotId },
-    context: {}
-  } as unknown as Parameters<typeof action>[0]).catch(
-    (thrown: unknown) => thrown
-  );
+  const response = await callRoute(
+    action,
+    new Request(url, { method: "POST", headers, body }),
+    { params: { id: lotId } }
+  ).catch((thrown: unknown) => thrown);
   return { userId, response };
 }
 

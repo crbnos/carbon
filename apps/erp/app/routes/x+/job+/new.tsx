@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -32,9 +33,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
   // The Complete To pickers. A CIP class is the holding account a job's cost
   // sits in, never a target, so it is filtered out here rather than by name.
   const [fixedAssetClasses, underConstructionAssets] = await Promise.all([

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -21,11 +22,11 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { DatePicker, Hidden, Number, Select, Submit } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   leasePaymentTypes,
   leasePaymentValidator
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
+import { path } from "~/utils/path";
 import { useLeasePaymentTypeLabel } from "./useLeaseLabels";
 
 type LeasePaymentFormProps = {
@@ -120,7 +121,9 @@ const LeasePaymentForm = ({
             <ModalDrawerFooter>
               <HStack>
                 <Submit
-                  isDisabled={!permissions.has({ "purchasing.leases": "Edit" })}
+                  isDisabled={
+                    !permissions.has(Permissions.Purchasing.Leases.Edit)
+                  }
                 >
                   <Trans>Save</Trans>
                 </Submit>

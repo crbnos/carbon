@@ -5,6 +5,7 @@
 "use client";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { convertHeicToJpeg, isHeic } from "@carbon/files/media";
 import {
@@ -184,6 +185,17 @@ import {
   OperationRowDetails,
   OperationRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import {
+  jobOperationValidator,
+  jobOperationValidatorForReleasedJob,
+  procedureSyncValidator,
+  syncAssemblyToBopValidator
+} from "~/modules/production/production.models";
+import {
+  getProductionEventsPage,
+  syncAssemblyToOperationPermission
+} from "~/modules/production/production.utils";
+import type { Job, JobOperation } from "~/modules/production/types";
 import type {
   SlideAnnotation,
   SlideSize
@@ -214,17 +226,6 @@ import type { action as editJobOperationToolAction } from "~/routes/x+/job+/meth
 import type { action as newJobOperationToolAction } from "~/routes/x+/job+/methods+/operation.tool.new";
 import { useItems, usePeople, useTools } from "~/stores";
 import { getPrivateUrl, path } from "~/utils/path";
-import {
-  jobOperationValidator,
-  jobOperationValidatorForReleasedJob,
-  procedureSyncValidator,
-  syncAssemblyToBopValidator
-} from "../../production.models";
-import {
-  getProductionEventsPage,
-  syncAssemblyToOperationPermission
-} from "../../production.utils";
-import type { Job, JobOperation } from "../../types";
 import { JobOperationStatus, JobOperationTags } from "./JobOperationStatus";
 import { OperationDueDatePicker } from "./OperationDueDatePicker";
 
@@ -665,7 +666,7 @@ const JobBillOfProcess = ({
     jobData?.job?.status ?? ""
   );
   const isReadOnly =
-    isDisabled || !permissions.has({ "production.jobs": "Edit" });
+    isDisabled || !permissions.has(Permissions.Production.Jobs.Edit);
 
   const onToggleItem = (id: string) => {
     if (isReadOnly) return;
@@ -730,7 +731,8 @@ const JobBillOfProcess = ({
     .map((item) => item.id);
 
   const onReorder = (items: ItemWithData[]) => {
-    if (!permissions.has({ "production.jobs": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Production.Jobs.Edit) || isDisabled)
+      return;
     const newItems = items.map((item, index) => ({
       ...item,
       data: {
@@ -915,7 +917,7 @@ const JobBillOfProcess = ({
         content: (
           <div className="flex flex-col">
             <div>
-              {permissions.has({ "production.jobs": "Edit" }) ? (
+              {permissions.has(Permissions.Production.Jobs.Edit) ? (
                 <Editor
                   label={t`Work Instructions`}
                   initialValue={
@@ -923,7 +925,8 @@ const JobBillOfProcess = ({
                   }
                   onUpload={onUploadImage}
                   onChange={(content) => {
-                    if (!permissions.has({ "production.jobs": "Edit" })) return;
+                    if (!permissions.has(Permissions.Production.Jobs.Edit))
+                      return;
                     setWorkInstructions((prev) => ({
                       ...prev,
                       [item.id]: content
@@ -1131,7 +1134,7 @@ const JobBillOfProcess = ({
               ref={addOperationButtonRef}
               variant="secondary"
               isDisabled={
-                !permissions.has({ "production.jobs": "Edit" }) ||
+                !permissions.has(Permissions.Production.Jobs.Edit) ||
                 selectedItemId !== null ||
                 isDisabled
               }
@@ -1164,7 +1167,7 @@ const JobBillOfProcess = ({
                   <Button
                     variant="secondary"
                     isDisabled={
-                      !permissions.has({ "production.jobs": "Edit" }) ||
+                      !permissions.has(Permissions.Production.Jobs.Edit) ||
                       selectedItemId !== null ||
                       isDisabled
                     }

@@ -12,8 +12,8 @@ import type {
   getRentalAgreementLines,
   getRentalAgreementRelatedDocuments,
   getRentalBillingPeriods
-} from "../../sales.service";
-import type { LeasePolicy } from "../../sales.utils";
+} from "~/modules/sales/sales.service";
+import type { LeasePolicy } from "~/modules/sales/sales.utils";
 
 type Enums = Database["public"]["Enums"];
 

@@ -5,8 +5,8 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { LuLayers } from "react-icons/lu";
-import { useWorkflowLabel } from "../catalog";
-import { actionInputLabelKey } from "../labelKeys";
+import { useWorkflowLabel } from "~/modules/workflows/ui/Builder/catalog";
+import { actionInputLabelKey } from "~/modules/workflows/ui/Builder/labelKeys";
 
 /**
  * Not a control: whether a step repeats is decided by what is wired into it. This is

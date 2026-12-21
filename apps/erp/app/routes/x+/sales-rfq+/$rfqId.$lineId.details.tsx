@@ -6,6 +6,7 @@ import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -40,7 +41,7 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "sales-rfq-line-details");
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const { companyId } = await authorize(request, { "sales.rfqs": "View" });
+  const { companyId } = await authorize(request, Permissions.Sales.Rfqs.View);
 
   const { rfqId, lineId } = params;
   if (!rfqId) throw new Error("Could not find rfqId");
@@ -83,9 +84,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!rfqId) throw new Error("Could not find rfqId");
   if (!lineId) throw new Error("Could not find lineId");
 
-  const { client: viewClient } = await authorize(request, {
-    "sales.rfqs": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Sales.Rfqs.View
+  );
 
   const rfq = await getSalesRFQ(viewClient, rfqId);
   await requireUnlocked({
@@ -95,9 +97,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked RFQ. Reopen it first."
   });
 
-  const { client, userId } = await authorize(request, {
-    "sales.rfqs": "Create"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.Rfqs.Create
+  );
 
   const formData = await request.formData();
 
@@ -181,7 +184,7 @@ export default function SalesRFQLine() {
         )}
       </DeferredFiles>
       <CadModel
-        isReadOnly={isReadOnly || !permissions.has({ "sales.rfqs": "Edit" })}
+        isReadOnly={isReadOnly || !permissions.has(Permissions.Sales.Rfqs.Edit)}
         metadata={{
           salesRfqLineId: line.id ?? undefined,
           itemId: line.itemId ?? undefined

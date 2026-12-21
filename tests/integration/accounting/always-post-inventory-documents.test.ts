@@ -7,8 +7,6 @@
 // company's accounting cutover: Provisional with no period before it, Posted
 // in the period of the posting date after it.
 
-import type { Database } from "@carbon/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   expectPostedJournals,
   expectProvisionalJournals,
@@ -232,24 +230,19 @@ async function importThree(company: Company) {
     errors: [] as { row: number; reason: string }[],
     skipped: [] as { row: number; reason: string }[]
   };
-  await importStockQuantities(
-    company.db,
-    // The stock importer never reads its Supabase client.
-    undefined as unknown as SupabaseClient<Database>,
-    {
-      table: "inventoryQuantity",
-      mappedRecords: [
-        {
-          readableId: `${company.prefix}-PART`,
-          locationId: company.locationId,
-          quantity: "3"
-        }
-      ],
-      companyId: company.companyId,
-      userId: USER,
-      summary
-    }
-  );
+  await importStockQuantities(company.db, {
+    table: "inventoryQuantity",
+    mappedRecords: [
+      {
+        readableId: `${company.prefix}-PART`,
+        locationId: company.locationId,
+        quantity: "3"
+      }
+    ],
+    companyId: company.companyId,
+    userId: USER,
+    summary
+  });
   expect(summary.errors).toEqual([]);
   expect(summary.skipped).toEqual([]);
 }

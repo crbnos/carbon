@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Action, type Level, lowerLevel } from "./levels";
+import { type Action, type GateLevel, type Level, lowerLevel } from "./levels";
 import * as accounting from "./pages/accounting";
 import * as documents from "./pages/documents";
 import * as inventory from "./pages/inventory";
@@ -68,10 +68,13 @@ export type Page = {
    */
   alsoWrittenBy?: Readonly<Record<string, readonly string[]>>;
   /**
-   * Tables holding secrets (key hashes, webhook URLs, connection details): a read
-   * needs View on this page itself, never just any page of its module.
+   * Tables holding secrets or sensitive records (key hashes, bank details, time
+   * cards): a read needs View on this page itself, never just any page of its
+   * module, in RLS and in service functions.
    */
   privateReads?: readonly string[];
+  /** Service-function reads check this page only; RLS stays module-wide. */
+  exactReads?: true;
   /** Route path prefixes, used to map route files to pages. */
   paths: readonly string[];
   /** Other pages a person needs at View for this one to open: its screen reads them. */
@@ -350,32 +353,50 @@ export function readAccessOf(table: string): {
 }
 
 /**
- * A read of the table as RLS answers it. A service-role read on a person's behalf
- * checks this, not `widenReads`, which widens by page and admits more than RLS.
+ * A read of the table as RLS answers it, `exact` so `widenReads` leaves it:
+ * widening by page admits more than RLS, which is per table. The permission
+ * of an operation that reads the table as its caller, so a person RLS shows
+ * no rows is refused, not served an empty list; and of a service-role read on
+ * a person's behalf. The API manifest publishes its pages.
  */
 export function tableReadGate(table: string): AnyOfGate {
   const { modules, readers } = readAccessOf(table);
   const pages = new Set<PageId>([...modules.flatMap(pagesOf), ...readers]);
-  return { anyOf: [...pages].map((page) => ({ [page]: "View" }) as PageGate) };
+  return {
+    anyOf: [...pages].map((page) => pageGate(page, "View")),
+    exact: true
+  };
+}
+
+/** `{ "<page>": level }`: a gate on one page. */
+export function pageGate(page: PageId, level: GateLevel): PageGate {
+  const gate: PageGate = {};
+  gate[page] = level;
+  return gate;
+}
+
+/** `privateReads` or `exactReads`: `widenReads` leaves a gate naming the page as written. */
+export function readsOnItsOwnPage(pageId: string): boolean {
+  const page = pageById(pageId);
+  return !!(page?.exactReads || page?.privateReads?.length);
 }
 
 /**
  * The pages whose View admits a read of what a page owns: every page of its
- * module (only the page itself when it has `privateReads`), then the pages of
- * other modules that list one of its tables in `readers`. Writes stay per page.
- * `holdsGate`'s read mode (`widenReads`) uses it. It is per page, so wider
- * than RLS, which is per table (`readAccessOf`).
+ * module, then the pages of other modules that list one of its tables in
+ * `readers`. Writes stay per page. `widenReads` uses it, never for a page that
+ * `readsOnItsOwnPage`. It is per page, so wider than RLS, which is per table
+ * (`readAccessOf`).
  */
 export function readPages(pageId: string): PageId[] {
   const module = moduleOf(pageId);
+  const page = pageById(pageId);
   const others = new Set<string>();
-  for (const table of pageById(pageId)?.tables ?? [])
+  for (const table of page?.tables ?? [])
     for (const reader of readersOf(table))
       if (moduleOf(reader) !== module) others.add(reader);
   return [
-    ...(pageById(pageId)?.privateReads?.length
-      ? [pageId as PageId]
-      : pagesOf(module)),
+    ...pagesOf(module),
     ...(PAGES as readonly Page[])
       .map((page) => page.id as PageId)
       .filter((id) => others.has(id))
@@ -515,8 +536,8 @@ export function pageOfTable(
   return page;
 }
 
-// FNV-1a, not node:crypto: the claims cache key is built in browser code too.
-function fnv1a(text: string): string {
+/** FNV-1a, not node:crypto: the claims cache key is built in browser code too. */
+export function fnv1a(text: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);

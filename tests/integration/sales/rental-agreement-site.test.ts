@@ -116,7 +116,7 @@ async function draftInvoice(f: RentalFixture) {
   const drafted = await draftEarlyRentalInvoice(f.db, {
     ...args,
     fromPeriodStart: firstPeriodStart,
-    canDraftCreditMemo: true
+    creditMemoRefusal: () => null
   });
   // The invoice drafted bills this agreement.
   expect(

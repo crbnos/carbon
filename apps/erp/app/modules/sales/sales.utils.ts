@@ -4,6 +4,7 @@
 
 import type { Database, Json } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { invoiceLinePricing } from "@carbon/database/contract-schedule";
 import { equals, round } from "@carbon/database/precision";
 import type { TaxCodeInput } from "@carbon/database/tax-components";
@@ -34,7 +35,7 @@ import {
 } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { chargedRateOr } from "../accounting/accounting.utils";
+import { chargedRateOr } from "~/modules/accounting/accounting.utils";
 import type {
   MatchedRule,
   PriceTraceStep,
@@ -1161,10 +1162,10 @@ export function customerPortalEarliestExpiry(
 }
 
 /** `sales.createContractFromSalesOrder`: it marks the order's lines invoiced and makes a contract. */
-export const createContractFromSalesOrderPermission = {
-  "sales.salesOrders": "Edit",
-  "sales.serviceContracts": "Create"
-} satisfies PageGate;
+export const createContractFromSalesOrderPermission = Permissions.all(
+  Permissions.Sales.SalesOrders.Edit,
+  Permissions.Sales.ServiceContracts.Create
+) satisfies PageGate;
 
 type DeliveryDateStatus = Database["public"]["Enums"]["deliveryDateStatus"];
 type SalesOrderLineType = Database["public"]["Enums"]["salesOrderLineType"];

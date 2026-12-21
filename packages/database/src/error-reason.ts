@@ -10,17 +10,20 @@
 
 import {
   classify,
+  isDriverError,
   DatabaseError,
   type FailureReason,
   rawReason
 } from "./database-error.ts";
 
+export type { NeedsAccessReason } from "./access/needs-access.ts";
 export {
   type FailureReason,
   type FailureReasonCode,
   NOT_APPLIED_CODE,
   NOT_APPLIED_TEXT,
-  reasonText
+  reasonText,
+  type ValueReason
 } from "./database-error.ts";
 
 export function isFailureReason(value: unknown): value is FailureReason {
@@ -79,6 +82,9 @@ export function describeCause(cause: unknown): FailureReason | null {
 
   const known = classify(cause)?.reason;
   if (known) return known;
+  // The rest of Postgres' and PostgREST's text names tables, columns and
+  // functions: logged with the cause, never shown.
+  if (isDriverError(cause)) return null;
 
   if (isZodError(cause)) return rawReason(summarizeZodIssues(cause));
   // A plain `{ message }` is the error a building block wrote by hand.

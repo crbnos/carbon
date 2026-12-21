@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import type { ContractFinancingView } from "@carbon/ee/contract-financing";
 import {
   contractFinancingMethods,
@@ -114,7 +115,7 @@ function FinancingCards({
   if (!id) throw new Error("Could not find id");
   const permissions = usePermissions();
   const isDisabled =
-    disabled || !permissions.has({ "sales.serviceContracts": "Edit" });
+    disabled || !permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const formatMoney = useCurrencyFormatter({
     currency: financing.currencyCode
   });

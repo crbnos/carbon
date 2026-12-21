@@ -20,7 +20,7 @@ import { useBaseCurrency, useQuantityFormatter } from "~/hooks";
 import type {
   ProductionReportItem,
   productionItemOptions
-} from "../../../accounting.utils";
+} from "~/modules/accounting/accounting.utils";
 import { productionExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";

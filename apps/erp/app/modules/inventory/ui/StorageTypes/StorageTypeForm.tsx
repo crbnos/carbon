@@ -28,8 +28,11 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import {
+  storageTypesGate,
+  storageTypeValidator
+} from "~/modules/inventory/inventory.models";
 import { path } from "~/utils/path";
-import { storageTypesGate, storageTypeValidator } from "../../inventory.models";
 
 type StorageTypeFormProps = {
   initialValues: z.infer<typeof storageTypeValidator>;

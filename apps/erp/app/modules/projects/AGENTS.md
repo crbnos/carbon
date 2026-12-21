@@ -27,6 +27,7 @@ cd apps/erp && pnpm exec vitest list app/modules/projects
 - A branch has one billing element, and an element a contract line bills stays one (`updateProjectElementBilling`).
 - A planning group is not deleted while it has a member, a purchase order line or a job (`deletePlanningGroup`).
 - A stock transfer without lines is not approved (`updateProjectStockTransferStatus`).
+- An approver reads another employee's clock-ins and absences of the week as the system, scoped to the company and the employee, and nothing else as the system (`getTimesheetApprovalView`).
 - `projectStock` is chosen while the project is Draft; later saves keep the stored value (`updateProject`).
 
 ## Where to start reading
@@ -35,6 +36,7 @@ cd apps/erp && pnpm exec vitest list app/modules/projects
 - May this charge number take a charge: `assertChargeable` (`projects.service.ts`) at posting, `chargeNumberError` (`projects.service.ts`) when a document is saved.
 - Every ledger row and its billable item: `insertProjectLedgerRows` (`projects.service.ts`).
 - Time: `saveTimesheetEntry`, `postTimesheet`, `createTimesheetCorrection` (`projects.server.ts`).
+- An approver's view of another employee's week: `getTimesheetApprovalView` (`projects.server.ts`). It reads another person's clock-ins and absences as the system, gated on Edit on Approvals, although RLS keeps them on the Timecards and People pages. A route never passes a service-role client for it.
 - Project stock moves: `postProjectStockTransfer` (`projects.server.ts`).
 - Close and its WIP relief: `closeProject` (`projects.service.ts`).
 

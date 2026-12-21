@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { parseDate } from "@internationalized/date";
 import { keyCaller } from "@tests/helpers/callers";
 import {
@@ -371,7 +372,7 @@ test("future dates, dates before cutover, and missing Journal Entries Edit leave
     [
       issued,
       as.apiKey({ "invoicing.salesInvoices": "all" }),
-      /Edit on Journal Entries/i
+      /Journal Entries: Update/
     ]
   ] as const) {
     const result = await postSalesInvoice(caller, { invoiceId, postingDate });
@@ -385,9 +386,10 @@ test("a direct invoice posting with a caller client requires that key's Edit on 
   as
 }) => {
   const { invoiceId } = await draftOrderInvoice(company, as.system());
-  const client = await keyCaller(company, {
-    "invoicing.salesInvoices": "Edit"
-  });
+  const client = await keyCaller(
+    company,
+    Permissions.Invoicing.SalesInvoices.Edit
+  );
   const before = await footprint(company, invoiceId);
   const result = await postings["post-sales-invoice"](
     { ...company.ctx, client },
@@ -395,7 +397,7 @@ test("a direct invoice posting with a caller client requires that key's Edit on 
   );
   expect(result.error).toMatchObject({
     status: 403,
-    message: expect.stringMatching(/Edit on Journal Entries/i)
+    message: expect.stringMatching(/Journal Entries: Update/)
   });
   expect(await footprint(company, invoiceId)).toEqual(before);
 });

@@ -3,14 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderServiceJobEstimatePdf } from "~/modules/service/service.pdf";
 
 /** A service job's estimate as a PDF (`renderServiceJobEstimatePdf`). */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await authorize(request, {
-    "service.jobs": "View"
-  });
+  const { client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.Service.Jobs.View
+  );
   const { id } = params;
   if (!id) throw new Error("Could not find service job id");
 

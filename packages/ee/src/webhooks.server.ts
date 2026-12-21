@@ -48,7 +48,7 @@ export async function upsertWebhook(
       })
 ) {
   if ("createdBy" in webhook) {
-    await requireEntitlement(client, webhook.companyId, "WEBHOOKS");
+    await requireEntitlement(webhook.companyId, "WEBHOOKS");
     return client.from("webhook").insert(webhook).select("id").single();
   }
 
@@ -67,7 +67,7 @@ export async function upsertWebhook(
     };
   }
 
-  await requireEntitlement(client, existing.data.companyId, "WEBHOOKS");
+  await requireEntitlement(existing.data.companyId, "WEBHOOKS");
   return client.from("webhook").update(sanitize(webhook)).eq("id", webhook.id);
 }
 
@@ -90,7 +90,7 @@ export async function deleteWebhook(
     };
   }
 
-  await requireEntitlement(client, existing.data.companyId, "WEBHOOKS");
+  await requireEntitlement(existing.data.companyId, "WEBHOOKS");
   return client.from("webhook").delete().eq("id", id);
 }
 
@@ -98,7 +98,7 @@ export async function deactivateWebhooks(
   client: SupabaseClient<Database>,
   companyId: string
 ) {
-  await requireEntitlement(client, companyId, "WEBHOOKS");
+  await requireEntitlement(companyId, "WEBHOOKS");
   return client
     .from("webhook")
     .update({ active: false })
@@ -147,7 +147,7 @@ export async function revealWebhookSigningSecret(
 ): Promise<
   { data: string; error: null } | { data: null; error: { message: string } }
 > {
-  await requireEntitlement(client, companyId, "WEBHOOKS");
+  await requireEntitlement(companyId, "WEBHOOKS");
   const notVisible = await requireVisibleWebhook(client, companyId, webhookId);
   if (notVisible) return { data: null, error: notVisible };
   const secret = await getWebhookSigningSecret(db, companyId, webhookId);
@@ -166,7 +166,7 @@ export async function rotateWebhookSigningSecret(
 ): Promise<
   { data: string; error: null } | { data: null; error: { message: string } }
 > {
-  await requireEntitlement(client, companyId, "WEBHOOKS");
+  await requireEntitlement(companyId, "WEBHOOKS");
   const notVisible = await requireVisibleWebhook(client, companyId, webhookId);
   if (notVisible) return { data: null, error: notVisible };
   const { rows } = await sql<{ secret: string | null }>`

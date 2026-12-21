@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -38,8 +39,8 @@ import {
   useSupplierApprovalRequired
 } from "~/hooks";
 import { purchaseInvoiceValidator } from "~/modules/invoicing/invoicing.models";
+import { isPurchaseInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
-import { isPurchaseInvoiceLocked } from "../../invoicing.models";
 import { usePurchaseInvoiceAutoFill } from "./usePurchaseInvoiceAutoFill";
 
 type PurchaseInvoiceFormValues = z.infer<typeof purchaseInvoiceValidator>;
@@ -238,8 +239,10 @@ const PurchaseInvoiceForm = ({ initialValues }: PurchaseInvoiceFormProps) => {
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
-                : !permissions.has({ "invoicing.purchaseInvoices": "Create" })
+                ? !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
+                : !permissions.has(
+                    Permissions.Invoicing.PurchaseInvoices.Create
+                  )
             }
           >
             <Trans>Save</Trans>

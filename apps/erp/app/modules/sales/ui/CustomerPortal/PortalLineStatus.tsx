@@ -6,7 +6,7 @@ import type { Database } from "@carbon/database";
 import { Status } from "@carbon/react";
 import type { z } from "zod";
 import { JOB_STATUS_COLOR_MAP } from "~/modules/production/ui/Jobs/JobStatus";
-import { SALES_STATUS_COLOR_MAP } from "../SalesOrder/SalesStatus";
+import { SALES_STATUS_COLOR_MAP } from "~/modules/sales/ui/SalesOrder/SalesStatus";
 import type { jobOperationValidator } from "./shared";
 
 type StatusColor =

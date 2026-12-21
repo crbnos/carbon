@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -21,9 +22,9 @@ import { useNavigate } from "react-router";
 import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import type { workflowValidator } from "~/modules/workflows/workflows.models";
+import { workflowValidator as validatorSchema } from "~/modules/workflows/workflows.models";
 import { path } from "~/utils/path";
-import type { workflowValidator } from "../workflows.models";
-import { workflowValidator as validatorSchema } from "../workflows.models";
 
 type WorkflowFormProps = {
   initialValues: z.infer<typeof workflowValidator>;
@@ -48,8 +49,8 @@ const WorkflowForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "workflows.workflows": "Edit" })
-    : !permissions.has({ "workflows.workflows": "Create" });
+    ? !permissions.has(Permissions.Workflows.Workflows.Edit)
+    : !permissions.has(Permissions.Workflows.Workflows.Create);
 
   return (
     <ModalDrawerProvider type="modal">

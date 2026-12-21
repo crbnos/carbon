@@ -5,10 +5,10 @@
 import type { CreatableMultiSelectProps } from "@carbon/form";
 import { CreatableMultiSelect } from "@carbon/form";
 import { useMemo, useRef } from "react";
+import SupplierAvatar from "~/components/SupplierAvatar";
 import { useDrawerItem } from "~/hooks";
 import SupplierForm from "~/modules/purchasing/ui/Supplier/SupplierForm";
 import { useSuppliers } from "~/stores";
-import SupplierAvatar from "../SupplierAvatar";
 import { useEmptyState } from "./emptyStates";
 
 type SupplierSelectProps = Omit<CreatableMultiSelectProps, "options"> & {

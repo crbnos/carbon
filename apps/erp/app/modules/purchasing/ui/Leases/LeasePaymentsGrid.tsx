@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   MENU_ITEM_SHORTCUTS,
@@ -67,7 +68,7 @@ const LeasePaymentsGrid = ({
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const canEdit =
     lease.status === "Draft" &&
-    permissions.has({ "purchasing.leases": "Edit" });
+    permissions.has(Permissions.Purchasing.Leases.Edit);
 
   const addPayment = useDisclosure();
   const regenerate = useDisclosure();

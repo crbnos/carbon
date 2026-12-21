@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -20,9 +21,10 @@ import { GroupAccountForm } from "~/modules/accounting/ui/ChartOfAccounts";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "accounting.chartOfAccounts": "Create"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.ChartOfAccounts.Create
+  );
 
   const groupAccounts = await api.accounting.getGroupAccounts({});
 
@@ -33,9 +35,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyGroupId, userId } = await authorize(request, {
-    "accounting.chartOfAccounts": "Create"
-  });
+  const { client, companyGroupId, userId } = await authorize(
+    request,
+    Permissions.Accounting.ChartOfAccounts.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(groupAccountValidator).validate(formData);

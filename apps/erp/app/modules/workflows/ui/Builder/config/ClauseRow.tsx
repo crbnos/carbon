@@ -19,12 +19,15 @@ import {
   propertyLabelKey,
   useWorkflowCatalog,
   useWorkflowLabel
-} from "../catalog";
-import { Field } from "../fields/Field";
-import type { FieldContext } from "../fields/types";
-import { ValueField } from "../fields/ValueField";
-import { issueForField, partIssuesForField } from "../issues";
-import { useValueTypeResolver } from "../useDefinition";
+} from "~/modules/workflows/ui/Builder/catalog";
+import { Field } from "~/modules/workflows/ui/Builder/fields/Field";
+import type { FieldContext } from "~/modules/workflows/ui/Builder/fields/types";
+import { ValueField } from "~/modules/workflows/ui/Builder/fields/ValueField";
+import {
+  issueForField,
+  partIssuesForField
+} from "~/modules/workflows/ui/Builder/issues";
+import { useValueTypeResolver } from "~/modules/workflows/ui/Builder/useDefinition";
 
 /**
  * One row: property, operator, value. `minmax(0,…)` on every track so a long variable
