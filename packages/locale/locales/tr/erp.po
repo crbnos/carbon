@@ -961,6 +961,9 @@ msgstr "{chainLabel}. Bu parçayı doğrudan nihai ardıla yönlendirmeyi düş�
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# satır, siparişindeki ek ücretleri veya nakliye bedelini dışarıda bırakıyor} other {# satır, siparişindeki ek ücretleri veya nakliye bedelini dışarıda bırakıyor}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {# Mount'ta kapanış kararı olmadan kapatıldı} other {# Mount'ta kapanış kararı olmadan kapatıldı}}"
+
 msgid "{code} counted"
 msgstr "{code} sayıldı"
 
@@ -1120,6 +1123,9 @@ msgstr "{discount} indirim"
 
 msgid "{dismissed} dismissed"
 msgstr "{dismissed} reddedildi"
+
+msgid "{disposition}, completes at {dueAt}"
+msgstr "{disposition}, {dueAt} tarihinde tamamlanır"
 
 msgid "{documentTypeLabel} approval rule"
 msgstr "{documentTypeLabel} onay kuralı"
@@ -1500,6 +1506,9 @@ msgstr "{selectedCount} seçildi"
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal} seçili — işlemler"
 
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {# uygunsuzluk Mount'a gönderildi} other {# uygunsuzluk Mount'a gönderildi}}"
+
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} Carbon'da kaydedilmiş bileşen yok. Stok kartının ürün ağacından inşa edin."
 
@@ -1535,6 +1544,9 @@ msgstr "{suppliersWithoutTaxCode, plural, one {# tedarikçinin bir vergi yüzdes
 
 msgid "{taxRate} tax"
 msgstr "{taxRate} vergi"
+
+msgid "{template}, set up {configuredAt}"
+msgstr "{template}, kurulum tarihi {configuredAt}"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# ay} other {# ay}}"
@@ -2309,6 +2321,9 @@ msgstr "Bir parçanın tedarik süresi, her satın alma mal kabulü muhasebeleş
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Balonlanacak bir PDF çizim veya bir STEP modeli. Dosya seçmek için tıklayın."
+
+msgid "A person completes it"
+msgstr "Bunu bir kişi tamamlar"
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "Operatörün bu adımda gördüğü bir fotoğraf veya PDF"
@@ -3846,6 +3861,9 @@ msgstr "Değişim isteğine eklendi"
 
 msgid "Added to the emails sent to customers."
 msgstr "Müşterilere gönderilen e-postalara eklenir."
+
+msgid "Added to the template: {added}"
+msgstr "Şablona eklendi: {added}"
 
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Seçilen değerler için birim fiyata eklenir, iskontolar ve marjlar öncesi. İndirim için negatif tutar kullanın."
@@ -7394,6 +7412,9 @@ msgstr "Değiştiren"
 msgid "Changed for this view only. The item's planning horizon is not updated."
 msgstr "Bu görünüm için değişti. Stok kartının planlama ufku güncellenmedi."
 
+msgid "Changed in Mount"
+msgstr "Mount'ta değişti"
+
 #. placeholder {0}: conflict.fields.join(", ")
 msgid "changed live: {0}"
 msgstr "canlı olarak değiştirildi: {0}"
@@ -7549,6 +7570,9 @@ msgstr "Toplu işi oluşturmak için sol tarafta operasyonları kontrol edin."
 
 msgid "Check Quantity"
 msgstr "Miktarı kontrol et"
+
+msgid "Check that the month is still open in your books."
+msgstr "Ayın defterlerinizde hâlâ açık olduğunu kontrol edin."
 
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Aşağıdaki ayrıntıları kontrol edin. Muhasebeleştirilmiş bir fatura düzenlenemez."
@@ -7954,11 +7978,17 @@ msgstr "Tarafından kapatıldı"
 msgid "Closed Date"
 msgstr "Kapatma Tarihi"
 
+msgid "Closed in Mount without a closure disposition"
+msgstr "Mount'ta kapanış kararı olmadan kapatıldı"
+
 msgid "Closed Job With WIP"
 msgstr "Yarı mamulü kalan kapalı iş emri"
 
 msgid "Closing"
 msgstr "Kapanış"
+
+msgid "Closing comment"
+msgstr "Kapatma yorumu"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Kapatma, sözleşmeyi bitirir. Her birim iade edilmeli veya satılmalı ve her faturalandırma dönemi faturalandırılmalıdır."
@@ -7968,6 +7998,24 @@ msgstr "Kapanış yarı mamulü"
 
 msgid "Closure blocked"
 msgstr "Kapanış engellendi"
+
+msgid "Closure disposition"
+msgstr "Kapanış kararı"
+
+msgid "Closure disposition {disposition} is not matched"
+msgstr "Kapanış kararı {disposition} eşleşmiyor"
+
+msgid "Closure disposition {disposition} needs a person"
+msgstr "Kapanış kararı {disposition} bir kişi gerektiriyor"
+
+msgid "Closure disposition changed in Mount to {now} after Carbon completed it"
+msgstr "Carbon tamamladıktan sonra Mount'ta kapanış kararı {now} olarak değişti"
+
+msgid "Closure disposition without a title"
+msgstr "Başlıksız kapanış kararı"
+
+msgid "Closure dispositions"
+msgstr "Kapanış kararları"
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "Bulut veya kendi barındırılan ortamınız."
@@ -8294,8 +8342,20 @@ msgstr "Tamamlanma tarihi"
 msgid "Completed Date"
 msgstr "Tamamlanma Tarihi"
 
+msgid "Completed from Mount"
+msgstr "Mount'tan tamamlandı"
+
+msgid "Completed in Carbon"
+msgstr "Carbon'da tamamlandı"
+
 msgid "Completed Qty"
 msgstr "Tamamlanan Miktar"
+
+msgid "Completes from Mount after the wait"
+msgstr "Beklemenin ardından Mount'tan tamamlanır"
+
+msgid "Completes from Mount at {dueAt}"
+msgstr "{dueAt} tarihinde Mount'tan tamamlanır"
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -9415,6 +9475,9 @@ msgstr "Sağlayıcının cihazları listelenemedi. Eşlenen cihazlar yine de gö
 
 msgid "Could not load operations"
 msgstr "Operasyonlar yüklenemedi"
+
+msgid "Could not load the NCs sent to Mount"
+msgstr "Mount'a gönderilen uygunsuzluklar yüklenemedi"
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP dışı depolama birimleri yüklenemedi. Bazı işaretler eksik olabilir."
@@ -11400,6 +11463,12 @@ msgstr "Silindi"
 msgid "Deleted attribute value"
 msgstr "Öznitelik değeri silindi"
 
+msgid "Deleted in Mount"
+msgstr "Mount'ta silindi"
+
+msgid "Deleted in Mount. Carbon no longer sends it."
+msgstr "Mount'ta silindi. Carbon artık göndermiyor."
+
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "Bu düzeltmeyi silmek, operasyonlarını, malzemelerini ve sonuç eşlemelerini kaldırır. Zaten oluşturulmuş iş emirleri kendi kopyasını korur."
 
@@ -12415,6 +12484,9 @@ msgstr "Her satır, fatura düzenleme tarihinde faturanın teslimat lokasyonunda
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "Her satır, sipariş tarihinde siparişin teslimat lokasyonunda stok kartının alacağı vergi kodunu ve oranı alır. Bu işlem, bir satırda temizlediğiniz vergi kodunun üzerine yazar."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "Her liste en yeni {listLimit} uygunsuzluğunu gösterir."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "Her ay kiralama çalışması, her varlığın faizini ve kullanım hakkı amortismanını muhasebeleştirir."
@@ -14409,6 +14481,9 @@ msgstr "Seri numarası kaydedilemedi"
 
 msgid "Failed to save tools"
 msgstr "Araç kaydedilemedi"
+
+msgid "Failed to send the issue again"
+msgstr "Uygunsuzluk yeniden gönderilemedi"
 
 msgid "Failed to turn on government contracting"
 msgstr "Hükümet tarafından sağlanan hizmetleri açmak başarısız oldu"
@@ -16819,9 +16894,6 @@ msgstr "Talimatlar prosedürden miras alınır."
 msgid "Integration"
 msgstr "Entegrasyon"
 
-msgid "Integration credentials"
-msgstr "Entegrasyon kimlik bilgileri"
-
 msgid "Integration not found"
 msgstr "Entegrasyon bulunamadı"
 
@@ -18025,17 +18097,29 @@ msgstr "Son itme {when} başarısız oldu: {0}"
 msgid "Last push {when}:"
 msgstr "Son gönderim {when}:"
 
+msgid "Last push on change {when}:"
+msgstr "Değişiklik sonrası son gönderim {when}:"
+
 msgid "Last pushed {lastPushed}"
 msgstr "Son gönderim: {lastPushed}"
 
 msgid "Last Quarter"
 msgstr "Son Çeyrek"
 
+msgid "Last read {lastRead}"
+msgstr "Son okuma {lastRead}"
+
 msgid "Last run"
 msgstr "Son çalışma"
 
 msgid "Last Run"
 msgstr "Son Çalıştırma"
+
+msgid "Last run failed {failedAt}"
+msgstr "Son çalıştırma başarısız oldu {failedAt}"
+
+msgid "Last run failed: {runError}"
+msgstr "Son çalıştırma başarısız oldu: {runError}"
 
 msgid "Last scheduled push {when}:"
 msgstr "Son planlanan gönderim {when}:"
@@ -19966,6 +20050,9 @@ msgstr "Hareket"
 msgid "Motion planning started — steps generate when it finishes"
 msgstr "Hareket planlaması başlatıldı — adımlar tamamlandığında oluşturulur"
 
+msgid "Mount"
+msgstr "Mount"
+
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount bu tanımlayıcıya sahip {matches} kayıt içeriyor. Fazlasını Mount'ta silin veya birleştirin, sonra yeniden gönderin."
 
@@ -20219,11 +20306,17 @@ msgstr "NBV Sonra"
 msgid "NBV at Disposal"
 msgstr "Elden Çıkarmada NBV"
 
+msgid "NC template"
+msgstr "Uygunsuzluk şablonu"
+
 msgid "NCRs by Type"
 msgstr "Tipe Göre NCR'ler"
 
 msgid "NCRs by type and priority"
 msgstr "Türe ve önceliğe göre NCR'lar"
+
+msgid "NCs are sent without their job"
+msgstr "Uygunsuzluklar işleri olmadan gönderilir"
 
 msgid "Need by"
 msgstr "Gerektiğinde"
@@ -21549,6 +21642,12 @@ msgstr "Henüz kilometre taşı yok."
 msgid "No modules found"
 msgstr "Modül bulunamadı"
 
+msgid "No NCs in this list"
+msgstr "Bu listede uygunsuzluk yok"
+
+msgid "No NCs need attention"
+msgstr "İlgilenilmesi gereken uygunsuzluk yok"
+
 msgid "No new notifications"
 msgstr "Yeni bildirim yok"
 
@@ -22245,8 +22344,14 @@ msgstr "Gerçekleştirilemez"
 msgid "Not for a company with real books"
 msgstr "Gerçek defteri olan bir şirket için değil"
 
+msgid "Not found"
+msgstr "Bulunamadı"
+
 msgid "Not funded"
 msgstr "Finanse edilmedi"
+
+msgid "Not in Mount yet"
+msgstr "Henüz Mount'ta yok"
 
 msgid "Not in service"
 msgstr "Kullanımda değil"
@@ -22286,6 +22391,9 @@ msgstr "Uygun Değil"
 msgid "Not reached"
 msgstr "Ulaşılmadı"
 
+msgid "Not read yet"
+msgstr "Henüz okunmadı"
+
 msgid "Not recorded"
 msgstr "Kaydedilmedi"
 
@@ -22310,6 +22418,9 @@ msgstr "Planlanmamış — uygun slot yok. Saklanan tarihler geriye dönük plan
 msgid "Not sent"
 msgstr "Gönderilmedi"
 
+msgid "Not sent: {problemReason}"
+msgstr "Gönderilmedi: {problemReason}"
+
 msgid "Not set"
 msgstr "Belirtilmemiş"
 
@@ -22327,6 +22438,9 @@ msgstr "Başlanmadı"
 
 msgid "Not synced"
 msgstr "Senkronize edilmedi"
+
+msgid "Not updated in Mount: {problemReason}"
+msgstr "Mount'ta güncellenmedi: {problemReason}"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Kullanılabilir stok değil. MRP ve planlama bunu saymaz, toplama da buradan almaz."
@@ -22404,6 +22518,9 @@ msgstr "Henüz hiçbir şey silinmedi. Bu Yöneticilerden biri onayladığında 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ödenmesi gereken bir şey yok. Bir dönem ödeme süresine girdiğinde faturalar otomatik olarak oluşturulur."
 
+msgid "Nothing is sent to or read from Mount."
+msgstr "Mount'a hiçbir şey gönderilmez ve Mount'tan hiçbir şey okunmaz."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "{0} için eksik yok"
@@ -22446,6 +22563,9 @@ msgstr "Henüz tanınması gereken bir şey yok. Hasılat, faturaların faturala
 
 msgid "Nothing to review"
 msgstr "İncelenecek bir şey yok"
+
+msgid "Nothing to send again"
+msgstr "Yeniden gönderilecek bir şey yok"
 
 msgid "Nothing to tie to before accounting is set up"
 msgstr "Muhasebe kurulmadan mutabakat yapılacak bir şey yok"
@@ -22720,6 +22840,9 @@ msgstr "Kirada Olan Günler"
 
 msgid "On-time delivery"
 msgstr "Zamanında teslimat"
+
+msgid "On: a record created or changed in Carbon goes to Mount a minute after the last change, or every five minutes while changes keep coming. Off: it goes in the daily push at 02:30 UTC and when you press Run."
+msgstr "Açık: Carbon'da oluşturulan veya değiştirilen bir kayıt, son değişiklikten bir dakika sonra ya da değişiklikler sürdükçe beş dakikada bir Mount'a gider. Kapalı: 02:30 UTC'deki günlük gönderimde ve Çalıştır'a bastığınızda gider."
 
 msgid "Onboard your agent to Carbon"
 msgstr "Aracınızı Carbon'a dahil edin"
@@ -25335,6 +25458,9 @@ msgstr "Üretim istisnaları"
 msgid "Production Lines"
 msgstr "Üretim satırları"
 
+msgid "Production order"
+msgstr "Üretim emri"
+
 msgid "Production planning"
 msgstr "Üretim planlama"
 
@@ -25846,11 +25972,23 @@ msgstr "Mor"
 msgid "Push"
 msgstr "Gönder"
 
+msgid "Push customers on change"
+msgstr "Değişiklikte müşterileri gönder"
+
 msgid "Push it re-dated to the first open day, keeping the original date in the narration."
 msgstr "İlk açık güne yeniden tarihlendir, orijinal tarihi açıklamada tut."
 
+msgid "Push on change"
+msgstr "Değişiklikte gönder"
+
+msgid "Push parts on change"
+msgstr "Değişiklikte parçaları gönder"
+
 msgid "Push record changes to external systems the moment they happen."
 msgstr "Kayıt değişikliklerini gerçekleştiği anda harici sistemlere gönderin."
+
+msgid "Push suppliers on change"
+msgstr "Değişiklikte tedarikçileri gönder"
 
 msgid "Push the journal without the dimension"
 msgstr "Muhasebe fişini boyut olmadan gönder"
@@ -26335,6 +26473,9 @@ msgstr "Yeniden etkinleştir"
 msgid "Reactivation"
 msgstr "Yeniden Etkinleştirme"
 
+msgid "Read from Mount {readAt}"
+msgstr "Mount'tan okundu {readAt}"
+
 msgid "Read the receipt again"
 msgstr "Mal kabulünü yeniden yükleyin"
 
@@ -26373,6 +26514,21 @@ msgstr "Yerleştirmeye hazır"
 
 msgid "Ready for Quote"
 msgstr "Teklif İçin Hazır"
+
+msgid "Ready to complete"
+msgstr "Tamamlanmaya hazır"
+
+msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
+msgstr "Tamamlanmaya hazır: {disposition} bir kişi gerektiriyor. Her parçanın kararını belirleyin ve tamamlayın."
+
+msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
+msgstr "Tamamlanmaya hazır: Mount'ta kapanış kararı olmadan kapatıldı. Her parçanın kararını belirleyin ve tamamlayın."
+
+msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
+msgstr "Tamamlanmaya hazır: kapanış kararı Mount ayarlarında eşleşmiyor. Her parçanın kararını belirleyin ve tamamlayın."
+
+msgid "Ready to complete. {reason}"
+msgstr "Tamamlanmaya hazır. {reason}"
 
 msgid "Ready to Finish"
 msgstr "Bitirmeye Hazır"
@@ -26947,6 +27103,12 @@ msgstr "Tarafından Reddedildi"
 msgid "Rejected Date"
 msgstr "Reddeden Tarihi"
 
+msgid "Rejected in Mount"
+msgstr "Mount'ta reddedildi"
+
+msgid "Rejected in Mount: {status}"
+msgstr "Mount'ta reddedildi: {status}"
+
 msgid "Rejected storage unit"
 msgstr "Reddedilen depolama birimi"
 
@@ -27382,6 +27544,9 @@ msgstr "Yeniden açılan {changed} planlama eylem"
 
 msgid "Reopened 1 planning action"
 msgstr "Yeniden açılan 1 planlama işlemi"
+
+msgid "Reopened in Mount after it was completed in Carbon"
+msgstr "Carbon'da tamamlandıktan sonra Mount'ta yeniden açıldı"
 
 msgid "Reorder"
 msgstr "Yeniden Sırala"
@@ -28370,6 +28535,9 @@ msgstr "İptal edildi"
 msgid "Rework"
 msgstr "Yeniden İşleme"
 
+msgid "Rework on every part"
+msgstr "Her parçada yeniden işleme"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Bir adım sonucunun önerdiği, yalnızca yeniden işlem operasyonları; örneğin bir kontrol somunun gevşek olduğunu bulduğunda yeniden torklama. Normal adetler bunları asla çalıştırmaz."
 
@@ -28573,6 +28741,9 @@ msgstr "Şampiyonlarınızla uygulamalı oturumlar yürütün"
 msgid "Run ID"
 msgstr "Çalıştırma ID'si"
 
+msgid "Run it again after the NC template changes in Mount"
+msgstr "Mount'ta NC şablonu değiştikten sonra yeniden çalıştırın"
+
 msgid "Run month-end close and standard reconciliations"
 msgstr "Ay sonu kapanışını ve standart mutabakatları çalıştırın"
 
@@ -28584,6 +28755,9 @@ msgstr "Ödeme partilerini çalıştırın ve yaşlandırmayı izleyin"
 
 msgid "Run Period"
 msgstr "Çalıştırma Dönemi"
+
+msgid "Run Set up NCs on the Non-conformances tab first."
+msgstr "Önce Uygunsuzluklar sekmesinde NC'leri kur'u çalıştırın."
 
 msgid "Run test"
 msgstr "Testi çalıştır"
@@ -29154,6 +29328,9 @@ msgstr "fire +{scrap}"
 
 msgid "Scrap Not Posted"
 msgstr "Muhasebeleştirilmemiş fire"
+
+msgid "Scrap of serial units"
+msgstr "Seri numaralı birimlerin firesi"
 
 msgid "Scrap Percent"
 msgstr "Fire Oranı"
@@ -29827,14 +30004,26 @@ msgstr "Satış karı: <0/>"
 msgid "Send"
 msgstr "Gönder"
 
+msgid "Send again"
+msgstr "Yeniden gönder"
+
 msgid "Send all to"
 msgstr "Tümünü şuraya gönder"
+
+msgid "Send and read NCs now"
+msgstr "NC'leri şimdi gönder ve oku"
+
+msgid "Send and read NCs now on the Actions tab sends it again"
+msgstr "Eylemler sekmesindeki NC'leri şimdi gönder ve oku onu yeniden gönderir"
 
 msgid "Send error"
 msgstr "Gönderme Hatası"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "Tahmini Gönder {serviceJobId}"
+
+msgid "Send failed"
+msgstr "Gönderme başarısız"
 
 msgid "Send Invite"
 msgstr "Davet Gönder"
@@ -29844,6 +30033,15 @@ msgstr "Davet Gönder"
 
 msgid "Send invoice"
 msgstr "Faturayı gönder"
+
+msgid "Send NCs"
+msgstr "NC'leri gönder"
+
+msgid "Send NCs to Mount"
+msgstr "NC'leri Mount'a gönder"
+
+msgid "Send NCs to Mount is off."
+msgstr "NC'leri Mount'a gönder kapalı."
 
 msgid "Send Notifications"
 msgstr "Bildirim Gönder"
@@ -29899,17 +30097,29 @@ msgstr "Gönderici Adı"
 msgid "Sending defective units back to an earlier operation to be corrected instead of scrapping them."
 msgstr "Hatalı ürünleri hurdalanması yerine, daha önceki bir operasyona düzeltilmesi için geri göndermek."
 
+msgid "Sending failed, retrying: {problemReason}"
+msgstr "Gönderme başarısız, yeniden deneniyor: {problemReason}"
+
 msgid "Sending invoice"
 msgstr "Fatura gönderiliyor"
 
+msgid "Sending to Mount again"
+msgstr "Mount'a yeniden gönderiliyor"
+
 msgid "Sending…"
 msgstr "Gönderiliyor…"
+
+msgid "Sends NCs raised since {since}"
+msgstr "{since} tarihinden beri kaydedilen uygunsuzlukları gönderir"
 
 msgid "Sends records and posted journals to this provider and brings its changes back."
 msgstr "Kayıtları ve muhasebeye işlenmiş fişleri bu sağlayıcıya gönderir ve değişikliklerini geri alır."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Bu belge aktif hale gelmeden önce onay için gönderilir."
+
+msgid "Sends waiting NCs and reads Mount now, instead of at the next run. Also sends again the NCs Mount refused."
+msgstr "Bekleyen NC'leri gönderir ve bir sonraki çalıştırmayı beklemeden Mount'u şimdi okur. Mount'un reddettiği NC'leri de yeniden gönderir."
 
 msgid "Sensor"
 msgstr "Sensör"
@@ -29952,6 +30162,9 @@ msgstr "Seri / Parti"
 
 msgid "Serial / Batch Number"
 msgstr "Seri / Parti Numarası"
+
+msgid "Serial and batch numbers"
+msgstr "Seri ve parti numaraları"
 
 msgid "Serial items require a sales order"
 msgstr "Seri ürünler satış siparişi gerektirir"
@@ -30241,6 +30454,18 @@ msgstr "E-postayı ayarla"
 msgid "Set up Email in Integrations first"
 msgstr "Önce Entegrasyonlar bölümünde e-postayı ayarlayın"
 
+msgid "Set up failed"
+msgstr "Kurulum başarısız"
+
+msgid "Set up finished"
+msgstr "Kurulum tamamlandı"
+
+msgid "Set up NCs"
+msgstr "NC'leri kur"
+
+msgid "Set up NCs reads Mount's NC template and adds the fields Carbon needs. Run it before you turn on Send NCs to Mount."
+msgstr "NC'leri kur, Mount'un NC şablonunu okur ve Carbon'un ihtiyaç duyduğu alanları ekler. NC'leri Mount'a gönder'i açmadan önce çalıştırın."
+
 msgid "Set up the right way"
 msgstr "Doğru şekilde ayarla"
 
@@ -30513,6 +30738,9 @@ msgstr "Sevk tarihi"
 
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Bu müşteriye gönderilen ve iade edilecek miktar kalan satırlar"
+
+msgid "Shipped on"
+msgstr "Sevk Tarihi"
 
 msgid "Shipped Qty"
 msgstr "Sevk Edilen Miktar"
@@ -31373,6 +31601,9 @@ msgstr "Başla"
 msgid "Started"
 msgstr "Başlangıç"
 
+msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
+msgstr "Başlatıldı. Bekleyen NC'ler bir dakika içinde Mount'a gider ve Mount okunur."
+
 msgid "Starting"
 msgstr "Başlıyor"
 
@@ -31429,6 +31660,9 @@ msgstr "Durum çağrısı: ilerleme, engeller, sırada ne var"
 
 msgid "Status Distribution"
 msgstr "Durum Dağılımı"
+
+msgid "Status in Mount"
+msgstr "Mount'taki durum"
 
 msgid "Statuses"
 msgstr "Durumlar"
@@ -33124,6 +33358,12 @@ msgstr "Hesap planı gruptaki her şirket tarafından paylaşılır. Bu şirketl
 
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "Seçilen Hizmet Satırları, bunları kendi çizelgesine göre faturalandıran yeni bir Taslak sözleşmeye taşınır. Sipariş bunları Faturalandı olarak sayar."
+
+msgid "The closure disposition"
+msgstr "Kapanış kararı"
+
+msgid "The closure disposition changed in Mount after Carbon completed it"
+msgstr "Carbon tamamladıktan sonra kapanış kararı Mount'ta değişti"
 
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "Operatörlerin işi tamamlandı olarak işaretlemek için taradığı kanban kartına basılan kod; boş bırakılırsa otomatik olarak oluşturulur."
@@ -35012,6 +35252,9 @@ msgstr "Bu seri numarası"
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Bu ortak bölüm artık mevcut değil. Bloğu kaldırın veya bölümü yeniden oluşturun."
 
+msgid "This shipment posts to {postingMonth}"
+msgstr "Bu sevkiyat {postingMonth} dönemine kaydedilecek"
+
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Bu istasyon yetkinlik kapısı geçmeli işleri çalıştırır — yalnızca nitelikli operatör vardiyada olduğu sürece çalışır; kadro tarafından atanan operatörler kullanılabilir işçiliği şekillendirir."
 
@@ -35891,8 +36134,20 @@ msgstr "Yerleşik parçaları açın"
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "Serbest bırakıldığında her iş emri için bir toplama listesi oluşturmak üzere açın."
 
+msgid "Turned off push on change"
+msgstr "Değişiklikte gönderim kapatıldı"
+
+msgid "Turned off Send NCs to Mount"
+msgstr "NC'leri Mount'a gönder kapatıldı"
+
 msgid "Turned off sync"
 msgstr "Senkronizasyon kapatıldı"
+
+msgid "Turned on push on change"
+msgstr "Değişiklikte gönderim açıldı"
+
+msgid "Turned on Send NCs to Mount"
+msgstr "NC'leri Mount'a gönder açıldı"
 
 msgid "Turned on sync"
 msgstr "Senkronizasyon açıldı"
@@ -36518,6 +36773,9 @@ msgstr "Başarıyla güncellendi"
 msgid "Updated task status"
 msgstr "Görev durumu güncellendi"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Mount güncellenemedi, yeniden deneniyor: {problemReason}"
+
 msgid "Updating…"
 msgstr "Güncelleniyor…"
 
@@ -36673,6 +36931,9 @@ msgstr "Farklı bir e-posta kullan"
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "Bu Adımda Bitmiş Alt Montajı Kullan"
+
+msgid "Use As Is on every part"
+msgstr "Her parçada Olduğu Gibi Kullan"
 
 msgid "Use console mode"
 msgstr "Konsol modunu kullan"
@@ -38181,6 +38442,9 @@ msgstr "Öncekiyle birlikte"
 
 msgid "Withdraw"
 msgstr "Geri Çek"
+
+msgid "without a title"
+msgstr "başlıksız"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "Bitiş tarihi olmayan her zaman kiralık olarak muamele görür: bir birim yalnızca sabit bir dönem içinde müşteriye devredilir. Satış olup olmadığını test etmek için bitiş tarihi ekleyin."
