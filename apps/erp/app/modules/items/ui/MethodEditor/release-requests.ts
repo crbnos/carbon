@@ -31,20 +31,39 @@ export type MethodReleaseRequest = {
   /** The author's "what changed and why". */
   note: string | null;
   decisionBy: string | null;
+  decisionByName?: string | null;
   decisionAt: string | null;
   decisionNotes: string | null;
 };
 
-/** What `methodRelease(makeMethodId)` reads for one Draft version. */
+/** Who released a version and when; the approver when a request was approved. */
+export type MethodReleased = {
+  at: string;
+  by: string;
+  byName: string | null;
+  versionLabel: string | null;
+  /** The version's release note. */
+  note: string | null;
+  approvedBy: string | null;
+  approvedByName: string | null;
+};
+
+/** What `methodRelease(makeMethodId)` reads for one version. */
 export type MethodReleaseState = {
   /** The latest request for this version; null when none was made. */
   request: MethodReleaseRequest | null;
-  approval: { required: boolean; canApprove: boolean };
+  /** Every request on this version, newest first. */
+  requests: MethodReleaseRequest[];
+  approval: { required: boolean; canApprove: boolean; approverNames: string[] };
   /** The label the version takes when made Active (`1.1.0`). */
   versionLabel: string;
   changeSize: MethodChangeSize | null;
   /** What changes from the item's Active version to this Draft. */
   diff: RevisionChange[];
+  /** Null for a version never released (a version with no snapshot). */
+  released: MethodReleased | null;
+  /** A Draft's: open jobs made from the item's Active version. Null otherwise, or with no Active version. */
+  jobImpact: { openJobs: number; fromVersionLabel: string | null } | null;
 };
 
 /** One row of `methodReleases(itemId)`, newest first. */

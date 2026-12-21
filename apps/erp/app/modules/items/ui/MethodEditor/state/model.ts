@@ -1326,3 +1326,148 @@ export function savedOperationNumber(
   const index = saved.indexOf(key);
   return index === -1 ? null : index + 1;
 }
+
+/** How an operation runs: after the one before it, or at the same time. */
+export type OperationOrder = "After Previous" | "With Previous";
+
+/** Where an operation runs in the routing, for its label, the tree's rail and the inspector. */
+export type OperationSequence = {
+  /** "8", or "8a" for one of operations that run together. */
+  label: string;
+  order: OperationOrder;
+  /** The first operation always starts a group, whatever its order says. */
+  isFirst: boolean;
+  /** The label of the operation before it in the list. */
+  previousLabel: string | null;
+  /** The labels of its group's operations, itself among them. */
+  groupLabels: readonly string[];
+  /** The labels of the group before its group. */
+  groupPrevLabels: readonly string[];
+  /** Its place in its group, from 0. */
+  groupIndex: number;
+};
+
+const orderOf = (value: unknown): OperationOrder =>
+  value === "With Previous" ? "With Previous" : "After Previous";
+
+/** Base 26 letters, for a group of more than 26: a…z, aa, ab… */
+const letters = (index: number): string =>
+  index < 26
+    ? String.fromCharCode(97 + index)
+    : letters((index - (index % 26)) / 26 - 1) + letters(index % 26);
+
+/**
+ * The sequences of operations in `keys`, grouped as the scheduler runs them
+ * (`operationGroups` in `items.utils.ts`): each group takes the next number,
+ * and each operation of a group of two or more a letter.
+ */
+function sequencesOf(
+  keys: readonly RowKey[],
+  orders: readonly OperationOrder[]
+): ReadonlyMap<RowKey, OperationSequence> {
+  const groups: number[][] = [];
+  keys.forEach((_, i) => {
+    if (i > 0 && orders[i] === "With Previous") groups.at(-1)!.push(i);
+    else groups.push([i]);
+  });
+  const labels: string[] = [];
+  groups.forEach((group, g) => {
+    group.forEach((i, at) => {
+      labels[i] = group.length > 1 ? `${g + 1}${letters(at)}` : `${g + 1}`;
+    });
+  });
+  const sequences = new Map<RowKey, OperationSequence>();
+  groups.forEach((group, g) => {
+    const groupLabels = Object.freeze(group.map((i) => labels[i]!));
+    const groupPrevLabels = Object.freeze(
+      g > 0 ? groups[g - 1]!.map((i) => labels[i]!) : []
+    );
+    group.forEach((i, groupIndex) => {
+      sequences.set(
+        keys[i]!,
+        Object.freeze({
+          label: labels[i]!,
+          order: orders[i]!,
+          isFirst: i === 0,
+          previousLabel: i > 0 ? labels[i - 1]! : null,
+          groupLabels,
+          groupPrevLabels,
+          groupIndex
+        })
+      );
+    });
+  });
+  return sequences;
+}
+
+const sequenceCache = new WeakMap<
+  readonly RowKey[],
+  {
+    orders: readonly OperationOrder[];
+    sequences: ReadonlyMap<RowKey, OperationSequence>;
+    labels: ReadonlyMap<RowKey, string>;
+  }
+>();
+
+/** An operation's order with the user's edit laid over the saved one. */
+function currentOrder(m: MethodModel, key: RowKey): OperationOrder {
+  const edits = m.edits.get(key);
+  return orderOf(
+    edits?.has("operationOrder")
+      ? edits.get("operationOrder")
+      : m.rows.get(key)?.data.operationOrder
+  );
+}
+
+function sequenceEntry(m: MethodModel) {
+  const list = m.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  const orders = list.map((key) => currentOrder(m, key));
+  const cached = sequenceCache.get(list);
+  // The list is replaced by a create, move or delete; an order edit is not,
+  // so the orders are compared too.
+  if (cached && cached.orders.every((o, i) => o === orders[i])) return cached;
+  const sequences = sequencesOf(list, orders);
+  const entry = {
+    orders,
+    sequences,
+    labels: new Map([...sequences].map(([k, s]) => [k, s.label] as const))
+  };
+  sequenceCache.set(list, entry);
+  return entry;
+}
+
+/**
+ * PURE. The label each operation shows ("Op 8", "Op 8a"): operations that run
+ * together (`With Previous`) share a number and take a letter each, as the
+ * scheduler groups them. [A, B with A, C] → 1a, 1b, 2. The first operation
+ * never runs with one before it. Read from the user's edits; cached by the
+ * operation list and its orders.
+ */
+export function operationLabels(m: MethodModel): ReadonlyMap<RowKey, string> {
+  return sequenceEntry(m).labels;
+}
+
+/** PURE. Each operation's place in the routing: see `OperationSequence`. Same cache as `operationLabels`. */
+export function operationSequences(
+  m: MethodModel
+): ReadonlyMap<RowKey, OperationSequence> {
+  return sequenceEntry(m).sequences;
+}
+
+/** PURE. The label a saved operation had before the draft, by its saved order and grouping; null for a new one. */
+export function savedOperationLabel(
+  m: MethodModel,
+  key: RowKey
+): string | null {
+  if (m.created.has(key) || !m.rows.has(key)) return null;
+  const order = (k: RowKey) => Number(m.rows.get(k)!.data.order);
+  const saved = [...m.rows.keys()]
+    .filter((k) => k.startsWith("operation:") && !m.created.has(k))
+    .sort((a, b) => order(a) - order(b));
+  return (
+    sequencesOf(
+      saved,
+      saved.map((k) => orderOf(m.rows.get(k)!.data.operationOrder))
+    ).get(key)?.label ?? null
+  );
+}

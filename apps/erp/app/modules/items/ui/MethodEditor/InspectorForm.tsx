@@ -101,36 +101,103 @@ export function RowForm({
   );
 }
 
-/** A titled group of fields, one or two columns by the pane's width. */
+/**
+ * Property rows: each `Field`'s form control lays its own label beside its
+ * input once the pane is wide enough, and stacks them when it is narrow. The
+ * label stays the control's own, so its accessible name and glossary help
+ * are kept. Children are `Field`s: `Field div > FormControl div > label, input,
+ * helper`; anything after the label goes in the value column, and so does a
+ * Field's "Before your edit" line.
+ */
+const PROPERTY_ROWS = cn(
+  "flex flex-col gap-3",
+  "@md:[&>div>div:first-child]:grid @md:[&>div>div:first-child]:grid-cols-[8rem_minmax(0,1fr)]",
+  "@md:[&>div>div:first-child]:items-center @md:[&>div>div:first-child]:gap-x-3 @md:[&>div>div:first-child]:gap-y-1",
+  "@md:[&>div>div:first-child>*:not(label)]:col-start-2",
+  "@md:[&>div>p]:pl-[8.75rem]"
+);
+
+/**
+ * A group of fields. `grid` (the default) shows them as property rows: label
+ * beside value. With `grid={false}` the children lay themselves out. A title
+ * is only for a group the reader needs named.
+ */
 export function Section({
   title,
   description,
+  action,
   children,
   grid = true
 }: {
-  title: ReactNode;
+  title?: ReactNode;
   description?: ReactNode;
+  /** A control at the title's end, such as "Add step". */
+  action?: ReactNode;
   children: ReactNode;
   grid?: boolean;
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="text-sm font-medium text-foreground">{title}</h3>
-        {description && (
-          <p className="text-xs text-muted-foreground text-pretty">
-            {description}
-          </p>
-        )}
-      </div>
-      {grid ? (
-        <div className="grid grid-cols-1 gap-x-4 gap-y-3 @md:grid-cols-2">
-          {children}
+      {(title || description || action) && (
+        <div className="flex min-h-8 items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {title && (
+              <h3 className="text-sm font-medium text-foreground">{title}</h3>
+            )}
+            {description && (
+              <p className="text-xs text-muted-foreground text-pretty">
+                {description}
+              </p>
+            )}
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
         </div>
-      ) : (
-        children
       )}
+      {grid ? <div className={PROPERTY_ROWS}>{children}</div> : children}
     </section>
+  );
+}
+
+/**
+ * The row's name, set as the pane's title: a borderless input that shows a
+ * border only on hover and focus. It is the one place the name is edited.
+ */
+export function TitleField({
+  name,
+  label,
+  placeholder
+}: {
+  name: string;
+  label: string;
+  placeholder: string;
+}) {
+  const { row, set, isDisabled } = useRowForm();
+  const typing = useReportTyping(row.key);
+  return (
+    <Field name={name} label={label}>
+      <input
+        name={name}
+        aria-label={label}
+        defaultValue={text(row.values[name])}
+        placeholder={placeholder}
+        disabled={isDisabled}
+        autoComplete="off"
+        className="-mx-2 h-9 w-[calc(100%+1rem)] min-w-0 rounded-md border border-transparent bg-transparent px-2 text-lg font-semibold tracking-tight text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:hover:border-transparent"
+        onChange={(e) => typing.type(name, e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            e.currentTarget.value = text(row.values[name]);
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={(e) => {
+          if (e.currentTarget.value !== text(row.values[name]))
+            set({ [name]: e.currentTarget.value });
+          typing.done();
+        }}
+      />
+    </Field>
   );
 }
 

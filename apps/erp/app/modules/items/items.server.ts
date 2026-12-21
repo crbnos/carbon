@@ -2088,6 +2088,8 @@ export const requestMethodRelease = defineServiceFn({
  * @remarks
  * Cancels the version's waiting release request, so the version takes
  * changes again. The one who asked or an approver of the item withdraws it.
+ * When no approval rule covers the item any more, no one can decide the
+ * request: anyone who may edit the item's method withdraws it.
  *
  * @param makeMethodId - The Draft make method version
  *
@@ -2115,17 +2117,21 @@ export const withdrawMethodRelease = defineServiceFn({
         makeMethodId,
         companyId
       );
-      if (
-        !covered ||
-        !(await canApproveMethodChanges(
-          ctx.asSystem.supabase,
-          companyId,
-          covered.scope.itemId,
-          ctx.auditUserId
-        ))
-      ) {
+      // With no rule left, no one can decide the request: an editor of the
+      // method withdraws it, so the Draft takes changes again.
+      const refused = covered
+        ? !(await canApproveMethodChanges(
+            ctx.asSystem.supabase,
+            companyId,
+            covered.scope.itemId,
+            ctx.auditUserId
+          ))
+        : !!(await ctx.check(makeMethodEditRule, { makeMethodId }));
+      if (refused) {
         return new ForbiddenRefusal({
-          message: "Only the one who asked or an approver withdraws a request"
+          message: covered
+            ? "Only the one who asked or an approver withdraws a request"
+            : "Only the one who asked or an editor of the method withdraws a request"
         });
       }
     }
@@ -2228,11 +2234,18 @@ export const decideMethodRelease = defineServiceFn({
  * Get a method version's release
  *
  * @remarks
- * The version's latest release request (null when none was made), whether
- * its release needs approval, whether you approve it and who does, the label and size
- * a Draft's release would have, and `diff`: each row the release changes
- * from the item's Active version, as a commit's history names it (empty for
- * the item's first release, or a version that is not a Draft).
+ * Whether the version's release needs approval, whether you approve it and
+ * who does, the label and size a Draft's release would have, and `diff`:
+ * each row the release changes from the item's Active version, as a
+ * commit's history names it (empty for the item's first release, or a
+ * version that is not a Draft). `requests` lists every release request on
+ * the version, newest first, with who decided it; `request` is the latest
+ * (null when none was made). `released` says who released a version and
+ * when, its label, release note and the approver who approved its request
+ * (null for a version never released). For a Draft, `jobImpact` counts the
+ * open jobs made from the item's Active version, the version its release
+ * replaces (null when the item has no Active version, or the version is not
+ * a Draft).
  *
  * @param makeMethodId - The make method version
  *
@@ -2245,14 +2258,29 @@ export const getMethodRelease = defineServiceFn({
     const companyId = ctx.company.id;
     const db = ctx.asSystem.pg;
     const version = await db
-      .selectFrom("makeMethod")
-      .select(["status", "version", "versionLabel"])
-      .where("id", "=", makeMethodId)
-      .where("companyId", "=", companyId)
+      .selectFrom("makeMethod as m")
+      .leftJoin("methodVersionSnapshot as s", (join) =>
+        join
+          .onRef("s.makeMethodId", "=", "m.id")
+          .onRef("s.companyId", "=", "m.companyId")
+      )
+      .leftJoin("user as u", "u.id", "s.createdBy")
+      .select([
+        "m.itemId",
+        "m.status",
+        "m.version",
+        "m.versionLabel",
+        "m.releaseNote",
+        "s.createdAt as releasedAt",
+        "s.createdBy as releasedBy",
+        "u.fullName as releasedByName"
+      ])
+      .where("m.id", "=", makeMethodId)
+      .where("m.companyId", "=", companyId)
       .executeTakeFirst();
     if (!version) return new NotFoundRefusal({ message: "Method not found" });
     const draft = version.status === "Draft";
-    const [requests, covered, preview, diff] = await Promise.all([
+    const [requests, covered, preview, diff, jobImpact] = await Promise.all([
       service.getMethodReleaseRequests(db, { makeMethodId }, companyId),
       service.methodReleaseRule(
         ctx.asSystem.supabase,
@@ -2261,7 +2289,8 @@ export const getMethodRelease = defineServiceFn({
         companyId
       ),
       draft ? service.previewVersionRelease(db, makeMethodId, companyId) : null,
-      draft ? service.methodReleaseChanges(db, makeMethodId, companyId) : []
+      draft ? service.methodReleaseChanges(db, makeMethodId, companyId) : [],
+      draft ? service.draftJobImpact(db, version.itemId, companyId) : null
     ]);
     const [canApprove, approverNames] = covered
       ? await Promise.all([
@@ -2279,28 +2308,42 @@ export const getMethodRelease = defineServiceFn({
           )
         ])
       : ([false, []] as [boolean, string[]]);
-    const latest = requests[0];
+    const releaseRequests = requests.map((request) => ({
+      id: request.id,
+      status: request.status,
+      requestedBy: request.requestedBy,
+      requestedByName: request.requestedByName,
+      requestedAt: request.requestedAt,
+      note: request.note,
+      decisionBy: request.decisionBy,
+      decisionByName: request.decisionByName,
+      decisionAt: request.decisionAt,
+      decisionNotes: request.decisionNotes
+    }));
+    const approved = releaseRequests.find((r) => r.status === "Approved");
     return {
-      request: latest
-        ? {
-            id: latest.id,
-            status: latest.status,
-            requestedBy: latest.requestedBy,
-            requestedByName: latest.requestedByName,
-            requestedAt: latest.requestedAt,
-            note: latest.note,
-            decisionBy: latest.decisionBy,
-            decisionAt: latest.decisionAt,
-            decisionNotes: latest.decisionNotes
-          }
-        : null,
+      request: releaseRequests[0] ?? null,
+      requests: releaseRequests,
       approval: { required: !!covered, canApprove, approverNames },
       versionLabel:
         preview?.versionLabel ??
         version.versionLabel ??
         `${Number(version.version)}.0.0`,
       changeSize: preview?.changeSize ?? null,
-      diff
+      diff,
+      released:
+        version.releasedAt !== null && version.releasedBy !== null
+          ? {
+              at: String(version.releasedAt),
+              by: version.releasedBy,
+              byName: version.releasedByName ?? null,
+              versionLabel: version.versionLabel,
+              note: version.releaseNote,
+              approvedBy: approved?.decisionBy ?? null,
+              approvedByName: approved?.decisionByName ?? null
+            }
+          : null,
+      jobImpact
     };
   }
 });

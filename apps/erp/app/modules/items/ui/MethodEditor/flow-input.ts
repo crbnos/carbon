@@ -12,7 +12,9 @@ import {
   EMPTY_KEYS,
   groupKey,
   type MethodModel,
+  operationLabels,
   operationNumbers,
+  savedOperationLabel,
   savedOperationNumber,
   type RowChange,
   type RowKey,
@@ -48,6 +50,8 @@ export type FlowOperation = {
   /** null for an operation the editor created. */
   id: string | null;
   number: number;
+  /** What the operation shows: "8", or "8a" when it runs with others (`operationLabels`). */
+  label: string;
   operationOrder: "After Previous" | "With Previous";
   operationType: Database["public"]["Enums"]["operationType"];
   description: string;
@@ -103,6 +107,7 @@ export function flowInputOf(
     entity: "step" | "tool" | "parameter" | "material"
   ) => model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
   const numbers = operationNumbers(model);
+  const labels = operationLabels(model);
   // Off rows are left off jobs and quotes, so the flow leaves them out too.
   // An off operation keeps its number: the others' numbers do not shift.
   const isOn = (key: RowKey) => values(key).active !== false;
@@ -122,12 +127,17 @@ export function flowInputOf(
     };
   };
 
-  const operationOf = (key: RowKey, number: number): FlowOperation => {
+  const operationOf = (
+    key: RowKey,
+    number: number,
+    label: string
+  ): FlowOperation => {
     const v = values(key);
     return {
       key,
       id: model.rows.get(key)?.id ?? null,
       number,
+      label,
       operationOrder:
         v.operationOrder === "With Previous"
           ? "With Previous"
@@ -167,7 +177,9 @@ export function flowInputOf(
     model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
   const operations = allOperations
     .filter(isOn)
-    .map((key) => operationOf(key, numbers.get(key) ?? 0));
+    .map((key) =>
+      operationOf(key, numbers.get(key) ?? 0, labels.get(key) ?? "")
+    );
   const offOperationKeys = new Set<string>(
     allOperations.filter((key) => !isOn(key))
   );
@@ -182,7 +194,13 @@ export function flowInputOf(
   // A deleted row leaves its list, but its own children stay.
   const deleted = [...model.deleted]
     .filter((key) => key.startsWith("operation:") && model.rows.get(key)?.id)
-    .map((key) => operationOf(key, savedOperationNumber(model, key) ?? 0))
+    .map((key) =>
+      operationOf(
+        key,
+        savedOperationNumber(model, key) ?? 0,
+        savedOperationLabel(model, key) ?? ""
+      )
+    )
     .toSorted((a, b) => a.number - b.number);
 
   // A correction names the operation it goes back to by id; the flow by key.

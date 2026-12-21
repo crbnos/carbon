@@ -12,6 +12,7 @@ const op = (overrides: Partial<FlowOperation> = {}): FlowOperation => ({
   key: "operation:op10" as RowKey,
   id: "op10",
   number: 10,
+  label: "10",
   operationOrder: "After Previous",
   operationType: "Process",
   description: "Cut",

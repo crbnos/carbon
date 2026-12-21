@@ -57,7 +57,7 @@ test.describe("items.method-change-requests", () => {
     await app.goto(`/x/part/${part.id}/details`);
     await openMethod(ui);
     await addMethodOperation(ui, process);
-    await ui.type("Description", operation);
+    await ui.type("Operation name", operation);
     await saveMethod(ui);
     await app.goto(`/x/part/${part.id}/details`);
     await addMethodStep(ui, {
@@ -71,7 +71,7 @@ test.describe("items.method-change-requests", () => {
     // The Admin is not on the rule, and still saves the Draft directly.
     await app.goto(draft);
     await selectRow(ui, step);
-    await ui.type("Name", renamed);
+    await ui.type("Step name", renamed);
     await ui.press("Review and save");
     await ui.save(commit, { message: faker.lorem.sentence() });
     await ui.sees("Method saved");

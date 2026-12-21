@@ -18,11 +18,14 @@ import {
   loadModel,
   type MethodModel,
   moveRows,
+  operationLabels,
   operationNumbers,
+  operationSequences,
   placeRow,
   redoCommand,
   rowChange,
   rowsListedUnder,
+  savedOperationLabel,
   savedOperationNumber,
   linkStep,
   setFields,
@@ -715,6 +718,64 @@ describe("operationNumbers", () => {
       "operation:o20": 1,
       "operation:mid": 2,
       "operation:o10": 3
+    });
+  });
+});
+
+describe("operationLabels", () => {
+  // Four operations A, B, C, D in that order, each "After Previous".
+  const four = () => {
+    const m = fresh();
+    run(createRow(m, { entity: "operation", parent: null, fields: {} }, "c"));
+    run(createRow(m, { entity: "operation", parent: null, fields: {} }, "d"));
+    return m;
+  };
+  const labels = (m: MethodModel) => [...operationLabels(m).values()];
+  const withPrevious = { operationOrder: "With Previous" };
+
+  it("numbers operations that run one after another 1, 2, 3…", () => {
+    expect(labels(four())).toEqual(["1", "2", "3", "4"]);
+  });
+
+  it("relabels when an operation's order changes, and back when undone", () => {
+    const m = four();
+    const before = operationLabels(m);
+    const command = run(setFields(m, "operation:d", withPrevious));
+    expect(labels(m)).toEqual(["1", "2", "3a", "3b"]);
+    undoCommand(command);
+    expect(labels(m)).toEqual(["1", "2", "3", "4"]);
+    // Each change of order computes the labels again; no change returns the cached ones.
+    expect(operationLabels(m)).not.toBe(before);
+    expect(operationLabels(m)).toBe(operationLabels(m));
+  });
+
+  it("reads a saved With Previous and moves its group with a move", () => {
+    const head = doc();
+    head.rows.operation[0]!.operationOrder = "With Previous";
+    const m = buildModel(head);
+    expect(labels(m)).toEqual(["1a", "1b"]);
+    run(moveRows(m, ["operation:o20"], { after: null }));
+    // Now first, it starts the routing; the one after it runs after it.
+    expect(labels(m)).toEqual(["1", "2"]);
+    expect(savedOperationLabel(m, "operation:o20")).toBe("1b");
+  });
+
+  it("gives each operation its group and the group before it", () => {
+    const m = four();
+    run(setFields(m, "operation:c", withPrevious));
+    expect(operationSequences(m).get("operation:c")).toEqual({
+      label: "2b",
+      order: "With Previous",
+      isFirst: false,
+      previousLabel: "2a",
+      groupLabels: ["2a", "2b"],
+      groupPrevLabels: ["1"],
+      groupIndex: 1
+    });
+    expect(operationSequences(m).get("operation:o10")).toMatchObject({
+      isFirst: true,
+      previousLabel: null,
+      groupPrevLabels: []
     });
   });
 });

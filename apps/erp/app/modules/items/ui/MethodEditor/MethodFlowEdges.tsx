@@ -161,10 +161,10 @@ export function useFlowEdgeLabel(): (label: FlowEdgeLabel) => ReactNode {
     }
     if ("continue" in label) return t`Continue`;
     if ("back" in label) {
-      const { number, attempts } = label.back;
+      const { label: op, attempts } = label.back;
       return attempts === null
-        ? t`Back to Op ${number}, no limit`
-        : t`Back to Op ${number}, max ${attempts}`;
+        ? t`Back to Op ${op}, no limit`
+        : t`Back to Op ${op}, max ${attempts}`;
     }
     if ("attempts" in label)
       return (
@@ -273,10 +273,10 @@ function useFlowEdgeExplanation(): (label: FlowEdgeLabel) => string {
     if ("continue" in label)
       return t`After the correction, the unit goes on to the next operation without a second check.`;
     if ("back" in label) {
-      const { number, attempts } = label.back;
+      const { label: op, attempts } = label.back;
       return attempts === null
-        ? t`After the correction, the unit goes back to Op ${number} and runs every operation from there again, up to the one that sent it, with no limit.`
-        : t`After the correction, the unit goes back to Op ${number} and runs every operation from there again, up to the one that sent it, at most ${attempts} times.`;
+        ? t`After the correction, the unit goes back to Op ${op} and runs every operation from there again, up to the one that sent it, with no limit.`
+        : t`After the correction, the unit goes back to Op ${op} and runs every operation from there again, up to the one that sent it, at most ${attempts} times.`;
     }
     if ("attempts" in label) {
       const count = label.attempts;

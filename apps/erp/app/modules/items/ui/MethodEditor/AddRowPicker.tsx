@@ -23,11 +23,16 @@ import {
   TOOL_TYPES
 } from "./ItemSearch";
 import { useMethodEditorStore } from "./state/hooks";
-import type { RowKey } from "./state/model";
+import type { OperationOrder, RowKey } from "./state/model";
 
 /** What the picker adds, and where. A material or tool under `parent` (an operation), or the whole method when null. */
 export type AddRowTarget =
-  | { entity: "operation"; after?: RowKey | null }
+  | {
+      entity: "operation";
+      after?: RowKey | null;
+      /** "With Previous" adds one that runs with the operation before it. */
+      operationOrder?: OperationOrder;
+    }
   | { entity: "material"; parent: RowKey | null }
   | { entity: "tool"; parent: RowKey };
 
@@ -87,7 +92,12 @@ function ProcessResults({
       entity: "operation",
       parent: null,
       after: target.after,
-      fields: { processId, description: name, operationType: "Process" }
+      fields: {
+        processId,
+        description: name,
+        operationType: "Process",
+        ...(target.operationOrder && { operationOrder: target.operationOrder })
+      }
     });
     if (key) onAdded(key);
   };

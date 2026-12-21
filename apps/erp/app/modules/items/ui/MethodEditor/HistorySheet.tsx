@@ -4,6 +4,7 @@
 
 import { useLoaderQuery } from "@carbon/query";
 import {
+  Badge,
   Button,
   Drawer,
   DrawerBody,
@@ -16,7 +17,12 @@ import {
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
-import { LuChevronDown, LuChevronRight, LuHistory } from "react-icons/lu";
+import {
+  LuChevronDown,
+  LuChevronRight,
+  LuHistory,
+  LuTag
+} from "react-icons/lu";
 import { Link } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { usePeople } from "~/stores";
@@ -28,6 +34,10 @@ import type {
 } from "../../items.utils";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { ChangeStoryView } from "./ChangeStory";
+import {
+  type ReleaseRequestStatus,
+  useMethodRelease
+} from "./release-requests";
 import { reviewContext, reviewGroups } from "./review-diff";
 import { useMethodEditor } from "./state/hooks";
 
@@ -70,7 +80,9 @@ export function HistorySheet({
             <Trans>History</Trans>
           </DrawerTitle>
           <DrawerDescription>
-            <Trans>Every saved change to this method, newest first.</Trans>
+            <Trans>
+              Its release and every saved change to this version, newest first.
+            </Trans>
           </DrawerDescription>
         </DrawerHeader>
         <DrawerBody>
@@ -96,6 +108,7 @@ function HistoryList() {
 
   return (
     <ul className="flex w-full flex-col gap-2">
+      {root.type === "make" && <ReleaseEvents makeMethodId={root.id} />}
       {pages.map((before, index) => (
         <Page
           key={before ?? "head"}
@@ -173,6 +186,144 @@ function Page({
       )}
     </>
   );
+}
+
+/**
+ * The version's release and its release requests, above its commits: who
+ * released it and who approved it, and each request that was turned down,
+ * withdrawn or still waits. An approved request is told by the release.
+ */
+function ReleaseEvents({ makeMethodId }: { makeMethodId: string }) {
+  const { t } = useLingui();
+  const release = useMethodRelease(makeMethodId);
+  const state = release.data;
+  if (!state) return null;
+  const { released } = state;
+  const open = state.requests.filter((r) => r.status !== "Approved");
+  // Approving a request is what releases the version: the releaser approved it.
+  const approved = state.requests.find((r) => r.status === "Approved");
+  return (
+    <>
+      {released && (
+        <li className="flex items-start gap-3 rounded-lg border border-border px-3 py-2">
+          <EmployeeAvatar
+            employeeId={released.by}
+            size="xxs"
+            withName={false}
+          />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+              <Badge variant="green" className="shrink-0">
+                <LuTag className="mr-1 size-3" />
+                {released.versionLabel
+                  ? `v${released.versionLabel}`
+                  : t`Released`}
+              </Badge>
+              <span className="font-medium">
+                {released.byName ?? t`Someone`}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                <Trans>released it</Trans> · {formatRelativeTime(released.at)}
+              </span>
+            </span>
+            {released.note && (
+              <span className="text-sm text-muted-foreground">
+                {released.note}
+              </span>
+            )}
+            <span className="text-xs text-muted-foreground">
+              {approved ? (
+                approved.requestedBy === released.by ? (
+                  <Trans>Released by an approver of this item</Trans>
+                ) : (
+                  <Trans>
+                    Requested by {approved.requestedByName ?? t`Someone`},
+                    approved by {released.byName ?? t`Someone`}
+                  </Trans>
+                )
+              ) : (
+                <Trans>Released without an approval request</Trans>
+              )}
+            </span>
+          </span>
+        </li>
+      )}
+      {open.map((request) => (
+        <li
+          key={request.id}
+          className="flex items-start gap-3 rounded-lg border border-border px-3 py-2"
+        >
+          <EmployeeAvatar
+            employeeId={request.requestedBy}
+            size="xxs"
+            withName={false}
+          />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+              <ReleaseRequestBadge status={request.status} />
+              <span className="font-medium">
+                {request.requestedByName ?? t`Someone`}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                <Trans>asked for its release</Trans> ·{" "}
+                {formatRelativeTime(request.requestedAt)}
+              </span>
+            </span>
+            {request.note && (
+              <span className="text-sm text-muted-foreground">
+                {request.note}
+              </span>
+            )}
+            {request.status === "Rejected" && (
+              <span className="text-xs text-muted-foreground">
+                {request.decisionNotes ? (
+                  <Trans>
+                    Turned down by {request.decisionByName ?? t`Someone`}:{" "}
+                    {request.decisionNotes}
+                  </Trans>
+                ) : (
+                  <Trans>
+                    Turned down by {request.decisionByName ?? t`Someone`}
+                  </Trans>
+                )}
+              </span>
+            )}
+          </span>
+        </li>
+      ))}
+    </>
+  );
+}
+
+function ReleaseRequestBadge({ status }: { status: ReleaseRequestStatus }) {
+  switch (status) {
+    case "Pending":
+      return (
+        <Badge variant="yellow" className="shrink-0">
+          <Trans>Release requested</Trans>
+        </Badge>
+      );
+    case "Rejected":
+      return (
+        <Badge variant="red" className="shrink-0">
+          <Trans>Release turned down</Trans>
+        </Badge>
+      );
+    case "Cancelled":
+      return (
+        <Badge variant="gray" className="shrink-0">
+          <Trans>Release withdrawn</Trans>
+        </Badge>
+      );
+    case "Approved":
+      return (
+        <Badge variant="green" className="shrink-0">
+          <Trans>Release approved</Trans>
+        </Badge>
+      );
+    default:
+      return status satisfies never;
+  }
 }
 
 function SourceText({ source }: { source: MethodRevisionSource }) {

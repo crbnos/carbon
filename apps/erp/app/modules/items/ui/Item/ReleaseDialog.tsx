@@ -20,7 +20,11 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { path } from "~/utils/path";
 import type { MethodChangeSize } from "../../items.utils";
-import { useReleaseAction } from "../MethodEditor/release-requests";
+import {
+  useMethodRelease,
+  useReleaseAction
+} from "../MethodEditor/release-requests";
+import { JobImpactNote } from "../MethodEditor/ReleaseRequestsSheet";
 
 /**
  * Make Active for an item's method version, asking what changed and why. Under
@@ -85,6 +89,7 @@ function ReleaseForm({
       toast.error(data.message ?? t`The version was not made Active`)
   });
   const request = useReleaseAction({ onDone: onClose });
+  const release = useMethodRelease(makeMethodId);
   const isPending = activate.isPending || request.isPending;
 
   // Whole sentences per size, so each translates as one.
@@ -137,7 +142,8 @@ function ReleaseForm({
             .join(" ")}
         </ModalDescription>
       </ModalHeader>
-      <ModalBody>
+      <ModalBody className="flex flex-col gap-4">
+        {release.data && <JobImpactNote state={release.data} />}
         <div className="flex w-full flex-col gap-1.5">
           <Label htmlFor={noteId}>
             <Trans>What changed and why</Trans>

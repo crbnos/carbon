@@ -15,7 +15,10 @@ import {
   EMPTY_LINKS,
   groupKey,
   isOff,
-  operationNumbers,
+  operationLabels,
+  type OperationOrder,
+  type OperationSequence,
+  operationSequences,
   type Row,
   type RowChange,
   type RowKey,
@@ -66,12 +69,69 @@ export function useLabels(): MethodLabels {
 
 export type RowView = Row & { values: Readonly<Record<string, unknown>> };
 
-/** The number an operation shows ("Op 20"), as the server will save it; "" for no operation. */
+/**
+ * The label an operation shows ("Op 20", "Op 8a" for one that runs with
+ * others), by its place and grouping now; "" for no operation.
+ */
 export function useOperationNumber(key: RowKey | null): string {
-  return useMethodEditor((s) => {
-    const number = key ? operationNumbers(s.model).get(key) : undefined;
-    return number === undefined ? "" : String(number);
-  });
+  return useMethodEditor((s) =>
+    key ? (operationLabels(s.model).get(key) ?? "") : ""
+  );
+}
+
+/** An operation's place in the routing: its label, order and group. Null for no operation. */
+export function useOperationSequence(
+  key: RowKey | null
+): OperationSequence | null {
+  return useMethodEditor((s) =>
+    key ? (operationSequences(s.model).get(key) ?? null) : null
+  );
+}
+
+/** Opens the add-operation picker; the workspace provides it. */
+export type AddOperation = (at?: {
+  after: RowKey;
+  operationOrder: OperationOrder;
+}) => void;
+
+const AddOperationContext = createContext<AddOperation | null>(null);
+export const AddOperationProvider = AddOperationContext.Provider;
+
+/**
+ * What can be done to how an operation runs, each one undo step:
+ * `runAlongside` runs it with the one before it, `runAfter` after it, and
+ * `addAlongside` opens the picker for a new operation right after it that
+ * runs with it. `runAlongside` is null for the first operation.
+ */
+export function useOperationSequenceActions(key: RowKey | null): {
+  runAlongside: (() => void) | null;
+  runAfter: () => void;
+  addAlongside: () => void;
+} {
+  const store = useMethodEditorStore();
+  const add = useContext(AddOperationContext);
+  const isFirst = useMethodEditor((s) =>
+    key ? (operationSequences(s.model).get(key)?.isFirst ?? true) : true
+  );
+  return useMemo(
+    () => ({
+      runAlongside:
+        key && !isFirst
+          ? () =>
+              store
+                .getState()
+                .setFields(key, { operationOrder: "With Previous" })
+          : null,
+      runAfter: () => {
+        if (key)
+          store.getState().setFields(key, { operationOrder: "After Previous" });
+      },
+      addAlongside: () => {
+        if (key) add?.({ after: key, operationOrder: "With Previous" });
+      }
+    }),
+    [key, isFirst, store, add]
+  );
 }
 
 /** One row with its edits laid over it. Its identity changes only when that row or its edits do. */

@@ -51,11 +51,10 @@ async function create({ app, ui }: RecordContext, input: OperationInput) {
   // A new operation asks for its process first; the rest is set in the
   // inspector it opens in.
   await addMethodOperation(ui, input.workCenter.process);
-  await ui.type("Description", description);
-  if (input.operationType)
-    await ui.choose("Operation type", input.operationType);
+  await ui.type("Operation name", description);
+  if (input.operationType) await ui.choose("Type", input.operationType);
   const laborTime = faker.number.int({ min: 1, max: 60 });
-  await ui.choose("Work center · where it is done", input.workCenter.name);
+  await ui.choose("Work center", input.workCenter.name);
   await ui.type("Labor", laborTime);
   await saveMethod(ui);
   return {

@@ -339,7 +339,7 @@ function OperationNodeImpl(props: NodeProps) {
       : null;
   const shownParts = op.parts.slice(0, MAX_PARTS);
   const moreParts = op.parts.length - shownParts.length;
-  const number = op.number;
+  const number = op.label;
 
   const process = op.processId ? labels.processes[op.processId] : null;
   const details = (

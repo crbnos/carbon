@@ -33,11 +33,11 @@ export type FlowNode =
       /** The step results that lead to it, for its hover card. */
       triggers: { stepName: string; label: FlowEdgeLabel }[];
       /**
-       * Where a correction that goes back sends the unit, by Op number, and
+       * Where a correction that goes back sends the unit, by Op label, and
        * the last operation it runs again; null when it does not go back or
        * its operation is gone.
        */
-      back: { to: number; through: number } | null;
+      back: { to: string; through: string } | null;
     } & FlowPlace)
   | ({
       kind: "decision";
@@ -68,7 +68,7 @@ export type FlowEdgeLabel =
   | { other: true }
   | { reinspect: number | null }
   | { continue: true }
-  | { back: { number: number; attempts: number | null } }
+  | { back: { label: string; attempts: number | null } }
   | { attempts: number }
   | { reject: true }
   | { quantity: number };
@@ -336,16 +336,22 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
       correction.targetOperationKey !== null
         ? byKey.get(correction.targetOperationKey)
         : undefined;
-    const through = Math.max(
-      0,
-      ...results.map((r) => byKey.get(r.operationKey)!.number)
-    );
+    // The last operation that leads here, by its place.
+    const through = results
+      .map((r) => byKey.get(r.operationKey)!)
+      .reduce<FlowOperation | null>(
+        (last, op) => (last && last.number >= op.number ? last : op),
+        null
+      );
     nodes.push({
       kind: "correction",
       id,
       correction,
       triggers: results.map(({ stepName, label }) => ({ stepName, label })),
-      back: backTo && through > 0 ? { to: backTo.number, through } : null,
+      back:
+        backTo && through && through.number > 0
+          ? { to: backTo.label, through: through.label }
+          : null,
       column,
       lane,
       slot: 0
@@ -391,7 +397,7 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
           target: opId(backTo.key),
           kind: "return",
           label: {
-            back: { number: backTo.number, attempts: correction.maxAttempts }
+            back: { label: backTo.label, attempts: correction.maxAttempts }
           }
         });
       continue;

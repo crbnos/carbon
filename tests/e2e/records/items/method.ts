@@ -106,7 +106,7 @@ export async function addMethodStep(
   await selectRow(ui, input.operation);
   // The new step opens in the inspector.
   await ui.press("Add step");
-  await ui.type("Name", input.name);
+  await ui.type("Step name", input.name);
   await ui.attach("Add Slide", input.image);
   for (const part of input.parts) {
     await ui.press("Add parts");

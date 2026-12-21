@@ -27,7 +27,8 @@ const op = (
   toolCount: 0,
   parts: [],
   change: { isNew: false, edited: false, moved: false },
-  ...overrides
+  ...overrides,
+  label: overrides.label ?? String(overrides.number ?? 0)
 });
 
 const listStep = (name: string) => ({
@@ -148,6 +149,28 @@ describe("layoutMethodFlow", () => {
       { source: "op:operation:op20", target: "join:main:1", label: null },
       { source: "op:operation:op30", target: "join:main:1", label: null },
       { source: "join:main:1", target: "end:done", label: null }
+    ]);
+  });
+
+  it("joins operations that run together into the one after them", () => {
+    // 8a and 8b run together; both feed Op 9.
+    const result = layout({
+      operations: [
+        op("op7"),
+        op("op8a"),
+        op("op8b", { operationOrder: "With Previous" }),
+        op("op9")
+      ]
+    });
+    expect(placeOf(result, "op:operation:op9")?.column).toBe(2);
+    expect(edgesOf(result, "main")).toEqual([
+      { source: "op:operation:op7", target: "join:main:0", label: null },
+      { source: "join:main:0", target: "op:operation:op8a", label: null },
+      { source: "join:main:0", target: "op:operation:op8b", label: null },
+      { source: "op:operation:op8a", target: "join:main:1", label: null },
+      { source: "op:operation:op8b", target: "join:main:1", label: null },
+      { source: "join:main:1", target: "op:operation:op9", label: null },
+      { source: "op:operation:op9", target: "end:done", label: null }
     ]);
   });
 
@@ -352,13 +375,13 @@ describe("layoutMethodFlow", () => {
       {
         source: "correction:recut",
         target: "op:operation:op20",
-        label: { back: { number: 2, attempts: 2 } }
+        label: { back: { label: "2", attempts: 2 } }
       }
     ]);
     const card = result.nodes.find((n) => n.id === "correction:recut");
     expect(card?.kind === "correction" && card.back).toEqual({
-      to: 2,
-      through: 3
+      to: "2",
+      through: "3"
     });
   });
 

@@ -335,6 +335,14 @@ msgstr "{0, plural, one {标记缺席 # 天} other {标记缺席 # 天}}"
 msgid "{0, plural, one {Move # item} other {Move all # items}}"
 msgstr "{0, plural, one {移动 # 项物料} other {移动全部 # 项物料}}"
 
+#. placeholder {0}: counts.operations
+msgid "{0, plural, one {Operation} other {Operations}}"
+msgstr "{0, plural, one {工序} other {工序}}"
+
+#. placeholder {0}: counts.parts
+msgid "{0, plural, one {Part} other {Parts}}"
+msgstr "{0, plural, one {零件} other {零件}}"
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Post or delete the # document dated before the cutover.} other {Post or delete the # documents dated before the cutover.}}"
 msgstr "{0, plural, one {过账或删除日期在截断前的 # 份文件。} other {过账或删除日期在截断前的 # 份文档。}}"
@@ -354,6 +362,14 @@ msgstr "{0, plural, one {已跳过 # 份您无权审批或已无需审批的采�
 #. placeholder {0}: conflicts.length
 msgid "{0, plural, one {Someone else changed # field here. Choose a value in Review.} other {Someone else changed # fields here. Choose values in Review.}}"
 msgstr "{0, plural, one {其他人修改了此处的 # 个字段。请在评审中选择一个值。} other {其他人修改了此处的 # 个字段。请在评审中选择各字段的值。}}"
+
+#. placeholder {0}: waitsFor.length
+msgid "{0, plural, one {Starts when {before} is done.} other {Starts when {before} are all done.}}"
+msgstr "{0, plural, one {{before}完成后开始。} other {{before}全部完成后开始。}}"
+
+#. placeholder {0}: counts.steps
+msgid "{0, plural, one {Step} other {Steps}}"
+msgstr "{0, plural, one {步骤} other {步骤}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1341,6 +1357,12 @@ msgstr "{jobId} 在 {elementName} 的目标日期后完成"
 msgid "{jobId} is complete. Is {name} done?"
 msgstr "{jobId} 已完成。{name} 完成了吗？"
 
+msgid "{jobs, plural, one {# open job runs {from} and keeps it. Roll {to} out to it from the version menu.} other {# open jobs run {from} and keep it. Roll {to} out to them from the version menu.}}"
+msgstr "{jobs, plural, one {# 个未结工单沿用{from}并保留它。请从版本菜单将{to}推送到该工单。} other {# 个未结工单沿用{from}并保留它们。请从版本菜单将{to}推送到这些工单。}}"
+
+msgid "{jobs, plural, one {# open job runs {from}. Without its own edits it moves to {to} when this is released; with them it waits for review.} other {# open jobs run {from}. Those without their own edits move to {to} when this is released; the rest wait for review.}}"
+msgstr "{jobs, plural, one {# 个未结工单沿用{from}。若无自身编辑，则在下达本版本时转至{to}；有编辑的则等待评审。} other {# 个未结工单沿用{from}。其中无自身编辑的，在下达本版本时转至{to}；其余的等待评审。}}"
+
 msgid "{jobsMissingStorageUnit, plural, one {# open job has materials with no storage unit} other {# open jobs have materials with no storage unit}}"
 msgstr "{jobsMissingStorageUnit, plural, one {# 个未结工单的物料没有存储单元} other {# 个未结工单的物料没有存储单元}}"
 
@@ -1838,6 +1860,9 @@ msgstr "另外 +{moreParts} 个"
 
 msgid "+{quantity} on order"
 msgstr "已订购 +{quantity}"
+
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> 在各行间移动 · <2>⌘Z</2> 撤销更改"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>为此项目添加供应商零件</0>以设置首选供应商。"
@@ -3065,12 +3090,6 @@ msgstr "关于（通知）"
 msgid "About this field"
 msgstr "关于此字段"
 
-msgid "About this operation"
-msgstr "关于此工序"
-
-msgid "About this step"
-msgstr "关于此步骤"
-
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "高于 {0}"
@@ -3879,6 +3898,9 @@ msgstr "添加操作"
 msgid "Add Operation"
 msgstr "添加操作"
 
+msgid "Add operation alongside"
+msgstr "并行添加工序"
+
 msgid "Add operations"
 msgstr "添加操作"
 
@@ -4241,11 +4263,11 @@ msgstr "纠正后，该件返回此处重新检验，最多 {count} 次。"
 msgid "After the correction, the unit comes back here to be checked again, with no limit."
 msgstr "纠正后，该件返回此处重新检验，不限次数。"
 
-msgid "After the correction, the unit goes back to Op {number} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
-msgstr "纠正后，该件返回工序 {number}，从该工序起重新执行所有工序，直至触发返工的工序，最多 {attempts} 次。"
+msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
+msgstr "返工后，该单件将退回工序 {op}，并从该工序起重新执行每道工序，直至触发返工的工序，最多 {attempts} 次。"
 
-msgid "After the correction, the unit goes back to Op {number} and runs every operation from there again, up to the one that sent it, with no limit."
-msgstr "纠正后，该件返回工序 {number}，从该工序起重新执行所有工序，直至触发返工的工序，不限次数。"
+msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, with no limit."
+msgstr "返工后，该单件将退回工序 {op}，并从该工序起重新执行每道工序，直至触发返工的工序，不限次数。"
 
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "纠正后，该件直接进入下一工序，不再复检。"
@@ -4461,6 +4483,9 @@ msgstr "可接受成本加费用"
 
 msgid "Allows acknowledge & continue"
 msgstr "允许确认并继续"
+
+msgid "Alongside Op {previous}"
+msgstr "与工序 {previous} 并行"
 
 msgid "Already counted"
 msgstr "已计数"
@@ -5843,6 +5868,9 @@ msgstr "请求具有{0}权限的管理员添加第一个{1}。"
 msgid "Ask whether the operator is still working after"
 msgstr "超过以下时长后询问操作员是否仍在工作"
 
+msgid "asked for its release"
+msgstr "请求下达"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "向折旧查询本期的新运行现在会折旧什么，并检查本期结束的草稿运行。创建运行并过账，以便本期具有其折旧费用和累计折旧。如果本期不适用折旧，请跳过并说明理由。"
 
@@ -6341,11 +6369,11 @@ msgstr "返回工序 {backTo}，然后再次经过至工序 {backThrough}。"
 msgid "Back to Op {number}"
 msgstr "返回工序 {number}"
 
-msgid "Back to Op {number}, max {attempts}"
-msgstr "返回工序 {number}，最多 {attempts} 次"
+msgid "Back to Op {op}, max {attempts}"
+msgstr "退回工序 {op}，最多 {attempts} 次"
 
-msgid "Back to Op {number}, no limit"
-msgstr "返回工序 {number}，不限次数"
+msgid "Back to Op {op}, no limit"
+msgstr "退回工序 {op}，不限次数"
 
 msgid "Back to traceability"
 msgstr "返回可追溯性"
@@ -7753,9 +7781,6 @@ msgstr "更改总账科目"
 
 msgid "Change Inspection Plan"
 msgstr "更改检验计划"
-
-msgid "Change it here. Each change is kept as a draft."
-msgstr "在此修改。每项变更都会保存为草稿。"
 
 msgid "Change labels"
 msgstr "更改标签"
@@ -13573,21 +13598,6 @@ msgstr "仅编辑{label}"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "编辑 <0>{0}</0>：{1}。更改将进入此变更请求。"
 
-msgid "Editing operation · Op {op}"
-msgstr "编辑工序 · 工序 {op}"
-
-msgid "Editing parameter"
-msgstr "编辑参数"
-
-msgid "Editing part"
-msgstr "编辑零件"
-
-msgid "Editing step · Step {stepNumber} of Op {op}"
-msgstr "编辑步骤 · 工序 {op} 的第 {stepNumber} 步"
-
-msgid "Editing tool"
-msgstr "编辑刀具"
-
 msgid "Editor"
 msgstr "编辑器"
 
@@ -14362,9 +14372,6 @@ msgstr "每项必需任务必须在完成或已跳过后期间才能关闭。"
 
 msgid "Every row was imported successfully."
 msgstr "每一行都已成功导入。"
-
-msgid "Every saved change to this method, newest first."
-msgstr "此方法的所有已保存更改，最新的在前。"
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "此类型的每个存储单元都不计入MRP：MRP 和拣货会忽略其中的库存。"
@@ -16820,11 +16827,11 @@ msgstr "在某一步骤中整个组件的转动方式，例如翻面以便将零
 msgid "How this gauge is used — Standard (regular checks) or Master (calibrates other gauges)."
 msgstr "此量具的用途——正常检验（定期检查）或标准器（校准其他量具）。"
 
+msgid "How this operation runs"
+msgstr "本工序的运行方式"
+
 msgid "How this price was calculated"
 msgstr "此价格是如何计算的"
-
-msgid "How to edit this method"
-msgstr "如何编辑此方法"
 
 msgid "How to reach us"
 msgstr "如何联系我们"
@@ -17163,6 +17170,9 @@ msgstr "在范围内"
 
 msgid "in selected period"
 msgstr "在选定的时间段内"
+
+msgid "In sequence"
+msgstr "顺序执行"
 
 msgid "In Service"
 msgstr "服务中"
@@ -17521,9 +17531,6 @@ msgstr "安装在此步骤上，因此无法在此隐藏。"
 
 msgid "Instruction"
 msgstr "说明"
-
-msgid "Instruction for this step"
-msgstr "此步骤的作业指导"
 
 msgid "Instruction name"
 msgstr "作业指导书名称"
@@ -18253,6 +18260,9 @@ msgstr "其所属工序为隐藏，因此工单和报价单同样不包含该步
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "其 Ramp 应用已被替换或未保存。请重新连接 Ramp。"
+
+msgid "Its release and every saved change to this version, newest first."
+msgstr "本版本的下达及每次保存的更改，最新在前。"
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "其收入返还到每一行剩余待确认的部分。"
@@ -22444,6 +22454,9 @@ msgstr "该地点在接下来{horizon}天内没有计划完成的销售订单相
 msgid "No open jobs for sales orders at this location."
 msgstr "此地点没有销售订单相关的未结工单。"
 
+msgid "No open jobs run {from}, so no job changes."
+msgstr "没有沿用{from}的未结工单，因此不会更改任何工单。"
+
 msgid "No open jobs with costs from before Carbon recorded them"
 msgstr "没有在 Carbon 记录成本之前已产生成本的未结工单"
 
@@ -23958,6 +23971,9 @@ msgstr "工序 {number} · {0}"
 msgid "Op {number} · {description}"
 msgstr "工序 {number} · {description}"
 
+msgid "Op {op}"
+msgstr "工序 {op}"
+
 msgid "Op {order}"
 msgstr "工序 {order}"
 
@@ -24273,6 +24289,9 @@ msgstr "操作提前期"
 
 msgid "Operation minimum cost"
 msgstr "操作最低成本"
+
+msgid "Operation name"
+msgstr "工序名称"
 
 msgid "Operation needed by {neededBy}"
 msgstr "工序需于 {neededBy} 前完成"
@@ -26333,9 +26352,6 @@ msgstr "流程"
 msgid "Process"
 msgstr "工艺"
 
-msgid "Process · type of work"
-msgstr "工艺 · 工作类型"
-
 msgid "Process Name"
 msgstr "流程名称"
 
@@ -28146,17 +28162,29 @@ msgstr "已请求下达。草稿在审批人作出决定前为只读。"
 msgid "Release requests"
 msgstr "下达请求"
 
+msgid "Release turned down"
+msgstr "下达被驳回"
+
 msgid "Release unit"
 msgstr "释放设备"
 
+msgid "Release withdrawn"
+msgstr "下达已撤回"
+
 msgid "Released"
 msgstr "已下达"
+
+msgid "Released by an approver of this item"
+msgstr "由该物料的审批人下达"
 
 msgid "Released date"
 msgstr "下达日期"
 
 msgid "Released inside the planning time fence: MRP keeps its quantity and dates."
 msgstr "在计划时界内已下达：MRP 保留其数量和日期。"
+
+msgid "released it"
+msgstr "下达了该版本"
 
 msgid "Released items bill on the next invoice run, within the line's funding."
 msgstr "已下达的物料在下一个发票运行中计费，在行的资金范围内。"
@@ -28170,6 +28198,9 @@ msgstr "已下达修订版已锁定"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "已下达，存在问题：{0}"
+
+msgid "Released without an approval request"
+msgstr "未经审批申请直接下达"
 
 #. placeholder {0}: nextRelease.versionLabel
 msgid "Releases v{0}, a Major change."
@@ -28792,6 +28823,11 @@ msgstr "申请人"
 
 msgid "Requested By"
 msgstr "请求人"
+
+#. placeholder {0}: approved.requestedByName ?? t`Someone`
+#. placeholder {1}: released.byName ?? t`Someone`
+msgid "Requested by {0}, approved by {1}"
+msgstr "由{0}申请，由{1}审批"
 
 msgid "Requested Date"
 msgstr "要求日期"
@@ -29486,9 +29522,6 @@ msgstr "评审并保存"
 msgid "Review and save {count, plural, one {# change} other {# changes}}"
 msgstr "评审并保存 {count, plural, one {# 项变更} other {# 项变更}}"
 
-msgid "Review and save. Nothing changes on the shop floor until you save."
-msgstr "评审并保存。保存前，车间中不会有任何变化。"
-
 msgid "Review Date"
 msgstr "评审日期"
 
@@ -29762,6 +29795,12 @@ msgstr "运行"
 msgid "Run acceptance testing"
 msgstr "运行验收测试"
 
+msgid "Run after Op {previous}"
+msgstr "在工序 {previous} 之后运行"
+
+msgid "Run alongside Op {previous}"
+msgstr "与工序 {previous} 并行运行"
+
 msgid "Run chain"
 msgstr "运行链"
 
@@ -29810,6 +29849,9 @@ msgstr "运行该期间以计算它。"
 msgid "Run this workflow now?"
 msgstr "立即运行此工作流？"
 
+msgid "Run together"
+msgstr "同时运行"
+
 msgid "Run True-Up"
 msgstr "运行对账"
 
@@ -29833,6 +29875,9 @@ msgstr "运行"
 
 msgid "Runs around the clock"
 msgstr "全天候运行"
+
+msgid "Runs at the same time as {together}. The next operation waits for all of them."
+msgstr "与{together}同时运行。下一道工序需等待所有这些工序完成。"
 
 msgid "Runs during every shift at the location."
 msgstr "在该位置的每个班次期间运行。"
@@ -30707,12 +30752,6 @@ msgstr "查看每个工作中心的实时产能预测 — 每个工单预计在�
 msgid "See all {0}"
 msgstr "查看全部 {0}"
 
-msgid "See it as an operator"
-msgstr "以操作员视角查看"
-
-msgid "See this step on the shop floor"
-msgstr "在车间中查看此步骤"
-
 msgid "Segment"
 msgstr "分段"
 
@@ -30869,8 +30908,8 @@ msgstr "选择物料以比较其工序时间"
 msgid "Select an item to configure"
 msgstr "选择要配置的项目"
 
-msgid "Select an operation or step on the left."
-msgstr "请在左侧选择一个工序或步骤。"
+msgid "Select an operation or step to edit it. Changes stay in this draft until you review and save them."
+msgstr "选择工序或步骤以进行编辑。更改仅保留在本草稿中，直至您审阅并保存。"
 
 msgid "Select an operation…"
 msgstr "选择一个操作…"
@@ -31568,14 +31607,11 @@ msgstr "换型失败"
 msgid "Setup instructions"
 msgstr "换型说明"
 
-msgid "Setup is once per job. Labor and machine time are per the unit you pick."
-msgstr "换型每个工单进行一次。人工和机器工时按您选择的单位计算。"
+msgid "Setup is once per job. Labor and machine time are per the unit beside them."
+msgstr "换型每个工单仅进行一次。人工和机器工时按其旁边的单件计算。"
 
 msgid "Setup Map"
 msgstr "换型地图"
-
-msgid "Setup per job"
-msgstr "按工单换型"
 
 msgid "Setup time"
 msgstr "换型时间"
@@ -32076,12 +32112,6 @@ msgstr "显示 {label} 上的物料"
 
 msgid "Show the list"
 msgstr "显示列表"
-
-msgid "Show the shop floor screen beside the editor, with sample data. It follows what you type."
-msgstr "在编辑器旁显示车间屏幕（使用示例数据），并随您的输入同步更新。"
-
-msgid "Show the shop floor screen for this step's operation beside the editor, with sample data."
-msgstr "在编辑器旁显示此步骤对应工序的车间屏幕（使用示例数据）。"
 
 msgid "Show Trailing Zeros"
 msgstr "显示尾随零"
@@ -32767,6 +32797,9 @@ msgstr "步骤 {number}"
 
 msgid "Step {step} · {name}"
 msgstr "步骤 {step} · {name}"
+
+msgid "Step {stepNumber} · Op {op}"
+msgstr "步骤 {stepNumber} · 工序 {op}"
 
 #. placeholder {0}: step.name
 msgid "step {stepNumber}: {0}"
@@ -37448,6 +37481,15 @@ msgstr "开启后，工单下达时将为每个工单创建一张拣货单。"
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "开启后，工单下达时将为每个工单创建一张拣货单。"
 
+#. placeholder {0}: request.decisionByName ?? t`Someone`
+msgid "Turned down by {0}"
+msgstr "由{0}驳回"
+
+#. placeholder {0}: request.decisionByName ?? t`Someone`
+#. placeholder {1}: request.decisionNotes
+msgid "Turned down by {0}: {1}"
+msgstr "由{0}驳回：{1}"
+
 msgid "Turned off sync"
 msgstr "已关闭同步"
 
@@ -38417,6 +38459,10 @@ msgstr "使用子装配体{0} · {1}"
 #. placeholder {0}: state.versionLabel
 msgid "v{0} is waiting for release approval. It is read only until an approver decides."
 msgstr "v{0} 正在等待下达审批。在审批人作出决定前为只读。"
+
+#. placeholder {0}: state.versionLabel
+msgid "v{0} waits on a release request, but no approval rule covers this item any more. Withdraw it to edit the version."
+msgstr "v{0} 正在等待下达申请，但已无审批规则涵盖该物料。请撤回该申请后再编辑版本。"
 
 msgid "VAC"
 msgstr "VAC"
@@ -39842,9 +39888,6 @@ msgstr "工作中心"
 
 msgid "Work Center"
 msgstr "工作中心"
-
-msgid "Work center · where it is done"
-msgstr "工作中心 · 执行地点"
 
 msgid "Work center (optional)"
 msgstr "工作中心（可选）"

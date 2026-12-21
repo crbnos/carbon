@@ -19,18 +19,28 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  cn,
+  Kbd
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
+  LuArrowDown,
   LuArrowRightLeft,
+  LuGitFork,
+  LuMonitorPlay,
+  LuPlus,
   LuEllipsisVertical,
   LuTrash,
   LuTriangleAlert,
   LuEye,
   LuEyeOff
 } from "react-icons/lu";
+import { useShallow } from "zustand/react/shallow";
 import { canWriteField } from "../../items.utils";
 import { RowForm, text } from "./InspectorForm";
 import {
@@ -40,7 +50,7 @@ import {
   ToolFields
 } from "./InspectorRows";
 import { StepFields } from "./InspectorStep";
-import { useSelection } from "./selection";
+import { useSelection, useShopFloorView } from "./selection";
 import {
   type RowView,
   useChildren,
@@ -49,6 +59,8 @@ import {
   useMethodEditor,
   useMethodEditorStore,
   useOperationNumber,
+  useOperationSequence,
+  useOperationSequenceActions,
   useParent,
   useRow,
   useRowChange,
@@ -69,7 +81,7 @@ type InspectorProps = {
 export function Inspector({ isDisabled, onPreview }: InspectorProps) {
   const { keys, primary } = useSelection();
   if (keys.length > 1) return <BulkPanel keys={keys} isDisabled={isDisabled} />;
-  if (!primary) return <HowTo />;
+  if (!primary) return <Overview />;
   return (
     <RowPanel
       key={primary}
@@ -85,67 +97,108 @@ function Panel({
   actions,
   children
 }: {
-  header: ReactNode;
+  /** The header's content; `scrolled` is true once the body moved under it. */
+  header: ReactNode | ((scrolled: boolean) => ReactNode);
   /** Buttons for the shown row, set beside the collapse button at its size. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const [scrolled, setScrolled] = useState(false);
   return (
     // Each row's panel mounts fresh: a short fade from half opacity marks the
     // change without slowing arrow-key browsing.
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-card animate-in fade-in-50 duration-150 ease-out motion-reduce:animate-none">
-      <header className="sticky top-0 z-20 flex items-start gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">{header}</div>
-        <div className="flex shrink-0 items-center gap-1">
+    <div
+      className="flex h-full min-h-0 flex-col overflow-y-auto bg-card animate-in fade-in-50 duration-150 ease-out motion-reduce:animate-none"
+      onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 40)}
+    >
+      <header
+        className={cn(
+          "sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-card/95 px-4 backdrop-blur transition-colors",
+          scrolled ? "border-border" : "border-transparent"
+        )}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {typeof header === "function" ? header(scrolled) : header}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
           {actions}
           <CollapsePaneButton pane="editor" />
         </div>
       </header>
-      <div className="flex flex-col gap-6 px-4 py-4">{children}</div>
+      <div className="flex flex-col gap-6 px-4 pb-8 pt-1">{children}</div>
     </div>
   );
 }
 
-function HowTo() {
+/** With nothing selected: the method at a glance, and how to start. */
+function Overview() {
+  const counts = useMethodEditor(
+    useShallow((s) => {
+      const live = (keys: readonly RowKey[] | undefined) =>
+        (keys ?? []).filter((key) => !isGone(s.model, key));
+      const operations = live(
+        s.model.children.get(groupKey(null, "operation"))
+      );
+      let steps = 0;
+      let parts = live(s.model.children.get(groupKey(null, "material"))).length;
+      for (const operation of operations) {
+        steps += live(s.model.children.get(groupKey(operation, "step"))).length;
+        parts += live(
+          s.model.children.get(groupKey(operation, "material"))
+        ).length;
+      }
+      return { operations: operations.length, steps, parts };
+    })
+  );
   return (
     <Panel
       header={
-        <h2 className="text-base font-medium">
-          <Trans>How to edit this method</Trans>
+        <h2 className="text-sm font-medium">
+          <Trans>Overview</Trans>
         </h2>
       }
     >
-      <ol className="flex flex-col gap-3 text-sm">
-        <HowToStep number={1}>
-          <Trans>Select an operation or step on the left.</Trans>
-        </HowToStep>
-        <HowToStep number={2}>
-          <Trans>Change it here. Each change is kept as a draft.</Trans>
-        </HowToStep>
-        <HowToStep number={3}>
+      <dl className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border">
+        <Stat value={counts.operations}>
+          <Plural
+            value={counts.operations}
+            one="Operation"
+            other="Operations"
+          />
+        </Stat>
+        <Stat value={counts.steps}>
+          <Plural value={counts.steps} one="Step" other="Steps" />
+        </Stat>
+        <Stat value={counts.parts}>
+          <Plural value={counts.parts} one="Part" other="Parts" />
+        </Stat>
+      </dl>
+      <div className="flex flex-col gap-1.5 text-sm text-muted-foreground text-pretty">
+        <p>
           <Trans>
-            Review and save. Nothing changes on the shop floor until you save.
+            Select an operation or step to edit it. Changes stay in this draft
+            until you review and save them.
           </Trans>
-        </HowToStep>
-      </ol>
+        </p>
+        <p className="text-xs">
+          <Trans>
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> move through the rows · <Kbd>⌘Z</Kbd>{" "}
+            undoes a change
+          </Trans>
+        </p>
+      </div>
     </Panel>
   );
 }
 
-function HowToStep({
-  number,
-  children
-}: {
-  number: number;
-  children: ReactNode;
-}) {
+function Stat({ value, children }: { value: number; children: ReactNode }) {
   return (
-    <li className="flex items-start gap-3">
-      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-border font-mono text-xs text-muted-foreground">
-        {number}
-      </span>
-      <span className="pt-0.5 text-pretty">{children}</span>
-    </li>
+    <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
+      <dt className="order-2 truncate text-xs text-muted-foreground">
+        {children}
+      </dt>
+      <dd className="order-1 text-xl font-semibold tabular-nums">{value}</dd>
+    </div>
   );
 }
 
@@ -236,7 +289,7 @@ function RowPanel({
   const gone = useMethodEditor((s) => isGone(s.model, rowKey));
   const parent = useParent(rowKey);
   const panels = useMethodEditorPanels();
-  if (!row) return <HowTo />;
+  if (!row) return <Overview />;
   const OperationSummary = panels.operationSummary;
   const ShopFloor =
     row.entity === "operation"
@@ -246,9 +299,20 @@ function RowPanel({
         : undefined;
   return (
     <Panel
-      header={<Header row={row} parent={parent} />}
+      header={(scrolled) => (
+        <Header row={row} parent={parent} scrolled={scrolled} />
+      )}
       actions={
-        <RowMenu row={row} parent={parent} isDisabled={isDisabled || gone} />
+        <>
+          {!gone && <VisibleToggle row={row} isDisabled={isDisabled} />}
+          {!gone && (row.entity === "operation" || row.entity === "step") && (
+            <PreviewButton
+              operation={row.entity === "operation" ? row.key : parent}
+              onPreview={onPreview}
+            />
+          )}
+          <RowMenu row={row} parent={parent} isDisabled={isDisabled || gone} />
+        </>
       }
     >
       {gone ? (
@@ -266,9 +330,9 @@ function RowPanel({
           <Issues rowKey={rowKey} />
           <RowForm row={row} isDisabled={isDisabled}>
             {row.entity === "operation" ? (
-              <OperationFields onPreview={onPreview} />
+              <OperationFields />
             ) : row.entity === "step" ? (
-              <StepFields operation={parent} onPreview={onPreview} />
+              <StepFields operation={parent} />
             ) : row.entity === "material" ? (
               <PartFields />
             ) : row.entity === "tool" ? (
@@ -284,7 +348,20 @@ function RowPanel({
   );
 }
 
-function Header({ row, parent }: { row: RowView; parent: RowKey | null }) {
+/**
+ * The row's place and kind. An operation or step shows its name here once
+ * its title has scrolled away; a part, tool or parameter, which has no
+ * title field, always does.
+ */
+function Header({
+  row,
+  parent,
+  scrolled
+}: {
+  row: RowView;
+  parent: RowKey | null;
+  scrolled: boolean;
+}) {
   const { t } = useLingui();
   const labels = useLabels();
   const v = row.values;
@@ -300,44 +377,151 @@ function Header({ row, parent }: { row: RowView; parent: RowKey | null }) {
     row.entity === "operation" || row.entity === "step" ? row.key : null
   );
   const item = labels.items[text(row.entity === "tool" ? v.toolId : v.itemId)];
-  const [eyebrow, name] =
+  const titled = row.entity === "operation" || row.entity === "step";
+  const [place, kind, name] =
     row.entity === "operation"
       ? [
-          t`Editing operation · Op ${op}`,
+          t`Op ${op}`,
+          text(v.operationType),
           text(v.description) || t`Untitled operation`
         ]
       : row.entity === "step"
         ? [
-            t`Editing step · Step ${stepNumber} of Op ${op}`,
+            t`Step ${stepNumber} · Op ${op}`,
+            text(v.type),
             text(v.name) || t`Untitled step`
           ]
         : row.entity === "material"
           ? [
-              t`Editing part`,
+              t`Part`,
+              item?.name ?? "",
               item?.readableIdWithRevision ??
                 (text(v.description) || t`New part`)
             ]
           : row.entity === "tool"
-            ? [t`Editing tool`, item?.readableIdWithRevision ?? t`New tool`]
-            : [t`Editing parameter`, text(v.key) || t`New parameter`];
+            ? [
+                t`Tool`,
+                item?.name ?? "",
+                item?.readableIdWithRevision ?? t`New tool`
+              ]
+            : [t`Parameter`, "", text(v.key) || t`New parameter`];
+  const showName = !titled || scrolled;
   return (
     <>
-      <span className="text-xs text-muted-foreground">{eyebrow}</span>
-      <div className="flex min-w-0 items-center gap-2">
-        <h2 className="min-w-0 truncate text-base font-medium">{name}</h2>
-        {off && (
-          <Badge variant="gray" className="shrink-0">
-            <Trans>Invisible</Trans>
-          </Badge>
-        )}
-        <ChangeMark rowKey={row.key} />
-      </div>
-      {row.entity === "material" && item && (
-        <span className="truncate text-xs text-muted-foreground">
-          {item.name}
+      <span className="shrink-0 whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+        {place}
+      </span>
+      {/* The kind and the name share one slot: the name takes it once scrolled. */}
+      <span className="grid min-w-0 flex-1 items-center [&>*]:col-start-1 [&>*]:row-start-1">
+        <span
+          aria-hidden={showName}
+          className={cn(
+            "truncate text-sm text-muted-foreground transition-opacity duration-150",
+            showName && "opacity-0"
+          )}
+        >
+          {kind}
         </span>
+        <h2
+          aria-hidden={!showName}
+          className={cn(
+            "flex min-w-0 items-baseline gap-2 transition-opacity duration-150",
+            !showName && "opacity-0"
+          )}
+        >
+          <span className="truncate text-sm font-medium">{name}</span>
+          {!titled && kind && (
+            <span className="truncate text-xs text-muted-foreground">
+              {kind}
+            </span>
+          )}
+        </h2>
+      </span>
+      {off && (
+        <Badge variant="gray" className="shrink-0">
+          <Trans>Invisible</Trans>
+        </Badge>
       )}
+      <ChangeMark rowKey={row.key} />
     </>
+  );
+}
+
+/**
+ * The row's own Visible switch, as the tree's eye. An invisible operation or
+ * step stays on the method; jobs and quotes made from it leave it out. Only
+ * a make method has the switch.
+ */
+function VisibleToggle({
+  row,
+  isDisabled
+}: {
+  row: RowView;
+  isDisabled: boolean;
+}) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const rootType = useMethodEditor((s) => s.root.type);
+  const offByOperation = useIsOff(row.key) && row.values.active !== false;
+  if (
+    (row.entity !== "operation" && row.entity !== "step") ||
+    !canWriteField(rootType, row.entity, "active")
+  )
+    return null;
+  const off = row.values.active === false;
+  const label = off ? t`Make visible` : t`Make invisible`;
+  const hint = offByOperation
+    ? t`Its operation is invisible, so jobs and quotes leave this step out too.`
+    : row.entity === "step"
+      ? t`An invisible step stays on the method; jobs and quotes leave it out.`
+      : t`An invisible operation stays on the method; jobs and quotes leave it out.`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <IconButton
+          variant="ghost"
+          aria-label={label}
+          aria-pressed={off}
+          icon={off ? <LuEyeOff /> : <LuEye />}
+          isDisabled={isDisabled}
+          className={cn(off && "text-muted-foreground")}
+          onClick={() => store.getState().setFields(row.key, { active: off })}
+        />
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-64 text-pretty">
+        <p className="font-medium">{label}</p>
+        <p className="text-muted-foreground">{hint}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Opens the shop floor preview of the row's operation beside the editor. */
+function PreviewButton({
+  operation,
+  onPreview
+}: {
+  operation: RowKey | null;
+  onPreview: (operation: RowKey) => void;
+}) {
+  const { t } = useLingui();
+  // The preview is already beside the editor.
+  const [previewing] = useShopFloorView();
+  if (!operation || previewing) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <IconButton
+          variant="ghost"
+          aria-label={t`Preview on the shop floor`}
+          icon={<LuMonitorPlay />}
+          onClick={() => onPreview(operation)}
+        />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        <Trans>Preview on the shop floor</Trans>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -454,6 +638,9 @@ function RowMenu({
             <DropdownMenuSeparator />
           </>
         )}
+        {row.entity === "operation" && (
+          <OperationSequenceItems operation={row.key} />
+        )}
         {switchable && (
           <>
             <DropdownMenuItem
@@ -483,5 +670,38 @@ function RowMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** How the operation runs, and a new operation beside it, as menu items. */
+function OperationSequenceItems({ operation }: { operation: RowKey }) {
+  const sequence = useOperationSequence(operation);
+  const { runAlongside, runAfter, addAlongside } =
+    useOperationSequenceActions(operation);
+  if (!sequence) return null;
+  const previous = sequence.previousLabel;
+  const alongside = sequence.order === "With Previous" && !sequence.isFirst;
+  return (
+    <>
+      {alongside ? (
+        <DropdownMenuItem onClick={runAfter}>
+          <DropdownMenuIcon icon={<LuArrowDown />} />
+          <Trans>Run after Op {previous}</Trans>
+        </DropdownMenuItem>
+      ) : (
+        runAlongside &&
+        previous && (
+          <DropdownMenuItem onClick={runAlongside}>
+            <DropdownMenuIcon icon={<LuGitFork />} />
+            <Trans>Run alongside Op {previous}</Trans>
+          </DropdownMenuItem>
+        )
+      )}
+      <DropdownMenuItem onClick={addAlongside}>
+        <DropdownMenuIcon icon={<LuPlus />} />
+        <Trans>Add operation alongside</Trans>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+    </>
   );
 }

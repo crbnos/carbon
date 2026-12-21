@@ -515,6 +515,99 @@ test("the one who asked or an approver withdraws a release, which unlocks the Dr
   ]);
 });
 
+test("with no rule left on the item, an editor of the method withdraws a release", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  unwrap(await f.request());
+  await company.db
+    .deleteFrom("approvalRule")
+    .where("itemId", "=", company.assemblyId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  unwrap(
+    await items.withdrawMethodRelease(f.employee(f.other), {
+      makeMethodId: f.v2
+    })
+  );
+
+  expect((await f.releases()).map((r) => r.status)).toEqual(["Cancelled"]);
+  unwrap(await f.rename(f.v2, "Saw slowly"));
+});
+
+test("a Draft's release counts the open jobs on the Active version; a released version names who released and approved it", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const { jobId } = await createJob(company, "impact");
+  await getMethod(as.system(), {
+    type: "itemToJob",
+    sourceId: company.assemblyId,
+    targetId: jobId,
+    parts: {
+      billOfMaterial: true,
+      billOfProcess: true,
+      parameters: true,
+      tools: true,
+      steps: true,
+      workInstructions: true
+    }
+  });
+  const release = async (makeMethodId: string) => {
+    const read = await items.getMethodRelease(f.employee(f.other), {
+      makeMethodId
+    });
+    unwrap(read);
+    return read.isOk() ? read.value : null;
+  };
+
+  expect(await release(f.v2)).toMatchObject({
+    request: null,
+    requests: [],
+    released: null,
+    jobImpact: { openJobs: 1, fromVersionLabel: "1.0.0" }
+  });
+  expect(await release(f.v1)).toMatchObject({
+    released: {
+      by: f.approver,
+      at: expect.any(String),
+      versionLabel: "1.0.0",
+      note: null,
+      approvedBy: null,
+      approvedByName: null
+    },
+    jobImpact: null
+  });
+
+  unwrap(await f.rename(f.v2, "Saw slowly"));
+  unwrap(await f.request());
+  unwrap(await f.decide("Approved"));
+
+  const released = await release(f.v2);
+  expect(released).toMatchObject({
+    released: {
+      by: f.approver,
+      versionLabel: "1.0.1",
+      note: "Saw the long way",
+      approvedBy: f.approver,
+      approvedByName: expect.stringContaining(f.approver)
+    },
+    jobImpact: null,
+    requests: [
+      {
+        status: "Approved",
+        requestedBy: f.author,
+        decisionBy: f.approver,
+        decisionByName: expect.stringContaining(f.approver)
+      }
+    ]
+  });
+  expect(released?.request).toEqual(released?.requests[0]);
+});
+
 test("only an approver makes a version Active or decides its release", async ({
   as,
   company

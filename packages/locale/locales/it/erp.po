@@ -335,6 +335,14 @@ msgstr "{0, plural, one {Contrassegnato assente per # giorno} other {Contrassegn
 msgid "{0, plural, one {Move # item} other {Move all # items}}"
 msgstr "{0, plural, one {Sposta # articolo} other {Sposta tutti i # articoli}}"
 
+#. placeholder {0}: counts.operations
+msgid "{0, plural, one {Operation} other {Operations}}"
+msgstr "{0, plural, one {Operazione} other {Operazioni}}"
+
+#. placeholder {0}: counts.parts
+msgid "{0, plural, one {Part} other {Parts}}"
+msgstr "{0, plural, one {Pezzo} other {Pezzi}}"
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Post or delete the # document dated before the cutover.} other {Post or delete the # documents dated before the cutover.}}"
 msgstr "{0, plural, one {Registra o elimina il # documento datato prima della transizione contabile.} other {Registra o elimina i # documenti datati prima della transizione contabile.}}"
@@ -354,6 +362,14 @@ msgstr "{0, plural, one {Saltato # che non puoi approvare o che non richiede pi�
 #. placeholder {0}: conflicts.length
 msgid "{0, plural, one {Someone else changed # field here. Choose a value in Review.} other {Someone else changed # fields here. Choose values in Review.}}"
 msgstr "{0, plural, one {Un'altra persona ha modificato # campo. Scegli un valore in Revisione.} other {Un'altra persona ha modificato # campi. Scegli i valori in Revisione.}}"
+
+#. placeholder {0}: waitsFor.length
+msgid "{0, plural, one {Starts when {before} is done.} other {Starts when {before} are all done.}}"
+msgstr "{0, plural, one {Inizia quando {before} è fatto.} other {Inizia quando {before} sono tutti fatti.}}"
+
+#. placeholder {0}: counts.steps
+msgid "{0, plural, one {Step} other {Steps}}"
+msgstr "{0, plural, one {Passo} other {Passi}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1341,6 +1357,12 @@ msgstr "{jobId} finisce dopo la data target di {elementName}"
 msgid "{jobId} is complete. Is {name} done?"
 msgstr "{jobId} è completo. È {name} fatto?"
 
+msgid "{jobs, plural, one {# open job runs {from} and keeps it. Roll {to} out to it from the version menu.} other {# open jobs run {from} and keep it. Roll {to} out to them from the version menu.}}"
+msgstr "{jobs, plural, one {# ordine di produzione aperto usa {from} e lo mantiene. Distribuisci {to} su di esso dal menu delle versioni.} other {# ordini di produzione aperti usano {from} e li mantengono. Distribuisci {to} su di essi dal menu delle versioni.}}"
+
+msgid "{jobs, plural, one {# open job runs {from}. Without its own edits it moves to {to} when this is released; with them it waits for review.} other {# open jobs run {from}. Those without their own edits move to {to} when this is released; the rest wait for review.}}"
+msgstr "{jobs, plural, one {# ordine di produzione aperto usa {from}. Senza modifiche proprie passa a {to} quando questa viene rilasciata; con modifiche proprie attende la revisione.} other {# ordini di produzione aperti usano {from}. Quelli senza modifiche proprie passano a {to} quando questa viene rilasciata; gli altri attendono la revisione.}}"
+
 msgid "{jobsMissingStorageUnit, plural, one {# open job has materials with no storage unit} other {# open jobs have materials with no storage unit}}"
 msgstr "{jobsMissingStorageUnit, plural, one {# ordine di produzione aperto ha materiali senza unità di stoccaggio} other {# ordini di produzione aperti hanno materiali senza unità di stoccaggio}}"
 
@@ -1838,6 +1860,9 @@ msgstr "+{moreParts} altri"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} in ordine"
+
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> per scorrere le righe · <2>⌘Z</2> annulla una modifica"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Aggiungi un componente fornitore</0> per questo articolo per impostare un fornitore preferenziale."
@@ -3065,12 +3090,6 @@ msgstr "Informazioni (notifica)"
 msgid "About this field"
 msgstr "Informazioni su questo campo"
 
-msgid "About this operation"
-msgstr "Info su questa operazione"
-
-msgid "About this step"
-msgstr "Info su questo passo"
-
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "sopra {0}"
@@ -3879,6 +3898,9 @@ msgstr "Aggiungi operazione"
 msgid "Add Operation"
 msgstr "Aggiungi Operazione"
 
+msgid "Add operation alongside"
+msgstr "Aggiungi operazione in parallelo"
+
 msgid "Add operations"
 msgstr "Aggiungi operazioni"
 
@@ -4241,11 +4263,11 @@ msgstr "Dopo la correzione, l'unità torna qui per essere controllata di nuovo, 
 msgid "After the correction, the unit comes back here to be checked again, with no limit."
 msgstr "Dopo la correzione, l'unità torna qui per essere controllata di nuovo, senza limiti."
 
-msgid "After the correction, the unit goes back to Op {number} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
-msgstr "Dopo la correzione, l'unità torna all'Op {number} ed esegue di nuovo ogni operazione da lì fino a quella che l'ha rinviata, al massimo {attempts} volte."
+msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
+msgstr "Dopo la correzione, l'unità torna a Op {op} e riesegue tutte le operazioni da lì, fino a quella che l'ha rimandata indietro, al massimo {attempts} volte."
 
-msgid "After the correction, the unit goes back to Op {number} and runs every operation from there again, up to the one that sent it, with no limit."
-msgstr "Dopo la correzione, l'unità torna all'Op {number} ed esegue di nuovo ogni operazione da lì fino a quella che l'ha rinviata, senza limiti."
+msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, with no limit."
+msgstr "Dopo la correzione, l'unità torna a Op {op} e riesegue tutte le operazioni da lì, fino a quella che l'ha rimandata indietro, senza limiti."
 
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "Dopo la correzione, l'unità passa all'operazione successiva senza un secondo controllo."
@@ -4461,6 +4483,9 @@ msgstr "Costo consentito, più una commissione"
 
 msgid "Allows acknowledge & continue"
 msgstr "Consente di riconoscere e continuare"
+
+msgid "Alongside Op {previous}"
+msgstr "In parallelo a Op {previous}"
 
 msgid "Already counted"
 msgstr "Già contato"
@@ -5843,6 +5868,9 @@ msgstr "Chiedi a un amministratore con autorizzazione {0} di aggiungere il primo
 msgid "Ask whether the operator is still working after"
 msgstr "Chiedi se l'operatore sta ancora lavorando dopo"
 
+msgid "asked for its release"
+msgstr "ha chiesto il suo rilascio"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Chiede all'ammortamento cosa verrebbe ammortizzato ora per una nuova esecuzione in questo periodo, e verifica le esecuzioni in Bozza che terminano nel periodo. Crea l'esecuzione e registrala in modo che il periodo abbia le sue spese di ammortamento e l'ammortamento accumulato. Salta con una ragione se l'ammortamento non si applica in questo periodo."
 
@@ -6341,11 +6369,11 @@ msgstr "Torna all'Op {backTo}, poi di nuovo fino all'Op {backThrough}."
 msgid "Back to Op {number}"
 msgstr "Torna all'Op {number}"
 
-msgid "Back to Op {number}, max {attempts}"
-msgstr "Torna all'Op {number}, massimo {attempts}"
+msgid "Back to Op {op}, max {attempts}"
+msgstr "Torna a Op {op}, massimo {attempts}"
 
-msgid "Back to Op {number}, no limit"
-msgstr "Torna all'Op {number}, senza limiti"
+msgid "Back to Op {op}, no limit"
+msgstr "Torna a Op {op}, senza limiti"
 
 msgid "Back to traceability"
 msgstr "Torna alla tracciabilità"
@@ -7753,9 +7781,6 @@ msgstr "Cambia conto contabile"
 
 msgid "Change Inspection Plan"
 msgstr "Modifica Piano di controllo"
-
-msgid "Change it here. Each change is kept as a draft."
-msgstr "Modificalo qui. Ogni modifica viene conservata come bozza."
 
 msgid "Change labels"
 msgstr "Cambia etichette"
@@ -13573,21 +13598,6 @@ msgstr "Modifica solo di {label}"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "Modifica <0>{0}</0>: {1}. Le modifiche vanno a questa richiesta di modifica."
 
-msgid "Editing operation · Op {op}"
-msgstr "Modifica operazione · Op {op}"
-
-msgid "Editing parameter"
-msgstr "Modifica parametro"
-
-msgid "Editing part"
-msgstr "Modifica componente"
-
-msgid "Editing step · Step {stepNumber} of Op {op}"
-msgstr "Modifica passo · Passo {stepNumber} dell'Op {op}"
-
-msgid "Editing tool"
-msgstr "Modifica utensile"
-
 msgid "Editor"
 msgstr "Editor"
 
@@ -14362,9 +14372,6 @@ msgstr "Ogni Attività richiesta deve essere Fatta o Saltata prima che il period
 
 msgid "Every row was imported successfully."
 msgstr "Ogni riga è stata importata correttamente."
-
-msgid "Every saved change to this method, newest first."
-msgstr "Ogni modifica salvata a questo metodo, dalla più recente."
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "Ogni unità di stoccaggio di questo tipo è non nettabile: MRP e prelievo ignorano la sua giacenza."
@@ -16820,11 +16827,11 @@ msgstr "Come viene orientato l'intero assemblato in un passo, ad esempio capovol
 msgid "How this gauge is used — Standard (regular checks) or Master (calibrates other gauges)."
 msgstr "Come viene utilizzato questo strumento di misurazione: Standard (controlli regolari) o Master (calibra altri strumenti)."
 
+msgid "How this operation runs"
+msgstr "Come viene eseguita questa operazione"
+
 msgid "How this price was calculated"
 msgstr "Come è stato calcolato questo prezzo"
-
-msgid "How to edit this method"
-msgstr "Come modificare questo metodo"
 
 msgid "How to reach us"
 msgstr "Come raggiungerci"
@@ -17163,6 +17170,9 @@ msgstr "In ambito"
 
 msgid "in selected period"
 msgstr "nel periodo selezionato"
+
+msgid "In sequence"
+msgstr "In sequenza"
 
 msgid "In Service"
 msgstr "In Servizio"
@@ -17521,9 +17531,6 @@ msgstr "Installato in questo passo, quindi non può essere nascosto qui."
 
 msgid "Instruction"
 msgstr "Istruzione"
-
-msgid "Instruction for this step"
-msgstr "Istruzione per questo passo"
 
 msgid "Instruction name"
 msgstr "Nome istruzione"
@@ -18253,6 +18260,9 @@ msgstr "La sua operazione è invisibile, quindi anche ordini di produzione e off
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "La sua app Ramp è stata sostituita o non salvata. Connetti di nuovo Ramp."
+
+msgid "Its release and every saved change to this version, newest first."
+msgstr "Il suo rilascio e ogni modifica salvata a questa versione, dalla più recente."
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "I suoi ricavi tornano a quello che rimane da riconoscere di ogni riga."
@@ -22444,6 +22454,9 @@ msgstr "Nessun ordine di produzione aperto per gli ordini di vendita è previsto
 msgid "No open jobs for sales orders at this location."
 msgstr "Nessun ordine di produzione aperto per gli ordini di vendita in questa ubicazione."
 
+msgid "No open jobs run {from}, so no job changes."
+msgstr "Nessun ordine di produzione aperto usa {from}, quindi nessun ordine cambia."
+
 msgid "No open jobs with costs from before Carbon recorded them"
 msgstr "Nessun ordine di produzione aperto con costi precedenti alla loro registrazione in Carbon"
 
@@ -23958,6 +23971,9 @@ msgstr "Op {number} · {0}"
 msgid "Op {number} · {description}"
 msgstr "Op {number} · {description}"
 
+msgid "Op {op}"
+msgstr "Op {op}"
+
 msgid "Op {order}"
 msgstr "Op {order}"
 
@@ -24273,6 +24289,9 @@ msgstr "Lead time dell'operazione"
 
 msgid "Operation minimum cost"
 msgstr "Costo minimo dell'operazione"
+
+msgid "Operation name"
+msgstr "Nome operazione"
 
 msgid "Operation needed by {neededBy}"
 msgstr "Operazione necessaria entro {neededBy}"
@@ -26333,9 +26352,6 @@ msgstr "processi"
 msgid "Process"
 msgstr "Processo"
 
-msgid "Process · type of work"
-msgstr "Processo · tipo di lavoro"
-
 msgid "Process Name"
 msgstr "Nome Processo"
 
@@ -28146,17 +28162,29 @@ msgstr "Rilascio richiesto. La Bozza è in sola lettura finché un approvatore n
 msgid "Release requests"
 msgstr "Richieste di rilascio"
 
+msgid "Release turned down"
+msgstr "Rilascio respinto"
+
 msgid "Release unit"
 msgstr "Rilascia unità"
 
+msgid "Release withdrawn"
+msgstr "Rilascio ritirato"
+
 msgid "Released"
 msgstr "Rilasciato"
+
+msgid "Released by an approver of this item"
+msgstr "Rilasciato da un approvatore di questo articolo"
 
 msgid "Released date"
 msgstr "Data di rilascio"
 
 msgid "Released inside the planning time fence: MRP keeps its quantity and dates."
 msgstr "Rilasciato entro l'orizzonte di blocco della pianificazione: MRP mantiene quantità e date."
+
+msgid "released it"
+msgstr "lo ha rilasciato"
 
 msgid "Released items bill on the next invoice run, within the line's funding."
 msgstr "Gli articoli rilasciati vengono fatturati nella prossima esecuzione di fatturazione, entro i fondi della riga."
@@ -28170,6 +28198,9 @@ msgstr "La revisione rilasciata è bloccata"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "Rilasciato con problemi: {0}"
+
+msgid "Released without an approval request"
+msgstr "Rilasciato senza richiesta di approvazione"
 
 #. placeholder {0}: nextRelease.versionLabel
 msgid "Releases v{0}, a Major change."
@@ -28792,6 +28823,11 @@ msgstr "Richiesto da"
 
 msgid "Requested By"
 msgstr "Richiesto da"
+
+#. placeholder {0}: approved.requestedByName ?? t`Someone`
+#. placeholder {1}: released.byName ?? t`Someone`
+msgid "Requested by {0}, approved by {1}"
+msgstr "Richiesto da {0}, approvato da {1}"
 
 msgid "Requested Date"
 msgstr "Data Richiesta"
@@ -29486,9 +29522,6 @@ msgstr "Verifica e salva"
 msgid "Review and save {count, plural, one {# change} other {# changes}}"
 msgstr "Verifica e salva {count, plural, one {# modifica} other {# modifiche}}"
 
-msgid "Review and save. Nothing changes on the shop floor until you save."
-msgstr "Verifica e salva. Nulla cambia in officina finché non salvi."
-
 msgid "Review Date"
 msgstr "Data di revisione"
 
@@ -29762,6 +29795,12 @@ msgstr "Esecuzione"
 msgid "Run acceptance testing"
 msgstr "Esegui test di accettazione"
 
+msgid "Run after Op {previous}"
+msgstr "Esegui dopo Op {previous}"
+
+msgid "Run alongside Op {previous}"
+msgstr "Esegui in parallelo a Op {previous}"
+
 msgid "Run chain"
 msgstr "Catena di esecuzione"
 
@@ -29810,6 +29849,9 @@ msgstr "Esegui il periodo per calcolarlo."
 msgid "Run this workflow now?"
 msgstr "Eseguire questo workflow ora?"
 
+msgid "Run together"
+msgstr "Eseguite insieme"
+
 msgid "Run True-Up"
 msgstr "Esegui pareggiamento"
 
@@ -29833,6 +29875,9 @@ msgstr "Esecuzioni"
 
 msgid "Runs around the clock"
 msgstr "Funziona continuamente"
+
+msgid "Runs at the same time as {together}. The next operation waits for all of them."
+msgstr "Viene eseguita in contemporanea con {together}. L'operazione successiva attende tutte queste."
 
 msgid "Runs during every shift at the location."
 msgstr "Funziona durante ogni turno presso la sede."
@@ -30707,12 +30752,6 @@ msgstr "Vedi una previsione di capacità in tempo reale di ogni centro di lavoro
 msgid "See all {0}"
 msgstr "Visualizza tutti {0}"
 
-msgid "See it as an operator"
-msgstr "Vedilo come operatore"
-
-msgid "See this step on the shop floor"
-msgstr "Vedi questo passo in officina"
-
 msgid "Segment"
 msgstr "Segmento"
 
@@ -30869,8 +30908,8 @@ msgstr "Seleziona un articolo per confrontare i tempi delle sue operazioni"
 msgid "Select an item to configure"
 msgstr "Seleziona un articolo da configurare"
 
-msgid "Select an operation or step on the left."
-msgstr "Seleziona un'operazione o un passo a sinistra."
+msgid "Select an operation or step to edit it. Changes stay in this draft until you review and save them."
+msgstr "Seleziona un'operazione o un passo per modificarlo. Le modifiche restano in questa bozza finché non le controlli e salvi."
 
 msgid "Select an operation…"
 msgstr "Seleziona un'operazione…"
@@ -31568,14 +31607,11 @@ msgstr "Configurazione non riuscita"
 msgid "Setup instructions"
 msgstr "Istruzioni di configurazione"
 
-msgid "Setup is once per job. Labor and machine time are per the unit you pick."
-msgstr "L'attrezzaggio avviene una volta per ordine di produzione. Manodopera e tempo macchina sono riferiti all'unità che scegli."
+msgid "Setup is once per job. Labor and machine time are per the unit beside them."
+msgstr "L'attrezzaggio si esegue una volta per ordine di produzione. Manodopera e tempo macchina valgono per unità, come indicato accanto a ciascuno."
 
 msgid "Setup Map"
 msgstr "Mappa di configurazione"
-
-msgid "Setup per job"
-msgstr "Attrezzaggio per ordine di produzione"
 
 msgid "Setup time"
 msgstr "tempo di attrezzaggio"
@@ -32076,12 +32112,6 @@ msgstr "Mostra gli articoli su {label}"
 
 msgid "Show the list"
 msgstr "Mostra l'elenco"
-
-msgid "Show the shop floor screen beside the editor, with sample data. It follows what you type."
-msgstr "Mostra la schermata Officina accanto all'editor, con dati di esempio. Segue ciò che digiti."
-
-msgid "Show the shop floor screen for this step's operation beside the editor, with sample data."
-msgstr "Mostra la schermata Officina per l'operazione di questo passo accanto all'editor, con dati di esempio."
 
 msgid "Show Trailing Zeros"
 msgstr "Mostra Zeri Finali"
@@ -32767,6 +32797,9 @@ msgstr "Passo {number}"
 
 msgid "Step {step} · {name}"
 msgstr "Passo {step} · {name}"
+
+msgid "Step {stepNumber} · Op {op}"
+msgstr "Passo {stepNumber} · Op {op}"
 
 #. placeholder {0}: step.name
 msgid "step {stepNumber}: {0}"
@@ -37448,6 +37481,15 @@ msgstr "Attiva per creare una lista di prelievo per ogni ordine di produzione al
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "Attiva per creare una lista di prelievo per ogni ordine di produzione al suo rilascio."
 
+#. placeholder {0}: request.decisionByName ?? t`Someone`
+msgid "Turned down by {0}"
+msgstr "Respinto da {0}"
+
+#. placeholder {0}: request.decisionByName ?? t`Someone`
+#. placeholder {1}: request.decisionNotes
+msgid "Turned down by {0}: {1}"
+msgstr "Respinto da {0}: {1}"
+
 msgid "Turned off sync"
 msgstr "Sincronizzazione disattivata"
 
@@ -38417,6 +38459,10 @@ msgstr "Utilizza sotto-insieme {0} · {1}"
 #. placeholder {0}: state.versionLabel
 msgid "v{0} is waiting for release approval. It is read only until an approver decides."
 msgstr "v{0} è in attesa dell'approvazione del rilascio. È di sola lettura finché un approvatore non decide."
+
+#. placeholder {0}: state.versionLabel
+msgid "v{0} waits on a release request, but no approval rule covers this item any more. Withdraw it to edit the version."
+msgstr "v{0} attende una richiesta di rilascio, ma nessuna regola di approvazione copre più questo articolo. Ritirala per modificare la versione."
 
 msgid "VAC"
 msgstr "VAC"
@@ -39842,9 +39888,6 @@ msgstr "Centro di Lavoro"
 
 msgid "Work Center"
 msgstr "Centro di Lavoro"
-
-msgid "Work center · where it is done"
-msgstr "Centro di lavoro · dove viene eseguito"
 
 msgid "Work center (optional)"
 msgstr "Centro di lavoro (opzionale)"

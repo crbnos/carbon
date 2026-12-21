@@ -22,9 +22,9 @@ import {
   Textarea
 } from "@carbon/react";
 import { formatRelativeTime } from "@carbon/utils/date";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useId, useMemo, useState } from "react";
-import { LuChevronRight, LuInbox } from "react-icons/lu";
+import { LuChevronRight, LuFactory, LuInbox } from "react-icons/lu";
 import { EmployeeAvatar } from "~/components";
 import { useUser } from "~/hooks";
 import { usePeople } from "~/stores";
@@ -318,7 +318,10 @@ function ReleaseDecision({
   const [notes, setNotes] = useState("");
   const canApprove = state.approval.canApprove;
   const isAuthor = userId === requestedBy;
-  if (!canApprove && !isAuthor) return null;
+  // With no rule left over the item, the request has no approver: anyone
+  // who edits the method may withdraw it.
+  const canWithdraw = isAuthor || !state.approval.required;
+  if (!canApprove && !canWithdraw) return null;
 
   if (rejecting)
     return (
@@ -353,37 +356,79 @@ function ReleaseDecision({
     );
 
   return (
-    <div className="flex w-full flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
-      {canApprove && (
-        <Button
-          variant="destructive"
-          className="sm:mr-auto"
-          isDisabled={action.isPending}
-          onClick={() => setRejecting(true)}
-        >
-          <Trans>Reject</Trans>
-        </Button>
-      )}
-      {isAuthor && (
-        <Button
-          variant="secondary"
-          isDisabled={action.isPending}
-          isLoading={action.pendingIntent === "withdraw"}
-          onClick={() => action.run(makeMethodId, "withdraw")}
-        >
-          <Trans>Withdraw</Trans>
-        </Button>
-      )}
-      {canApprove && (
-        <Button
-          isDisabled={action.isPending}
-          isLoading={action.pendingIntent === "approve"}
-          onClick={() => action.run(makeMethodId, "approve")}
-        >
-          <Trans>Approve and release v{state.versionLabel}</Trans>
-        </Button>
-      )}
+    <div className="flex w-full flex-col gap-3 border-t border-border pt-3">
+      {canApprove && <JobImpactNote state={state} />}
+      <div className="flex w-full flex-wrap items-center justify-end gap-2">
+        {canApprove && (
+          <Button
+            variant="destructive"
+            className="sm:mr-auto"
+            isDisabled={action.isPending}
+            onClick={() => setRejecting(true)}
+          >
+            <Trans>Reject</Trans>
+          </Button>
+        )}
+        {canWithdraw && (
+          <Button
+            variant="secondary"
+            isDisabled={action.isPending}
+            isLoading={action.pendingIntent === "withdraw"}
+            onClick={() => action.run(makeMethodId, "withdraw")}
+          >
+            <Trans>Withdraw</Trans>
+          </Button>
+        )}
+        {canApprove && (
+          <Button
+            isDisabled={action.isPending}
+            isLoading={action.pendingIntent === "approve"}
+            onClick={() => action.run(makeMethodId, "approve")}
+          >
+            <Trans>Approve and release v{state.versionLabel}</Trans>
+          </Button>
+        )}
+      </div>
     </div>
+  );
+}
+
+/**
+ * What a release does to the open jobs made from the item's Active version:
+ * a Patch moves the ones without their own edits to it at once; a Minor or
+ * Major change leaves them on the version they run until someone rolls it out.
+ */
+export function JobImpactNote({
+  state
+}: {
+  state: Pick<MethodReleaseState, "jobImpact" | "changeSize" | "versionLabel">;
+}) {
+  const impact = state.jobImpact;
+  if (!impact) return null;
+  const jobs = impact.openJobs;
+  const from = impact.fromVersionLabel ? `v${impact.fromVersionLabel}` : "";
+  const to = `v${state.versionLabel}`;
+  return (
+    <p className="flex items-start gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground text-pretty">
+      <LuFactory className="mt-px size-3.5 shrink-0" />
+      <span>
+        {jobs === 0 ? (
+          <Trans>No open jobs run {from}, so no job changes.</Trans>
+        ) : state.changeSize === "Patch" ? (
+          <Plural
+            value={jobs}
+            one={`# open job runs ${from}. Without its own edits it moves to ${to} when this is released; with them it waits for review.`}
+            other={`# open jobs run ${from}. Those without their own edits move to ${to} when this is released; the rest wait for review.`}
+          />
+        ) : (
+          <Plural
+            value={jobs}
+            one={`# open job runs ${from} and keeps it. Roll ${to} out to it from the version menu.`}
+            other={`# open jobs run ${from} and keep it. Roll ${to} out to them from the version menu.`}
+          />
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -404,13 +449,20 @@ export function ReleaseLockBar({
   const request = state.request;
   if (!request) return null;
   const isAuthor = request.requestedBy === userId;
+  const canWithdraw =
+    isAuthor || state.approval.canApprove || !state.approval.required;
   const who =
     people.find((p) => p.id === request.requestedBy)?.name ??
     request.requestedByName ??
     null;
   return (
     <span className="flex flex-wrap items-center gap-x-2">
-      {isAuthor ? (
+      {!state.approval.required ? (
+        <Trans>
+          v{state.versionLabel} waits on a release request, but no approval rule
+          covers this item any more. Withdraw it to edit the version.
+        </Trans>
+      ) : isAuthor ? (
         <Trans>
           You asked to release v{state.versionLabel}. It is read only until an
           approver decides.
@@ -426,7 +478,7 @@ export function ReleaseLockBar({
           until an approver decides.
         </Trans>
       )}
-      {isAuthor && (
+      {canWithdraw && (
         <Button
           variant="link"
           size="sm"

@@ -335,6 +335,14 @@ msgstr "{0, plural, one {# दिन के लिए अनुपस्थि�
 msgid "{0, plural, one {Move # item} other {Move all # items}}"
 msgstr "{0, plural, one {# आइटम स्थानांतरित करें} other {सभी # आइटम स्थानांतरित करें}}"
 
+#. placeholder {0}: counts.operations
+msgid "{0, plural, one {Operation} other {Operations}}"
+msgstr "{0, plural, one {ऑपरेशन} other {ऑपरेशन}}"
+
+#. placeholder {0}: counts.parts
+msgid "{0, plural, one {Part} other {Parts}}"
+msgstr "{0, plural, one {पार्ट} other {पार्ट्स}}"
+
 #. placeholder {0}: check.count
 msgid "{0, plural, one {Post or delete the # document dated before the cutover.} other {Post or delete the # documents dated before the cutover.}}"
 msgstr "{0, plural, one {# दस्तावेज़ को पोस्ट करें या हटाएँ जो संक्रमण तिथि से पहले दिनांकित है।} other {# दस्तावेज़ों को पोस्ट करें या हटाएँ जो संक्रमण तिथि से पहले दिनांकित हैं।}}"
@@ -354,6 +362,14 @@ msgstr "{0, plural, one {# छोड़ा गया, जिसे आप अन
 #. placeholder {0}: conflicts.length
 msgid "{0, plural, one {Someone else changed # field here. Choose a value in Review.} other {Someone else changed # fields here. Choose values in Review.}}"
 msgstr "{0, plural, one {किसी और ने यहाँ # फ़ील्ड बदला है। समीक्षा में एक मान चुनें।} other {किसी और ने यहाँ # फ़ील्ड बदले हैं। समीक्षा में मान चुनें।}}"
+
+#. placeholder {0}: waitsFor.length
+msgid "{0, plural, one {Starts when {before} is done.} other {Starts when {before} are all done.}}"
+msgstr "{0, plural, one {{before} हो जाने पर शुरू होता है।} other {{before} सभी हो जाने पर शुरू होता है।}}"
+
+#. placeholder {0}: counts.steps
+msgid "{0, plural, one {Step} other {Steps}}"
+msgstr "{0, plural, one {चरण} other {चरण}}"
 
 #. placeholder {0}: error.columns.length
 msgid "{0, plural, one {The file has no {columns} column.} other {The file has no {columns} columns.}}"
@@ -1341,6 +1357,12 @@ msgstr "{jobId} {elementName} की लक्ष्य तारीख के �
 msgid "{jobId} is complete. Is {name} done?"
 msgstr "{jobId} पूर्ण है। क्या {name} हो गया है?"
 
+msgid "{jobs, plural, one {# open job runs {from} and keeps it. Roll {to} out to it from the version menu.} other {# open jobs run {from} and keep it. Roll {to} out to them from the version menu.}}"
+msgstr "{jobs, plural, one {# खुला जॉब {from} पर चलता है और उसे बनाए रखता है। संस्करण मेनू से उसमें {to} लागू करें।} other {# खुले जॉब {from} पर चलते हैं और उन्हें बनाए रखते हैं। संस्करण मेनू से उनमें {to} लागू करें।}}"
+
+msgid "{jobs, plural, one {# open job runs {from}. Without its own edits it moves to {to} when this is released; with them it waits for review.} other {# open jobs run {from}. Those without their own edits move to {to} when this is released; the rest wait for review.}}"
+msgstr "{jobs, plural, one {# खुला जॉब {from} पर चल रहा है। अपने संपादन के बिना यह इसके जारी होने पर {to} पर चला जाता है; संपादन के साथ यह समीक्षा की प्रतीक्षा करता है।} other {# खुले जॉब {from} पर चल रहे हैं। जिनमें उनके अपने संपादन नहीं हैं, वे इसके जारी होने पर {to} पर चले जाते हैं; बाकी समीक्षा की प्रतीक्षा करते हैं।}}"
+
 msgid "{jobsMissingStorageUnit, plural, one {# open job has materials with no storage unit} other {# open jobs have materials with no storage unit}}"
 msgstr "{jobsMissingStorageUnit, plural, one {# खुले जॉब में भंडारण इकाई के बिना सामग्री है} other {# खुले जॉब में भंडारण इकाई के बिना सामग्री हैं}}"
 
@@ -1838,6 +1860,9 @@ msgstr "+{moreParts} और"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} ऑर्डर पर"
+
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> से पंक्तियों में आगे-पीछे जाएँ · <2>⌘Z</2> से बदलाव वापस लें"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>इस आइटम के लिए एक आपूर्तिकर्ता भाग जोड़ें</0> एक पसंदीदा आपूर्तिकर्ता सेट करने के लिए।"
@@ -3065,12 +3090,6 @@ msgstr "के बारे में (सूचना)"
 msgid "About this field"
 msgstr "इस फ़ील्ड के बारे में"
 
-msgid "About this operation"
-msgstr "इस ऑपरेशन के बारे में"
-
-msgid "About this step"
-msgstr "इस चरण के बारे में"
-
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "{0} के ऊपर"
@@ -3879,6 +3898,9 @@ msgstr "ऑपरेशन जोड़ें"
 msgid "Add Operation"
 msgstr "ऑपरेशन जोड़ें"
 
+msgid "Add operation alongside"
+msgstr "साथ में ऑपरेशन जोड़ें"
+
 msgid "Add operations"
 msgstr "ऑपरेशन जोड़ें"
 
@@ -4241,11 +4263,11 @@ msgstr "सुधार के बाद इकाई फिर से जाँ
 msgid "After the correction, the unit comes back here to be checked again, with no limit."
 msgstr "सुधार के बाद इकाई फिर से जाँच के लिए यहाँ लौटती है, बिना किसी सीमा के।"
 
-msgid "After the correction, the unit goes back to Op {number} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
-msgstr "सुधार के बाद इकाई ऑप {number} पर लौटती है और वहाँ से उस ऑपरेशन तक, जिसने उसे भेजा था, हर ऑपरेशन फिर से चलाती है, अधिकतम {attempts} बार।"
+msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
+msgstr "सुधार के बाद इकाई ऑप {op} पर लौटती है और वहाँ से उस ऑपरेशन तक, जिसने इसे भेजा था, हर ऑपरेशन फिर से चलाती है, अधिकतम {attempts} बार।"
 
-msgid "After the correction, the unit goes back to Op {number} and runs every operation from there again, up to the one that sent it, with no limit."
-msgstr "सुधार के बाद इकाई ऑप {number} पर लौटती है और वहाँ से उस ऑपरेशन तक, जिसने उसे भेजा था, हर ऑपरेशन फिर से चलाती है, बिना किसी सीमा के।"
+msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, with no limit."
+msgstr "सुधार के बाद इकाई ऑप {op} पर लौटती है और वहाँ से उस ऑपरेशन तक, जिसने इसे भेजा था, हर ऑपरेशन बिना सीमा के फिर से चलाती है।"
 
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "सुधार के बाद इकाई बिना दूसरी जाँच के अगले ऑपरेशन पर जाती है।"
@@ -4461,6 +4483,9 @@ msgstr "अनुमेय लागत, साथ ही एक शुल्क
 
 msgid "Allows acknowledge & continue"
 msgstr "स्वीकार करने और जारी रखने की अनुमति देता है"
+
+msgid "Alongside Op {previous}"
+msgstr "ऑप {previous} के साथ"
 
 msgid "Already counted"
 msgstr "पहले से ही गिना जा चुका है"
@@ -5843,6 +5868,9 @@ msgstr "{0} अनुमति वाले एक व्यवस्थाप�
 msgid "Ask whether the operator is still working after"
 msgstr "इसके बाद पूछें कि क्या ऑपरेटर अभी भी काम कर रहा है"
 
+msgid "asked for its release"
+msgstr "इसे जारी करने का अनुरोध किया"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "मूल्यह्रास से पूछता है कि इस अवधि के लिए एक नया रन अब क्या मूल्यह्रास करेगा, और अवधि में समाप्त होने वाले ड्राफ्ट रन की जांच करता है। रन बनाएँ और पोस्ट करें ताकि अवधि में इसका मूल्यह्रास व्यय और संचित मूल्यह्रास हो। यदि इस अवधि में मूल्यह्रास लागू नहीं होता है तो कारण के साथ छोड़ दें।"
 
@@ -6341,11 +6369,11 @@ msgstr "ऑप {backTo} पर वापस, फिर ऑप {backThrough} त�
 msgid "Back to Op {number}"
 msgstr "ऑप {number} पर वापस"
 
-msgid "Back to Op {number}, max {attempts}"
-msgstr "ऑप {number} पर वापस, अधिकतम {attempts}"
+msgid "Back to Op {op}, max {attempts}"
+msgstr "ऑप {op} पर वापस, अधिकतम {attempts}"
 
-msgid "Back to Op {number}, no limit"
-msgstr "ऑप {number} पर वापस, कोई सीमा नहीं"
+msgid "Back to Op {op}, no limit"
+msgstr "ऑप {op} पर वापस, कोई सीमा नहीं"
 
 msgid "Back to traceability"
 msgstr "ट्रेसेबिलिटी पर वापस जाएं"
@@ -7753,9 +7781,6 @@ msgstr "लेजर खाता बदलें"
 
 msgid "Change Inspection Plan"
 msgstr "निरीक्षण योजना बदलें"
-
-msgid "Change it here. Each change is kept as a draft."
-msgstr "इसे यहाँ बदलें। हर परिवर्तन ड्राफ्ट के रूप में रखा जाता है।"
 
 msgid "Change labels"
 msgstr "लेबल बदलें"
@@ -13573,21 +13598,6 @@ msgstr "केवल {label} संपादित किया जा रहा
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "संपादित कर रहे हैं <0>{0}</0>: {1}। परिवर्तन इस परिवर्तन अनुरोध में जाते हैं।"
 
-msgid "Editing operation · Op {op}"
-msgstr "ऑपरेशन संपादित हो रहा है · ऑप {op}"
-
-msgid "Editing parameter"
-msgstr "पैरामीटर संपादित हो रहा है"
-
-msgid "Editing part"
-msgstr "पार्ट संपादित हो रहा है"
-
-msgid "Editing step · Step {stepNumber} of Op {op}"
-msgstr "चरण संपादित हो रहा है · ऑप {op} का चरण {stepNumber}"
-
-msgid "Editing tool"
-msgstr "टूल संपादित हो रहा है"
-
 msgid "Editor"
 msgstr "संपादक"
 
@@ -14362,9 +14372,6 @@ msgstr "अवधि को बंद करने से पहले प्र
 
 msgid "Every row was imported successfully."
 msgstr "हर पंक्ति सफलतापूर्वक आयात की गई।"
-
-msgid "Every saved change to this method, newest first."
-msgstr "इस विधि में सहेजा गया हर बदलाव, नवीनतम पहले।"
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "इस प्रकार की हर भंडारण इकाई MRP से बाहर है: MRP और पिकिंग इसके स्टॉक को अनदेखा करते हैं।"
@@ -16820,11 +16827,11 @@ msgstr "किसी चरण में पूरी असेंबली क�
 msgid "How this gauge is used — Standard (regular checks) or Master (calibrates other gauges)."
 msgstr "यह गेज कैसे उपयोग किया जाता है — मानक (नियमित जांच) या मास्टर (अन्य गेज को कैलिब्रेट करता है)।"
 
+msgid "How this operation runs"
+msgstr "यह ऑपरेशन कैसे चलता है"
+
 msgid "How this price was calculated"
 msgstr "इस कीमत की गणना कैसे की गई"
-
-msgid "How to edit this method"
-msgstr "इस विधि को कैसे संपादित करें"
 
 msgid "How to reach us"
 msgstr "हमसे कैसे संपर्क करें"
@@ -17163,6 +17170,9 @@ msgstr "दायरे में"
 
 msgid "in selected period"
 msgstr "चयनित अवधि में"
+
+msgid "In sequence"
+msgstr "एक के बाद एक"
 
 msgid "In Service"
 msgstr "सेवा में"
@@ -17521,9 +17531,6 @@ msgstr "इस चरण पर स्थापित है, इसलिए �
 
 msgid "Instruction"
 msgstr "निर्देश"
-
-msgid "Instruction for this step"
-msgstr "इस चरण के लिए निर्देश"
 
 msgid "Instruction name"
 msgstr "निर्देश का नाम"
@@ -18253,6 +18260,9 @@ msgstr "इसका ऑपरेशन अदृश्य है, इसलि�
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "इसका Ramp ऐप बदला गया था या सहेजा नहीं गया। Ramp को फिर से कनेक्ट करें।"
+
+msgid "Its release and every saved change to this version, newest first."
+msgstr "इसका जारी होना और इस संस्करण में सहेजा गया हर बदलाव, नवीनतम पहले।"
 
 msgid "Its revenue goes back to what each line has left to recognize."
 msgstr "इसका राजस्व उस पर वापस जाता है जो प्रत्येक पंक्ति को मान्यता देने के लिए बाकी है।"
@@ -22444,6 +22454,9 @@ msgstr "इस स्थान पर विक्रय आदेशों क�
 msgid "No open jobs for sales orders at this location."
 msgstr "इस स्थान पर विक्रय आदेशों के लिए कोई खुली जॉब नहीं है।"
 
+msgid "No open jobs run {from}, so no job changes."
+msgstr "{from} पर कोई खुला जॉब नहीं चल रहा, इसलिए कोई जॉब नहीं बदलेगा।"
+
 msgid "No open jobs with costs from before Carbon recorded them"
 msgstr "Carbon के लागत दर्ज करने से पहले की लागत वाला कोई खुला जॉब नहीं"
 
@@ -23958,6 +23971,9 @@ msgstr "ऑप {number} · {0}"
 msgid "Op {number} · {description}"
 msgstr "ऑप {number} · {description}"
 
+msgid "Op {op}"
+msgstr "ऑप {op}"
+
 msgid "Op {order}"
 msgstr "ऑप {order}"
 
@@ -24273,6 +24289,9 @@ msgstr "ऑपरेशन लीड टाइम"
 
 msgid "Operation minimum cost"
 msgstr "ऑपरेशन न्यूनतम लागत"
+
+msgid "Operation name"
+msgstr "ऑपरेशन का नाम"
 
 msgid "Operation needed by {neededBy}"
 msgstr "ऑपरेशन की आवश्यकता {neededBy} तक"
@@ -26333,9 +26352,6 @@ msgstr "प्रक्रियाएं"
 msgid "Process"
 msgstr "प्रक्रिया"
 
-msgid "Process · type of work"
-msgstr "प्रक्रिया · कार्य का प्रकार"
-
 msgid "Process Name"
 msgstr "प्रक्रिया नाम"
 
@@ -28146,17 +28162,29 @@ msgstr "जारी करने का अनुरोध किया गय�
 msgid "Release requests"
 msgstr "जारी करने के अनुरोध"
 
+msgid "Release turned down"
+msgstr "जारी करने का अनुरोध अस्वीकृत"
+
 msgid "Release unit"
 msgstr "इकाई को जारी करें"
 
+msgid "Release withdrawn"
+msgstr "जारी करने का अनुरोध वापस लिया गया"
+
 msgid "Released"
 msgstr "जारी किया गया"
+
+msgid "Released by an approver of this item"
+msgstr "इस आइटम के एक अनुमोदक द्वारा जारी"
 
 msgid "Released date"
 msgstr "जारी की गई तारीख"
 
 msgid "Released inside the planning time fence: MRP keeps its quantity and dates."
 msgstr "योजना टाइम फ़ेंस के भीतर जारी किया गया: MRP उसकी मात्रा और तिथियाँ बनाए रखता है।"
+
+msgid "released it"
+msgstr "इसे जारी किया"
 
 msgid "Released items bill on the next invoice run, within the line's funding."
 msgstr "जारी किए गए आइटम अगले चालान रन पर बिल करते हैं, पंक्ति के वित्तपोषण के भीतर।"
@@ -28170,6 +28198,9 @@ msgstr "जारी रिवीजन लॉक है"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "समस्याओं के साथ जारी: {0}"
+
+msgid "Released without an approval request"
+msgstr "अनुमोदन अनुरोध के बिना जारी"
 
 #. placeholder {0}: nextRelease.versionLabel
 msgid "Releases v{0}, a Major change."
@@ -28792,6 +28823,11 @@ msgstr "अनुरोधकर्ता"
 
 msgid "Requested By"
 msgstr "द्वारा अनुरोधित"
+
+#. placeholder {0}: approved.requestedByName ?? t`Someone`
+#. placeholder {1}: released.byName ?? t`Someone`
+msgid "Requested by {0}, approved by {1}"
+msgstr "{0} द्वारा अनुरोधित, {1} द्वारा अनुमोदित"
 
 msgid "Requested Date"
 msgstr "अनुरोधित तिथि"
@@ -29486,9 +29522,6 @@ msgstr "समीक्षा करें और सहेजें"
 msgid "Review and save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {# परिवर्तन की समीक्षा करें और सहेजें} other {# परिवर्तनों की समीक्षा करें और सहेजें}}"
 
-msgid "Review and save. Nothing changes on the shop floor until you save."
-msgstr "समीक्षा करें और सहेजें। सहेजने तक शॉप फ्लोर पर कुछ नहीं बदलता।"
-
 msgid "Review Date"
 msgstr "समीक्षा तिथि"
 
@@ -29762,6 +29795,12 @@ msgstr "चलाएं"
 msgid "Run acceptance testing"
 msgstr "स्वीकृति परीक्षण चलाएं"
 
+msgid "Run after Op {previous}"
+msgstr "ऑप {previous} के बाद चलाएँ"
+
+msgid "Run alongside Op {previous}"
+msgstr "ऑप {previous} के साथ चलाएँ"
+
 msgid "Run chain"
 msgstr "चेन चलाएं"
 
@@ -29810,6 +29849,9 @@ msgstr "इसे गणना करने के लिए अवधि चल
 msgid "Run this workflow now?"
 msgstr "अभी यह वर्कफ़्लो चलाएं?"
 
+msgid "Run together"
+msgstr "एक साथ चलाएँ"
+
 msgid "Run True-Up"
 msgstr "रन समायोजन"
 
@@ -29833,6 +29875,9 @@ msgstr "रन"
 
 msgid "Runs around the clock"
 msgstr "24 घंटे चलता है"
+
+msgid "Runs at the same time as {together}. The next operation waits for all of them."
+msgstr "{together} के साथ एक ही समय पर चलता है। अगला ऑपरेशन इन सबके पूरा होने की प्रतीक्षा करता है।"
 
 msgid "Runs during every shift at the location."
 msgstr "स्थान पर हर शिफ्ट के दौरान चलता है।"
@@ -30707,12 +30752,6 @@ msgstr "हर वर्क सेंटर का लाइव क्षमत�
 msgid "See all {0}"
 msgstr "सभी {0} देखें"
 
-msgid "See it as an operator"
-msgstr "ऑपरेटर के रूप में देखें"
-
-msgid "See this step on the shop floor"
-msgstr "शॉप फ्लोर पर यह चरण देखें"
-
 msgid "Segment"
 msgstr "खंड"
 
@@ -30869,8 +30908,8 @@ msgstr "ऑपरेशन समय की तुलना के लिए आ
 msgid "Select an item to configure"
 msgstr "कॉन्फ़िगर करने के लिए एक आइटम चुनें"
 
-msgid "Select an operation or step on the left."
-msgstr "बाईं ओर कोई ऑपरेशन या चरण चुनें।"
+msgid "Select an operation or step to edit it. Changes stay in this draft until you review and save them."
+msgstr "संपादित करने के लिए कोई ऑपरेशन या चरण चुनें। जब तक आप इनकी समीक्षा करके इन्हें सहेजते नहीं, बदलाव इसी ड्राफ्ट में रहेंगे।"
 
 msgid "Select an operation…"
 msgstr "एक संचालन चुनें…"
@@ -31568,14 +31607,11 @@ msgstr "सेटअप विफल रहा"
 msgid "Setup instructions"
 msgstr "सेटअप निर्देश"
 
-msgid "Setup is once per job. Labor and machine time are per the unit you pick."
-msgstr "सेटअप प्रति जॉब एक बार होता है। श्रम और मशीन समय आपकी चुनी हुई इकाई के अनुसार होता है।"
+msgid "Setup is once per job. Labor and machine time are per the unit beside them."
+msgstr "सेटअप प्रति जॉब एक बार होता है। श्रम और मशीन समय उनके साथ दी गई इकाई के हिसाब से होते हैं।"
 
 msgid "Setup Map"
 msgstr "सेटअप मैप"
-
-msgid "Setup per job"
-msgstr "प्रति जॉब सेटअप"
 
 msgid "Setup time"
 msgstr "सेटअप समय"
@@ -32076,12 +32112,6 @@ msgstr "{label} पर आइटम्स दिखाएं"
 
 msgid "Show the list"
 msgstr "सूची दिखाएँ"
-
-msgid "Show the shop floor screen beside the editor, with sample data. It follows what you type."
-msgstr "नमूना डेटा के साथ संपादक के बगल में शॉप फ्लोर स्क्रीन दिखाएँ। यह वही दिखाती है जो आप टाइप करते हैं।"
-
-msgid "Show the shop floor screen for this step's operation beside the editor, with sample data."
-msgstr "नमूना डेटा के साथ संपादक के बगल में इस चरण के ऑपरेशन की शॉप फ्लोर स्क्रीन दिखाएँ।"
 
 msgid "Show Trailing Zeros"
 msgstr "अनुगामी शून्य दिखाएं"
@@ -32767,6 +32797,9 @@ msgstr "चरण {number}"
 
 msgid "Step {step} · {name}"
 msgstr "चरण {step} · {name}"
+
+msgid "Step {stepNumber} · Op {op}"
+msgstr "चरण {stepNumber} · ऑप {op}"
 
 #. placeholder {0}: step.name
 msgid "step {stepNumber}: {0}"
@@ -37448,6 +37481,15 @@ msgstr "जारी होने पर हर जॉब के लिए ए�
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "योजनाबद्ध ऑर्डरों को दस्तावेज़ों में बदलें: किसी सप्ताह के ऑर्डर या निर्माण सुझाव का ऑर्डर देने पर योजनाबद्ध जॉब या योजनाबद्ध क्रय आदेश पंक्तियाँ बनती हैं, और उस सप्ताह के योजनाबद्ध ऑर्डर “परिवर्तित” चिह्नित हो जाते हैं, बनाए गए प्रत्येक जॉब या पंक्ति के लिए एक। यह जारी करें से अलग है, जो योजनाबद्ध जॉब या क्रय आदेश को उसकी अगली स्थिति में ले जाता है।"
 
+#. placeholder {0}: request.decisionByName ?? t`Someone`
+msgid "Turned down by {0}"
+msgstr "{0} द्वारा अस्वीकृत"
+
+#. placeholder {0}: request.decisionByName ?? t`Someone`
+#. placeholder {1}: request.decisionNotes
+msgid "Turned down by {0}: {1}"
+msgstr "{0} द्वारा अस्वीकृत: {1}"
+
 msgid "Turned off sync"
 msgstr "सिंक बंद किया"
 
@@ -38417,6 +38459,10 @@ msgstr "उप-विधानसभा {0} · {1} का उपयोग कर
 #. placeholder {0}: state.versionLabel
 msgid "v{0} is waiting for release approval. It is read only until an approver decides."
 msgstr "v{0} जारी करने के अनुमोदन की प्रतीक्षा में है। अनुमोदक निर्णय लेने तक यह केवल पढ़ने के लिए है।"
+
+#. placeholder {0}: state.versionLabel
+msgid "v{0} waits on a release request, but no approval rule covers this item any more. Withdraw it to edit the version."
+msgstr "v{0} जारी करने के अनुरोध की प्रतीक्षा कर रहा है, पर अब इस आइटम पर कोई अनुमोदन नियम लागू नहीं होता। संस्करण संपादित करने के लिए इसे वापस लें।"
 
 msgid "VAC"
 msgstr "VAC"
@@ -39842,9 +39888,6 @@ msgstr "वर्क सेंटर"
 
 msgid "Work Center"
 msgstr "वर्क सेंटर"
-
-msgid "Work center · where it is done"
-msgstr "वर्क सेंटर · यह कहाँ होता है"
 
 msgid "Work center (optional)"
 msgstr "वर्क सेंटर (वैकल्पिक)"

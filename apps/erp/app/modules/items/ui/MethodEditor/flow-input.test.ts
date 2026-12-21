@@ -109,6 +109,8 @@ describe("flowInputOf", () => {
       [OP10, 1],
       [OP20, 2]
     ]);
+    // Op 20 runs with Op 10: they share a number.
+    expect(operations.map((op) => op.label)).toEqual(["1a", "1b"]);
     const join = operations[1]!;
     expect(join).toMatchObject({
       id: "op20",

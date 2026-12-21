@@ -16764,6 +16764,7 @@ export type MethodReleaseRequest = {
   requestedAt: string;
   note: string | null;
   decisionBy: string | null;
+  decisionByName: string | null;
   decisionAt: string | null;
   decisionNotes: string | null;
 };
@@ -16786,6 +16787,7 @@ export async function getMethodReleaseRequests(
         .onRef("m.companyId", "=", "ar.companyId")
     )
     .leftJoin("user as u", "u.id", "ar.requestedBy")
+    .leftJoin("user as d", "d.id", "ar.decisionBy")
     .select([
       "ar.id",
       "m.id as makeMethodId",
@@ -16798,6 +16800,7 @@ export async function getMethodReleaseRequests(
       "u.fullName as requestedByName",
       "ar.requestedAt",
       "ar.decisionBy",
+      "d.fullName as decisionByName",
       "ar.decisionAt",
       "ar.decisionNotes"
     ])
@@ -16844,10 +16847,55 @@ export async function getMethodReleaseRequests(
       // The version keeps one note: its latest request's.
       note: row.releaseNote,
       decisionBy: row.decisionBy,
+      decisionByName: row.decisionByName ?? null,
       decisionAt: row.decisionAt === null ? null : String(row.decisionAt),
       decisionNotes: row.decisionNotes
     };
   });
+}
+
+/** The open jobs a Draft's release leaves on the item's Active version; null when there is none. */
+export async function draftJobImpact(
+  db: Kysely<KyselyDatabase>,
+  itemId: string,
+  companyId: string
+): Promise<{ openJobs: number; fromVersionLabel: string | null } | null> {
+  const active = await db
+    .selectFrom("makeMethod")
+    .select(["id", "versionLabel"])
+    .where("itemId", "=", itemId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Active")
+    .orderBy("version", "desc")
+    .executeTakeFirst();
+  if (!active) return null;
+  return {
+    openJobs: await countJobsOnVersion(db, companyId, active.id),
+    fromVersionLabel: active.versionLabel
+  };
+}
+
+/**
+ * The open jobs made from a released version: each job not done or cancelled
+ * (`jobStatus.sets.locked`) whose top-level method was copied from the
+ * version's snapshot. 0 when the version has no snapshot.
+ */
+export async function countJobsOnVersion(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  makeMethodId: string
+): Promise<number> {
+  const { rows } = await sql<{ openJobs: number }>`
+    SELECT count(DISTINCT jm."jobId")::int AS "openJobs"
+    FROM "methodVersionSnapshot" s
+    JOIN "jobMakeMethod" jm ON jm."sourceSnapshotId" = s.id
+      AND jm."companyId" = s."companyId" AND jm."itemId" = s."itemId"
+    JOIN job j ON j.id = jm."jobId" AND j."companyId" = jm."companyId"
+    WHERE s."makeMethodId" = ${makeMethodId} AND s."companyId" = ${companyId}
+      AND jm."parentMaterialId" IS NULL
+      AND j.status::text <> ALL(${[...jobStatus.sets.locked]}::text[])
+  `.execute(db);
+  return Number(rows[0]?.openJobs ?? 0);
 }
 
 /**

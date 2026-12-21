@@ -35,14 +35,13 @@ import {
 } from "~/modules/shared/shared.models";
 import {
   Field,
-  VisibleField,
   options,
   RichTextField,
   Section,
+  TitleField,
   text,
   useRowForm
 } from "./InspectorForm";
-import { PreviewCard } from "./InspectorRows";
 import {
   useChildren,
   useLabels,
@@ -51,34 +50,20 @@ import {
   useStepLinks
 } from "./state/hooks";
 import { groupKey, type RowKey, rowValues } from "./state/model";
-import { useReportTyping } from "./state/typing";
 
-export function StepFields({
-  operation,
-  onPreview
-}: {
-  operation: RowKey | null;
-  onPreview: (operation: RowKey) => void;
-}) {
+export function StepFields({ operation }: { operation: RowKey | null }) {
   const { t } = useLingui();
   const { row, set } = useRowForm();
-  const typing = useReportTyping(row.key);
   const type = row.values.type;
   return (
     <>
-      <Section title={t`About this step`}>
-        <Field name="name" label={t`Name`} className="@md:col-span-2">
-          <Input
-            name="name"
-            label={t`Name`}
-            onChange={(e) => typing.type("name", e.currentTarget.value)}
-            onBlur={(e) => {
-              set({ name: e.currentTarget.value });
-              typing.done();
-            }}
-          />
-        </Field>
-        <Field name="type" label={t`Type`} className="@md:col-span-2">
+      <TitleField
+        name="name"
+        label={t`Step name`}
+        placeholder={t`Untitled step`}
+      />
+      <Section>
+        <Field name="type" label={t`Type`}>
           <Select
             name="type"
             label={t`Type`}
@@ -93,7 +78,6 @@ export function StepFields({
             onChange={(value) => set({ required: value })}
           />
         </Field>
-        <VisibleField />
         {type === "Measurement" && (
           <>
             <Field name="unitOfMeasureCode" label={t`Unit`}>
@@ -122,11 +106,7 @@ export function StepFields({
           </>
         )}
         {type === "List" && (
-          <Field
-            name="listValues"
-            label={t`Options`}
-            className="@md:col-span-2"
-          >
+          <Field name="listValues" label={t`Options`}>
             <Input
               name="listValues"
               label={t`Options`}
@@ -147,10 +127,10 @@ export function StepFields({
         )}
       </Section>
 
-      <Section title={t`Instruction for this step`} grid={false}>
+      <Section title={t`Instruction`} grid={false}>
         <RichTextField
           name="description"
-          label={t`Instruction for this step`}
+          label={t`Instruction`}
           placeholder={t`What the operator does or checks. Type @ to name a tool or part.`}
         />
       </Section>
@@ -163,14 +143,6 @@ export function StepFields({
         <Section title={t`Tools and parts`} grid={false}>
           <StepLinks operation={operation} />
         </Section>
-      )}
-
-      {operation && (
-        <PreviewCard
-          title={t`See this step on the shop floor`}
-          description={t`Show the shop floor screen for this step's operation beside the editor, with sample data.`}
-          onPreview={() => onPreview(operation)}
-        />
       )}
     </>
   );

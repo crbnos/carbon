@@ -6,6 +6,11 @@ import {
   Badge,
   ClientOnly,
   cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   IconButton,
   ToggleGroup,
   ToggleGroupItem
@@ -41,8 +46,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  LuArrowDown,
   LuChevronRight,
   LuCopy,
+  LuEllipsis,
+  LuGitFork,
   LuGripVertical,
   LuHammer,
   LuPackage,
@@ -66,6 +74,8 @@ import {
   useMethodEditor,
   useMethodEditorStore,
   useOperationNumber,
+  useOperationSequence,
+  useOperationSequenceActions,
   useRow,
   useRowChange,
   useRowIssues
@@ -81,7 +91,7 @@ import {
   type RowPlace,
   listedRows,
   rowsListedUnder,
-  savedOperationNumber
+  savedOperationLabel
 } from "./state/model";
 import { WhereUsed } from "./WhereUsed";
 
@@ -107,6 +117,9 @@ const GUTTER = "pl-5 pr-3";
 const RAIL = "absolute left-[29.5px] w-px bg-muted-foreground/30";
 /** A step's circle or a part's mark, centred on the rail. */
 const NODE = "absolute top-1/2 left-5 grid size-5 -translate-y-1/2";
+/** Operations that run together: one rail down the gutter, through all of them. */
+const GROUP_RAIL =
+  "pointer-events-none absolute left-1 z-10 w-0.5 bg-muted-foreground/40";
 const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
@@ -871,6 +884,11 @@ const Operation = memo(function Operation({
   const labels = useLabels();
   const create = useMethodEditor((s) => s.create);
   const number = useOperationNumber(opKey);
+  const sequence = useOperationSequence(opKey);
+  const together = (sequence?.groupLabels.length ?? 0) > 1;
+  const firstTogether = together && sequence!.groupIndex === 0;
+  const lastTogether =
+    together && sequence!.groupIndex === sequence!.groupLabels.length - 1;
   const group = useDropPlace(
     `drop:group:${opKey}`,
     useMemo<DropTarget>(
@@ -908,13 +926,32 @@ const Operation = memo(function Operation({
   return (
     <div role="group" ref={group.ref} className={cn(ROW, "relative")}>
       <DropLine anchor={`group:${opKey}`} />
+      {firstTogether && (
+        // The caption heads the group; the header under it drops its own top rule.
+        <span className="col-span-full flex h-7 items-end border-t border-border bg-muted/30 pl-[54px] text-xs text-muted-foreground">
+          <Trans>Run together</Trans>
+        </span>
+      )}
+      {together && (
+        <span
+          aria-hidden
+          className={cn(
+            GROUP_RAIL,
+            firstTogether ? "top-3.5 rounded-t-full" : "top-0",
+            lastTogether ? "bottom-3 rounded-b-full" : "bottom-0"
+          )}
+        />
+      )}
       <TreeRow
         rowKey={opKey}
         label={text(v.description)}
         selected={selected.has(opKey)}
         tabStop={tabStop === opKey}
         onSelect={handlers.onSelect}
-        className="min-h-14 border-t border-border bg-muted/30 py-2"
+        className={cn(
+          "min-h-14 bg-muted/30 py-2",
+          !firstTogether && "border-t border-border"
+        )}
         expanded={open}
       >
         {open && (
@@ -1601,7 +1638,7 @@ function LandedWash() {
   );
 }
 
-/** Make invisible or visible, Copy and Delete, over the row's right end while the pointer or focus is on it. */
+/** Make invisible or visible, Copy, Delete and an operation's ⋯ menu, over the row's right end while the pointer or focus is on it. */
 function RowActions({
   rowKey,
   listedUnder,
@@ -1624,7 +1661,8 @@ function RowActions({
   return (
     // Hidden by visibility, not display, so the fade runs both ways and the
     // buttons leave the tab order while unseen.
-    <span className="invisible absolute inset-y-0 right-2 flex items-center gap-0.5 bg-accent pl-1 opacity-0 transition-[opacity,visibility] duration-150 ease-out group-focus-within/row:visible group-focus-within/row:opacity-100 group-hover/row:visible group-hover/row:opacity-100 motion-reduce:transition-none">
+    // An open menu keeps them shown: its focus is in a portal, outside the row.
+    <span className="invisible absolute inset-y-0 right-2 flex items-center gap-0.5 bg-accent pl-1 opacity-0 transition-[opacity,visibility] duration-150 ease-out group-focus-within/row:visible group-focus-within/row:opacity-100 group-hover/row:visible group-hover/row:opacity-100 has-[[data-state=open]]:visible has-[[data-state=open]]:opacity-100 motion-reduce:transition-none">
       {switchable && (
         <IconButton
           aria-label={off ? t`Make visible` : t`Make invisible`}
@@ -1654,7 +1692,54 @@ function RowActions({
           if (selected) select([]);
         }}
       />
+      {row?.entity === "operation" && <SequenceMenu opKey={rowKey} />}
     </span>
+  );
+}
+
+/** How an operation runs beside the one before it, and adding one that runs with it. */
+function SequenceMenu({ opKey }: { opKey: RowKey }) {
+  const { t } = useLingui();
+  const sequence = useOperationSequence(opKey);
+  const { runAlongside, runAfter, addAlongside } =
+    useOperationSequenceActions(opKey);
+  const previous = sequence?.previousLabel ?? "";
+  const together = sequence?.order === "With Previous" && !sequence.isFirst;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          aria-label={t`More actions`}
+          icon={<LuEllipsis />}
+          variant="ghost"
+          size="sm"
+        />
+      </DropdownMenuTrigger>
+      {/* The menu is portalled, but its clicks still bubble to the row. */}
+      <DropdownMenuContent
+        align="end"
+        className="min-w-[200px]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {together ? (
+          <DropdownMenuItem onClick={runAfter}>
+            <DropdownMenuIcon icon={<LuArrowDown />} />
+            <Trans>Run after Op {previous}</Trans>
+          </DropdownMenuItem>
+        ) : (
+          runAlongside && (
+            <DropdownMenuItem onClick={runAlongside}>
+              <DropdownMenuIcon icon={<LuGitFork />} />
+              <Trans>Run alongside Op {previous}</Trans>
+            </DropdownMenuItem>
+          )
+        )}
+        <DropdownMenuItem onClick={addAlongside}>
+          <DropdownMenuIcon icon={<LuPlus />} />
+          <Trans>Add operation alongside</Trans>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -1681,7 +1766,7 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
   const movedFrom = useMethodEditor((s) => {
     const base = s.model.rows.get(rowKey)?.baseParent;
     return base && base !== s.model.parent.get(rowKey)
-      ? savedOperationNumber(s.model, base)
+      ? savedOperationLabel(s.model, base)
       : null;
   });
   const blocked = issues.refusals.length > 0;

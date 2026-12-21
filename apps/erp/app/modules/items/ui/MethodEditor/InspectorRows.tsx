@@ -6,7 +6,7 @@ import { useLoaderQuery } from "@carbon/query";
 import { Button } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
-import { LuMonitorPlay, LuPlus } from "react-icons/lu";
+import { LuPlus } from "react-icons/lu";
 import {
   AssemblyInstruction,
   Boolean,
@@ -25,11 +25,7 @@ import {
   WorkCenter
 } from "~/components/Form";
 import { useUser } from "~/hooks";
-import {
-  methodOperationOrders,
-  methodType,
-  operationTypes
-} from "~/modules/shared/shared.models";
+import { methodType, operationTypes } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import {
   canWriteField,
@@ -38,16 +34,16 @@ import {
 } from "../../items.utils";
 import {
   Field,
-  VisibleField,
   options,
   RichTextField,
   Section,
+  TitleField,
   text,
   useRowForm
 } from "./InspectorForm";
+import { SequenceControl } from "./InspectorSequence";
 import { ItemSearchButton, PART_TYPES, TOOL_TYPES } from "./ItemSearch";
 import { useSelection } from "./selection";
-import { useShopFloorView } from "./selection";
 import {
   useChildren,
   useMethodEditor,
@@ -55,7 +51,6 @@ import {
   useRow
 } from "./state/hooks";
 import type { RowKey } from "./state/model";
-import { useReportTyping } from "./state/typing";
 
 type Picked = { value: string; label: string | ReactNode } | null;
 const id = (picked: Picked) => picked?.value ?? null;
@@ -73,14 +68,9 @@ function useAddLabel() {
 
 const NO_TAGS: { name: string }[] = [];
 
-export function OperationFields({
-  onPreview
-}: {
-  onPreview: (operation: RowKey) => void;
-}) {
+export function OperationFields() {
   const { t } = useLingui();
   const { row, set, reload } = useRowForm();
-  const typing = useReportTyping(row.key);
   const addLabel = useAddLabel();
   const itemId = useMethodEditor((s) => s.head.root.itemId);
   const tags = useLoaderQuery<{ data: { name: string }[] | null }>(
@@ -92,27 +82,20 @@ export function OperationFields({
   const processId = text(v.processId) || undefined;
   return (
     <>
-      <Section title={t`About this operation`}>
-        <Field
+      <div className="flex flex-col gap-2">
+        <TitleField
           name="description"
-          label={t`Description`}
-          className="@md:col-span-2"
-        >
-          <Input
-            name="description"
-            label={t`Description`}
-            onChange={(e) => typing.type("description", e.currentTarget.value)}
-            onBlur={(e) => {
-              set({ description: e.currentTarget.value });
-              typing.done();
-            }}
-          />
-        </Field>
-        <VisibleField className="@md:col-span-2" />
+          label={t`Operation name`}
+          placeholder={t`Untitled operation`}
+        />
+        <SequenceControl operation={row.key} />
+      </div>
+
+      <Section>
         <Field name="processId" label={t`Process`}>
           <Process
             name="processId"
-            label={t`Process · type of work`}
+            label={t`Process`}
             onChange={(picked) => {
               addLabel("processes", picked);
               // A new operation takes the process's name until it has its own.
@@ -132,7 +115,7 @@ export function OperationFields({
           <Field name="workCenterId" label={t`Work center`}>
             <WorkCenter
               name="workCenterId"
-              label={t`Work center · where it is done`}
+              label={t`Work center`}
               processId={processId}
               onChange={(picked) => {
                 addLabel("workCenters", picked);
@@ -144,17 +127,9 @@ export function OperationFields({
         <Field name="operationType" label={t`Operation type`}>
           <Select
             name="operationType"
-            label={t`Operation type`}
+            label={t`Type`}
             options={options(operationTypes)}
             onChange={(picked) => set({ operationType: id(picked) })}
-          />
-        </Field>
-        <Field name="operationOrder" label={t`Runs`}>
-          <Select
-            name="operationOrder"
-            label={t`Runs`}
-            options={options(methodOperationOrders)}
-            onChange={(picked) => set({ operationOrder: id(picked) })}
           />
         </Field>
         {type === "Process" && (
@@ -174,7 +149,7 @@ export function OperationFields({
           <Field name="assemblyInstructionId" label={t`Assembly instruction`}>
             <AssemblyInstruction
               name="assemblyInstructionId"
-              label={t`Assembly instruction`}
+              label={t`Instruction`}
               itemId={itemId}
               onChange={(picked) => set({ assemblyInstructionId: id(picked) })}
             />
@@ -243,39 +218,8 @@ export function OperationFields({
           </Field>
         </Section>
       ) : (
-        <Section
-          title={t`Time`}
-          description={t`Setup is once per job. Labor and machine time are per the unit you pick.`}
-        >
-          {(
-            [
-              ["setupTime", "setupUnit", t`Setup per job`, t`Setup unit`],
-              ["laborTime", "laborUnit", t`Labor`, t`Labor unit`],
-              ["machineTime", "machineUnit", t`Machine`, t`Machine unit`]
-            ] as const
-          ).map(([time, unit, timeLabel, unitLabel]) => (
-            <div key={time} className="grid grid-cols-2 gap-2 @md:col-span-2">
-              <Field name={time} label={timeLabel}>
-                <Number
-                  name={time}
-                  label={timeLabel}
-                  minValue={0}
-                  onChange={(value) => set({ [time]: value })}
-                />
-              </Field>
-              <Field name={unit} label={unitLabel}>
-                <StandardFactor
-                  name={unit}
-                  label={unitLabel}
-                  onChange={(picked) => set({ [unit]: id(picked) })}
-                />
-              </Field>
-            </div>
-          ))}
-        </Section>
+        <TimeFields />
       )}
-
-      <OperationSteps operation={row.key} />
 
       {!outside && !v.procedureId && (
         <Section title={t`Work instruction`} grid={false}>
@@ -287,12 +231,59 @@ export function OperationFields({
         </Section>
       )}
 
-      <PreviewCard
-        title={t`See it as an operator`}
-        description={t`Show the shop floor screen beside the editor, with sample data. It follows what you type.`}
-        onPreview={() => onPreview(row.key)}
-      />
+      <OperationSteps operation={row.key} />
     </>
+  );
+}
+
+/**
+ * Setup, labor and machine time as one small table: each row a time and the
+ * unit it is counted in. Setup is once per job; the others per the unit.
+ */
+function TimeFields() {
+  const { t } = useLingui();
+  const { set } = useRowForm();
+  const rows = [
+    ["setupTime", "setupUnit", t`Setup`, t`Setup unit`],
+    ["laborTime", "laborUnit", t`Labor`, t`Labor unit`],
+    ["machineTime", "machineUnit", t`Machine`, t`Machine unit`]
+  ] as const;
+  return (
+    <Section
+      title={t`Time`}
+      description={t`Setup is once per job. Labor and machine time are per the unit beside them.`}
+      grid={false}
+    >
+      <div
+        role="group"
+        aria-label={t`Time`}
+        // The row names the time; each control keeps its own label for screen readers.
+        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-x-2 [&_label]:sr-only gap-y-2 @md:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1.4fr)] @md:gap-x-3"
+      >
+        {rows.map(([time, unit, timeLabel, unitLabel]) => (
+          <div key={time} className="contents">
+            <span className="col-span-2 self-center text-xs font-medium text-muted-foreground @md:col-span-1">
+              {timeLabel}
+            </span>
+            <Field name={time} label={timeLabel}>
+              <Number
+                name={time}
+                label={timeLabel}
+                minValue={0}
+                onChange={(value) => set({ [time]: value })}
+              />
+            </Field>
+            <Field name={unit} label={unitLabel}>
+              <StandardFactor
+                name={unit}
+                label={unitLabel}
+                onChange={(picked) => set({ [unit]: id(picked) })}
+              />
+            </Field>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }
 
@@ -304,7 +295,37 @@ function OperationSteps({ operation }: { operation: RowKey }) {
   const store = useMethodEditorStore();
   const { select } = useSelection();
   return (
-    <Section title={t`Steps`} grid={false}>
+    <Section
+      title={
+        <>
+          <Trans>Steps</Trans>
+          {steps.length > 0 && (
+            <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+              {steps.length}
+            </span>
+          )}
+        </>
+      }
+      action={
+        <Button
+          variant="ghost"
+          size="sm"
+          leftIcon={<LuPlus />}
+          isDisabled={isDisabled}
+          onClick={() => {
+            const key = store.getState().create({
+              entity: "step",
+              parent: operation,
+              fields: { name: t`New step`, type: "Task" }
+            });
+            if (key) select([key]);
+          }}
+        >
+          <Trans>Add step</Trans>
+        </Button>
+      }
+      grid={false}
+    >
       {steps.length > 0 ? (
         <ol className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {steps.map((step, i) => (
@@ -321,23 +342,6 @@ function OperationSteps({ operation }: { operation: RowKey }) {
           <Trans>No steps yet. Steps are what the operator checks off.</Trans>
         </p>
       )}
-      <div>
-        <Button
-          variant="secondary"
-          leftIcon={<LuPlus />}
-          isDisabled={isDisabled}
-          onClick={() => {
-            const key = store.getState().create({
-              entity: "step",
-              parent: operation,
-              fields: { name: t`New step`, type: "Task" }
-            });
-            if (key) select([key]);
-          }}
-        >
-          <Trans>Add step</Trans>
-        </Button>
-      </div>
     </Section>
   );
 }
@@ -372,44 +376,13 @@ function StepItem({
   );
 }
 
-export function PreviewCard({
-  title,
-  description,
-  onPreview
-}: {
-  title: string;
-  description: string;
-  onPreview: () => void;
-}) {
-  // The preview is already beside the editor.
-  const [previewing] = useShopFloorView();
-  if (previewing) return null;
-  return (
-    <section className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
-      <div className="min-w-0 flex-1">
-        <h3 className="text-sm font-medium">{title}</h3>
-        <p className="text-xs text-muted-foreground text-pretty">
-          {description}
-        </p>
-      </div>
-      <Button
-        variant="secondary"
-        leftIcon={<LuMonitorPlay />}
-        onClick={onPreview}
-      >
-        <Trans>Preview</Trans>
-      </Button>
-    </section>
-  );
-}
-
 export function PartFields() {
   const { t } = useLingui();
   const { row, set, reload, isDisabled } = useRowForm();
   const rootType = useMethodEditor((s) => s.root.type);
   return (
-    <Section title={t`Part`}>
-      <Field name="itemId" label={t`Item`} className="@md:col-span-2">
+    <Section>
+      <Field name="itemId" label={t`Item`}>
         <ItemSearchButton
           value={(row.values.itemId as string | null) ?? null}
           label={t`Item`}
@@ -498,7 +471,7 @@ export function ToolFields() {
   const { t } = useLingui();
   const { row, set, isDisabled } = useRowForm();
   return (
-    <Section title={t`Tool`}>
+    <Section>
       <Field name="toolId" label={t`Tool`}>
         <ItemSearchButton
           value={(row.values.toolId as string | null) ?? null}
@@ -524,7 +497,7 @@ export function ParameterFields() {
   const { t } = useLingui();
   const { set } = useRowForm();
   return (
-    <Section title={t`Parameter`}>
+    <Section>
       <Field name="key" label={t`Key`}>
         <Input
           name="key"
