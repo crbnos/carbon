@@ -8238,12 +8238,11 @@ export const createSupplierQuoteLine = defineServiceFn({
   }),
   permission: { "purchasing.supplierQuotes": "Create" },
   async run(ctx, input) {
-    // A create only creates: an `id` would make the upsert below change
-    // an existing record instead.
+    // A create only creates: a sent `id` is dropped, not written.
     const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
-      await service.upsertSupplierQuoteLine(
+      await service.insertSupplierQuoteLine(
         ctx.asCaller.supabase,
         payload(ctx, fields).forCreate()
       )
@@ -8292,7 +8291,7 @@ export const updateSupplierQuoteLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSupplierQuoteLine(
+      await service.updateSupplierQuoteLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )
@@ -8577,12 +8576,11 @@ export const createPurchasingRFQLine = defineServiceFn({
   }),
   permission: { "purchasing.rfqs": "Create" },
   async run(ctx, input) {
-    // A create only creates: an `id` would make the upsert below change
-    // an existing record instead.
+    // A create only creates: a sent `id` is dropped, not written.
     const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
-      await service.upsertPurchasingRFQLine(
+      await service.insertPurchasingRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, fields).forCreate()
       )
@@ -8615,7 +8613,7 @@ export const updatePurchasingRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertPurchasingRFQLine(
+      await service.updatePurchasingRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )

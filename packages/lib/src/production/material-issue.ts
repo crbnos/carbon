@@ -7,7 +7,7 @@
 // and the ERP's `production_issueJobMaterial` and `production_issueTrackedJobMaterial`.
 // The lots an issue would draw are in `./issue-lots.server`.
 
-import type { Database } from "@carbon/database";
+import { type Database, fetchAllByIds } from "@carbon/database";
 import type { SuggestedAllocationLot } from "@carbon/database/pick-order";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -63,6 +63,47 @@ export async function getJobOperationIssueScope(
     stripes: project?.data?.projectStock ? [job!.projectId, null] : [null],
     error: operation.error ?? project?.error ?? null
   };
+}
+
+/** A split keeps its printed number. Only repeated numbers in this picker
+ * need a second read to tell actual splits from separate receipts. */
+export async function withSplitParents<
+  T extends { trackedEntityId: string; readableId: string | null }
+>(client: Client, companyId: string, lots: T[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const lot of lots) {
+    if (!lot.readableId) continue;
+    if (seen.has(lot.readableId)) repeated.add(lot.readableId);
+    seen.add(lot.readableId);
+  }
+  if (!repeated.size) return lots;
+
+  const ids = lots
+    .filter((lot) => lot.readableId && repeated.has(lot.readableId))
+    .map((lot) => lot.trackedEntityId);
+  const result = await fetchAllByIds(ids, (batch) =>
+    client
+      .from("trackedEntity")
+      .select('id, splitFromEntityId:attributes->>"Split From Entity ID"')
+      .eq("companyId", companyId)
+      .in("id", batch)
+      .order("id")
+  );
+  if (result.error) {
+    log.error("Failed to read the parent batches", {
+      companyId,
+      error: result.error
+    });
+    throw result.error;
+  }
+  const parents = new Map(
+    result.data.map((row) => [row.id, row.splitFromEntityId])
+  );
+  return lots.map((lot) => ({
+    ...lot,
+    splitFromEntityId: parents.get(lot.trackedEntityId) ?? null
+  }));
 }
 
 /**

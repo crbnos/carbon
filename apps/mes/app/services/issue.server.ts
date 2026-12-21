@@ -10,14 +10,13 @@ import {
   isBlocked,
   workCenterMaterialBlock
 } from "@carbon/ee/rules.server";
-import { suggestLotsAtLocation } from "@carbon/lib/production/issue-lots.server";
+import { suggestIssueLots } from "@carbon/lib/production/issue-lots.server";
 import { issueUntrackedMaterial } from "@carbon/lib/production/material-issue";
 import { getLogger } from "@carbon/logger";
 import { data } from "react-router";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
 import { getDatabaseClient } from "./database.server";
 import { erpPosting, issuePosting } from "./erp";
-import { getJobOperationIssueScope } from "./inventory.service";
 import { issueTrackedEntityValidator } from "./models";
 import {
   abilityBlockRefusal,
@@ -231,19 +230,22 @@ export async function issueScannedItem(
   }
 
   // The lots the picking order takes first, only from the job's own location.
-  const scope = await getJobOperationIssueScope(serviceRole, {
+  const suggested = await suggestIssueLots(serviceRole, deps.db(), {
     jobOperationId,
-    companyId
+    companyId,
+    itemId,
+    quantity: plan.quantity
   });
-  const lots = scope.locationId
-    ? await suggestLotsAtLocation(deps.db(), {
-        itemId,
-        companyId,
-        locationId: scope.locationId,
-        quantity: plan.quantity,
-        projectIds: scope.stripes
-      })
-    : [];
+  if (!suggested.ok) {
+    logger.error(suggested.message, {
+      companyId,
+      jobOperationId,
+      itemId,
+      error: suggested.cause
+    });
+    return refuse(suggested.message);
+  }
+  const { lots } = suggested;
   const covered = lots.reduce((sum, lot) => sum + lot.quantity, 0);
   if (!parentTrackedEntityId || covered < plan.quantity - EPSILON) {
     return {

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ValueType, WorkflowIssue } from "@carbon/ee/workflows";
+import type { ValueType } from "@carbon/ee/workflows";
 import {
   Button,
   Combobox,
@@ -20,24 +20,13 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFetcher } from "react-router";
+import type { action } from "~/routes/x+/workflow+/$id.test-run";
 import { path } from "~/utils/path";
 import { useWorkflowCatalog, useWorkflowEventLabel } from "../catalog";
 import { useBuilderStore, useBuilderStoreApi } from "../context";
 import { humanizeField } from "../nodes/meta";
-import type { TestRunResult } from "../store";
 import { useDefinition } from "../useDefinition";
 import { RecordPickerFor } from "./TestRecordPicker";
-
-type TestRunResponse =
-  | {
-      ok: true;
-      status: "Succeeded" | "Failed";
-      error: string | null;
-      steps: TestRunResult["steps"];
-      recordNames: TestRunResult["recordNames"];
-      truncated: boolean;
-    }
-  | { ok: false; error: string; issues: WorkflowIssue[] };
 
 /** Entity-typed outputs of an event, in declaration order — one picker each. */
 function entityOutputs(outputs: Record<string, ValueType>) {
@@ -64,7 +53,7 @@ export function TestRunDialog({
 }) {
   const store = useBuilderStoreApi();
   const testRunFor = useBuilderStore((s) => s.testRunFor);
-  const fetcher = useFetcher<TestRunResponse>();
+  const fetcher = useFetcher<typeof action>();
 
   useEffect(() => {
     if (fetcher.state !== "idle" || fetcher.data === undefined) return;

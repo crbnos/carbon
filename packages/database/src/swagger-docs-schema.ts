@@ -150033,8 +150033,6 @@ export default {
           type: "string"
         },
         storageTypeId: {
-          description:
-            "Note:\nThis is a Foreign Key to `storageType.id`.<fk table='storageType' column='id'/>",
           format: "text",
           type: "string"
         },

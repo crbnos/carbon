@@ -44,6 +44,7 @@ import {
   unknownVariables,
   validateDocumentEdit,
   validateTemplateText,
+  withoutDefaultTexts,
   withoutDocumentValues
 } from "@carbon/documents/template";
 import {
@@ -2470,6 +2471,10 @@ export const saveDocumentEdit = defineServiceFn({
         message: "The document could not be found"
       });
     }
+    // Locked says why, where a validation problem would point at words nobody may change.
+    if (record.data.locked) {
+      return new RuleRefusal({ message: "This document is locked." });
+    }
     if (
       input.partNumberDisplay !== undefined &&
       !record.data.partNumbersShown
@@ -2549,7 +2554,12 @@ export const saveDocumentTemplate = defineServiceFn({
     // Changed values and header parts belong to one document, never to a company template.
     template.settings.valueEdits = undefined;
     template.settings.headerOptions = undefined;
-    template.blocks = withoutDocumentValues(template.blocks as DocumentBlock[]);
+    // Only changed texts are stored, so a default changed in code reaches this template.
+    const { blocks, settings } = withoutDefaultTexts({
+      documentType: template.documentType,
+      blocks: withoutDocumentValues(template.blocks as DocumentBlock[]),
+      settings: template.settings as DocumentSettings
+    });
     const { headerConfig, headerSectionId } = template;
 
     // A `{line.custom.<id>}` or `{item.custom.<id>}` must name a field the company has.
@@ -2579,8 +2589,8 @@ export const saveDocumentTemplate = defineServiceFn({
     const problems = validateTemplateText(
       {
         documentType: template.documentType,
-        blocks: template.blocks as DocumentBlock[],
-        settings: template.settings as DocumentSettings
+        blocks,
+        settings
       },
       { customFieldIds }
     );
@@ -2617,9 +2627,9 @@ export const saveDocumentTemplate = defineServiceFn({
           {
             companyId: ctx.company.id,
             documentType: template.documentType,
-            blocks: template.blocks as DocumentBlock[],
+            blocks,
             theme: template.theme as DocumentTheme,
-            settings: template.settings as DocumentSettings,
+            settings,
             headerSectionId: headerSectionId || null,
             footerSectionId: template.footerSectionId || null,
             userId: ctx.auditUserId

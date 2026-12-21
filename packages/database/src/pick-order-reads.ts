@@ -19,6 +19,7 @@ import {
 type Db = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
 
 type PoolRow = {
+  splitFromEntityId: string | null;
   trackedEntityId: string;
   readableId: string | null;
   storageUnitId: string | null;
@@ -72,7 +73,8 @@ export async function readPickOrderPool(
   const sortMethod = await readSortMethod(db, args);
 
   const { rows } = await sql<PoolRow>`
-    SELECT * FROM get_available_tracked_entities(
+    SELECT pool.*, te.attributes ->> 'Split From Entity ID' AS "splitFromEntityId"
+    FROM get_available_tracked_entities(
       p_item_id => ${args.itemId},
       p_company_id => ${args.companyId},
       p_location_id => ${args.locationId},
@@ -81,7 +83,10 @@ export async function readPickOrderPool(
       p_sort_method => ${sortMethod},
       p_project_ids => ${args.projectIds}::text[],
       p_exclude_non_nettable => true
-    )
+    ) pool
+    LEFT JOIN "trackedEntity" te ON te.id = pool."trackedEntityId"
+      AND te."companyId" = ${args.companyId}
+      AND ${sortMethod}::text IN ('FIFO', 'LIFO')
   `.execute(db);
 
   // A batch holding stock in two stripes comes back once per stripe; it is
@@ -94,6 +99,7 @@ export async function readPickOrderPool(
   for (const row of rows) {
     const lot: PoolLot = {
       trackedEntityId: row.trackedEntityId,
+      splitFromEntityId: row.splitFromEntityId,
       readableId: row.readableId,
       availableQuantity: Number(row.availableQuantity ?? 0),
       // DATE arrives as a string (client.ts parser).

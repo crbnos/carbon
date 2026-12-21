@@ -73,20 +73,30 @@ describe("sortLotsByPickMethod", () => {
     }
   );
 
-  it("FIFO: a split keeps its batch's age", () => {
+  it("only a split inherits its parent's age when receipts share a batch number", () => {
     // A stock transfer split part of LOT-A off on 2026-07-01, after LOT-B came in.
     const split = {
       id: "A2",
+      splitFromEntityId: "A",
       readableId: "LOT-A",
       createdAt: "2026-07-01",
       expirationDate: null
     };
     const parent = { ...A, readableId: "LOT-A" };
     const other = { ...B, readableId: "LOT-B" };
-    expect(ids(sortLotsByPickMethod([other, split, parent], "FIFO"))).toEqual([
+    const receipt = { ...parent, id: "C", createdAt: "2026-07-02" };
+    const batches = [other, split, parent, receipt];
+    expect(ids(sortLotsByPickMethod(batches, "FIFO"))).toEqual([
       "A",
       "A2",
-      "B"
+      "B",
+      "C"
+    ]);
+    expect(ids(sortLotsByPickMethod(batches, "LIFO"))).toEqual([
+      "C",
+      "B",
+      "A",
+      "A2"
     ]);
   });
 

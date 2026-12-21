@@ -35,18 +35,18 @@ function operate(serverState?: {
 }) {
   const rowsKey = issueRowsKey([{ id: "LOT-A", quantity: 1 }]);
   let last: Response | null = null;
-  let confirmedFor: string | null = null;
+  let lastIssue: { rowsKey: string; allowOverIssue: boolean } | null = null;
   let reason = "";
   for (let submit = 1; submit <= 6; submit++) {
     if (last && !last.success && !last.overIssue) reason = "Approved by QA";
     const next = issueConfirmations({
       rowsKey,
-      overIssueConfirmedFor: confirmedFor,
+      lastIssue,
       overIssueRefused: !!last && !last.success && !!last.overIssue,
       reason,
       hasExpiredSelection: true
     });
-    confirmedFor = next.confirmedFor;
+    lastIssue = { rowsKey, allowOverIssue: next.allowOverIssue };
     last = server(
       { allowOverIssue: next.allowOverIssue, ...next.overrideFields },
       serverState
@@ -65,30 +65,41 @@ describe("issueConfirmations", () => {
     expect(operate({ needsReason: false })).toBe(2);
   });
 
-  it("drops the over-issue confirmation when the rows change", () => {
-    const confirmed = issueConfirmations({
-      rowsKey: issueRowsKey([{ id: "LOT-A", quantity: 1 }]),
-      overIssueConfirmedFor: null,
-      overIssueRefused: true,
-      reason: "",
-      hasExpiredSelection: false
-    });
-    expect(confirmed.allowOverIssue).toBe(true);
-
-    const changed = issueConfirmations({
-      rowsKey: issueRowsKey([{ id: "LOT-A", quantity: 2 }]),
-      overIssueConfirmedFor: confirmed.confirmedFor,
-      overIssueRefused: false,
-      reason: "",
-      hasExpiredSelection: false
-    });
-    expect(changed.allowOverIssue).toBe(false);
-  });
+  // The response still belongs to the submitted rows while the operator edits.
+  it.each([
+    { rows: [{ id: "LOT-B", quantity: 1 }] },
+    { rows: [{ id: "LOT-A", quantity: 2 }] },
+    {
+      rows: [
+        { id: "LOT-A", quantity: 1 },
+        { id: "LOT-B", quantity: 1 }
+      ]
+    }
+  ])(
+    "checks changed rows again after a refusal or confirmation ($rows)",
+    ({ rows }) => {
+      const rowsKey = issueRowsKey([{ id: "LOT-A", quantity: 1 }]);
+      for (const allowOverIssue of [false, true]) {
+        const next = issueConfirmations({
+          rowsKey: issueRowsKey(rows),
+          lastIssue: { rowsKey, allowOverIssue },
+          overIssueRefused: !allowOverIssue,
+          reason: "",
+          hasExpiredSelection: false
+        });
+        expect(next).toEqual({
+          showRefusal: false,
+          allowOverIssue: false,
+          overrideFields: {}
+        });
+      }
+    }
+  );
 
   it("sends a typed reason trimmed, and marks the expiry override only for an expired selection", () => {
     const base = {
       rowsKey: "[]",
-      overIssueConfirmedFor: null,
+      lastIssue: null,
       overIssueRefused: false
     };
     expect(

@@ -412,8 +412,8 @@ export const updateReceipt = defineServiceFn({
  *      then refuses.
  *   5. The receipt is posted: ledger entries, cost layers, the journal and
  *      tracked entities. A line with no storage unit is refused
- *      (`validation`) when its item has a default storage unit at the line's
- *      location; Non-Inventory items and lines that receive nothing are
+ *      when its item has an active default storage unit at the line's
+ *      location. Non-Inventory items and lines that receive nothing are
  *      skipped. Serial units the received quantities do not cover
  *      are moved by none of it and taken off the receipt in the posting's
  *      transaction, so they are not made Available as phantom serials. The

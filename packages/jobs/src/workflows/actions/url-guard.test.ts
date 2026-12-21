@@ -278,6 +278,8 @@ describe("the guard with an allow-list", () => {
   it.each([
     ["169.254.169.254", v4("169.254.169.254")],
     ["the EC2 IPv6 metadata address", v6("fd00:ec2::254")],
+    ["the Google Cloud IPv6 metadata address", v6("fd20:ce::254")],
+    ["the Oracle Cloud IPv6 metadata address", v6("fd00:c1::a9fe:a9fe")],
     ["mapped metadata", v6("::ffff:169.254.169.254")]
   ])("refuses %s even when a listed range covers it", async (_, resolved) => {
     resolvesTo(resolved);

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// A receipt line must name a storage unit when its item has a default storage
+// A receipt line must name a storage unit when its item has an active default storage
 // unit at the line's location. The operation refuses first; the posting body
 // refuses every other caller.
 
@@ -22,7 +22,7 @@ type Fixture = Awaited<ReturnType<typeof createProjectCompany>>;
 
 /** A location with a bin, an Inventory item and a Non-Inventory item, and a
  *  To Receive purchase order of 5 of each. */
-async function scenario(db: Db) {
+async function scenario(db: Db, binActive = true) {
   const f = await createProjectCompany(db);
   const { locationId } = await f.addStockedItem("filler", {
     quantity: 1,
@@ -37,6 +37,7 @@ async function scenario(db: Db) {
     .insertInto("storageUnit")
     .values({
       id: bin,
+      active: binActive,
       name: "Receiving shelf",
       locationId,
       companyId: f.companyId,
@@ -126,6 +127,20 @@ test("a line with no bin refuses in the operation and in the body", async ({
   const body = await postBody(f, { type: "post", receiptId });
   expect(body.error).toEqual(expect.objectContaining({ message }));
   expect(await statusOf(f, receiptId)).toBe("Draft");
+});
+
+test("an inactive default bin does not block a receipt with no bin", async ({
+  db,
+  client
+}) => {
+  const { f, setDefaultBins, receipt } = await scenario(db, false);
+  await setDefaultBins();
+  const { receiptId } = await receipt("inactive", [5, 0]);
+  const posted = await postReceipt(operationContext(f, client, USER), {
+    receiptId
+  });
+  expect(posted).toBeOk();
+  expect(await statusOf(f, receiptId)).toBe("Posted");
 });
 
 test("a Non-Inventory line, a line with quantity 0, and a void post", async ({

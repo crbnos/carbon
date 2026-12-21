@@ -28,6 +28,7 @@ export type PickMethodSortMethod = "Default" | "FEFO" | "FIFO" | "LIFO";
 
 /** One batch of the pool: an Available batch with stock at the location. */
 export type PoolLot = {
+  splitFromEntityId?: string | null;
   trackedEntityId: string;
   readableId: string | null;
   availableQuantity: number;
@@ -40,6 +41,7 @@ export type PoolLot = {
 };
 
 type RankableLot = {
+  splitFromEntityId?: string | null;
   /** The lot's id, as `id` or `trackedEntityId`: the last tie-break. */
   id?: string;
   trackedEntityId?: string;
@@ -71,7 +73,7 @@ function cmpNullable(
  * - The stripe ranks first, in draw order (`stripes`: the job's project, then
  *   common stock), so a project job draws its own stock first.
  * - Default and FEFO then rank by expiry date. FIFO and LIFO rank by the
- *   oldest created instant among the lots sharing a batch number, so a part of
+ *   oldest available ancestor of a split, so a part of
  *   a batch split off by a stock transfer keeps its batch's age.
  *
  * @param lots - Every lot that will be ranked, so split batches find their oldest part.
@@ -82,21 +84,29 @@ function pickOrderRanker(
   stripes?: readonly (string | null)[]
 ): (lot: RankableLot) => PickOrderRank {
   const byCreated = sortMethod === "FIFO" || sortMethod === "LIFO";
-  const oldest = new Map<string, string>();
+  const byId = new Map<string, RankableLot>();
   if (byCreated) {
     for (const lot of lots) {
-      if (!lot.readableId || !lot.createdAt) continue;
-      const seen = oldest.get(lot.readableId);
-      if (!seen || lot.createdAt < seen) {
-        oldest.set(lot.readableId, lot.createdAt);
-      }
+      const id = lot.trackedEntityId ?? lot.id;
+      if (id) byId.set(id, lot);
     }
   }
+  const age = (lot: RankableLot) => {
+    // The same printed number can be used on unrelated receipts.
+    if (!lot.splitFromEntityId) return lot.createdAt;
+    let current = lot;
+    const seen = new Set<string>();
+    while (current.splitFromEntityId && !seen.has(current.splitFromEntityId)) {
+      seen.add(current.splitFromEntityId);
+      const parent = byId.get(current.splitFromEntityId);
+      if (!parent) break;
+      current = parent;
+    }
+    return current.createdAt ?? lot.createdAt;
+  };
   return (lot) => {
     const stripe = stripes ? stripes.indexOf(lot.projectId ?? null) : 0;
-    const key = byCreated
-      ? (lot.readableId && oldest.get(lot.readableId)) || lot.createdAt
-      : lot.expirationDate;
+    const key = byCreated ? age(lot) : lot.expirationDate;
     return {
       stripe: stripe === -1 ? (stripes?.length ?? 0) : stripe,
       key: key || null

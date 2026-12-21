@@ -65,7 +65,7 @@ cd tests && pnpm exec vitest list integration/inventory
 - Decrement `pickingListLine.quantityPicked` on a return; book `quantityReturned`, or the list's status drops.
 - Sweep the shared lineside bin to return untracked material; return per job material, newest line first.
 - Read `itemId` from a lineage RPC; read it from `trackedEntity`.
-- Trust the order of `get_available_tracked_entities` through PostgREST or Kysely; sort in the app with `sortLotsByPickMethod` (`@carbon/database/pick-order`). Under FIFO and LIFO a split ranks by the oldest `createdAt` among the lots with its `readableId`, so it keeps its batch's age.
+- Trust the order of `get_available_tracked_entities` through PostgREST or Kysely; sort in the app with `sortLotsByPickMethod` (`@carbon/database/pick-order`). Under FIFO and LIFO a split follows `Split From Entity ID` to the oldest parent present in the pool. Two unrelated lots with the same printed number keep their own ages.
 
 ## How it connects
 

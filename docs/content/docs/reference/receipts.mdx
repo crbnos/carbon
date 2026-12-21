@@ -39,7 +39,7 @@ If any row fails validation, Carbon leaves the draft unchanged. Correct the CSV 
 
 ## A line needs a storage unit
 
-When an item has a default storage unit at the line's location (its **Inventory** tab), the line must name a storage unit before the receipt posts. Carbon refuses the post and names each such item. This holds for every receipt source. A Non-Inventory item and a line that receives 0 are not checked, and a void is never refused for it.
+If an item has an active default storage unit at the receiving location, choose a storage unit on the line before posting. Carbon checks the default on the item's **Inventory** tab when you post, even for an older draft. It skips inactive defaults, Non-Inventory items and lines that receive 0. You can still void a receipt without a storage unit.
 
 ## Status
 
@@ -213,7 +213,7 @@ The edit changed a Put Away line's item, From unit or quantity. Those come from 
 A Put Away transfer of the receipt is still open and has moved some stock. Unpick its lines, then void the receipt. A Put Away that picked nothing is deleted with the void.
 
 ### "… has a default storage unit at this location. Choose a storage unit."
-A line has no storage unit, and its item has a default storage unit at the line's location (`refuseReceiptLinesWithoutDefaultBin`, in the `postReceipt` operation and the posting body). Choose a storage unit on each named line, then post again. Non-Inventory items and lines with received quantity 0 are skipped.
+A line has no storage unit, and its item has an active default storage unit at the line's location (`refuseReceiptLinesWithoutDefaultBin`, in the `postReceipt` operation and the posting body). Choose a storage unit on each named line, then post again. Non-Inventory items and lines with received quantity 0 are skipped.
 
 ### "Failed to post receipt"
 The generic wrapper when the posting function fails. Most common underlying causes: the [accounting period](/docs/reference/accounting) for the posting date is closed or locked, or the company's default accounts (inventory, goods received not invoiced) aren't configured — the underlying message is then "Error getting account defaults". Check the period first, then the default accounts, and ask the user for the full error text if they have it.

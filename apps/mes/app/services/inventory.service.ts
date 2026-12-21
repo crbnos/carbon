@@ -200,10 +200,14 @@ export async function getIssueLotsForItem(
     stockByLot.set(row.trackedEntityId, current);
   }
 
-  const lots = await fetchAllByIds<IssueLot>([...stockByLot.keys()], (batch) =>
+  const lots = await fetchAllByIds<
+    IssueLot & { splitFromEntityId: string | null }
+  >([...stockByLot.keys()], (batch) =>
     client
       .from("trackedEntity")
-      .select("id, readableId, quantity, status, expirationDate, createdAt")
+      .select(
+        'id, readableId, quantity, status, expirationDate, createdAt, splitFromEntityId:attributes->>"Split From Entity ID"'
+      )
       .in("id", batch)
       .eq("companyId", args.companyId)
       .gt("quantity", 0)
@@ -221,14 +225,16 @@ export async function getIssueLotsForItem(
   );
   return {
     error: null,
-    data: ranked.map(({ projectId: _stripe, ...lot }) => {
-      const held = stockByLot.get(lot.id)!;
-      return {
-        ...lot,
-        quantity: Math.min(lot.quantity, held.quantity),
-        storageUnitName: [...held.bins].join(", ") || null
-      };
-    })
+    data: ranked.map(
+      ({ projectId: _stripe, splitFromEntityId: _parent, ...lot }) => {
+        const held = stockByLot.get(lot.id)!;
+        return {
+          ...lot,
+          quantity: Math.min(lot.quantity, held.quantity),
+          storageUnitName: [...held.bins].join(", ") || null
+        };
+      }
+    )
   };
 }
 

@@ -49,7 +49,7 @@ import { formatDate } from "@carbon/utils/date";
 import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
 import { getItemReadableId } from "@carbon/utils/items";
 import type { Violation } from "@carbon/utils/rules";
-import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
+import { parseDate, today } from "@internationalized/date";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -66,6 +66,7 @@ import {
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import ItemThumbnail from "#/components/ItemThumbnail";
+import { useCompanyTimeZone } from "#/hooks";
 import type {
   getIssueLotsForItem,
   SuggestedAllocationLot
@@ -247,21 +248,19 @@ function IssueMaterialBody({
     trackingType === "Serial" ? selectedItemId : undefined,
     operationId
   );
-  // Today in the local timezone — used for "is this entity expired"
-  // comparisons throughout the modal. Memoized so we re-derive option
-  // lists once a day rather than every render.
-  const todayLocal = useMemo(() => today(getLocalTimeZone()), []);
+  // The posting checks expiry against the company's calendar, even on a remote tablet.
+  const companyToday = today(useCompanyTimeZone()).toString();
 
   const isExpiryPast = useCallback(
     (date: string | null | undefined) => {
       if (!date) return false;
       try {
-        return parseDate(date).compare(todayLocal) < 0;
+        return parseDate(date).compare(parseDate(companyToday)) < 0;
       } catch {
         return false;
       }
     },
-    [todayLocal]
+    [companyToday]
   );
 
   // Format an expiration date as `MMM d, yyyy` for the option helper text.
@@ -744,10 +743,10 @@ function IssueMaterialBody({
   // this UI lets the operator type a reason that the server records when the
   // policy is BlockWithOverride and ignores otherwise.
   const [expiryOverrideReason, setExpiryOverrideReason] = useState("");
-  // The rows the operator confirmed an over-issue for ("Issue anyway").
-  const [overIssueConfirmedFor, setOverIssueConfirmedFor] = useState<
-    string | null
-  >(null);
+  const [lastIssue, setLastIssue] = useState<{
+    rowsKey: string;
+    allowOverIssue: boolean;
+  } | null>(null);
   const expiredSerialIds = useMemo(() => {
     const byId = new Map(
       (serialNumbers?.data ?? []).map((s) => [s.id, s.expirationDate])
@@ -780,11 +779,19 @@ function IssueMaterialBody({
     }>;
     overIssue?: boolean;
   }>();
-  // The server refused the last issue because the requirement is filled. The
-  // Issue button then confirms; the scanner's Enter key does nothing.
-  const overIssueRefusal = fetcher.data?.overIssue
-    ? fetcher.data.message
-    : null;
+  const rowsKey = issueRowsKey(
+    trackingType === "Serial"
+      ? issueSerialNumbers.map(({ id }) => ({ id, quantity: 1 }))
+      : issueBatchNumbers
+  );
+  const { showRefusal, allowOverIssue, overrideFields } = issueConfirmations({
+    rowsKey,
+    lastIssue,
+    overIssueRefused: fetcher.state === "idle" && !!fetcher.data?.overIssue,
+    reason: expiryOverrideReason,
+    hasExpiredSelection
+  });
+  const overIssueRefusal = showRefusal ? fetcher.data?.message : null;
 
   const expiryNeedsReason =
     hasExpiredSelection && expiredEntityPolicy === "BlockWithOverride";
@@ -1050,7 +1057,7 @@ function IssueMaterialBody({
 
   // Submit handlers
   const handleSubmitSerial = useCallback(() => {
-    if (issueBlocked || lotsLoading) return;
+    if (issueBlocked || lotsLoading || fetcher.state !== "idle") return;
     if (!parentId) {
       toast.error("Parent tracking ID is required for serial tracked items.");
       return;
@@ -1076,16 +1083,6 @@ function IssueMaterialBody({
     setSerialErrors(newErrors);
 
     if (!hasErrors) {
-      const { confirmedFor, allowOverIssue, overrideFields } =
-        issueConfirmations({
-          rowsKey: issueRowsKey(
-            issueSerialNumbers.map((sn) => ({ id: sn.id, quantity: 1 }))
-          ),
-          overIssueConfirmedFor,
-          overIssueRefused: !!overIssueRefusal,
-          reason: expiryOverrideReason,
-          hasExpiredSelection
-        });
       // Per-unit/per-step attribution context (assembly view only).
       const contextFields = {
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
@@ -1118,7 +1115,7 @@ function IssueMaterialBody({
             ...overrideFields
           };
 
-      setOverIssueConfirmedFor(confirmedFor);
+      setLastIssue({ rowsKey, allowOverIssue });
       fetcher.submit(JSON.stringify(payload), {
         method: "post",
         action: path.to.issueTrackedEntity,
@@ -1135,16 +1132,15 @@ function IssueMaterialBody({
     operationId,
     selectedItemId,
     fetcher,
-    hasExpiredSelection,
-    expiryOverrideReason,
+    overrideFields,
+    allowOverIssue,
     jobOperationStepId,
     unitNumber,
-    overIssueRefusal,
-    overIssueConfirmedFor
+    rowsKey
   ]);
 
   const handleSubmitBatch = useCallback(() => {
-    if (issueBlocked || lotsLoading) return;
+    if (issueBlocked || lotsLoading || fetcher.state !== "idle") return;
     if (!batchId && !parentId) {
       toast.error("Parent tracking ID is required for batch tracked items.");
       return;
@@ -1170,14 +1166,6 @@ function IssueMaterialBody({
     setBatchErrors(newErrors);
 
     if (!hasErrors) {
-      const { confirmedFor, allowOverIssue, overrideFields } =
-        issueConfirmations({
-          rowsKey: issueRowsKey(issueBatchNumbers),
-          overIssueConfirmedFor,
-          overIssueRefused: !!overIssueRefusal,
-          reason: expiryOverrideReason,
-          hasExpiredSelection
-        });
       // Per-unit/per-step attribution context (assembly view only).
       const contextFields = {
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
@@ -1218,7 +1206,7 @@ function IssueMaterialBody({
               ...overrideFields
             };
 
-      setOverIssueConfirmedFor(confirmedFor);
+      setLastIssue({ rowsKey, allowOverIssue });
       fetcher.submit(JSON.stringify(payload), {
         method: "post",
         action: path.to.issueTrackedEntity,
@@ -1237,12 +1225,11 @@ function IssueMaterialBody({
     operationId,
     selectedItemId,
     fetcher,
-    hasExpiredSelection,
-    expiryOverrideReason,
+    overrideFields,
+    allowOverIssue,
     jobOperationStepId,
     unitNumber,
-    overIssueRefusal,
-    overIssueConfirmedFor
+    rowsKey
   ]);
 
   const handleUnconsumeSerial = useCallback(() => {
@@ -2315,7 +2302,7 @@ function IssueMaterialBody({
                 <Alert variant="warning">
                   <AlertTitle>{overIssueRefusal}</AlertTitle>
                   <AlertDescription>
-                    Nothing was issued. Issue more only to replace a part.
+                    {t`Nothing was issued. Issue more only to replace a part.`}
                   </AlertDescription>
                 </Alert>
               )}
@@ -2363,7 +2350,7 @@ function IssueMaterialBody({
                   isLoadingItem
                 }
               >
-                {overIssueRefusal ? "Issue anyway" : "Issue"}
+                {overIssueRefusal ? t`Issue anyway` : t`Issue`}
               </Button>
             )}
           </ModalFooter>
@@ -2411,7 +2398,10 @@ function useSuggestedAllocation(args?: {
   quantity: number;
   operationId?: string;
 }) {
-  const fetcher = useFetcher<{ data: SuggestedAllocationLot[]; error: null }>();
+  const fetcher = useFetcher<{
+    data: SuggestedAllocationLot[];
+    error: string | null;
+  }>();
   const key =
     args && args.itemId && args.locationId && args.quantity > 0
       ? `${args.itemId}:${args.locationId}:${args.quantity}:${args.operationId ?? ""}`

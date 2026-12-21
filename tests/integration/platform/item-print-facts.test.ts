@@ -9,6 +9,7 @@ import type { Database } from "@carbon/database";
 import { loadProductLabelItems } from "@packages/lib/src/item-print-facts.server";
 import { loadPackingSlipDocument } from "@packages/lib/src/packing-slip-document.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
   USER,
@@ -428,7 +429,7 @@ describe("loadProductLabelItems", () => {
     });
   });
 
-  test("still prints a unit whose item cannot be read, by its source's readable id", async ({
+  test("prints the unit id when the number is missing and the source's readable id when the item is missing", async ({
     client,
     company
   }) => {
@@ -449,7 +450,7 @@ describe("loadProductLabelItems", () => {
     expect(label).toMatchObject({
       itemId: "RM-100",
       revision: "",
-      number: "",
+      number: unitId,
       trackingType: "Serial",
       customFields: {}
     });
@@ -519,7 +520,7 @@ describe("who prints a label", () => {
 });
 
 describe("loadPackingSlipDocument", () => {
-  test("hands each shipped item's shelf-life type to the slip", async ({
+  test("an employee and the queue print shelf life, a shipment-only API key cannot", async ({
     client,
     company
   }) => {
@@ -539,14 +540,27 @@ describe("loadPackingSlipDocument", () => {
     // The clerk may not see Parts; the slip still prints the shelf-life type.
     const clerk = await employeeSession(company, [...NO_PARTS_VIEW]);
 
-    const slip = await loadPackingSlipDocument({
-      client: clerk.client,
-      serviceRole: client,
+    const key = await keyCaller(company, { "inventory.shipments": "View" });
+    const slip = {
       companyId: company.companyId,
-      shipmentId
-    });
-    expect(slip.pdfProps.itemFacts?.[company.partId]?.shelfLifeType).toBe(
+      shipmentId,
+      serviceRole: client
+    };
+    const [employee, queued, limited] = await Promise.all([
+      loadPackingSlipDocument({
+        ...slip,
+        client: clerk.client,
+        role: "employee"
+      }),
+      loadPackingSlipDocument({ ...slip, ...queue(client) }),
+      loadPackingSlipDocument({ ...slip, client: key, role: null })
+    ]);
+    expect(employee.pdfProps.itemFacts?.[company.partId]?.shelfLifeType).toBe(
       "Entered At Receipt"
     );
+    expect(queued.pdfProps.itemFacts).toEqual(employee.pdfProps.itemFacts);
+    expect(
+      limited.pdfProps.itemFacts?.[company.partId]?.shelfLifeType ?? ""
+    ).toBe("");
   });
 });

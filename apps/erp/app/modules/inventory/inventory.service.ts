@@ -160,6 +160,7 @@ import {
 } from "@carbon/files";
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { quantityStepOrderRefusal } from "@carbon/lib/production/operation-status";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
@@ -8844,7 +8845,7 @@ export async function refuseUnheldInspectedReceiptLines(
 }
 
 /**
- * Refuses receipt lines with no storage unit whose item has a default storage
+ * Refuses receipt lines with no storage unit whose item has an active default storage
  * unit at the line's location. Skips Non-Inventory items and lines that
  * receive nothing. Returns the refusal message, one sentence per item, or null.
  */
@@ -8870,10 +8871,16 @@ export async function refuseReceiptLinesWithoutDefaultBin(
   const [defaults, items] = await Promise.all([
     db
       .selectFrom("pickMethod")
-      .select(["itemId", "locationId"])
-      .where("companyId", "=", companyId)
-      .where("itemId", "in", itemIds)
-      .where("defaultStorageUnitId", "is not", null)
+      .innerJoin("storageUnit", (join) =>
+        join
+          .onRef("storageUnit.id", "=", "pickMethod.defaultStorageUnitId")
+          .onRef("storageUnit.companyId", "=", "pickMethod.companyId")
+          .onRef("storageUnit.locationId", "=", "pickMethod.locationId")
+      )
+      .select(["pickMethod.itemId", "pickMethod.locationId"])
+      .where("pickMethod.companyId", "=", companyId)
+      .where("pickMethod.itemId", "in", itemIds)
+      .where("storageUnit.active", "=", true)
       .execute(),
     db
       .selectFrom("item")
@@ -10568,6 +10575,7 @@ export async function savePackingSlip(ctx: ServiceContext, shipmentId: string) {
 
     const pdf = await renderPackingSlip({
       client: ctx.asCaller.supabase,
+      role: ctx.actor.type === "user" ? ctx.actor.role : null,
       serviceRole,
       companyId,
       shipmentId
@@ -34051,6 +34059,73 @@ export async function dryRunJobOperationIssues(
 }
 
 /**
+ * Issue the batch an operator took off the shelf to replace a scrapped one:
+ * the same item, Available, with enough at the job's location. It is consumed
+ * into the unit the scrapped batch went into, from the bin its ledger names,
+ * so the reopened requirement is filled again with a known lot and bin.
+ */
+async function issueShelfReplacement(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    db: Kysely<KyselyDatabase>;
+    companyId: string;
+    userId: string;
+    materialId: string;
+    entity: ScrappableEntity;
+    replacementId: string;
+    quantity: number;
+    locationId: string;
+    companyToday: CalendarDate;
+    postingStatus: AutomaticJournalStatus;
+    accountDefaults: ConsumeAccountDefaults;
+    dimensionMap: Map<string, string>;
+  }
+) {
+  const { companyId, entity, replacementId, quantity, locationId, ...rest } =
+    args;
+  const taken = await trx
+    .selectFrom("trackedEntity as e")
+    .leftJoin("itemLedger as l", (join) =>
+      join
+        .onRef("l.trackedEntityId", "=", "e.id")
+        .on("l.companyId", "=", companyId)
+        .on("l.locationId", "=", locationId)
+    )
+    .where("e.id", "=", replacementId)
+    .where("e.companyId", "=", companyId)
+    .groupBy("e.id")
+    .select((eb) => [
+      "e.readableId",
+      "e.status",
+      eb.fn.coalesce("e.itemId", "e.sourceDocumentId").as("itemId"),
+      eb.fn
+        .coalesce(eb.fn.sum<string>("l.quantity"), sql<string>`0`)
+        .as("onHand")
+    ])
+    .executeTakeFirst();
+  const name = taken?.readableId ?? "That batch";
+  if (!taken || taken.itemId !== entity.itemId) {
+    throw new ValidationRefusal({
+      message: `${name} is not a ${entity.itemReadableId} batch`
+    });
+  }
+  if (taken.status !== "Available") {
+    throw new ValidationRefusal({ message: `${name} is not available` });
+  }
+  if (round(Number(taken.onHand)) < round(quantity)) {
+    throw new ValidationRefusal({
+      message: `${name} holds ${round(Number(taken.onHand))} here`
+    });
+  }
+  await consumeTrackedEntitiesIntoOperation(trx, {
+    ...rest,
+    companyId,
+    parentTrackedEntityId: entity.parentEntityId!,
+    children: [{ trackedEntityId: replacementId, quantity }]
+  });
+}
+
+/**
  * Scrap a serial or batch that was consumed at an operation: split off the
  * scrapped quantity of a batch, mark it Scrapped under a Scrap activity (its
  * genealogy keeps where it was used), relieve its cost from WIP, and reopen
@@ -35133,12 +35208,28 @@ async function issuePartToOperation(
             (row.projectId ?? null) === projectId
         )
         .reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
+    const available = bins.map((bin) => ({
+      ...bin,
+      quantity: bin.quantity + planned(bin.storageUnitId, bin.projectId ?? null)
+    }));
+    // Picks and lineside stock have already covered part of the issue. Check
+    // only the balance under the draw lock, against the same bins we draw.
+    if (refuseShort && adjustmentType === "Negative Adjmt.") {
+      const warehouse = round(
+        available.reduce(
+          (sum, bin) => (bin.nettable ? sum + Math.max(0, bin.quantity) : sum),
+          0
+        )
+      );
+      if (round(drawQuantity) - warehouse > EPSILON) {
+        const onHand = round(quantity - drawQuantity + warehouse);
+        throw new ValidationRefusal({
+          message: `Only ${onHand}${item?.unitOfMeasureCode ? ` ${item.unitOfMeasureCode}` : ""} of ${item?.readableIdWithRevision ?? "the item"} is on hand for ${job?.jobId ?? "the job"}.`
+        });
+      }
+    }
     return planStripedUntrackedDraw({
-      bins: bins.map((bin) => ({
-        ...bin,
-        quantity:
-          bin.quantity + planned(bin.storageUnitId, bin.projectId ?? null)
-      })),
+      bins: available,
       stripes,
       preferredStorageUnitId,
       quantity: drawQuantity
@@ -35179,31 +35270,6 @@ async function issuePartToOperation(
     });
     if (problem) throw new ValidationRefusal({ message: problem });
   }
-  // Read under the draw lock, so concurrent workflow issues cannot all pass
-  // on the same stock; the draw planner would book the shortfall instead.
-  if (refuseShort && adjustmentType === "Negative Adjmt.") {
-    const bins =
-      (
-        await getUntrackedBinStock(trx, {
-          companyId,
-          itemIds: [itemId],
-          locationId: job.locationId,
-          stripes
-        })
-      ).get(itemId) ?? [];
-    const onHand = round(
-      bins.reduce(
-        (sum, bin) => (bin.nettable ? sum + Math.max(0, bin.quantity) : sum),
-        0
-      )
-    );
-    if (round(quantity) - onHand > EPSILON) {
-      throw new ValidationRefusal({
-        message: `Only ${onHand}${item?.unitOfMeasureCode ? ` ${item.unitOfMeasureCode}` : ""} of ${item?.readableIdWithRevision ?? "the item"} is on hand for ${job.jobId ?? "the job"}.`
-      });
-    }
-  }
-
   if (materialId) {
     // Locked, so two issues of one material never both write
     // quantityIssued from the same read.
@@ -35375,7 +35441,7 @@ async function issuePartToOperation(
             storageUnitId,
             quantity: remaining,
             plannedRows: itemLedgerInserts,
-            preventNegative: strictSettings.preventNegative,
+            preventNegative: refuseShort || strictSettings.preventNegative,
             jobReadableId: job?.jobId ?? material.jobId
           });
         }
@@ -35755,6 +35821,13 @@ export async function issueMaterial(
             message: `The job is already ${job.status.toLowerCase()}. Reload the operation.`
           });
         }
+        // The completion's quantity can finish the operation: step order
+        // under Block refuses it as it refuses Done.
+        const outOfOrder = await quantityStepOrderRefusal(trx, {
+          companyId,
+          jobOperationIds: [row.jobOperationId]
+        });
+        if (outOfOrder) throw new RuleRefusal({ message: outOfOrder });
         return job;
       };
 
@@ -36754,6 +36827,7 @@ export async function issueMaterial(
           itemId,
           quantity,
           materialId,
+          materialItemId: refuseOverIssue ? itemId : undefined,
           jobOperationStepId,
           adjustmentType,
           refuseOverIssue,
@@ -37062,19 +37136,18 @@ export async function issueMaterial(
         itemId: string,
         trackedEntityId: string | null
       ) => `${materialId}:${itemId}:${trackedEntityId ?? ""}`;
-      // The shelf holds a tracked part's serials or batches, so the water
-      // spider brings one and the station scans it in. An untracked part
-      // comes off the shelf only when its item says the operator may get it.
-      const refuseShelf = (part: {
-        readableId: string;
-        isTracked: boolean;
-        operatorPicksScrapReplacement: boolean;
-      }) => {
-        if (replacement !== "Shelf" || shelfReplacementAllowed(part)) return;
+      // A part comes off the shelf only when its item says the operator may
+      // get it, and only if untracked or a batch used on the unit: the water
+      // spider brings a serial, or a part of a kit, to be scanned in.
+      const refuseShelf = (
+        readableId: string,
+        unit: Parameters<typeof shelfReplacementAllowed>[0]
+      ) => {
+        if (replacement !== "Shelf" || shelfReplacementAllowed(unit)) return;
         throw new ValidationRefusal({
-          message: part.isTracked
-            ? "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
-            : `${part.readableId} is not set to come off the shelf: ask the water spider`
+          message: !unit.operatorPicksScrapReplacement
+            ? `${readableId} is not set to come off the shelf: ask the water spider`
+            : "Ask the water spider for a serial or a part of a kit: it is scanned in at the station"
         });
       };
       const lines = validatedPayload.lines.map((line) => {
@@ -37103,16 +37176,31 @@ export async function issueMaterial(
               message: `${entity.readableId} holds ${entity.quantity}`
             });
           }
-          refuseShelf({
-            readableId: entity.itemReadableId,
-            isTracked: true,
-            operatorPicksScrapReplacement: entity.operatorPicksScrapReplacement
-          });
+          refuseShelf(entity.itemReadableId, entity);
+          // The batch taken off the shelf is named, so its bin is known.
+          const replacementId = line.replacementTrackedEntityId ?? null;
+          if ((replacement === "Shelf") !== (replacementId !== null)) {
+            throw new ValidationRefusal({
+              message:
+                replacement === "Shelf"
+                  ? `Scan the ${entity.itemReadableId} batch you took off the shelf`
+                  : "Only a batch taken off the shelf is named as the replacement"
+            });
+          }
+          if (
+            replacementId === entity.trackedEntityId ||
+            !entity.parentEntityId
+          ) {
+            throw new ValidationRefusal({
+              message: `Scan another ${entity.itemReadableId} batch from the shelf`
+            });
+          }
           return {
             materialId: line.materialId,
             itemId: entity.itemId,
             quantity,
-            entity
+            entity,
+            replacementId
           };
         }
         const part = material?.parts.find((p) => p.itemId === line.itemId);
@@ -37121,12 +37209,13 @@ export async function issueMaterial(
             message: "This part cannot be scrapped at this operation"
           });
         }
-        refuseShelf(part);
+        refuseShelf(part.readableId, part);
         return {
           materialId: line.materialId,
           itemId: line.itemId,
           quantity,
-          entity: null
+          entity: null,
+          replacementId: null
         };
       });
       const keys = lines.map((l) =>
@@ -37150,6 +37239,15 @@ export async function issueMaterial(
         });
       }
       const itemIds = [...new Set(lines.map((line) => line.itemId))];
+      // Batches taken off the shelf are issued as the Issue dialog does.
+      const consumeContext = lines.some((line) => line.replacementId)
+        ? await Promise.all([
+            getCompanyTimeZone(db, companyId).then((zone) =>
+              datetime.today(zone)
+            ),
+            loadConsumeAccountingContext(db, companyId)
+          ])
+        : null;
 
       await db.transaction().execute(async (trx) => {
         await assertPostingStatusUnchanged(
@@ -37327,6 +37425,21 @@ export async function issueMaterial(
               operation,
               accounting: wipAccounting
             });
+            if (line.replacementId && consumeContext) {
+              await issueShelfReplacement(trx, {
+                db,
+                companyId,
+                userId,
+                materialId: line.materialId,
+                entity: line.entity,
+                replacementId: line.replacementId,
+                quantity,
+                locationId: operation.locationId,
+                companyToday: consumeContext[0],
+                postingStatus: scrapAccounting.postingStatus,
+                ...consumeContext[1]
+              });
+            }
           } else {
             // A water spider's replacement is issued when its request
             // resolves, so a bad part that was already consumed is relieved

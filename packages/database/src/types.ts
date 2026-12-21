@@ -31576,10 +31576,10 @@ export type Database = {
           },
           {
             foreignKeyName: "itemStorage_storageTypeId_fkey";
-            columns: ["storageTypeId"];
+            columns: ["storageTypeId", "companyId"];
             isOneToOne: false;
             referencedRelation: "storageType";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "companyId"];
           },
           {
             foreignKeyName: "itemStorage_updatedBy_fkey";

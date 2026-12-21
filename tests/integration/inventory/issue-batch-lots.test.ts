@@ -10,6 +10,7 @@
 import { parseDate } from "@internationalized/date";
 import { getIssueLotsForItem } from "@mes/services/inventory.service";
 import { suggestLotsAtLocation } from "@packages/lib/src/production/issue-lots.server";
+import { withSplitParents } from "@packages/lib/src/production/material-issue";
 import {
   type Company,
   createCompany,
@@ -265,6 +266,54 @@ describe("issue batch lots", () => {
       consumeAttributes
     };
   }
+
+  test("FIFO follows the split parent but does not group a different receipt with the same number", async ({
+    client
+  }) => {
+    const s = await scenario("split-age", { lots: [] });
+    await f.db
+      .updateTable("pickMethod")
+      .set({ sortMethod: "FIFO" })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", s.itemId)
+      .execute();
+    const lot = (key: string, name: string, day: string) =>
+      addLot(s.itemId, key, {
+        name,
+        expirationDate: later,
+        createdAt: `2026-01-${day}T00:00:00Z`
+      });
+    const original = await lot("original", "LOT-A", "01");
+    const other = await lot("other", "LOT-B", "02");
+    const receipt = await lot("receipt", "LOT-A", "03");
+    const child = await lot("child", "LOT-A", "04");
+    await f.db
+      .updateTable("trackedEntity")
+      .set({ attributes: { "Split From Entity ID": original } })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", child)
+      .execute();
+    const args = { companyId: f.companyId, itemId: s.itemId };
+    const expected = [original, child, other, receipt];
+    const suggested = await suggestLotsAtLocation(f.db, {
+      ...args,
+      locationId: f.locationId,
+      quantity: 40
+    });
+    expect(suggested.map((row) => row.trackedEntityId)).toEqual(expected);
+    const list = await getIssueLotsForItem(client, client, {
+      ...args,
+      jobOperationId: s.operationId
+    });
+    expect(list.data?.map((row) => row.id)).toEqual(expected);
+    const choices = await withSplitParents(client, f.companyId, suggested);
+    expect(
+      choices.find((row) => row.trackedEntityId === child)?.splitFromEntityId
+    ).toBe(original);
+    expect(
+      choices.find((row) => row.trackedEntityId === receipt)?.splitFromEntityId
+    ).toBeNull();
+  });
 
   test("the suggestion fills from the batch that expires first", async () => {
     const s = await scenario("suggest", {

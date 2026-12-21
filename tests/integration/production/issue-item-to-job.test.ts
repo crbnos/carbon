@@ -14,11 +14,16 @@ import {
   type Company,
   createCompany,
   createJob,
+  createWorkCenter,
   USER,
   seedBatch
 } from "@tests/helpers/company";
 import { seedLot } from "@tests/helpers/lot-stock";
-import { backendPid, raceBehindRowLock } from "@tests/helpers/row-lock-race";
+import {
+  backendPid,
+  pausingAfterSelect,
+  raceBehindRowLock
+} from "@tests/helpers/row-lock-race";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -237,6 +242,96 @@ describe("issue material to a job", () => {
     });
     expect(await s.consumed()).toEqual({ "-": -5 });
     expect(await s.quantityIssued()).toBe(5);
+  });
+
+  test("uses stock at the operation before checking the shelf for the balance", async () => {
+    const s = await scenario("lineside", { onHand: 2 });
+    const workCenterId = await createWorkCenter(f);
+    const binId = `${f.prefix}-bench`;
+    await f.db
+      .updateTable("jobOperation")
+      .set({ workCenterId })
+      .where("id", "=", s.job.operationId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("storageUnit")
+        .values({
+          id: binId,
+          name: "Bench",
+          locationId: f.locationId,
+          workCenterId,
+          isWorkCenterDefault: true,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("itemLedger")
+        .values({
+          entryType: "Positive Adjmt.",
+          documentType: "Inventory Receipt",
+          itemId: s.itemId,
+          locationId: f.locationId,
+          storageUnitId: binId,
+          quantity: 3,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    const result = await issueItemToJob(planner(), {
+      jobId: s.jobId,
+      itemId: s.itemId,
+      quantity: 5
+    });
+    expect(result).toBeOk({
+      id: s.jobId,
+      summary: "Issued 5 EA of RM-100-lineside to J-lineside."
+    });
+    const rows = await f.db
+      .selectFrom("itemLedger")
+      .select(["storageUnitId", "quantity"])
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", s.itemId)
+      .where("entryType", "=", "Consumption")
+      .execute();
+    expect(
+      Object.fromEntries(
+        rows.map((row) => [row.storageUnitId, Number(row.quantity)])
+      )
+    ).toEqual({
+      [binId]: -3,
+      [shelfId]: -2
+    });
+  });
+
+  test("refuses a workflow issue if the material was replaced after the job was read", async ({
+    connect
+  }) => {
+    const s = await scenario("replaced");
+    const pg = pausingAfterSelect(await connect(), "jobMaterial", async () => {
+      await f.db
+        .updateTable("jobMaterial")
+        .set({ itemId: f.partId })
+        .where("companyId", "=", f.companyId)
+        .where("id", "=", s.line.id)
+        .execute();
+    });
+    const result = await issueItemToJob(
+      as.employee({ "production.jobs": "all" }, { pg }),
+      {
+        jobId: s.jobId,
+        itemId: s.itemId,
+        quantity: 1
+      }
+    );
+    expect(result).toBeRefused({
+      category: "validation",
+      message: expect.stringContaining("changed")
+    });
+    expect(await s.consumed()).toEqual({});
   });
 
   test("consumes LOT-A before LOT-B for a Batch item", async () => {

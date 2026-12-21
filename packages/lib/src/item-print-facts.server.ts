@@ -64,7 +64,7 @@ function must<T>(
  * type and its type table's custom fields, dates through `printDate`. A material
  * field is absent on a part. Throws when a read fails.
  *
- * @param client - Reads the item facts; a label picks it with `labelFactsClient`.
+ * @param client - Reads the item facts, chosen by `itemFactsClient`.
  *   Every read pins `companyId`, so the service role reads one company only.
  */
 export async function loadItemPrintFacts(
@@ -262,8 +262,8 @@ async function loadNames(
   ]);
 }
 
-/** Who prints a label: the caller `authorize` returned, and the service role. */
-export type LabelReader = {
+/** Who prints a label or packing slip, with the role returned by `authorize`. */
+export type ItemPrintReader = {
   /** The caller's own client, under its row-level security. */
   client: Client;
   /** `authorize`'s role; `null` for an API key. */
@@ -272,12 +272,12 @@ export type LabelReader = {
 };
 
 /**
- * An employee's label prints the company's facts whatever their module
+ * Employees print the company's item facts whatever their module
  * permissions (shelf life, customer and supplier names sit behind them), as
  * `authorize`'s `bypassRls` grants an employee. Any other caller, an API key
  * included, reads under its own permissions.
  */
-export function labelFactsClient(reader: LabelReader): Client {
+export function itemFactsClient(reader: ItemPrintReader): Client {
   return reader.role === "employee" ? reader.serviceRole : reader.client;
 }
 
@@ -289,10 +289,10 @@ export function labelFactsClient(reader: LabelReader): Client {
  * Throws when a read fails.
  */
 export async function loadProductLabelItems(
-  reader: LabelReader,
+  reader: ItemPrintReader,
   args: { companyId: string; trackedEntityIds: readonly string[] }
 ): Promise<ProductLabelItem[]> {
-  const client = labelFactsClient(reader);
+  const client = itemFactsClient(reader);
   const { companyId } = args;
   const trackedEntityIds = [...new Set(args.trackedEntityIds)];
   if (trackedEntityIds.length === 0) return [];
@@ -330,7 +330,7 @@ export async function loadProductLabelItems(
     return {
       itemId: item?.readableId ?? entity.sourceDocumentReadableId ?? "",
       revision: item?.revision ?? "",
-      number: entity.readableId ?? "",
+      number: entity.readableId || entity.id,
       trackedEntityId: entity.id,
       quantity: entity.quantity,
       trackingType: labelTrackingType(item?.trackingType, entity.quantity),

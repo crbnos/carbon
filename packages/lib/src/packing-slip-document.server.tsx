@@ -23,7 +23,11 @@ import {
   withPdfLogos
 } from "./document-data.server";
 import { getPrintedDocument } from "./document-edit.server";
-import { loadItemPrintFacts } from "./item-print-facts.server";
+import {
+  itemFactsClient,
+  type ItemPrintReader,
+  loadItemPrintFacts
+} from "./item-print-facts.server";
 
 const logger = getLogger("lib", "packing-slip-document");
 
@@ -82,20 +86,22 @@ function must<R extends { data: unknown; error: unknown }>(
 const address = (value: unknown) =>
   (value ?? null) as PackingSlipPDFProps["shippingAddress"];
 
-/**
- * Read a shipment and everything its packing slip renders. `client` reads the
- * company, shipment and template; the source document's customer, terms and
- * tracking, and the item print facts, are read with `serviceRole`, pinned to
- * `companyId`. Throws when a required read fails.
- */
-export async function loadPackingSlipDocument(args: {
-  client: Client;
-  serviceRole: Client;
+export type PackingSlipRequest = ItemPrintReader & {
   companyId: string;
   shipmentId: string;
   /** Draft edits to preview; omitted, the saved ones are read. */
   edit?: DocumentEdit | null;
-}): Promise<PackingSlipDocument> {
+};
+
+/**
+ * Read a shipment and everything its packing slip renders. The caller reads
+ * the company, shipment and template. The service role reads the source
+ * document's customer, terms and tracking, pinned to `companyId`. Item facts
+ * follow the same permissions as labels. Throws when a required read fails.
+ */
+export async function loadPackingSlipDocument(
+  args: PackingSlipRequest
+): Promise<PackingSlipDocument> {
   const { client, serviceRole, companyId, shipmentId } = args;
 
   const [companyResult, shipmentResult, linesResult, termsResult, printed] =
@@ -142,7 +148,7 @@ export async function loadPackingSlipDocument(args: {
     resolveSections(client, companyId, collectSectionIds(template)),
     loadSource(client, serviceRole, companyId, shipment),
     thumbnailClient ? loadThumbnails(thumbnailClient, shipmentLines) : {},
-    loadItemPrintFacts(serviceRole, {
+    loadItemPrintFacts(itemFactsClient(args), {
       companyId,
       itemIds: shipmentLines.flatMap((line) => line.itemId ?? []),
       printDate: (value) => formatDocumentDate(value, formats)

@@ -362,6 +362,7 @@ export async function resolvePackingSlipData(
 ): Promise<{ pdfProps: PackingSlipPDFProps; readableId: string }> {
   const document = await loadPackingSlipDocument({
     client,
+    role: null,
     serviceRole: client,
     companyId,
     shipmentId

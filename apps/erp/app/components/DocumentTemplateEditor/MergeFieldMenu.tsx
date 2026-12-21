@@ -24,7 +24,7 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef, useState } from "react";
 import { LuBraces } from "react-icons/lu";
-import { useDocumentTemplate } from "./context";
+import { useEditorData, useEditorStore } from "./context";
 import { useMergeFieldName } from "./mergeFieldNames";
 
 type MergeField = Pick<
@@ -65,7 +65,8 @@ export function MergeFieldMenu({
   row?: string;
 }) {
   const { t } = useLingui();
-  const { documentType, itemCustomFields } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
+  const { itemCustomFields } = useEditorData();
   const [open, setOpen] = useState(false);
   const chosen = useRef<string | null>(null);
   const tableNames: Record<string, string> = {

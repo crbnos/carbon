@@ -135,6 +135,8 @@ NEVER.addSubnet("224.0.0.0", 3, "ipv4");
 NEVER.addAddress("::", "ipv6");
 NEVER.addSubnet("fe80::", 10, "ipv6");
 NEVER.addAddress("fd00:ec2::254", "ipv6");
+NEVER.addAddress("fd20:ce::254", "ipv6");
+NEVER.addAddress("fd00:c1::a9fe:a9fe", "ipv6");
 
 const LOOPBACK = new net.BlockList();
 LOOPBACK.addSubnet("127.0.0.0", 8, "ipv4");

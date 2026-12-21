@@ -36,7 +36,8 @@ function useRecordOptions(
   return {
     options:
       fetcher.data && "options" in fetcher.data ? fetcher.data.options : [],
-    isLoading: fetcher.state !== "idle"
+    isLoading: fetcher.state !== "idle",
+    error: fetcher.data?.ok === false ? fetcher.data.error : undefined
   };
 }
 
@@ -56,7 +57,7 @@ export function SearchRecordPicker({
   const { t } = useLingui();
   const [search, setSearch] = useState("");
   const onSearchChange = useDebounce(setSearch, 250);
-  const { options, isLoading } = useRecordOptions(
+  const { options, isLoading, error } = useRecordOptions(
     workflowId,
     entity,
     search,
@@ -72,7 +73,7 @@ export function SearchRecordPicker({
       isLoading={isLoading}
       isReadOnly={isDisabled}
       placeholder={t`Search records…`}
-      emptyMessage={isLoading ? t`Loading…` : t`No records found`}
+      emptyMessage={error}
       onChange={(id) => onChange(id || undefined)}
       onSearchChange={onSearchChange}
     />
