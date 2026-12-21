@@ -16,7 +16,9 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.production.createJobs({
     ...input.data,
-    customFields: setCustomFields(input.formData ?? new FormData())
+    customFields: setCustomFields(input.formData ?? new FormData(), {
+      isCreate: true
+    })
   });
   return respond(args.request, result).redirect(path.to.jobs, {
     message: `Successfully created ${result.data?.jobIds.length} jobs`,

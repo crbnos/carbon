@@ -33,7 +33,7 @@ export async function action(args: ActionFunctionArgs) {
       : undefined,
     // The URL invoice, not the form's copy.
     invoiceId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     acknowledged: formData.get("acknowledged") === "true"
   });
   // An error is toasted; the violation modal reads `violations`.
