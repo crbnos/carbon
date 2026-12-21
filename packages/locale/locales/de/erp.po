@@ -29962,9 +29962,6 @@ msgstr "Führen Sie den Zeitraum aus, um es zu berechnen."
 msgid "Run this workflow now?"
 msgstr "Diesen Workflow jetzt ausführen?"
 
-msgid "Run together"
-msgstr "Gemeinsam durchführen"
-
 msgid "Run True-Up"
 msgstr "Ausführung der Abstimmung"
 
@@ -30012,6 +30009,9 @@ msgstr "Läuft unbeaufsichtigt rund um die Uhr und ignoriert Schichtkalender."
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "Läuft bis zur Beendigung auf Kündigung. Jeder Vermögenswert ist kurzfristig: nichts wird in der Bilanz ausgewiesen."
+
+msgid "Runs with Op {runsWith}"
+msgstr "Läuft mit AG {runsWith}"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1 (gröbstes Spezial)"

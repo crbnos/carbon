@@ -29962,9 +29962,6 @@ msgstr "計算する期間を実行してください。"
 msgid "Run this workflow now?"
 msgstr "このワークフローを今すぐ実行しますか？"
 
-msgid "Run together"
-msgstr "同時に実行"
-
 msgid "Run True-Up"
 msgstr "実行調整"
 
@@ -30012,6 +30009,9 @@ msgstr "無人で24時間実行され、シフトカレンダーを無視しま�
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "予告で終了されるまで実行されます。すべての資産は短期です。貸借対照表には何も計上されません。"
+
+msgid "Runs with Op {runsWith}"
+msgstr "工程 {runsWith} と同時に実行"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1（最も粗い特殊）"

@@ -29962,9 +29962,6 @@ msgstr "Запустите период для его расчета."
 msgid "Run this workflow now?"
 msgstr "Запустить этот рабочий процесс сейчас?"
 
-msgid "Run together"
-msgstr "Выполнять вместе"
-
 msgid "Run True-Up"
 msgstr "Запустить выравнивание"
 
@@ -30012,6 +30009,9 @@ msgstr "Работает без присмотра круглосуточно, �
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "Действует до момента расторжения по требованию. Каждый актив краткосрочный: ничего не попадает на бухгалтерский баланс."
+
+msgid "Runs with Op {runsWith}"
+msgstr "Параллельно с опер. {runsWith}"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1 (самый грубый специальный)"

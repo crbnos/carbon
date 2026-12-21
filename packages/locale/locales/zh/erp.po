@@ -29962,9 +29962,6 @@ msgstr "运行该期间以计算它。"
 msgid "Run this workflow now?"
 msgstr "立即运行此工作流？"
 
-msgid "Run together"
-msgstr "同时运行"
-
 msgid "Run True-Up"
 msgstr "运行对账"
 
@@ -30012,6 +30009,9 @@ msgstr "无人值守全天候运行，忽略班次日历。"
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "持续运行，直至随时终止。所有资产为短期资产：不计入资产负债表。"
+
+msgid "Runs with Op {runsWith}"
+msgstr "与工序 {runsWith} 同时进行"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1（最粗特殊）"

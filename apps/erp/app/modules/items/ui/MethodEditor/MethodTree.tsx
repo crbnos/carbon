@@ -132,9 +132,6 @@ const GUTTER = "pl-5 pr-3";
 const RAIL = "absolute left-[29.5px] w-px bg-muted-foreground/30";
 /** A step's circle or a part's mark, centred on the rail. */
 const NODE = "absolute top-1/2 left-5 grid size-5 -translate-y-1/2";
-/** Operations that run together: one rail down the gutter, through all of them. */
-const GROUP_RAIL =
-  "pointer-events-none absolute left-1 z-10 w-0.5 bg-muted-foreground/40";
 const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
@@ -911,10 +908,11 @@ const Operation = memo(function Operation({
   const create = useMethodEditor((s) => s.create);
   const number = useOperationNumber(opKey);
   const sequence = useOperationSequence(opKey);
-  const together = (sequence?.groupLabels.length ?? 0) > 1;
-  const firstTogether = together && sequence!.groupIndex === 0;
-  const lastTogether =
-    together && sequence!.groupIndex === sequence!.groupLabels.length - 1;
+  // The operations this one runs alongside, by their labels ("3b").
+  const runsWith =
+    sequence?.groupLabels
+      .filter((label) => label !== sequence.label)
+      .join(", ") ?? "";
   const group = useDropPlace(
     `drop:group:${opKey}`,
     useMemo<DropTarget>(
@@ -952,32 +950,13 @@ const Operation = memo(function Operation({
   return (
     <div role="group" ref={group.ref} className={cn(ROW, "relative")}>
       <DropLine anchor={`group:${opKey}`} />
-      {firstTogether && (
-        // The caption heads the group; the header under it drops its own top rule.
-        <span className="col-span-full flex h-7 items-end border-t border-border bg-muted/30 pl-[54px] text-xs text-muted-foreground">
-          <Trans>Run together</Trans>
-        </span>
-      )}
-      {together && (
-        <span
-          aria-hidden
-          className={cn(
-            GROUP_RAIL,
-            firstTogether ? "top-3.5 rounded-t-full" : "top-0",
-            lastTogether ? "bottom-3 rounded-b-full" : "bottom-0"
-          )}
-        />
-      )}
       <TreeRow
         rowKey={opKey}
         label={text(v.description)}
         selected={selected.has(opKey)}
         tabStop={tabStop === opKey}
         onSelect={handlers.onSelect}
-        className={cn(
-          "min-h-14 bg-muted/30 py-2",
-          !firstTogether && "border-t border-border"
-        )}
+        className="min-h-14 border-t border-border bg-muted/30 py-2"
         expanded={open}
       >
         {open && (
@@ -1032,6 +1011,16 @@ const Operation = memo(function Operation({
               {off && <OffBadge />}
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              {runsWith && (
+                // Runs alongside: its lettered number says so, and this names its partners.
+                <>
+                  <span className="flex shrink-0 items-center gap-1 text-foreground">
+                    <LuGitFork aria-hidden className="size-3.5" />
+                    <Trans>Runs with Op {runsWith}</Trans>
+                  </span>
+                  <span aria-hidden>·</span>
+                </>
+              )}
               {where && (
                 <>
                   <span className="truncate" title={where}>

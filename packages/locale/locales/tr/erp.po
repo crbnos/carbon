@@ -29962,9 +29962,6 @@ msgstr "Bu'yu hesaplamak için dönemi çalıştırın."
 msgid "Run this workflow now?"
 msgstr "Bu iş akışı şimdi çalıştırılsın mı?"
 
-msgid "Run together"
-msgstr "Birlikte çalıştır"
-
 msgid "Run True-Up"
 msgstr "Gerçek Ayarlamayı Çalıştır"
 
@@ -30012,6 +30009,9 @@ msgstr "Vardiya takvimlerini görmezden gelerek, gözetimsiz olarak günün her 
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "Fesih bildirimi verilene kadar çalışır. Her varlık kısa vadeli: hiçbir şey bilançoya kaydedilmez."
+
+msgid "Runs with Op {runsWith}"
+msgstr "Op {runsWith} ile birlikte çalışır"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1 (en kalın özel)"

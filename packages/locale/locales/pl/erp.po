@@ -29962,9 +29962,6 @@ msgstr "Uruchom okres, aby go obliczyć."
 msgid "Run this workflow now?"
 msgstr "Uruchomić ten przepływ pracy teraz?"
 
-msgid "Run together"
-msgstr "Wspólnie"
-
 msgid "Run True-Up"
 msgstr "Uruchom wyrównanie"
 
@@ -30012,6 +30009,9 @@ msgstr "Pracuje bez nadzoru całą dobę, ignorując kalendarze zmian."
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "Trwa do momentu rozwiązania na zawiadomienie. Każdy składnik majątkowy jest krótkoterminowy: nic nie trafia do bilansu."
+
+msgid "Runs with Op {runsWith}"
+msgstr "Równolegle z Op {runsWith}"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1 (najgrubsze specjalne)"

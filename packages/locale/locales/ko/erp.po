@@ -29962,9 +29962,6 @@ msgstr "이를 계산하려면 기간을 실행하세요."
 msgid "Run this workflow now?"
 msgstr "이 워크플로우를 지금 실행하시겠습니까?"
 
-msgid "Run together"
-msgstr "함께 실행"
-
 msgid "Run True-Up"
 msgstr "조정 실행"
 
@@ -30012,6 +30009,9 @@ msgstr "무인으로 24시간 내내 실행되며 교대조 일정을 무시합�
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "통지를 통해 종료될 때까지 실행됩니다. 모든 자산은 단기입니다: 재무상태표에 기록되는 것이 없습니다."
+
+msgid "Runs with Op {runsWith}"
+msgstr "공정 {runsWith}와(과) 동시 진행"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1(가장 완화된 특별수준)"

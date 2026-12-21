@@ -29962,9 +29962,6 @@ msgstr "इसे गणना करने के लिए अवधि चल
 msgid "Run this workflow now?"
 msgstr "अभी यह वर्कफ़्लो चलाएं?"
 
-msgid "Run together"
-msgstr "एक साथ चलाएँ"
-
 msgid "Run True-Up"
 msgstr "रन समायोजन"
 
@@ -30012,6 +30009,9 @@ msgstr "शिफ्ट कैलेंडर को अनदेखा कर�
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "जब तक नोटिस पर समाप्त नहीं हो जाता तब तक चलता है। हर संपत्ति अल्पकालिक है: तुलन पत्र पर कुछ नहीं जाता है।"
+
+msgid "Runs with Op {runsWith}"
+msgstr "ऑपरेशन {runsWith} के साथ चलता है"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1 (सबसे मोटे विशेष)"

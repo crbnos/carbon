@@ -29962,9 +29962,6 @@ msgstr "Ejecuta el período para calcularlo."
 msgid "Run this workflow now?"
 msgstr "¿Ejecutar este flujo de trabajo ahora?"
 
-msgid "Run together"
-msgstr "Ejecución conjunta"
-
 msgid "Run True-Up"
 msgstr "Ejecutar Ajuste"
 
@@ -30012,6 +30009,9 @@ msgstr "Se ejecuta desatendido las 24 horas, ignorando calendarios de turnos."
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "Se ejecuta hasta que se cancele con aviso previo. Cada activo es a corto plazo: nada se registra en el balance general."
+
+msgid "Runs with Op {runsWith}"
+msgstr "Se ejecuta con la Op {runsWith}"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1 (más grueso especial)"

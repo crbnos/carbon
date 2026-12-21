@@ -29962,9 +29962,6 @@ msgstr "Esegui il periodo per calcolarlo."
 msgid "Run this workflow now?"
 msgstr "Eseguire questo workflow ora?"
 
-msgid "Run together"
-msgstr "Eseguite insieme"
-
 msgid "Run True-Up"
 msgstr "Esegui pareggiamento"
 
@@ -30012,6 +30009,9 @@ msgstr "Funziona continuamente senza sorveglianza, ignorando i calendari dei tur
 
 msgid "Runs until it is ended on notice. Every asset is short-term: nothing goes on the balance sheet."
 msgstr "Continua fino a quando non viene risolto su notifica. Ogni cespite è a breve termine: nulla va nello stato patrimoniale."
+
+msgid "Runs with Op {runsWith}"
+msgstr "In parallelo con l’Op {runsWith}"
 
 msgid "S-1 (coarsest special)"
 msgstr "S-1 (speciale più grossolano)"
