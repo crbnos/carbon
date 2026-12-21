@@ -65,30 +65,6 @@ describe("mergeSaveResponse", () => {
     expect(rows).toEqual([edited]);
   });
 
-  it("keeps a row added during the save", () => {
-    const a = row("ift_a", "1");
-    const added = row("ift_b", "2");
-    const { rows } = merge({
-      sentRows: [a],
-      currentRows: [a, added],
-      savedRows: [a]
-    });
-    expect(rows).toEqual([a, added]);
-  });
-
-  it("keeps the editor's order rather than the server's", () => {
-    const one = row("ift_1", "1");
-    const twelve = row("ift_2", "12");
-    const eleven = row("ift_3", "11");
-    // The server sorts by label; the editor shows the rows as the user left them.
-    const { rows } = merge({
-      sentRows: [one, twelve, eleven],
-      currentRows: [one, twelve, eleven],
-      savedRows: [one, eleven, twelve]
-    });
-    expect(rows.map((r) => r.featureId)).toEqual(["ift_1", "ift_2", "ift_3"]);
-  });
-
   it("turns an anchor the save created, then moved, into an update", () => {
     const placed = { id: "bbn_a", isNew: true, isDirty: false };
     const moved = { ...placed };

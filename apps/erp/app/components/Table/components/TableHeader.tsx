@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Hidden, Input, Submit, ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Badge,
   Button,
@@ -33,7 +34,7 @@ import type {
   ColumnPinningState
 } from "@tanstack/react-table";
 import type { ReactNode } from "react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { BsThreeDotsVertical } from "react-icons/bs";
 import {
   LuCheck,
@@ -42,7 +43,6 @@ import {
   LuLayers,
   LuLock
 } from "react-icons/lu";
-import { useFetcher } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { SearchFilter } from "~/components";
@@ -50,7 +50,7 @@ import { ImportCSVModal } from "~/components/ImportCSVModal";
 import { CollapsibleSidebarTrigger } from "~/components/Layout/Navigation";
 import { useDrawerItem, useUrlParams } from "~/hooks";
 import { useSavedViews } from "~/hooks/useSavedViews";
-import type { fieldMappings } from "~/modules/shared/imports.models";
+import type { fieldMappings } from "~/modules/shared/shared.models";
 import type { action as savedViewAction } from "~/routes/x+/shared+/views";
 import { path } from "~/utils/path";
 import type { ServerExportLinks } from "../types";
@@ -107,6 +107,8 @@ type HeaderProps<T> = {
   withSidebarTrigger?: boolean;
   titleBadge?: ReactNode;
   withSavedView: boolean;
+  // A page's own saved views menu, in the place of the Save View button.
+  viewMenu?: ReactNode;
   withInlineEditing: boolean;
   forceEditMode: boolean;
   withPagination: boolean;
@@ -156,6 +158,7 @@ const TableHeader = <T extends object>({
   forceEditMode,
   withPagination,
   withSavedView,
+  viewMenu,
   withSearch,
   withSelectableRows,
   withColumnOrdering = true,
@@ -173,17 +176,18 @@ const TableHeader = <T extends object>({
   const savedViewDisclosure = useDisclosure();
   const canSaveView = withSavedView && !!table;
 
-  const fetcher = useFetcher<typeof savedViewAction>();
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
-  useEffect(() => {
-    if (fetcher.data?.success && fetcher.data.id) {
-      setParams({ view: fetcher.data.id });
+  // Runs once the revalidation is done, so the shell already lists the view
+  // before `?view=` changes; navigating earlier aborts that revalidation.
+  const fetcher = useAction<typeof savedViewAction>({
+    onSuccess: (data) => {
+      if (!data.id) return;
+      setParams({ view: data.id });
       savedViewDisclosure.onClose();
-    } else if (fetcher.data?.success === false) {
-      toastError(fetcher.data.message, fetcher.data);
+    },
+    onError: (data) => {
+      toastError(data.message, data);
     }
-  }, [fetcher.state, fetcher.data?.success]);
+  });
 
   const { currentView, hasView } = useSavedViews();
   const viewTitle = currentView?.name ?? title;
@@ -220,6 +224,7 @@ const TableHeader = <T extends object>({
     sort === null &&
     !withColumnOrdering &&
     !canSaveView &&
+    !viewMenu &&
     !withCsvExport &&
     !withPagination &&
     // Forced edit mode hides the Edit/Lock toggle, the only control inline
@@ -288,7 +293,7 @@ const TableHeader = <T extends object>({
                 : "px-4 md:px-0 py-6 justify-between bg-card w-full relative"
             )}
           >
-            <HStack spacing={2}>
+            <HStack spacing={2} className="shrink-0">
               {withSidebarTrigger && <CollapsibleSidebarTrigger />}
               {viewTitle && (
                 // A list page's title is its h1; a compact table sits inside a page.
@@ -302,7 +307,7 @@ const TableHeader = <T extends object>({
               {titleBadge}
             </HStack>
 
-            <HStack>
+            <HStack className="min-w-0 flex-wrap justify-end gap-y-2">
               {serverExport && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -365,10 +370,11 @@ const TableHeader = <T extends object>({
           className={cn(
             compact
               ? "px-4 py-2 justify-between bg-card border-b border-border w-full"
-              : "px-4 md:px-0 justify-between bg-card w-full"
+              : "px-4 md:px-0 justify-between bg-card w-full",
+            "flex-wrap gap-y-2"
           )}
         >
-          <HStack>
+          <HStack className="flex-wrap gap-y-2">
             {withSelectableRows &&
               selectedRows.length > 0 &&
               typeof renderActions === "function" && (
@@ -389,12 +395,19 @@ const TableHeader = <T extends object>({
                 </DropdownMenu>
               )}
             {withSearch && (
-              <SearchFilter param="search" size="sm" placeholder={t`Search`} />
+              // The input group is w-full; unwrapped it fills the wrapping row and pushes Filter below.
+              <div>
+                <SearchFilter
+                  param="search"
+                  size="sm"
+                  placeholder={t`Search`}
+                />
+              </div>
             )}
             {!!filters?.length && <Filter filters={filters} />}
             {headerActions}
           </HStack>
-          <HStack>
+          <HStack className="ml-auto min-w-0 flex-wrap justify-end gap-y-2">
             {hasRememberedChanges && table && (
               <Button
                 variant="ghost"
@@ -451,6 +464,8 @@ const TableHeader = <T extends object>({
                 </Tooltip>
               </>
             )}
+
+            {viewMenu}
 
             {withCsvExport && (
               <Download

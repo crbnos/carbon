@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
@@ -10,9 +10,11 @@ import { deliveryDateCheckValidator } from "~/modules/sales/sales.models";
 
 const logger = getLogger("erp", "sales-order-delivery-date");
 
-// The delivery date check of a sales order line, as the line form holds it.
-// A read, so the line form caches it by URL and the order page does not
-// revalidate on each edit, as an action would make it.
+/**
+ * The delivery date check of a sales order line, as the line form holds it.
+ * A read, so the line form caches it by URL and the order page does not
+ * revalidate on each edit, as an action would make it.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { orderId } = params;
   const search = new URL(request.url).searchParams;
@@ -32,7 +34,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     };
   }
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const result = await api.sales.checkSalesOrderLineDeliveryDate({
     ...line.data,
     salesOrderId: orderId

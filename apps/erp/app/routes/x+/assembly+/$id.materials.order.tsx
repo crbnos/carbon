@@ -3,18 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { updateAssemblyInstructionStepMaterialOrder } from "~/modules/production/production.service";
-import { parseSortOrderUpdates } from "~/modules/shared/sort-order";
+import { parseSortOrderUpdates } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {
-    update: "production"
+  const { companyId, userId } = await authorize(request, {
+    "production.assemblies": "Edit"
   });
 
   if (!params.id) throw new Error("Could not find id");

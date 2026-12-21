@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { sql } from "kysely";
 import type { JobDatabase } from "../../../db";
 import { getJobDatabaseClient } from "../../../db";
@@ -10,12 +10,14 @@ import { INTERRUPTED } from "../../../workflows/engine/ledger";
 import { compactForLog } from "../../../workflows/retention";
 import { inngest } from "../../client";
 
-// Three tiers: full step detail for a week, a summary for a month, run headers
-// for a quarter. Pass order: reap → purge-headers → compact → drop-detail.
-// Compact runs BEFORE deleting their steps so compactedAt is always set first.
-// These ages are repeated in `util.workflow_run_retention_has_work` (the
-// migration that defines it). Change both;
-// the `scheduled-sql-constants` check (@carbon/checks) fails when they disagree.
+/**
+ * Three tiers: full step detail for a week, a summary for a month, run headers
+ * for a quarter. Pass order: reap → purge-headers → compact → drop-detail.
+ * Compact runs BEFORE deleting their steps so compactedAt is always set first.
+ * These ages are repeated in `util.workflow_run_retention_has_work` (the
+ * migration that defines it). Change both;
+ * the `scheduled-sql-constants` check (@carbon/checks) fails when they disagree.
+ */
 export const STALE_RUN_HOURS = 24;
 export const FULL_DETAIL_DAYS = 7;
 export const COMPACT_DETAIL_DAYS = 30;
@@ -171,8 +173,12 @@ async function writeCompactedSteps(
 export const workflowRunRetentionFunction = inngest.createFunction(
   // Woken by the database at 04:00, and only on a night when one of the four
   // passes has a run to work on (`util.workflow_run_retention_has_work`).
-  { id: "workflow-run-retention", retries: 2, concurrency: { limit: 1 } },
-  { event: "carbon/workflow-run-retention.process" },
+  {
+    id: "workflow-run-retention",
+    retries: 2,
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/workflow-run-retention.process" }
+  },
   async ({ step, logger }) => {
     const db = getJobDatabaseClient();
 

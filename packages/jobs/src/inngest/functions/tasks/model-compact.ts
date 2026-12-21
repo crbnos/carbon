@@ -5,7 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { modelPathOptimizeFormat } from "@carbon/files/cad";
-import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils";
+import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils/const";
 import { NonRetriableError } from "inngest";
 import { inngest } from "../../client";
 import {
@@ -196,9 +196,9 @@ export const modelCompactFunction = inngest.createFunction(
     id: "model-compact",
     retries: 3,
     concurrency: ASSEMBLER_CONCURRENCY,
-    singleton: { key: "event.data.modelUploadId", mode: "skip" }
+    singleton: { key: "event.data.modelUploadId", mode: "skip" },
+    triggers: { event: "carbon/model-compact" }
   },
-  { event: "carbon/model-compact" },
   async ({ event, step, logger }) => {
     const { modelUploadId, companyId } = event.data;
 

@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { EPSILON, round } from "@carbon/utils";
+import { EPSILON, round } from "@carbon/database/precision";
 import { JournalEntrySyncError } from "./posting";
 import {
   buildTaxCodeMappingEntityId,

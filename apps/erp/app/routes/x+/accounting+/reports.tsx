@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import {
@@ -28,10 +28,12 @@ import {
   LuBookOpen,
   LuBoxes,
   LuBriefcase,
+  LuFactory,
   LuFileSpreadsheet,
   LuGauge,
   LuHandCoins,
   LuPin,
+  LuReceipt,
   LuRecycle,
   LuScale,
   LuSearch,
@@ -50,11 +52,8 @@ import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { PinnedCard, PinToggle } from "~/components/ReportPin";
 import { useDrawerItem } from "~/hooks";
 import { reportPinValidator } from "~/modules/accounting/accounting.models";
-import {
-  getReportPins,
-  getReportViews,
-  upsertReportPin
-} from "~/modules/accounting/accounting.service";
+import { upsertReportPin } from "~/modules/accounting/accounting.service";
+import { reportViewPath } from "~/modules/accounting/ui/Reports/CloseReports/closeReportLinks";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -68,14 +67,13 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { companyId, userId, api } = await authorize(request, {
+    "accounting.reporting": "View"
   });
 
   const [pins, savedViews] = await Promise.all([
-    getReportPins(client, userId, companyId),
-    getReportViews(client, { companyId })
+    api.accounting.getReportPins({}),
+    api.accounting.getReportViews({ companyId })
   ]);
 
   return {
@@ -87,9 +85,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { client, companyId, userId } = await authorize(request, {
+    "accounting.reporting": "View"
   });
 
   const validation = await validator(reportPinValidator).validate(
@@ -197,6 +194,24 @@ export default function ReportsIndexRoute() {
         description: t`Every posted journal line in a period`,
         to: path.to.generalLedger,
         icon: LuBookOpen,
+        category: t`Close Reports`,
+        defaultPinned: false
+      },
+      {
+        key: "sales-detail",
+        name: t`Sales Detail`,
+        description: t`Every invoice and memo line posted in a period, with GL tie-out`,
+        to: path.to.salesDetailReport,
+        icon: LuReceipt,
+        category: t`Close Reports`,
+        defaultPinned: false
+      },
+      {
+        key: "production",
+        name: t`Production`,
+        description: t`Opening to closing work in progress by job, with GL tie-out`,
+        to: path.to.productionReport,
+        icon: LuFactory,
         category: t`Close Reports`,
         defaultPinned: false
       },
@@ -421,7 +436,7 @@ export default function ReportsIndexRoute() {
               {pinnedViews.map((view) => (
                 <PinnedCard
                   key={view.id}
-                  to={`${path.to.analyticsReport(view.reportKey)}?view=${view.id}`}
+                  to={reportViewPath(view)}
                   icon={LuBookmark}
                   name={view.name}
                   pinned
@@ -435,8 +450,8 @@ export default function ReportsIndexRoute() {
         )}
 
         {categories.map(([category, categoryReports]) => {
-          // Saved pivot views belong to a report card (by reportKey); show them
-          // directly beneath the category that hosts that card (Analytics).
+          // Saved views belong to a report card (by reportKey); show them
+          // directly beneath the category that hosts that card.
           const categoryViews = savedViews.filter((view) =>
             categoryReports.some((report) => report.key === view.reportKey)
           );
@@ -494,7 +509,7 @@ export default function ReportsIndexRoute() {
                       >
                         <LuBookmark className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <PrefetchLink
-                          to={`${path.to.analyticsReport(view.reportKey)}?view=${view.id}`}
+                          to={reportViewPath(view)}
                           className="text-sm font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                         >
                           {view.name}

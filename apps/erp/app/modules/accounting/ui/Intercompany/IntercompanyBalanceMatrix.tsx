@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Card, CardContent, CardHeader, CardTitle } from "@carbon/react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  MoneyText
+} from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { memo, useMemo } from "react";
 import { useCurrencyFormatter } from "~/hooks";
@@ -48,7 +54,9 @@ const IntercompanyBalanceMatrix = memo(
       return null;
     }
 
-    const formatAmount = (amount: number) => formatter.format(amount);
+    const formatAmount = (amount: number) => (
+      <MoneyText value={amount} formatter={formatter} />
+    );
 
     return (
       <Card>

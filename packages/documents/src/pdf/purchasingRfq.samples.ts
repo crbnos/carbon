@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+
 /**
  * Sample data for previewing the purchasing RFQ template. Cast to `any` — it
  * only needs the fields the blocks read.
@@ -82,6 +84,14 @@ export const SAMPLE_PURCHASING_RFQ = {
   },
   contact: { name: "Jane Doe", email: "jane.doe@acme.example" },
   thumbnails: {},
-  terms: {},
-  locale: "en-US"
+  terms: {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: "Quotes must stay valid for 30 days." }]
+      }
+    ]
+  },
+  formats: DEFAULT_DOCUMENT_FORMATS
 };

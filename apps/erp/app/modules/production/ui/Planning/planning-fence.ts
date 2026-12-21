@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Pure helpers for the planning horizon (time fence). No JSX, no lingui —
-// unit-tested by apps/erp/test/planning-fence.test.ts.
+// unit-tested by apps/erp/app/modules/production/ui/Planning/planning-fence.test.ts.
 //
 // MRP generates actions and suggested orders over the whole planning window.
 // The fence is a READ-TIME lens: a row surfaces only what falls on or before

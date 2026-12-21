@@ -9,6 +9,11 @@ import type { Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
 import { withTransaction } from "./client.ts";
+import {
+  inspectionStatus,
+  MoveRefusedError,
+  trackedEntityStatus
+} from "./lifecycle/index.ts";
 import { RoundingMode, round } from "./precision.ts";
 import {
   errResult,
@@ -258,7 +263,11 @@ export async function createManualInspection(
         .set({ status: "On Hold" })
         .where("id", "in", trackedEntityIds)
         .where("companyId", "=", args.companyId)
-        .where("status", "=", "Available")
+        .where(
+          "status",
+          "in",
+          trackedEntityStatus.from("On Hold", ["Available"])
+        )
         .execute();
 
       // The person picked the serials to inspect, so each is a sample from the
@@ -358,6 +367,7 @@ async function releaseManualInspectionEntities(
       AND te.id = ite."trackedEntityId"
       AND te."companyId" = ${companyId}
       AND te.status = 'On Hold'
+      AND COALESCE(ite."previousStatus", 'Available')::text = ANY(${["On Hold", ...trackedEntityStatus.next("On Hold")]}::text[])
   `.execute(trx);
 }
 
@@ -408,7 +418,16 @@ export async function cancelManualInspection(
 ): Promise<Result<{ id: string }>> {
   try {
     await withTransaction(db, async (trx) => {
-      await lockOpenManualInspection(trx, args.inspectionId, args.companyId);
+      const locked = await lockOpenManualInspection(
+        trx,
+        args.inspectionId,
+        args.companyId
+      );
+      if (!inspectionStatus.can(locked.status, "Cancelled")) {
+        throw new MoveRefusedError(
+          inspectionStatus.refusal(locked.status, "Cancelled")
+        );
+      }
       await releaseManualInspectionEntities(
         trx,
         args.inspectionId,

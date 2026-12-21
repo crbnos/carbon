@@ -4,8 +4,10 @@
 
 import { round } from "./precision.ts";
 
-// The PriceTraceStep shape (apps/erp/app/modules/sales/types.ts): a package
-// cannot import app code.
+/**
+ * The PriceTraceStep shape (apps/erp/app/modules/sales/types.ts): a package
+ * cannot import app code.
+ */
 export type PriceTraceStep = {
   step: string;
   source: string;

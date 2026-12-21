@@ -9,7 +9,16 @@ export function prettyType(a: { type: string; format?: string }): string {
     const enumName = a.format.match(/"([^"]+)"/);
     if (enumName) return enumName[1];
     if (a.format.includes("timestamp")) return "timestamp";
-    if (["integer", "bigint", "numeric", "smallint", "double precision", "real"].includes(a.format))
+    if (
+      [
+        "integer",
+        "bigint",
+        "numeric",
+        "smallint",
+        "double precision",
+        "real"
+      ].includes(a.format)
+    )
       return "number";
     if (a.format === "date") return "date";
     if (a.format === "uuid") return "uuid";
@@ -33,17 +42,19 @@ function Row({ field }: { field: Field }) {
   return (
     <div className="py-3.5">
       <div className="flex items-center gap-2 flex-wrap">
-        <code className="font-mono text-ed-13 text-ed-ink">
-          {field.name}
-        </code>
+        <code className="font-mono text-ed-13 text-ed-ink">{field.name}</code>
         <span className="font-mono text-ed-12 text-ed-ink/54">
           {prettyType(field)}
         </span>
         {field.required && (
-          <span className="text-ed-11 font-medium text-ed-amber-text">required</span>
+          <span className="text-ed-11 font-medium text-ed-amber-text">
+            required
+          </span>
         )}
         {field.pk && (
-          <span className="text-ed-11 font-medium text-ed-brand-ink">primary key</span>
+          <span className="text-ed-11 font-medium text-ed-brand-ink">
+            primary key
+          </span>
         )}
       </div>
       {field.description && (
@@ -66,7 +77,7 @@ function Row({ field }: { field: Field }) {
 export function Fields({
   title,
   attributes,
-  query,
+  query
 }: {
   title: string;
   attributes?: ApiAttribute[];

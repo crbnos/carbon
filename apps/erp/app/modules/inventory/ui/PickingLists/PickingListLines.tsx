@@ -427,7 +427,7 @@ function PickingListLineItem({
       }
     ).trackedEntities ?? []
   ).filter((t) => Number(t.quantityPicked ?? 0) > 0);
-  const canPick = permissions.can("update", "inventory");
+  const canPick = permissions.has({ "inventory.pickingLists": "Edit" });
 
   const pick = (quantity: number) => {
     const formData = new FormData();
@@ -584,7 +584,8 @@ function PickingListLineItem({
           }
           type={(item?.type as "Part") ?? "Part"}
         />
-        <VStack spacing={0} className="flex-1 min-w-0">
+        {/* items-stretch: VStack's items-start lets the names outgrow it, so truncate never fires */}
+        <VStack spacing={0} className="flex-1 min-w-0 items-stretch">
           <p className="truncate text-base font-medium sm:text-sm">
             {itemName}
           </p>

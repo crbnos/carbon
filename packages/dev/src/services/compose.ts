@@ -45,6 +45,7 @@ import {
   SHARED_REDIS_VOLUME
 } from "../topology.js";
 import { type JwtCreds, listSlugs, sameWorktreePath } from "../worktree.js";
+import { startLocalDocker } from "./docker-runtime.js";
 
 /** What a compose command needs to know about a worktree's stack. */
 export type StackRef = Pick<Stack, "root" | "slug" | "mode">;
@@ -92,11 +93,14 @@ export async function ensureSlugAvailable(slug: string, worktreeRoot: string) {
   }
 }
 
-// Fail fast with an actionable message when the Docker daemon is unreachable,
-// instead of a cryptic `Cannot connect to the Docker daemon` deep in the boot.
+/**
+ * Fail fast with an actionable message when the Docker daemon is unreachable,
+ * instead of a cryptic `Cannot connect to the Docker daemon` deep in the boot.
+ */
 export async function ensureDockerRunning() {
   if (await dockerResponds()) return;
   if (await startDockerDaemon()) return;
+  if (!isCloudDev() && (await startLocalDocker(dockerResponds))) return;
   throw new Error(
     isCloudDev()
       ? `Docker isn't running and dockerd did not start — see ${DOCKERD_LOG}.`
@@ -106,8 +110,12 @@ export async function ensureDockerRunning() {
 
 const DOCKERD_LOG = join(homedir(), ".carbon", "dockerd.log");
 
-async function dockerResponds(): Promise<boolean> {
-  const r = await execa("docker", ["info"], { reject: false, stdio: "ignore" });
+async function dockerResponds(timeoutMs?: number): Promise<boolean> {
+  const r = await execa("docker", ["info"], {
+    reject: false,
+    stdio: "ignore",
+    timeout: timeoutMs
+  });
   return r.exitCode === 0;
 }
 
@@ -141,6 +149,38 @@ export function cpuLimitOverrides(
     )) {
       if (name && Number(fallback) > cpus) limits[name] = String(cpus);
     }
+  }
+  return limits;
+}
+
+/** The memory Docker can give a container, in bytes. Null when `docker info`
+ *  fails or does not say. */
+export async function dockerMemoryBytes(): Promise<number | null> {
+  const r = await execa("docker", ["info", "--format", "{{.MemTotal}}"], {
+    reject: false,
+    ...sharedExec()
+  });
+  const bytes = Number(r.stdout?.trim());
+  return r.exitCode === 0 && Number.isInteger(bytes) && bytes > 0
+    ? bytes
+    : null;
+}
+
+/**
+ * In CI the shared Postgres is the job's only database, and the database
+ * tests run many at once against it: it gets every CPU Docker has and half its
+ * memory. The other half is for the test workers and the other containers.
+ * One connection that deletes a company holds about 80 MB, so the fixed local
+ * limit runs out under the tests. A limit is a ceiling, not a reservation.
+ */
+export function ciPostgresLimits(
+  cpus: number | null,
+  memoryBytes: number | null
+): Record<string, string> {
+  const limits: Record<string, string> = {};
+  if (cpus !== null) limits.CPU_POSTGRES = String(cpus);
+  if (memoryBytes !== null) {
+    limits.MEM_POSTGRES = `${Math.floor(memoryBytes / 2 / 2 ** 20)}m`;
   }
   return limits;
 }
@@ -256,8 +296,10 @@ function clearStalePidFile(file: string, owners: string[]) {
 
 type Publisher = { PublishedPort: number; TargetPort: number };
 
-// `docker compose ps --format json`, with Health always string|null and
-// Publishers always an array.
+/**
+ * `docker compose ps --format json`, with Health always string|null and
+ * Publishers always an array.
+ */
 export type Container = {
   Service: string;
   Name: string;
@@ -272,13 +314,15 @@ export type Container = {
 // leaves those containers running. `stopStack`'s sweep backstops drift here.
 const COMPOSE_PROFILES = ["full", "studio", "mail"] as const;
 
-// Which services a boot starts. Default: the stack the apps need plus Inbucket
-// (login emails). `full` adds Studio, Postgres-Meta, a private edge runtime
-// (the gateway prefers it to crbn-shared's, for editing functions) and
-// imgproxy — the first three were ~40% of a stack's memory, and imgproxy only
-// converts HEIC. `studio` adds just Studio and the
-// Postgres-Meta it reads through (picked as an app in `crbn up`). `minimal`
-// drops Inbucket too (headless runs sign in by bypass).
+/**
+ * Which services a boot starts. Default: the stack the apps need plus Inbucket
+ * (login emails). `full` adds Studio, Postgres-Meta, a private edge runtime
+ * (the gateway prefers it to crbn-shared's, for editing functions) and
+ * imgproxy — the first three were ~40% of a stack's memory, and imgproxy only
+ * converts HEIC. `studio` adds just Studio and the
+ * Postgres-Meta it reads through (picked as an app in `crbn up`). `minimal`
+ * drops Inbucket too (headless runs sign in by bypass).
+ */
 export type StackSize = { minimal?: boolean; full?: boolean; studio?: boolean };
 
 function profileArgs(opts?: StackSize): string[] {
@@ -289,7 +333,7 @@ function profileArgs(opts?: StackSize): string[] {
   return profiles.flatMap((profile) => ["--profile", profile]);
 }
 
-// Exported for tests: the `docker compose … up -d` argv.
+/** Exported for tests: the `docker compose … up -d` argv. */
 export function buildUpArgs(
   stack: StackRef,
   opts?: StackSize & { services?: string[] }
@@ -305,8 +349,10 @@ export function buildUpArgs(
   return args;
 }
 
-// Exported for tests. Enables every profile unconditionally — one that was
-// never booted matches nothing, while a missing one leaks containers.
+/**
+ * Exported for tests. Enables every profile unconditionally — one that was
+ * never booted matches nothing, while a missing one leaks containers.
+ */
 export function buildDownArgs(stack: StackRef): string[] {
   const args = projectArgs(stack, true, "--env-file", ".env.local");
   for (const profile of COMPOSE_PROFILES) args.push("--profile", profile);
@@ -365,10 +411,12 @@ async function assertPgMajor(volume: string, fix: string): Promise<void> {
   }
 }
 
-// Stop every container of the stack but keep them (and their volumes): the
-// memory is freed and `bootStack` brings them back. All profiles, so a service
-// started later with `crbn reload` is stopped too. 30s for Postgres to shut
-// down cleanly before Docker kills it.
+/**
+ * Stop every container of the stack but keep them (and their volumes): the
+ * memory is freed and `bootStack` brings them back. All profiles, so a service
+ * started later with `crbn reload` is stopped too. 30s for Postgres to shut
+ * down cleanly before Docker kills it.
+ */
 export async function sleepStack(stack: StackRef) {
   const { root } = stack;
   const args = devArgs(stack, ...envFileArgs(root));
@@ -377,8 +425,10 @@ export async function sleepStack(stack: StackRef) {
   await execStrict("docker", args, root);
 }
 
-// The storage-stuck heal in `crbn up` restarts storage, gotrue and postgrest
-// after re-applying init.sql, so they reconnect with the rotated role passwords.
+/**
+ * The storage-stuck heal in `crbn up` restarts storage, gotrue and postgrest
+ * after re-applying init.sql, so they reconnect with the rotated role passwords.
+ */
 export async function restartServices(stack: StackRef, services: string[]) {
   const { root } = stack;
   if (services.length === 0) return;
@@ -389,8 +439,10 @@ export async function restartServices(stack: StackRef, services: string[]) {
   });
 }
 
-// Stops and removes these services' containers, so the next `up` creates them
-// again. Throws on a failure: a container left running would keep its old state.
+/**
+ * Stops and removes these services' containers, so the next `up` creates them
+ * again. Throws on a failure: a container left running would keep its old state.
+ */
 export async function removeServices(stack: StackRef, services: string[]) {
   const { root } = stack;
   if (services.length === 0) return;
@@ -400,9 +452,11 @@ export async function removeServices(stack: StackRef, services: string[]) {
   });
 }
 
-// Reapplies compose/.env.local changes (image, env, memory, ports) to just
-// these containers; the rest of the stack and the dev servers keep running.
-// Unlike `restart`, this picks up edits to the compose file.
+/**
+ * Reapplies compose/.env.local changes (image, env, memory, ports) to just
+ * these containers; the rest of the stack and the dev servers keep running.
+ * Unlike `restart`, this picks up edits to the compose file.
+ */
 export async function recreateServices(stack: StackRef, services: string[]) {
   const { root } = stack;
   if (services.length === 0) return;
@@ -421,10 +475,12 @@ export async function recreateServices(stack: StackRef, services: string[]) {
   );
 }
 
-// Pull all images before `up -d` so `bootStack` doesn't block silently behind
-// a multi-GB download. `--progress=plain` emits parseable per-line status to
-// stderr (`<service> Pulling`, `<service> Pulled`); we stream the latest line
-// via `onLine` so the caller can feed it into a spinner subtitle.
+/**
+ * Pull all images before `up -d` so `bootStack` doesn't block silently behind
+ * a multi-GB download. `--progress=plain` emits parseable per-line status to
+ * stderr (`<service> Pulling`, `<service> Pulled`); we stream the latest line
+ * via `onLine` so the caller can feed it into a spinner subtitle.
+ */
 export async function pullStack(
   stack: StackRef,
   onLine: (line: string) => void,
@@ -584,9 +640,11 @@ async function pullSharedImages(services: string[] = []): Promise<void> {
   );
 }
 
-// Compose first, then by label: compose can't stop a project whose files it
-// fails to read (no .env.local, a renamed file), and exits 0 having skipped
-// a service whose profile it was not given.
+/**
+ * Compose first, then by label: compose can't stop a project whose files it
+ * fails to read (no .env.local, a renamed file), and exits 0 having skipped
+ * a service whose profile it was not given.
+ */
 export async function stopStack(stack: StackRef): Promise<void> {
   const r = await execa("docker", buildDownArgs(stack), {
     cwd: stack.root,
@@ -634,11 +692,13 @@ const SHARED_SOURCE = fileURLToPath(new URL("../../docker", import.meta.url));
 
 const sharedDir = paths.shared;
 
-// The shared compose file reads only ~/.carbon/shared/.env and its own
-// defaults. crbn's environment holds the booting worktree's .env.local
-// (PG_MAX_CONNECTIONS=100, MEM_*): passed through, it would size the shared
-// Postgres by whichever worktree booted it, and a worktree with other values
-// would make compose recreate the containers every worktree uses.
+/**
+ * The shared compose file reads only ~/.carbon/shared/.env and its own
+ * defaults. crbn's environment holds the booting worktree's .env.local
+ * (PG_MAX_CONNECTIONS=100, MEM_*): passed through, it would size the shared
+ * Postgres by whichever worktree booted it, and a worktree with other values
+ * would make compose recreate the containers every worktree uses.
+ */
 export function sharedComposeEnv(
   env: NodeJS.ProcessEnv = process.env
 ): Record<string, string> {
@@ -664,7 +724,9 @@ const sharedComposeArgs = () => [
   join(sharedDir(), ".env")
 ];
 
-// Both projects join it, and it outlives both: neither `compose down` removes it.
+/**
+ * Both projects join it, and it outlives both: neither `compose down` removes it.
+ */
 export async function ensureSharedNetwork(): Promise<void> {
   const r = await execa("docker", ["network", "create", SHARED_NETWORK], {
     reject: false
@@ -834,7 +896,7 @@ export function renderSharedEnv(
   jwt: JwtCreds,
   redisDatabases: number,
   dirs: Record<string, string>,
-  cpuLimits: Record<string, string>
+  limits: Record<string, string>
 ): string {
   return [
     `SUPABASE_JWT_SECRET=${jwt.secret}`,
@@ -842,7 +904,7 @@ export function renderSharedEnv(
     `SUPABASE_SERVICE_ROLE_KEY=${jwt.serviceKey}`,
     `REDIS_DATABASES=${redisDatabases}`,
     ...Object.entries(dirs).map(([env, dirName]) => `${env}=${dirName}`),
-    ...Object.entries(cpuLimits).map(([env, cpus]) => `${env}=${cpus}`),
+    ...Object.entries(limits).map(([env, value]) => `${env}=${value}`),
     ""
   ].join("\n");
 }
@@ -872,7 +934,8 @@ export function planSharedFiles(state: {
 // start. Compose recreates only the services whose definition changed. The
 // edge runtime's directories are always synced.
 async function prepareShared(
-  jwt: JwtCreds
+  jwt: JwtCreds,
+  ci = false
 ): Promise<{ warning: string | null; dirs: Record<string, string> }> {
   const dir = sharedDir();
   mkdirSync(dir, { recursive: true });
@@ -899,13 +962,14 @@ async function prepareShared(
   const databases = redisDatabasesNeeded(Object.values(listSlugs()));
   const dirs = syncSharedDirs();
   // From the file compose runs: the running one when it was kept.
-  const cpuLimits = cpuLimitOverrides(
-    [readFileSync(composeTarget, "utf8")],
-    await dockerCpuCount()
-  );
+  const cpus = await dockerCpuCount();
+  const limits = {
+    ...cpuLimitOverrides([readFileSync(composeTarget, "utf8")], cpus),
+    ...(ci ? ciPostgresLimits(cpus, await dockerMemoryBytes()) : {})
+  };
   writeFileSync(
     join(dir, ".env"),
-    renderSharedEnv(jwt, databases, dirs, cpuLimits),
+    renderSharedEnv(jwt, databases, dirs, limits),
     { mode: 0o600 }
   );
   await ensureSharedNetwork();
@@ -959,20 +1023,39 @@ async function removeStandaloneRedis(): Promise<void> {
   });
 }
 
-/** Shared mode: start every crbn-shared container, redis included. */
+/** `docker compose … up` for crbn-shared: every service, or only `services`
+ *  and what they depend on. Exported for tests. */
+export function buildSharedUpArgs(
+  composeArgs: string[],
+  services: string[] = []
+): string[] {
+  return [
+    ...composeArgs,
+    "up",
+    "-d",
+    "--wait",
+    "--remove-orphans",
+    ...services
+  ];
+}
+
+/** Shared mode: start every crbn-shared container, redis included, or only
+ *  `services` (pulling only their images). */
 export async function bootSharedServices(
-  jwt: JwtCreds
+  jwt: JwtCreds,
+  services: string[] = [],
+  { ci = false }: { ci?: boolean } = {}
 ): Promise<string | null> {
   const dir = sharedDir();
-  const { warning, dirs } = await prepareShared(jwt);
+  const { warning, dirs } = await prepareShared(jwt, ci);
   await assertPgMajor(
     SHARED_POSTGRES_VOLUME,
     `Drop it, and with it every worktree database, with \`docker compose -p ${SHARED_PROJECT} down -v\`, then \`crbn up\` again.`
   );
-  await pullSharedImages();
+  await pullSharedImages(services);
   await execStrict(
     "docker",
-    [...sharedComposeArgs(), "up", "-d", "--wait", "--remove-orphans"],
+    buildSharedUpArgs(sharedComposeArgs(), services),
     dir,
     sharedExec()
   );
@@ -1099,8 +1182,10 @@ function parsePublishers(raw: unknown): Publisher[] {
   return out;
 }
 
-// Names of services declared in the dev compose file, resolved via
-// `docker compose config --services` so we don't drift if services are added.
+/**
+ * Names of services declared in the dev compose file, resolved via
+ * `docker compose config --services` so we don't drift if services are added.
+ */
 export async function listComposeServices(
   stack: StackRef,
   opts?: StackSize
@@ -1115,9 +1200,11 @@ export async function listComposeServices(
     .filter(Boolean);
 }
 
-// Tail logs for a single compose service. Returns merged stdout/stderr —
-// docker compose writes log content to stderr on some versions. Empty string
-// if the call fails; callers use this for best-effort diagnostics.
+/**
+ * Tail logs for a single compose service. Returns merged stdout/stderr —
+ * docker compose writes log content to stderr on some versions. Empty string
+ * if the call fails; callers use this for best-effort diagnostics.
+ */
 export async function tailServiceLogs(
   stack: StackRef,
   service: string,
@@ -1175,10 +1262,12 @@ export async function dockerProjectStates(): Promise<Map<string, string>> {
   return out;
 }
 
-// Destroy a compose project by force-removing its containers, volumes, and
-// networks using raw docker commands. Works even when the compose file or
-// worktree directory no longer exists (orphaned projects). When withVolumes is
-// false (plain `crbn down`), preserves the project's data volumes.
+/**
+ * Destroy a compose project by force-removing its containers, volumes, and
+ * networks using raw docker commands. Works even when the compose file or
+ * worktree directory no longer exists (orphaned projects). When withVolumes is
+ * false (plain `crbn down`), preserves the project's data volumes.
+ */
 export async function destroyProject(project: string, withVolumes = true) {
   const ids = await projectContainerIds(project);
   if (ids.length > 0) {
@@ -1286,9 +1375,11 @@ async function listCarbonProjects(): Promise<string[]> {
   return [...all];
 }
 
-// Every crbn stack on the machine, including ones whose containers are gone:
-// `down` keeps volumes, so a deleted worktree's data outlives its containers.
-// Matching on the `pgdata` volume keeps other projects of the prefix out.
+/**
+ * Every crbn stack on the machine, including ones whose containers are gone:
+ * `down` keeps volumes, so a deleted worktree's data outlives its containers.
+ * Matching on the `pgdata` volume keeps other projects of the prefix out.
+ */
 export async function listCarbonStacks(): Promise<string[]> {
   const r = await execa(
     "docker",
@@ -1309,11 +1400,13 @@ export async function listCarbonStacks(): Promise<string[]> {
   return [...new Set([...fromVolumes, ...(await listCarbonProjects())])];
 }
 
-// Wipe one logical DB on shared redis via the container's bundled redis-cli —
-// avoids requiring a host `redis-cli` install. Callers release the slot next,
-// and its index goes to another worktree, which would read these keys (same
-// template users, so cached permissions too). Redis is down after a Docker
-// restart (`restart: on-failure`) or `crbn prune --all`, so start it first.
+/**
+ * Wipe one logical DB on shared redis via the container's bundled redis-cli —
+ * avoids requiring a host `redis-cli` install. Callers release the slot next,
+ * and its index goes to another worktree, which would read these keys (same
+ * template users, so cached permissions too). Redis is down after a Docker
+ * restart (`restart: on-failure`) or `crbn prune --all`, so start it first.
+ */
 export async function flushDb(db: number) {
   const flush = () =>
     execa(

@@ -13,8 +13,10 @@ import type {
   StandaloneSupplierQuoteSpec
 } from "../../types.ts";
 
-// Every RFQ line and every supplier quote prices the same quantity breaks, so
-// the Compare Quotes drawer can total all three quotes at any tier it offers.
+/**
+ * Every RFQ line and every supplier quote prices the same quantity breaks, so
+ * the Compare Quotes drawer can total all three quotes at any tier it offers.
+ */
 export const RFQ_QUANTITY_BREAKS = [10, 25, 50];
 
 export const RFQ_LINES: RfqLineSpec[] = [
@@ -28,8 +30,10 @@ export const RFQ_LINES: RfqLineSpec[] = [
   }
 ];
 
-// Cheapest (Northgate) vs fastest (Kestrel) vs slowest and dearest (Kappa) —
-// the comparison has a winner without being a one-horse race.
+/**
+ * Cheapest (Northgate) vs fastest (Kestrel) vs slowest and dearest (Kappa) —
+ * the comparison has a winner without being a one-horse race.
+ */
 export const RFQ_QUOTES: RfqQuoteSpec[] = [
   {
     key: "northgate",
@@ -115,7 +119,7 @@ export const RFQ_QUOTES: RfqQuoteSpec[] = [
 export const RFQ_WINNING_QUOTE = "northgate";
 export const RFQ_ORDER_QUANTITY = 25;
 
-// 2 lines, finalized (Requested), fanned out to 3 suppliers.
+/** 2 lines, finalized (Requested), fanned out to 3 suppliers. */
 export const RFQ_HEADER: RfqHeaderSpec = {
   ref: "prfq:controls",
   assignee: "self",
@@ -331,6 +335,78 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
       lines: [
         { item: "ENC-ABS-19", quantity: 6, supplierUnitPrice: 238 },
         { item: "PCB-BARE-4L", quantity: 20, supplierUnitPrice: 21.5 }
+      ]
+    }
+  },
+  {
+    source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Kestrel arm build kit)",
+    ref: "po:genealogy",
+    supplier: "Kestrel Motion",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -240,
+    lines: [
+      { item: "MAT-AL6061-BIL", purchaseQuantity: 39, supplierUnitPrice: 4.2 },
+      { item: "ENC-ABS-19", purchaseQuantity: 5, supplierUnitPrice: 240 },
+      { item: "MOT-AC-750W", purchaseQuantity: 3, supplierUnitPrice: 640 },
+      { item: "MAT-SOLDER-PST", purchaseQuantity: 2, supplierUnitPrice: 78 }
+    ],
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -230,
+      lines: [
+        {
+          item: "MAT-AL6061-BIL",
+          orderQuantity: 39,
+          outstandingQuantity: 0,
+          receivedQuantity: 39,
+          unitPrice: 4.2,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "LOT-AL6061-2606", quantity: 22 },
+            { readableId: "LOT-AL6061-2607", quantity: 17 }
+          ]
+        },
+        {
+          item: "ENC-ABS-19",
+          orderQuantity: 5,
+          outstandingQuantity: 0,
+          receivedQuantity: 5,
+          unitPrice: 240,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-ENC-2606",
+          lotExpiresOffset: 135
+        },
+        {
+          item: "MOT-AC-750W",
+          orderQuantity: 3,
+          outstandingQuantity: 0,
+          receivedQuantity: 3,
+          unitPrice: 640,
+          requiresSerialTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "MOT750-SN-0041", quantity: 1 },
+            { readableId: "MOT750-SN-0042", quantity: 1 },
+            { readableId: "MOT750-SN-0043", quantity: 1 }
+          ]
+        },
+        {
+          item: "MAT-SOLDER-PST",
+          orderQuantity: 2,
+          outstandingQuantity: 0,
+          receivedQuantity: 2,
+          unitPrice: 78,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-SAC305-2606"
+        }
       ]
     }
   },
@@ -590,8 +666,10 @@ export const STANDALONE_SUPPLIER_QUOTES: StandaloneSupplierQuoteSpec[] = [
   }
 ];
 
-// The completed return is dated after the posted cycle count so the count's
-// snapshot stays the opening balance.
+/**
+ * The completed return is dated after the posted cycle count so the count's
+ * snapshot stays the opening balance.
+ */
 export const PURCHASE_RETURNS: PurchaseReturnSpec[] = [
   {
     key: "pcb-warpage",

@@ -5,7 +5,7 @@
 // Must load before any function module pulls in pdfjs (extract-document), whose
 // init runs `new DOMMatrix()` — undefined in the Node worker without this shim.
 import "@carbon/lib/shims";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 
 // Re-export the inngest client and helpers
 
@@ -22,10 +22,7 @@ export type {
 } from "../table-jobs/handlers.ts";
 export { setTableJobHandlers } from "../table-jobs/handlers.ts";
 export type { TableJobLock } from "../table-jobs/lock.ts";
-export {
-  releaseTableJobLock,
-  takeTableJobLock
-} from "../table-jobs/lock.ts";
+export { releaseTableJobLock, takeTableJobLock } from "../table-jobs/lock.ts";
 export { TABLE_JOB_PAGE_SIZE } from "../table-jobs/paging.ts";
 export {
   tableExportStorageKey,
@@ -41,7 +38,7 @@ export { setWorkflowDispatch } from "../workflows/actions/dispatcher.ts";
 export type { ManualRunResult } from "../workflows/engine/index.ts";
 export {
   executeManualWorkflowRun,
-  noAccess
+  ownerRefusal
 } from "../workflows/engine/index.ts";
 export { inngest } from "./client.ts";
 
@@ -52,6 +49,7 @@ import {
   eventQueueFunction,
   issueSyncFunction,
   issueSyncPushFunction,
+  mountPublishEventFunction,
   searchFunction,
   syncFunction,
   webhookFunction,
@@ -59,6 +57,7 @@ import {
 } from "./functions/events";
 import { extractDocumentFunction } from "./functions/extraction";
 import {
+  accountingAttachmentBackfillFunction,
   accountingConsolidationFunction,
   accountingJournalBackfillFunction,
   accountingMasterSyncFunction,
@@ -67,6 +66,9 @@ import {
   accountingReconciliationFunction,
   jiraSyncFunction,
   linearSyncFunction,
+  mountNcSweepFunction,
+  mountNcSyncFunction,
+  mountPublishChangedFunction,
   mountPublishFunction,
   mountSweepFunction,
   oeeDeviceSyncFunction,
@@ -104,8 +106,10 @@ import {
   cleanupFunction,
   dispatchFunction,
   generateMaintenanceForScheduleFunction,
+  idleTimersFunction,
   markScheduleStaleFunction,
   mrpFunction,
+  mrpRequestedFunction,
   nightlyReplanFunction,
   notificationDigestFunction,
   purgeInactiveCompaniesFunction,
@@ -138,9 +142,11 @@ import {
   onboardFunction,
   pmiInspectionPlanFunction,
   postTransactionFunction,
+  stepRecordBackflushFunction,
   printJobDeliverFunction,
   printJobFunction,
   recalculateFunction,
+  salesInvoiceSendFunction,
   salesOrderDeliveryDateCheckFunction,
   tableBulkActionFunction,
   tableExportFunction,
@@ -154,7 +160,7 @@ import {
   workflowSchedulerFunction
 } from "./functions/workflows";
 
-// Export all functions for serving via serve() or connect()
+/** Export all functions for serving via serve() or connect() */
 export const functions = [
   // Notifications
   notifyFunction,
@@ -172,6 +178,7 @@ export const functions = [
   embeddingQueueFunction,
   issueSyncFunction,
   issueSyncPushFunction,
+  mountPublishEventFunction,
   // Workflows
   workflowMomentFunction,
   workflowRunFunction,
@@ -189,6 +196,7 @@ export const functions = [
   companyTemplateFunction,
   companyTemplateRevertFunction,
   invoiceAutomateFunction,
+  salesInvoiceSendFunction,
   kanbanLevelCheckFunction,
   salesOrderDeliveryDateCheckFunction,
   modelCompactFunction,
@@ -200,6 +208,7 @@ export const functions = [
   indirectRatesFunction,
   userAdminFunction,
   postTransactionFunction,
+  stepRecordBackflushFunction,
   onboardFunction,
   printJobFunction,
   printJobDeliverFunction,
@@ -212,6 +221,7 @@ export const functions = [
   generateMaintenanceForScheduleFunction,
   auditArchiveFunction,
   mrpFunction,
+  mrpRequestedFunction,
   markScheduleStaleFunction,
   nightlyReplanFunction,
   scheduleReplanWaveFunction,
@@ -224,6 +234,7 @@ export const functions = [
     : []),
   workflowRunRetentionFunction,
   timesheetMissingTimeFunction,
+  idleTimersFunction,
   revenueRecognitionProposalFunction,
   recurringBillingFunction,
   // Integrations
@@ -231,11 +242,15 @@ export const functions = [
   linearSyncFunction,
   paperlessPartsFunction,
   accountingJournalBackfillFunction,
+  accountingAttachmentBackfillFunction,
   accountingMasterSyncFunction,
   accountingConsolidationFunction,
   accountingOutboundSweepFunction,
   accountingReconciliationFunction,
   accountingPullSweepFunction,
+  mountNcSweepFunction,
+  mountNcSyncFunction,
+  mountPublishChangedFunction,
   mountPublishFunction,
   mountSweepFunction,
   onshapeBackfillFunction,

@@ -3,28 +3,23 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
-import {
-  getAccount,
-  getAccountLedgerPage
-} from "~/modules/accounting/accounting.service";
+import { getAccountLedgerPage } from "~/modules/accounting/accounting.service";
+import { ledgerDrawerDates } from "~/modules/accounting/accounting.utils";
 import { AccountLedgerDrawer } from "~/modules/accounting/ui/Reports";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await requirePermissions(
-    request,
-    {
-      view: "accounting",
-      role: "employee"
-    }
-  );
+  const { client, companyId, companyGroupId, api } = await authorize(request, {
+    "accounting.reporting": "View"
+  });
 
   const { accountId } = params;
   if (!accountId) throw notFound("accountId not found");
@@ -37,19 +32,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const report = parsed.success ? parsed.data : null;
   const companiesParam = report?.companies ?? null;
-  // The balance sheet is an as-of statement: the window is inception → endDate,
-  // and endDate defaults to the company's today, as the report's does.
-  const startDate = null;
-  const endDate =
-    report?.endDate ??
-    datetime.today(await getCompanyTimeZone(client, companyId)).toString();
+  const { startDate, endDate } = await ledgerDrawerDates(
+    "balanceSheet",
+    report,
+    async () =>
+      datetime.today(await getCompanyTimeZone(client, companyId)).toString()
+  );
   const isConsolidated = companiesParam === "all";
   const selectedCompanyId = isConsolidated
     ? null
     : (companiesParam ?? companyId);
 
   const [account, ledger] = await Promise.all([
-    getAccount(client, accountId),
+    api.accounting.getAccount({ accountId }),
     // A later page (`?after=`) is read for its lines only.
     getAccountLedgerPage(client, {
       accountId,

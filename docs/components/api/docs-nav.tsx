@@ -11,11 +11,12 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
+  useState
 } from "react";
 
 // useLayoutEffect warns during SSR; fall back to useEffect on the server.
-const useIsoLayoutEffect = typeof document !== "undefined" ? useLayoutEffect : useEffect;
+const useIsoLayoutEffect =
+  typeof document !== "undefined" ? useLayoutEffect : useEffect;
 // ease-out: snappy start, gentle settle — the right curve for enter/exit (animations.dev).
 const EASE_OUT = "cubic-bezier(0.25, 0.46, 0.45, 0.94)";
 
@@ -41,7 +42,9 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
     if (open === prevOpen.current) return;
     prevOpen.current = open;
     current.current?.cancel();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
 
     if (open) {
       if (reduce) {
@@ -50,8 +53,11 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
       }
       el.style.overflow = "hidden";
       const anim = el.animate(
-        [{ height: "0px", opacity: 0 }, { height: `${el.scrollHeight}px`, opacity: 1 }],
-        { duration: 200, easing: EASE_OUT },
+        [
+          { height: "0px", opacity: 0 },
+          { height: `${el.scrollHeight}px`, opacity: 1 }
+        ],
+        { duration: 200, easing: EASE_OUT }
       );
       current.current = anim;
       anim.onfinish = () => {
@@ -65,10 +71,13 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
       }
       el.style.overflow = "hidden";
       const anim = el.animate(
-        [{ height: `${el.scrollHeight}px`, opacity: 1 }, { height: "0px", opacity: 0 }],
+        [
+          { height: `${el.scrollHeight}px`, opacity: 1 },
+          { height: "0px", opacity: 0 }
+        ],
         // fill:forwards holds the collapsed end state so there's no 1-frame snap back
         // to full height between the animation finishing and React unmounting.
-        { duration: 170, easing: EASE_OUT, fill: "forwards" }, // exits ~20% faster than entrances
+        { duration: 170, easing: EASE_OUT, fill: "forwards" } // exits ~20% faster than entrances
       );
       current.current = anim;
       anim.onfinish = () => setMounted(false);
@@ -79,11 +88,16 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   return <div ref={ref}>{children}</div>;
 }
 
-export type DocsNavNode = { label: string; url?: string; children?: DocsNavNode[] };
+export type DocsNavNode = {
+  label: string;
+  url?: string;
+  children?: DocsNavNode[];
+};
 
 const GS_ACTIVE = "bg-ed-brand/10 font-demi text-ed-brand-ink";
 const GS_IDLE = "text-ed-ink/90 hover:bg-ed-hairline/55 hover:text-ed-ink";
-const GS_LINK = "block rounded-md px-2 py-1 text-ed-15 leading-[135%] transition-colors";
+const GS_LINK =
+  "block rounded-md px-2 py-1 text-ed-15 leading-[135%] transition-colors";
 // Top-level group label (Platform, Product reference, …) vs nested sub-group label
 // (the module groups inside Product reference) — one step quieter so the hierarchy reads.
 const GROUP_LABEL =
@@ -101,7 +115,13 @@ function Chevron({ open }: { open: boolean }) {
       className={`shrink-0 transition-transform duration-200 ${open ? "rotate-90" : ""}`}
       aria-hidden="true"
     >
-      <path d="M4.5 3L7.5 6L4.5 9" stroke="rgba(38,35,35,0.48)" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M4.5 3L7.5 6L4.5 9"
+        stroke="rgba(38,35,35,0.48)"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -117,7 +137,11 @@ export function DocsNav({ tree }: { tree: DocsNavNode[] }) {
   const holdsActive = (node: DocsNavNode): boolean =>
     isActive(node.url) || !!node.children?.some(holdsActive);
 
-  const render = (nodes: DocsNavNode[], depth: number, parentKey: string): ReactNode[] =>
+  const render = (
+    nodes: DocsNavNode[],
+    depth: number,
+    parentKey: string
+  ): ReactNode[] =>
     nodes.map((node) => {
       const key = `${parentKey}/${node.label}`;
 
@@ -135,7 +159,10 @@ export function DocsNav({ tree }: { tree: DocsNavNode[] }) {
 
       const open = override[key] ?? (depth === 0 || holdsActive(node));
       return (
-        <div key={key} className={depth === 0 ? "mt-2 first:mt-0.5" : "mt-1 first:mt-0"}>
+        <div
+          key={key}
+          className={depth === 0 ? "mt-2 first:mt-0.5" : "mt-1 first:mt-0"}
+        >
           <button
             type="button"
             aria-expanded={open}
@@ -143,7 +170,9 @@ export function DocsNav({ tree }: { tree: DocsNavNode[] }) {
             className="flex w-full items-center gap-[7px] rounded-[7px] px-2 py-[5px] transition-colors hover:bg-ed-hairline/50"
           >
             <Chevron open={open} />
-            <span className={depth === 0 ? GROUP_LABEL : SUBGROUP_LABEL}>{node.label}</span>
+            <span className={depth === 0 ? GROUP_LABEL : SUBGROUP_LABEL}>
+              {node.label}
+            </span>
           </button>
 
           <Collapse open={open}>

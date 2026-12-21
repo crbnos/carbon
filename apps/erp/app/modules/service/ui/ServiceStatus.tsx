@@ -6,7 +6,7 @@ import { Badge, Status } from "@carbon/react";
 import {
   BILLABLE_ITEM_STATUS_COLOR_MAP,
   CUSTOMER_ASSET_STATUS_COLOR_MAP
-} from "@carbon/utils";
+} from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import { useCompanyToday } from "~/hooks";
 import type {

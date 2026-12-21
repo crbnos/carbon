@@ -6,7 +6,7 @@ import type { FlatTreeItem } from "~/components/TreeView";
 import type { PivotMeasure } from "../../accounting.models";
 
 // Pure pivot assembly for the dimensional analytics reports — no React, no
-// data fetching. Spec: .ai/specs/2026-08-09-dimensional-pivot-reporting.md.
+// data fetching. Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md.
 
 export type PivotCellValue = {
   amount: number;
@@ -14,7 +14,7 @@ export type PivotCellValue = {
   lineCount: number;
 };
 
-// Input shape (mirrors getDimensionPivot groups).
+/** Input shape (mirrors getDimensionPivot groups). */
 export type PivotGroupRow = {
   rowValue1Id: string | null;
   rowValue2Id: string | null;
@@ -36,8 +36,10 @@ export type PivotRowNode = {
 
 export const UNASSIGNED_COLUMN_KEY = "__unassigned__";
 
-// Sentinel sort keys for the non-value columns. Any other sort key is a real
-// columnKey. See buildPivotTree's `sort` arg.
+/**
+ * Sentinel sort keys for the non-value columns. Any other sort key is a real
+ * columnKey. See buildPivotTree's `sort` arg.
+ */
 export const TOTAL_SORT_KEY = "__total__";
 export const LABEL_SORT_KEY = "__label__";
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import {
   Button,
   Count,
@@ -26,7 +27,9 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { distinctItemText, formatDate, getItemReadableId } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { Suspense, useState } from "react";
@@ -194,7 +197,9 @@ export default function SalesOrderExplorer() {
 
   const lines = salesOrderData?.lines ?? [];
   const canReorder =
-    !isDisabled && permissions.can("update", "sales") && lines.length > 1;
+    !isDisabled &&
+    permissions.has({ "sales.salesOrders": "Edit" }) &&
+    lines.length > 1;
 
   const editMode = useLineOrderEditMode<SalesOrderLine>({
     actionPath: path.to.salesOrderLineOrder(orderId),
@@ -234,7 +239,7 @@ export default function SalesOrderExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.can("update", "sales") && (
+              {permissions.has({ "sales.salesOrders": "Edit" }) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -258,9 +263,13 @@ export default function SalesOrderExplorer() {
           ) : (
             <>
               <Button
+                data-testid={getTestId("action", "salesOrder.addLine")}
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
-                isDisabled={isDisabled || !permissions.can("update", "sales")}
+                isDisabled={
+                  isDisabled ||
+                  !permissions.has({ "sales.salesOrders": "Edit" })
+                }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
                 onClick={newSalesOrderLineDisclosure.onOpen}
@@ -316,8 +325,10 @@ function SalesOrderLineBody({
     <ReorderableRow dragHandle={dragHandle} isOverlay={isOverlay}>
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
-        <VStack spacing={0} className="min-w-0">
-          <span className="font-semibold line-clamp-1">{readableId}</span>
+        <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
+          <span className="font-semibold line-clamp-1">
+            {getSalesOrderLinePartNumber(line)}
+          </span>
           {description && (
             <span className="text-muted-foreground text-xs truncate line-clamp-1">
               {description}
@@ -445,12 +456,12 @@ function SalesOrderLineItem({
               type="Part" // TODO
             />
 
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <HStack spacing={1} className="min-w-0">
                 <span className="font-semibold line-clamp-1">
                   {line.salesOrderLineType === "Fixed Asset"
                     ? (line as any).assetReadableId || "Fixed Asset"
-                    : getItemReadableId(items, line.itemId)}
+                    : getSalesOrderLinePartNumber(line)}
                 </span>
                 <DeliveryDateFlag line={line} />
               </HStack>
@@ -498,7 +509,10 @@ function SalesOrderLineItem({
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   destructive
-                  disabled={isDisabled || !permissions.can("update", "sales")}
+                  disabled={
+                    isDisabled ||
+                    !permissions.has({ "sales.salesOrders": "Full" })
+                  }
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(line);

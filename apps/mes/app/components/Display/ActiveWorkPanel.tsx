@@ -5,8 +5,8 @@
 import { cn, useInterval } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import type { ActiveWork } from "~/services/display.service";
-import { formatElapsed, getProgress } from "~/utils/display";
+import type { ActiveWork } from "#/services/display.service";
+import { formatElapsed, getProgress } from "#/utils/display";
 
 /**
  * The hero band of the work display: what is running at this work center right
@@ -125,7 +125,7 @@ function ActiveWorkCard({ work, solo }: { work: ActiveWork; solo: boolean }) {
           </div>
           <div className="h-[1.4vh] min-h-[6px] w-full overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-emerald-400 transition-[width] duration-700"
+              className="h-full rounded-full bg-emerald-400 transition-[width] duration-300 ease-out"
               style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>

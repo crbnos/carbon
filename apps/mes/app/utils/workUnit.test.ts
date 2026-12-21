@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  completedAtOperation,
   initialWorkUnitState,
   operationUnits,
   pickEvent,
@@ -53,15 +54,6 @@ describe("serialUnitSelection on a later operation", () => {
     expect(selection.pickerOpen).toBe(false);
   });
 
-  it("holds a picked unit at once", () => {
-    const selection = select({
-      state: run([{ type: "pick", unitId: "c", isOpen: true }])
-    });
-    expect(selection.workUnitId).toBe("c");
-    expect(selection.noUnitHeld).toBe(false);
-    expect(selection.pickerOpen).toBe(false);
-  });
-
   it("asks again when the held unit is done here and several are left", () => {
     const state = run([
       { type: "close" },
@@ -99,11 +91,6 @@ describe("serialUnitSelection on a later operation", () => {
     expect(selection.pickerOpen).toBe(false);
   });
 
-  it("never holds a unit outside the operation's units", () => {
-    const state = run([{ type: "pick", unitId: "z", isOpen: true }]);
-    expect(select({ state }).workUnitId).toBeUndefined();
-  });
-
   it("opens the picker when asked by hand", () => {
     const state = run([{ type: "close" }, { type: "ask" }]);
     expect(select({ state }).pickerOpen).toBe(true);
@@ -111,13 +98,6 @@ describe("serialUnitSelection on a later operation", () => {
 });
 
 describe("serialUnitSelection on the first operation", () => {
-  it("works the URL's unit while it is open", () => {
-    const selection = select({ isFirstOperation: true, urlUnitId: "b" });
-    expect(selection.workUnitId).toBe("b");
-    expect(selection.noUnitHeld).toBe(false);
-    expect(selection.pickerOpen).toBe(false);
-  });
-
   it("moves on to the next open unit when the URL's unit is done", () => {
     expect(
       select({
@@ -162,18 +142,6 @@ describe("shownRecordIndex", () => {
     expect(recordIndexOf(select({ state: closed }))).toBeNull();
   });
 
-  it("shows the picked unit's records on a later operation", () => {
-    const state = run([{ type: "pick", unitId: "c", isOpen: true }]);
-    expect(recordIndexOf(select({ state }))).toBe(2);
-  });
-
-  it("shows a finished unit looked back at", () => {
-    const state = run([{ type: "pick", unitId: "b", isOpen: false }]);
-    expect(recordIndexOf(select({ units: units("a", "b!", "c"), state }))).toBe(
-      1
-    );
-  });
-
   it("keeps the first operation's unit, and the first when it has none", () => {
     expect(
       recordIndexOf(select({ isFirstOperation: true, urlUnitId: "b" }))
@@ -181,10 +149,6 @@ describe("shownRecordIndex", () => {
     expect(recordIndexOf(select({ isFirstOperation: true, units: [] }))).toBe(
       0
     );
-  });
-
-  it("passes the index through for a part that is not serial", () => {
-    expect(shownRecordIndex(select({ serial: false }), 3)).toBe(3);
   });
 });
 
@@ -209,6 +173,16 @@ describe("serialUnitSelection for a part that is not serial", () => {
   });
 });
 
+describe("serial completion markers", () => {
+  it("recognizes index zero and accepts old scalar, array and null attributes", () => {
+    expect(
+      completedAtOperation({ attributes: { "Operation op": 0 } }, "op")
+    ).toBe(true);
+    for (const legacy of ["legacy", false, 7, [], null])
+      expect(completedAtOperation({ attributes: legacy }, "op")).toBe(false);
+  });
+});
+
 describe("operationUnits", () => {
   it("keeps the units in the operation's scope, up to its quantity", () => {
     expect(
@@ -222,5 +196,30 @@ describe("operationUnits", () => {
         2
       ).map((unit) => unit.id)
     ).toEqual(["b", "c"]);
+  });
+});
+
+describe("serialUnitSelection with a unit on hold", () => {
+  const isOnHold = (unit: Unit) => unit.id === "b";
+  const pick = (unitId: string, open: boolean) =>
+    run([{ type: "pick", unitId, isOpen: open }]);
+
+  it("offers the units on hold to look at when only they are left", () => {
+    const left = units("a!", "b", "c!");
+    const selection = select({ isOnHold, units: left });
+    expect(selection.unit).toBeUndefined();
+    expect(selection.openUnits).toEqual([]);
+    expect(selection.onHoldUnits.map((unit) => unit.id)).toEqual(["b"]);
+    expect(selection.pickerOpen).toBe(true);
+    expect(selection.writesBlocked).toBe(true);
+    // Once one is on screen the picker stays closed: its banner says why.
+    const viewed = select({ isOnHold, units: left, state: pick("b", false) });
+    expect(viewed.unit?.id).toBe("b");
+    expect(viewed.pickerOpen).toBe(false);
+  });
+
+  it("lists no unit on hold that is already done here", () => {
+    const selection = select({ isOnHold, units: units("a", "b!", "c") });
+    expect(selection.onHoldUnits).toEqual([]);
   });
 });

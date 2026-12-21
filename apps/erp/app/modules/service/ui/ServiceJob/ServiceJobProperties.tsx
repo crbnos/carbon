@@ -14,7 +14,8 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, isServiceJobLocked } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import { LuCopy, LuKeySquare, LuLink } from "react-icons/lu";
@@ -81,7 +82,6 @@ const ServiceJobProperties = () => {
   });
   const estimateStatusLabels = useEstimateStatusLabels();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onCoverageChange = useCallback(
     (coverage: string) => {
       const formData = new FormData();
@@ -91,10 +91,10 @@ const ServiceJobProperties = () => {
         action: path.to.serviceJobCoverage(jobId)
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [jobId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onUpdate = useCallback(
     (field: string, value: string | null) => {
       const formData = new FormData();
@@ -106,11 +106,12 @@ const ServiceJobProperties = () => {
         action: path.to.serviceJobUpdate
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [jobId]
   );
 
   const isLocked = isServiceJobLocked(job?.status);
-  const isDisabled = isLocked || !permissions.can("update", "service");
+  const isDisabled = isLocked || !permissions.has({ "service.jobs": "Edit" });
   // The customer saw the estimate at this rate.
   const isBillRateLocked =
     job?.estimateStatus === "Sent" || job?.estimateStatus === "Accepted";
@@ -263,9 +264,19 @@ const ServiceJobProperties = () => {
         {asset ? (
           <Hyperlink to={path.to.customerAsset(asset.id)}>
             <span className="whitespace-nowrap">
-              {asset.trackedEntity?.readableId}
+              {job?.trackedEntity?.readableId}
             </span>
           </Hyperlink>
+        ) : job?.rentalAgreementLineId ? (
+          <HStack spacing={2}>
+            <span className="whitespace-nowrap">
+              {job.trackedEntity?.readableId}
+            </span>
+            <RentalAgreementLabel
+              rental={job.rentalAgreement}
+              canView={permissions.has({ "sales.rentalAgreements": "View" })}
+            />
+          </HStack>
         ) : (
           <span className="text-muted-foreground">
             <Trans>No asset</Trans>
@@ -511,3 +522,22 @@ const ServiceJobProperties = () => {
 };
 
 export default ServiceJobProperties;
+
+/** "Rental RA000001", linked to the agreement for a user who may open it. */
+function RentalAgreementLabel({
+  rental,
+  canView
+}: {
+  rental: ServiceJobDetail["rentalAgreement"];
+  canView: boolean;
+}) {
+  const { t } = useLingui();
+  // Named as in the unit picker, so both share one translation.
+  const agreement = rental?.rentalAgreementId ?? "";
+  const label = t`Rental ${agreement}`;
+  return rental && canView ? (
+    <Hyperlink to={path.to.rentalAgreement(rental.id)}>{label}</Hyperlink>
+  ) : (
+    <span className="text-muted-foreground">{label}</span>
+  );
+}

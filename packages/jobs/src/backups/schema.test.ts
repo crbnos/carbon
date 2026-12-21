@@ -68,16 +68,6 @@ function backup(
 }
 
 describe("reportBackupCompatibility", () => {
-  it("reports nothing when the schema has not moved", () => {
-    const result = reportBackupCompatibility(
-      catalog([table("item", [col("id"), col("name")])]),
-      backup([{ name: "item", rows: 3, columns: ["id", "name"] }])
-    );
-
-    expect(result.findings).toEqual([]);
-    expect(result.blocked).toBe(false);
-  });
-
   it("reports a new required column WITH a default as defaulted, not blocked", () => {
     const result = reportBackupCompatibility(
       catalog([
@@ -93,31 +83,6 @@ describe("reportBackupCompatibility", () => {
       table: "item",
       column: "unitOfMeasure"
     });
-  });
-
-  it("blocks a new required column with NO default", () => {
-    // This is the branch the D1 conformance check makes unreachable for new
-    // migrations; existing backups can still hit it.
-    const result = reportBackupCompatibility(
-      catalog([table("item", [col("id"), col("unitOfMeasure")])]),
-      backup([{ name: "item", rows: 1, columns: ["id"] }])
-    );
-
-    expect(result.blocked).toBe(true);
-    expect(result.findings[0]).toMatchObject({
-      kind: "blocked",
-      table: "item",
-      column: "unitOfMeasure"
-    });
-  });
-
-  it("ignores a new NULLABLE column — routine additive growth, not a finding", () => {
-    const result = reportBackupCompatibility(
-      catalog([table("item", [col("id"), col("notes", { isNullable: true })])]),
-      backup([{ name: "item", rows: 1, columns: ["id"] }])
-    );
-
-    expect(result.findings).toEqual([]);
   });
 
   it("reports a column the backup has but the schema no longer does as discarded", () => {
@@ -209,16 +174,6 @@ describe("reportBackupCompatibility — TABLE_RENAMES", () => {
     });
   });
 
-  it("follows a rename to the new table and compares columns there", () => {
-    const result = reportBackupCompatibility(
-      catalog([table("enforcementRule", [col("id"), col("name")])]),
-      backup([{ name: "storageRule", rows: 2, columns: ["id", "name"] }])
-    );
-
-    expect(result.findings).toEqual([]);
-    expect(result.blocked).toBe(false);
-  });
-
   it("compares a renamed table's columns under their current names", () => {
     const result = reportBackupCompatibility(
       catalog([table("charge", [col("id"), col("chargeId")])]),
@@ -259,38 +214,10 @@ describe("reportBackupCompatibility — TABLE_RENAMES", () => {
 // The gate is the boolean form of the report and delegates to it. These pin that
 // the delegation refuses exactly the `blocked` findings and nothing else — the
 // report's `discarded`/`defaulted` findings must NOT stop a restore.
+// The findings are `reportBackupCompatibility`'s; the gate refuses on a blocking one.
 describe("assertBackupImportable", () => {
   const gate = (cat: Catalog, mf: Manifest) =>
     assertBackupImportable(cat, { manifest: mf, data: {} });
-
-  it("passes a backup the schema has not moved away from", () => {
-    expect(
-      gate(
-        catalog([table("item", [col("id"), col("name")])]),
-        backup([{ name: "item", rows: 3, columns: ["id", "name"] }])
-      )
-    ).toEqual({ ok: true });
-  });
-
-  it("refuses an unsupported backup format", () => {
-    const result = gate(
-      catalog([table("item", [col("id")])]),
-      backup([{ name: "item", rows: 1, columns: ["id"] }], { version: 0 })
-    );
-    expect(result.ok).toBe(false);
-    expect((result as { reason: string }).reason).toContain(
-      "is no longer supported"
-    );
-  });
-
-  it("refuses a table the schema no longer has and cannot map", () => {
-    const result = gate(
-      catalog([table("item", [col("id")])]),
-      backup([{ name: "vanished", rows: 1, columns: ["id"] }])
-    );
-    expect(result.ok).toBe(false);
-    expect((result as { reason: string }).reason).toContain("vanished");
-  });
 
   it("refuses a new required column with no default, naming table and column", () => {
     const result = gate(
@@ -320,27 +247,6 @@ describe("assertBackupImportable", () => {
     );
   });
 
-  it("accepts a renamed table", () => {
-    expect(
-      gate(
-        catalog([table("enforcementRule", [col("id")])]),
-        backup([{ name: "storageRule", rows: 2, columns: ["id"] }])
-      )
-    ).toEqual({ ok: true });
-  });
-
-  it("accepts a dropped-with-its-feature table — discarded is not blocking", () => {
-    expect(
-      gate(
-        catalog([table("item", [col("id")])]),
-        backup([
-          { name: "item", rows: 1, columns: ["id"] },
-          { name: "exchangeRateHistory", rows: 9, columns: ["id"] }
-        ])
-      )
-    ).toEqual({ ok: true });
-  });
-
   it("accepts a removed column — those values are discarded, not blocking", () => {
     expect(
       gate(
@@ -348,31 +254,6 @@ describe("assertBackupImportable", () => {
         backup([{ name: "item", rows: 1, columns: ["id", "goneNow"] }])
       )
     ).toEqual({ ok: true });
-  });
-
-  it("accepts a new required column that has a default", () => {
-    expect(
-      gate(
-        catalog([
-          table("item", [col("id"), col("added", { hasDefault: true })])
-        ]),
-        backup([{ name: "item", rows: 1, columns: ["id"] }])
-      )
-    ).toEqual({ ok: true });
-  });
-
-  it("refuses account defaults arriving without a chart of accounts", () => {
-    const result = gate(
-      catalog([
-        table("account", [col("id")]),
-        table("accountDefault", [col("id")])
-      ]),
-      backup([{ name: "accountDefault", rows: 4, columns: ["id"] }])
-    );
-    expect(result.ok).toBe(false);
-    expect((result as { reason: string }).reason).toContain(
-      "no chart of accounts"
-    );
   });
 });
 

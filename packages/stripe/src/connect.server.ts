@@ -7,11 +7,11 @@ import { STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Stripe } from "stripe";
-import { STRIPE_CONNECT_ACCOUNT_CONFIG } from "./connect.constants";
 import {
   type ConnectInvoiceLineInput,
   expectedConnectInvoiceTotal
 } from "./connect-invoice";
+import { STRIPE_CONNECT_ACCOUNT_CONFIG } from "./connect.constants";
 import { stripe } from "./stripe.server";
 
 export type { ConnectInvoiceLineInput } from "./connect-invoice";
@@ -66,6 +66,17 @@ export function isStaleConnectAccountError(err: unknown): boolean {
   if (err.statusCode === 403 || err.statusCode === 404) return true;
   return /does not have access to account|application access may have been revoked/i.test(
     err.message ?? ""
+  );
+}
+
+/**
+ * Whether Stripe refused because the platform's own account is not a Connect
+ * platform: an administrator has to fix the platform, so a retry never helps.
+ */
+export function isPlatformAccountRequiredError(err: unknown): boolean {
+  return (
+    err instanceof Stripe.errors.StripeError &&
+    err.code === "platform_account_required"
   );
 }
 
@@ -863,8 +874,10 @@ export async function createAndSendConnectInvoice(
 // Deliberately kept out of `processStripeEvent` (@carbon/stripe/AGENTS.md fences
 // that to platform subscription state).
 
-// Re-exported so consumers (the ERP app) can type webhook payloads without
-// taking a direct dependency on the `stripe` package themselves.
+/**
+ * Re-exported so consumers (the ERP app) can type webhook payloads without
+ * taking a direct dependency on the `stripe` package themselves.
+ */
 export type ConnectWebhookEvent = Stripe.Event;
 export type ConnectInvoice = Stripe.Invoice;
 export type ConnectCharge = Stripe.Charge;

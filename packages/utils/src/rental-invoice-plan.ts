@@ -11,6 +11,8 @@ import type { Database } from "@carbon/database";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { round } from "@carbon/database/precision";
 import { wholeRateUnits } from "@carbon/database/rental-periods";
+import { parseDate } from "@internationalized/date";
+import { formatDate } from "./date";
 
 type Enums = Database["public"]["Enums"];
 
@@ -19,6 +21,14 @@ export type InvoiceAutomation =
 
 export const RENTAL_HOLD_CHARGES = "Charges are reviewed before posting";
 export const RENTAL_HOLD_EARLY_RETURN = "Includes an early-return credit";
+/** A person drafted it early and chose to post it themselves. This hold and
+ *  RENTAL_HOLD_EARLY_INVOICE read as Draft, not Needs Review: the SQL
+ *  `sales_invoice_state` matches them by this text. */
+export const RENTAL_HOLD_UNSCHEDULED = "Drafted to post by hand";
+/** The hold every early invoice got before one could be scheduled. Drafts
+ *  made then still carry it. */
+export const RENTAL_HOLD_EARLY_INVOICE =
+  "Created early: review and post it yourself";
 /** readableIds: distinct readable ids of the voided invoices, in first-seen order. */
 export const rentalHoldRebill = (readableIds: string[]) =>
   `Re-billing ${readableIds.join(", ")}, which ${
@@ -43,7 +53,7 @@ export type PlannedInvoice<T> = {
 
 /**
  * Splits one agreement's due lines into the invoices to draft.
- * - Draft Only → one combined invoice, no hold (nothing is automated).
+ * - Draft Only and Manual → one combined invoice, no hold (nothing is automated).
  * - Otherwise → a rent invoice, unheld, carrying the rent and every Charge
  *   (alone when no rent is due), and a charges invoice, always held, for
  *   the Charges marked `invoiceSeparately` and every Purchase Option — a
@@ -58,7 +68,7 @@ export function planRentalInvoices<T>(
 ): PlannedInvoice<T>[] {
   if (lines.length === 0) return [];
 
-  if (mode === "Draft Only") {
+  if (!invoiceAutomationPosts(mode)) {
     return [
       { lines: lines.map((l) => l.item), holdReason: null, role: "combined" }
     ];
@@ -106,6 +116,42 @@ export function effectiveInvoiceAutomation(
   return agreementMode ?? companyMode;
 }
 
+/** Whether invoices under this mode post (and send) on their own. Draft
+ *  Only and Manual leave every invoice a draft that a person posts. */
+export function invoiceAutomationPosts(
+  mode: InvoiceAutomation | null | undefined
+): boolean {
+  return !!mode && mode !== "Draft Only" && mode !== "Manual";
+}
+
+/** The day the daily run takes an invoice a person drafted early: its first
+ *  period's due date, or today once that has come (or when it bills charges
+ *  alone). Stored whatever the mode, as `automateOn`: the run reads the
+ *  agreement's Invoicing on that day, and a draft with no day would fall in
+ *  the run's window for its own drafts when an API caller made it.
+ *  `postsOn` is that day only when the run will post it: a mode that posts
+ *  and no hold; else null, a person posts it. */
+export function earlyInvoiceAutomateOn(args: {
+  dueOns: string[];
+  today: string;
+  mode: InvoiceAutomation;
+  holdReason: string | null;
+}): { automateOn: string; postsOn: string | null } {
+  const today = parseDate(args.today);
+  const firstDueOn = args.dueOns
+    .filter(Boolean)
+    .map((dueOn) => parseDate(dueOn))
+    .sort((a, b) => a.compare(b))[0];
+  const automateOn = (
+    firstDueOn && firstDueOn.compare(today) > 0 ? firstDueOn : today
+  ).toString();
+  return {
+    automateOn,
+    postsOn:
+      invoiceAutomationPosts(args.mode) && !args.holdReason ? automateOn : null
+  };
+}
+
 /** One rental invoice line as drafted: a Rent line per billing period, or a
  *  Charge / Purchase Option line per charge. `unitPrice` is base currency. */
 export type RentalInvoiceLineValues = {
@@ -119,6 +165,9 @@ export type RentalInvoiceLineValues = {
   taxCodeId: string | null;
   serviceStartDate: string | null;
   serviceEndDate: string | null;
+  /** A Rent line's period without its unit (`rentLinePeriodText`); null on a
+   *  charge. Not a column: an edited line prints it below its wording. */
+  periodText: string | null;
 };
 
 export type RentalPlanPeriod = {
@@ -148,29 +197,26 @@ export type RentalPlanCharge = {
   voidedSalesInvoiceId: string | null;
 };
 
-/** "2026-10-01 – 2026-10-28 · 28 days · 1 × Month rate — Skid Steer 4
- *  SN-1001", "… · 31 days · Month rate — …" (a Monthly unit on a Calendar
- *  Month or Monthly agreement is its month rate prorated by days, so it names
- *  no unit count), or for an early-return credit "Early return credit — 3 days used". */
-export function rentLineDescription(period: {
+/** Between the parts of a rent line's description. */
+const RENT_LINE_UNIT_SEPARATOR = " — ";
+
+type RentLinePeriod = {
   cycle: Enums["rentalBillingCycle"];
   periodStart: string;
   periodEnd: string;
   days: number;
   rateUnitApplied: Enums["rentalRateUnit"] | null;
   isAdjustment: boolean;
-  assetName: string | null;
-  serialNumber: string | null;
-}): string {
-  // A unit capitalized from stock is named "<item> <serial>": its serial is
-  // named once, not twice.
-  const serial =
-    period.serialNumber && !period.assetName?.includes(period.serialNumber)
-      ? period.serialNumber
-      : null;
-  const unit = [period.assetName, serial].filter(Boolean).join(" ");
+};
+
+/** A rent line's period without its unit: "Oct 1, 2026 – Oct 28, 2026 · 28
+ *  days · 1 × Month rate", "… · 31 days · Month rate" (a Monthly unit on a
+ *  Calendar Month or Monthly agreement is its month rate prorated by days, so
+ *  it names no unit count), or for an early-return credit "Early return
+ *  credit — 3 days used". */
+export function rentLinePeriodText(period: RentLinePeriod): string {
   if (period.isAdjustment) {
-    return `Early return credit — ${period.days} days used${unit ? ` — ${unit}` : ""}`;
+    return `Early return credit${RENT_LINE_UNIT_SEPARATOR}${period.days} days used`;
   }
   const tier =
     period.rateUnitApplied === null
@@ -178,7 +224,26 @@ export function rentLineDescription(period: {
       : period.cycle !== "28 Days" && period.rateUnitApplied === "Month"
         ? " · Month rate"
         : ` · ${wholeRateUnits(period.days, period.rateUnitApplied)} × ${period.rateUnitApplied} rate`;
-  return `${period.periodStart} – ${period.periodEnd} · ${period.days} days${tier}${unit ? ` — ${unit}` : ""}`;
+  return `${formatDate(period.periodStart)} – ${formatDate(period.periodEnd)} · ${period.days} days${tier}`;
+}
+
+/** A rent line's period and its unit: "Oct 1, 2026 – Oct 28, 2026 · 28 days ·
+ *  1 × Month rate — Skid Steer 4 SN-1001" (`rentLinePeriodText`). */
+export function rentLineDescription(
+  period: RentLinePeriod & {
+    assetName: string | null;
+    serialNumber: string | null;
+  }
+): string {
+  // A unit capitalized from stock is named "<item> <serial>": its serial is
+  // named once, not twice.
+  const serial =
+    period.serialNumber && !period.assetName?.includes(period.serialNumber)
+      ? period.serialNumber
+      : null;
+  const unit = [period.assetName, serial].filter(Boolean).join(" ");
+  const text = rentLinePeriodText(period);
+  return unit ? `${text}${RENT_LINE_UNIT_SEPARATOR}${unit}` : text;
 }
 
 /**
@@ -222,7 +287,11 @@ export function planAgreementRentalInvoices(input: {
           taxPercent: input.taxPercent,
           taxCodeId: input.taxCodeId,
           serviceStartDate: period.periodStart,
-          serviceEndDate: period.periodEnd
+          serviceEndDate: period.periodEnd,
+          periodText: rentLinePeriodText({
+            ...period,
+            cycle: input.billingCycle
+          })
         },
         lineType: "Rent" as const,
         isAdjustment: false,
@@ -240,7 +309,8 @@ export function planAgreementRentalInvoices(input: {
         taxPercent: charge.taxPercent,
         taxCodeId: charge.taxCodeId,
         serviceStartDate: null,
-        serviceEndDate: null
+        serviceEndDate: null,
+        periodText: null
       },
       lineType: charge.chargeType,
       isAdjustment: false,

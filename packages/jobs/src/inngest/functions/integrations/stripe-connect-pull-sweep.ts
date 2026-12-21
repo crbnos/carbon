@@ -29,7 +29,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { recordStripeConnectPayment } from "@carbon/ee/stripe-connect.server";
 import type { ConnectInvoice } from "@carbon/stripe/connect.server";
 import { stripe } from "@carbon/stripe/stripe.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseAbsolute } from "@internationalized/date";
 import { inngest } from "../../client";
 import {
@@ -40,8 +40,12 @@ import {
 const INTEGRATION_ID = "stripe-connect";
 
 export const stripeConnectPullSweepFunction = inngest.createFunction(
-  { id: "stripe-connect-pull-sweep", retries: 2 },
-  { cron: "15,45 * * * *" }, // offset from the accounting pull sweep (*/30)
+  {
+    id: "stripe-connect-pull-sweep",
+    retries: 2,
+    // offset from the accounting pull sweep (*/30)
+    triggers: { cron: "15,45 * * * *" }
+  },
   async ({ step, logger }) => {
     const client = getCarbonServiceRole();
 

@@ -41,6 +41,46 @@ export function xeroItemCode(item: {
   return item.readableIdWithRevision ?? item.readableId;
 }
 
+/**
+ * The Xero item, and whether Xero still tracks its inventory. Provider items
+ * are pushed NON-TRACKED so Xero never books inventory (on bills) or COGS (on
+ * invoices) — per-SKU valuation stays in Carbon (representation model, spec
+ * invariant 4). Pure — exported for tests.
+ */
+export function buildXeroItem(
+  local: Accounting.Item,
+  existingRemoteId: string | null,
+  remote: Pick<Xero.Item, "IsTrackedAsInventory"> | null
+): { payload: Omit<Xero.Item, "UpdatedDateUTC">; stillTracked: boolean } {
+  const base: Omit<Xero.Item, "UpdatedDateUTC" | "IsTrackedAsInventory"> = {
+    ItemID: existingRemoteId!,
+    Code: local.code.slice(0, 30),
+    Name: local.name.slice(0, 50),
+    Description: local.description?.slice(0, 4000) ?? undefined,
+    IsPurchased: local.isPurchased,
+    IsSold: local.isSold,
+    PurchaseDetails: local.isPurchased
+      ? { UnitPrice: local.unitCost }
+      : undefined,
+    SalesDetails: local.isSold ? { UnitPrice: local.unitSalePrice } : undefined
+  };
+
+  // CREATE: force non-tracked.
+  if (!existingRemoteId) {
+    return {
+      payload: { ...base, IsTrackedAsInventory: false },
+      stillTracked: false
+    };
+  }
+
+  // UPDATE: Xero rejects flipping a tracked item to non-tracked once it has
+  // stock/transactions, so OMIT the field. If the remote item is still
+  // tracked, the caller records a Warning telling the operator to untrack it
+  // manually (zero the stock, untrack in Xero, retry) — the update still
+  // proceeds (name/price sync) so item sync is never blocked.
+  return { payload: base, stillTracked: Boolean(remote?.IsTrackedAsInventory) };
+}
+
 export class ItemSyncer extends BaseEntitySyncer<
   Accounting.Item,
   Xero.Item,
@@ -185,36 +225,15 @@ export class ItemSyncer extends BaseEntitySyncer<
   ): Promise<Omit<Xero.Item, "UpdatedDateUTC">> {
     const existingRemoteId = await this.getRemoteId(local.id);
 
-    // Provider items are pushed NON-TRACKED so Xero never books inventory
-    // (on bills) or COGS (on invoices) — per-SKU valuation stays in Carbon
-    // (representation model, spec invariant 4).
-    const base: Omit<Xero.Item, "UpdatedDateUTC" | "IsTrackedAsInventory"> = {
-      ItemID: existingRemoteId!,
-      Code: local.code.slice(0, 30),
-      Name: local.name.slice(0, 50),
-      Description: local.description?.slice(0, 4000) ?? undefined,
-      IsPurchased: local.isPurchased,
-      IsSold: local.isSold,
-      PurchaseDetails: local.isPurchased
-        ? { UnitPrice: local.unitCost }
-        : undefined,
-      SalesDetails: local.isSold
-        ? { UnitPrice: local.unitSalePrice }
-        : undefined
-    };
-
-    // CREATE: force non-tracked.
-    if (!existingRemoteId) {
-      return { ...base, IsTrackedAsInventory: false };
-    }
-
-    // UPDATE: Xero rejects flipping a tracked item to non-tracked once it has
-    // stock/transactions, so OMIT the field. If the remote item is still
-    // tracked, record a Warning telling the operator to untrack it manually
-    // (zero the stock, untrack in Xero, retry) — the update still proceeds
-    // (name/price sync) so item sync is never blocked.
-    const remote = await this.fetchRemote(existingRemoteId);
-    if (remote?.IsTrackedAsInventory) {
+    const remote = existingRemoteId
+      ? await this.fetchRemote(existingRemoteId)
+      : null;
+    const { payload, stillTracked } = buildXeroItem(
+      local,
+      existingRemoteId,
+      remote
+    );
+    if (stillTracked) {
       logger.warning(
         'Xero item is still tracked as inventory. Bills/invoices referencing it will post inventory/COGS in Xero, double-counting Carbon\'s valuation. Zero its stock and untrack it in Xero (Products & Services → the item → untick "I track this item"), then retry.',
         {
@@ -225,7 +244,7 @@ export class ItemSyncer extends BaseEntitySyncer<
       );
     }
 
-    return base;
+    return payload;
   }
 
   // =================================================================

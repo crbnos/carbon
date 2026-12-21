@@ -5,6 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   getOnshapeIntegration,
+  isOnshapeAssetSyncOn,
   ONSHAPE_INTEGRATION_IDS
 } from "@carbon/ee/onshape";
 import { ONSHAPE_PANEL_INTEGRATION_IDS } from "@carbon/ee/onshape/integration-id";
@@ -169,11 +170,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // Defense-in-depth: only process events while asset sync is enabled. If a
   // deregister failed when the toggle was turned off, the subscription can
   // linger — drop (ack 200 so Onshape doesn't retry) rather than dispatch.
-  const integrationMetadata = (integration.data.metadata ?? {}) as Record<
-    string,
-    unknown
-  >;
-  if (integrationMetadata.assetSyncEnabled !== true) {
+  if (!isOnshapeAssetSyncOn(integration.data)) {
     logger.info("Onshape webhook ignored: asset sync is off", {
       companyId
     });

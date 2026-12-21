@@ -8,6 +8,7 @@ import {
   FormErrorMessage,
   Input as InputBase
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { forwardRef } from "react";
 import { useField } from "../hooks";
 
@@ -27,6 +28,7 @@ const Hidden = forwardRef<HTMLInputElement, HiddenProps>(
     return (
       // Phones: an empty hidden field must not take a row in the form.
       <FormControl
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         className={error ? undefined : "max-md:hidden"}
       >

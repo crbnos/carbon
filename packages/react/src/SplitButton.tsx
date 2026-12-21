@@ -38,6 +38,8 @@ interface SplitButtonProps {
   /** The chevron's name. Defaults to "More {label} options" when the main
    *  button's label is text, so two split buttons on a page differ. */
   menuLabel?: string;
+  /** The main button's test id; see conventions-ui.md, Test ids. */
+  "data-testid"?: string;
 }
 
 const SplitButton = forwardRef<HTMLButtonElement, SplitButtonProps>(
@@ -52,7 +54,8 @@ const SplitButton = forwardRef<HTMLButtonElement, SplitButtonProps>(
       isDisabled,
       className,
       dropdownItems,
-      menuLabel
+      menuLabel,
+      "data-testid": testId
     },
     ref
   ) => {
@@ -74,6 +77,7 @@ const SplitButton = forwardRef<HTMLButtonElement, SplitButtonProps>(
       <div className={cn("flex", presented && "w-full min-w-0")}>
         <Button
           ref={ref}
+          data-testid={testId}
           onClick={onClick}
           leftIcon={leftIcon}
           variant={variant}

@@ -3,7 +3,6 @@
 > Status: draft
 > Author: Sid
 > Date: 2026-08-19
-> Research: [`.ai/research/2026-08-19-licensing-entitlement-models.md`](../research/2026-08-19-licensing-entitlement-models.md)
 
 ## TLDR
 
@@ -34,7 +33,7 @@ Every one of the 10 gated features — `API_KEYS`, `WEBHOOKS`, `INTEGRATIONS`, `
 `AUDIT_LOG`, `EMAIL_NOTIFICATIONS`, `STORAGE_RULES`, `CUSTOMER_PORTALS`, `AI_AGENT`,
 `WORKFLOWS` — is reachable on any self-hosted install via a direct route or action.
 
-This is *documented intended behaviour* (`.claude/rules/billing-system.md`: "Gating is a
+This is *documented intended behaviour* (`packages/stripe/docs/billing-system.md`: "Gating is a
 no-op off Cloud"), which makes closing it a **contract change, not a bug fix**. It
 contradicts the commercial position that self-host is Community-only and EE requires a
 paid licence.
@@ -255,7 +254,7 @@ RBAC into two things that must be treated completely differently:
 
 | | What it is | Licensable? |
 |---|---|---|
-| **Enforcement** | RLS reading `userPermission` (`get_companies_with_employee_permission(...)`); `requirePermissions` reading claims | **Never.** Structurally always-on |
+| **Enforcement** | RLS reading `userPermission` (`get_companies_with_employee_permission(...)`); `authorize` reading claims | **Never.** Structurally always-on |
 | **Configurability** | defining custom roles, field/record-level rules, granular scoping beyond the built-in employee types | **Yes** — this is the sellable surface |
 
 The enforcement engine is a Postgres RLS policy reading a database table; the application
@@ -325,7 +324,7 @@ refused for seat reasons.
 | **H1** Multi-tenancy | `instanceLicense` is deliberately **not** company-scoped | A licence covers a whole deployment, not a tenant. Follows the `plan` table precedent. `companyPlan` (company-scoped) is unchanged |
 | **H2** Service shape | `resolveEntitlements(client, …)` takes client first, returns a result union, never throws | `.claude/rules/conventions-services.md` |
 | **H3** RLS | `instanceLicense`: SELECT `auth.role() = 'authenticated'`; no write policy, so service-role only | Mirrors the existing `plan` policy (`20250619100940_billing.sql:91`) exactly. Readable for banners, writable only by the check-in job |
-| **H4** Permissions | Licence admin routes use `requirePermissions(request, { update: "settings" })` | Existing scope, same as `settings+/audit-logs.tsx:71` and `settings+/backups.tsx:105`; no new module |
+| **H4** Permissions | Licence admin routes use `authorize(request, { update: "settings" })` | Existing scope, same as `settings+/audit-logs.tsx:71` and `settings+/backups.tsx:105`; no new module |
 | **H5** Forms | Licence upload uses `ValidatedForm` + `validator(zodSchema)` | `.claude/rules/conventions-forms.md` |
 | **H6** Module layout | Lives in `packages/ee/src/license/` beside existing `plan.ts` / `plan.server.ts` | EE gating already lives in `packages/ee`; not an ERP module |
 | **H7** Backward compat | `FEATURE_PLANS`, `GateSpec`, `companyHasPlan`, `requirePlan` signatures all preserved | ~80 call sites unchanged; only the internals and the off-cloud behaviour change |
@@ -525,13 +524,13 @@ workspace column.
       next `licenseCheckIn` row.
 - [ ] Revoking a licence in the control plane causes the next check-in to drop the install
       to `COMMUNITY_FLOOR`.
-- [ ] `.claude/rules/billing-system.md` no longer states that gating is a no-op off Cloud.
+- [ ] `packages/stripe/docs/billing-system.md` no longer states that gating is a no-op off Cloud.
 
 ## Risks
 
 | Risk | Severity | Mitigation |
 |---|---|---|
-| Closing off-cloud gating breaks existing self-hosted installs | High | Accepted deliberately (Q1). Release-note it as a breaking change; the upgrade path is buying a licence. `.claude/rules/billing-system.md` rewritten in the same PR |
+| Closing off-cloud gating breaks existing self-hosted installs | High | Accepted deliberately (Q1). Release-note it as a breaking change; the upgrade path is buying a licence. `packages/stripe/docs/billing-system.md` rewritten in the same PR |
 | Fail-open is exploitable by inducing DB read failures | Medium | Only reachable by an actor who can already disrupt the tenant's own Postgres; scoped to the 60 s TTL; every occurrence alerts. **Bounded by the access-control invariant** — failing open enables features, never data visibility, so the worst case is a feature the customer has not paid for, never a disclosure |
 | Advanced RBAC is sold, and a lapse lifts a narrowing rule → org-wide exposure | High | The enforcement/configurability split: the licence gates authoring, never the RLS engine; `accessControl` features freeze (never pause) at `terminatesAt`; and no licence path may write the permission tables. This is exactly Infisical's `rbac: false` fail-to-floor leak, forbidden here by two build-enforced `@carbon/checks` rules |
 | Licence-server outage indirectly widens access | High | Impossible by construction: an outage can only affect entitlement *state*, which never reaches `userPermission` or any RLS policy. The worst an outage produces is a frozen access-control rule (still enforcing) plus features failing open — never a lifted restriction |
@@ -551,7 +550,7 @@ workspace column.
       self-hosted installs reach today?** — **Answer: close outright.** Next release
       enforces; no deprecation window, no grandfather flag. Consistent with the commercial
       position that self-host is Community-only and EE requires a paid licence. Cost:
-      `.claude/rules/billing-system.md` must be rewritten and this is a release-noted
+      `packages/stripe/docs/billing-system.md` must be rewritten and this is a release-noted
       breaking change.
 - [x] **What does `COMMUNITY_FLOOR` contain?** — **Answer: same as Starter (zero of the 10
       gated features), revisit on self-host telemetry.** Chosen as the reversible direction:

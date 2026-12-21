@@ -2,12 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
+import {
+  chargedTaxPercent,
+  effectiveComponents
+} from "@carbon/database/tax-components";
 import {
   integrations as availableIntegrations,
   Email,
@@ -93,13 +96,8 @@ import {
   getConnectAccountStatus,
   isConnectAccountStillLinked
 } from "@carbon/stripe/connect.server";
-import {
-  chargedTaxPercent,
-  datetime,
-  effectiveComponents,
-  redirect,
-  redirectExternal
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -115,7 +113,6 @@ import { useSettings } from "~/hooks";
 // route's type graph light — see the TS2589 note in
 // ~/modules/settings/ui/Integrations/index.ts.
 import {
-  getAccountsList,
   getActiveDimensionsWithValues,
   getTaxCodesList
 } from "~/modules/accounting/accounting.service";
@@ -129,6 +126,8 @@ import {
   dimensionSlotsUpdateValidator,
   dimensionValueMappingBulkUpsertValidator,
   dimensionValueMappingUpsertValidator,
+  mountNcSyncValidator,
+  mountPushOnChangeValidator,
   postingSyncSettingsValidator,
   syncEnabledValidator,
   syncOperationTransitionValidator,
@@ -141,6 +140,7 @@ import {
   getOeeDevicesTabData,
   getProviderDimensionTargets,
   getProviderTaxRateOptions,
+  installsOnlyThroughConsent,
   invalidateIntegrationHealthCache,
   isIntegrationInstallWithheld,
   TAX_RATE_MAPPING_PROVIDERS,
@@ -153,6 +153,10 @@ import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMappin
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
+import {
+  MountNcSyncAction,
+  MountNonConformances
+} from "~/modules/settings/ui/Integrations/MountNonConformances";
 import { useMountActionStates } from "~/modules/settings/ui/Integrations/MountPublishStatus";
 import { OeeDevices } from "~/modules/settings/ui/Integrations/OeeDevices.ee";
 import { PostingSyncSettings } from "~/modules/settings/ui/Integrations/PostingSyncSettings";
@@ -245,65 +249,11 @@ function unfoldRilletCredentials(
 }
 
 /**
- * Ramp authenticates with an OAuth client-credentials pair
- * (clientId/clientSecret) entered flat on the standard install form. The
- * engine reads credentials exclusively from `metadata.credentials`, so fold
- * the flat form fields into the canonical client_credentials variant. The
- * account-mapping and sync-toggle fields stay flat at the metadata root. Like
- * Rillet, an empty clientSecret means "keep the existing vaulted value": the
- * folded credentials carry an empty secret and splitSecrets' anti-overwrite
- * (D4a) preserves what's in the vault; a non-empty value replaces it.
- */
-function foldRampCredentials(
-  metadata: Record<string, unknown>
-): Record<string, unknown> {
-  const { clientId, clientSecret, ...rest } = metadata;
-  if (typeof clientId !== "string" || clientId.length === 0) return metadata;
-
-  return {
-    ...rest,
-    credentials: {
-      type: "client_credentials",
-      clientId,
-      clientSecret: typeof clientSecret === "string" ? clientSecret : ""
-    }
-  };
-}
-
-/**
- * Inverse of `foldRampCredentials`: unfold the stored
- * `metadata.credentials` back into the flat clientId/clientSecret fields the
- * settings form binds to, so the drawer prefills instead of showing blanks
- * (which a re-save would then persist over the real stored connection).
- * The clientSecret is vaulted and stripped from the plaintext metadata, so it
- * reads back empty — the masked field left blank means "keep the vaulted value".
- */
-function unfoldRampCredentials(
-  metadata: Record<string, unknown>
-): Record<string, unknown> {
-  const credentials = metadata.credentials as
-    | Record<string, unknown>
-    | undefined;
-  if (!credentials || credentials.type !== "client_credentials")
-    return metadata;
-
-  return {
-    ...metadata,
-    clientId:
-      typeof credentials.clientId === "string" ? credentials.clientId : "",
-    clientSecret:
-      typeof credentials.clientSecret === "string"
-        ? credentials.clientSecret
-        : ""
-  };
-}
-
-/**
  * Account-mapping data for the integration drawer's Account Mapping tab.
  * The @carbon/ee account-mapping services are Kysely-based (DISTINCT +
  * unbounded reads that supabase-js can't express), so they get the app's
  * Kysely client. Kysely bypasses RLS — safe here because the route has
- * already passed requirePermissions and every query is companyId-scoped.
+ * already passed authorize and every query is companyId-scoped.
  */
 async function getAccountMappingTabData(
   client: SupabaseClient<Database>,
@@ -609,7 +559,12 @@ async function getTaxRateTabData(
           .map((mapping) =>
             buildTaxCodeMappingEntityId(mapping.taxCodeId, mapping.direction)
           ),
-    unmapped: computeUnmappedTaxCodes({ usage, mappings }),
+    directions: provider.directions,
+    unmapped: computeUnmappedTaxCodes({
+      usage,
+      mappings,
+      directions: provider.directions
+    }),
     // Exempt and zero-rated lines go out at "no tax" until the fallback is mapped.
     unmappedFallbackDirections: noTaxCodeFallback
       ? unmappedNoTaxCodeDirections(usage, mappings)
@@ -627,12 +582,9 @@ async function getTaxRateTabData(
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await requirePermissions(
-    request,
-    {
-      update: "settings"
-    }
-  );
+  const { client, companyId, companyGroupId, api } = await authorize(request, {
+    "settings.integrations": "Edit"
+  });
 
   const { id: integrationId } = params;
   if (!integrationId) throw new Error("Integration ID not found");
@@ -654,7 +606,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // partitioned by account class. Options over CHOICE_CARD_MAX_OPTIONS render
   // as a Select automatically.
   if (integrationId === "ramp") {
-    const accountsResult = await getAccountsList(client, companyGroupId, {
+    const accountsResult = await api.accounting.getAccountsList({
       isGroup: false
     });
     const accounts = accountsResult.data ?? [];
@@ -770,7 +722,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     /**
      * Tie-out summary: latest computedAt + how many (period × account)
      * cells carry a nonzero internal or external delta. Null when no
-     * tie-out rows exist (or the viewer lacks accounting_view — the
+     * tie-out rows exist (or the viewer lacks View on Sync Tie-Out — the
      * table's RLS SELECT — in which case the rows read back empty).
      */
     tieOut: {
@@ -895,11 +847,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // stored connection).
   if (integrationId === "rillet") {
     flattenedMetadata = unfoldRilletCredentials(flattenedMetadata);
-  }
-  // Ramp keeps its client-credentials pair under metadata.credentials; unfold
-  // them into the flat form fields so the drawer prefills.
-  if (integrationId === "ramp") {
-    flattenedMetadata = unfoldRampCredentials(flattenedMetadata);
   }
 
   // (Ramp's account-mapping `dynamicOptions` are computed above, before the
@@ -1247,8 +1194,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-// The drawer's tabs post one intent each; the settings form itself posts
-// none and installs or updates the integration.
+/**
+ * The drawer's tabs post one intent each; the settings form itself posts
+ * none and installs or updates the integration.
+ */
 export async function action(args: ActionFunctionArgs) {
   const intent = (await args.request.clone().formData()).get("intent");
   const params = { params: ["id"] as const };
@@ -1260,7 +1209,7 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.transitionSyncOperations(input.data);
     }
     case "ai-suggest-account-mappings": {
@@ -1269,7 +1218,7 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.suggestAccountMappings(input.data);
     }
     case "bulk-upsert-account-mappings": {
@@ -1278,7 +1227,7 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.saveAccountMappings({
         integrationId: input.params.id,
         mappings: input.data.mappings
@@ -1290,7 +1239,7 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.updateDimensionSync({
         ...input.data,
         integrationId: input.params.id
@@ -1302,7 +1251,7 @@ export async function action(args: ActionFunctionArgs) {
       ).request(args, params);
       if ("invalid" in input) return input.invalid;
       const { intent: _, ...mapping } = input.data;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.saveDimensionValueMappings({
         integrationId: input.params.id,
         mappings: [mapping]
@@ -1313,7 +1262,7 @@ export async function action(args: ActionFunctionArgs) {
         dimensionValueMappingBulkUpsertValidator
       ).request(args, params);
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.saveDimensionValueMappings({
         integrationId: input.params.id,
         mappings: input.data.mappings
@@ -1341,7 +1290,7 @@ export async function action(args: ActionFunctionArgs) {
           externalId: input.data.purchaseExternalId
         });
       }
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.saveTaxCodeMappings({
         integrationId: input.params.id,
         mappings
@@ -1353,7 +1302,7 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.saveTaxCodeMappings({
         integrationId: input.params.id,
         mappings: input.data.mappings
@@ -1362,10 +1311,34 @@ export async function action(args: ActionFunctionArgs) {
     case "update-sync-enabled": {
       const input = await validator(syncEnabledValidator).request(args, params);
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.setIntegrationSyncEnabled({
         integrationId: input.params.id,
         syncEnabled: input.data.syncEnabled
+      });
+    }
+    case "update-mount-nc-sync": {
+      const input = await validator(mountNcSyncValidator).request(args, params);
+      if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
+      const { api } = await authorize(args.request);
+      return api.settings.setMountNcSync({ ncSync: input.data.ncSync });
+    }
+    case "update-mount-push-on-change": {
+      const input = await validator(mountPushOnChangeValidator).request(
+        args,
+        params
+      );
+      if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
+      const { api } = await authorize(args.request);
+      return api.settings.setMountPushOnChange({
+        entityType: input.data.entityType,
+        pushOnChange: input.data.pushOnChange
       });
     }
     case "update-posting-settings": {
@@ -1374,7 +1347,7 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.updatePostingSync({
         ...input.data,
         integrationId: input.params.id
@@ -1386,7 +1359,7 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const api = await carbon(args.request);
+      const { api } = await authorize(args.request);
       return api.settings.saveOeeDeviceMapping({
         integrationId: input.params.id,
         externalDeviceId: input.data.externalDeviceId,
@@ -1406,12 +1379,9 @@ export async function action(args: ActionFunctionArgs) {
  */
 async function installIntegration({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, email } = await requirePermissions(
-    request,
-    {
-      update: "settings"
-    }
-  );
+  const { client, companyId, userId, email } = await authorize(request, {
+    "settings.integrations": "Edit"
+  });
 
   const { id: integrationId } = params;
   if (!integrationId) throw new Error("Integration ID not found");
@@ -1441,7 +1411,7 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     })
   ) {
     // The connect route's refusal: the integrations page resolves the code to
-    // translated copy (`integration-errors.ts`).
+    // translated copy (`integrationErrors` in `settings.utils.ts`).
     throw redirect(
       `${path.to.integrations}?integration=${integrationId}&error=coming-soon`
     );
@@ -1478,15 +1448,18 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  if (installsOnlyThroughConsent(integration, existing.data?.active === true)) {
+    throw redirect(
+      `${path.to.integrations}?integration=${integrationId}&error=connect-required`
+    );
+  }
+
   const existingMetadata =
     (existing.data?.metadata as Record<string, unknown>) ?? {};
 
   let metadata: Record<string, unknown> = { ...existingMetadata, ...d };
   if (integrationId === "rillet") {
     metadata = foldRilletCredentials(metadata);
-  }
-  if (integrationId === "ramp") {
-    metadata = foldRampCredentials(metadata);
   }
 
   // Onshape Government (the sync and the panel) is configured BEFORE it is
@@ -1587,7 +1560,6 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     "mount",
     "paperless-parts",
     "email",
-    "ramp",
     "rillet",
     "sense"
   ]);
@@ -1850,7 +1822,7 @@ export default function IntegrationRoute() {
   const [searchParams] = useSearchParams();
   const { id: integrationId } = useParams();
 
-  const collapseSettings = integrationId === "mount" && installed;
+  const isMountInstalled = integrationId === "mount" && installed;
   const mountActions = useMountActionStates(metadata);
 
   // Accounting-category integrations get Account Mapping, Posting, Dimensions,
@@ -1949,6 +1921,7 @@ export default function IntegrationRoute() {
           mappings={taxRates.mappings}
           staleMappingKeys={taxRates.staleMappingKeys}
           unmapped={taxRates.unmapped}
+          directions={taxRates.directions}
           unmappedFallbackDirections={taxRates.unmappedFallbackDirections}
           proposals={taxRates.proposals}
         />
@@ -1982,6 +1955,16 @@ export default function IntegrationRoute() {
     });
   }
 
+  if (isMountInstalled) {
+    tabs.push({
+      value: "non-conformances",
+      label: <Trans>Non-conformances</Trans>,
+      content: (tabBar) => (
+        <MountNonConformances tabs={tabBar} metadata={metadata} />
+      )
+    });
+  }
+
   const tabParam = searchParams.get("tab");
   const defaultTab = tabs.some((tab) => tab.value === tabParam)
     ? (tabParam ?? undefined)
@@ -1991,9 +1974,10 @@ export default function IntegrationRoute() {
     <IntegrationForm
       installed={installed}
       metadata={metadata}
-      collapseSettings={collapseSettings}
-      settingsLabel={
-        collapseSettings ? <Trans>Integration credentials</Trans> : undefined
+      actionsTab={
+        isMountInstalled
+          ? { extra: <MountNcSyncAction metadata={metadata} /> }
+          : undefined
       }
       dynamicOptions={dynamicOptions}
       tabs={tabs.length > 0 ? tabs : undefined}

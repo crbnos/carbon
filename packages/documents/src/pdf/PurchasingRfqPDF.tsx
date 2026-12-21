@@ -14,8 +14,8 @@ import {
 } from "../template";
 import type { PDF } from "../types";
 import { resolveRegistrationLine } from "../utils/shared";
-import { DocumentPage } from "./blocks/DocumentPage";
 import { documentChrome } from "./blocks/documentChrome";
+import { DocumentPage } from "./blocks/DocumentPage";
 import type {
   PurchasingRfqAddress,
   PurchasingRfqContact,
@@ -64,7 +64,7 @@ const PurchasingRfqPDF = ({
   contact,
   thumbnails,
   terms,
-  locale,
+  formats,
   template,
   sections = {}
 }: PurchasingRfqPDFProps) => {
@@ -78,7 +78,7 @@ const PurchasingRfqPDF = ({
       shipToAddress,
       contact,
       company,
-      locale
+      formats
     })
   );
   const chrome = documentChrome({
@@ -100,7 +100,7 @@ const PurchasingRfqPDF = ({
   const data: PurchasingRfqData = {
     company,
     companySettings,
-    locale,
+    formats,
     purchasingRfq,
     purchasingRfqLines,
     shipToAddress,

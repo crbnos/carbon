@@ -273,6 +273,16 @@ export const ENTITY_DEFINITIONS: Record<
     // Contact), so the vendor master must exist before the document.
     dependsOn: ["vendor"],
     supportedDirections: ["push-to-accounting"]
+  },
+  invoiceAttachments: {
+    label: "Invoice Files",
+    type: "transaction",
+    supportedDirections: ["push-to-accounting"]
+  },
+  billAttachments: {
+    label: "Bill Files",
+    type: "transaction",
+    supportedDirections: ["push-to-accounting"]
   }
 };
 
@@ -350,6 +360,18 @@ export const DEFAULT_SYNC_CONFIG: GlobalSyncConfig = {
     // `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`: defaultEnabled false.
     reimbursement: {
       enabled: false,
+      direction: "push-to-accounting",
+      owner: "carbon"
+    },
+    // Files go only while the company turns them on (`sendAttachments`): the
+    // files syncer reads that setting, not this flag.
+    invoiceAttachments: {
+      enabled: true,
+      direction: "push-to-accounting",
+      owner: "carbon"
+    },
+    billAttachments: {
+      enabled: true,
       direction: "push-to-accounting",
       owner: "carbon"
     }
@@ -1046,7 +1068,12 @@ export const ProviderIntegrationMetadataSchema = z.object({
   // Integration-specific settings (e.g., default account codes for Xero)
   // These are stored at the top level of metadata and passed through to the provider
   defaultSalesAccountCode: z.string().optional(),
-  defaultPurchaseAccountCode: z.string().optional()
+  defaultPurchaseAccountCode: z.string().optional(),
+  // A key missing here is dropped by the parse and by the token refresh that
+  // writes the parsed config back. A value of another type reads as unset
+  // instead of failing the whole parse.
+  sendAttachments: z.boolean().optional().catch(undefined),
+  sendAttachmentsFrom: z.string().optional().catch(undefined)
 });
 
 /**
@@ -1366,7 +1393,6 @@ export const SalesOrderSchema = z.object({
   raw: z.record(z.string(), z.any()).optional()
 });
 
-// Sales Invoice schemas
 export const SalesInvoiceLineSchema = z.object({
   id: z.string(),
   invoiceLineType: z.string(),
@@ -1458,7 +1484,6 @@ export const SalesInvoiceSchema = z.object({
   raw: z.record(z.string(), z.any()).optional()
 });
 
-// Bill (Purchase Invoice) schemas
 export const BillLineSchema = z.object({
   id: z.string(),
   description: withNullable(z.string()),
@@ -1508,7 +1533,6 @@ export const BillSchema = z.object({
   raw: z.record(z.string(), z.any()).optional()
 });
 
-// Purchase Order schemas
 export const PurchaseOrderLineSchema = z.object({
   id: z.string(),
   description: withNullable(z.string()),

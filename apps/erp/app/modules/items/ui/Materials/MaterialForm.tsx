@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useUpdateControlledField, ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   cn,
   ModalCard,
@@ -15,15 +16,12 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
-import {
-  getMaterialDescription,
-  getMaterialId,
-  INPUT_FORMAT
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { getMaterialDescription, getMaterialId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect, useId, useState } from "react";
-import { useFetcher } from "react-router";
+import type { MutableRefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { TrackingTypeIcon } from "~/components";
 import {
@@ -71,6 +69,21 @@ function startsWithLetter(value: string) {
   return /^[A-Za-z]/.test(value);
 }
 
+type FieldSetter = (name: string, value: unknown) => void;
+
+/** Rendered inside the form: puts the form's field setter in `setterRef`. */
+function FormFieldSetter({
+  setterRef
+}: {
+  setterRef: MutableRefObject<FieldSetter | null>;
+}) {
+  const setField = useUpdateControlledField();
+  useEffect(() => {
+    setterRef.current = setField;
+  }, [setField, setterRef]);
+  return null;
+}
+
 const MaterialForm = ({
   initialValues,
   type = "card",
@@ -98,15 +111,27 @@ const MaterialForm = ({
   const [formId, setFormId] = useState<string | undefined>();
 
   // A new substance or shape clears the picks that belong to the old one, as
-  // the properties panel does; their pickers would otherwise hide them.
-  const validatedFormId = useId();
-  const setField = useUpdateControlledField(validatedFormId);
+  // the properties panel does; their pickers would otherwise hide them. The
+  // pickers' handlers run here, outside the form, so FormFieldSetter (inside
+  // it) hands over the form's setter.
+  const formFieldSetter = useRef<FieldSetter | null>(null);
+  const setField: FieldSetter = (name, value) =>
+    formFieldSetter.current?.(name, value);
 
   const { company } = useUser();
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
 
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save shows the route's flash, so there is no onError.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
+      onClose?.();
+      toast.success(t`Created material`);
+    }
+  });
   const materialTypes = useMaterialTypes(substanceId, formId);
   const substance = useSubstance();
   const shape = useShape();
@@ -115,18 +140,6 @@ const MaterialForm = ({
     setMaterialId(getMaterialId(properties));
     setGeneratedName(getMaterialDescription(properties));
   }, [properties]);
-
-  useEffect(() => {
-    // Stays mounted while it animates closed: close and toast once.
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
-      onClose?.();
-      toast.success(t`Created material`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(t`Failed to create material: ${fetcher.data.error.message}`);
-    }
-  }, [fetcher.data, fetcher.state, onClose, open, type, t]);
 
   const { id, onIdChange, loading } = useNextItemId("Material");
 
@@ -169,7 +182,6 @@ const MaterialForm = ({
       <ModalCard open={open} onClose={onClose}>
         <ModalCardContent>
           <ValidatedForm
-            id={validatedFormId}
             action={path.to.newMaterial}
             method="post"
             validator={
@@ -180,6 +192,7 @@ const MaterialForm = ({
             defaultValues={initialValues}
             fetcher={fetcher}
           >
+            <FormFieldSetter setterRef={formFieldSetter} />
             <ModalCardHeader>
               <ModalCardTitle aria-level={type === "card" ? 1 : undefined}>
                 <Trans>New Material</Trans>
@@ -218,7 +231,7 @@ const MaterialForm = ({
                       }
                       value={id}
                       onChange={onIdChange}
-                      isDisabled={loading}
+                      isReadOnly={loading}
                       isUppercase={!allowLowercaseItemIds}
                       autoFocus
                     />
@@ -394,7 +407,7 @@ const MaterialForm = ({
             <ModalCardFooter>
               <Submit
                 isLoading={fetcher.state !== "idle"}
-                isDisabled={!permissions.can("create", "parts")}
+                isDisabled={!permissions.has({ "parts.materials": "Create" })}
               >
                 <Trans>Save</Trans>
               </Submit>

@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { BatchListMember } from "@carbon/documents/pdf";
 import { BatchListPDF } from "@carbon/documents/pdf";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import { getCompany } from "~/modules/settings/settings.service";
@@ -20,7 +20,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // Permissionless like the job traveler: shop-floor people without ERP
   // permissions still print the load sheet. Tenant safety comes from the
   // explicit companyId on every fetch below (service-role client).
-  const { companyId } = await requirePermissions(request, {});
+  const { companyId } = await authorize(request);
 
   const { id } = params;
   if (!id) throw new Error("Could not find batch id");
@@ -40,8 +40,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw new Error("Failed to load batch");
   }
 
-  const [company, members] = await Promise.all([
+  const [company, formats, members] = await Promise.all([
     getCompany(serviceRole, companyId),
+    getCompanyFormats(serviceRole, companyId),
     serviceRole
       .from("jobOperation")
       .select(
@@ -78,8 +79,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     })
   );
 
-  const { locale } = getPreferenceHeaders(request);
-
   // Header work center when assigned; else the members' shared one (a
   // board-created batch has no header WC until its card is dragged).
   const memberWorkCenters = new Set(
@@ -96,7 +95,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       // The documents Company type is the `companies` view row; getCompany
       // returns the base table row (same fields the Header reads). Same cast
       // the traveler route uses.
-      // biome-ignore lint/suspicious/noExplicitAny: view-vs-table row shape
       company={company.data as any}
       batch={{
         readableId: batch.data.readableId,
@@ -131,7 +129,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           if (byJob !== 0) return byJob;
           return (a.itemReadableId ?? "").localeCompare(b.itemReadableId ?? "");
         })}
-      locale={locale}
+      formats={formats}
     />
   );
 

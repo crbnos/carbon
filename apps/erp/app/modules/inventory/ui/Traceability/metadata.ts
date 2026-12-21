@@ -120,9 +120,11 @@ export function activityKindFor(type: string | undefined | null): ActivityKind {
   return "Other";
 }
 
-// A move relocates an entity without transforming it — same id, still Available.
-// Such activities record only an input, so they read as a consumption unless
-// callers distinguish them. Shipments don't qualify: those really do consume.
+/**
+ * A move relocates an entity without transforming it — same id, still Available.
+ * Such activities record only an input, so they read as a consumption unless
+ * callers distinguish them. Shipments don't qualify: those really do consume.
+ */
 export function isMovementActivity(type: string | null | undefined): boolean {
   const kind = activityKindFor(type);
   return kind === "Transfer" || kind === "Pick";
@@ -134,8 +136,10 @@ export function isMovementActivity(type: string | null | undefined): boolean {
 // Inspection (Labor)") and produces and consumes like any other.
 const INSPECT_ACTIVITY_TYPE = "Inspect";
 
-// An inspection looks at a unit and leaves it as it was: the unit is its input,
-// neither consumed nor moved, and keeps its state.
+/**
+ * An inspection looks at a unit and leaves it as it was: the unit is its input,
+ * neither consumed nor moved, and keeps its state.
+ */
 export function isInspectActivity(type: string | null | undefined): boolean {
   return type === INSPECT_ACTIVITY_TYPE;
 }

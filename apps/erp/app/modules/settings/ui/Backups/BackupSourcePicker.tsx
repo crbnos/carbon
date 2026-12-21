@@ -39,8 +39,10 @@ type UploadState =
 const triggerClass =
   "bg-transparent text-foreground flex h-10 w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input px-3 py-2 text-sm shadow-xs outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 max-md:text-base";
 
-// One control combining your backups + upload new. Selecting one sets the
-// hidden `source` field the restore form submits.
+/**
+ * One control combining your backups + upload new. Selecting one sets the
+ * hidden `source` field the restore form submits.
+ */
 export function BackupSourcePicker({
   backups
 }: {

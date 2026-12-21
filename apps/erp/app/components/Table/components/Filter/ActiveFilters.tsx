@@ -17,7 +17,7 @@ import {
   reactNodeToString,
   useMount
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { PostgrestResponse } from "@supabase/supabase-js";
@@ -104,7 +104,6 @@ const ActiveFilter = ({ filter, operator, value }: ActiveFilterProps) => {
     }
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (
       filter.filter.type === "fetcher" &&
@@ -121,6 +120,7 @@ const ActiveFilter = ({ filter, operator, value }: ActiveFilterProps) => {
 
       setLoading(false);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [fetcher.data, filter.filter.type]);
 
   const makeLabel = (v: string) => {

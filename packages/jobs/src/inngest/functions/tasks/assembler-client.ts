@@ -4,6 +4,7 @@
 
 import { assemblerCallbackToken } from "@carbon/api/internal-call";
 import type { Database, Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { findStorageObjectBuckets } from "@carbon/database/storage-objects";
 import {
   ASSEMBLER_JOB_CONCURRENCY,
@@ -21,7 +22,6 @@ import {
   isUnsafeStoragePath,
   TEMP_STAGING_BUCKET
 } from "@carbon/files";
-import { round } from "@carbon/utils";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError, RetryAfterError } from "inngest";
 import { getJobDatabaseClient } from "../../../db";
@@ -51,16 +51,18 @@ export const assemblerAuthHeaders: Record<string, string> =
     ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
     : {};
 
-// One shared concurrency key for every assembler-backed function. It bounds
-// the steps that run at once (submits and polls, each a short request), so a
-// burst of uploads cannot take the account's concurrency from
-// the `event-queue` drainer. It does NOT bound the jobs in the service: a run
-// waiting in `waitForEvent` holds no slot (Inngest counts executing steps
-// only). The service bounds its own work by memory (`admission.rs`) and queues
-// the rest. Default 5: a per-function limit above the Inngest plan's account
-// concurrency fails app sync ("function has higher concurrency limits than
-// your plan"), and 5 is the smallest plan cap in play. Override via
-// ASSEMBLER_JOB_CONCURRENCY where the plan allows more.
+/**
+ * One shared concurrency key for every assembler-backed function. It bounds
+ * the steps that run at once (submits and polls, each a short request), so a
+ * burst of uploads cannot take the account's concurrency from
+ * the `event-queue` drainer. It does NOT bound the jobs in the service: a run
+ * waiting in `waitForEvent` holds no slot (Inngest counts executing steps
+ * only). The service bounds its own work by memory (`admission.rs`) and queues
+ * the rest. Default 5: a per-function limit above the Inngest plan's account
+ * concurrency fails app sync ("function has higher concurrency limits than
+ * your plan"), and 5 is the smallest plan cap in play. Override via
+ * ASSEMBLER_JOB_CONCURRENCY where the plan allows more.
+ */
 export const ASSEMBLER_CONCURRENCY: [
   { scope: "env"; key: string; limit: number }
 ] = [
@@ -435,10 +437,12 @@ async function cancelAssemblerJob(
   }
 }
 
-// The minimal Inngest step surface the router needs; keeps this module free of a
-// version-pinned Inngest type import while staying structurally compatible with
-// the real `step` tools. `run` returns `any` because Inngest wraps the result in
-// `Jsonify<T>` (not a bare `T`) — call sites annotate the awaited value.
+/**
+ * The minimal Inngest step surface the router needs; keeps this module free of a
+ * version-pinned Inngest type import while staying structurally compatible with
+ * the real `step` tools. `run` returns `any` because Inngest wraps the result in
+ * `Jsonify<T>` (not a bare `T`) — call sites annotate the awaited value.
+ */
 export type StepTools = {
   run: (id: string, fn: () => unknown) => Promise<any>;
   waitForEvent: (

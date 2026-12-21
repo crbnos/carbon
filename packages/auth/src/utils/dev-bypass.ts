@@ -9,7 +9,7 @@
  * such as the second Admin that an Admin-approved request needs.
  *
  * Only the login decides with this; `signInWithBypassEmail` still refuses
- * outside local development.
+ * where `allowsBypassSignIn` does.
  */
 export function isDevBypassEmail(
   email: string,
@@ -21,6 +21,30 @@ export function isDevBypassEmail(
   if (!local || !domain || !bypassLocal || !bypassDomain) return false;
   if (domain !== bypassDomain) return false;
   return local === bypassLocal || local.startsWith(`${bypassLocal}+`);
+}
+
+/**
+ * Whether the server may sign a user in by the email alone. A dev server may.
+ * So may a production build under test, and only there: `CARBON_TEST_SIGN_IN`
+ * asks for it, and the app, its database and the other app must all be on this
+ * machine, which no deployment's are. A deployment that sets the variable by
+ * mistake still refuses.
+ */
+export function allowsBypassSignIn(env: {
+  isLocalDev: boolean;
+  isVercel: boolean;
+  testSignIn: string | undefined;
+  /** The ERP's address, the MES's and the database API's. */
+  urls: (string | undefined)[];
+}): boolean {
+  if (env.isLocalDev) return true;
+  if (env.testSignIn !== "1" || env.isVercel) return false;
+  return env.urls.length > 0 && env.urls.every(isThisMachine);
+}
+
+function isThisMachine(url: string | undefined): boolean {
+  if (!url || !URL.canParse(url)) return false;
+  return ["127.0.0.1", "localhost", "[::1]"].includes(new URL(url).hostname);
 }
 
 function splitEmail(email: string): [string, string] | [] {

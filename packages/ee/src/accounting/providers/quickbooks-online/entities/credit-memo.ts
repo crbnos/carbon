@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
-import { deriveRate } from "@carbon/utils";
+import { deriveRate } from "@carbon/database/precision";
 import {
   CREDIT_REASON_ITEM_ENTITY_TYPE,
   resolveCreditReasonItem
@@ -23,6 +23,7 @@ import {
   buildQboRequestId,
   type QboCreditMemoApplicationPayload,
   type QboProvider,
+  qboCreateRetry,
   toQboExchangeRate
 } from "../provider";
 import {
@@ -530,11 +531,12 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
   // 1. ID MAPPING — record SyncToken + the applied settlement ids
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
-    remoteUpdatedAt?: Date
+    remoteUpdatedAt?: Date,
+    lastSyncedAt?: string
   ): Promise<void> {
     const seen = this.remoteMetaById.get(remoteId);
     const applied = this.appliedSettlementIds.get(localId) ?? [];
@@ -547,6 +549,7 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
       {
         remoteUpdatedAt:
           remoteUpdatedAt ?? parseQboDate(seen?.lastUpdatedTime) ?? undefined,
+        lastSyncedAt,
         metadata: {
           ...(seen?.syncToken !== undefined
             ? { syncToken: seen.syncToken }
@@ -600,7 +603,7 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
   // 3. SHOULD SYNC — party, posted status, and the v1 increaser skip
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<QboMemoSource, Qbo.CreditMemo>
   ): boolean | string {
     if (context.direction === "pull") {
@@ -700,7 +703,7 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
       createServiceItem: (input) =>
         this.qboProvider.createServiceItem({
           ...input,
-          requestId: buildQboRequestId(
+          key: buildQboRequestId(
             this.companyId,
             CREDIT_REASON_ITEM_ENTITY_TYPE,
             local.reasonAccount!
@@ -745,7 +748,10 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
       // deterministic requestid is what makes a retried create safe.
       const created = await this.qboProvider.createCreditMemo(
         data,
-        buildQboRequestId(this.companyId, "creditMemo", localId)
+        buildQboRequestId(this.companyId, "creditMemo", localId),
+        qboCreateRetry(this.attemptCreateKey(localId, "creditMemo"), {
+          refresh: false
+        })
       );
       if (!created?.Id) {
         throw new Error(

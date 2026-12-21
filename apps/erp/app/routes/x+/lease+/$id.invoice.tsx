@@ -3,9 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import {
   generateLeaseInvoicesNow,
@@ -18,9 +19,9 @@ import { path, requestReferrer } from "~/utils/path";
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   // Drafts purchase invoices, so the invoicing permission is required too.
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "purchasing",
-    create: "invoicing"
+  const { client, companyId, userId } = await authorize(request, {
+    "purchasing.leases": "Edit",
+    "invoicing.purchaseInvoices": "Create"
   });
 
   const { id } = params;

@@ -56,7 +56,7 @@ function mergeChecks(
   return map;
 }
 
-// The per-company server data the hub renders from (all loader-sourced).
+/** The per-company server data the hub renders from (all loader-sourced). */
 export interface HubData {
   tier: Tier;
   status: HubStatus;
@@ -68,17 +68,21 @@ export interface HubData {
   signals: Signals;
 }
 
-// Viewer context. `canEdit` is UX-only (show/hide controls); the server action is
-// the real authority on who may write — never trust this for security.
+/**
+ * Viewer context. `canEdit` is UX-only (show/hide controls); the server action is
+ * the real authority on who may write — never trust this for security.
+ */
 export interface HubFlags {
   isInternal: boolean;
   previewing: boolean;
   canEdit: boolean;
 }
 
-// App-routing injection. The package can't reach the ERP's `path.to`, so the
-// route layer supplies a resolver mapping a stable screen key (e.g. a setup
-// row's key) to a URL. Views render a deep link only when this returns a URL.
+/**
+ * App-routing injection. The package can't reach the ERP's `path.to`, so the
+ * route layer supplies a resolver mapping a stable screen key (e.g. a setup
+ * row's key) to a URL. Views render a deep link only when this returns a URL.
+ */
 export type ResolveScreenUrl = (appKey: string) => string | undefined;
 
 export interface HubState extends HubData, HubFlags {

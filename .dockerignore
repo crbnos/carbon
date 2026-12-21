@@ -6,48 +6,62 @@
 .git
 .github
 
-# Dependencies & build output
-node_modules
-.turbo
-.cache
-dist
-dist-ssr
-build
-public/build
-public/dist
-server/dist
-.output
-.next
-.source
-.react-router
-.vercel
-.trigger
-.sst
-*.tsbuildinfo
-api/index.js*
-api/_assets*
-vite.config.ts.timestamp*
+# Not needed inside the image — except @carbon/content (docs/content). First:
+# the last matching line wins, so a later `!docs/content` would bring its
+# node_modules, .env and AGENTS.md back in.
+docs/*
+!docs/content
+contrib
+llm
+
+# Dependencies & build output. A bare name matches only at the context root,
+# so tool folders take **/ to cover every app and package. Output folders with
+# plain names (build, dist) are anchored to an app or package root, so a source
+# folder of that name deeper down still ships.
+**/node_modules
+**/.turbo
+**/.cache
+**/.output
+**/.next
+**/.source
+**/.react-router
+**/.vercel
+**/.trigger
+**/.sst
+**/*.tsbuildinfo
+**/vite.config.ts.timestamp*
+apps/*/build
+apps/*/dist
+apps/*/dist-ssr
+apps/*/public/build
+apps/*/public/dist
+apps/*/server/dist
+apps/*/api/index.js*
+apps/*/api/_assets*
+packages/*/build
+packages/*/dist
 
 # Generated (rebuilt during the image build)
 packages/locale/locales/**/*.mjs
 docs/lib/api-data.generated.ts
 docs/lib/tools-data.generated.ts
+docs/lib/nav-data.generated.ts
 
-# Env / secrets — never bake into an image
-.env
-.envrc
-.env.local
-.env*.local
-.env.dev
-.env.development.local
-.env.test.local
-.env.prod
-.env.production
-.env.production.local
-packages/database/.env
+# Env / secrets — never bake into an image. At every depth: apps and packages
+# keep their own .env and .env.local.
+**/.env
+**/.env.*
+**/.envrc
 packages/database/supabase/seed.sql
 **/secrets/
-*.secret
+**/*.secret
+
+# Context markdown: no image reads it. The same files are left out of the image
+# hashes and the deploy diff (context_md in .github/scripts/build-images.sh).
+**/AGENTS.md
+**/CLAUDE.md
+apps/**/docs/*.md
+packages/**/docs/*.md
 
 # Editor / tooling / agent scratch
 .vscode
@@ -66,14 +80,7 @@ opencode.json
 **/target/
 **/*.rs.bk
 **/pkg/
-**/build/
-
-# Not needed inside the image — except @carbon/content (docs/content)
-docs/*
-!docs/content
-contrib
-llm
 
 # OS / logs
-.DS_Store
-*.log
+**/.DS_Store
+**/*.log

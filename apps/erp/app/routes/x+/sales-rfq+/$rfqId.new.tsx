@@ -3,16 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import {
   isSalesRfqLocked,
   salesRfqLineValidator
 } from "~/modules/sales/sales.models";
-import { getSalesRFQ, upsertSalesRFQLine } from "~/modules/sales/sales.service";
+import { getSalesRFQ, insertSalesRFQLine } from "~/modules/sales/sales.service";
 import { setCustomFields } from "~/utils/form";
 import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
@@ -25,8 +25,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     throw new Error("rfqId not found");
   }
 
-  const { client: viewClient } = await requirePermissions(request, {
-    view: "sales"
+  const { client: viewClient } = await authorize(request, {
+    "sales.rfqs": "View"
   });
 
   const rfq = await getSalesRFQ(viewClient, rfqId);
@@ -37,8 +37,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked RFQ. Reopen it first."
   });
 
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "sales"
+  const { client, companyId, userId } = await authorize(request, {
+    "sales.rfqs": "Create"
   });
 
   const formData = await request.formData();
@@ -48,10 +48,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
   const { id, ...d } = validation.data;
 
-  const insertLine = await upsertSalesRFQLine(client, {
+  const insertLine = await insertSalesRFQLine(client, {
     ...d,
     companyId,
     createdBy: userId,

@@ -21,14 +21,18 @@ import type {
  * The AJ-3 serial motor line: the one product of the `motor-line` walkthrough.
  */
 
-// Every Batch-tracked item needs at least one batch property (validator rule).
+/**
+ * Every Batch-tracked item needs at least one batch property (validator rule).
+ */
 export const AJ3_BATCH_PROPERTIES: BatchPropertySpec[] = [
   { item: "AJ3-BRG-F", label: "Heat lot", dataType: "text" },
   { item: "AJ3-BRG-R", label: "Heat lot", dataType: "text" }
 ];
 
-// One process per station and step: the scheduler moves an unstarted operation
-// to any work center that runs its process, and a line station is dedicated.
+/**
+ * One process per station and step: the scheduler moves an unstarted operation
+ * to any work center that runs its process, and a line station is dedicated.
+ */
 export const AJ3_PROCESSES: ProcessSpec[] = [
   { name: "AJ A1 Machining", factor: "Minutes/Piece", type: "Process" },
   { name: "AJ A2 Assembly", factor: "Minutes/Piece", type: "Assembly" },
@@ -111,7 +115,9 @@ export const AJ3_WAREHOUSES: WarehouseSpec[] = [
   { key: "WH1", name: "Warehouse 1", requiresBin: true }
 ];
 
-// Station bins ("A1 Floor" … "F6 Floor") come from tier 01, one per work center.
+/**
+ * Station bins ("A1 Floor" … "F6 Floor") come from tier 01, one per work center.
+ */
 export const AJ3_SHELVES: ShelfSpec[] = [
   { name: "WH1-Rack-A", warehouse: "WH1", storageType: "Rack" },
   {
@@ -318,8 +324,10 @@ export const AJ3_BUY_PARTS: ItemSpec[] = [
   }
 ];
 
-// Each BOM line names the operation that consumes it, so the traveler and the
-// line feeder know which station needs the part.
+/**
+ * Each BOM line names the operation that consumes it, so the traveler and the
+ * line feeder know which station needs the part.
+ */
 export const AJ3_METHODS: MakeMethodSpec[] = [
   {
     readableId: "AJ3-FIA",
@@ -609,8 +617,10 @@ export const AJ3_SUPPLIER_PARTS: SupplierLinkSpec[] = [
   }
 ];
 
-// Stock sits in the warehouse only. Empty station bins give the line feeder
-// screen its shortages.
+/**
+ * Stock sits in the warehouse only. Empty station bins give the line feeder
+ * screen its shortages.
+ */
 export const AJ3_OPENING_STOCK: OpeningStockSpec[] = [
   { item: "AJ3-BRG-F", qty: 20, shelf: "WH1-A1" },
   { item: "AJ3-BRG-R", qty: 20, shelf: "WH1-A1" },
@@ -696,8 +706,10 @@ export const AJ3_KANBAN_ITEMS: KanbanItemSpec[] = [
   }
 ];
 
-// `next` is the last counter issued. The chamber and injector sequences cover
-// the serials on the shelf; the first engine job takes AJ3E-0001.
+/**
+ * `next` is the last counter issued. The chamber and injector sequences cover
+ * the serials on the shelf; the first engine job takes AJ3E-0001.
+ */
 export const AJ3_SERIAL_SEQUENCES: SerialSequenceSpec[] = [
   {
     item: "AJ3-ENG",

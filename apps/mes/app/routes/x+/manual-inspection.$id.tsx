@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
@@ -13,12 +13,12 @@ import {
 } from "@carbon/database/quality";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import { ManualInspectionView } from "~/components/Inspection/ManualInspectionView";
-import type { InspectionLot } from "~/components/Inspection/useInspectionLotState";
-import { getDatabaseClient } from "~/services/database.server";
+import { ManualInspectionView } from "#/components/Inspection/ManualInspectionView";
+import type { InspectionLot } from "#/components/Inspection/useInspectionLotState";
+import { getDatabaseClient } from "#/services/database.server";
 import {
   getInspection,
   getInspectionDocumentWithBalloons,
@@ -27,14 +27,15 @@ import {
   getInspectionSamplingPlans,
   getManualInspectionTrackedEntities,
   getReceiptInspectionTrackedEntities
-} from "~/services/quality.service";
+} from "#/services/quality.service";
 import type {
   InspectionSample,
   InspectionTrackedEntity
-} from "~/services/types";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: [
@@ -56,7 +57,8 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, permissions, userId } = await authorize(request, {});
+  const inspections = queueOrHome("inspections", permissions, companyId);
 
   const { id } = params;
   if (!id) throw new Error("Inspection ID is required");
@@ -77,7 +79,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: scoped.error
     });
     throw redirect(
-      path.to.inspections,
+      inspections,
       await flash(request, error(scoped.error, "Failed to fetch inspection"))
     );
   }
@@ -92,7 +94,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ) {
       throw redirect(path.to.inspection(scoped.data.sourceDocumentLineId));
     }
-    throw redirect(path.to.inspections);
+    throw redirect(inspections);
   }
 
   // A serial receipt lot that inspects every unit has nothing to choose: each
@@ -117,7 +119,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const inspectionResult = await getInspection(serviceRole, id);
   if (inspectionResult.error || !inspectionResult.data) {
     throw redirect(
-      path.to.inspections,
+      inspections,
       await flash(
         request,
         error(inspectionResult.error, "Failed to fetch inspection")

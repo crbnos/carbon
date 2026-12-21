@@ -107,11 +107,11 @@ const GaugeCalibrationRecordsTable = memo(
           header: t`ID`,
           cell: ({ row }) => (
             <Hyperlink to={path.to.gaugeCalibrationRecord(row.original.id!)}>
-              <div className="flex flex-col gap-0">
-                <span className="text-sm font-medium">
+              <div className="flex min-w-0 flex-col gap-0">
+                <span className="truncate text-sm font-medium">
                   {row.original.gaugeReadableId}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   {row.original.description}
                 </span>
               </div>
@@ -379,7 +379,7 @@ const GaugeCalibrationRecordsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.can("update", "quality")}
+              disabled={!permissions.has({ "quality.records": "Edit" })}
               onClick={() => {
                 navigate(
                   `${path.to.gaugeCalibrationRecord(
@@ -394,7 +394,7 @@ const GaugeCalibrationRecordsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.can("delete", "quality")}
+              disabled={!permissions.has({ "quality.records": "Full" })}
               onClick={() => {
                 flushSync(() => {
                   setSelectedGaugeCalibrationRecord(row);
@@ -420,7 +420,7 @@ const GaugeCalibrationRecordsTable = memo(
           count={count}
           defaultColumnVisibility={defaultColumnVisibility}
           primaryAction={
-            permissions.can("create", "quality") && (
+            permissions.has({ "quality.records": "Create" }) && (
               <New
                 label={t`Record`}
                 to={`${

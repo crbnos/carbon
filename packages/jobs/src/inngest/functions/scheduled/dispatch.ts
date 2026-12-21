@@ -6,7 +6,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { fetchAllFromTable } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import { pluckUnique } from "@carbon/utils";
+import { pluckUnique } from "@carbon/utils/arrays";
 import {
   getDayOfWeek,
   now,
@@ -386,8 +386,7 @@ function advanceByFrequency(
 }
 
 export const dispatchFunction = inngest.createFunction(
-  { id: "dispatch", retries: 2 },
-  { cron: "0 6 * * *" },
+  { id: "dispatch", retries: 2, triggers: { cron: "0 6 * * *" } },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
 
@@ -498,9 +497,9 @@ export const generateMaintenanceForScheduleFunction = inngest.createFunction(
     // overlapping runs can't race to create the same dispatch. Combined with the
     // per-day existence check in generateDispatchesForSchedule, this keeps
     // generation idempotent per occurrence.
-    concurrency: { limit: 1, key: "event.data.scheduleId" }
+    concurrency: { limit: 1, key: "event.data.scheduleId" },
+    triggers: { event: "carbon/generate-maintenance" }
   },
-  { event: "carbon/generate-maintenance" },
   async ({ event, step, logger }) => {
     const { companyId, scheduleId } = event.data;
 

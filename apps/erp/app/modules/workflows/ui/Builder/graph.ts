@@ -49,8 +49,10 @@ export function toReactFlow(definition: WorkflowDefinition): {
   };
 }
 
-// Strips React Flow's runtime fields (selected, dragging, measured, width, ...)
-// and keeps only what the shared definition schema accepts.
+/**
+ * Strips React Flow's runtime fields (selected, dragging, measured, width, ...)
+ * and keeps only what the shared definition schema accepts.
+ */
 export function fromReactFlow(
   nodes: BuilderNode[],
   edges: BuilderEdge[]
@@ -80,8 +82,10 @@ export function fromReactFlow(
   };
 }
 
-// Position is zeroed: every caller wants this only to read handles/config off the
-// node, never to place it.
+/**
+ * Position is zeroed: every caller wants this only to read handles/config off the
+ * node, never to place it.
+ */
 export function asWorkflowNode(
   id: string,
   type: WorkflowNode["type"],
@@ -243,8 +247,10 @@ export function createNode(
   }
 }
 
-// To the right of `from` (or to the right of the rightmost node), nudged down
-// until nothing collides.
+/**
+ * To the right of `from` (or to the right of the rightmost node), nudged down
+ * until nothing collides.
+ */
 export function nextNodePosition(
   nodes: BuilderNode[],
   from: BuilderNode | undefined

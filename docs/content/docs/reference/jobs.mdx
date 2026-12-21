@@ -33,7 +33,7 @@ A job's status drives what you can do with it and what the floor sees.
   <Status name="Planned">Demand is visible to planning, but no work is on the board yet.</Status>
   <Status name="Ready" accent>Released: operations are scheduled and material requirements raised.</Status>
   <Status name="In Progress">The first production event has been logged against it.</Status>
-  <Status name="Paused" branch>Work is temporarily halted.</Status>
+  <Status name="Paused" branch>On hold: no time can be logged on it until it's resumed.</Status>
   <Status name="Completed">Every operation is done; finished goods have been received into inventory.</Status>
   <Status name="Closed">The books are settled. Any residual work-in-process is swept to variance.</Status>
   <Status name="Cancelled" terminal>Abandoned before completion.</Status>
@@ -47,7 +47,19 @@ A **Completed**, **Closed**, or **Cancelled** job is locked. Its method, quantit
 In the Jobs list, the **Ready** status is labelled **"Released"** — the underlying value is still `Ready`. Note also the spelling: a job is **Cancelled** (two L's), but a job *operation* is **Canceled** (one L). Different enums, different spelling.
 </Callout>
 
-To release several jobs at once, select them in the Jobs list and choose **"Release Jobs"** from the actions menu. Only **Draft** and **Planned** jobs in the selection are released. There is no dialog here: a job that needs fixing, or whose outside operations go to a supplier that already has a draft purchase order to choose from, is skipped and named in the summary. Release those from the job itself.
+To release several jobs at once, select them in the Jobs list and choose **"Release Jobs"** from the actions menu. Only **Draft** and **Planned** jobs in the selection are released. There is no dialog here: a job that needs fixing, or whose outside operations go to a supplier that already has a Draft or Planned outside processing purchase order in its currency to choose from, is skipped and named in the summary. Release those from the job itself.
+
+### Pausing a job
+
+Pause a job to put it on hold, for example while a defect is investigated. Select **"Pause"** in the job's header. You need edit permission on jobs, and only a **Ready** or **In Progress** job can be paused. **"Resume"** returns it to **Ready**.
+
+If operators have timers running on the job, Pause shows them first: each timer's operation, work center, type, operator and start time. **"Pause Job"** pauses the job and stops the timers in one step, so no time is logged on the job after the pause. The time logged so far is saved. **"Don't Pause"** changes nothing. A machine sensor's timer shows **"Sensor"** in place of the operator, with a note that the machine's run time will go to unattributed time while the job is paused. A batch's timer keeps running, because a batch covers other jobs too. If only a batch's timer runs, the job pauses without asking.
+
+While the job is paused:
+
+- Its operations stay on the MES schedule and still open, but no timer can start on them. See [when the job is paused](/docs/reference/mes#when-the-job-is-paused).
+- In the office, no time entry on the job can be added, changed or deleted. The one change allowed is to close a timer that still runs.
+- Machine time from a sensor goes to [unattributed time](/docs/integrations/oee#unattributed-time), not to the job's operations. Run time from before the pause and after the resume stays on the operations, however late Carbon syncs.
 
 ## Operations
 
@@ -68,7 +80,7 @@ The job's <Term id="routing">routing</Term> is copied into job-specific **operat
 Each operation carries an <Term id="operation-type">operation type</Term>: **Process**, **Assembly**, **Inspection**, or **Outside Processing**. The first three run in-house on one of your work centers and price against its rates, and the type decides which execution view the operator sees on the shop floor. A plain **Process** operation runs the standard operation view. An **Assembly** operation opens a guided, step-by-step build view: 3D animated work instructions play each step's insertion motion, with the parts, tools, and reference images scoped to the step in front of the operator. An **Inspection** operation runs a quality check, recording measured features against a ballooned drawing (the same execution screen the quality module uses for received goods). An **<Term id="outside-operation">Outside Processing</Term>** operation is subcontracted: instead of a work center it points at a supplier process, copies that supplier's cost and lead time, and drives an outside-processing <Term id="purchase-order">purchase order</Term>. The process you pick carries the same type and defaults it on new operations.
 
 <Callout type="warn">
-An Outside Processing operation's cost and lead time are copied when you set the supplier process, not linked live. If the supplier's pricing changes, re-select the supplier process to refresh it.
+An Outside Processing operation's cost and lead time are copied when you set the supplier process, not linked live. If the supplier's pricing changes, re-select the supplier process to refresh it. The cost is in your company's currency; releasing the job converts it to the supplier's currency on the purchase order ([outside processing prices](/docs/reference/purchase-orders#outside-processing-prices)).
 </Callout>
 
 ### Sequencing
@@ -81,6 +93,8 @@ The floor records time and output separately. A <Term id="production-event">prod
 
 Untracked materials are <Term id="backflush">backflushed</Term> when output is reported; tracked materials are issued explicitly. [Strict backflush](/docs/reference/strict-backflush) limits each material to the storage unit on its line.
 
+Each job's [production record](/docs/reference/production-record) puts these events, the material lots, the scrap and the output on one page, to review and confirm once the job is **Completed**.
+
 ### Procedures
 
 Each operation can attach a <Term id="procedure">procedure</Term>: a reusable set of work instructions keyed to a process. A procedure carries an ordered list of typed **steps** the operator completes (a value, a measurement with a min/max range, a checkbox, a list choice, a timestamp, a person, or a file), any of which can be marked required. It also carries **parameters**, the process settings the work runs at, such as a temperature or speed. Separately, the operation lists the **tools** it requires. A material or tool can be assigned to a single step, or left to apply across the whole operation — so an assembly view shows the operator exactly the parts and tools each step needs as they advance.
@@ -90,6 +104,8 @@ Because a procedure is keyed by process, you author it once and every operation 
 <Callout type="note">
 Revising a procedure bumps its version. A job already released keeps the version it was built with, so a change to the master never rewrites instructions on work in flight. Each step is captured as the operator fills it in, giving the finished job a recorded answer for every one it was built with.
 </Callout>
+
+The job's **"Step Records"** tab lists those answers with the operation, who recorded each one and when. For a serial-tracked part, the **"Serial Number"** column names the unit each answer belongs to. It stays empty for other parts. On the floor, an operator can [read one serial number's records](/docs/reference/mes#quality-issues-and-inspections) from every operation.
 
 ## Make to order vs. make to stock
 
@@ -116,14 +132,41 @@ Releasing a job copies the part's method into a job-specific copy. Editing that 
   </Card>
 </Cards>
 
-<AgentContext>
 ## Troubleshooting
 
+### Why did my job receive only three of four serials?
+
+When **Settings → Quality → Issues: Hold Units** is enabled, you can finish a job while Quality reviews a serial. In the job's **Complete** dialog, check the receipt preview. For example, if `0003` is on hold, the preview lists `0001`, `0002`, and `0004` for receipt and shows the issue number beside `0003`. After you submit, the job shows how many units entered inventory and which serial is still held.
+
+If Quality accepts `0003` and clears its last hold, open the completed job and choose **Reopen**, then **Complete**. Verify that the preview lists only `0003` for receipt and submit. The job now has four receipts, one per serial. A serial marked **Scrap** or **Return to Supplier** stays excluded while holds are enabled. [Follow the four-unit job from the shop floor to inventory (PDF)](/screens/serial-quality-hold/serial-quality-hold.pdf).
+
+<AgentContext>
 ### "Manufacturing is blocked"
 Releasing the job was stopped because the item's planning settings have manufacturing blocked. Open the item, clear the manufacturing-blocked flag under its planning settings, then release the job again.
 
 ### "Cannot modify a locked job. Reopen it first."
 The job is **Completed**, **Closed**, or **Cancelled** — locked, as the status callout above describes. A Completed job can be reopened if books haven't been settled; a Closed job's costs are final.
+
+### "This job is paused. No time can be logged on it until it's resumed."
+The job is **Paused**. A timer was started on one of its operations, or a time entry was added, changed or deleted (`createProductionEvent`, `updateProductionEvent`, `deleteProductionEvent`). Resume the job first. Closing a timer that still runs (setting only its end time) is allowed.
+
+### "Choose an employee of this company"
+A time entry (`createProductionEvent`, `updateProductionEvent`) named someone who is not an employee of this company. Choose one of its employees. Someone who has left still counts, so their time can be entered after the fact.
+
+### "Only a Ready or In Progress job can be paused"
+The job is Draft, Planned, already Paused, or locked.
+
+### "Pausing this job will stop its running timers: …"
+The pause came from the API or MCP (`production_pauseJob`) while operators had timers running on the job's operations. The refusal is a `conflict` and names each timer. Nothing changed. Send the pause again with `stopRunningTimers: true` to stop the timers and pause the job. Batch timers are not counted and keep running.
+
+### "This time entry changed while it was saved. Try again."
+An office edit of a time entry (`updateProductionEvent`) waited for the job, and meanwhile the entry was moved to another operation, or its timer was stopped or started, for example by **"Finish"** on the MES. Nothing was written. Reload the entry and edit it again.
+
+### "Failed to pause the job"
+Pausing the job or stopping its timers failed, so nothing changed: the job is not paused and its timers still run. Try again.
+
+### "The job is paused, but the cost of its stopped timers was not posted."
+The timers stopped, but posting their cost to the general ledger failed. The error is logged on the server.
 
 ### "No location found"
 Creating the job needs a location and the company has none (or no default). Add a location in settings, or set the user's default location.

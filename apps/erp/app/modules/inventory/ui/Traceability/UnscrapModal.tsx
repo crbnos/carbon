@@ -106,7 +106,7 @@ function UnscrapBody({
           </Submit>
         </ModalFooter>
       </ValidatedForm>
-      <unscrap.ViolationModal />
+      {unscrap.violationModal}
     </>
   );
 }

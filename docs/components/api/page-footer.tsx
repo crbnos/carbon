@@ -24,7 +24,14 @@ function text(node: ReactNode): string {
 
 function Chevron({ dir }: { dir: "left" | "right" }) {
   return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="shrink-0">
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 14 14"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
       <path
         d={dir === "left" ? "M8.5 3.5L5 7l3.5 3.5" : "M5.5 3.5L9 7l-3.5 3.5"}
         stroke="rgba(38,35,35,0.55)"
@@ -62,7 +69,7 @@ function Card({ dir, link }: { dir: "prev" | "next"; link: NavLink }) {
 export function ContentFooter({
   prev,
   next,
-  editPath,
+  editPath
 }: {
   prev?: NavLink;
   next?: NavLink;
@@ -85,11 +92,19 @@ export function ContentFooter({
 }
 
 /** ContentFooter with prev/next derived from the Fumadocs page tree (Reference pages). */
-export function DocsFooter({ url, editPath }: { url: string; editPath?: string }) {
+export function DocsFooter({
+  url,
+  editPath
+}: {
+  url: string;
+  editPath?: string;
+}) {
   const { previous, next } = findNeighbour(source.getPageTree(), url);
   return (
     <ContentFooter
-      prev={previous ? { label: text(previous.name), url: previous.url } : undefined}
+      prev={
+        previous ? { label: text(previous.name), url: previous.url } : undefined
+      }
       next={next ? { label: text(next.name), url: next.url } : undefined}
       editPath={editPath}
     />

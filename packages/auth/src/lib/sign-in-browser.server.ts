@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { createCookie } from "react-router";
 import { CarbonEdition, DOMAIN, SESSION_SECRET } from "../config/env";
 import { authCookieName, getCookieDomain } from "../utils/cookie";

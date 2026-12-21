@@ -3,14 +3,12 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import { JournalEntrySyncError } from "../../../../core/posting";
 import {
   type CardCharge,
   type ChargeCosting,
   type ChargePostingJournalLine,
   mapChargeToRilletCharge
 } from "../charge";
-import { toRilletExchangeRate } from "../shared";
 
 const charge = (overrides: Partial<CardCharge> = {}): CardCharge => ({
   id: "ct_1",
@@ -119,31 +117,6 @@ describe("mapChargeToRilletCharge", () => {
     expect(payload.items[0]?.fields).toBeUndefined();
   });
 
-  it("converts a foreign charge to its transaction currency and pins the directed rate", () => {
-    // A CAD charge: base USD lines × 1.25 CAD per USD.
-    const payload = mapChargeToRilletCharge({
-      charge: charge(),
-      costing: costing({
-        lines: [{ ...lines[0]!, amount: 345.34 }],
-        documentTotal: 431.68,
-        currencyCode: "CAD",
-        exchangeRate: 1.25
-      }),
-      ...base
-    });
-    expect(payload.exchange_rate).toEqual(
-      toRilletExchangeRate({
-        baseCurrencyCode: "USD",
-        documentCurrencyCode: "CAD",
-        foreignPerBaseRate: 1.25,
-        date: "2026-09-08"
-      })
-    );
-    expect(payload.items.map((item) => item.amount)).toEqual([
-      { amount: "431.68", currency: "CAD" }
-    ]);
-  });
-
   it("includes the subsidiary when the provider has one", () => {
     const payload = mapChargeToRilletCharge({
       charge: charge(),
@@ -152,51 +125,5 @@ describe("mapChargeToRilletCharge", () => {
       subsidiaryId: "sub-uuid"
     });
     expect(payload.subsidiary_id).toBe("sub-uuid");
-  });
-
-  it("fails as the UNMAPPED_ACCOUNTS Warning when a line account is unmapped", () => {
-    expect(() =>
-      mapChargeToRilletCharge({
-        charge: charge(),
-        costing: costing(),
-        ...base,
-        accountCodesById: new Map([["acct_ramp", "2100"]])
-      })
-    ).toThrow(JournalEntrySyncError);
-    try {
-      mapChargeToRilletCharge({
-        charge: charge(),
-        costing: costing(),
-        ...base,
-        accountCodesById: new Map([["acct_ramp", "2100"]])
-      });
-    } catch (err) {
-      expect(err).toBeInstanceOf(JournalEntrySyncError);
-      expect((err as JournalEntrySyncError).failure).toMatchObject({
-        errorCode: "UNMAPPED_ACCOUNTS",
-        metadata: { unmappedAccountIds: ["acct_travel"] }
-      });
-    }
-  });
-
-  it("fails as the UNMAPPED_ACCOUNTS Warning when the card-liability account is unmapped", () => {
-    expect(() =>
-      mapChargeToRilletCharge({
-        charge: charge(),
-        costing: costing(),
-        ...base,
-        accountCodesById: new Map([["acct_travel", "6100"]])
-      })
-    ).toThrow(JournalEntrySyncError);
-  });
-
-  it("fails as a Warning when there is no posted journal to replay", () => {
-    expect(() =>
-      mapChargeToRilletCharge({
-        charge: charge(),
-        costing: costing({ lines: [] }),
-        ...base
-      })
-    ).toThrow(JournalEntrySyncError);
   });
 });

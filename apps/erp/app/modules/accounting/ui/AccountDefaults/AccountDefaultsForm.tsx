@@ -181,7 +181,7 @@ export function useAccountDefaultGroups(): CategoryGroup[] {
           {
             name: "projectWorkInProgressAccount",
             label: t`Project WIP`,
-            description: t`Cost charged to Contract projects. The revenue run moves it to cost of goods sold as revenue is earned`,
+            description: t`Cost charged to Contract WIP projects. The revenue run moves it to cost of goods sold as revenue is earned`,
             badgeType: "Asset"
           }
         ]
@@ -654,7 +654,7 @@ const AccountDefaultsForm = ({
   const onClose = () => closeRoute();
   const [salesAccount, setSalesAccount] = useState(initialValues.salesAccount);
 
-  const isDisabled = !permissions.can("update", "accounting");
+  const isDisabled = !permissions.has({ "accounting.defaultAccounts": "Edit" });
   const categoryGroups = useAccountDefaultGroups();
 
   const accountOptions: Record<

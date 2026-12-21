@@ -19,7 +19,7 @@ import { formatChangelogDate } from "@/lib/changelog";
 export function ChangelogRow({
   date,
   href,
-  children,
+  children
 }: {
   date: string;
   href: string;

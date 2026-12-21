@@ -16,6 +16,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
@@ -23,11 +24,7 @@ import { useParams } from "react-router";
 import AttachmentsList, {
   type ResolvedAttachmentItem
 } from "~/components/AttachmentsList";
-import {
-  EmailRecipients,
-  SelectControlled,
-  SupplierContact
-} from "~/components/Form";
+import { Recipients, SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { path } from "~/utils/path";
 import { purchaseOrderFinalizeValidator } from "../../purchasing.models";
@@ -60,7 +57,7 @@ const PurchaseOrderFinalizeModal = ({
       }
     }}
   >
-    <ModalContent>
+    <ModalContent data-testid={getTestId("dialog", "purchaseOrder.finalize")}>
       <PurchaseOrderFinalizeBody onClose={onClose} {...props} />
     </ModalContent>
   </Modal>
@@ -119,47 +116,36 @@ const PurchaseOrderFinalizeBody = ({
             demand.
           </p>
           {canEmail && (
-            <SelectControlled
-              label={t`Send Via`}
-              name="notification"
-              options={[
-                {
-                  label: t`None`,
-                  value: "None"
-                },
-                {
-                  label: t`Email`,
-                  value: "Email"
-                }
-              ]}
+            <Recipients.Send
+              aria-label={t`Send the purchase order`}
               value={notificationType}
-              onChange={(t) => {
-                if (t) setNotificationType(t.value);
-              }}
+              onChange={setNotificationType}
+              options={[
+                { value: "Email", label: t`Email` },
+                { value: "None", label: t`Don't send` }
+              ]}
+              hasDefaultCc={defaultCc.length > 0}
+              search={{ type: "supplier" }}
+              to={
+                <SupplierContact
+                  isOptional={false}
+                  name="supplierContact"
+                  label=""
+                  aria-label={t`To`}
+                  supplier={purchaseOrder?.supplierId ?? undefined}
+                  warnIfNoEmail={notificationType === "Email"}
+                  onMissingEmailChange={setContactMissingEmail}
+                />
+              }
             />
           )}
           {notificationType === "Email" && (
-            <>
-              <SupplierContact
-                isOptional={false}
-                name="supplierContact"
-                supplier={purchaseOrder?.supplierId ?? undefined}
-                warnIfNoEmail
-                onMissingEmailChange={setContactMissingEmail}
-              />
-              <EmailRecipients
-                name="cc"
-                label={t`CC`}
-                type="supplier"
-                helperText={t`Type an email and press Enter to add an external recipient`}
-              />
-              <AttachmentsList
-                supplierInteractionId={
-                  purchaseOrder?.supplierInteractionId ?? null
-                }
-                attachments={resolvedAttachments}
-              />
-            </>
+            <AttachmentsList
+              supplierInteractionId={
+                purchaseOrder?.supplierInteractionId ?? null
+              }
+              attachments={resolvedAttachments}
+            />
           )}
         </VStack>
       </ModalBody>
@@ -168,6 +154,7 @@ const PurchaseOrderFinalizeBody = ({
           <Trans>Cancel</Trans>
         </Button>
         <Button
+          data-testid={getTestId("action", "submit")}
           type="submit"
           isDisabled={
             !!refusal || (notificationType === "Email" && contactMissingEmail)

@@ -7,9 +7,10 @@ import type { Database } from "@carbon/database";
 import { getOnshapeClient } from "@carbon/ee/onshape";
 import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-id";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
-import { getFileSizeLimit } from "@carbon/utils";
+import type { Events } from "@carbon/lib/events";
+import { getFileSizeLimit } from "@carbon/utils/const";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { NonRetriableError } from "inngest";
+import { NonRetriableError, staticSchema } from "inngest";
 import { inngest } from "../../client";
 import {
   ASSEMBLER_CONCURRENCY,
@@ -19,8 +20,10 @@ import {
   signUploadUrls
 } from "../tasks/assembler-client";
 
-// The raw model cap is the temp-staging cap (2.5 GB), the limit a manual
-// upload has: an export past it is skipped permanently.
+/**
+ * The raw model cap is the temp-staging cap (2.5 GB), the limit a manual
+ * upload has: an export past it is skipped permanently.
+ */
 export const RAW_MODEL_MAX_BYTES = getFileSizeLimit("CAD_MODEL_UPLOAD").bytes;
 
 // How long the assembler may take to copy one export into staging.
@@ -128,9 +131,12 @@ export const onshapeFetchFunction = inngest.createFunction(
   {
     id: "onshape-fetch",
     retries: 3,
-    concurrency: ASSEMBLER_CONCURRENCY
+    concurrency: ASSEMBLER_CONCURRENCY,
+    triggers: {
+      event: "carbon/onshape-fetch",
+      schema: staticSchema<Events["carbon/onshape-fetch"]["data"]>()
+    }
   },
-  { event: "carbon/onshape-fetch" },
   async ({ event, step }) =>
     fetchWithAssembler(step, getCarbonServiceRole(), {
       ...event.data,

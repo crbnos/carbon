@@ -34,13 +34,14 @@ import { CustomerAvatar, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { useCustomerTypes } from "~/components/Form/CustomerType";
 import { useItemPostingGroups } from "~/components/Form/ItemPostingGroup";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
   usePercentFormatter,
   usePermissions,
-  useUrlParams
+  useUrlParams,
+  useBaseCurrency
 } from "~/hooks";
 import { useCustomers } from "~/stores/customers";
 import { useItems } from "~/stores/items";
@@ -68,10 +69,10 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const { formatDate } = useDateFormatter();
-  const canCreate = permissions.can("create", "sales");
-  const canUpdate = permissions.can("update", "sales");
-  const canDelete = permissions.can("delete", "sales");
-  const currencyFormatter = useCurrencyFormatter();
+  const canCreate = permissions.has({ "sales.pricingRules": "Create" });
+  const canUpdate = permissions.has({ "sales.pricingRules": "Edit" });
+  const canDelete = permissions.has({ "sales.pricingRules": "Full" });
+  const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter();
   const fetcher = useFetcher();
   const [customers] = useCustomers();
@@ -123,7 +124,9 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
               {amountType === "Percentage" ? (
                 <span>{percentFormatter.format(amount)}</span>
               ) : (
-                <span>{currencyFormatter.format(amount)}</span>
+                <span>
+                  <Money value={amount} currency={baseCurrency} />
+                </span>
               )}
               {ruleType === "Discount" ? <LuArrowDown /> : <LuArrowUp />}
             </Badge>
@@ -318,7 +321,7 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
           }
 
           return (
-            <HStack spacing={1} className="flex-wrap">
+            <HStack spacing={1}>
               {groupLabel && <Enumerable value={groupLabel} />}
               {itemIds[0] && (
                 <Badge variant="outline">
@@ -329,7 +332,7 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
                 <Popover>
                   <PopoverTrigger
                     aria-label={t`More items for ${row.original.name}: ${remainingItems.length}`}
-                    className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <Badge variant="secondary" className="cursor-pointer">
                       +{remainingItems.length}
@@ -419,7 +422,6 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
     ];
     return defaultColumns;
   }, [
-    currencyFormatter,
     customers,
     customerTypes,
     itemPostingGroups,
@@ -427,7 +429,8 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
     params,
     percentFormatter,
     t,
-    formatDate
+    formatDate,
+    baseCurrency
   ]);
 
   const renderContextMenu = useCallback(

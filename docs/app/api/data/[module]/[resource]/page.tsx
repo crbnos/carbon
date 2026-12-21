@@ -7,9 +7,16 @@ import { notFound } from "next/navigation";
 import { BaseUrl } from "@/components/api/base-url";
 import { Breadcrumb } from "@/components/api/breadcrumb";
 import { EndpointSection } from "@/components/api/endpoint-section";
-import { TableCallout, ViewCallout, WriteSteerCallout } from "@/components/api/view-callout";
+import {
+  TableCallout,
+  ViewCallout,
+  WriteSteerCallout
+} from "@/components/api/view-callout";
+import {
+  TABLE_VIEW_COMPANIONS,
+  VIEW_TABLE_COMPANIONS
+} from "@/lib/api-companion-views";
 import { allResourceParams, apiBase, getResource } from "@/lib/api-data";
-import { TABLE_VIEW_COMPANIONS, VIEW_TABLE_COMPANIONS } from "@/lib/api-companion-views";
 import { pageSeo } from "@/lib/seo";
 
 type Params = { params: Promise<{ module: string; resource: string }> };
@@ -22,7 +29,9 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
   const { module, resource } = await props.params;
   const found = getResource(module, resource);
   return pageSeo({
-    title: found ? `${found.resource.name} | Carbon Data API` : "Carbon Data API",
+    title: found
+      ? `${found.resource.name} | Carbon Data API`
+      : "Carbon Data API",
     ogTitle: found?.resource.name ?? "Carbon Data API",
     description: found?.resource.description,
     path: `/api/data/${module}/${resource}`,
@@ -39,10 +48,7 @@ export default async function ResourcePage(props: Params) {
   return (
     <div className="max-w-295">
       <Breadcrumb
-        items={[
-          { label: "Data API", href: "/api/data" },
-          { label: mod.name }
-        ]}
+        items={[{ label: "Data API", href: "/api/data" }, { label: mod.name }]}
       />
       <h1 className="m-0 mt-2 text-ed-32 font-semibold tracking-tight leading-[120%] text-ed-ink">
         {r.name}

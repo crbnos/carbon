@@ -4,12 +4,14 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { requireBackupsEntitlement } from "@carbon/ee/backups.server";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import { sql } from "kysely";
+import { clearCompanyAccessCaches } from "../../../backups/access-cache";
 import {
   groupConflictClause,
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
+import { openMissingJobPauses } from "../../../backups/derived-job-pauses";
 import { refreshReceiptInspectionStatuses } from "../../../backups/derived-receipts";
 import { applyTableRenames } from "../../../backups/renames";
 import { getJobDatabaseClient } from "../../../db";
@@ -52,9 +54,9 @@ export const companyImportFunction = inngest.createFunction(
   {
     id: "company-import",
     retries: 1,
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/company-import" }
   },
-  { event: "carbon/company-import" },
   async ({ event, step, logger }) => {
     const {
       companyId,
@@ -440,7 +442,9 @@ export const companyImportFunction = inngest.createFunction(
         // no groups yet.
         await rebuildDerivedGroups(trx, companyId);
         await refreshReceiptInspectionStatuses(trx, companyId);
+        await openMissingJobPauses(trx, companyId);
       });
+      await clearCompanyAccessCaches(db, companyId);
 
       if (unresolvedRefs.size > 0) {
         logger.warn(

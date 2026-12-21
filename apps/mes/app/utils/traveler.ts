@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { EPSILON, round } from "@carbon/utils";
+import { EPSILON, round } from "@carbon/database/precision";
 
 /**
  * The tracked entity id in a traveler link (`/x/traveler/<id>`). The label
@@ -285,6 +285,62 @@ export function travelerIssueCandidates({
   });
 
   return candidates.map((operation) => operation.id);
+}
+
+/** A serial material the start rules read: the per-unit quantity it needs. */
+export type TravelerStartMaterial = TravelerMaterial & {
+  jobMakeMethodId: string;
+  quantity: number;
+};
+
+/** The first operation a free serial unit starts at, and the material it fills; null when no job can start one. */
+export function pickTravelerStart({
+  operations,
+  materials,
+  workCenterId,
+  roomMakeMethodIds,
+  itemId
+}: {
+  operations: {
+    id: string;
+    jobMakeMethodId: string;
+    workCenterId: string | null;
+    operationOrder: number;
+    jobDueDate: string | null;
+  }[];
+  materials: TravelerStartMaterial[];
+  workCenterId: string | null;
+  roomMakeMethodIds: Set<string>;
+  itemId: string | null;
+}): { operationId: string; materialId: string } | null {
+  const withRoom = operations.filter((operation) =>
+    roomMakeMethodIds.has(operation.jobMakeMethodId)
+  );
+  const makeMethodIds = new Set(withRoom.map((o) => o.jobMakeMethodId));
+  const byId = new Map(withRoom.map((operation) => [operation.id, operation]));
+
+  const ordered = travelerIssueCandidates({
+    operations: withRoom,
+    materials: materials.filter((m) => makeMethodIds.has(m.jobMakeMethodId)),
+    workCenterId,
+    perUnitMakeMethodIds: makeMethodIds
+  });
+  for (const operationId of ordered) {
+    const operation = byId.get(operationId)!;
+    const picked = pickTravelerMaterial({
+      materials: materials.filter(
+        (m) => m.jobMakeMethodId === operation.jobMakeMethodId
+      ),
+      jobOperationId: operation.id,
+      itemId,
+      // A new unit holds nothing yet.
+      unitConsumed: []
+    });
+    if (picked.kind === "issue") {
+      return { operationId, materialId: picked.material.id };
+    }
+  }
+  return null;
 }
 
 /** A free unit's claim: the unit it is issued into and the material it fills. */

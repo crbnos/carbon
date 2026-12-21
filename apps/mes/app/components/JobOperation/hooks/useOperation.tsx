@@ -3,26 +3,27 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { machineTimeStoppedBy } from "@carbon/lib/production/occupancy";
 import { useChangedRows } from "@carbon/query";
 import { toast, useDisclosure, useInterval, useViewport } from "@carbon/react";
 import {
   getLocalTimeZone,
   now,
-  parseAbsolute,
   parseDate,
-  today,
-  toZoned
+  today
 } from "@internationalized/date";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRealtime, useUser } from "~/hooks";
+import { useRealtime, useUser } from "#/hooks";
 import type {
   JobMaterial,
   JobOperationParameter,
   JobOperationStep,
   OperationWithDetails,
   ProductionEvent
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { usePeople } from "#/stores";
+import { getEventTotals } from "#/utils/eventTime";
+import { path } from "#/utils/path";
 
 export function useOperation({
   operation,
@@ -43,9 +44,10 @@ export function useOperation({
   // timer stays live regardless of which member started it.
   batchId?: string;
 }) {
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+  // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
   const { carbon, accessToken } = useCarbon();
   const user = useUser();
+  const [people] = usePeople();
 
   const actionsSheet = useDisclosure();
   const scrapModal = useDisclosure();
@@ -127,6 +129,13 @@ export function useOperation({
           ? row.jobOperationBatchId === batchId
           : row.jobOperationId === operation.id
       );
+      // Outside the updater: StrictMode runs an updater twice.
+      const stoppedBy = machineTimeStoppedBy(eventState, mine, user.id);
+      if (stoppedBy) {
+        toast.info(
+          `Machine time stopped by ${people.find((p) => p.id === stoppedBy)?.name ?? "another operator"}`
+        );
+      }
       setEventState((prevEvents) => {
         let next = prevEvents;
         for (const row of mine) {
@@ -152,7 +161,7 @@ export function useOperation({
       if (op === "DELETE") {
         if (ids.includes(operation.id)) {
           toast.error("This operation has been deleted");
-          window.location.href = path.to.operations;
+          window.location.href = path.to.authenticatedRoot;
         }
         return;
       }
@@ -166,34 +175,10 @@ export function useOperation({
     }
   });
 
-  const getProgress = useCallback(() => {
-    const timeNow = now(getLocalTimeZone());
-    return eventState.reduce(
-      (acc, event) => {
-        if (event.endTime && event.type) {
-          acc[event.type.toLowerCase() as keyof typeof acc] +=
-            (event.duration ?? 0) * 1000;
-        } else if (event.startTime && event.type) {
-          const startTime = toZoned(
-            parseAbsolute(event.startTime, getLocalTimeZone()),
-            getLocalTimeZone()
-          );
-
-          const difference = timeNow.compare(startTime);
-
-          if (difference > 0) {
-            acc[event.type.toLowerCase() as keyof typeof acc] += difference;
-          }
-        }
-        return acc;
-      },
-      {
-        setup: 0,
-        labor: 0,
-        machine: 0
-      }
-    );
-  }, [eventState]);
+  const getProgress = useCallback(
+    () => getEventTotals(eventState, now(getLocalTimeZone())),
+    [eventState]
+  );
 
   const [progress, setProgress] = useState<{
     setup: number;

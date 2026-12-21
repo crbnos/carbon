@@ -34,7 +34,9 @@ import {
   renderInlineLinks,
   renderSlackMrkdwn
 } from "@carbon/notifications";
-import { chunkArray, datetime } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
+import { CONSOLE_OPERATOR_EMAIL_DOMAIN } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
 import { now } from "@internationalized/date";
 import { NonRetriableError } from "inngest";
 import { render } from "react-email";
@@ -240,6 +242,11 @@ const defaultDestinations: Partial<
     NotificationDestination.InApp,
     NotificationDestination.Email
   ],
+  // One per quote accepted online while Email isn't set up.
+  [NotificationEvent.SalesOrderNotEmailed]: [
+    NotificationDestination.InApp,
+    NotificationDestination.Email
+  ],
   // At most one per employee and one per manager per daily check.
   [NotificationEvent.TimesheetMissing]: [
     NotificationDestination.InApp,
@@ -269,9 +276,9 @@ const defaultDestinations: Partial<
 export const notifyFunction = inngest.createFunction(
   {
     id: "notify",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/notify" }
   },
-  { event: "carbon/notify" },
   async ({ event, step }) => {
     const payload = event.data as Events["carbon/notify"]["data"];
 
@@ -699,6 +706,8 @@ export const notifyFunction = inngest.createFunction(
               .from("user")
               .select("id, email, fullName")
               .in("id", batch)
+              // A Console Operator's address is synthetic: mail to it bounces.
+              .not("email", "ilike", `%${CONSOLE_OPERATOR_EMAIL_DOMAIN}`)
               .order("id")
         );
         if (error) {

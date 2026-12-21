@@ -23,7 +23,9 @@ function referencedKeys(raw: LogRecord["rawMessage"]): Set<string> | null {
   return keys;
 }
 
-// `ansiColorFormatter` drops properties the message doesn't reference (e.g. `{ error }`).
+/**
+ * `ansiColorFormatter` drops properties the message doesn't reference (e.g. `{ error }`).
+ */
 export const devFormatter: TextFormatter = (record) => {
   const line = ansiColorFormatter(record);
   try {

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import type { ApprovalDecision } from "@carbon/ee/approvals";
 import {
@@ -23,10 +24,13 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
+  LuArrowRightLeft,
+  LuCalculator,
   LuCheckCheck,
   LuChevronDown,
   LuCirclePlus,
@@ -73,14 +77,16 @@ import { path } from "~/utils/path";
 import {
   canCreatePurchaseOrderRevision,
   isPurchaseOrderLocked,
-  isPurchaseOrderMissingPromisedDate
+  linesMissingPromisedDate
 } from "../../purchasing.models";
 import type { PurchaseOrder, PurchaseOrderLine } from "../../types";
 import ApprovalSignatureModal from "./ApprovalSignatureModal";
+import MovePurchaseOrderLinesModal from "./MovePurchaseOrderLinesModal";
 import PurchaseOrderApprovalModal from "./PurchaseOrderApprovalModal";
 import PurchaseOrderFinalizeModal from "./PurchaseOrderFinalizeModal";
 import { PurchaseOrderForceDeleteModal } from "./PurchaseOrderForceDelete";
 import PurchasingStatus from "./PurchasingStatus";
+import RepriceOutsideProcessingModal from "./RepriceOutsideProcessingModal";
 import {
   usePurchaseOrder,
   usePurchaseOrderRelatedDocuments
@@ -114,7 +120,7 @@ const PurchaseOrderHeader = () => {
   const { company } = useUser();
   const { toggleExplorer, toggleProperties } = usePanels();
 
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const supplierApprovalRequired = useSupplierApprovalRequired();
   const companySettings = useCompanySettings();
   const routeData = useRouteData<{
@@ -190,7 +196,33 @@ const PurchaseOrderHeader = () => {
   const forceDeleteModal = useDisclosure();
   const cancelModal = useDisclosure();
   const createRevisionModal = useDisclosure();
+  const repriceModal = useDisclosure();
+  const moveLinesModal = useDisclosure();
   const approval = useDrawerItem<ApprovalDecision>();
+  // The server checks the same rule on finalize and on approve; this is its
+  // refusal in the user's language.
+  const missingPromisedDates =
+    companySettings?.requirePromisedDateToFinalizePurchaseOrder
+      ? linesMissingPromisedDate(
+          routeData?.lines ?? [],
+          routeData?.purchaseOrder?.receiptPromisedDate,
+          (position) => t`line ${position}`
+        )
+      : [];
+  const promisedDateRefusal = (action: "finalize" | "approve") => {
+    if (missingPromisedDates.length === 0) return null;
+    const more = missingPromisedDates.length - 3;
+    const list = new Intl.ListFormat(i18n.locale, {
+      type: "conjunction"
+    }).format(
+      more > 0
+        ? [...missingPromisedDates.slice(0, 3), t`${more} more`]
+        : missingPromisedDates
+    );
+    return action === "approve"
+      ? t`Add a promised date to ${list} before you approve this purchase order.`
+      : t`Add a promised date to ${list} before you finalize this purchase order.`;
+  };
   const [isSignaturePromptOpen, setIsSignaturePromptOpen] = useState(false);
 
   const relatedDocsErrorMessage = t`Couldn't load related documents. Refresh before creating a new one to avoid duplicates.`;
@@ -259,15 +291,42 @@ const PurchaseOrderHeader = () => {
   const invoiceVariant =
     isInvoiceStep && !requiresShipment ? "primary" : "secondary";
 
+  const hasOutsideProcessingLines =
+    routeData?.lines?.some((line) => !!line.jobOperationId) ?? false;
+  // Outside processing lines are repriced or moved only before the order
+  // goes to the supplier.
+  const canStageOutsideProcessing =
+    purchaseOrderStatus.is("staging", routeData?.purchaseOrder?.status) &&
+    permissions.has({ "purchasing.purchaseOrders": "Edit" });
+
   const menuItems = (
     <>
       {auditLogTrigger}
       <DropdownMenuSeparator />
+      {hasOutsideProcessingLines && (
+        <>
+          <DropdownMenuItem
+            disabled={!canStageOutsideProcessing}
+            onClick={repriceModal.onOpen}
+          >
+            <DropdownMenuIcon icon={<LuCalculator />} />
+            <Trans>Reprice Outside Processing</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!canStageOutsideProcessing}
+            onClick={moveLinesModal.onOpen}
+          >
+            <DropdownMenuIcon icon={<LuArrowRightLeft />} />
+            <Trans>Move Lines</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuItem
         disabled={
           ["Draft"].includes(routeData?.purchaseOrder?.status ?? "") ||
           statusFetcher.state !== "idle" ||
-          !permissions.can("update", "purchasing") ||
+          !permissions.has({ "purchasing.purchaseOrders": "Edit" }) ||
           (isNeedsApproval && !routeData?.canReopen)
         }
         onClick={() => {
@@ -291,7 +350,7 @@ const PurchaseOrderHeader = () => {
             orderDate: routeData?.purchaseOrder?.orderDate
           }) ||
           statusFetcher.state !== "idle" ||
-          !permissions.can("delete", "purchasing")
+          !permissions.has({ "purchasing.purchaseOrders": "Full" })
         }
         onClick={createRevisionModal.onOpen}
       >
@@ -303,7 +362,7 @@ const PurchaseOrderHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.can("delete", "purchasing") ||
+          !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
           !permissions.is("employee") ||
           (isNeedsApproval && !routeData?.canDelete)
         }
@@ -315,10 +374,7 @@ const PurchaseOrderHeader = () => {
       </DropdownMenuItem>
       {routeData?.isAdmin && (
         <DropdownMenuItem
-          disabled={
-            !!routeData?.forceDeleteRequest ||
-            !permissions.can("delete", "purchasing")
-          }
+          disabled={!!routeData?.forceDeleteRequest}
           destructive
           onClick={forceDeleteModal.onOpen}
         >
@@ -407,6 +463,7 @@ const PurchaseOrderHeader = () => {
                   path.to.purchaseOrderFinalize(orderId)
                 }
                 variant={isFinalizable ? "primary" : "secondary"}
+                data-testid={getTestId("action", "purchaseOrder.finalize")}
                 onClick={finalizeDisclosure.onOpen}
                 isDisabled={
                   !isFinalizable ||
@@ -581,6 +638,7 @@ const PurchaseOrderHeader = () => {
                   >
                     <Button
                       leftIcon={<LuHandCoins />}
+                      data-testid={getTestId("action", "purchaseOrder.receive")}
                       isLoading={isReceiving}
                       isDisabled={
                         relatedDocsError || !isReceiveStep || isReceiving
@@ -650,6 +708,10 @@ const PurchaseOrderHeader = () => {
                       message={relatedDocsErrorMessage}
                     >
                       <Button
+                        data-testid={getTestId(
+                          "action",
+                          "purchaseOrder.invoice"
+                        )}
                         leftIcon={<LuCreditCard />}
                         isLoading={isInvoicing}
                         isDisabled={
@@ -711,7 +773,7 @@ const PurchaseOrderHeader = () => {
                     routeData?.purchaseOrder?.status ?? ""
                   ) ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.can("delete", "purchasing")
+                  !permissions.has({ "purchasing.purchaseOrders": "Full" })
                 }
                 leftIcon={<LuCircleStop />}
                 variant="secondary"
@@ -730,15 +792,7 @@ const PurchaseOrderHeader = () => {
         onClose={finalizeDisclosure.onClose}
         defaultCc={routeData?.defaultCc ?? []}
         resolvedAttachments={resolvedAttachments}
-        refusal={
-          companySettings?.requirePromisedDateToFinalizePurchaseOrder &&
-          isPurchaseOrderMissingPromisedDate(
-            routeData?.lines ?? [],
-            routeData?.purchaseOrder?.receiptPromisedDate
-          )
-            ? t`Add a promised date before you finalize this purchase order.`
-            : null
-        }
+        refusal={promisedDateRefusal("finalize")}
       />
       <ConfirmDelete
         action={path.to.deletePurchaseOrder(orderId)}
@@ -797,8 +851,21 @@ const PurchaseOrderHeader = () => {
           open={approval.isOpen}
           onClose={approval.close}
           defaultCc={routeData?.defaultCc ?? []}
+          refusal={promisedDateRefusal("approve")}
         />
       )}
+      <RepriceOutsideProcessingModal
+        purchaseOrderId={orderId}
+        currencyCode={routeData?.purchaseOrder?.currencyCode}
+        open={repriceModal.isOpen}
+        onClose={repriceModal.onClose}
+      />
+      <MovePurchaseOrderLinesModal
+        purchaseOrderId={orderId}
+        lines={routeData?.lines ?? []}
+        open={moveLinesModal.isOpen}
+        onClose={moveLinesModal.onClose}
+      />
       <ApprovalSignatureModal
         open={isSignaturePromptOpen}
         onClose={() => setIsSignaturePromptOpen(false)}

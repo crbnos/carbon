@@ -63,7 +63,9 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { Edition, getClientIp, redirect } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
+import { redirect } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   browserSupportsWebAuthn,
@@ -78,7 +80,7 @@ import type {
 } from "react-router";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "login");
 

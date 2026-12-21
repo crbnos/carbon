@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useLoaderQuery } from "@carbon/query";
 import {
   chargedTaxPercent,
   effectiveComponents,
   effectiveTaxPercent,
   splitLineTax
-} from "@carbon/utils";
+} from "@carbon/database/tax-components";
+import { useLoaderQuery } from "@carbon/query";
 import { Trans } from "@lingui/react/macro";
 import { useCallback, useMemo } from "react";
 import { useCurrencyFormatter } from "~/hooks";

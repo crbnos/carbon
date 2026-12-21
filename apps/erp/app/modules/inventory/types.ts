@@ -230,6 +230,8 @@ export type StepRecord = {
   itemReadableId: string | null;
   createdAt: string;
   createdBy: string | null;
+  // An Inspection record's photos.
+  files?: { id: string; path: string; label: string; sortOrder: number }[];
 };
 
 export type IssueContainmentStatus = "Contained" | "Uncontained";

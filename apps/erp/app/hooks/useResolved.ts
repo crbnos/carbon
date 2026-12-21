@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 
 const settled = new WeakMap<Promise<unknown>, unknown>();
 
-// Unwraps a promise a loader streamed instead of awaiting, keeping the last
-// value while a revalidation's replacement is pending. Pass the record id as
-// `scope` when the component stays mounted across records: a new scope drops
-// the last value, so one record never shows another's.
+/**
+ * Unwraps a promise a loader streamed instead of awaiting, keeping the last
+ * value while a revalidation's replacement is pending. Pass the record id as
+ * `scope` when the component stays mounted across records: a new scope drops
+ * the last value, so one record never shows another's.
+ */
 export function useResolved<T>(
   promise: Promise<T> | null | undefined,
   fallback: T,

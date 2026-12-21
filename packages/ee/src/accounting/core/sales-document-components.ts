@@ -3,15 +3,19 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import {
-  allocateSalesHeaderShipping,
   assertExchangeRate,
-  calculateSalesPostingAmounts,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
+import {
   distributeRoundingResidual,
   EPSILON,
   round,
-  SCALE,
-  toDocumentAmount
-} from "@carbon/utils";
+  SCALE
+} from "@carbon/database/precision";
+import {
+  allocateSalesHeaderShipping,
+  calculateSalesPostingAmounts
+} from "@carbon/database/sales-posting-amounts";
 import { JournalEntrySyncError } from "./posting";
 import type { Accounting } from "./types";
 
@@ -74,13 +78,6 @@ export function isRevenueComponent(component: SalesDocumentComponent): boolean {
     component.invoiceLineType &&
     NON_REVENUE_LINE_TYPES.has(component.invoiceLineType)
   );
-}
-
-/** Does this document have any component that posts to sales revenue? */
-export function hasRevenueComponent(
-  components: readonly SalesDocumentComponent[]
-): boolean {
-  return components.some(isRevenueComponent);
 }
 
 /**

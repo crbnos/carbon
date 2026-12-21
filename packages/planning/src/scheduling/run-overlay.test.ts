@@ -7,9 +7,24 @@ import type { CrossJobOperation } from "./master-data-provider.ts";
 import {
   dependencyEdgesEqual,
   mergeCrossJobOperations,
+  startedOperationHolds,
+  startedOperationsToHold,
   visibleReservations
 } from "./run-overlay.ts";
-import type { PlannedReservation } from "./types.ts";
+import {
+  HOUR,
+  makeContext,
+  makeOp,
+  NOW as FIXTURE_NOW,
+  OPEN,
+  place
+} from "./selector-test-fixture.ts";
+import type { ReservationInterval } from "./slot-allocator.ts";
+import type {
+  BaseOperation,
+  PlannedReservation,
+  ScheduledOperation
+} from "./types.ts";
 
 const NOW = 1_000;
 
@@ -27,25 +42,14 @@ const reservation = (
 const operation = (
   id: string,
   workCenterId: string | null,
-  priority = 1
+  startDate: string | null = null
 ): CrossJobOperation => ({
   id,
   workCenterId,
-  priority,
-  dueDate: null,
-  startDate: null,
+  startDate,
   deadlineType: null,
   jobPriority: null,
-  createdAt: null,
-  projectedCompletionAt: null,
-  setupTime: null,
-  setupUnit: null,
-  laborTime: null,
-  laborUnit: null,
-  machineTime: null,
-  machineUnit: null,
-  operationQuantity: null,
-  operationLeadTime: null
+  projectedCompletionAt: null
 });
 
 describe("dependencyEdgesEqual", () => {
@@ -62,10 +66,6 @@ describe("dependencyEdgesEqual", () => {
     expect(
       dependencyEdgesEqual([a], [{ operationId: "a", dependsOnId: "b" }])
     ).toBe(false);
-  });
-
-  it("treats two empty sets as equal", () => {
-    expect(dependencyEdgesEqual([], [])).toBe(true);
   });
 });
 
@@ -115,13 +115,16 @@ describe("visibleReservations", () => {
 describe("mergeCrossJobOperations", () => {
   it("replaces a stored operation with its new placement", () => {
     const merged = mergeCrossJobOperations(
-      [operation("a", "wc1", 1), operation("b", "wc1", 2)],
-      new Map([["a", operation("a", "wc1", 9)]]),
+      [
+        operation("a", "wc1", "2026-10-01"),
+        operation("b", "wc1", "2026-10-02")
+      ],
+      new Map([["a", operation("a", "wc1", "2026-10-09")]]),
       ["wc1"]
     );
-    expect(merged.map((o) => [o.id, o.priority])).toEqual([
-      ["b", 2],
-      ["a", 9]
+    expect(merged.map((o) => [o.id, o.startDate])).toEqual([
+      ["b", "2026-10-02"],
+      ["a", "2026-10-09"]
     ]);
   });
 
@@ -134,14 +137,138 @@ describe("mergeCrossJobOperations", () => {
       mergeCrossJobOperations([], placed, ["wc2"]).map((o) => o.id)
     ).toEqual(["a"]);
   });
+});
 
-  it("leaves out a placed operation with no work center", () => {
+describe("startedOperationHolds", () => {
+  const start = FIXTURE_NOW;
+  const windows = new Map([["wc1", OPEN]]);
+
+  // One job's run on wc1, seeing the given reservations, as buildFiniteContext
+  // would hand them to the selector.
+  const placeOnWc1 = (
+    op: Partial<ScheduledOperation>,
+    reservations: ReservationInterval[]
+  ) =>
+    place(
+      [makeOp({ id: "op", workCenterId: "wc1", ...op })],
+      makeContext({
+        capacityByWorkCenter: new Map([
+          ["wc1", { workCenter: { id: "wc1" }, windows: OPEN, reservations }]
+        ])
+      })
+    ).selections.get("op");
+
+  it("keeps a running op on its machine ahead of a higher-priority job's unstarted op", () => {
+    // job-1 runs first (higher priority): an unstarted 2h op on wc1.
+    // job-2 runs second: its 3h op on wc1 is already In Progress.
+    const holds = startedOperationHolds({
+      operations: [
+        { jobId: "job-2", readableJobId: "J2", workCenterId: "wc1", hours: 3 }
+      ],
+      windowsByWorkCenter: windows,
+      reservations: [],
+      now: start,
+      horizonEnd: start + 30 * 24 * HOUR,
+      timeZone: "UTC"
+    });
+    expect(holds).toEqual([
+      {
+        resourceKind: "WorkCenter",
+        resourceId: "wc1",
+        startAt: start,
+        endAt: start + 3 * HOUR,
+        jobId: "job-2",
+        readableJobId: "J2",
+        jobOperationBatchId: null
+      }
+    ]);
+
+    // job-1 sees job-2's hold and waits for it.
+    const job1 = placeOnWc1({ laborTime: 2, status: "Ready" }, [...holds]);
+    expect([job1?.placedStart, job1?.placedEnd]).toEqual([
+      "2026-01-05T03:00:00.000Z",
+      "2026-01-05T05:00:00.000Z"
+    ]);
+
+    // job-2's own run sees job-1's placement, not its own hold: it runs now.
+    const job2 = placeOnWc1({ laborTime: 3, status: "In Progress" }, [
+      { startAt: start + 3 * HOUR, endAt: start + 5 * HOUR }
+    ]);
+    expect([job2?.placedStart, job2?.placedEnd]).toEqual([
+      "2026-01-05T00:00:00.000Z",
+      "2026-01-05T03:00:00.000Z"
+    ]);
+  });
+
+  it("queues two running ops on one machine in the order given", () => {
+    const holds = startedOperationHolds({
+      operations: [
+        { jobId: "job-a", readableJobId: "JA", workCenterId: "wc1", hours: 1 },
+        { jobId: "job-b", readableJobId: "JB", workCenterId: "wc1", hours: 2 }
+      ],
+      windowsByWorkCenter: windows,
+      reservations: [
+        {
+          resourceKind: "WorkCenter",
+          resourceId: "wc1",
+          startAt: start,
+          endAt: start + HOUR,
+          jobId: "job-x",
+          readableJobId: "JX",
+          jobOperationBatchId: null
+        }
+      ],
+      now: start,
+      horizonEnd: start + 30 * 24 * HOUR,
+      timeZone: "UTC"
+    });
     expect(
-      mergeCrossJobOperations(
-        [operation("a", "wc1")],
-        new Map([["a", operation("a", null)]]),
-        ["wc1"]
-      )
-    ).toEqual([]);
+      holds.map((h) => [h.jobId, h.startAt - start, h.endAt - start])
+    ).toEqual([
+      ["job-a", HOUR, 2 * HOUR],
+      ["job-b", 2 * HOUR, 4 * HOUR]
+    ]);
+  });
+});
+
+describe("startedOperationsToHold", () => {
+  const started = (overrides: Partial<BaseOperation>): BaseOperation => ({
+    id: "op",
+    jobId: "job",
+    processId: "proc",
+    workCenterId: "wc1",
+    status: "In Progress",
+    operationType: "Process",
+    setupTime: 0,
+    laborTime: 2,
+    laborUnit: "Total Hours",
+    machineTime: 0,
+    operationQuantity: 1,
+    quantityComplete: 0,
+    ...overrides
+  });
+  const holdIds = (
+    operations: BaseOperation[],
+    validWorkCenterIds = new Set(["wc1"])
+  ) =>
+    startedOperationsToHold({
+      jobs: [{ jobId: "job", readableJobId: "J", status: "Ready", operations }],
+      skipOperationIds: new Set(),
+      operationsWithEvents: new Set(),
+      validWorkCenterIds
+    }).map((h) => h.operationId);
+
+  it("holds a started op on the work center the selector keeps it on", () => {
+    expect(holdIds([started({ id: "op-run" })])).toEqual(["op-run"]);
+  });
+
+  // The selector gives an op with no process no candidate, so it never runs
+  // on its stored machine this run: holding that machine idles it.
+  // The selector does not keep it there either: holding it books a plant job
+  // on another location's machine.
+  it("does not hold a started op on a work center that is not active at the location", () => {
+    expect(holdIds([started({ id: "op-moved" })], new Set(["wc2"]))).toEqual(
+      []
+    );
   });
 });

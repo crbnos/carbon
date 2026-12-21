@@ -8,25 +8,27 @@ import {
   DEFAULT_HEADER_OPTIONS,
   type DocumentBlock,
   type DocumentBlockType,
+  type DocumentEditType,
   type DocumentSettings,
   type DocumentTemplateType,
   type DocumentTheme,
   diffDocumentEdit,
   HEADER_TEXT_KEYS,
   type HeaderOptions,
-  keepSummaryWithLineItems,
+  type HeaderParts,
+  withFixedPlaces,
   type TextProblem,
   validateDocumentEdit,
   validateTemplateText
 } from "@carbon/documents/template";
 import {
+  type DocumentFormats,
   isPartNumberDisplay,
   type PartNumberDisplay,
   type PartNumberDisplaySummary,
   type PartNumberParty
 } from "@carbon/documents/utils";
-import { getLogger } from "@carbon/logger";
-import { useAction } from "@carbon/query";
+import { useAction, useLoaderQuery } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import { toast } from "@carbon/react";
 import { arrayMove } from "@dnd-kit/sortable";
@@ -37,7 +39,6 @@ import {
   type PropsWithChildren,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef
 } from "react";
@@ -45,12 +46,26 @@ import type { StoreApi } from "zustand";
 import { createStore, useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
-const logger = getLogger("erp", "document-template-editor");
-
 export type AddableBlockType = Extract<
   DocumentBlockType,
   "richText" | "keyValue" | "spacer"
 >;
+
+/** A block the user adds: its type, and what that type needs. */
+type NewBlock =
+  | { type: AddableBlockType }
+  | { type: "shared"; sectionId: string }
+  | { type: "customField"; fieldId: string; label: string }
+  /** `withLabel` seeds an empty label (key-value). */
+  | { type: "field"; withLabel: boolean };
+
+/** How `focusText` shows the text. */
+interface FocusTextOptions {
+  /** A click on the page chose it. */
+  fromPage?: boolean;
+  /** Put the caret in it; defaults to `fromPage`. */
+  caret?: boolean;
+}
 
 export interface SectionRef {
   id: string;
@@ -112,6 +127,9 @@ export interface DocumentMode {
   partNumbersLocked?: boolean;
   /** The item lines a pick sets. */
   partNumberLineCount?: number;
+  /** Which document's edit this is: what it may change (`editLockedTokens`)
+   *  and how it is checked (`validateDocumentEdit`) follow from it. */
+  editType: DocumentEditType;
 }
 
 /** The persisted shape — what `isDirty` compares and what `save` writes. */
@@ -136,19 +154,30 @@ interface EditorSnapshot {
   partNumberDisplay: PartNumberDisplaySummary;
 }
 
-interface EditorState extends EditorSnapshot {
-  // immutable context (from the loader)
-  documentType: DocumentTemplateType;
+/**
+ * What the route loaded for the editor. It stays out of the store, so a
+ * revalidated loader reaches every reader (a section saved in its own modal).
+ */
+interface EditorData {
   /** All shared sections available to reference (id, name, placement). */
   sections: SectionRef[];
   /** Custom fields available to insert as blocks. */
   customFields: CustomFieldRef[];
-  /** Company terms setting — seeds the Terms block when it has no content. */
-  termsSeed?: JSONContent;
   /** Real records the preview can render against. */
   previewEntities: PreviewEntity[];
+  /** Company terms setting — seeds the Terms block when it has no content. */
+  termsSeed?: JSONContent;
   /** Whether the company has a watermark logo set (gates the watermark toggle). */
   hasWatermark: boolean;
+  /** What prints until the template or the document sets its own. */
+  companyFormats: DocumentFormats;
+  /** Where the values the preview prints are read (`usePrintedValues`). */
+  valuesPath: string;
+}
+
+interface EditorState extends EditorSnapshot {
+  // immutable context, read by the actions and selectors below
+  documentType: DocumentTemplateType;
   // ui state
   selectedId: string | null;
   /** Selected record id for live-data preview (null = sample data). */
@@ -169,8 +198,6 @@ interface EditorState extends EditorSnapshot {
   textFocus: TextFocus | null;
   /** Set when the editor edits one record's document, not the template. */
   document: DocumentMode | null;
-  /** What the preview prints from: the sample's or a record's, once read. */
-  documentValues: CollectedValues | null;
   /** Snapshot of the last-saved state; drives `isDirty` and `reset`. */
   baseline: EditorSnapshot;
   // actions
@@ -180,22 +207,13 @@ interface EditorState extends EditorSnapshot {
   refreshPreview: () => void;
   setLabelSizeId: (id: string) => void;
   /** Select the panel that edits this text and show the text in it. */
-  focusText: (
-    scope: string,
-    key: string,
-    fromPage?: boolean,
-    caret?: boolean
-  ) => void;
-  setDocumentValues: (values: CollectedValues | null) => void;
+  focusText: (scope: string, key: string, options?: FocusTextOptions) => void;
   setNotes: (notes: JSONContent | null) => void;
   setPartNumberDisplay: (value: PartNumberDisplay) => void;
   /** Document mode: drop this document's edits, back to the company template. */
   resetToTemplate: () => void;
-  addBlock: (type: AddableBlockType) => void;
-  addSharedBlock: (sectionId: string) => void;
-  addCustomFieldBlock: (fieldId: string, label: string) => void;
-  /** Add a single-line field. `withLabel` seeds an empty label (key-value). */
-  addField: (withLabel: boolean) => void;
+  /** Add a block at the end of the body and select it. */
+  addBlock: (block: NewBlock) => void;
   removeBlock: (id: string) => void;
   toggleVisible: (id: string) => void;
   reorder: (activeId: string, overId: string) => void;
@@ -216,6 +234,8 @@ interface EditorState extends EditorSnapshot {
 export interface DocumentTemplateProps {
   documentType: DocumentTemplateType;
   actionPath: string;
+  /** Where the values the preview prints are read. */
+  valuesPath: string;
   initialBlocks: DocumentBlock[];
   initialTheme: DocumentTheme;
   initialSettings: DocumentSettings;
@@ -226,6 +246,7 @@ export interface DocumentTemplateProps {
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
+  companyFormats: DocumentFormats;
   /** Company's configured label stock (tracking-label only); seeds the picker. */
   initialLabelSizeId?: string;
   /** Edit one record's document instead of the company template. */
@@ -263,15 +284,38 @@ function seedHeaderConfig(
   return { ...DEFAULT_HEADER_OPTIONS, ...(stored ?? {}) };
 }
 
-function createBlock(type: AddableBlockType): DocumentBlock {
+function createBlock(block: NewBlock): DocumentBlock {
   const id = nanoid();
-  switch (type) {
+  switch (block.type) {
     case "richText":
-      return { id, type, visible: true, content: { type: "doc", content: [] } };
+      return {
+        id,
+        type: "richText",
+        visible: true,
+        content: { type: "doc", content: [] }
+      };
     case "keyValue":
-      return { id, type, visible: true, rows: [] };
+      return { id, type: "keyValue", visible: true, rows: [] };
     case "spacer":
-      return { id, type, visible: true, variant: "space" };
+      return { id, type: "spacer", visible: true, variant: "space" };
+    case "shared":
+      return { id, type: "shared", visible: true, sectionId: block.sectionId };
+    case "customField":
+      return {
+        id,
+        type: "customField",
+        visible: true,
+        fieldId: block.fieldId,
+        label: block.label
+      };
+    case "field":
+      return {
+        id,
+        type: "field",
+        visible: true,
+        value: "",
+        ...(block.withLabel ? { label: "" } : {})
+      };
   }
 }
 
@@ -313,6 +357,28 @@ export function changedPartNumberDisplay(
     : undefined;
 }
 
+/** Whether one document added this block: the company template has no such id. */
+export function isAddedBlock(
+  document: Pick<DocumentMode, "template"> | null,
+  id: string
+): boolean {
+  return (
+    document !== null && !document.template.blocks.some((b) => b.id === id)
+  );
+}
+
+/** The header parts after one switch; a part equal to the company's header leaves no key. */
+export function withHeaderPart(
+  parts: HeaderParts | undefined,
+  company: HeaderOptions,
+  key: keyof HeaderParts,
+  value: boolean
+): HeaderParts | undefined {
+  const { [key]: _, ...rest } = parts ?? {};
+  const next = value === company[key] ? rest : { ...rest, [key]: value };
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
 /** What is wrong with the draft: all of a template; only the edit, on one document. */
 export function draftProblems(
   s: Pick<EditorState, "documentType" | "document" | "blocks" | "settings">
@@ -320,7 +386,7 @@ export function draftProblems(
   const draft = { blocks: s.blocks, settings: s.settings };
   return s.document
     ? validateDocumentEdit(
-        s.documentType,
+        s.document.editType,
         s.document.template,
         diffDocumentEdit(s.documentType, s.document.template, draft)
       )
@@ -344,6 +410,9 @@ function useDescribeProblem() {
       }
       if (problem.code === "amountChanged") {
         return t`A number or sign next to a figure changes what it says. Put a word between them.`;
+      }
+      if (problem.code === "invalidLayout") {
+        return t`This document cannot print this layout.`;
       }
       return t`This text is not part of this document`;
     },
@@ -393,17 +462,11 @@ function createEditorStore(props: DocumentTemplateProps) {
     ...initial,
     baseline: snapshot(initial),
     documentType: props.documentType,
-    sections: props.sections,
-    customFields: props.customFields,
-    termsSeed: props.termsSeed,
-    previewEntities: props.previewEntities,
-    hasWatermark: props.hasWatermark,
     selectedId: null,
     previewId: null,
     previewNonce: 0,
     labelSizeId: props.initialLabelSizeId ?? "label4x2",
     textFocus: null,
-    documentValues: null,
     document: props.document ?? null,
 
     select: (id) => set({ selectedId: id, textFocus: null }),
@@ -424,7 +487,7 @@ function createEditorStore(props: DocumentTemplateProps) {
             }
           : {}
       ),
-    focusText: (scope, key, fromPage = false, caret = fromPage) =>
+    focusText: (scope, key, { fromPage = false, caret = fromPage } = {}) =>
       set((s) => ({
         selectedId: panelFor(s.blocks, scope, key),
         textFocus: {
@@ -435,39 +498,9 @@ function createEditorStore(props: DocumentTemplateProps) {
           nonce: (s.textFocus?.nonce ?? 0) + 1
         }
       })),
-    setDocumentValues: (documentValues) => set({ documentValues }),
 
-    addBlock: (type) => {
-      const block = createBlock(type);
-      set((s) => ({ blocks: [...s.blocks, block], selectedId: block.id }));
-    },
-    addSharedBlock: (sectionId) => {
-      const block: DocumentBlock = {
-        id: nanoid(),
-        type: "shared",
-        visible: true,
-        sectionId
-      };
-      set((s) => ({ blocks: [...s.blocks, block], selectedId: block.id }));
-    },
-    addCustomFieldBlock: (fieldId, label) => {
-      const block: DocumentBlock = {
-        id: nanoid(),
-        type: "customField",
-        visible: true,
-        fieldId,
-        label
-      };
-      set((s) => ({ blocks: [...s.blocks, block], selectedId: block.id }));
-    },
-    addField: (withLabel) => {
-      const block: DocumentBlock = {
-        id: nanoid(),
-        type: "field",
-        visible: true,
-        value: "",
-        ...(withLabel ? { label: "" } : {})
-      };
+    addBlock: (newBlock) => {
+      const block = createBlock(newBlock);
       set((s) => ({ blocks: [...s.blocks, block], selectedId: block.id }));
     },
     removeBlock: (id) =>
@@ -487,7 +520,7 @@ function createEditorStore(props: DocumentTemplateProps) {
         const to = s.blocks.findIndex((b) => b.id === overId);
         if (from === -1 || to === -1) return {};
         return {
-          blocks: keepSummaryWithLineItems(arrayMove(s.blocks, from, to))
+          blocks: withFixedPlaces(arrayMove(s.blocks, from, to))
         };
       }),
     updateBlock: (id, patch) =>
@@ -515,9 +548,42 @@ function createEditorStore(props: DocumentTemplateProps) {
   }));
 }
 
+const SNAPSHOT_FIELDS = [
+  "blocks",
+  "theme",
+  "settings",
+  "headerSectionId",
+  "footerSectionId",
+  "headerConfig",
+  "notes",
+  "partNumberDisplay"
+] as const satisfies readonly (keyof EditorSnapshot)[];
+
+// The store replaces a field's object on each change, never mutates it, so an
+// object's JSON is computed once. Comparing JSON, not references, keeps a
+// change undone by hand (a character typed, then deleted) clean.
+const jsonOf = new WeakMap<object, string>();
+
+function cachedJson(value: object): string {
+  let json = jsonOf.get(value);
+  if (json === undefined) {
+    json = JSON.stringify(value);
+    jsonOf.set(value, json);
+  }
+  return json;
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  return cachedJson(a) === cachedJson(b);
+}
+
 /** True when the editable state diverges from the last-saved baseline. */
 function selectIsDirty(s: EditorState): boolean {
-  return JSON.stringify(snapshot(s)) !== JSON.stringify(s.baseline);
+  return SNAPSHOT_FIELDS.some(
+    (field) => !sameValue(s[field], s.baseline[field])
+  );
 }
 
 interface EditorContextValue {
@@ -529,6 +595,7 @@ interface EditorContextValue {
 }
 
 const EditorContext = createContext<EditorContextValue | null>(null);
+const EditorDataContext = createContext<EditorData | null>(null);
 
 function useEditorContext(): EditorContextValue {
   const ctx = useContext(EditorContext);
@@ -540,9 +607,26 @@ function useEditorContext(): EditorContextValue {
   return ctx;
 }
 
-/** Subscribe to a slice of the editor store (preferred for new code). */
+/** Subscribe to a slice of the editor store. */
 export function useEditorStore<T>(selector: (s: EditorState) => T): T {
   return useStore(useEditorContext().store, selector);
+}
+
+/** What the route loaded for the editor. */
+export function useEditorData(): EditorData {
+  const data = useContext(EditorDataContext);
+  if (!data) {
+    throw new Error(
+      "Document template hooks must be used within a DocumentTemplateProvider"
+    );
+  }
+  return data;
+}
+
+/** Save the draft, refuse a draft with a problem, and whether a save is in flight. */
+export function useEditorSave() {
+  const { save, refuseDraft, isSaving } = useEditorContext();
+  return { save, refuseDraft, isSaving };
 }
 
 const PickBlockContext = createContext<((id: string) => void) | null>(null);
@@ -567,13 +651,26 @@ export function DocumentTemplateProvider({
   if (!storeRef.current) storeRef.current = createEditorStore(props);
   const store = storeRef.current;
 
-  // Sections are reference data, not draft state: the section modal saves them
-  // through its own action and the route loader revalidates. Resync them into
-  // the store so a reopened modal seeds from the fresh row (e.g. the footer's
-  // registration-line config), leaving the user's draft untouched.
-  useEffect(() => {
-    store.setState({ sections: props.sections });
-  }, [store, props.sections]);
+  const data = useMemo<EditorData>(
+    () => ({
+      sections: props.sections,
+      customFields: props.customFields,
+      previewEntities: props.previewEntities,
+      termsSeed: props.termsSeed,
+      hasWatermark: props.hasWatermark,
+      companyFormats: props.companyFormats,
+      valuesPath: props.valuesPath
+    }),
+    [
+      props.sections,
+      props.customFields,
+      props.previewEntities,
+      props.termsSeed,
+      props.hasWatermark,
+      props.companyFormats,
+      props.valuesPath
+    ]
+  );
 
   const { t } = useLingui();
   const describeProblem = useDescribeProblem();
@@ -612,7 +709,9 @@ export function DocumentTemplateProvider({
     const s = store.getState();
     const first = draftProblems(s)[0];
     if (!first) return false;
-    if (first.code !== "valueLocked") s.focusText(first.blockId, first.field);
+    if (first.code !== "valueLocked" && first.code !== "invalidLayout") {
+      s.focusText(first.blockId, first.field);
+    }
     toast.error(describeProblem(first));
     return true;
   }, [store, describeProblem]);
@@ -652,7 +751,11 @@ export function DocumentTemplateProvider({
   );
 
   return (
-    <EditorContext.Provider value={value}>{children}</EditorContext.Provider>
+    <EditorContext.Provider value={value}>
+      <EditorDataContext.Provider value={data}>
+        {children}
+      </EditorDataContext.Provider>
+    </EditorContext.Provider>
   );
 }
 
@@ -660,73 +763,35 @@ export function useIsDirty() {
   return useEditorStore(selectIsDirty);
 }
 
-/**
- * Loads the values a preview prints, for its clicks and a document's pencils. A
- * plain fetch, because a fetcher's failure replaces the whole page with its error
- * screen. Without the values a click reads only the words, and there are no
- * pencils.
- */
-export function useLoadPrintedValues(path: string) {
-  const setDocumentValues = useEditorStore((s) => s.setDocumentValues);
-
-  useEffect(() => {
-    setDocumentValues(null);
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const response = await fetch(path, { signal: controller.signal });
-        if (!response.ok) return;
-        const values: { data: CollectedValues } = await response.json();
-        if (!controller.signal.aborted) setDocumentValues(values.data);
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          logger.error("Failed to read the printed values", { error });
-        }
-      }
-    })();
-    return () => controller.abort();
-  }, [path, setDocumentValues]);
+/** The query of the values URL: the picked record and the draft's formats. */
+function selectValuesSearch(s: EditorState): string {
+  const params = new URLSearchParams(
+    s.previewId ? { previewId: s.previewId } : {}
+  );
+  for (const [key, value] of Object.entries(s.settings.formats ?? {})) {
+    if (value) params.set(key, value);
+  }
+  return params.toString();
 }
 
 /**
- * Back-compat accessor returning the full editor API in one object. New code
- * should prefer `useEditorStore(selector)` to subscribe to a narrow slice.
+ * The values the preview prints, for its clicks and a document's pencils, read
+ * again when the draft's formats change how they print. Null until they arrive,
+ * and when they cannot be read: a click then reads only the words, and there
+ * are no pencils.
  */
-export function useDocumentTemplate() {
-  const { save, refuseDraft, isSaving } = useEditorContext();
-  const state = useEditorStore(
-    useShallow((s) => ({
-      documentType: s.documentType,
-      blocks: s.blocks,
-      theme: s.theme,
-      settings: s.settings,
-      headerSectionId: s.headerSectionId,
-      footerSectionId: s.footerSectionId,
-      headerConfig: s.headerConfig,
-      sections: s.sections,
-      customFields: s.customFields,
-      termsSeed: s.termsSeed,
-      previewEntities: s.previewEntities,
-      hasWatermark: s.hasWatermark,
-      previewId: s.previewId,
-      selectedId: s.selectedId,
-      select: s.select,
-      setPreviewId: s.setPreviewId,
-      addBlock: s.addBlock,
-      addSharedBlock: s.addSharedBlock,
-      addCustomFieldBlock: s.addCustomFieldBlock,
-      addField: s.addField,
-      removeBlock: s.removeBlock,
-      toggleVisible: s.toggleVisible,
-      reorder: s.reorder,
-      updateBlock: s.updateBlock,
-      setThemeColor: s.setThemeColor,
-      setSetting: s.setSetting,
-      setHeaderSection: s.setHeaderSection,
-      setFooterSection: s.setFooterSection,
-      setHeaderConfig: s.setHeaderConfig,
-      reset: s.reset
-    }))
+export function usePrintedValues(): CollectedValues | null {
+  const { valuesPath } = useEditorData();
+  const isDocument = useEditorStore((s) => s.document !== null);
+  const search = useEditorStore(selectValuesSearch);
+  const values = useLoaderQuery<{ data: CollectedValues }>(
+    search ? `${valuesPath}?${search}` : valuesPath,
+    // Each attempt renders the whole PDF on the server.
+    { keepPreviousData: true, retry: false }
   );
-  return { ...state, save, refuseDraft, isSaving };
+  // One document's editor is keyed by its record, so the values it keeps are
+  // its own in the last formats, and the pencils stay. A template's preview
+  // can switch records, and another record's values never show.
+  if (values.isPlaceholderData && !isDocument) return null;
+  return values.data?.data ?? null;
 }

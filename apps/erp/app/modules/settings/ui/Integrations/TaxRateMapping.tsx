@@ -97,6 +97,9 @@ type TaxRateMappingProps = {
    *  offers. */
   staleMappingKeys: string[];
   unmapped: UnmappedTaxCodeRow[];
+  /** The directions the provider maps codes in: a US QuickBooks company has
+   *  no purchase tax, so it maps sales only. */
+  directions: readonly TaxDirection[];
   /** Directions that use codes but whose fallback row is unmapped: their
    *  exempt and zero-rated lines go out with no tax. */
   unmappedFallbackDirections: TaxDirection[];
@@ -115,6 +118,7 @@ export function TaxRateMapping({
   mappings,
   staleMappingKeys,
   unmapped,
+  directions,
   unmappedFallbackDirections,
   proposals
 }: TaxRateMappingProps) {
@@ -136,8 +140,10 @@ export function TaxRateMapping({
     [noTaxCodeId, taxCodes, t]
   );
   const stale = useMemo(() => new Set(staleMappingKeys), [staleMappingKeys]);
+  const isStale = (taxCodeId: string, direction: TaxDirection) =>
+    stale.has(mappingKey(taxCodeId, direction));
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "settings");
+  const canUpdate = permissions.has({ "settings.integrations": "Edit" });
   const percentFormatter = usePercentFormatter();
   const [showMatchDrawer, setShowMatchDrawer] = useState(false);
 
@@ -192,8 +198,8 @@ export function TaxRateMapping({
       code={code}
       isFallback={code.id === noTaxCodeId}
       stale={{
-        sales: stale.has(mappingKey(code.id, "sales")),
-        purchase: stale.has(mappingKey(code.id, "purchase"))
+        sales: isStale(code.id, "sales"),
+        purchase: isStale(code.id, "purchase")
       }}
       formatRate={formatRate}
       sales={mappingsByKey.get(mappingKey(code.id, "sales")) ?? null}
@@ -201,6 +207,7 @@ export function TaxRateMapping({
       salesOptions={salesOptions}
       purchaseOptions={purchaseOptions}
       required={requiredByCode.get(code.id) ?? null}
+      mapsPurchases={directions.includes("purchase")}
       canUpdate={canUpdate}
     />
   );
@@ -411,6 +418,7 @@ function TaxCodeMappingRowForm({
   salesOptions,
   purchaseOptions,
   required,
+  mapsPurchases,
   canUpdate
 }: {
   code: CarbonTaxCodeOption;
@@ -422,6 +430,7 @@ function TaxCodeMappingRowForm({
   salesOptions: ProviderTaxRateOption[];
   purchaseOptions: ProviderTaxRateOption[];
   required: Set<TaxDirection> | null;
+  mapsPurchases: boolean;
   canUpdate: boolean;
 }) {
   const { t } = useLingui();
@@ -438,7 +447,7 @@ function TaxCodeMappingRowForm({
   const placeholder = (direction: TaxDirection) =>
     required?.has(direction)
       ? t`Required`
-      : direction === "purchase" && code.reverseCharge
+      : direction === "purchase" && (code.reverseCharge || !mapsPurchases)
         ? t`Not needed`
         : t`Select provider rate`;
 
@@ -489,11 +498,17 @@ function TaxCodeMappingRowForm({
           name="purchaseExternalId"
           options={purchaseChoices}
           placeholder={placeholder("purchase")}
+          isReadOnly={!mapsPurchases}
         />
         {staleNote("purchase")}
       </div>
       <div className="w-[60px] shrink-0">
-        <Submit size="sm" variant="secondary" isDisabled={!canUpdate}>
+        <Submit
+          size="sm"
+          variant="secondary"
+          isDisabled={!canUpdate}
+          hideShortcutKey
+        >
           <Trans>Save</Trans>
         </Submit>
       </div>

@@ -2,19 +2,15 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   buildTaxCodeMappingLookup,
-  NO_TAX_CODE_MAPPING_ID
+  NO_TAX_CODE_MAPPING_ID,
+  noTaxCodeFallbackDirections
 } from "../../core/tax-mapping";
 import type { Xero } from "./models";
 import { toXeroTaxRateOptions } from "./provider";
-import {
-  resolveXeroTaxType,
-  XERO_NO_TAX,
-  type XeroTaxContext,
-  XeroTaxContextLoader
-} from "./tax";
+import { resolveXeroTaxType, XERO_NO_TAX, type XeroTaxContext } from "./tax";
 
 const RATES: Xero.TaxRate[] = [
   {
@@ -83,44 +79,6 @@ const line = {
 };
 
 describe("resolveXeroTaxType", () => {
-  it("sends a Reverse Charge purchase line at NONE without a mapping", () => {
-    expect(
-      resolveXeroTaxType({
-        ...line,
-        context: context(),
-        taxCodeId: "ecrc",
-        taxPercent: 0,
-        taxAmount: 0
-      })
-    ).toBe(XERO_NO_TAX);
-  });
-
-  it("sends an exempt sales line at the fallback rate in a company that uses codes", () => {
-    expect(
-      resolveXeroTaxType({
-        ...line,
-        context: context(),
-        direction: "sales",
-        taxCodeId: null,
-        taxPercent: 0,
-        taxAmount: 0
-      })
-    ).toBe("ZERORATEDOUTPUT");
-  });
-
-  it("keeps NONE for an untaxed line where the direction has no fallback", () => {
-    expect(
-      resolveXeroTaxType({
-        ...line,
-        context: context({ noTaxCodeFallback: new Set() }),
-        direction: "sales",
-        taxCodeId: null,
-        taxPercent: 0,
-        taxAmount: 0
-      })
-    ).toBe(XERO_NO_TAX);
-  });
-
   it("refuses a rate Xero cannot apply to the line's account class", () => {
     expect(() =>
       resolveXeroTaxType({ ...line, context: context(), accountCode: "2125" })
@@ -138,114 +96,51 @@ describe("resolveXeroTaxType", () => {
   });
 });
 
-describe("XeroTaxContextLoader", () => {
-  const db = (
-    codes: Array<Record<string, unknown>>,
-    mappings: Array<Record<string, unknown>> = []
-  ) =>
-    ({
-      selectFrom: (table: string) => {
-        const builder: Record<string, unknown> = {
-          select: () => builder,
-          where: () => builder,
-          execute: async () =>
-            table === "taxCode"
-              ? codes
-              : table === "externalIntegrationMapping"
-                ? mappings
-                : []
-        };
-        return builder;
-      }
-    }) as never;
-  const salesFallback = {
-    entityId: `${NO_TAX_CODE_MAPPING_ID}:sales`,
-    externalId: "ZERORATEDOUTPUT",
-    metadata: { externalName: "Zero Rated Income", externalRate: 0 }
+// Which company's and provider's mappings the loader reads is tested in
+// tests/integration/integrations/accounting-sync/xero-documents.ee.test.ts.
+describe("the no-tax-code fallback", () => {
+  const used = [
+    {
+      id: "uk20",
+      name: "UK 20%",
+      active: true,
+      reverseCharge: false,
+      usedForSales: true,
+      usedForPurchase: false
+    }
+  ];
+  const fallback = {
+    taxCodeId: NO_TAX_CODE_MAPPING_ID,
+    direction: "sales" as const
   };
-  const salesCode = {
-    id: "uk20",
-    name: "UK 20%",
-    active: true,
-    calculationType: "Normal",
-    usedForSales: true,
-    usedForPurchase: false
+  const untaxed = {
+    ...line,
+    taxCodeId: null,
+    taxPercent: 0,
+    taxAmount: 0,
+    direction: "sales" as const
   };
-  const provider = () => ({
-    listTaxRates: vi.fn(async () => RATES),
-    listChartOfAccounts: vi.fn(async () => [])
-  });
-  const args = { companyId: "c1", integration: "xero" };
-  const untaxed = { taxCodeId: null, taxPercent: 0, taxAmount: 0 };
 
-  it("reads no catalog for untaxed lines in a company with no codes", async () => {
-    const reads = provider();
-    const loader = new XeroTaxContextLoader(db([]), args, reads);
-    const loaded = await loader.forLines("sales", [untaxed]);
-    expect(loaded.catalogLoaded).toBe(false);
-    expect(reads.listTaxRates).not.toHaveBeenCalled();
-  });
-
-  it("reads the catalog for untaxed lines once the direction uses codes and maps the fallback", async () => {
-    const reads = provider();
-    const loader = new XeroTaxContextLoader(
-      db([salesCode], [salesFallback]),
-      args,
-      reads
-    );
-    const loaded = await loader.forLines("sales", [untaxed]);
-    expect(loaded.catalogLoaded).toBe(true);
-    expect(loaded.noTaxCodeFallback).toEqual(new Set(["sales"]));
+  it("sends untaxed lines at the mapped fallback once the direction uses codes", () => {
+    const noTaxCodeFallback = noTaxCodeFallbackDirections(used, [fallback]);
+    expect(noTaxCodeFallback).toEqual(new Set(["sales"]));
     expect(
       resolveXeroTaxType({
-        ...line,
         ...untaxed,
-        context: loaded,
-        direction: "sales"
+        context: context({ noTaxCodeFallback })
       })
     ).toBe("ZERORATEDOUTPUT");
-    expect((await loader.forLines("purchase", [untaxed])).catalogLoaded).toBe(
-      false
-    );
   });
 
-  it("sends untaxed lines at NONE, never parks, while the fallback is unmapped", async () => {
-    const reads = provider();
-    const loader = new XeroTaxContextLoader(db([salesCode]), args, reads);
-    const loaded = await loader.forLines("sales", [untaxed]);
-    expect(loaded.catalogLoaded).toBe(false);
-    expect(loaded.noTaxCodeFallback).toEqual(new Set());
+  it("sends untaxed lines at NONE, never parks, while the fallback is unmapped", () => {
+    const noTaxCodeFallback = noTaxCodeFallbackDirections(used, []);
+    expect(noTaxCodeFallback).toEqual(new Set());
     expect(
       resolveXeroTaxType({
-        ...line,
         ...untaxed,
-        context: loaded,
-        direction: "sales"
+        context: context({ noTaxCodeFallback })
       })
     ).toBe(XERO_NO_TAX);
-    expect(reads.listTaxRates).not.toHaveBeenCalled();
-  });
-
-  it("needs no catalog for a Reverse Charge purchase line", async () => {
-    const reads = provider();
-    const loader = new XeroTaxContextLoader(
-      db([
-        {
-          id: "ecrc",
-          name: "EC Reverse Charge",
-          active: true,
-          calculationType: "Reverse Charge",
-          usedForSales: false,
-          usedForPurchase: true
-        }
-      ]),
-      args,
-      reads
-    );
-    const loaded = await loader.forLines("purchase", [
-      { taxCodeId: "ecrc", taxPercent: 0, taxAmount: 0 }
-    ]);
-    expect(loaded.catalogLoaded).toBe(false);
-    expect(loaded.reverseChargeCodeIds).toEqual(new Set(["ecrc"]));
+    expect(noTaxCodeFallbackDirections([], [fallback])).toEqual(new Set());
   });
 });

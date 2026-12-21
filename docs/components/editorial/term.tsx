@@ -16,10 +16,14 @@
  * An unknown key renders the text plainly — a glossary gap never breaks prose or
  * leaves a dotted underline that opens nothing.
  */
+import {
+  getDefinitionText,
+  getTermText,
+  lookupEntry
+} from "@carbon/content/glossary";
 import * as Popover from "@radix-ui/react-popover";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { getDefinitionText, getTermText, lookupEntry } from "@carbon/content/glossary";
 
 function slugify(text: string) {
   return text

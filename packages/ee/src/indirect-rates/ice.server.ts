@@ -9,7 +9,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { MONTH_NUMBER } from "@carbon/utils";
+import { MONTH_NUMBER } from "@carbon/utils/accounting";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { requireEntitlement } from "../entitlements.server";

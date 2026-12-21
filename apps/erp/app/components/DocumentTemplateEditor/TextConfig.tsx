@@ -28,7 +28,7 @@ import {
   LuChevronUp,
   LuMousePointerClick
 } from "react-icons/lu";
-import { useDocumentTemplate, useEditorStore, useTextErrors } from "./context";
+import { useEditorStore, usePrintedValues, useTextErrors } from "./context";
 import { MergeFieldMenu } from "./MergeFieldMenu";
 import { useMergeFieldName } from "./mergeFieldNames";
 import { groupTexts, wordName } from "./previewText";
@@ -44,7 +44,8 @@ type StoredText = { text?: Record<string, string>; hidden?: string[] };
  * time: picked in the list or by a click on the page.
  */
 export function TextConfig({ block }: { block: DocumentBlock }) {
-  const { documentType, updateBlock } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const entries = getTextEntries(documentType, block.type);
   if (entries.length === 0) return null;
 
@@ -69,7 +70,9 @@ export function DocumentTextConfig({
   only?: string[];
   except?: string[];
 }) {
-  const { documentType, settings, setSetting } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
+  const settings = useEditorStore((s) => s.settings);
+  const setSetting = useEditorStore((s) => s.setSetting);
   const entries = getTextEntries(documentType, "document").filter(
     (entry) =>
       (!only || only.includes(entry.key)) && !(except ?? []).includes(entry.key)
@@ -102,7 +105,7 @@ function WordsSection({
   onChange: (next: StoredText) => void;
 }) {
   const { t } = useLingui();
-  const { documentType } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
   const textErrors = useTextErrors();
   const textFocus = useEditorStore((s) => s.textFocus);
   const focusText = useEditorStore((s) => s.focusText);
@@ -223,12 +226,18 @@ function WordsSection({
         isHidden={hidden.includes(entry.key)}
         error={textErrors[`${scope}:${entry.key}`]}
         focusNonce={target?.caret ? target.nonce : undefined}
-        onText={(value) =>
+        onText={(value) => {
+          // A text typed back to its default is not stored, so it follows the default.
+          const { [entry.key]: _, ...others } = stored.text ?? {};
+          const text =
+            value === entry.default
+              ? others
+              : { ...others, [entry.key]: value };
           onChange({
-            text: { ...stored.text, [entry.key]: value },
+            text: Object.keys(text).length > 0 ? text : undefined,
             hidden: stored.hidden
-          })
-        }
+          });
+        }}
         onShown={(shown) => {
           const others = hidden.filter((k) => k !== entry.key);
           const next = shown ? others : [...others, entry.key];
@@ -277,7 +286,8 @@ function WordEditor({
   onShown: (shown: boolean) => void;
 }) {
   const { t } = useLingui();
-  const { documentType, blocks, settings } = useDocumentTemplate();
+  const blocks = useEditorStore((s) => s.blocks);
+  const settings = useEditorStore((s) => s.settings);
   const locked = useEditorStore((s) => s.document?.locked ?? false);
   const input = useRef<WordInputHandle>(null);
 
@@ -289,21 +299,20 @@ function WordEditor({
   }, [focusNonce]);
 
   // A template's preview has values for its clicks; only a document changes them.
-  const documentValues = useEditorStore((s) =>
-    s.document ? s.documentValues : null
-  );
+  const editType = useEditorStore((s) => s.document?.editType);
+  const documentValues = usePrintedValues();
   const [editing, setEditing] = useState<{
     token: string;
     chip: HTMLElement;
   } | null>(null);
   const valuesHere = useMemo(
     () =>
-      documentValues
-        ? valueTargets(documentType, blocks, settings, documentValues).filter(
+      editType && documentValues
+        ? valueTargets(editType, blocks, settings, documentValues).filter(
             (target) => target.scope === scope
           )
         : [],
-    [documentValues, documentType, blocks, settings, scope]
+    [editType, documentValues, blocks, settings, scope]
   );
   const editableTokens = useMemo(
     () => new Set(valuesHere.map((target) => target.token)),

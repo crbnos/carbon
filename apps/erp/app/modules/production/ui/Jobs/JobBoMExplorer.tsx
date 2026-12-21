@@ -23,7 +23,9 @@ import type { JobMethod } from "../../production.utils";
 import type { ItemOrderStatus } from "../../types";
 import { JobOrderStatusBadge } from "./JobOrderStatus";
 
-// Keyed by material id (= the tree node's methodMaterialId); built by the loader.
+/**
+ * Keyed by material id (= the tree node's methodMaterialId); built by the loader.
+ */
 export type JobOrderStatusData = Record<string, ItemOrderStatus>;
 
 const OrderStatusContext = createContext<JobOrderStatusData>({});
@@ -86,7 +88,6 @@ function JobBoMExplorerContent({ method }: { method: FlatTree<JobMethod> }) {
   const isDetailsRoute =
     jobId && location.pathname === path.to.jobDetails(jobId);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: supress
   useEffect(() => {
     if (!selectedMaterialId) {
       if (isDetailsRoute) {
@@ -115,6 +116,7 @@ function JobBoMExplorerContent({ method }: { method: FlatTree<JobMethod> }) {
         selectNode(node.id);
       }
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- supress
   }, [selectedMaterialId, methodId, location.pathname, jobId]);
 
   return (
@@ -169,7 +171,13 @@ function JobNodeOrderStatus({
     ? orderStatusByMaterialId[node.data.methodMaterialId]
     : undefined;
 
-  return <JobOrderStatusBadge status={orderStatus} />;
+  return (
+    <JobOrderStatusBadge
+      status={orderStatus}
+      itemId={node.data.itemId}
+      methodType={node.data.methodType}
+    />
+  );
 }
 
 function getNodePath(node: FlatTreeItem<JobMethod>) {

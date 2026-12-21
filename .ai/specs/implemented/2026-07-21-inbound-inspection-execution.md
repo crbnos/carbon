@@ -1,10 +1,8 @@
 # Inbound Inspection Execution — Drawing + Features Grid
 
-> Status: implemented (branch feat/mes-assembly, migration 20260722040401)
+> Status: implemented (on main, migration 20260722040401)
 > Author: Brad Barbin (designed with Claude)
 > Date: 2026-07-21
-
-Research: [.ai/research/inbound-inspection-execution.md](../research/inbound-inspection-execution.md)
 
 ## TLDR
 
@@ -32,7 +30,7 @@ component so the same UI can be attached to job operations in MES next
 > `operationType = 'Inspection'` execute at `/x/inspection/{jobOperationId}` in
 > apps/mes against the same (now source-generic) inspection tables; the engine
 > moved to `@carbon/database/quality` so both apps share it. See
-> `.claude/rules/inspection-system.md` → "Job Operation → inspection flow".
+> `apps/erp/app/modules/quality/docs/inspection-system.md` → "Job Operation → inspection flow".
 
 ## Problem Statement
 
@@ -97,14 +95,14 @@ extends to FAI/Production slots later without schema change.
 | Document selection | `itemInspectionDocumentAssignment` junction (itemId × usage), Receipt slot only in v1, edited on item Quality tab | User decision Q2a. Extensible to FAI/Production via new enum values, mirroring SAP task-list usage without a per-receipt choice |
 | Valuation roll-up | Strict: cell auto-valuated vs tolerance, sample status fully derived, no override; disposition human-only | User decision Q3 (SAP: auto-valuate readings, never auto-reject the lot; overrides happen at MRB) |
 | Serial sample identity | Scan-first: scanning creates the sample column; non-serial pre-creates anonymous columns to max n | User decision Q4. Preserves sampled-once partial unique index and entity side effects |
-| Screen form factor | Dedicated full-screen tree `x+/inbound-inspection+/`, drawer retired | User decision Q5. Matches `x+/inspection+`/`x+/assembly+` editor pattern from `.ai/lessons.md` |
+| Screen form factor | Dedicated full-screen tree `x+/inbound-inspection+/`, drawer retired | User decision Q5. Matches `x+/inspection+`/`x+/assembly+` editor pattern |
 | Execution view reuse | `InboundInspectionView` built as a data-prop component (AssemblyView pattern) | Next step on this branch surfaces the same UI in MES against job operations; that attachment is out of this spec's scope |
 | Grid editing pattern | Inventory-count pattern: shared `Table` + `~/components/Editable` cells, `onCellEdit` posting per cell, spreadsheet keyboard nav | Explicit product direction; proven pattern in `InventoryCountLines.tsx` |
 | Feature cell types | Numeric features (nominal/tolerance) → number cell; non-numeric feature types → Pass/Fail toggle cell | 1factory Variable vs Attribute features |
 | Multi-tenancy (heuristic 1) | New tables carry `companyId` + RLS; PKs follow the inbound-inspection family (surrogate `id` PK, not composite) | Sibling tables `inboundInspection`/`inboundInspectionSample` use `id` PKs (Phase-2 rebuild, newest pattern for this subsystem); `itemInspectionDocumentAssignment` keys on `(itemId, usage, companyId)` like `itemSamplingPlan` keys on `itemId` |
 | Service shape (heuristic 2) | New reads in `quality.service.ts` (client first, `{data,error}`); write orchestration in `quality.server.ts` | Matches `upsertInboundInspectionSample`/`dispositionInboundInspection` |
 | RLS (heuristic 3) | SELECT/INSERT/UPDATE/DELETE policies gated by `quality_view/create/update/delete` on all new tables | Same as existing inbound-inspection tables |
-| Permissions (heuristic 4) | View = `quality_view`; record/disposition/assign = `quality_update` via `requirePermissions` | Same scopes the current routes use |
+| Permissions (heuristic 4) | View = `quality_view`; record/disposition/assign = `quality_update` via `authorize` | Same scopes the current routes use |
 | Forms (heuristic 5) | Assignment card uses `ValidatedForm` + zod validator + route action; grid cells post per-cell like inventory count (not a form) | Grid precedent is `onCellEdit` fetch, forms precedent is everywhere else |
 | Module layout (heuristic 6) | New validators in `quality.models.ts`, services in `quality.service.ts`/`quality.server.ts`, UI in `quality/ui/InboundInspections/`; inspection-document services stay in production module and are imported | No new module; inspection documents already live in production and are surfaced under quality nav |
 | Backward compatibility (heuristic 7) | No frozen surface touched. Old drawer routes replaced; in-flight lots (no `inspectionDocumentId`) run the fallback flow untouched | Inbound inspection is a recent internal surface; API docs regenerate from schema |
@@ -381,7 +379,6 @@ new migration forking the newest RPC definition).
   submodule is renamed **Inspections** (list `/x/quality/inspections`,
   execution `/x/inspection/{id}`, document editor moved to
   `/x/inspection-document/{id}`); new-company sequence prefix INS (existing
-  companies keep II). Plan: .ai/plans/2026-07-22-inspections-refactor.md.
-- 2026-07-21: Created after research
-  (`.ai/research/inbound-inspection-execution.md`) and grill interview; all
+  companies keep II).
+- 2026-07-21: Created after research and grill interview; all
   six open questions resolved with Brad before writing.

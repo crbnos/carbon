@@ -22,13 +22,11 @@ import {
 } from "@carbon/react";
 import type { ChartConfig } from "@carbon/react/Chart";
 import { ChartContainer, ChartTooltip } from "@carbon/react/Chart";
-import { formatDate, TEXT_SIZES } from "@carbon/utils";
-import {
-  getLocalTimeZone,
-  parseDate,
-  startOfWeek,
-  today
-} from "@internationalized/date";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
+import { TEXT_SIZES } from "@carbon/utils/ui-scale";
+import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
@@ -53,7 +51,7 @@ import { path } from "~/utils/path";
 import { demandProjectionValidator } from "../../production.models";
 
 type LoaderData = {
-  periods?: Array<{ id: string; name: string }>;
+  periods?: Array<{ id: string; name?: string; startDate: string }>;
   initialValues?: z.infer<typeof demandProjectionValidator>;
 };
 
@@ -149,29 +147,30 @@ const DemandProjectionsForm = ({
     };
 
   const isDisabled = isEditing
-    ? !permissions.can("update", "production")
-    : !permissions.can("create", "production");
+    ? !permissions.has({ "production.demandForecasts": "Edit" })
+    : !permissions.has({ "production.demandForecasts": "Create" });
 
-  const timeZone = getLocalTimeZone();
-  const startDate = startOfWeek(today(timeZone), "en-US");
-  const useCalendarWeeks = useCompanySettings()?.useCalendarWeeks ?? false;
+  const companySettings = useCompanySettings();
+  const useCalendarWeeks = companySettings?.useCalendarWeeks ?? false;
+  // Each column is the week its hidden `weekStarts[i]` posts: the loader's
+  // period, else the browser's week (the form posts no week without one).
+  const firstWeek = startOfPlanningWeek(
+    today(getLocalTimeZone()),
+    companySettings?.planningWeekStartDay ?? "Sunday"
+  ).toString();
+  const weekStarts = Array.from(
+    { length: WEEK_COUNT },
+    (_, i) =>
+      periods[i]?.startDate ?? parseDate(firstWeek).add({ weeks: i }).toString()
+  );
   // The number each week is headed with: 1, 2, … from this week, or the
   // calendar week of the year when the company plans by calendar week.
-  const firstWeek = startDate.toString();
-  const weekNumbers = useMemo(
-    () =>
-      Array.from({ length: WEEK_COUNT }, (_, i) =>
-        planningWeekNumber(
-          parseDate(firstWeek).add({ weeks: i }).toString(),
-          i,
-          useCalendarWeeks
-        )
-      ),
-    [firstWeek, useCalendarWeeks]
+  const weekNumbers = weekStarts.map((weekStart, i) =>
+    planningWeekNumber(weekStart, i, useCalendarWeeks)
   );
   const weekLabels = weekNumbers.map((weekNumber, i) => {
     const formattedDate = formatDate(
-      startDate.add({ weeks: i }).toString(),
+      weekStarts[i],
       { month: "numeric", day: "numeric" },
       i18n.locale
     );
@@ -189,14 +188,14 @@ const DemandProjectionsForm = ({
 
   // Re-seed the chart when the drawer is reused for a different projection
   // (same route, new item/location) — otherwise it keeps the prior values.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setWeekValues(
       Array.from({ length: WEEK_COUNT }, (_, i) =>
         toFinite((initialValues as Record<string, unknown>)[`week${i}`])
       )
     );
-  }, [initialValues.itemId, initialValues.locationId]);
+    // oxlint-disable-next-line react/exhaustive-deps -- the new form builds initialValues every render, so depending on it resets the chart on any parent render
+  }, [initialValues.itemId, initialValues.locationId, weekStarts[0]]);
 
   const handleWeekChange = (index: number, value: number) => {
     setWeekValues((prev) => {
@@ -249,6 +248,9 @@ const DemandProjectionsForm = ({
     >
       <DrawerContent>
         <ValidatedForm
+          // A new week grid (the planning week start changed) remounts the
+          // form, so typed values never post under other weeks' dates.
+          key={weekStarts[0]}
           validator={demandProjectionValidator}
           method="post"
           action={
@@ -262,6 +264,7 @@ const DemandProjectionsForm = ({
           defaultValues={initialValues}
           fetcher={fetcher}
           className="flex flex-col h-full"
+          data-testid={getTestId("form", "demandForecast")}
         >
           <DrawerHeader>
             <DrawerTitle asChild>
@@ -279,8 +282,8 @@ const DemandProjectionsForm = ({
               {periods?.map((period, index) => (
                 <Hidden
                   key={period.id}
-                  name={`periods[${index}]`}
-                  value={period.id}
+                  name={`weekStarts[${index}]`}
+                  value={period.startDate}
                 />
               ))}
             </div>

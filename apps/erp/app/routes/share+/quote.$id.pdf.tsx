@@ -11,7 +11,8 @@ import {
 } from "@carbon/files";
 import { Ratelimit, redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { getClientIp, stripSpecialCharacters } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getFinalizedQuotePdf,
@@ -21,8 +22,10 @@ import {
 
 const logger = getLogger("erp", "share", "digital-quote");
 
-// The PDF the quote was finalized with, for the customer holding its share
-// link. The path comes from the quote's own document row, never the request.
+/**
+ * The PDF the quote was finalized with, for the customer holding its share
+ * link. The path comes from the quote's own document row, never the request.
+ */
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) return new Response(null, { status: 404 });

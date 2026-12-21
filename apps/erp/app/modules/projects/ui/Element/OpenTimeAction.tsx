@@ -4,7 +4,7 @@
 
 import { useAction } from "@carbon/query";
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
-import { weekStartOf } from "@carbon/utils";
+import { weekStartOf } from "@carbon/utils/timekeeping";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link, useLocation } from "react-router";
@@ -42,7 +42,10 @@ export function OpenTimeAction({ entry }: { entry: OpenTimeEntry }) {
   const approvalRequired = settings.timesheetApprovalRequired ?? true;
   const here = `${location.pathname}${location.search}`;
 
-  if (entry.status === "Submitted" && permissions.can("update", "projects")) {
+  if (
+    entry.status === "Submitted" &&
+    permissions.has({ "projects.approvals": "Edit" })
+  ) {
     return (
       <Button
         variant="secondary"

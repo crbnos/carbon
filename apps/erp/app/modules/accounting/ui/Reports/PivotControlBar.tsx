@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  ActionMenu,
   Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -16,29 +15,23 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   HStack,
-  MENU_ITEM_SHORTCUTS,
-  Switch,
-  useDisclosure
+  Switch
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
-  LuBookmarkPlus,
   LuColumns3,
   LuCornerDownRight,
   LuDownload,
   LuListFilter,
   LuRows3,
   LuSigma,
-  LuTrash2,
   LuX
 } from "react-icons/lu";
 import { PeriodSelector } from "~/components";
 import { DimensionEntityTypeIcon } from "~/components/Icons";
-import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { AppBarAction } from "~/components/New";
 import { useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import type {
   AnalyticsReportKey,
   PivotMeasure,
@@ -47,7 +40,7 @@ import type {
 import { financialReportColumns, pivotMeasures } from "../../accounting.models";
 import type { getActiveDimensionsWithValues } from "../../accounting.service";
 import type { ReportView } from "../../types";
-import SaveViewModal from "./SaveViewModal";
+import ReportViewMenu from "./ReportViewMenu";
 
 export type PivotDimension = NonNullable<
   Awaited<ReturnType<typeof getActiveDimensionsWithValues>>["data"]
@@ -82,11 +75,6 @@ const PivotControlBar = ({
 }: PivotControlBarProps) => {
   const { t } = useLingui();
   const [params, setParams] = useUrlParams();
-
-  // Transient interaction state only (like modal open/close) — all report
-  // state lives in the URL per the pivot param contract.
-  const saveModal = useDisclosure();
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const dimensionById = useMemo(
     () => new Map(dimensions.map((d) => [d.dimensionId, d])),
@@ -194,12 +182,7 @@ const PivotControlBar = ({
 
   // -- Saved views --
 
-  const privateViews = savedViews.filter((v) => v.visibility === "Private");
-  const companyViews = savedViews.filter((v) => v.visibility === "Company");
-  const activeView = savedViews.find((v) => v.id === activeViewId);
-
-  const onSelectView = (id: string) => {
-    if (!id) return;
+  const onSelectView = ({ id }: ReportView) => {
     // The view's config supplies the pivot state, so drop any explicit pivot
     // params (which would otherwise win over the view in the loader). Dates
     // are unrelated to the saved config and are preserved.
@@ -229,62 +212,6 @@ const PivotControlBar = ({
       endDate: undefined
     });
   };
-
-  const viewMenu = (
-    <ActionMenu label={t`Saved view actions`}>
-      <DropdownMenuItem onClick={saveModal.onOpen}>
-        <DropdownMenuIcon icon={<LuBookmarkPlus />} />
-        <Trans>Save view</Trans>
-      </DropdownMenuItem>
-      {activeView && activeView.createdBy === currentUserId && (
-        <DropdownMenuItem
-          shortcut={MENU_ITEM_SHORTCUTS.delete}
-          destructive
-          onClick={() => setDeleteModalOpen(true)}
-        >
-          <DropdownMenuIcon icon={<LuTrash2 />} />
-          <Trans>Delete view</Trans>
-        </DropdownMenuItem>
-      )}
-      {savedViews.length > 0 && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup
-            value={activeViewId ?? ""}
-            onValueChange={onSelectView}
-          >
-            {privateViews.length > 0 && (
-              <>
-                <DropdownMenuLabel>
-                  <Trans>Private</Trans>
-                </DropdownMenuLabel>
-                {privateViews.map((view) => (
-                  <DropdownMenuRadioItem key={view.id} value={view.id}>
-                    {view.name}
-                  </DropdownMenuRadioItem>
-                ))}
-              </>
-            )}
-            {privateViews.length > 0 && companyViews.length > 0 && (
-              <DropdownMenuSeparator />
-            )}
-            {companyViews.length > 0 && (
-              <>
-                <DropdownMenuLabel>
-                  <Trans>Company</Trans>
-                </DropdownMenuLabel>
-                {companyViews.map((view) => (
-                  <DropdownMenuRadioItem key={view.id} value={view.id}>
-                    {view.name}
-                  </DropdownMenuRadioItem>
-                ))}
-              </>
-            )}
-          </DropdownMenuRadioGroup>
-        </>
-      )}
-    </ActionMenu>
-  );
 
   return (
     <div className="flex flex-wrap px-4 py-3 items-center gap-2 justify-between bg-card border-b border-border w-full max-md:gap-1 max-md:px-0 max-md:py-1.5">
@@ -517,25 +444,17 @@ const PivotControlBar = ({
             {t`Download`}
           </Button>
         </AppBarAction>
-        <AppBarAction>{viewMenu}</AppBarAction>
+        <AppBarAction>
+          <ReportViewMenu
+            reportKey={reportKey}
+            state={state}
+            savedViews={savedViews}
+            activeViewId={activeViewId}
+            currentUserId={currentUserId}
+            onSelect={onSelectView}
+          />
+        </AppBarAction>
       </HStack>
-      <SaveViewModal
-        open={saveModal.isOpen}
-        reportKey={reportKey}
-        state={state}
-        view={activeView}
-        onClose={saveModal.onClose}
-      />
-      {activeView && (
-        <ConfirmDelete
-          isOpen={deleteModalOpen}
-          action={path.to.deleteReportView(activeView.id)}
-          name={activeView.name}
-          text={t`Are you sure you want to delete the "${activeView.name}" view? This cannot be undone.`}
-          onCancel={() => setDeleteModalOpen(false)}
-          onSubmit={() => setDeleteModalOpen(false)}
-        />
-      )}
     </div>
   );
 };

@@ -15,7 +15,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher } from "react-router";
@@ -143,7 +143,11 @@ const RentalAgreementChargeForm = ({
             </ModalDrawerBody>
             <ModalDrawerFooter>
               <HStack>
-                <Submit isDisabled={!permissions.can("create", "sales")}>
+                <Submit
+                  isDisabled={
+                    !permissions.has({ "sales.rentalAgreements": "Create" })
+                  }
+                >
                   <Trans>Save</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={onClose}>

@@ -24,7 +24,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -47,13 +47,9 @@ import { useNavigate, useSearchParams } from "react-router";
 import { DateTime, Hyperlink, ItemThumbnail, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { useItemPostingGroups } from "~/components/Form/ItemPostingGroup";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import {
-  useCurrencyFormatter,
-  useDrawerItem,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import { useDrawerItem, usePermissions, useUser } from "~/hooks";
 import type { PriceListRow } from "~/modules/sales/types";
 import { path } from "~/utils/path";
 import { DuplicatePriceListModal } from "./DuplicatePriceListModal";
@@ -88,7 +84,6 @@ const PriceListTable = memo(
   ({ data, count, infinite, scopeOptions, hasScope }: PriceListTableProps) => {
     const { t } = useLingui();
     const permissions = usePermissions();
-    const currencyFormatter = useCurrencyFormatter();
     const { company } = useUser();
     const baseCurrency = company?.baseCurrencyCode ?? "USD";
     const navigate = useNavigate();
@@ -98,8 +93,8 @@ const PriceListTable = memo(
     const duplicate = useDrawerItem<{ overrideIds?: string[] }>();
     const { open: openDuplicate } = duplicate;
 
-    const canCreate = permissions.can("create", "sales");
-    const canDelete = permissions.can("delete", "sales");
+    const canCreate = permissions.has({ "sales.priceLists": "Create" });
+    const canDelete = permissions.has({ "sales.priceLists": "Full" });
 
     const currentCustomerId = searchParams.get("customerId") ?? undefined;
     const currentCustomerTypeId =
@@ -214,7 +209,7 @@ const PriceListTable = memo(
           enableSorting: false,
           cell: ({ row }) => (
             <span className="text-muted-foreground">
-              {currencyFormatter.format(row.original.basePrice)}
+              <Money value={row.original.basePrice} currency={baseCurrency} />
             </span>
           ),
           meta: {
@@ -233,7 +228,10 @@ const PriceListTable = memo(
             cell: ({ row }) => (
               <HStack spacing={2} className="items-center">
                 <span>
-                  {currencyFormatter.format(row.original.resolvedPrice)}
+                  <Money
+                    value={row.original.resolvedPrice}
+                    currency={baseCurrency}
+                  />
                 </span>
                 {row.original.isOverridden && (
                   <Tooltip>
@@ -298,14 +296,7 @@ const PriceListTable = memo(
       }
 
       return cols;
-    }, [
-      baseCurrency,
-      buildOverrideHref,
-      currencyFormatter,
-      hasScope,
-      itemPostingGroups,
-      t
-    ]);
+    }, [baseCurrency, buildOverrideHref, hasScope, itemPostingGroups, t]);
 
     const handleQuantityCommit = useCallback(
       (raw: string) => {
@@ -323,7 +314,7 @@ const PriceListTable = memo(
 
     const renderContextMenu = useCallback(
       (row: PriceListRow) => {
-        const canUpdate = permissions.can("update", "sales");
+        const canUpdate = permissions.has({ "sales.priceLists": "Edit" });
         return (
           <>
             <MenuItem
@@ -376,7 +367,7 @@ const PriceListTable = memo(
         openDuplicate,
         searchParams,
         t,
-        permissions.can
+        permissions.has
       ]
     );
 

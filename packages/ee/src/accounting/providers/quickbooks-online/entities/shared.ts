@@ -11,7 +11,9 @@ import {
   type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
-  type SyncResult
+  getPushedVersion,
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import {
@@ -409,11 +411,12 @@ export abstract class QboEntitySyncer<
     return parseQboDate(remote.MetaData?.LastUpdatedTime);
   }
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
-    remoteUpdatedAt?: Date
+    remoteUpdatedAt?: Date,
+    lastSyncedAt?: string
   ): Promise<void> {
     const seen = this.seenRemoteMeta.get(remoteId);
     const effectiveUpdatedAt =
@@ -427,6 +430,7 @@ export abstract class QboEntitySyncer<
       remoteId,
       {
         remoteUpdatedAt: effectiveUpdatedAt,
+        lastSyncedAt,
         ...(seen?.syncToken !== undefined
           ? { metadata: { syncToken: seen.syncToken } }
           : {})
@@ -453,7 +457,7 @@ export abstract class QboEntitySyncer<
    * JournalEntrySyncError returns its structured failure on
    * `SyncResult.error` instead of a flattened string.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -524,7 +528,13 @@ export abstract class QboEntitySyncer<
 
       // 6. Update mapping
       await withTriggersDisabled(this.database, async (tx) => {
-        await this.linkEntities(tx, entityId, remoteId);
+        await this.linkEntities(
+          tx,
+          entityId,
+          remoteId,
+          undefined,
+          getPushedVersion(localEntity)
+        );
       });
 
       logger.info("Sync push succeeded", {
@@ -542,6 +552,7 @@ export abstract class QboEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         logger.error("Structured push failure", {
           syncer: this.constructor.name,
@@ -577,18 +588,9 @@ export abstract class QboEntitySyncer<
    * claim-sized batches, so a sequential loop costs nothing — and QBO has
    * no bulk endpoint to lose.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    return this.pushEach(entityIds);
   }
 }

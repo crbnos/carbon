@@ -79,12 +79,10 @@ export function ItemProgress({ items }: { items: IssueItem[] }) {
 
 function SupplierAssignment({
   task,
-  type,
   supplierIds,
   isDisabled = false
 }: {
   task: IssueActionTask;
-  type: "investigation" | "action";
   supplierIds: string[];
   isDisabled?: boolean;
 }) {
@@ -94,7 +92,7 @@ function SupplierAssignment({
   const { t } = useLingui();
   const permissions = usePermissions();
 
-  const canEdit = permissions.can("update", "quality") && !isDisabled;
+  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
 
   // The supplier being saved, before the server answers.
   const currentSupplierId =
@@ -102,17 +100,8 @@ function SupplierAssignment({
     task.supplierId;
 
   const handleChange = (supplierId: string) => {
-    const table =
-      type === "investigation"
-        ? "nonConformanceInvestigationTask"
-        : "nonConformanceActionTask";
-
     supplierAction.submit(
-      {
-        id: task.id!,
-        supplierId: supplierId || "",
-        table
-      },
+      { id: task.id!, supplierId: supplierId || "" },
       { method: "post", action: path.to.issueTaskSupplier }
     );
     setOpen(false);
@@ -201,7 +190,7 @@ export function TaskItem({
   dragControls
 }: {
   task: IssueActionTask | IssueReviewer;
-  type: "investigation" | "action" | "review";
+  type: "action" | "review";
   suppliers: { supplierId: string; externalLinkId: string | null }[];
   isDisabled?: boolean;
   showDragHandle?: boolean;
@@ -247,7 +236,9 @@ export function TaskItem({
       title={taskTitle ?? ""}
       status={currentStatus as ActionTaskStatus}
       notes={content as JSONContent}
-      canEditNotes={permissions.can("update", "quality") && !isDisabled}
+      canEditNotes={
+        permissions.has({ "quality.issues": "Edit" }) && !isDisabled
+      }
       onNotesChange={(value) => {
         setContent(value);
         onUpdateContent(value);
@@ -278,7 +269,12 @@ export function TaskItem({
       showDragHandle={showDragHandle}
       dragControls={dragControls}
       statusBadge={
-        <IssueTaskStatus task={task} type={type} isDisabled={isDisabled} />
+        <IssueTaskStatus
+          task={task}
+          taskName={taskTitle ?? ""}
+          type={type}
+          isDisabled={isDisabled}
+        />
       }
       headerExtras={
         <>
@@ -314,10 +310,9 @@ export function TaskItem({
               />
             </>
           )}
-          {(type === "investigation" || type === "action") && (
+          {type === "action" && (
             <SupplierAssignment
               task={task as IssueActionTask}
-              type={type}
               supplierIds={suppliers.map((s) => s.supplierId)}
               isDisabled={isDisabled}
             />
@@ -335,7 +330,7 @@ function useTaskNotes({
 }: {
   initialContent: JSONContent;
   taskId: string;
-  type: "investigation" | "action" | "approval" | "review";
+  type: "action" | "approval" | "review";
 }) {
   const { id: userId } = useUser();
   const { carbon } = useCarbon();
@@ -395,14 +390,14 @@ function useTaskStatus({
     status: IssueActionTask["status"];
     assignee: string | null;
   };
-  type: "investigation" | "action" | "approval" | "review";
+  type: "action" | "approval" | "review";
   onChange?: (status: IssueActionTask["status"]) => void;
 }) {
   const { submit } = useAction<typeof taskStatusAction>();
   const permissions = usePermissions();
   const optimisticStatus = useOptimisticTaskStatus(task.id!);
 
-  const isDisabled = !permissions.can("update", "quality") || disabled;
+  const isDisabled = !permissions.has({ "quality.issues": "Edit" }) || disabled;
 
   const onOperationStatusChange = useCallback(
     (id: string, status: IssueActionTask["status"]) => {
@@ -431,6 +426,7 @@ function useTaskStatus({
 
 export function IssueTaskStatus({
   task,
+  taskName,
   type,
   className,
   onChange,
@@ -441,7 +437,8 @@ export function IssueTaskStatus({
     status: IssueActionTask["status"];
     assignee: string | null;
   };
-  type: "investigation" | "action" | "approval" | "review";
+  taskName: string;
+  type: "action" | "approval" | "review";
   className?: string;
   onChange?: (status: IssueActionTask["status"]) => void;
   isDisabled?: boolean;
@@ -459,6 +456,7 @@ export function IssueTaskStatus({
 
   return (
     <ActionTaskStatusButton
+      taskName={taskName}
       status={currentStatus as ActionTaskStatus}
       onChange={(next) => onOperationStatusChange(task.id!, next)}
       isDisabled={statusDisabled}
@@ -467,10 +465,8 @@ export function IssueTaskStatus({
   );
 }
 
-function getTable(type: "investigation" | "action" | "approval" | "review") {
+function getTable(type: "action" | "approval" | "review") {
   switch (type) {
-    case "investigation":
-      return "nonConformanceInvestigationTask";
     case "action":
       return "nonConformanceActionTask";
     case "approval":
@@ -493,7 +489,7 @@ function TaskDueDate({
   const [isOpen, setIsOpen] = useState(false);
   const permissions = usePermissions();
 
-  const canEdit = permissions.can("update", "quality") && !isDisabled;
+  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
   const pendingValue = dueDateAction.pending?.get("dueDate") ?? task.dueDate;
 
   const handleDateChange = (date: string | null) => {
@@ -582,7 +578,7 @@ function TaskProcesses({
     setLocalProcessIds(currentProcessIds);
   }, [currentProcessIds]);
 
-  const canEdit = permissions.can("update", "quality") && !isDisabled;
+  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
   const fetchers = useFetchers();
   const pendingUpdate = fetchers.find(
     (f) =>

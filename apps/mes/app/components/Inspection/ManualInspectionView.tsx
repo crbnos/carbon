@@ -22,23 +22,27 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatSpecLabel } from "@carbon/utils";
+import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCheck, LuScan, LuX } from "react-icons/lu";
 import { useSearchParams } from "react-router";
-import { useQueueTitles } from "~/components/AppSidebar";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
 import type {
   InspectionGauge,
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan,
   InspectionTrackedEntity
-} from "~/services/types";
-import { OriginInput, readOrigin, useOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import {
+  OriginInput,
+  readOrigin,
+  useOrigin,
+  useQueueBack
+} from "#/utils/origin";
+import { path } from "#/utils/path";
 import {
   InspectionLotBody,
   InspectionLotHeader,
@@ -95,15 +99,13 @@ export function ManualInspectionView({
   const bottomBarRef = useMesBottomBar();
   const { t } = useLingui();
   const { isPhone } = useViewport();
-  const titles = useQueueTitles();
 
   // Back returns to the page the lot was opened from, else the Inspections
   // queue (not Schedule, the default of an operation).
   const [searchParams] = useSearchParams();
   const origin = useOrigin();
-  const back = readOrigin(searchParams)
-    ? origin
-    : { to: path.to.inspections, label: titles.inspections };
+  const inspections = useQueueBack("inspections");
+  const back = readOrigin(searchParams) ? origin : inspections;
 
   const isSerial = inspection.item?.itemTrackingType === "Serial";
 

@@ -1,5 +1,5 @@
 -- Line feed lanes: raw shelf -> kit rack -> station.
--- Spec: .ai/specs/2026-11-16-line-feed-lanes.md
+-- Spec: .ai/specs/implemented/2026-11-16-line-feed-lanes.md
 
 -- A storage unit that holds built kits. One unit per kit item gives each kit a
 -- labeled slot on the rack. A kit item is an item whose default storage unit

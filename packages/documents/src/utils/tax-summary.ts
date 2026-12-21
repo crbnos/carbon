@@ -11,15 +11,19 @@
 
 import type { Database } from "@carbon/database";
 import {
-  allocateSalesHeaderShipping,
   distributeRoundingResidual,
-  effectiveComponents,
   round,
-  SCALE,
-  salesTaxableBase,
+  SCALE
+} from "@carbon/database/precision";
+import {
+  allocateSalesHeaderShipping,
+  salesTaxableBase
+} from "@carbon/database/sales-posting-amounts";
+import {
+  effectiveComponents,
   splitLineTax,
   type TaxCodeInput
-} from "@carbon/utils";
+} from "@carbon/database/tax-components";
 
 export type TaxSummaryEntry = {
   /** The component's name; null for a line with a bare percent and no code. */

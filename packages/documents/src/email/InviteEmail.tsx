@@ -34,7 +34,7 @@ interface Props {
   controlledEnvironment?: boolean;
 }
 
-// Sent when an admin invites someone to a company (user-admin job).
+/** Sent when an admin invites someone to a company (user-admin job). */
 export const InviteEmail = ({
   invitedByEmail = "tom@sawyer.com",
   invitedByName = "Tom Sawyer",

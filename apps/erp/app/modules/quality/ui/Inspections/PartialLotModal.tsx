@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { actionOutcome, useAction } from "@carbon/query";
 import {
   Button,
@@ -19,7 +20,7 @@ import {
   Textarea,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useRef, useState } from "react";
 import { useQuantityFormatter } from "~/hooks";

@@ -104,10 +104,9 @@ export default async function ApiSdksPage() {
       <DocEyebrow>Carbon API</DocEyebrow>
       <DocTitle>Client SDKs</DocTitle>
       <Lead>
-        Carbon publishes an OpenAPI spec for all{" "}
-        {counts.total.toLocaleString()} operations, so a typed client in your
-        language is one generator command away — nothing hand-maintained to fall
-        behind.
+        Carbon publishes an OpenAPI spec for all {counts.total.toLocaleString()}{" "}
+        operations, so a typed client in your language is one generator command
+        away — nothing hand-maintained to fall behind.
       </Lead>
       <SdkCardGrid cards={sdkLanguageCards()} />
 
@@ -153,8 +152,8 @@ export default async function ApiSdksPage() {
         <DocLink href="https://github.com/oapi-codegen/oapi-codegen">
           oapi-codegen
         </DocLink>{" "}
-        generates a typed client and request/response structs — pure Go, no
-        Java runtime. Fetch the spec first (the command above), then:
+        generates a typed client and request/response structs — pure Go, no Java
+        runtime. Fetch the spec first (the command above), then:
       </P>
       <CodeBlock html={goClient} code={GO_CLIENT} label="Terminal" />
 
@@ -164,8 +163,8 @@ export default async function ApiSdksPage() {
           openapi-generator
         </DocLink>{" "}
         covers 50+ languages. Its official Docker image needs no Java install —
-        swap <Code>-g ruby</Code> for <Code>csharp</Code>, <Code>php</Code>,
-        or any other generator (with Java 11+ installed,{" "}
+        swap <Code>-g ruby</Code> for <Code>csharp</Code>, <Code>php</Code>, or
+        any other generator (with Java 11+ installed,{" "}
         <Code>npx openapi-generator-cli</Code> takes the same flags):
       </P>
       <CodeBlock
@@ -221,8 +220,8 @@ export default async function ApiSdksPage() {
         />
       </Table>
       <P>
-        Key-level failures (an expired or missing key) return{" "}
-        <Code>401</Code> before the operation runs — see{" "}
+        Key-level failures (an expired or missing key) return <Code>401</Code>{" "}
+        before the operation runs — see{" "}
         <DocLink href="/api/authentication">Authentication</DocLink>.
       </P>
 

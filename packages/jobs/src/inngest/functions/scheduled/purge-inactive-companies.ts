@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { chunkArray, Edition } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
+import { Edition } from "@carbon/utils/types";
 import { inngest } from "../../client";
 import {
   deleteCompanies,
@@ -72,9 +73,9 @@ export const purgeInactiveCompaniesFunction = inngest.createFunction(
   {
     id: "purge-inactive-companies",
     retries: 0,
-    concurrency: { limit: 1 }
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/purge-inactive-companies" }
   },
-  { event: "carbon/purge-inactive-companies" },
   async ({ event, step, logger }) => {
     const refused = purgeRefusal(event.name, process.env.CARBON_EDITION);
     if (refused) {

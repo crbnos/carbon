@@ -4,36 +4,47 @@
 
 import type { Database, Json } from "@carbon/database";
 import { fetchAllFromTable, getCompanyTimeZone } from "@carbon/database";
+import { EPSILON, round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import {
-  buildBatchSplitRecords,
-  datetime,
-  EPSILON,
-  pick,
-  requireAffected,
-  resolveTrackedEntityBin,
-  round,
-  searchFilter
-} from "@carbon/utils";
-import { parseDate } from "@internationalized/date";
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { pluckUnique } from "@carbon/utils/arrays";
+import { buildBatchSplitRecords } from "@carbon/utils/batch-split";
+import { datetime } from "@carbon/utils/datetime";
+import { patchOf, pick } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { resolveTrackedEntityBin } from "@carbon/utils/resolve-tracked-entity-bin";
+import { searchFilter } from "@carbon/utils/supabase";
+import { type CalendarDate, parseDate } from "@internationalized/date";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
-import { receiptLotIssueType } from "./quality.utils";
+import {
+  calibrationFlags,
+  calibrationInspectionStatusRefusal,
+  compareInspectionFeatures,
+  gaugeCalibrationStatusFromDates,
+  receiptLotIssueType,
+  samplingRuleForPlanType
+} from "./quality.utils";
 
 const logger = getLogger("erp", "quality");
 
 import { openai } from "@ai-sdk/openai";
-import { NotFoundError, raisedMessage } from "@carbon/api/errors";
+
 import type { PermissionRule } from "@carbon/api/permissions";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import { completeIssueWithDispositionInput } from "@carbon/api/postings";
+import {
+  ConflictRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
 import {
   loadTrackedEntityStripes,
   trackedEntityStripe
@@ -41,11 +52,23 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
+import { classify, DatabaseError } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
-  journalPostingStatus,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
+import {
+  inspectionDocumentStatus,
+  nonConformanceStatus,
+  qualityDocumentStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import {
+  keepInspectionHeldStock,
+  planHeldStockDraw
+} from "@carbon/database/picked-consumption";
+import { Result as QueryResult } from "@carbon/database/postgrest";
 import * as engine from "@carbon/database/quality";
 import {
   errResult,
@@ -54,7 +77,7 @@ import {
   setInspectionRelease,
   withInspectionRelease
 } from "@carbon/database/quality";
-import { inOrder, many, newIds, single } from "@carbon/database/rows";
+import { inOrder, many, newIds } from "@carbon/database/rows";
 import { openApprovalRequests } from "@carbon/ee/approvals/document.server";
 import { notifyIssueCreated } from "@carbon/ee/notifications";
 import { trigger } from "@carbon/jobs";
@@ -71,17 +94,18 @@ import {
   bookAdjustment,
   createAdjustmentJournal,
   getCurrentAccountingPeriod,
-  getDefaultPostingGroup,
   getExternalLink,
   getLocationTimeZone,
+  getUntrackedBinStock,
   invokeCreate,
-  invokePosting
+  invokePosting,
+  lockUntrackedDraws,
+  refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
 import type { inspectionStatus } from "../shared/shared.models";
 import type {
-  gaugeCalibrationRecordValidator,
   gaugeCalibrationStatus,
   gaugeRole,
   gaugeTypeValidator,
@@ -91,20 +115,21 @@ import type {
   issueTypeValidator,
   issueWorkflowValidator,
   itemInspectionDocumentAssignmentValidator,
-  nonConformanceApprovalRequirement,
   nonConformanceReviewerValidator,
-  nonConformanceStatus,
   qualityDocumentValidator,
   riskRegisterValidator,
   riskSource,
   riskStatus
 } from "./quality.models";
 import {
+  nonConformanceApprovalRequirement,
+  nonConformancePriority,
+  nonConformanceSource
+} from "./quality.models";
+import {
   type BalloonRegionAnalysis,
   balloonRegionAnalysisResultSchema,
   type inspectionDispositionValidator,
-  type inspectionMeasurementValidator,
-  type inspectionSampleValidator,
   type inspectionSaveAnchorsPayloadValidator,
   type inspectionSaveBalloonsGeometryPayloadValidator,
   type inspectionSaveBalloonsPayloadValidator,
@@ -170,151 +195,152 @@ export async function deleteGaugeType(
 }
 
 export async function deleteIssue(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   nonConformanceId: string
 ) {
-  return requireAffected(
-    client
-      .from("nonConformance")
-      .delete()
-      .eq("id", nonConformanceId)
-      .select("id")
-  );
+  const companyId = ctx.company.id;
+  try {
+    return await requireAffected(
+      withTransaction(ctx.asSystem.pg, async (trx) => {
+        const issue = await trx
+          .selectFrom("nonConformance")
+          .select("id")
+          .where("id", "=", nonConformanceId)
+          .where("companyId", "=", companyId)
+          .where("status", "!=", "Closed")
+          .forUpdate()
+          .executeTakeFirst();
+        if (!issue) return { data: [], error: null };
+
+        // The delete cascades both sets of links. Retain the first link time
+        // for each unit so release can distinguish a later, unrelated hold.
+        const links = await sql<{ trackedEntityId: string; linkedAt: string }>`
+          SELECT "trackedEntityId", MIN("createdAt")::text AS "linkedAt"
+          FROM (
+            SELECT "trackedEntityId", "createdAt" FROM "nonConformanceTrackedEntity"
+            WHERE "nonConformanceId" = ${nonConformanceId} AND "companyId" = ${companyId}
+            UNION ALL
+            SELECT "trackedEntityId", "createdAt" FROM "nonConformanceItemTrackedEntity"
+            WHERE "nonConformanceId" = ${nonConformanceId} AND "companyId" = ${companyId}
+          ) links
+          GROUP BY "trackedEntityId"
+        `.execute(trx);
+        await lockIssueUnits(
+          trx,
+          companyId,
+          links.rows.map((link) => link.trackedEntityId)
+        );
+        const removed = await trx
+          .deleteFrom("nonConformance")
+          .where("id", "=", nonConformanceId)
+          .where("companyId", "=", companyId)
+          .returning("id")
+          .execute();
+        await releaseAcceptedUnits(trx, companyId, links.rows);
+        return { data: removed, error: null };
+      })
+    );
+  } catch (error) {
+    return { data: null, error };
+  }
 }
 
+const issueAssociationTables = {
+  items: "nonConformanceItem",
+  customers: "nonConformanceCustomer",
+  suppliers: "nonConformanceSupplier",
+  jobOperations: "nonConformanceJobOperation",
+  purchaseOrderLines: "nonConformancePurchaseOrderLine",
+  salesOrderLines: "nonConformanceSalesOrderLine",
+  shipmentLines: "nonConformanceShipmentLine",
+  receiptLines: "nonConformanceReceiptLine",
+  salesReturnOrderLines: "nonConformanceSalesReturnOrderLine",
+  purchaseReturnOrderLines: "nonConformancePurchaseReturnOrderLine",
+  trackedEntities: "nonConformanceTrackedEntity",
+  inspections: "nonConformanceInspection"
+} as const;
+
 export async function deleteIssueAssociation(
-  client: SupabaseClient<Database>,
-  type: string,
+  ctx: ServiceContext,
+  type: keyof typeof issueAssociationTables,
   associationId: string
-) {
-  switch (type) {
-    case "items":
-      return await requireAffected(
-        client
-          .from("nonConformanceItem")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "customers":
-      return await requireAffected(
-        client
-          .from("nonConformanceCustomer")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "suppliers":
-      return await requireAffected(
-        client
-          .from("nonConformanceSupplier")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "jobOperations":
-      return await requireAffected(
-        client
-          .from("nonConformanceJobOperation")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "purchaseOrderLines":
-      return await requireAffected(
-        client
-          .from("nonConformancePurchaseOrderLine")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "salesOrderLines":
-      return await requireAffected(
-        client
-          .from("nonConformanceSalesOrderLine")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "shipmentLines":
-      return await requireAffected(
-        client
-          .from("nonConformanceShipmentLine")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "receiptLines":
-      return await requireAffected(
-        client
-          .from("nonConformanceReceiptLine")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "salesReturnOrderLines":
-      return await requireAffected(
-        client
-          .from("nonConformanceSalesReturnOrderLine")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "purchaseReturnOrderLines": {
-      // This association row carries the per-quantity coverage that reduces
-      // closeIssue's write-off. Deleting it after the linked return line has
-      // shipped would make closeIssue write the same goods off AGAIN (the
-      // return shipment already relieved inventory) — double relief for
-      // untracked stock. Cancel or void the return instead.
-      const association = await client
-        .from("nonConformancePurchaseReturnOrderLine")
-        .select("id, purchaseReturnOrderLine(quantityShipped)")
-        .eq("id", associationId)
-        .maybeSingle();
-      if (association.error) return association;
-      const shipped = Number(
-        (
-          association.data?.purchaseReturnOrderLine as {
-            quantityShipped: number | null;
-          } | null
-        )?.quantityShipped ?? 0
-      );
-      if (shipped > 0) {
-        return {
-          data: null,
-          error: {
-            message:
-              "Cannot remove this supplier-return link: quantity has already shipped against it, and the Issue's write-off depends on that coverage. Void the return shipment first."
-          } as PostgrestError
-        };
+): Promise<Result<{ id: string }[]>> {
+  const table = issueAssociationTables[type];
+  const companyId = ctx.company.id;
+  return withTransaction(ctx.asSystem.pg, async (trx) => {
+    const association = await trx
+      .selectFrom(table)
+      .select("nonConformanceId")
+      .where("id", "=", associationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!association) return errResult("Issue association not found");
+    const { status } = await lockIssueDispositions(trx, {
+      nonConformanceId: association.nonConformanceId,
+      companyId
+    });
+    if (status === "Closed")
+      return errResult("Cannot modify a closed issue. Reopen it first.");
+
+    if (type === "purchaseReturnOrderLines") {
+      // The close uses this shipped quantity to avoid writing off stock twice.
+      const line = await trx
+        .selectFrom("nonConformancePurchaseReturnOrderLine as link")
+        .innerJoin("purchaseReturnOrderLine as line", (join) =>
+          join
+            .onRef("line.id", "=", "link.purchaseReturnOrderLineId")
+            .onRef("line.companyId", "=", "link.companyId")
+        )
+        .select("line.quantityShipped")
+        .where("link.id", "=", associationId)
+        .where("link.companyId", "=", companyId)
+        .forUpdate("line")
+        .executeTakeFirst();
+      if (Number(line?.quantityShipped ?? 0) > 0) {
+        return errResult(
+          "Cannot remove this supplier-return link: quantity has already shipped against it, and the Issue's write-off depends on that coverage. Void the return shipment first."
+        );
       }
-      return await requireAffected(
-        client
-          .from("nonConformancePurchaseReturnOrderLine")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
     }
-    case "trackedEntities":
-      return await requireAffected(
-        client
-          .from("nonConformanceTrackedEntity")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    case "inspections":
-      return await requireAffected(
-        (client as any)
-          .from("nonConformanceInspection")
-          .delete()
-          .eq("id", associationId)
-          .select("id")
-      );
-    default:
-      throw new Error(`Invalid type: ${type}`);
-  }
+    // Deleting an item association also removes the units on its disposition
+    // row. Keep the link times for the release check after the delete.
+    const links =
+      type === "trackedEntities" || type === "items"
+        ? await trx
+            .selectFrom(
+              type === "trackedEntities"
+                ? "nonConformanceTrackedEntity"
+                : "nonConformanceItemTrackedEntity"
+            )
+            .select([
+              "trackedEntityId",
+              sql<string>`"createdAt"::text`.as("linkedAt")
+            ])
+            .where("companyId", "=", companyId)
+            .where("nonConformanceId", "=", association.nonConformanceId)
+            .where(
+              type === "trackedEntities" ? "id" : "nonConformanceItemId",
+              "=",
+              associationId
+            )
+            .execute()
+        : [];
+    await lockIssueUnits(
+      trx,
+      companyId,
+      links.map((link) => link.trackedEntityId)
+    );
+    const removed = await trx
+      .deleteFrom(table)
+      .where("id", "=", associationId)
+      .where("companyId", "=", companyId)
+      .where("nonConformanceId", "=", association.nonConformanceId)
+      .returning("id")
+      .execute();
+    if (!removed.length) return errResult("Issue association not found");
+    await releaseAcceptedUnits(trx, companyId, links);
+    return { data: removed, error: null };
+  });
 }
 
 export async function deleteIssueType(
@@ -403,7 +429,7 @@ export const GAUGES_PAGING: Paging = {
 export async function getGauges(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gauges")
@@ -467,7 +493,7 @@ export const GAUGE_CALIBRATION_RECORDS_PAGING: Paging = {
 export async function getGaugeCalibrationRecords(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gaugeCalibrationRecords")
@@ -525,7 +551,7 @@ export const GAUGE_TYPES_PAGING: Paging = {
 export async function getGaugeTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gaugeType")
@@ -561,7 +587,7 @@ export const ISSUES_PAGING: Paging = {
 export async function getIssues(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("issues")
@@ -1114,7 +1140,7 @@ export const ISSUE_TYPES_PAGING: Paging = {
 export async function getIssueTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceType")
@@ -1139,7 +1165,7 @@ export const ISSUE_WORKFLOWS_PAGING: Paging = {
 export async function getIssueWorkflows(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceWorkflow")
@@ -1188,7 +1214,7 @@ export const QUALITY_ACTIONS_PAGING: Paging = {
 export async function getQualityActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("qualityActions")
@@ -1253,7 +1279,7 @@ export const QUALITY_DOCUMENTS_PAGING: Paging = {
 export async function getQualityDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("qualityDocuments")
@@ -1303,7 +1329,7 @@ export const REQUIRED_ACTIONS_PAGING: Paging = {
 export async function getRequiredActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceRequiredAction")
@@ -1347,9 +1373,9 @@ export async function getRisks(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
-    status?: typeof riskStatus;
-    source?: typeof riskSource;
+    search?: string | null;
+    status?: (typeof riskStatus)[number][] | null;
+    source?: (typeof riskSource)[number][] | null;
     // might be needed later for filtering by assignee
     assignee?: string[];
   }
@@ -1392,7 +1418,11 @@ export async function insertIssueReviewer(
     createdBy: string;
   }
 ) {
-  return client.from("nonConformanceReviewer").insert(reviewer);
+  return client
+    .from("nonConformanceReviewer")
+    .insert(reviewer)
+    .select("id")
+    .single();
 }
 
 export async function updateIssueActionProcesses(
@@ -1436,7 +1466,7 @@ export async function updateIssueStatus(
   update: {
     id: string;
     companyId: string;
-    status: (typeof nonConformanceStatus)[number];
+    status: Database["public"]["Enums"]["nonConformanceStatus"];
     assignee: string | null | undefined;
     closeDate: string | null | undefined;
     updatedBy: string;
@@ -1448,6 +1478,7 @@ export async function updateIssueStatus(
     .update(row)
     .eq("id", id)
     .eq("companyId", companyId)
+    .in("status", nonConformanceStatus.from(row.status))
     .select("id");
 }
 
@@ -1543,7 +1574,7 @@ export async function insertGauge(
     locationId?: string;
     storageUnitId?: string;
     calibrationIntervalInMonths?: number;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; gaugeId: string } | null;
@@ -1622,7 +1653,7 @@ export async function updateGauge(
     locationId?: string | null;
     storageUnitId?: string | null;
     calibrationIntervalInMonths?: number;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -1640,91 +1671,462 @@ export async function updateGauge(
   return { data: { id: result.data.id! }, error: null };
 }
 
-export async function upsertGaugeCalibrationRecord(
-  client: SupabaseClient<Database>,
-  gaugeCalibrationRecord:
-    | (Omit<z.infer<typeof gaugeCalibrationRecordValidator>, "id"> & {
-        companyId: string;
-        inspectionStatus: (typeof inspectionStatus)[number];
-        createdBy: string;
-        customFields?: Json;
-      })
-    | (Omit<z.infer<typeof gaugeCalibrationRecordValidator>, "id"> & {
-        id: string;
-        inspectionStatus: (typeof inspectionStatus)[number];
-        updatedBy: string;
-        customFields?: Json;
-      })
-) {
-  const userId =
-    "updatedBy" in gaugeCalibrationRecord
-      ? gaugeCalibrationRecord.updatedBy
-      : gaugeCalibrationRecord.createdBy;
-  const gauge = await client
-    .from("gauge")
-    .select("*")
-    .eq("id", gaugeCalibrationRecord.gaugeId)
-    .single();
+/** The value a partial update sent, else the stored one. A sent null clears it. */
+export function sentOrStored<T>(sent: T | undefined, stored: T): T {
+  return sent === undefined ? stored : sent;
+}
 
-  if (gauge.error) return gauge;
+/** The gauge columns a calibration save writes. */
+type GaugeCalibrationSummary = {
+  gaugeCalibrationStatus: (typeof gaugeCalibrationStatus)[number];
+  lastCalibrationDate: string | null;
+  nextCalibrationDate: string | null;
+  lastCalibrationStatus?: (typeof gaugeCalibrationStatus)[number];
+};
 
+/**
+ * The gauge columns a calibration sets. A Pass whose next calibration date has
+ * already gone by is out of calibration, as the gauge form decides it from the
+ * same dates; a Pass also resets `lastCalibrationStatus`, so the nightly check
+ * notifies again when the gauge next goes out of calibration.
+ */
+function calibrationSummary(
+  gauge: {
+    calibrationIntervalInMonths: number;
+    lastCalibrationStatus: (typeof gaugeCalibrationStatus)[number];
+  },
+  calibration: {
+    dateCalibrated: string;
+    inspectionStatus: (typeof inspectionStatus)[number];
+  },
+  today: CalendarDate
+): GaugeCalibrationSummary {
+  const nextCalibrationDate = parseDate(calibration.dateCalibrated)
+    .add({ months: gauge.calibrationIntervalInMonths })
+    .toString();
+  const passed = calibration.inspectionStatus === "Pass";
+  return {
+    gaugeCalibrationStatus: passed
+      ? gaugeCalibrationStatusFromDates(
+          {
+            lastCalibrationDate: calibration.dateCalibrated,
+            nextCalibrationDate
+          },
+          today
+        )
+      : "Out-of-Calibration",
+    lastCalibrationDate: calibration.dateCalibrated,
+    nextCalibrationDate,
+    lastCalibrationStatus: passed
+      ? "In-Calibration"
+      : gauge.lastCalibrationStatus
+  };
+}
+
+/**
+ * The gauge columns a calibration sets when it is the gauge's latest (no
+ * later calibration is recorded), else null (`calibrationSummary`).
+ */
+export function gaugeCalibrationPatch(
+  gauge: {
+    lastCalibrationDate: string | null;
+    calibrationIntervalInMonths: number;
+    lastCalibrationStatus: (typeof gaugeCalibrationStatus)[number];
+  },
+  calibration: {
+    dateCalibrated: string;
+    inspectionStatus: (typeof inspectionStatus)[number];
+  },
+  today: CalendarDate
+): GaugeCalibrationSummary | null {
   if (
-    !gauge.data?.lastCalibrationDate ||
-    parseDate(gauge.data.lastCalibrationDate) <=
-      parseDate(gaugeCalibrationRecord.dateCalibrated)
+    gauge.lastCalibrationDate &&
+    parseDate(gauge.lastCalibrationDate).compare(
+      parseDate(calibration.dateCalibrated)
+    ) > 0
   ) {
-    const nextCalibrationDate = parseDate(gaugeCalibrationRecord.dateCalibrated)
-      .add({
-        months: gauge.data.calibrationIntervalInMonths
-      })
-      .toString();
-
-    const update = await requireAffected(
-      client
-        .from("gauge")
-        .update({
-          gaugeCalibrationStatus:
-            gaugeCalibrationRecord.inspectionStatus === "Pass"
-              ? "In-Calibration"
-              : "Out-of-Calibration",
-          lastCalibrationDate: gaugeCalibrationRecord.dateCalibrated,
-          nextCalibrationDate: nextCalibrationDate,
-          // Reset lastCalibrationStatus when gauge passes calibration to allow future notifications
-          lastCalibrationStatus:
-            gaugeCalibrationRecord.inspectionStatus === "Pass"
-              ? "In-Calibration"
-              : gauge.data.lastCalibrationStatus,
-          updatedBy: userId,
-          updatedAt: datetime.timestamp()
-        })
-        .eq("id", gaugeCalibrationRecord.gaugeId)
-        .select("id")
-    );
-
-    if (update.error) return update;
+    return null;
   }
+  return calibrationSummary(gauge, calibration, today);
+}
 
-  if ("createdBy" in gaugeCalibrationRecord) {
-    const data = sanitize(gaugeCalibrationRecord);
-    if (data.humidity === 0) data.humidity = undefined;
-    if (data.temperature === 0) data.temperature = undefined;
+type LockedGauge = {
+  id: string;
+  lastCalibrationDate: string | null;
+  calibrationIntervalInMonths: number;
+  lastCalibrationStatus: (typeof gaugeCalibrationStatus)[number];
+};
 
-    return client
-      .from("gaugeCalibrationRecord")
-      .insert([data])
-      .select("id")
-      .single();
+/** A gauge's update after a calibration save. */
+type GaugeCalibrationUpdate = {
+  gaugeId: string;
+  values: GaugeCalibrationSummary;
+};
+
+/** Whether the gauge's summary shows a calibration of this date. */
+function gaugeShowsCalibration(gauge: LockedGauge, dateCalibrated: string) {
+  return (
+    gauge.lastCalibrationDate !== null &&
+    parseDate(gauge.lastCalibrationDate).compare(parseDate(dateCalibrated)) ===
+      0
+  );
+}
+
+/**
+ * The gauge columns its latest calibration record sets, read under the
+ * gauge's lock, or no dates when it has none left: what a gauge shows once a
+ * correction takes its calibration away.
+ */
+async function latestCalibrationPatch(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  gauge: LockedGauge,
+  today: CalendarDate
+): Promise<GaugeCalibrationSummary> {
+  const latest = await db
+    .selectFrom("gaugeCalibrationRecord")
+    .select(["dateCalibrated", "inspectionStatus"])
+    .where("gaugeId", "=", gauge.id)
+    .where("companyId", "=", companyId)
+    .orderBy("dateCalibrated", "desc")
+    .orderBy("createdAt", "desc")
+    .orderBy("id", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  if (!latest) {
+    return {
+      gaugeCalibrationStatus: gaugeCalibrationStatusFromDates({}, today),
+      lastCalibrationDate: null,
+      nextCalibrationDate: null
+    };
   }
-  return client
-    .from("gaugeCalibrationRecord")
-    .update(
-      sanitize({
-        ...gaugeCalibrationRecord,
-        updatedBy: userId,
-        updatedAt: datetime.timestamp()
-      })
-    )
-    .eq("id", gaugeCalibrationRecord.id);
+  return calibrationSummary(gauge, latest, today);
+}
+
+/**
+ * Refused unless the supplier is the company's: the column references the
+ * global `supplier` table, so the database takes another company's.
+ */
+async function supplierRefusal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  id: string
+): Promise<ServiceError | null> {
+  const supplier = await db
+    .selectFrom("supplier")
+    .select("id")
+    .where("id", "=", id)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (supplier) return null;
+  return new NotFoundRefusal({
+    message:
+      "The supplier could not be found. It may have been deleted, or it belongs to another company."
+  });
+}
+
+/**
+ * Refused unless the approver is an active employee of the company: the
+ * column references the global `user` table.
+ */
+async function approverRefusal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  id: string
+): Promise<ServiceError | null> {
+  const employee = await db
+    .selectFrom("employee")
+    .select("id")
+    .where("id", "=", id)
+    .where("companyId", "=", companyId)
+    .where("active", "=", true)
+    .executeTakeFirst();
+  if (employee) return null;
+  return new ValidationRefusal({
+    message: "Approved By must be an active employee of this company"
+  });
+}
+
+/** A calibration record's fields, as its operations take them. */
+export type GaugeCalibrationRecordFields = {
+  gaugeId: string;
+  supplierId?: string;
+  dateCalibrated: string;
+  requiresAction?: boolean;
+  requiresAdjustment?: boolean;
+  requiresRepair?: boolean;
+  temperature?: number;
+  humidity?: number;
+  approvedBy?: string;
+  measurementStandard?: string;
+  calibrationAttempts: { reference: number; actual: number }[];
+  notes?: unknown;
+  inspectionStatus?: (typeof inspectionStatus)[number];
+  customFields?: unknown;
+};
+
+/**
+ * The record an update changes, locked, so its flags are read as they are
+ * when the save writes; undefined when it is not the company's.
+ */
+function lockStoredCalibration(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  id: string
+) {
+  return db
+    .selectFrom("gaugeCalibrationRecord")
+    .select([
+      "gaugeId",
+      "dateCalibrated",
+      "supplierId",
+      "approvedBy",
+      "requiresAction",
+      "requiresAdjustment",
+      "requiresRepair"
+    ])
+    .where("id", "=", id)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+}
+
+/**
+ * The company's gauges among `gaugeIds`, locked in id order: two calibrations
+ * of one gauge cannot leave it with the earlier one's dates, and two saves
+ * moving records between the same two gauges take the locks in one order.
+ */
+function lockCalibrationGauges(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  gaugeIds: string[]
+): Promise<LockedGauge[]> {
+  return db
+    .selectFrom("gauge")
+    .select([
+      "id",
+      "lastCalibrationDate",
+      "calibrationIntervalInMonths",
+      "lastCalibrationStatus"
+    ])
+    .where("id", "in", [...new Set(gaugeIds)])
+    .where("companyId", "=", companyId)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+}
+
+/**
+ * Writes the record and returns its id. The form sends an emptied supplier,
+ * approver, reading or standard as nothing, so one left out is cleared; notes
+ * and custom fields left out are not written. The JSON columns are sent as
+ * text: node-postgres would send an array as a Postgres array.
+ */
+async function writeCalibrationRecord(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    /** The record to change; left out, a record is created. */
+    id?: string;
+    /** A created record's id; left out, one is made. */
+    newId?: string;
+    record: GaugeCalibrationRecordFields;
+    decided: ReturnType<typeof calibrationFlags>;
+  }
+): Promise<string> {
+  const { companyId, userId, record } = args;
+  const columns = {
+    gaugeId: record.gaugeId,
+    dateCalibrated: record.dateCalibrated,
+    supplierId: record.supplierId ?? null,
+    temperature: record.temperature ?? null,
+    humidity: record.humidity ?? null,
+    approvedBy: record.approvedBy ?? null,
+    measurementStandard: record.measurementStandard ?? null,
+    ...args.decided,
+    calibrationAttempts: JSON.stringify(record.calibrationAttempts),
+    notes:
+      record.notes === undefined ? undefined : JSON.stringify(record.notes),
+    customFields:
+      record.customFields === undefined
+        ? undefined
+        : JSON.stringify(record.customFields)
+  };
+  if (args.id) {
+    const updated = await db
+      .updateTable("gaugeCalibrationRecord")
+      .set({ ...columns, updatedBy: userId, updatedAt: datetime.timestamp() })
+      .where("id", "=", args.id)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return updated.id;
+  }
+  // As the form saves it: a reading of 0 is no reading.
+  const inserted = await db
+    .insertInto("gaugeCalibrationRecord")
+    .values({
+      ...columns,
+      ...(args.newId ? { id: args.newId } : {}),
+      temperature: columns.temperature || undefined,
+      humidity: columns.humidity || undefined,
+      companyId,
+      createdBy: userId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return inserted.id;
+}
+
+/**
+ * The gauge updates a saved calibration makes, read after the record's write
+ * under the gauges' locks. Its gauge takes it when it is the gauge's latest.
+ * A correction that moves the calibration a gauge shows earlier on that
+ * gauge, or onto another gauge, leaves that gauge showing its latest
+ * remaining record, or none.
+ */
+async function gaugeUpdatesAfterSave(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  today: CalendarDate,
+  args: {
+    gauges: LockedGauge[];
+    gauge: LockedGauge;
+    saved: {
+      dateCalibrated: string;
+      inspectionStatus: (typeof inspectionStatus)[number];
+    };
+    stored?: { gaugeId: string; dateCalibrated: string };
+  }
+): Promise<GaugeCalibrationUpdate[]> {
+  const { gauges, gauge, saved, stored } = args;
+  const updates: GaugeCalibrationUpdate[] = [];
+  const patch = gaugeCalibrationPatch(gauge, saved, today);
+  if (patch) {
+    updates.push({ gaugeId: gauge.id, values: patch });
+  } else if (
+    stored?.gaugeId === gauge.id &&
+    gaugeShowsCalibration(gauge, stored.dateCalibrated)
+  ) {
+    updates.push({
+      gaugeId: gauge.id,
+      values: await latestCalibrationPatch(db, companyId, gauge, today)
+    });
+  }
+  const left =
+    stored && stored.gaugeId !== gauge.id
+      ? gauges.find((row) => row.id === stored.gaugeId)
+      : undefined;
+  if (left && stored && gaugeShowsCalibration(left, stored.dateCalibrated)) {
+    updates.push({
+      gaugeId: left.id,
+      values: await latestCalibrationPatch(db, companyId, left, today)
+    });
+  }
+  return updates;
+}
+
+function setGaugeCalibration(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  userId: string,
+  { gaugeId, values }: GaugeCalibrationUpdate
+) {
+  return db
+    .updateTable("gauge")
+    .set({ ...values, updatedBy: userId, updatedAt: datetime.timestamp() })
+    .where("id", "=", gaugeId)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+/**
+ * Saves a calibration record and the gauges it moves, in one transaction. An
+ * update keeps a flag left out at its stored value; a create saves it as
+ * false. Refused, writing nothing: a record, gauge or supplier that is not
+ * the company's, an approver who is not an active employee of the company,
+ * and an `inspectionStatus` that contradicts the flags. The supplier and
+ * approver are checked only when they change, so a record whose approver
+ * has left still saves. Bypasses row-level security: Quality → Gauges owns
+ * the gauge and Records the record, and the calling operation's permission
+ * is the gate.
+ */
+export async function saveGaugeCalibrationRecord(
+  ctx: ServiceContext,
+  args: {
+    /** The record to change; left out, a record is created. */
+    id?: string;
+    /** A created record's id (the form picks it first); left out, one is made. */
+    newId?: string;
+    record: GaugeCalibrationRecordFields;
+  }
+): Promise<ServiceError | { id: string }> {
+  const { record } = args;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const today = datetime.today(
+    await getCompanyTimeZone(ctx.asSystem.pg, companyId)
+  );
+  const saved = await ctx.transaction(async (tx) => {
+    const db = tx.asSystem.pg;
+    const stored = args.id
+      ? await lockStoredCalibration(db, companyId, args.id)
+      : undefined;
+    if (args.id && !stored) {
+      return new NotFoundRefusal({ message: "Calibration record not found" });
+    }
+    const decided = calibrationFlags({
+      requiresAction: record.requiresAction ?? stored?.requiresAction,
+      requiresAdjustment:
+        record.requiresAdjustment ?? stored?.requiresAdjustment,
+      requiresRepair: record.requiresRepair ?? stored?.requiresRepair
+    });
+    const contradiction = calibrationInspectionStatusRefusal({
+      ...decided,
+      inspectionStatus: record.inspectionStatus
+    });
+    if (contradiction) return new ValidationRefusal({ message: contradiction });
+    if (record.supplierId && record.supplierId !== stored?.supplierId) {
+      const refused = await supplierRefusal(db, companyId, record.supplierId);
+      if (refused) return refused;
+    }
+    if (record.approvedBy && record.approvedBy !== stored?.approvedBy) {
+      const refused = await approverRefusal(db, companyId, record.approvedBy);
+      if (refused) return refused;
+    }
+    const gauges = await lockCalibrationGauges(db, companyId, [
+      record.gaugeId,
+      stored?.gaugeId ?? record.gaugeId
+    ]);
+    const gauge = gauges.find((row) => row.id === record.gaugeId);
+    if (!gauge) return new NotFoundRefusal({ message: "Gauge not found" });
+
+    const id = await writeCalibrationRecord(db, {
+      companyId,
+      userId,
+      id: args.id,
+      newId: args.newId,
+      record,
+      decided
+    });
+    const updates = await gaugeUpdatesAfterSave(db, companyId, today, {
+      gauges,
+      gauge,
+      saved: {
+        dateCalibrated: record.dateCalibrated,
+        inspectionStatus: decided.inspectionStatus
+      },
+      stored
+    });
+    for (const update of updates) {
+      await setGaugeCalibration(db, companyId, userId, update);
+    }
+    return { id };
+  });
+  if (saved.isErr()) return saved.error;
+  return saved.value;
 }
 
 export async function upsertGaugeType(
@@ -1733,12 +2135,12 @@ export async function upsertGaugeType(
     | (Omit<z.infer<typeof gaugeTypeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof issueTypeValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in gaugeType) {
@@ -1779,7 +2181,7 @@ export async function insertIssue(
     supplierId?: string;
     salesOrderLineId?: string;
     operationSupplierProcessId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; nonConformanceId: string } | null;
@@ -2045,7 +2447,7 @@ export async function updateIssue(
     quantity?: number;
     requiredActionIds?: string[];
     approvalRequirements?: (typeof nonConformanceApprovalRequirement)[number][];
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -2067,30 +2469,119 @@ export async function updateIssue(
   return { data: { id: result.data.id }, error: null };
 }
 
-export async function upsertIssueWorkflow(
+export async function insertIssueWorkflow(
   client: SupabaseClient<Database>,
-  nonConformanceWorkflow:
-    | (Omit<z.infer<typeof issueWorkflowValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof issueWorkflowValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
+  nonConformanceWorkflow: Omit<
+    z.infer<typeof issueWorkflowValidator>,
+    "id" | "requiredActionIds"
+  > & {
+    requiredActionIds?: string[];
+    companyId: string;
+    createdBy: string;
+  }
 ) {
-  if ("createdBy" in nonConformanceWorkflow) {
-    return client
-      .from("nonConformanceWorkflow")
-      .insert([nonConformanceWorkflow])
-      .select("id")
-      .single();
-  } else {
-    return client
+  return client
+    .from("nonConformanceWorkflow")
+    .insert([nonConformanceWorkflow])
+    .select("id")
+    .single();
+}
+
+export async function updateIssueWorkflow(
+  client: SupabaseClient<Database>,
+  nonConformanceWorkflow: Omit<
+    z.infer<typeof issueWorkflowValidator>,
+    "id" | "requiredActionIds"
+  > & {
+    requiredActionIds?: string[];
+    id: string;
+    companyId: string;
+    updatedBy: string;
+  }
+) {
+  return requireAffected(
+    client
       .from("nonConformanceWorkflow")
       .update(sanitize(nonConformanceWorkflow))
-      .eq("id", nonConformanceWorkflow.id);
+      .eq("id", nonConformanceWorkflow.id)
+      .eq("companyId", nonConformanceWorkflow.companyId)
+      .select("id")
+  );
+}
+
+/** A table whose rows have an `id` and a `companyId`. */
+type CompanyScopedTable = Parameters<typeof refuseUnlessOwned>[1];
+
+/**
+ * Refused unless every id is a row of `table` in the company, read as the
+ * system: most foreign keys are single-column, so a write keyed on another
+ * company's id would be stored. Empty and repeated ids are ignored. `name`
+ * names the record in the refusal.
+ */
+export async function refuseUnlessAllOwned(
+  ctx: ServiceContext,
+  table: CompanyScopedTable,
+  ids: readonly (string | null | undefined)[],
+  name: string = table
+): Promise<ServiceError | null> {
+  const wanted = pluckUnique(ids, (id) => id || null);
+  if (wanted.length === 0) return null;
+  // Every table in the union has `id` and `companyId`; the cast only narrows
+  // the union so supabase-js can type the builder.
+  const { data, error } = await ctx.asSystem.supabase
+    .from(table as "location")
+    .select("id")
+    .eq("companyId", ctx.company.id)
+    .in("id", wanted);
+  if (error) {
+    return new InternalFailure({
+      message: `Failed to read the ${name}s`,
+      cause: error
+    });
   }
+  const found = new Set(data.map((row) => row.id));
+  const missing = wanted.filter((id) => !found.has(id));
+  if (missing.length === 0) return null;
+  return new NotFoundRefusal({
+    message: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${missing.join(", ")} could not be found. It may have been deleted, or it belongs to another company.`
+  });
+}
+
+/** The table each risk source's `sourceId` names a row of; none for General. */
+const riskSourceTable: Record<
+  (typeof riskSource)[number],
+  CompanyScopedTable | null
+> = {
+  Customer: "customer",
+  General: null,
+  Item: "item",
+  Job: "job",
+  "Quote Line": "quoteLine",
+  Supplier: "supplier",
+  "Work Center": "workCenter"
+};
+
+/**
+ * Refused unless the item and the record a risk names are the company's: the
+ * register's `itemId` foreign key is single-column, and `sourceId` has none.
+ * Pass only the values the save writes anew.
+ */
+export async function riskReferenceRefusal(
+  ctx: ServiceContext,
+  risk: {
+    itemId?: string | null;
+    source: (typeof riskSource)[number];
+    sourceId?: string | null;
+  }
+): Promise<ServiceError | null> {
+  const table = riskSourceTable[risk.source];
+  const [item, source] = await Promise.all([
+    risk.itemId ? refuseUnlessOwned(ctx, "item", { id: risk.itemId }) : null,
+    table && risk.sourceId
+      ? refuseUnlessOwned(ctx, table, { id: risk.sourceId })
+      : null
+  ]);
+  return item ?? source;
 }
 
 export async function upsertIssueType(
@@ -2099,12 +2590,12 @@ export async function upsertIssueType(
     | (Omit<z.infer<typeof issueTypeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof issueTypeValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in nonConformanceType) {
@@ -2214,7 +2705,6 @@ export async function upsertQualityDocument(
       steps.length > 0
         ? client.from("qualityDocumentStep").insert(
             steps.map((step) => {
-              // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
               const { id, qualityDocumentId, ...rest } = step;
               return {
                 ...rest,
@@ -2251,10 +2741,14 @@ export async function upsertRisk(
       })
     | (Omit<
         z.infer<typeof riskRegisterValidator>,
-        "id" | "severity" | "likelihood"
+        "id" | "severity" | "likelihood" | "notes" | "assignee"
       > & {
         severity: number;
         likelihood: number;
+        /** Left out, the stored notes are kept. */
+        notes?: z.infer<typeof riskRegisterValidator>["notes"];
+        /** Left out, the stored assignee is kept; null clears it. */
+        assignee?: string | null;
         id: string;
         updatedBy: string; // This might be used for history/tracking if added
       })
@@ -2296,9 +2790,9 @@ export async function getInspections(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    source: string | null;
+    search?: string | null;
+    status?: string | null;
+    source?: string | null;
   }
 ) {
   // No receipt embed: the generic sourceDocumentId carries no FK, so the
@@ -2358,9 +2852,11 @@ export async function getInspection(
   );
 }
 
-// All inspection lots created for a receipt (one per inspected receipt line),
-// keyed by the source-generic columns. Powers the receipt header's link/dropdown
-// to its inspections.
+/**
+ * All inspection lots created for a receipt (one per inspected receipt line),
+ * keyed by the source-generic columns. Powers the receipt header's link/dropdown
+ * to its inspections.
+ */
 export async function getReceiptInspections(
   client: SupabaseClient<Database>,
   receiptId: string,
@@ -2377,8 +2873,10 @@ export async function getReceiptInspections(
     .order("createdAt", { ascending: true });
 }
 
-// Receipt-sourced lots only: the received tracked entities are linked to the
-// receipt line through their attributes.
+/**
+ * Receipt-sourced lots only: the received tracked entities are linked to the
+ * receipt line through their attributes.
+ */
 export async function getInspectionTrackedEntities(
   client: SupabaseClient<Database>,
   receiptLineId: string,
@@ -2391,12 +2889,14 @@ export async function getInspectionTrackedEntities(
     .eq("companyId", companyId);
 }
 
-// The tracked entities of an item a manual inspection may take: Available or
-// On Hold (a manual inspection holds what it inspects, and releases or rejects
-// it at the verdict).
-// Every unit, not the first 1,000: the New Inspection drawer searches them in
-// the browser, so a cut list would hide units with no sign of it. Paged in
-// `readableId, id` order so the pages neither overlap nor skip a row.
+/**
+ * The tracked entities of an item a manual inspection may take: Available or
+ * On Hold (a manual inspection holds what it inspects, and releases or rejects
+ * it at the verdict).
+ * Every unit, not the first 1,000: the New Inspection drawer searches them in
+ * the browser, so a cut list would hide units with no sign of it. Paged in
+ * `readableId, id` order so the pages neither overlap nor skip a row.
+ */
 export async function getInspectableTrackedEntities(
   client: SupabaseClient<Database>,
   itemId: string,
@@ -2417,8 +2917,10 @@ export async function getInspectableTrackedEntities(
   );
 }
 
-// The tracked entities a manual inspection covers (Receipt lots find theirs
-// through the receipt line: getInspectionTrackedEntities).
+/**
+ * The tracked entities a manual inspection covers (Receipt lots find theirs
+ * through the receipt line: getInspectionTrackedEntities).
+ */
 export async function getManualInspectionTrackedEntities(
   client: SupabaseClient<Database>,
   inspectionId: string,
@@ -2461,10 +2963,12 @@ export async function getInspectionSamplingPlans(
     .eq("companyId", companyId);
 }
 
-// The gauges an inspection lot's view needs: every Active gauge (the
-// selectable options — Inactive gauges are retired and never offered, the
-// engine refuses them too) plus any gauge already recorded on this lot, even
-// if it has since been retired, so the record keeps showing its readable id.
+/**
+ * The gauges an inspection lot's view needs: every Active gauge (the
+ * selectable options — Inactive gauges are retired and never offered, the
+ * engine refuses them too) plus any gauge already recorded on this lot, even
+ * if it has since been retired, so the record keeps showing its readable id.
+ */
 export async function getInspectionGauges(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -2645,7 +3149,7 @@ export const INSPECTION_DOCUMENTS_PAGING: Paging = {
 export async function getInspectionDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("inspectionDocuments")
@@ -2701,7 +3205,7 @@ export type InspectionPlanSummary = {
 export async function getInspectionPlanParts(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("inspectionPlanParts")
@@ -2833,7 +3337,38 @@ async function readTrackedEntityBins(
     }[]
   >();
   const stocked = new Set<string>();
-  if (entityIds.length === 0) return { bins, stocked };
+  const jobOutputs = new Set<string>();
+  if (entityIds.length === 0) return { bins, stocked, jobOutputs };
+  // Job creation and release use Item as the source and identify their output
+  // by its job and make method. Older units also use Job as their source.
+  const outputs = await handle
+    .selectFrom("trackedEntity as te")
+    .select("te.id")
+    .where("te.companyId", "=", companyId)
+    .where("te.id", "in", entityIds)
+    .where((eb) =>
+      eb.or([
+        eb("te.sourceDocument", "=", "Job"),
+        eb.and([
+          eb("te.sourceDocument", "=", "Item"),
+          eb.exists(
+            eb
+              .selectFrom("jobMakeMethod as method")
+              .select("method.id")
+              .whereRef("method.companyId", "=", "te.companyId")
+              .whereRef("method.itemId", "=", "te.itemId")
+              .where(
+                "method.id",
+                "=",
+                sql<string>`te.attributes->>'Job Make Method'`
+              )
+              .where("method.jobId", "=", sql<string>`te.attributes->>'Job'`)
+          )
+        ])
+      ])
+    )
+    .execute();
+  for (const output of outputs) jobOutputs.add(output.id);
   const balances = await handle
     .selectFrom("itemLedger")
     .select([
@@ -2862,13 +3397,132 @@ async function readTrackedEntityBins(
     });
     bins.set(balance.trackedEntityId, list);
   }
-  return { bins, stocked };
+  return { bins, stocked, jobOutputs };
 }
 
 const trackedEntityBinsKey = (read: {
   bins: Map<string, unknown>;
   stocked: Set<string>;
-}) => readKey(read.bins) + readKey([...read.stocked].sort());
+  jobOutputs: Set<string>;
+}) =>
+  readKey(read.bins) +
+  readKey([...read.stocked].sort()) +
+  readKey([...read.jobOutputs].sort());
+
+async function lockIssueUnits(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  ids: string[]
+) {
+  if (ids.length === 0) return;
+  await trx
+    .selectFrom("trackedEntity")
+    .select("id")
+    .where("id", "in", ids)
+    .where("companyId", "=", companyId)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+}
+
+/**
+ * Sets Available the serial units in stock that an earlier close accepted
+ * (Use As Is or Rework) but left held because another issue was open on them.
+ * Closing a header-only issue or removing the final association releases the
+ * unit here, once no issue (`unitQualityHold`) and
+ * no open inspection lot holds it. The acceptance must be the unit's latest
+ * disposition and no lot may have decided the unit since. This issue must
+ * have linked the unit before the acceptance, or the unit has not moved
+ * since: a unit released and then held again for another reason (a return)
+ * stays held. The caller has locked the units. Returns the released ids.
+ */
+async function releaseAcceptedUnits(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  links: { trackedEntityId: string; linkedAt: string }[]
+): Promise<string[]> {
+  if (links.length === 0) return [];
+  const candidates = await sql<{ id: string }>`
+    SELECT te.id
+    FROM jsonb_to_recordset(${JSON.stringify(links)}::jsonb)
+      AS link("trackedEntityId" text, "linkedAt" timestamptz)
+    INNER JOIN "trackedEntity" te ON te.id = link."trackedEntityId"
+    INNER JOIN "item" i ON i.id = te."itemId" AND i."companyId" = te."companyId"
+    CROSS JOIN LATERAL (
+      SELECT a."createdAt", a.attributes->>'Disposition' AS disposition
+      FROM "trackedActivityInput" ai
+      INNER JOIN "trackedActivity" a
+        ON a.id = ai."trackedActivityId" AND a."companyId" = ai."companyId"
+      WHERE ai."trackedEntityId" = te.id
+        AND ai."companyId" = te."companyId"
+        AND a.type = 'Disposition'
+        AND a."sourceDocument" = 'Non-Conformance'
+      ORDER BY a."createdAt" DESC, a.id DESC
+      LIMIT 1
+    ) accepted
+    WHERE te."companyId" = ${companyId}
+      AND te.status IN ('On Hold', 'Rejected')
+      AND i."itemTrackingType" = 'Serial'
+      AND accepted.disposition IN ('Use As Is', 'Rework')
+      AND NOT EXISTS (
+        SELECT 1 FROM "unitQualityHold" held
+        WHERE held."trackedEntityId" = te.id
+          AND held."companyId" = te."companyId"
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "inspection" lot
+        WHERE lot."companyId" = te."companyId"
+          AND (
+            lot.status IN ('Pending', 'In Progress')
+            OR lot."dispositionedAt" > accepted."createdAt"
+          )
+          AND (
+            (
+              lot."sourceDocument" = 'Receipt'
+              AND lot."sourceDocumentLineId" = te.attributes->>'Receipt Line'
+            )
+            OR EXISTS (
+              SELECT 1 FROM "inspectionTrackedEntity" member
+              WHERE member."inspectionId" = lot.id
+                AND member."companyId" = lot."companyId"
+                AND member."trackedEntityId" = te.id
+            )
+          )
+      )
+      AND (
+        link."linkedAt" < accepted."createdAt"
+        OR NOT EXISTS (
+          SELECT 1 FROM "itemLedger" ledger
+          WHERE ledger."trackedEntityId" = te.id
+            AND ledger."companyId" = te."companyId"
+            AND ledger."createdAt" > accepted."createdAt"
+        )
+      )
+    ORDER BY te.id
+  `.execute(trx);
+  const ids = candidates.rows.map((row) => row.id);
+  if (ids.length === 0) return [];
+  // As the accepting close: job work in progress took its disposition then,
+  // and a unit with no stock left stays as it is.
+  const stock = await readTrackedEntityBins(trx, companyId, ids);
+  const releasable = ids.filter((id) =>
+    stock.stocked.has(id) ? stock.bins.has(id) : !stock.jobOutputs.has(id)
+  );
+  if (releasable.length === 0) return [];
+  const released = await trx
+    .updateTable("trackedEntity")
+    .set({ status: "Available" })
+    .where("id", "in", releasable)
+    .where("companyId", "=", companyId)
+    .where(
+      "status",
+      "in",
+      trackedEntityStatus.from("Available", ["On Hold", "Rejected"])
+    )
+    .returning("id")
+    .execute();
+  return released.map((row) => row.id);
+}
 
 async function readLinkedLotStates(
   handle: Kysely<KyselyDatabase>,
@@ -3199,13 +3853,14 @@ export async function inspectionDocumentLockRefusal(
     .where("companyId", "=", ctx.company.id)
     .executeTakeFirst();
   if (!plan) {
-    return ctx.error("notFound", "The inspection plan could not be found");
+    return new NotFoundRefusal({
+      message: "The inspection plan could not be found"
+    });
   }
   if (plan.status !== "Draft") {
-    return ctx.error(
-      "rule",
-      `This inspection plan version is ${plan.status}. Make a new version to change it.`
-    );
+    return new RuleRefusal({
+      message: `This inspection plan version is ${plan.status}. Make a new version to change it.`
+    });
   }
   return null;
 }
@@ -3220,10 +3875,9 @@ export async function inspectionDocumentWriteRefusal(
 ) {
   return (
     (await inspectionDocumentLockRefusal(ctx, id)) ??
-    ctx.error(
-      "conflict",
-      "The inspection plan changed. Reload it and try again."
-    )
+    new ConflictRefusal({
+      message: "The inspection plan changed. Reload it and try again."
+    })
   );
 }
 
@@ -3303,8 +3957,8 @@ export async function attachModelToInspectionDocument(
 /**
  * Makes a new Draft version of an inspection plan as a copy of `copyFromId`,
  * in one transaction: the plan row (numbered one past the plan's highest
- * version), its characteristics, balloons and parameters. The copy shares the
- * drawing file and the model. Returns the new version's id.
+ * version), its characteristics (in their order), balloons and parameters.
+ * The copy shares the drawing file and the model. Returns the new version's id.
  */
 export async function copyInspectionDocumentAsVersion(
   db: Kysely<KyselyDatabase>,
@@ -3372,6 +4026,13 @@ export async function copyInspectionDocumentAsVersion(
       trx
         .selectFrom("inspectionFeature")
         .selectAll()
+        // As text, since a Date drops the microseconds that order a save's
+        // characteristics.
+        .select(
+          sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')`.as(
+            "createdAtText"
+          )
+        )
         .where("inspectionDocumentId", "=", copyFromId)
         .where("companyId", "=", companyId)
         .execute(),
@@ -3389,21 +4050,43 @@ export async function copyInspectionDocumentAsVersion(
         .execute()
     ]);
 
-    const featureIds = await newIds(trx, "ift", features.length);
-    const featureIdMap = new Map(
-      features.map((feature, index) => [feature.id, featureIds[index]!])
+    // One insert gives every copy the same createdAt, which loses the order:
+    // each copy is a microsecond after the one before, in the source's order.
+    const orderOf = (feature: (typeof features)[number]) => ({
+      createdAt: feature.createdAtText,
+      label: feature.label,
+      id: feature.id
+    });
+    const ordered = [...features].sort((a, b) =>
+      compareInspectionFeatures(orderOf(a), orderOf(b))
     );
-    if (features.length > 0) {
+    const featureIds = await newIds(trx, "ift", ordered.length);
+    const featureIdMap = new Map(
+      ordered.map((feature, index) => [feature.id, featureIds[index]!])
+    );
+    if (ordered.length > 0) {
       await trx
         .insertInto("inspectionFeature")
         .values(
-          features.map(
-            ({ id, createdAt, updatedAt, updatedBy, createdBy, ...rest }) => ({
+          ordered.map(
+            (
+              {
+                id,
+                createdAt,
+                createdAtText,
+                updatedAt,
+                updatedBy,
+                createdBy,
+                ...rest
+              },
+              index
+            ) => ({
               ...rest,
               id: featureIdMap.get(id)!,
               inspectionDocumentId: planId!,
               companyId,
-              createdBy: userId
+              createdBy: userId,
+              createdAt: sql<string>`now() + ${index}::int * interval '1 microsecond'`
             })
           )
         )
@@ -3507,6 +4190,11 @@ export async function activateInspectionDocumentVersion(
         .set({ status: "Archived", updatedBy: userId, updatedAt: now })
         .where("id", "in", archivedIds)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          inspectionDocumentStatus.from("Archived", ["Active"])
+        )
         .execute();
     }
     await trx
@@ -3514,6 +4202,7 @@ export async function activateInspectionDocumentVersion(
       .set({ status: "Active", updatedBy: userId, updatedAt: now })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", inspectionDocumentStatus.from("Active"))
       .execute();
 
     let assignments = 0;
@@ -3821,7 +4510,7 @@ export async function updateInspectionDocumentSampling(
     client
       .from("inspectionDocument")
       .update({
-        ...sampling,
+        ...samplingRuleForPlanType(sampling),
         updatedBy: userId,
         updatedAt: datetime.timestamp()
       })
@@ -4337,7 +5026,7 @@ async function subdivideBatchEntity(
       // Non-null in the node Insert type; the builder types them nullable.
       sourceDocument: "Item",
       sourceDocumentId: source.sourceDocumentId,
-      attributes: split.childEntityInsert.attributes as Json,
+      attributes: split.childEntityInsert.attributes as NonNullable<Json>,
       // NC-linked lots may be On Hold — the subdivided half inherits the
       // source's status, not a blanket Available.
       status: source.status ?? "Available"
@@ -4698,11 +5387,267 @@ type DispositionRow = {
 
 type IssueClosureBlocker = { nonConformanceItemId: string; reason: string };
 
+type DispositionMovement = {
+  itemId: string;
+  locationId: string | null;
+  storageUnitId?: string | null;
+  trackedEntityId: string | null;
+  projectId?: string | null;
+  quantity: number;
+  comment: string;
+  documentLineId?: string;
+  /** An untracked write-off whose bins `planHeldWriteOffBins` chooses. */
+  fromHeldStock?: boolean;
+};
+
+/**
+ * Where an NCR's untracked Scrap / Return to Supplier write-off comes from
+ * when no inspection decided it: the held-stock rule (`planHeldStockDraw`,
+ * as `planHeldUntrackedDraw`): quarantine, MRB and rejected units first,
+ * then the other bins, fullest first; a shortfall on the first bin drawn,
+ * else no storage unit. The rows of one item are planned as one draw, so two
+ * rows never count the same on-hand, and stock an inspection lot holds in a
+ * unit is left to the lot (the hold guard would refuse taking it). Runs in
+ * the close's transaction and locks the draws before it reads the bins.
+ */
+async function planHeldWriteOffBins(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    locationId: string | null;
+    movements: DispositionMovement[];
+  }
+): Promise<DispositionMovement[]> {
+  const { companyId, locationId } = args;
+  const strip = ({ fromHeldStock: _, ...movement }: DispositionMovement) =>
+    movement;
+  const toPlan = args.movements.filter(
+    (m) => m.fromHeldStock && m.locationId === locationId
+  );
+  if (!locationId || toPlan.length === 0) return args.movements.map(strip);
+
+  const quantityByItem = new Map<string, number>();
+  for (const m of toPlan) {
+    quantityByItem.set(
+      m.itemId,
+      round((quantityByItem.get(m.itemId) ?? 0) - m.quantity)
+    );
+  }
+  const itemIds = [...quantityByItem.keys()];
+  await lockUntrackedDraws(trx, { companyId, locationId, itemIds });
+  // Net of what open inspection lots hold in each unit: the hold guard would
+  // refuse a write-off that takes a lot's stock, so the close would fail.
+  const binsByItem = await getUntrackedBinStock(trx, {
+    companyId,
+    itemIds,
+    locationId,
+    stripes: [null],
+    inspectionHolds: "all"
+  });
+  const drawsByItem = new Map(
+    itemIds.map((itemId) => {
+      const bins = binsByItem.get(itemId) ?? [];
+      return [
+        itemId,
+        keepInspectionHeldStock(
+          planHeldStockDraw({
+            bins,
+            preferredStorageUnitId: null,
+            quantity: quantityByItem.get(itemId) ?? 0
+          }).map((draw) => ({ ...draw, projectId: null })),
+          bins
+        )
+      ];
+    })
+  );
+
+  const planned: DispositionMovement[] = [];
+  for (const m of args.movements) {
+    if (!m.fromHeldStock || m.locationId !== locationId) {
+      planned.push(strip(m));
+      continue;
+    }
+    // Every row of the item is in its one draw, emitted at its first row.
+    const draws = drawsByItem.get(m.itemId);
+    if (!draws) continue;
+    drawsByItem.delete(m.itemId);
+    for (const draw of draws) {
+      planned.push({
+        ...strip(m),
+        storageUnitId: draw.storageUnitId,
+        quantity: -draw.quantity
+      });
+    }
+  }
+  return planned;
+}
+
+export const completeIssueWithDispositionPermission = {
+  "quality.issues": "Edit"
+} satisfies PermissionRule<z.output<typeof completeIssueWithDispositionInput>>;
+
+/**
+ * Complete an issue whose outcome an integration decided: one disposition on
+ * every part still Pending, then the close through `closeIssue`, so the
+ * stock rules and refusals of the Complete button apply unchanged.
+ *
+ * @returns `closedNow` false when the issue was already Closed, by a person.
+ * @throws RuleRefusal, writing nothing, when the issue needs an approval, has
+ * no parts, or a person set a different disposition on a part; for
+ * `serialOnly`, when a part is not serial-tracked or has no units on the
+ * issue. A refusal by `closeIssue` keeps the dispositions already set.
+ * @throws InternalFailure when the close failed in a way a retry can pass.
+ */
+export async function completeIssueWithDisposition(
+  ctx: ServiceContext,
+  raw: z.input<typeof completeIssueWithDispositionInput>
+): Promise<{ id: string; closedNow: boolean; warning?: string }> {
+  const { nonConformanceId, disposition, serialOnly } =
+    completeIssueWithDispositionInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const issue = await db
+    .selectFrom("nonConformance")
+    .select("id")
+    .where("id", "=", nonConformanceId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!issue) throw new NotFoundRefusal({ message: "Issue not found" });
+
+  // Decided under the issue lock and the parts' row locks: a person setting a
+  // disposition updates the part's row, so that write waits for this one or
+  // is read here.
+  const open = await withTransaction(db, async (trx) => {
+    const { status } = await lockIssueDispositions(trx, {
+      nonConformanceId,
+      companyId
+    });
+    if (isIssueLocked(status)) return false;
+    const { approvals } = await trx
+      .selectFrom("nonConformance")
+      // The driver returns an enum array as its text ("{}"), so it is
+      // counted in SQL.
+      .select(
+        sql<number>`coalesce(cardinality("approvalRequirements"), 0)::int`.as(
+          "approvals"
+        )
+      )
+      .where("id", "=", nonConformanceId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow();
+    if (Number(approvals) > 0) {
+      throw new RuleRefusal({
+        message:
+          "The issue needs an approval in Carbon, so a person completes it."
+      });
+    }
+
+    const items = await trx
+      .selectFrom("nonConformanceItem as nci")
+      .innerJoin("item", (join) =>
+        join
+          .onRef("item.id", "=", "nci.itemId")
+          .onRef("item.companyId", "=", "nci.companyId")
+      )
+      .select((eb) => [
+        "nci.id",
+        "nci.disposition",
+        "item.readableId",
+        "item.itemTrackingType",
+        eb
+          .selectFrom("nonConformanceItemTrackedEntity as link")
+          .select((inner) => inner.fn.countAll<string>().as("count"))
+          .whereRef("link.nonConformanceItemId", "=", "nci.id")
+          .where("link.companyId", "=", companyId)
+          .as("units")
+      ])
+      .where("nci.nonConformanceId", "=", nonConformanceId)
+      .where("nci.companyId", "=", companyId)
+      .forUpdate("nci")
+      .execute();
+    if (items.length === 0) {
+      throw new RuleRefusal({
+        message: "The issue has no parts to set a disposition on."
+      });
+    }
+    const names = (rows: typeof items) =>
+      rows.map((row) => row.readableId ?? row.id).join(", ");
+    const decided = items.filter(
+      (row) =>
+        row.disposition &&
+        row.disposition !== "Pending" &&
+        row.disposition !== disposition
+    );
+    if (decided.length > 0) {
+      throw new RuleRefusal({
+        message: `A different disposition is already set in Carbon on ${names(decided)}.`
+      });
+    }
+    if (serialOnly) {
+      const notSerial = items.filter(
+        (row) =>
+          row.itemTrackingType !== "Serial" || Number(row.units ?? 0) === 0
+      );
+      if (notSerial.length > 0) {
+        throw new RuleRefusal({
+          message: `Scrap of serial units needs every part serial-tracked, with its units on the issue: ${names(notSerial)}.`
+        });
+      }
+    }
+
+    await trx
+      .updateTable("nonConformanceItem")
+      .set({ disposition, updatedBy: userId, updatedAt: datetime.timestamp() })
+      .where("nonConformanceId", "=", nonConformanceId)
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("disposition", "is", null),
+          eb("disposition", "=", "Pending")
+        ])
+      )
+      .execute();
+    return true;
+  });
+  if (!open) return { id: nonConformanceId, closedNow: false };
+
+  const closed = await closeIssue(ctx.asSystem.supabase, db, {
+    nonConformanceId,
+    companyId,
+    userId,
+    disposition
+  });
+  if (closed.error) {
+    // A failed write, or a race the close reports as one to retry, is not a
+    // refusal: the caller tries again instead of handing it to a person.
+    if (closed.error.cause || /please retry\.$/.test(closed.error.message)) {
+      throw new InternalFailure({
+        message: closed.error.message,
+        cause: closed.error.cause ?? closed.error
+      });
+    }
+    throw new RuleRefusal({ message: closed.error.message });
+  }
+  return {
+    id: closed.data.id,
+    closedNow: closed.data.closedNow,
+    warning: closed.data.warning
+  };
+}
+
 export async function closeIssue(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  args: { nonConformanceId: string; companyId: string; userId: string }
-): Promise<Result<{ id: string; warning?: string }>> {
+  args: {
+    nonConformanceId: string;
+    companyId: string;
+    userId: string;
+    /** Refuse unless every part has this disposition when the close runs. */
+    disposition?: string;
+  }
+): Promise<Result<{ id: string; closedNow: boolean; warning?: string }>> {
   const { nonConformanceId, companyId, userId } = args;
 
   // Preflight reads via Supabase (uses nested selects / RLS-aware service role)
@@ -4876,7 +5821,7 @@ export async function closeIssue(
     return errResult("Issue not found");
   }
   if (issueResult.data.status === "Closed") {
-    return { data: { id: issueResult.data.id }, error: null };
+    return { data: { id: issueResult.data.id, closedNow: false }, error: null };
   }
   const readableNc = issueResult.data.nonConformanceId ?? nonConformanceId;
   const locationId = issueResult.data.locationId;
@@ -4908,24 +5853,25 @@ export async function closeIssue(
     );
   }
   if (partialLot && !plan.some((row) => row.itemId === partialLot.itemId)) {
-    const partialItem = await db
-      .selectFrom("item")
-      .select("itemTrackingType")
-      .where("id", "=", partialLot.itemId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst()
-      .catch((error) => {
-        logger.error("closeIssue: failed to read the lot's item", {
-          companyId,
-          nonConformanceId,
-          error
-        });
-        return null;
+    const read = await QueryResult.tryPromise({
+      try: () =>
+        db
+          .selectFrom("item")
+          .select("itemTrackingType")
+          .where("id", "=", partialLot.itemId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst(),
+      catch: (error) => error
+    });
+    if (read.isErr()) {
+      logger.error("closeIssue: failed to read the lot's item", {
+        companyId,
+        nonConformanceId,
+        error: read.error
       });
-    if (partialItem === null) {
       return errResult("Failed to load the disposition origin");
     }
-    if (partialItem?.itemTrackingType === "Inventory") {
+    if (read.value?.itemTrackingType === "Inventory") {
       return errResult(
         "Add a disposition for the rejected part of the lot, then close this NCR."
       );
@@ -5045,16 +5991,7 @@ export async function closeIssue(
   // linked entity; non-tracked Inventory → −qty write-off (MES/manual scrap) or
   // +qty restore (inspection-kept). Use As Is / Rework on tracked, and any
   // Non-Inventory row, move no value.
-  const movements: {
-    itemId: string;
-    locationId: string | null;
-    storageUnitId?: string | null;
-    trackedEntityId: string | null;
-    projectId?: string | null;
-    quantity: number;
-    comment: string;
-    documentLineId?: string;
-  }[] = [];
+  const movements: DispositionMovement[] = [];
   // Mutable copy: shipped-via-return coverage consumed as it offsets rows.
   const remainingCoverageByItem = new Map(shippedCoverageByItem);
   for (const row of plan) {
@@ -5077,6 +6014,9 @@ export async function closeIssue(
             continue;
           }
           if (!entityStock.stocked.has(link.trackedEntityId)) {
+            // Job output has no finished-stock balance until its first receipt.
+            // Rejecting WIP still records the disposition and genealogy below.
+            if (entityStock.jobOutputs.has(link.trackedEntityId)) continue;
             movements.push({
               itemId: row.itemId,
               locationId,
@@ -5124,13 +6064,15 @@ export async function closeIssue(
         held.requested = round(held.requested + writeOff);
         continue;
       }
+      // The bins are chosen inside the transaction (`planHeldWriteOffBins`).
       movements.push({
         itemId: row.itemId,
         locationId,
         storageUnitId: null,
         trackedEntityId: null,
         quantity: -writeOff,
-        comment: `NC ${readableNc} scrap`
+        comment: `NC ${readableNc} scrap`,
+        fromHeldStock: true
       });
       continue;
     }
@@ -5222,6 +6164,14 @@ export async function closeIssue(
         .orderBy("createdAt", "asc")
         .forUpdate()
         .execute();
+      if (
+        args.disposition &&
+        itemRows.some((row) => row.disposition !== args.disposition)
+      ) {
+        throw new Error(
+          "A person set another disposition on a part, so a person completes the issue."
+        );
+      }
 
       const linkRows = await trx
         .selectFrom("nonConformanceItemTrackedEntity as link")
@@ -5328,15 +6278,30 @@ export async function closeIssue(
       ) {
         throw new Error("Disposition changed while closing; please retry.");
       }
+      // A unit the issue names only at its header takes no disposition, but
+      // its close can release one an earlier close accepted. Locking it with
+      // the dispositioned units, in one order, runs two closes on one unit one
+      // after the other, so the second reads the first's outcome.
+      const dispositionedIds = new Set(
+        linkRows.map((link) => link.trackedEntityId)
+      );
+      const headerLinks = await trx
+        .selectFrom("nonConformanceTrackedEntity")
+        .select([
+          "trackedEntityId",
+          sql<string>`"createdAt"::text`.as("linkedAt")
+        ])
+        .where("nonConformanceId", "=", nonConformanceId)
+        .where("companyId", "=", companyId)
+        .execute();
+      const headerOnlyLinks = headerLinks.filter(
+        (link) => !dispositionedIds.has(link.trackedEntityId)
+      );
+      await lockIssueUnits(trx, companyId, [
+        ...linkedEntityIds,
+        ...headerOnlyLinks.map((link) => link.trackedEntityId)
+      ]);
       if (linkedEntityIds.length > 0) {
-        await trx
-          .selectFrom("trackedEntity")
-          .select("id")
-          .where("id", "in", linkedEntityIds)
-          .where("companyId", "=", companyId)
-          .orderBy("id")
-          .forUpdate()
-          .execute();
         const fresh = await readTrackedEntityBins(
           trx,
           companyId,
@@ -5388,8 +6353,21 @@ export async function closeIssue(
           })
           .where("id", "=", nonConformanceId)
           .where("companyId", "=", companyId)
+          .where("status", "in", nonConformanceStatus.from("Closed"))
           .returning(["id"])
           .executeTakeFirstOrThrow()
+      );
+
+      // Before the Partial lot's stock-row locks below: a draw takes its
+      // advisory lock first, as every other untracked draw does.
+      movements.splice(
+        0,
+        movements.length,
+        ...(await planHeldWriteOffBins(trx, {
+          companyId,
+          locationId,
+          movements
+        }))
       );
 
       if (heldPartial && heldPartial.requested > EPSILON) {
@@ -5497,9 +6475,9 @@ export async function closeIssue(
         );
         if (post.error) {
           const cause = (post.error as { cause?: unknown }).cause;
-          if (post.error.status >= 500 && engine.isDatabaseError(cause)) {
-            throw cause;
-          }
+          // A database failure, whatever status it answered with (contention
+          // is a 409), keeps its cause so the caller can read its kind.
+          if (classify(cause)) throw cause;
           throw new Error(
             post.error.message || "Failed to post disposition to the ledger"
           );
@@ -5561,11 +6539,47 @@ export async function closeIssue(
             })
             .map((l) => l.trackedEntityId);
           if (idsToFlip.length > 0) {
+            // A WIP unit takes its accepted disposition even while another
+            // issue is open on it: the open issue still gates production. A
+            // unit in stock keeps its status while another issue holds it;
+            // the last of those issues to close releases it, whatever its
+            // link (`releaseAcceptedUnits` for a header-only one).
+            const wipIds = idsToFlip.filter(
+              (id) =>
+                entityStock.jobOutputs.has(id) && !entityStock.stocked.has(id)
+            );
             await trx
               .updateTable("trackedEntity")
               .set({ status: "Available" })
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Available"))
+              .where((eb) =>
+                eb.not(
+                  eb.exists(
+                    eb
+                      .selectFrom("unitQualityHold as hold")
+                      .innerJoin("item", "item.companyId", "hold.companyId")
+                      .select("hold.trackedEntityId")
+                      .whereRef("item.id", "=", "trackedEntity.itemId")
+                      .$if(wipIds.length > 0, (query) =>
+                        query.where((eb) =>
+                          eb.or([
+                            eb("hold.status", "=", "Closed"),
+                            eb("hold.trackedEntityId", "not in", wipIds)
+                          ])
+                        )
+                      )
+                      .where("item.itemTrackingType", "=", "Serial")
+                      .whereRef("hold.trackedEntityId", "=", "trackedEntity.id")
+                      .whereRef(
+                        "hold.companyId",
+                        "=",
+                        "trackedEntity.companyId"
+                      )
+                  )
+                )
+              )
               .execute();
           }
           continue;
@@ -5593,10 +6607,14 @@ export async function closeIssue(
               .set({ status: "Rejected" })
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Rejected"))
               .execute();
           }
         }
       }
+
+      // Reads the issue as Closed, so its own hold no longer counts.
+      await releaseAcceptedUnits(trx, companyId, headerOnlyLinks);
 
       return { id: updated.id, closedNow: true };
     });
@@ -5620,7 +6638,7 @@ export async function closeIssue(
     } else {
       warning = undefined;
     }
-    return { data: { ...closed, warning }, error: null };
+    return { data: { ...closed, closedNow, warning }, error: null };
   } catch (err) {
     logger.error("Failed to close the issue", {
       companyId,
@@ -5631,16 +6649,6 @@ export async function closeIssue(
   }
 }
 export type { Result } from "@carbon/database/quality";
-
-export async function upsertInspectionSample(
-  db: Kysely<KyselyDatabase>,
-  sample: z.infer<typeof inspectionSampleValidator> & {
-    companyId: string;
-    inspectedBy: string;
-  }
-) {
-  return engine.upsertInspectionSample(db, sample);
-}
 
 export async function dispositionInspection(
   db: Kysely<KyselyDatabase>,
@@ -5655,41 +6663,12 @@ export async function dispositionInspection(
   return engine.dispositionInspection(db, args);
 }
 
-export async function upsertInspectionMeasurement(
-  db: Kysely<KyselyDatabase>,
-  args: z.infer<typeof inspectionMeasurementValidator> & {
-    companyId: string;
-    userId: string;
-  }
-) {
-  return engine.upsertInspectionMeasurement(db, args);
-}
-
 export async function reconcileInspectionSamplingPlans(
   db: Kysely<KyselyDatabase>,
   inspectionId: string,
   companyId: string
 ) {
   return engine.reconcileInspectionSamplingPlans(db, inspectionId, companyId);
-}
-
-export async function changeInspectionDocument(
-  db: Kysely<KyselyDatabase>,
-  args: {
-    inspectionId: string;
-    inspectionDocumentId: string | null;
-    companyId: string;
-    userId: string;
-  }
-) {
-  return engine.changeInspectionDocument(db, args);
-}
-
-export async function recordInspectionGauge(
-  db: Kysely<KyselyDatabase>,
-  args: Parameters<typeof engine.recordInspectionGauge>[1]
-) {
-  return engine.recordInspectionGauge(db, args);
 }
 
 export async function getRecentInspectionGauges(
@@ -6036,6 +7015,7 @@ export function createIssueTasks(ctx: ServiceContext, issueId: string) {
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     { type: "nonConformanceTasks", id: issueId }
@@ -6167,77 +7147,60 @@ export async function linkJobOperationLot(
   ctx: ServiceContext,
   {
     nonConformanceId,
-    jobOperationId
-  }: { nonConformanceId: string; jobOperationId: string }
+    jobOperationId,
+    trackedEntityIds
+  }: {
+    nonConformanceId: string;
+    jobOperationId: string;
+    trackedEntityIds?: string[];
+  }
 ) {
-  const client = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  const operation = await client
-    .from("jobOperation")
-    .select("jobMakeMethodId")
-    .eq("id", jobOperationId)
-    .eq("companyId", companyId)
-    .single();
-  const jobMakeMethodId = operation.data?.jobMakeMethodId ?? null;
-  if (!jobMakeMethodId) return;
-
-  const makeMethod = await client
-    .from("jobMakeMethod")
-    .select("itemId")
-    .eq("id", jobMakeMethodId)
-    .eq("companyId", companyId)
-    .single();
-  const itemId = makeMethod.data?.itemId ?? null;
-  if (!itemId) return;
-
-  const entities = await client
-    .from("trackedEntity")
-    .select("id, quantity")
-    .eq("attributes->>Job Make Method", jobMakeMethodId)
-    .eq("companyId", companyId);
-  const lotEntities = (entities.data ?? []) as {
-    id: string;
-    quantity: number | null;
-  }[];
-  if (lotEntities.length === 0) return;
-
-  const entityIds = lotEntities.map((e) => e.id);
-  const existingLinks = await client
-    .from("nonConformanceTrackedEntity")
-    .select("trackedEntityId")
-    .eq("nonConformanceId", nonConformanceId)
-    .in("trackedEntityId", entityIds);
-  const alreadyLinked = new Set(
-    (existingLinks.data ?? []).map((r) => r.trackedEntityId as string)
-  );
-  const linkRows = entityIds
-    .filter((id) => !alreadyLinked.has(id))
-    .map((trackedEntityId) => ({
-      nonConformanceId,
-      trackedEntityId,
-      companyId,
-      createdBy: userId
-    }));
-  if (linkRows.length > 0) {
-    const inserted = await client
-      .from("nonConformanceTrackedEntity")
-      .insert(linkRows);
-    if (inserted.error) {
-      logger.error("Issue creation step failed", { error: inserted.error });
-      return;
-    }
-  }
-
   try {
-    await ctx.asSystem.pg.transaction().execute(async (trx) => {
-      await lockIssueDispositions(trx, { nonConformanceId, companyId });
+    await withTransaction(ctx.asSystem.pg, async (trx) => {
+      const { status } = await lockIssueDispositions(trx, {
+        nonConformanceId,
+        companyId
+      });
+      if (isIssueLocked(status)) return;
+      const method = await trx
+        .selectFrom("jobOperation as op")
+        .innerJoin("jobMakeMethod as method", (join) =>
+          join
+            .onRef("method.id", "=", "op.jobMakeMethodId")
+            .onRef("method.companyId", "=", "op.companyId")
+        )
+        .select(["method.id", "method.itemId"])
+        .where("op.id", "=", jobOperationId)
+        .where("op.companyId", "=", companyId)
+        .executeTakeFirst();
+      if (!method?.itemId) return;
+
+      const outputs = trx
+        .selectFrom("trackedEntity")
+        .select(["id", "quantity"])
+        .where("companyId", "=", companyId)
+        .where(sql<string>`attributes->>'Job Make Method'`, "=", method.id);
+      const named = trackedEntityIds?.length
+        ? await outputs.where("id", "in", trackedEntityIds).execute()
+        : [];
+      // A component or purchased lot can be named too. Only a named output
+      // narrows the operation's disposition to specific units.
+      const lotEntities = named.length > 0 ? named : await outputs.execute();
+      if (lotEntities.length === 0) return;
+      await linkMissingTrackedEntities(trx, {
+        nonConformanceId,
+        companyId,
+        userId,
+        trackedEntityIds: lotEntities.map((unit) => unit.id)
+      });
       await linkEntitiesToIssueItemRow(trx, {
         nonConformanceId,
         companyId,
         userId,
-        itemId,
+        itemId: method.itemId,
         entities: lotEntities.map((e) => ({
           id: e.id,
           quantity: Number(e.quantity ?? 1)
@@ -6251,7 +7214,6 @@ export async function linkJobOperationLot(
 
 /** The header a line association names: its id and readable id. */
 export const associationHeaders = {
-  jobOperations: { table: "job", readable: "jobId", noun: "job operation" },
   purchaseOrderLines: {
     table: "purchaseOrder",
     readable: "purchaseOrderId",
@@ -6300,13 +7262,6 @@ export function insertLineAssociation(
   const client = ctx.asCaller.supabase;
   const { lineId, headerId, readableId, ...audit } = row;
   switch (type) {
-    case "jobOperations":
-      return client.from("nonConformanceJobOperation").insert({
-        ...audit,
-        jobOperationId: lineId,
-        jobId: headerId,
-        jobReadableId: readableId
-      });
     case "purchaseOrderLines":
       return client.from("nonConformancePurchaseOrderLine").insert({
         ...audit,
@@ -6353,61 +7308,100 @@ export function insertLineAssociation(
   }
 }
 
-// Auto-linking after a job operation association: it surfaces context into
-// the issue explorer (the job's item, the tracked entities its make method
-// produced), so its failures are logged, never returned.
-export async function linkJobOperationContext(
+/** Attaches an operation, its job item and all of its output to the issue. */
+export async function attachJobOperationToIssue(
   ctx: ServiceContext,
-  args: {
+  {
+    nonConformanceId,
+    jobId,
+    jobOperationId
+  }: {
     nonConformanceId: string;
-    jobItemId: string | null;
+    jobId: string;
     jobOperationId: string;
   }
-) {
-  const client = ctx.asCaller.supabase;
-  const { nonConformanceId, jobItemId, jobOperationId } = args;
-
-  if (jobItemId) {
-    const existing = await client
-      .from("nonConformanceItem")
-      .select("id")
-      .eq("nonConformanceId", nonConformanceId)
-      .eq("itemId", jobItemId)
-      .maybeSingle();
-    if (!existing.data) {
-      const result = await client.from("nonConformanceItem").insert({
-        itemId: jobItemId,
-        nonConformanceId,
-        createdBy: ctx.auditUserId,
-        companyId: ctx.company.id,
-        quantity: 0
-      });
-      if (result.error) {
-        logger.error("Failed to create association", { error: result.error });
-      }
-    }
-  }
-
-  const operation = await client
+): Promise<ServiceError | null> {
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  // The Issues Edit gate includes the Create level for inserting the link.
+  // The job, operation and tracked outputs share employee/company read access.
+  const visible = await ctx.asCaller.supabase
     .from("jobOperation")
-    .select("jobMakeMethodId")
+    .select("id, job!inner(id)")
     .eq("id", jobOperationId)
-    .single();
-  const jobMakeMethodId = operation.data?.jobMakeMethodId ?? null;
-  if (!jobMakeMethodId) return;
+    .eq("companyId", companyId)
+    .eq("job.id", jobId)
+    .eq("job.companyId", companyId)
+    .maybeSingle();
+  if (visible.error) {
+    return new InternalFailure({
+      message: "Failed to load the job operation",
+      cause: visible.error
+    });
+  }
+  if (!visible.data)
+    return new NotFoundRefusal({ message: "Job operation not found" });
 
-  const entities = await client
-    .from("trackedEntity")
-    .select("id")
-    .eq("attributes->>Job Make Method", jobMakeMethodId)
-    .eq("companyId", ctx.company.id);
-  await linkMissingTrackedEntities(ctx.asSystem.pg, {
-    nonConformanceId,
-    companyId: ctx.company.id,
-    userId: ctx.auditUserId,
-    trackedEntityIds: (entities.data ?? []).map((e) => e.id)
-  }).catch((error) => {
-    logger.error("Failed to create association", { error });
+  return withTransaction(ctx.asSystem.pg, async (trx) => {
+    const { status } = await lockIssueDispositions(trx, {
+      companyId,
+      nonConformanceId
+    });
+    if (isIssueLocked(status)) return new RuleRefusal({ message: issueLocked });
+    const operation = await trx
+      .selectFrom("jobOperation as op")
+      .innerJoin("job", (join) =>
+        join
+          .onRef("job.id", "=", "op.jobId")
+          .onRef("job.companyId", "=", "op.companyId")
+      )
+      .select(["op.jobMakeMethodId", "job.jobId as readableId", "job.itemId"])
+      .where("op.id", "=", jobOperationId)
+      .where("op.jobId", "=", jobId)
+      .where("op.companyId", "=", companyId)
+      .forShare()
+      .executeTakeFirst();
+    if (!operation)
+      return new NotFoundRefusal({ message: "Job operation not found" });
+
+    const existing = await trx
+      .selectFrom("nonConformanceJobOperation")
+      .select("id")
+      .where("nonConformanceId", "=", nonConformanceId)
+      .where("jobOperationId", "=", jobOperationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!existing) {
+      await trx
+        .insertInto("nonConformanceJobOperation")
+        .values({
+          nonConformanceId,
+          jobOperationId,
+          jobId,
+          jobReadableId: operation.readableId,
+          companyId,
+          createdBy: userId
+        })
+        .execute();
+    }
+    if (operation.itemId) {
+      await linkEntitiesToIssueItemRow(trx, {
+        nonConformanceId,
+        companyId,
+        userId,
+        itemId: operation.itemId,
+        entities: []
+      });
+    }
+    if (operation.jobMakeMethodId) {
+      await linkMissingTrackedEntities(trx, {
+        nonConformanceId,
+        companyId,
+        userId,
+        jobMakeMethodId: operation.jobMakeMethodId
+      });
+    }
+    return null;
   });
 }
 
@@ -6417,32 +7411,29 @@ async function linkMissingTrackedEntities(
     nonConformanceId: string;
     companyId: string;
     userId: string;
-    trackedEntityIds: string[];
-  }
+  } & ({ trackedEntityIds: string[] } | { jobMakeMethodId: string })
 ) {
-  const { nonConformanceId, companyId, userId, trackedEntityIds } = args;
-  if (trackedEntityIds.length === 0) return;
-  const existing = await db
-    .selectFrom("nonConformanceTrackedEntity")
-    .select("trackedEntityId")
-    .where("nonConformanceId", "=", nonConformanceId)
-    .where("companyId", "=", companyId)
-    .where("trackedEntityId", "in", trackedEntityIds)
-    .execute();
-  const linked = new Set(existing.map((row) => row.trackedEntityId));
-  const missing = trackedEntityIds.filter((id) => !linked.has(id));
-  if (missing.length === 0) return;
-  await db
-    .insertInto("nonConformanceTrackedEntity")
-    .values(
-      missing.map((trackedEntityId) => ({
-        nonConformanceId,
-        trackedEntityId,
-        companyId,
-        createdBy: userId
-      }))
+  const { nonConformanceId, companyId, userId } = args;
+  if ("trackedEntityIds" in args && args.trackedEntityIds.length === 0) return;
+  const candidates =
+    "trackedEntityIds" in args
+      ? sql`SELECT DISTINCT unnest(${args.trackedEntityIds}::text[]) AS id`
+      : sql`SELECT id FROM "trackedEntity"
+          WHERE "companyId" = ${companyId}
+            AND attributes->>'Job Make Method' = ${args.jobMakeMethodId}`;
+  await sql`
+    INSERT INTO "nonConformanceTrackedEntity"
+      ("nonConformanceId", "trackedEntityId", "companyId", "createdBy")
+    SELECT ${nonConformanceId}, unit.id, ${companyId}, ${userId}
+    FROM (${candidates}) unit
+    WHERE NOT EXISTS (
+      SELECT 1 FROM "nonConformanceTrackedEntity" link
+      WHERE link."companyId" = ${companyId}
+        AND link."nonConformanceId" = ${nonConformanceId}
+        AND link."trackedEntityId" = unit.id
     )
-    .execute();
+    ORDER BY unit.id
+  `.execute(db);
 }
 
 /**
@@ -6573,8 +7564,10 @@ export async function linkInspectionToIssue(
       }
     });
   } catch (err) {
-    const refusal = raisedMessage(err);
-    if (refusal) return { ok: false, refusal };
+    // A RAISE in our SQL: its message is the trigger's own words.
+    if (DatabaseError.is(err) && err.kind === "raised") {
+      return { ok: false, refusal: err.message };
+    }
     logger.error("Failed to create association", { error: err });
     return { ok: false };
   }
@@ -6671,7 +7664,7 @@ export async function activateQualityDocuments(
         })
       : ({ status: "not-required" } as const);
   if (opened.status === "failed") {
-    return ctx.error("internal", "Failed to submit for approval");
+    return new InternalFailure({ message: "Failed to submit for approval" });
   }
 
   const awaitingApproval = new Set(
@@ -6707,7 +7700,8 @@ export async function activateQualityDocuments(
         .from("qualityDocument")
         .update({ status: "Draft", ...audit })
         .in("id", archivedToDraft)
-        .eq("companyId", companyId);
+        .eq("companyId", companyId)
+        .in("status", qualityDocumentStatus.from("Draft", ["Archived"]));
     }
   }
 
@@ -6717,13 +7711,13 @@ export async function activateQualityDocuments(
       .from("qualityDocument")
       .update({ status: "Active", ...audit })
       .in("id", activate)
-      .eq("companyId", companyId);
+      .eq("companyId", companyId)
+      .in("status", qualityDocumentStatus.from("Active"));
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the document",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update the document",
+        cause: update.error
+      });
     }
   }
   return { ids, awaitingApproval: [...awaitingApproval] };
@@ -6825,20 +7819,19 @@ export async function scarTask(
     link.data.companyId !== ctx.company.id ||
     link.data.documentType !== "Non-Conformance Supplier"
   ) {
-    return ctx.error("notFound", "Could not find id");
+    return new NotFoundRefusal({ message: "Could not find id" });
   }
   const issue = await getIssueFromExternalLink(
     serviceRole,
     link.data.documentId
   );
   if (!issue.data || issue.data.companyId !== ctx.company.id) {
-    return ctx.error("notFound", "Could not find the issue");
+    return new NotFoundRefusal({ message: "Could not find the issue" });
   }
   if (issue.data.nonConformance?.status === "Closed") {
-    return ctx.error(
-      "rule",
-      "Issue has been closed already. Unable to make changes"
-    );
+    return new RuleRefusal({
+      message: "Issue has been closed already. Unable to make changes"
+    });
   }
   const tasks = await getIssueActionTasks(
     serviceRole,
@@ -6847,19 +7840,21 @@ export async function scarTask(
     issue.data.supplierId
   );
   if (!tasks.data?.some((task) => task.id === taskId)) {
-    return ctx.error("notFound", "Invalid task id");
+    return new NotFoundRefusal({ message: "Invalid task id" });
   }
   return taskId;
 }
-// The GL/cost posting path for inspection-reject and NCR-disposition inventory
-// write-offs. The caller (inspection reject route / closeIssue) owns the
-// physical/status side — tracked-entity flips, nonConformance.status — and hands
-// this function a batch of explicit SIGNED movements. In ONE transaction each
-// movement books through the shared core: item ledger + cost layers + a
-// balanced journal (Provisional before the accounting cutover, Posted after it)
-// against the company's scrapAccount (offset), one shared journal per call. Scrap / Return post a
-// Negative Adjmt. (Dr Scrap / Cr Inventory + relieve layers); a kept lot's
-// restore posts a Positive Adjmt. (Dr Inventory / Cr Scrap + create a layer).
+/**
+ * The GL/cost posting path for inspection-reject and NCR-disposition inventory
+ * write-offs. The caller (inspection reject route / closeIssue) owns the
+ * physical/status side — tracked-entity flips, nonConformance.status — and hands
+ * this function a batch of explicit SIGNED movements. In ONE transaction each
+ * movement books through the shared core: item ledger + cost layers + a
+ * balanced journal (Provisional before the accounting cutover, Posted after it)
+ * against the company's scrapAccount (offset), one shared journal per call. Scrap / Return post a
+ * Negative Adjmt. (Dr Scrap / Cr Inventory + relieve layers); a kept lot's
+ * restore posts a Positive Adjmt. (Dr Inventory / Cr Scrap + create a layer).
+ */
 export const postNonConformanceInput = z.object({
   // Drives both the itemLedger/costLedger documentType and the journal
   // sourceType — 'Non-Conformance' for a disposition close, 'Inbound Inspection'
@@ -6887,7 +7882,7 @@ export const postNonConformanceInput = z.object({
 });
 
 export const postNonconformancePermission = {
-  update: "quality"
+  "quality.issues": "Edit"
 } satisfies PermissionRule<z.output<typeof postNonConformanceInput>>;
 
 export async function postNonconformance(
@@ -7010,40 +8005,17 @@ export async function postNonconformance(
 
   // Every movement that carries value posts a journal: Provisional before the
   // company's accounting cutover, Posted after it. Read here to decide
-  // whether to resolve a period, and again inside the transaction.
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-
-  // Active dimensions for the company group — journal lines get
-  // Item / ItemPostingGroup / Location tags (post-adjustment precedent).
+  // whether to resolve a period, and again inside the transaction. Journal
+  // lines get the group's Item / ItemPostingGroup / Location tags
+  // (post-adjustment precedent).
+  const { postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
   const dimensionMap: Record<string, string> = {};
-  const companyRecord = await single(
-    db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
-  );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-  const companyGroupId = companyRecord.data.companyGroupId;
-  if (companyGroupId) {
-    const dimensions = await many(
-      db,
-      "dimension",
-      {
-        companyGroupId,
-        active: true,
-        entityType: ["Item", "ItemPostingGroup", "Location"]
-      },
-      { columns: ["id", "entityType"] }
-    );
-    if (dimensions.error) throw new Error("Failed to fetch dimensions");
-    for (const dim of dimensions.data ?? []) {
-      if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-    }
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
 
   const accountingPeriodId =
     postingStatus === "Posted"
@@ -7080,7 +8052,7 @@ export async function postNonconformance(
     // Cost of quality: offset to scrapAccount, or to the variance account
     // when it is empty.
     const scrapAccountId = resolveDefaultAccount(
-      accountDefaults.data,
+      accountDefaults,
       "scrapAccount",
       postingStatus
     ).accountId;
@@ -7088,10 +8060,10 @@ export async function postNonconformance(
       postingStatus,
       accountingPeriodId,
       accountDefaults: {
-        rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-        finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+        rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+        finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
         inventoryAdjustmentVarianceAccount:
-          accountDefaults.data.inventoryAdjustmentVarianceAccount
+          accountDefaults.inventoryAdjustmentVarianceAccount
       },
       offsetAccount: scrapAccountId,
       offsetDescription: "Scrap / Cost of Quality",
@@ -7118,7 +8090,9 @@ export async function postNonconformance(
     for (const movement of effectiveMovements) {
       const itemRow = itemById.get(movement.itemId);
       if (!itemRow)
-        throw new NotFoundError(`Item ${movement.itemId} not found`);
+        throw new NotFoundRefusal({
+          message: `Item ${movement.itemId} not found`
+        });
       const costRow = costByItem.get(movement.itemId);
       // Missing itemCost (rare) — post the ledger movement at zero value so a
       // disposition is never blocked; no journal results from a zero cost.
@@ -7272,7 +8246,7 @@ export async function openInspectionNcr(
     quantity: number | null;
     trackedEntityIds: string[] | null;
   }
-): Promise<{ issueId: string } | CarbonError> {
+): Promise<{ issueId: string } | ServiceError> {
   const { id, nonConformanceTypeId, reason } = args;
   const client = ctx.asCaller.supabase;
   const serviceRole = ctx.asSystem.supabase;
@@ -7289,11 +8263,10 @@ export async function openInspectionNcr(
       getIssueTypesList(client, companyId)
     ]);
   if (inspection.error || !inspection.data) {
-    return ctx.error(
-      "internal",
-      `${args.outcome}, but failed to load it for NCR`,
-      inspection.error
-    );
+    return new InternalFailure({
+      message: `${args.outcome}, but failed to load it for NCR`,
+      cause: inspection.error
+    });
   }
   // The inspection view embeds joins its generated type does not carry.
   const insp = inspection.data as any;
@@ -7304,10 +8277,9 @@ export async function openInspectionNcr(
     receiptLotIssueType(issueTypes.data);
   const locationId = lotLocationId ?? userDefaults.data?.locationId ?? null;
   if (!issueType || !locationId) {
-    return ctx.error(
-      "rule",
-      `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
-    );
+    return new RuleRefusal({
+      message: `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
+    });
   }
 
   // A manual lot has no supplier or receipt line: it inspects stock on hand.
@@ -7352,11 +8324,10 @@ export async function openInspectionNcr(
     createdBy: userId
   });
   if (created.error || !created.data) {
-    return ctx.error(
-      "internal",
-      `${args.outcome}, but failed to create NCR`,
-      created.error
-    );
+    return new InternalFailure({
+      message: `${args.outcome}, but failed to create NCR`,
+      cause: created.error
+    });
   }
   const { id: issueId, nonConformanceId } = created.data;
   const removeOpenedIssue = async () => {
@@ -7379,7 +8350,7 @@ export async function openInspectionNcr(
   };
   const abandon = async (message: string, cause: unknown) => {
     await removeOpenedIssue();
-    return ctx.error("internal", message, cause);
+    return new InternalFailure({ message: message, cause: cause });
   };
 
   // Every tracked entity in the lot: the sampled ones plus the un-sampled
@@ -7541,7 +8512,7 @@ export async function openInspectionNcr(
   } catch (err) {
     if (err instanceof LotHasNcrError) {
       await removeOpenedIssue();
-      return ctx.error("conflict", err.message);
+      return new ConflictRefusal({ message: err.message });
     }
     return abandon(
       `${args.outcome}, but failed to link the NCR to the lot`,
@@ -7577,3 +8548,77 @@ export async function openInspectionNcr(
 
   return { issueId };
 }
+
+export const issueArrayFields = [
+  "requiredActionIds",
+  "approvalRequirements"
+] as const;
+
+export type IssueUpdate =
+  Database["public"]["Tables"]["nonConformance"]["Update"];
+
+/**
+ * The columns one issue field write sets: a list field from a list or
+ * comma-separated text, any other from text (a list joined), an empty value
+ * clearing it. A field the issue cannot be without is refused empty.
+ */
+export function issuePatch(
+  field: (typeof issueArrayFields)[number] | IssueValueField,
+  value: string | string[] | null | undefined
+): IssueUpdate | ValidationRefusal {
+  const list = Array.isArray(value) ? value : value ? value.split(",") : [];
+  const text = (Array.isArray(value) ? value.join(",") : value) || null;
+  const invalid = (message: string) => new ValidationRefusal({ message });
+  switch (field) {
+    case "requiredActionIds":
+      return { requiredActionIds: list };
+    case "approvalRequirements": {
+      const parsed = z
+        .array(z.enum(nonConformanceApprovalRequirement))
+        .safeParse(list);
+      if (!parsed.success) return invalid("Invalid approval requirement");
+      return { approvalRequirements: parsed.data };
+    }
+    case "source": {
+      const parsed = z.enum(nonConformanceSource).safeParse(text);
+      if (!parsed.success) return invalid("Invalid source");
+      return { source: parsed.data };
+    }
+    case "priority": {
+      const parsed = z.enum(nonConformancePriority).nullable().safeParse(text);
+      if (!parsed.success) return invalid("Invalid priority");
+      return { priority: parsed.data };
+    }
+    case "quantity": {
+      const quantity = text === null ? Number.NaN : Number(text);
+      if (!Number.isFinite(quantity)) return invalid("Invalid quantity");
+      return { quantity };
+    }
+    case "name":
+    case "locationId":
+    case "nonConformanceTypeId":
+    case "openDate": {
+      if (!text) return invalid(`The issue's ${field} is required`);
+      const patch: IssueUpdate = patchOf(field, text);
+      return patch;
+    }
+    default: {
+      const patch: IssueUpdate = patchOf(field, text);
+      return patch;
+    }
+  }
+}
+
+export const issueValueFields = [
+  "source",
+  "priority",
+  "name",
+  "description",
+  "locationId",
+  "nonConformanceTypeId",
+  "openDate",
+  "dueDate",
+  "closeDate",
+  "quantity"
+] as const;
+export type IssueValueField = (typeof issueValueFields)[number];

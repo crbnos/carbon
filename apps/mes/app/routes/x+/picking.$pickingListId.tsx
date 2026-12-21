@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { PrintButton } from "@carbon/printing/ui";
 import type {
   TrackedEntityOption,
@@ -64,21 +64,24 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Await, useFetcher, useLoaderData } from "react-router";
-import { Enumerable } from "~/components/Enumerable";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { PickingListStatus } from "~/components/PickingListStatus";
-import { ShortPickModal } from "~/components/ShortPickModal";
-import type { PickingListRecommendation } from "~/services/inventory.service";
-import { getPickingListRecommendations } from "~/services/inventory.service";
-import { isPickingListLocked } from "~/services/models";
-import type { UnresolvedPickingListLine } from "~/services/picking.service";
-import { getPickingListForExecution } from "~/services/picking.service";
-import { useItems } from "~/stores";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+import { Enumerable } from "#/components/Enumerable";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { PickingListStatus } from "#/components/PickingListStatus";
+import { PickScanSheet } from "#/components/PickScan/PickScanSheet";
+import { usePickScan } from "#/components/PickScan/usePickScan";
+import { ShortPickModal } from "#/components/ShortPickModal";
+import type { PickingListRecommendation } from "#/services/inventory.service";
+import { getPickingListRecommendations } from "#/services/inventory.service";
+import { isPickingListLocked } from "#/services/models";
+import type { UnresolvedPickingListLine } from "#/services/picking.service";
+import { getPickingListForExecution } from "#/services/picking.service";
+import type { LiveStorageUnit } from "#/services/types";
+import { useItems } from "#/stores";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [
@@ -113,7 +116,9 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.pickingList?.pickingListId, "Picking List");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {});
+  const { client, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
   const pickingListId = params.pickingListId!;
 
   const result = await getPickingListForExecution(
@@ -208,6 +213,28 @@ export default function PickingExecutionRoute() {
 
   const completedCount = lines.filter((l) => isLineResolved(l)).length;
 
+  // A scanned serial or batch item opens its line's lot picker.
+  const trackedPickers = useRef(new Map<string, () => void>());
+  const registerPicker = (lineId: string, open: (() => void) | null) => {
+    if (open) trackedPickers.current.set(lineId, open);
+    else trackedPickers.current.delete(lineId);
+  };
+  const scan = usePickScan({
+    pickingListId: pickingList.id,
+    active: !isLocked,
+    onTracked: (lineId) => trackedPickers.current.get(lineId)?.()
+  });
+  const scannedBins = (() => {
+    if (scan.sheet?.kind !== "pick") return [];
+    const itemId = scan.sheet.result.item.id;
+    const byBin = new Map<string, LiveStorageUnit>();
+    for (const line of lines) {
+      if (line.itemId !== itemId) continue;
+      for (const bin of line.liveStorageUnits) byBin.set(bin.id ?? "", bin);
+    }
+    return [...byBin.values()];
+  })();
+
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <MesAppBar
@@ -240,6 +267,11 @@ export default function PickingExecutionRoute() {
       <div className="flex-1 min-h-0 w-full overflow-y-auto scrollbar-thin scrollbar-thumb-accent scrollbar-track-transparent p-4 max-md:pb-28">
         <div className="w-full max-w-5xl mx-auto pb-16">
           <VStack spacing={4} className="w-full">
+            {!isLocked && (
+              <p className="w-full text-center text-sm text-muted-foreground">
+                <Trans>Scan any item on the list to pick it.</Trans>
+              </p>
+            )}
             {kits.map((kit, index) => (
               <PickingKitCard
                 key={kit.key}
@@ -249,6 +281,7 @@ export default function PickingExecutionRoute() {
                 pickingListId={pickingList.id}
                 isLocked={isLocked}
                 recommendations={recommendations}
+                registerPicker={registerPicker}
               />
             ))}
           </VStack>
@@ -273,6 +306,13 @@ export default function PickingExecutionRoute() {
           />
         </div>
       )}
+      <PickScanSheet
+        sheet={scan.sheet}
+        bins={scannedBins}
+        isConfirming={scan.isConfirming}
+        onConfirm={scan.confirm}
+        onDismiss={scan.dismiss}
+      />
     </div>
   );
 }
@@ -502,7 +542,8 @@ function PickingKitCard({
   status,
   pickingListId,
   isLocked,
-  recommendations
+  recommendations,
+  registerPicker
 }: {
   kit: Kit;
   lineNumbers: Map<string, number>;
@@ -511,6 +552,7 @@ function PickingKitCard({
   pickingListId: string;
   isLocked: boolean;
   recommendations: RecommendationsPromise;
+  registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
   const totalToPick = kit.lines.reduce(
     (sum, l) => sum + Number(l.quantityToPick ?? 0),
@@ -559,6 +601,7 @@ function PickingKitCard({
               isLast={index === kit.lines.length - 1}
               isLocked={isLocked}
               recommendations={recommendations}
+              registerPicker={registerPicker}
             />
           ))}
         </div>
@@ -573,7 +616,8 @@ function PickLineItem({
   pickingListId,
   isLast,
   isLocked,
-  recommendations
+  recommendations,
+  registerPicker
 }: {
   line: Line;
   lineNumber?: number;
@@ -581,6 +625,7 @@ function PickLineItem({
   isLast: boolean;
   isLocked: boolean;
   recommendations: RecommendationsPromise;
+  registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
   const { t } = useLingui();
   const [items] = useItems();
@@ -814,6 +859,11 @@ function PickLineItem({
   return (
     <div
       role="listitem"
+      ref={
+        isTracked && !isLocked
+          ? (element) => registerPicker(line.id, element ? openPicker : null)
+          : undefined
+      }
       className={cn(
         "flex flex-col gap-4 p-4 border-b transition-opacity duration-150",
         "sm:flex-row sm:items-center sm:justify-between sm:gap-6",
@@ -837,7 +887,7 @@ function PickLineItem({
               type={(item?.type as "Part") ?? "Part"}
             />
           </div>
-          <VStack spacing={1} className="min-w-0">
+          <VStack spacing={1} className="min-w-0 [&>*]:max-w-full">
             <p className="w-full text-base font-medium md:truncate max-md:line-clamp-2">
               {itemName}
             </p>

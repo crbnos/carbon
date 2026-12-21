@@ -19,7 +19,7 @@ import {
   PopoverTrigger,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Plural, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
 import { LuCirclePlus, LuX } from "react-icons/lu";
@@ -76,7 +76,7 @@ function LinkedQuantity({
   );
 }
 
-// The preview and the MES show a tool that no step links on every step.
+/** The preview and the MES show a tool that no step links on every step. */
 export function EveryStepToolsNote({ count }: { count: number }) {
   return (
     <Plural
@@ -97,6 +97,8 @@ function StepLinkOption({
 }) {
   return (
     <CommandItem
+      // Its name and what it reads under it, as a reader names the option.
+      aria-label={[item.name, item.secondary].filter(Boolean).join(" ")}
       value={`${item.name} ${item.secondary ?? ""} ${item.id}`}
       onSelect={() => onAdd(item.id)}
       className="flex items-center justify-between gap-4"
@@ -116,11 +118,13 @@ function StepLinkOption({
   );
 }
 
-// Step-side link picker: assign an operation's BOM parts OR tools to a step (the inverse of the
-// old BOM/tool "Steps" picker). Presentational — the caller owns the linked set and persists
-// changes (immediately via a route for saved steps, or a draft buffer for a step being created).
-// Generic over the noun so both the Parts and Tools sections share one searchable combobox + list.
-// Used by the item method editor (BillOfProcess) and the job editor (JobBillOfProcess).
+/**
+ * Step-side link picker: assign an operation's BOM parts OR tools to a step (the inverse of the
+ * old BOM/tool "Steps" picker). Presentational — the caller owns the linked set and persists
+ * changes (immediately via a route for saved steps, or a draft buffer for a step being created).
+ * Generic over the noun so both the Parts and Tools sections share one searchable combobox + list.
+ * Used by the item method editor (BillOfProcess) and the job editor (JobBillOfProcess).
+ */
 export function StepLinkEditor({
   label,
   addLabel,

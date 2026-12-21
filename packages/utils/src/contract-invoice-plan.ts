@@ -11,8 +11,6 @@ import {
   rentalHoldRebill
 } from "./rental-invoice-plan";
 
-export { rentalHoldRebill as recurringHoldRebill } from "./rental-invoice-plan";
-
 export const CONTRACT_HOLD_ADJUSTMENT =
   "Includes a credit for a contract change";
 

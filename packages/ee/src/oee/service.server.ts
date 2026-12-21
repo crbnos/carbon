@@ -7,7 +7,7 @@ import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { endSensorMachineTime } from "@carbon/database/machine-time";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EntitlementError, requireEntitlement } from "../entitlements.server";
 import { integrations } from "../index";
@@ -360,6 +360,12 @@ export async function assignUnattributedMachineTime(
         return {
           data: null,
           error: "Cannot modify a locked job. Reopen it first."
+        };
+      }
+      if (refusal === "Paused") {
+        return {
+          data: null,
+          error: "Cannot add machine time to a paused job. Resume it first."
         };
       }
       if (refusal) return { data: null, error: `The operation is ${refusal}` };

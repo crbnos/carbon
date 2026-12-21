@@ -34,7 +34,7 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { getLabelSizeLabel, labelSizes } from "@carbon/utils";
+import { getLabelSizeLabel, labelSizes } from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuEllipsisVertical, LuPencil, LuPlus, LuTrash } from "react-icons/lu";

@@ -3,23 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { fixedAssetCapitalizeValidator } from "~/modules/accounting/accounting.models";
 import {
   getCapitalizationCost,
-  getDefaultAccounts,
   invokeAssetTransfer
 } from "~/modules/accounting/accounting.service";
 import { FixedAssetCapitalizeForm } from "~/modules/accounting/ui/FixedAssets";
-import { getTrackedEntity } from "~/modules/inventory/inventory.service";
-import { getItem } from "~/modules/items/items.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
@@ -31,8 +29,8 @@ const logger = getLogger("erp", "fixed-asset-capitalize");
 const RENTAL_FLEET_CLASS_NAME = "Rental Fleet";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "accounting"
+  const { client, companyId, userId, api } = await authorize(request, {
+    "accounting.assets": "View"
   });
 
   const searchParams = new URL(request.url).searchParams;
@@ -62,8 +60,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     timeZone,
     accountDefaults
   ] = await Promise.all([
-    getTrackedEntity(client, trackedEntityId),
-    getItem(client, itemId),
+    api.inventory.getTrackedEntity({ trackedEntityId }),
+    api.items.getItem({ id: itemId }),
     getCapitalizationCost(client, getDatabaseClient(), {
       companyId,
       userId,
@@ -79,7 +77,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       .eq("isConstructionInProgress", false)
       .order("name"),
     getCompanyTimeZone(client, companyId),
-    getDefaultAccounts(client, companyId)
+    api.accounting.getDefaultAccounts({})
   ]);
 
   if (
@@ -141,8 +139,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "accounting"
+  const { client, companyId, userId } = await authorize(request, {
+    "accounting.assets": "Create"
   });
 
   const formData = await request.formData();

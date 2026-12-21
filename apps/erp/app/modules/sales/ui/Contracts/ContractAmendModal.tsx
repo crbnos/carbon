@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals, round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -30,7 +31,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { equals, INPUT_FORMAT, INPUT_STEP, round } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -63,6 +64,7 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { rowMenuColumn, setupGridHeight } from "~/components/Setup";
 import {
   useCompanyToday,
@@ -97,7 +99,6 @@ import {
   ProjectRevenueUpgrade,
   useBillingMethodLabels
 } from "./ContractLineBillingFields";
-import ContractMoney from "./ContractMoney";
 import ContractProject from "./ContractProject";
 import type {
   Contract,
@@ -236,7 +237,7 @@ const ContractAmendBody = ({
   const { currencyCode } = contract;
   // A service contract bills every line on its schedule: no billing method.
   // A project contract's lines are One-time, quantity 1 unless they name a
-  // Part — then the quantity is the units to deliver (as `upsertContractLine`).
+  // Part — then the quantity is the units to deliver (as `contractLineValues`).
   const isProject = contract.billingBasis === "Project";
   const hasQuantity = useCallback(
     (row: AmendRow) => (isProject ? row.isPart : !isBillingRow(row)),
@@ -353,7 +354,7 @@ const ContractAmendBody = ({
                 ...row.billing,
                 // A billing line is One-time at quantity 1 and rate 0, and
                 // every project line is One-time; a Part line keeps its
-                // quantity (and a Fixed one its rate), as `upsertContractLine`.
+                // quantity (and a Fixed one its rate), as `contractLineValues`.
                 revenueType:
                   billing || isProject ? "One-time" : row.revenueType,
                 itemId: row.itemId,
@@ -463,9 +464,9 @@ const ContractAmendBody = ({
     setSubmittedKey(key);
     previewFetcher.submit(formData, { method: "post", action });
   }, 500);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key carries every input; the debounced submitter is a new function each render
   useEffect(() => {
     if (previewKey) submitPreview(previewKey);
+    // oxlint-disable-next-line react/exhaustive-deps -- the key carries every input; the debounced submitter is a new function each render
   }, [previewKey]);
 
   const isPreviewing =
@@ -547,7 +548,7 @@ const ContractAmendBody = ({
         isBillingRow(row) ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <ContractMoney value={row.rate} currencyCode={currencyCode} rate />
+          <Money value={row.rate} currency={currencyCode} rate />
         ),
       rateUnit: (row) =>
         !isBillingRow(row) &&
@@ -877,7 +878,7 @@ const ContractAmendBody = ({
               </div>
             ) : (
               // Enter commits a cell; it must not submit the amendment.
-              // biome-ignore lint/a11y/noStaticElementInteractions: keydown-only wrapper that stops Enter in a grid cell from submitting the form; the grid's own cells are the controls
+              // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keydown-only wrapper that stops Enter in a grid cell from submitting the form; the grid's own cells are the controls
               <div
                 className="w-full overflow-hidden rounded-lg border border-border"
                 style={{
@@ -1000,7 +1001,7 @@ const ContractAmendBody = ({
               !isValid ||
               isRefused ||
               needsUpgrade ||
-              !permissions.can("update", "sales")
+              !permissions.has({ "sales.serviceContracts": "Edit" })
             }
           >
             <Trans>Amend</Trans>
@@ -1373,10 +1374,7 @@ function AmendmentPreview({
                     {period(row.periodStart, row.periodEnd)}
                   </Td>
                   <Td className="text-right">
-                    <ContractMoney
-                      value={row.amount}
-                      currencyCode={currencyCode}
-                    />
+                    <Money value={row.amount} currency={currencyCode} />
                   </Td>
                 </Tr>
               ))}
@@ -1398,10 +1396,7 @@ function AmendmentPreview({
                       <Trans>Invoice {invoiceDate}</Trans>
                     </Td>
                     <Td className="text-right font-medium">
-                      <ContractMoney
-                        value={invoice.total}
-                        currencyCode={currencyCode}
-                      />
+                      <Money value={invoice.total} currency={currencyCode} />
                     </Td>
                   </Tr>
                   {invoice.rows.map((row, index) => (
@@ -1420,10 +1415,7 @@ function AmendmentPreview({
                         {period(row.periodStart, row.periodEnd)}
                       </Td>
                       <Td className="text-right">
-                        <ContractMoney
-                          value={row.amount}
-                          currencyCode={currencyCode}
-                        />
+                        <Money value={row.amount} currency={currencyCode} />
                       </Td>
                     </Tr>
                   ))}

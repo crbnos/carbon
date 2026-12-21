@@ -14,6 +14,7 @@ import {
   LuFileText,
   LuList,
   LuPaperclip,
+  LuQrCode,
   LuSettings,
   LuUser
 } from "react-icons/lu";
@@ -21,6 +22,10 @@ import { useParams } from "react-router";
 import { DateTime, EmployeeAvatar, Table } from "~/components";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
+import {
+  type StepFile,
+  StepFileThumbnails
+} from "~/components/StepFileThumbnails";
 import { procedureStepType } from "~/modules/shared/shared.models";
 import { usePeople } from "~/stores";
 import { getPrivateUrl } from "~/utils/path";
@@ -48,6 +53,10 @@ type JobOperationStepRecord = {
   createdBy: string;
   updatedAt: string | null;
   updatedBy: string | null;
+  // The unit the record is for; null on a part without serial tracking.
+  serialNumber: string | null;
+  // An Inspection record's photos.
+  files: StepFile[];
 };
 
 type JobOperationStepRecordsTableProps = {
@@ -84,6 +93,17 @@ const JobOperationStepRecordsTable = memo(
           meta: {
             mobile: "P1",
             icon: <LuClipboardList />
+          }
+        },
+        {
+          accessorKey: "serialNumber",
+          header: t`Serial Number`,
+          cell: ({ row }) => row.original.serialNumber,
+          // Looked up for each page, so the query cannot sort by it.
+          enableSorting: false,
+          meta: {
+            mobile: "P2",
+            icon: <LuQrCode />
           }
         },
         {
@@ -161,24 +181,13 @@ const JobOperationStepRecordsTable = memo(
                 return null;
               case "Inspection":
                 return (
+                  // Pass/fail first: a narrow column clips the photos, never it.
                   <div className="flex gap-2 items-center text-sm">
-                    {record.value && (
-                      <>
-                        <LuPaperclip className="size-4 text-muted-foreground" />
-                        <a
-                          href={getPrivateUrl(record.value)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs"
-                        >
-                          View File
-                        </a>
-                      </>
-                    )}
                     <Checkbox
                       checked={record.booleanValue ?? false}
                       aria-label={record.name}
                     />
+                    <StepFileThumbnails files={record.files} compact />
                   </div>
                 );
               default:

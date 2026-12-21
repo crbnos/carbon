@@ -3,23 +3,24 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
-import { getUserClaims } from "@carbon/auth/users.server";
+import { holdsGate } from "@carbon/database/access";
+import { floorRuleRefusal } from "@carbon/lib/production/floor";
+import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ComponentProps } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useParams } from "react-router";
-import { AssemblyView } from "~/components/AssemblyView";
-import { getCompanySettings } from "~/services/inventory.service";
+import { AssemblyView } from "#/components/AssemblyView";
+import { getCompanySettings } from "#/services/inventory.service";
 import {
-  floorRefusal,
-  getAbilityShortfall,
   getAssemblyPlaybackByOperationId,
   getJob,
   getJobMakeMethod,
+  getMethodVersion,
   getJobMaterialsByOperationId,
   getJobOperationById,
   getJobOperationForCompany,
@@ -36,20 +37,24 @@ import {
   getTrackedEntitiesForOperation,
   getWorkCenter,
   isFirstOpenOperationOfMakeMethod
-} from "~/services/operations.service";
-import type { OperationWithDetails } from "~/services/types";
-import { isFirstOperationOfMakeMethod } from "~/services/work-unit.server";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { resolveOperationView } from "~/utils/operationView";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import type { OperationWithDetails } from "#/services/types";
+import { readScreenUnitHolds } from "#/services/unit-hold.server";
+import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
+import { makeDurations } from "#/utils/durations";
+import { type Handle, startGateRealtime } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { resolveOperationView } from "#/utils/operationView";
+import { path } from "#/utils/path";
+import { operationUnits } from "#/utils/workUnit";
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 
 const logger = getLogger("mes", "assembly");
 
 export const handle: Handle = {
+  erpLink: ({ data }) =>
+    data?.job?.id ? path.to.jobDetail(data.job.id) : undefined,
   realtime: [
     {
       // Stock of this operation's parts placed in, or taken from, a bin while
@@ -65,7 +70,8 @@ export const handle: Handle = {
         ];
         return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
       }
-    }
+    },
+    ...startGateRealtime
   ]
 };
 
@@ -76,11 +82,12 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { userId, companyId } = await requirePermissions(request, {});
+  const { userId, companyId, permissions } = await authorize(request);
 
-  // Manager-only "complete all steps" override is gated on the Production DELETE permission:
-  // operators hold view/create/update (they record steps) but not delete, so delete cleanly
+  // Manager-only "complete all steps" override is gated on Jobs at Full:
+  // operators hold Edit (they record steps) but not Full, so it cleanly
   // separates managers from operators regardless of how a company names its employee types.
+  // On a console it is the pinned operator's grants (`authorize`).
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
 
@@ -90,14 +97,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const serviceRole = await getCarbonServiceRole();
 
   // Every read below is service-role: verify the operation is this company's.
-  const [claims, ownedOperation] = await Promise.all([
-    getUserClaims(userId, companyId),
-    getJobOperationForCompany(serviceRole, operationId, companyId)
-  ]);
-  const canOverrideComplete =
-    claims?.permissions?.production?.delete?.some(
-      (c) => c === "0" || c === companyId
-    ) ?? false;
+  const ownedOperation = await getJobOperationForCompany(
+    serviceRole,
+    operationId,
+    companyId
+  );
+  const canOverrideComplete = holdsGate(
+    permissions,
+    { "production.jobs": "Full" },
+    companyId
+  );
   if (!ownedOperation.data) {
     logger.warning("Operation not found in company", {
       companyId,
@@ -105,7 +114,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: ownedOperation.error
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(ownedOperation.error, "Operation not found"))
     );
   }
@@ -114,7 +123,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // chains on the operation / procedure read), so it is read before the
   // redirect checks rather than one step after another. A redirect discards
   // reads the page then never uses; the ids are the company's.
-  const { jobId, jobMakeMethodId, operationType } = ownedOperation.data;
+  const { jobId, jobMakeMethodId, jobOperationBatchId, operationType } =
+    ownedOperation.data;
 
   // Redirect guard (ADR-0005): only Assembly operations render here. Anything else goes
   // back to the operation route (which renders its own view, or redirects again). Guards
@@ -124,7 +134,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const operationPromise = getJobOperationById(serviceRole, operationId);
+  const unitsPromise = jobMakeMethodId
+    ? getTrackedEntitiesForOperation(serviceRole, {
+        jobId,
+        includeSerialOutputs:
+          ownedOperation.data.jobMakeMethod?.requiresSerialTracking === true,
+        operationId,
+        jobMakeMethodId,
+        companyId
+      })
+    : null;
+  const makeMethodPromise = jobMakeMethodId
+    ? getJobMakeMethod(serviceRole, jobMakeMethodId)
+    : null;
   const procedurePromise = getJobOperationProcedure(serviceRole, operationId);
+  const eventsPromise = getProductionEventsForJobOperation(serviceRole, {
+    operationId,
+    userId
+  });
+  const workCenterPromise = operationPromise.then((result) => {
+    const row = result.data?.[0];
+    return row ? getWorkCenter(serviceRole, row.workCenterId, companyId) : null;
+  });
+  // Expiry policy for the issue-material modal — same source as the operation view.
+  const companySettingsPromise = getCompanySettings(serviceRole, companyId);
   const [
     job,
     operation,
@@ -132,6 +165,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     correctionName,
     trackedEntities,
     jobMakeMethod,
+    methodVersion,
     procedure,
     tools,
     ncrs,
@@ -143,10 +177,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     kanban,
     slideModelUploads,
     companySettings,
-    abilityWarning,
     openEvent,
     isFirstOperation,
-    isFirstOpenOperation
+    isFirstOpenOperation,
+    unitHolds,
+    startGates
   ] = await Promise.all([
     getJob(serviceRole, jobId),
     operationPromise,
@@ -161,18 +196,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         companyId
       )
     ),
-    jobMakeMethodId
-      ? getTrackedEntitiesForOperation(serviceRole, {
-          operationId,
-          jobMakeMethodId: jobMakeMethodId,
-          companyId
-        })
-      : null,
-    jobMakeMethodId ? getJobMakeMethod(serviceRole, jobMakeMethodId) : null,
+    unitsPromise,
+    makeMethodPromise,
+    makeMethodPromise?.then((result) =>
+      getMethodVersion(serviceRole, result.data, companyId)
+    ) ?? null,
     procedurePromise,
     getToolsByOperationId(serviceRole, operationId),
     getNcrsByJobOperationId(serviceRole, operationId),
-    getProductionEventsForJobOperation(serviceRole, { operationId, userId }),
+    eventsPromise,
     // A missing operation row redirects below, so these chains skip it.
     operationPromise.then((result) => {
       const row = result.data?.[0];
@@ -186,10 +218,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }),
     getAssemblyPlaybackByOperationId(serviceRole, operationId),
     getProductionQuantitiesForJobOperation(serviceRole, operationId),
-    operationPromise.then((result) => {
-      const row = result.data?.[0];
-      return row ? getWorkCenter(serviceRole, row.workCenterId) : null;
-    }),
+    workCenterPromise,
     getKanbanByJobId(serviceRole, jobId),
     // 3D model slides reference modelUpload rows; resolve their render
     // metadata (glbPath / modelPath / thumbnail) in one query.
@@ -207,13 +236,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         ? getModelUploadsByIds(serviceRole, slideModelIds)
         : null;
     }),
-    // Expiry policy for the issue-material modal — same source as the operation view.
-    getCompanySettings(serviceRole, companyId),
-    getAbilityShortfall(serviceRole, {
-      operationId,
-      employeeId: userId,
-      companyId
-    }),
+    companySettingsPromise,
     // Open Labor production event for this operator+operation drives the timer.
     serviceRole
       .from("productionEvent")
@@ -238,34 +261,69 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           operationId,
           jobMakeMethodId
         )
-      : false
+      : false,
+    // The units on hold for an open quality issue. Chained on the units and
+    // make method reads, so it stays in this wave.
+    Promise.all([unitsPromise, makeMethodPromise]).then(([units, makeMethod]) =>
+      readScreenUnitHolds(serviceRole, {
+        companyId,
+        operationId,
+        serial: !!makeMethod?.data?.requiresSerialTracking,
+        unitIds: (units?.data ?? []).map((unit) => unit.id)
+      })
+    ),
+    // A failed read fails open; the timer Start re-checks on its own read.
+    Promise.all([
+      operationPromise,
+      eventsPromise,
+      companySettingsPromise,
+      workCenterPromise
+    ]).then(([operation, events, settings, workCenter]) => {
+      const row = operation.data?.[0];
+      return loadStartGates(serviceRole, {
+        companyId,
+        employeeId: userId,
+        operation: {
+          id: operationId,
+          status: row?.operationStatus ?? null,
+          workCenterId: row?.workCenterId ?? null,
+          jobOperationBatchId: jobOperationBatchId ?? null
+        },
+        jobStatus: row?.jobStatus ?? null,
+        hasTime: !!events.error || (events.data ?? []).length > 0,
+        settings: settings.data,
+        workCenter: workCenter?.data ?? null,
+        permitted: (gate) => holdsGate(permissions, gate, companyId)
+      });
+    })
   ]);
 
   if (job.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(job.error, "Failed to fetch job"))
     );
   if (operation.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
 
-  const notOnFloor = await floorRefusal(serviceRole, {
-    jobStatus: job.data?.status,
+  const notOnFloor = await floorRuleRefusal(serviceRole, {
+    jobId,
+    jobStatus: job.data?.status ?? null,
     jobOperationBatchId: ownedOperation.data.jobOperationBatchId,
     companyId
   });
   if (notOnFloor) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, notOnFloor))
     );
   }
 
   const op = operation.data?.[0];
-  if (!op) throw redirect(path.to.operations);
+  if (!op) throw redirect(path.to.authenticatedRoot);
   // The early redirect used the ownership read's type; check the row this
   // page renders too.
   if (resolveOperationView(op.operationType) !== "assembly") {
@@ -287,10 +345,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const expiredEntityPolicy: ExpiredEntityPolicy =
     inventoryShelfLife?.expiredEntityPolicy ?? "Block";
 
-  // Passive operation timer (opt-in). When on, the assembly view auto-starts the operator's
-  // timer on open (see AutoTimer in AssemblyView). It never auto-ends a timer.
-  const autoStartOperationTimer =
-    companySettings.data?.autoStartOperationTimer ?? false;
   const requireTrackedMaterialsIssued =
     companySettings.data?.requireTrackedMaterialsIssued ?? false;
 
@@ -311,13 +365,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // A rework or correction copy works only the units sent into it, so the
   // navigable units are those; each keeps its place in the full axis, which
   // keys its step records and issue stamps (AssemblyView does the same).
-  const scopedAxis = isParentTracked
-    ? allEntities
-        .map((entity, axisIndex) => ({ entity, axisIndex }))
-        .filter(({ entity }) => entity.inOperationScope !== false)
-        .slice(0, opQty)
+  const navEntities = isParentTracked
+    ? operationUnits(
+        allEntities,
+        opQty,
+        jobMakeMethod?.data?.requiresSerialTracking
+          ? { operationId, holds: unitHolds }
+          : undefined
+      )
     : [];
-  const navEntities = scopedAxis.map(({ entity }) => entity);
   const unitParam = Number.parseInt(url.searchParams.get("unit") ?? "", 10);
   const entityIndex = trackedEntityId
     ? navEntities.findIndex((te) => te.id === trackedEntityId)
@@ -353,16 +409,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     requiresSerialTracking:
       jobMakeMethod?.data?.requiresSerialTracking ?? false,
     requiresBatchTracking: jobMakeMethod?.data?.requiresBatchTracking ?? false,
-    unitIndex: scopedAxis[unitIndex]?.axisIndex ?? unitIndex
+    unitIndex: navEntities[unitIndex]
+      ? allEntities.indexOf(navEntities[unitIndex])
+      : unitIndex
   });
 
+  const workCenterRow = workCenter?.data as {
+    id: string;
+    name: string;
+    isBlocked: boolean | null;
+    blockingDispatchId: string | null;
+    blockingDispatchReadableId: string | null;
+  } | null;
+
   return {
-    abilityWarning,
+    gates: startGates.gates,
+    oneJobAtATime: startGates.oneJobAtATime,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
     thumbnailPath,
     correctionName,
     trackedEntities: trackedEntities?.data ?? [],
+    unitHolds,
     // The resolved entity for the current unit, or null for untracked units, so the
     // component falls back to the ?unit index instead of snapping back to unit 0.
     trackedEntityId: effectiveEntityId ?? null,
@@ -370,6 +438,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     procedure,
     tools: tools.data ?? [],
     ncrs: ncrs.data ?? [],
+    methodVersion,
     requiresSerialTracking:
       jobMakeMethod?.data?.requiresSerialTracking ?? false,
     requiresBatchTracking: jobMakeMethod?.data?.requiresBatchTracking ?? false,
@@ -380,16 +449,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     events: events.data ?? [],
     nonConformanceActions,
     expiredEntityPolicy,
-    autoStartOperationTimer,
     productionQuantities,
-    workCenter:
-      (workCenter?.data as {
-        id: string;
-        name: string;
-        isBlocked: boolean | null;
-        blockingDispatchId: string | null;
-        blockingDispatchReadableId: string | null;
-      } | null) ?? null,
+    workCenter: workCenterRow ?? null,
     kanban: kanban.data ?? null,
     jobId: job.data.id ?? null,
     canOverrideComplete,

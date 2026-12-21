@@ -46,8 +46,8 @@ import { Number, NumberControlled } from "./CurrencyNumber";
 import Customer from "./Customer";
 import CustomerContact from "./CustomerContact";
 import CustomerLocation from "./CustomerLocation";
-import CustomerStatus from "./CustomerStatus";
 import Customers from "./Customers";
+import CustomerStatus from "./CustomerStatus";
 import CustomerType from "./CustomerType";
 import CustomerTypes from "./CustomerTypes";
 import CustomFormFields from "./CustomFormFields";
@@ -86,6 +86,7 @@ import PaymentTerm from "./PaymentTerm";
 import Procedure from "./Procedure";
 import Process from "./Process";
 import Processes from "./Processes";
+import { Recipients } from "./Recipients";
 import Sequence from "./Sequence";
 import SequenceOrCustomId from "./SequenceOrCustomId";
 import {
@@ -103,9 +104,9 @@ import Supplier from "./Supplier";
 import SupplierContact from "./SupplierContact";
 import SupplierLocation from "./SupplierLocation";
 import SupplierProcess from "./SupplierProcess";
+import Suppliers from "./Suppliers";
 import SupplierStage from "./SupplierStage";
 import SupplierStatus from "./SupplierStatus";
-import Suppliers from "./Suppliers";
 import SupplierType from "./SupplierType";
 import Tags from "./Tags";
 import TaxCode, { useTaxCodes } from "./TaxCode";
@@ -191,6 +192,7 @@ export {
   Process,
   Processes,
   Radios,
+  Recipients,
   Select,
   SelectControlled,
   Sequence,

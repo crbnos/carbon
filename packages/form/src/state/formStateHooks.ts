@@ -2,28 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { FormApi } from "@rvf/react";
+import { useFormContext as useRvfFormContext } from "@rvf/react";
 import { useMemo } from "react";
-import {
-  useClearError,
-  useDefaultValuesForForm,
-  useFieldErrors,
-  useFieldErrorsForForm,
-  useFormActionProp,
-  useFormSubactionProp,
-  useFormValues,
-  useInternalFormContext,
-  useInternalHasBeenSubmitted,
-  useInternalIsSubmitting,
-  useInternalIsValid,
-  useResetFormElement,
-  useSetFieldErrors,
-  useSetTouched,
-  useSmartValidate,
-  useSubmitForm,
-  useSyncedDefaultValues,
-  useTouchedFields,
-  useValidate
-} from "../internal/hooks";
+import { useInternalFormContext } from "../internal/formContext";
+import { requestSubmit } from "../internal/logic/requestSubmit";
+import { useDeepEqualsMemo } from "../internal/util";
 import type {
   FieldErrors,
   TouchedFields,
@@ -42,34 +26,24 @@ export type FormState = {
 };
 
 /**
- * Returns information about the form.
- *
- * @param formId the id of the form. Only necessary if being used outside a ValidatedForm.
+ * Returns information about the surrounding form.
  */
-export const useFormState = (formId?: string): FormState => {
-  const formContext = useInternalFormContext(formId, "useFormState");
-  const isSubmitting = useInternalIsSubmitting(formContext.formId);
-  const hasBeenSubmitted = useInternalHasBeenSubmitted(formContext.formId);
-  const touchedFields = useTouchedFields(formContext.formId);
-  const isValid = useInternalIsValid(formContext.formId);
-  const action = useFormActionProp(formContext.formId);
-  const subaction = useFormSubactionProp(formContext.formId);
-
-  const syncedDefaultValues = useSyncedDefaultValues(formContext.formId);
-  const defaultValuesToUse = useDefaultValuesForForm(formContext);
-  const hydratedDefaultValues =
-    defaultValuesToUse.hydrateTo(syncedDefaultValues);
-
-  const fieldErrorsFromState = useFieldErrors(formContext.formId);
-  const fieldErrorsToUse = useFieldErrorsForForm(formContext);
-  const hydratedFieldErrors = fieldErrorsToUse.hydrateTo(fieldErrorsFromState);
+export const useFormState = (): FormState => {
+  const form = useRvfFormContext<any>();
+  const { action, subaction } = useInternalFormContext("useFormState");
+  const { isSubmitting, hasBeenSubmitted, touchedFields, isValid } =
+    form.formState;
+  // RVF builds the errors anew on every read. One object while they are equal,
+  // so an effect on them runs when they change, not on every render.
+  const fieldErrors = useDeepEqualsMemo(form.formState.fieldErrors);
+  const defaultValues = form.defaultValue() as FormState["defaultValues"];
 
   return useMemo(
     () => ({
       action,
       subaction,
-      defaultValues: hydratedDefaultValues,
-      fieldErrors: hydratedFieldErrors ?? {},
+      defaultValues,
+      fieldErrors,
       hasBeenSubmitted,
       isSubmitting,
       touchedFields,
@@ -77,9 +51,9 @@ export const useFormState = (formId?: string): FormState => {
     }),
     [
       action,
+      defaultValues,
+      fieldErrors,
       hasBeenSubmitted,
-      hydratedDefaultValues,
-      hydratedFieldErrors,
       isSubmitting,
       isValid,
       subaction,
@@ -128,46 +102,53 @@ export type FormHelpers = {
   getValues: () => FormData;
 };
 
+// RVF's public API validates the whole form only. Its store validates one
+// field and returns the parsed data too; `@rvf/react` uses it the same way.
+const storeOf = (form: FormApi<any>) => form.scope().__store__.store.getState();
+
 /**
- * Returns helpers that can be used to update the form state.
- *
- * @param formId the id of the form. Only necessary if being used outside a ValidatedForm.
+ * Returns helpers that update the surrounding form's state.
  */
-export const useFormHelpers = (formId?: string): FormHelpers => {
-  const formContext = useInternalFormContext(formId, "useFormHelpers");
-  const setTouched = useSetTouched(formContext);
-  const validateField = useSmartValidate(formContext.formId);
-  const validate = useValidate(formContext.formId);
-  const clearError = useClearError(formContext);
-  const setFieldErrors = useSetFieldErrors(formContext.formId);
-  const reset = useResetFormElement(formContext.formId);
-  const submit = useSubmitForm(formContext.formId);
-  const getValues = useFormValues(formContext.formId);
-  return useMemo(
+export const useFormHelpers = (): FormHelpers => {
+  const form = useRvfFormContext<any>();
+
+  return useMemo<FormHelpers>(
     () => ({
-      setTouched,
-      validateField: async (fieldName: string) => {
-        const res = await validateField({
-          alwaysIncludeErrorsFromFields: [fieldName]
-        });
-        return res.error?.fieldErrors[fieldName] ?? null;
+      setTouched: (fieldName, touched) => form.setTouched(fieldName, touched),
+      validateField: async (fieldName) => {
+        const result = await storeOf(form).validateField(fieldName);
+        return result.errors?.[fieldName] ?? null;
       },
-      clearError,
-      validate,
-      clearAllErrors: () => setFieldErrors({}),
-      reset,
-      submit,
-      getValues
+      clearError: (fieldName) => form.clearError(fieldName),
+      validate: async () => {
+        const result = await storeOf(form).validate();
+        return (
+          result.errors
+            ? {
+                data: undefined,
+                error: { fieldErrors: result.errors },
+                submittedData: form.transient.value()
+              }
+            : {
+                data: result.data,
+                error: undefined,
+                submittedData: result.data
+              }
+        ) as ValidationResult<unknown>;
+      },
+      clearAllErrors: () => form.clearError(),
+      reset: () => form.resetForm(),
+      // Through the form element, so a programmatic submit takes the same
+      // path as a click: the double-submit guard, onSubmit and its event.
+      submit: () => {
+        const element = form.scope().__store__.formRef.current;
+        if (element) requestSubmit(element);
+      },
+      getValues: () => {
+        const element = form.scope().__store__.formRef.current;
+        return element ? new FormData(element) : new FormData();
+      }
     }),
-    [
-      clearError,
-      reset,
-      setFieldErrors,
-      setTouched,
-      submit,
-      validate,
-      validateField,
-      getValues
-    ]
+    [form]
   );
 };

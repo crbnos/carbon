@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import type {
   ActionFunctionArgs,
@@ -12,7 +12,6 @@ import type {
 } from "react-router";
 import { data } from "react-router";
 import {
-  getQuoteLinePriceTraces,
   QuoteLockedError,
   repriceQuoteLineFromRules
 } from "~/modules/sales/sales.service";
@@ -20,28 +19,27 @@ import { getDatabaseClient } from "~/services/database.server";
 
 const logger = getLogger("erp", "quoteid-lineid-price-trace");
 
-// Today's calculation is expensive (a cost rollup and a price resolution per
-// quantity); the pricing grid loads it when it needs it rather than after
-// every action on the page.
+/**
+ * Today's calculation is expensive (a cost rollup and a price resolution per
+ * quantity); the pricing grid loads it when it needs it rather than after
+ * every action on the page.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = () => false;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Read-only: explains the stored prices, writes nothing.
-  const { client, companyId } = await requirePermissions(request, {
-    view: "sales",
-    role: "employee"
+  const { companyId, api } = await authorize(request, {
+    "sales.quotes": "View"
   });
 
   const { quoteId, lineId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");
   if (!lineId) throw new Error("Could not find lineId");
 
-  const traces = await getQuoteLinePriceTraces(
-    client,
-    companyId,
+  const traces = await api.sales.getQuoteLinePriceTraces({
     quoteId,
-    lineId
-  );
+    quoteLineId: lineId
+  });
   if (traces.error) {
     logger.error("Failed to load quote line price traces", {
       companyId,
@@ -59,12 +57,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return data({ traces: traces.data, error: null });
 }
 
-// Reprice: store what today's rules give, with the trace that explains it.
+/** Reprice: store what today's rules give, with the trace that explains it. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "sales",
-    role: "employee"
+  const { client, companyId, userId } = await authorize(request, {
+    "sales.quotes": "Edit"
   });
 
   const { quoteId, lineId } = params;

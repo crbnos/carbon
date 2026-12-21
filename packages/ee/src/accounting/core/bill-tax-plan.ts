@@ -2,14 +2,14 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { toDocumentAmount } from "@carbon/database/accounting-currency";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import {
   deriveRate,
   distributeRoundingResidual,
   equals,
-  round,
-  toDocumentAmount
-} from "@carbon/utils";
+  round
+} from "@carbon/database/precision";
 import {
   type BillCostingResult,
   type BillTaxLedgerRow,

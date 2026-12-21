@@ -48,6 +48,34 @@ export function applyDotenvToProcessEnv(mode, appDir) {
 }
 
 /**
+ * Fails the browser build that reaches one of these packages, naming the file
+ * that imports it. A page imports one by importing a constant from a file that
+ * also runs SQL: the bundler keeps the whole package and says nothing.
+ */
+export function serverOnly(packages) {
+  const names = packages.map((name) =>
+    name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  return {
+    name: "carbon:server-only",
+    enforce: "pre",
+    apply: "build",
+    applyToEnvironment: (environment) => environment.name === "client",
+    resolveId: {
+      // Matched natively: no JS call for any other import.
+      filter: { id: new RegExp(`^(?:${names.join("|")})(?:/|$)`) },
+      handler(source, importer) {
+        // A package's own files may import each other.
+        if (!importer || importer.includes("/node_modules/")) return;
+        this.error(
+          `"${source}" must not reach the browser: ${importer} imports it. Move what the page needs into a file that does not (the module's .models.ts or .utils.ts).`
+        );
+      },
+    },
+  };
+}
+
+/**
  * Resolve `specifier` to `file` in the browser build only. A top-level
  * `resolve.alias` applies to every environment, so a stub meant to keep a
  * chunk out of the client bundle also replaces the module on the server.
@@ -684,7 +712,7 @@ export async function listDatasetAssetFiles(directory) {
  *
  * @returns {import("vite").Plugin}
  */
-function datasetAssets() {
+export function datasetAssets() {
   return {
     name: "carbon:dataset-assets",
     apply: "serve",
@@ -792,6 +820,9 @@ export function dropStalledHmrClients() {
   };
 }
 
+/** What a browser build never needs: the SQL builder and the Postgres driver. */
+const SERVER_ONLY = ["kysely", "pg"];
+
 /**
  * Every Carbon app's own Vite plugins, in one call. React Router and
  * Tailwind stay in the app's config, as the framework and styling plugins.
@@ -799,8 +830,9 @@ export function dropStalledHmrClients() {
  * Always on: stack activity (a no-op outside `crbn up`), per-icon react-icons
  * imports in dev (`iconImports`), the demo-asset glob as one module in dev
  * (`datasetAssets`), dropping HMR clients that stopped reading
- * (`dropStalledHmrClients`), and Lingui's macro transform with the React
- * Router id fix. The rest is opt-in, and a package
+ * (`dropStalledHmrClients`), Lingui's macro transform with the React Router id
+ * fix, and a browser build that fails when it reaches `kysely` or `pg`
+ * (`serverOnly`). The rest is opt-in, and a package
  * is imported only when its plugin runs, so a dev server or a small app pays
  * nothing for what it does not use.
  *
@@ -819,6 +851,7 @@ export async function carbon({
   if (precompress && !(command && mode)) {
     throw new Error("carbon({ precompress }) needs the config's command and mode");
   }
+  const testBuild = process.env.CARBON_TEST_BUILD === "1";
   const { lingui } = await import("@lingui/vite-plugin");
   return [
     stackActivity(),
@@ -828,12 +861,32 @@ export async function carbon({
     dropStalledHmrClients(),
     linguiWithoutIdQuery(lingui({ macroTransform: true })),
     splitServer && splitServerByPackage(),
-    precompress && precompressedAssets({ command, mode }),
+    precompress && !testBuild && precompressedAssets({ command, mode }),
+    testBuild && testBuildOptions(),
     locales && ariaLocales(),
     ...Object.entries(clientOnly).map(([specifier, file]) =>
       clientOnlyAlias(specifier, file)
     ),
+    serverOnly(SERVER_ONLY),
   ].filter(Boolean);
+}
+
+/**
+ * A build only the browser tests serve (CARBON_TEST_BUILD=1, which `crbn test`
+ * and CI's browser tests set): no brotli copies, no minifying and no gzip
+ * sizes in the report, none of which a test on localhost uses. The ERP built
+ * in 36 s this way and 67 s for production; brotli at quality 11 was most of
+ * the difference.
+ *
+ * @returns {import("vite").Plugin}
+ */
+function testBuildOptions() {
+  return {
+    name: "carbon:test-build",
+    config: () => ({
+      build: { minify: false, reportCompressedSize: false }
+    })
+  };
 }
 
 // react-aria ships strings for ~34 locales; keep the ones the app translates.
@@ -843,4 +896,31 @@ async function ariaLocales() {
     import("@react-aria/optimize-locales-plugin"),
   ]);
   return optimizeLocales.vite({ locales: getConfig().locales });
+}
+
+/**
+ * Lingui's macros in `.ts` modules only: a component test mocks them itself.
+ * @param {import("vite").Plugin[]} plugins
+ * @returns {import("vite").Plugin[]}
+ */
+export function moduleMacrosOnly(plugins) {
+  return plugins.map((plugin) => {
+    const { transform } = plugin;
+    if (!transform) return plugin;
+    const handler =
+      typeof transform === "function" ? transform : transform.handler;
+    const skippingComponents = function (code, id, options) {
+      if (/\.tsx(\?|$)/.test(id)) return null;
+      return handler.call(this, code, id, options);
+    };
+    // Keep the plugin's own hook filter: without it the transform runs on
+    // every file, JSON and compiled classes included.
+    return {
+      ...plugin,
+      transform:
+        typeof transform === "function"
+          ? skippingComponents
+          : { ...transform, handler: skippingComponents }
+    };
+  });
 }

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -11,12 +11,14 @@ import { data } from "react-router";
 
 const logger = getLogger("mes", "model", "optimize-cancel");
 
-// Cancels an in-flight (or stuck) eager optimise — backs the model tab's
-// progress Cancel (parity with the ERP api+/model.optimize-cancel route).
-// Stamps the row Failed so the viewer settles immediately, and best-effort
-// cancels the assembler job so the waiting Inngest run fails non-retriably.
+/**
+ * Cancels an in-flight (or stuck) eager optimise — backs the model tab's
+ * progress Cancel (parity with the ERP api+/model.optimize-cancel route).
+ * Stamps the row Failed so the viewer settles immediately, and best-effort
+ * cancels the assembler job so the waiting Inngest run fails non-retriably.
+ */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {});
+  const { client, companyId } = await authorize(request, {});
 
   const formData = await request.formData();
   const modelUploadId = formData.get("modelUploadId") as string | null;

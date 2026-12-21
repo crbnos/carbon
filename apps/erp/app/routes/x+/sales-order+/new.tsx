@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { ActionFunctionArgs } from "react-router";
 import { NewRecordPage } from "~/components/NewRecordPage";
@@ -29,11 +30,11 @@ export const handle: Handle = {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, companyGroupId, userId } =
-    await requirePermissions(request, {
-      create: "sales",
-      bypassRls: true
-    });
+  const { client, companyId, companyGroupId, userId } = await authorize(
+    request,
+    { "sales.salesOrders": "Create" },
+    { bypassRls: true }
+  );
 
   const formData = await request.formData();
   const validation = await validator(salesOrderValidator).validate(formData);
@@ -84,8 +85,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
   // A typed number another sales order already has: keep the user on the form.
   if (
-    result.error?.code === "23505" &&
-    result.error.details?.includes("salesOrderId") &&
+    classify(result.error)?.kind === "duplicate" &&
+    result.error?.details?.includes("salesOrderId") &&
     data.salesOrderId
   ) {
     return validationError({

@@ -2,26 +2,28 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  InvalidInputError,
-  isDataLayerError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
+import { isDataLayerError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  type ServiceContext
-} from "@carbon/api/service-fn.server";
-import { hasPermission } from "@carbon/auth";
-import { getUserClaims } from "@carbon/auth/users.server";
-import type { Database, Json } from "@carbon/database";
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal,
+  withFailureMessage
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
+import { Constants, type Database, type Json } from "@carbon/database";
 import {
   fetchAllByIds,
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
+import { type ExpandedClaims, holdsGate } from "@carbon/database/access";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import {
   type Kysely,
@@ -29,15 +31,40 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
   journalPostingStatus,
-  readAccountingCutoverDate
+  readAccountingCutoverDate,
+  readPostingContext
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import type { AccountClass } from "@carbon/database/ledger";
 import { debit, toStoredAmount } from "@carbon/database/ledger";
-import { assertBalanced, equals } from "@carbon/database/precision";
+import {
+  approvalRequestStatus,
+  inspectionStatus,
+  leaseLineStatus,
+  leasePaymentStatus,
+  leaseStatus,
+  purchaseOrderForceDeleteRequestStatus,
+  purchaseOrderStatus,
+  purchaseRequisitionStatus,
+  purchaseReturnOrderStatus,
+  purchasingRfqStatus,
+  receiptStatus,
+  supplierQuoteStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
+import {
+  assertBalanced,
+  equals,
+  applyRate,
+  deriveRate,
+  EPSILON,
+  round
+} from "@carbon/database/precision";
 import { withInspectionRelease } from "@carbon/database/quality";
 import {
   gte,
@@ -53,18 +80,23 @@ import {
   listStorageObjects
 } from "@carbon/database/storage-objects";
 import {
-  convertUnitPrice,
-  supplierPartCurrency
-} from "@carbon/database/supplier-part-price";
+  groupByTaxRate,
+  memoAmounts,
+  type TaxCodeInput
+} from "@carbon/database/tax-components";
 import { PurchaseOrderEmail } from "@carbon/documents/email";
 import {
   getPurchaseOrderDisplayId,
   type PurchaseOrderApproval
 } from "@carbon/documents/pdf";
+import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import {
+  approveRequest,
+  canApproveRequest,
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
   getDocumentApproval,
+  getLowerTierApproverUserIds,
   isApprovalRequired,
   rejectRequest
 } from "@carbon/ee/approvals.server";
@@ -79,27 +111,22 @@ import {
 } from "@carbon/files";
 import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { async } from "@carbon/utils/async";
 import {
-  addDays,
-  addMonths,
-  applyRate,
-  async,
-  BILLABLE_LEASE_STATUSES,
-  buildJournalLineDimensionInserts,
-  buildLesseeSchedule,
-  datetime,
-  deriveRate,
   EMAIL_ATTACHMENT_URL_SECONDS,
-  EPSILON,
+  PO_EMAIL_ATTACHMENT_LIMIT_MB
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
+import {
+  addMonths,
+  BILLABLE_LEASE_STATUSES,
+  buildLesseeSchedule,
   escalatedLeasePayment,
-  escapeHTMLChars,
-  getCompletionAfterQuantityChange,
-  getPurchaseOrderStatus,
-  getPurchaseReturnOrderStatus,
-  groupBy,
-  groupByTaxRate,
   isBillableLeaseStatus,
   isPaidBeforeOpening,
   isTermWithinTwelveMonths,
@@ -117,19 +144,23 @@ import {
   lesseeScheduleSpan,
   lesseeTerminationLegs,
   measureLesseeAsset,
-  memoAmounts,
   normalizeLesseeLegs,
   openEndedLeaseHorizon,
-  PO_EMAIL_ATTACHMENT_LIMIT_MB,
   paymentMonthIndex,
-  remeasureLease,
-  requireAffected,
-  round,
-  SIGNATURES_BUCKET,
-  searchFilter,
-  type TaxCodeInput,
-  taxableBase
-} from "@carbon/utils";
+  remeasureLease
+} from "@carbon/utils/lease-math";
+import { groupBy } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { addDays } from "@carbon/utils/revenue-schedule";
+import { getCompletionAfterQuantityChange } from "@carbon/utils/short-close";
+import { SIGNATURES_BUCKET } from "@carbon/utils/signature";
+import {
+  getPurchaseOrderStatus,
+  getPurchaseReturnOrderStatus
+} from "@carbon/utils/status";
+import { searchFilter } from "@carbon/utils/supabase";
+import { taxableBase } from "@carbon/utils/tax";
+import { escapeHTMLChars } from "@carbon/utils/tiptap";
 import { parseDate } from "@internationalized/date";
 import {
   PostgrestError,
@@ -138,6 +169,7 @@ import {
   type SupabaseClient
 } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
+import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { z } from "zod";
@@ -154,7 +186,6 @@ import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getUnreleasedChangeOrderIssue } from "~/modules/items/items.service";
 import { getEmployeeJob } from "~/modules/people/people.service";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import {
   getCompany,
   getCompanySettings
@@ -186,7 +217,7 @@ import type { PurchaseInvoice } from "../invoicing/types";
 import {
   claimPlanningActions,
   releasePlanningActionClaims
-} from "../production/planning-action-claims";
+} from "../production/production.service";
 import { planningSegmentFilter } from "../production/ui/Planning/planning-action-scope";
 import { isItemTaxable } from "../sales/sales.service";
 import * as sharedPostings from "../shared/shared.service";
@@ -198,18 +229,19 @@ import {
   createAdjustmentJournal,
   currencyDecimals,
   cutLeasePaymentRows,
-  fromServerFn,
+  insertOutsideProcessingPurchaseOrder,
   getCurrentAccountingPeriod,
-  getDefaultPostingGroup,
   getSupplierPartPriceConverter,
   insertNegatedJournal,
   invokePosting,
   invokePostingOrThrow,
   isContactEmailRequired,
+  designatedApproverId,
   resolveAccountingPeriod,
-  upsertExternalLink
+  upsertExternalLink,
+  updateSortOrder,
+  withItemDescription
 } from "../shared/shared.service";
-import { updateSortOrder } from "../shared/sort-order";
 import type {
   leasePaymentValidator,
   leaseValidator,
@@ -237,7 +269,11 @@ import type {
 import {
   exceedsApprovedAmount,
   isPurchaseOrderAmendable,
-  isPurchaseOrderMissingPromisedDate,
+  outsideProcessingTargetRefusal,
+  purchaseOrderLineMoveRefusal,
+  purchaseOrderMoveSourceRefusal,
+  linesMissingPromisedDate,
+  missingPromisedDateRefusal,
   leaseDetailFields,
   leaseLineColumns,
   leaseLinePaymentFields,
@@ -258,8 +294,10 @@ import {
   type PurchaseOrderLineDateField,
   type PurchaseOrderLineIdentity,
   type PurchaseOrderLineReceivingIntent,
+  type PurchaseOrderSupplierParty,
   type PurchaseOrderVersion,
   planningLineCurrencyCode,
+  readDefaultPurchaseOrderSupplierParties,
   planningQuantityChange,
   planPurchaseOrderRestore,
   planReceiptReversal,
@@ -275,17 +313,22 @@ import {
   purchaseOrderLineDeleteRefusal,
   purchaseOrderPartNumberRefusal,
   purchaseOrderPromisedDateRefusal,
+  purchaseOrderLineTypeForItem,
   purchaseOrderStatusAfterReversal,
+  type RequisitionSupplierPart,
   type ReceiptReceivedStock,
   type ReceiptStockRemoval,
   receivedAfterReceiptReversal,
   SUPPLIER_CONTACT_EMAIL_REQUIRED,
   shortClosePurchaseOrderLineRefusal,
   splitRfqFileAttachments,
+  supplierPartPriceInOrder,
   taxPairForQuantity,
-  toPurchaseQuantity
+  toPurchaseQuantity,
+  withDefaultSupplierPrintFields
 } from "./purchasing.models";
 import { renderPurchaseOrderPdf } from "./purchasing.pdf";
+import { priceOutsideProcessingLines } from "./purchasing.utils";
 import type {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -385,9 +428,11 @@ export async function deletePurchaseOrderLine(
   );
 }
 
-// Creates a new Draft PO header + delivery + payment via insertPurchaseOrder
-// and copies the source PO's lines into it. Receipt/invoice progress is
-// reset; only the order/line definition is duplicated.
+/**
+ * Creates a new Draft PO header + delivery + payment via insertPurchaseOrder
+ * and copies the source PO's lines into it. Receipt/invoice progress is
+ * reset; only the order/line definition is duplicated.
+ */
 export async function duplicatePurchaseOrder(
   client: SupabaseClient<Database>,
   {
@@ -466,9 +511,7 @@ export async function duplicatePurchaseOrder(
       companyId,
       createdBy: userId
     }));
-    const lineInsert = await client
-      .from("purchaseOrderLine")
-      .insert(lineRows as never);
+    const lineInsert = await client.from("purchaseOrderLine").insert(lineRows);
     if (lineInsert.error) {
       // Best-effort rollback so we don't leave an orphan header.
       await deletePurchaseOrder(client, newId);
@@ -577,16 +620,18 @@ export async function getSupplierBankAccounts(
 export async function upsertSupplierBankAccount(
   db: Kysely<KyselyDatabase>,
   bankAccount:
-    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
+    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id" | "bankCode"> & {
+        bankCode?: string | null;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id"> & {
+    | (Omit<z.infer<typeof supplierBankAccountValidator>, "id" | "bankCode"> & {
+        bankCode?: string | null;
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const { supplierId, companyId } = bankAccount;
@@ -695,9 +740,9 @@ export async function getPurchaseOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    status?: (typeof purchaseOrderStatusType)[number] | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -728,7 +773,7 @@ export async function getPurchaseOrders(
   }
 
   if (args.status) {
-    query = query.eq("status", args.status as never);
+    query = query.eq("status", args.status);
   }
 
   query = setGenericQueryFilters(query, args, PURCHASE_ORDERS_PAGING);
@@ -887,6 +932,22 @@ export async function getPurchaseOrderSuppliers(
     .order("name");
 }
 
+/** What the company's open purchase orders add up to, in its base currency. */
+export async function getOpenPurchaseOrderTotal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  // The purchaseOrders view converts supplier shipping to the base currency;
+  // one SUM keeps it the same number the order list shows.
+  const { rows } = await sql<{ total: number }>`
+    SELECT COALESCE(SUM("orderTotal"), 0) AS total
+    FROM "purchaseOrders"
+    WHERE "companyId" = ${companyId}
+      AND status = ANY(${[...purchaseOrderStatus.sets.open]})
+  `.execute(db);
+  return round(rows[0]?.total ?? 0);
+}
+
 export async function getPurchasingDocumentsAssignedToMe(
   client: SupabaseClient<Database>,
   userId: string,
@@ -928,11 +989,13 @@ export async function getPurchasingDocumentsAssignedToMe(
   return merged;
 }
 
-// What the row's Order / Make button offers (the grid RPC's orderQuantity,
-// from MRP's open new-supply actions), then the part number so a page is
-// stable when many rows have nothing to order. An item has one row per
-// netting segment ('' is common, then each project with project stock), so
-// the segment breaks the tie between its rows before the id does.
+/**
+ * What the row's Order / Make button offers (the grid RPC's orderQuantity,
+ * from MRP's open new-supply actions), then the part number so a page is
+ * stable when many rows have nothing to order. An item has one row per
+ * netting segment ('' is common, then each project with project stock), so
+ * the segment breaks the tie between its rows before the id does.
+ */
 export const PURCHASING_PLANNING_PAGING: Paging = {
   defaultSorts: [
     { column: "orderQuantity", ascending: false },
@@ -947,7 +1010,7 @@ export async function getPurchasingPlanning(
   companyId: string,
   periods: string[],
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     /** Today on the location's calendar (ISO date): the day each item's
      *  planning horizon is counted from. */
     asOf: string;
@@ -1301,7 +1364,7 @@ export async function getSupplierQuotes(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -1392,13 +1455,137 @@ export async function getSupplierShipping(
     .single();
 }
 
-// Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
-// contact + address, one query per role. Queries supplierPayment/supplierShipping as
-// the FROM table (forward FK to supplierContact/supplierLocation) rather than
-// embedding them into `suppliers` — their FK back to supplier is composite
-// (supplierId, companyId), which supabase-js's type generator marks `isOneToOne:
-// false` even though supplierId alone is the real PK, so a reverse embed would type
-// (and risk behaving) as an array instead of a single object.
+// Every location of each supplier, paged: a dropped row would make a supplier look single-location.
+function supplierPartyReads(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  supplierIds: string[]
+) {
+  return {
+    suppliers: fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("supplier")
+        .select("id, purchasingContactId")
+        .eq("companyId", companyId)
+        .in("id", batch)
+        .order("id", { ascending: true })
+    ),
+    locations: fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("supplierLocation")
+        .select("id, supplierId")
+        .eq("companyId", companyId)
+        .in("supplierId", batch)
+        .order("id", { ascending: true })
+    )
+  };
+}
+
+/** Each supplier's default purchase order contact and location (`defaultPurchaseOrderSupplierParty`); none when the read fails. */
+export async function getDefaultPurchaseOrderSupplierParties(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  supplierIds: string[]
+): Promise<Map<string, PurchaseOrderSupplierParty>> {
+  const ids = [...new Set(supplierIds)];
+  if (ids.length === 0) return new Map();
+  return readDefaultPurchaseOrderSupplierParties(
+    {
+      ...supplierPartyReads(client, companyId, ids),
+      shippings: fetchAllByIds(ids, (batch) =>
+        client
+          .from("supplierShipping")
+          .select("supplierId, shippingSupplierLocationId")
+          .eq("companyId", companyId)
+          .in("supplierId", batch)
+          .order("supplierId", { ascending: true })
+      )
+    },
+    { companyId, supplierIds: ids }
+  );
+}
+
+/**
+ * The PO PDF's supplier address and contact, else the supplier's defaults; display only.
+ */
+export async function withSupplierPartyFallback<
+  T extends Parameters<typeof withDefaultSupplierPrintFields>[0]
+>(
+  client: SupabaseClient<Database>,
+  {
+    companyId,
+    order,
+    locations
+  }: {
+    companyId: string;
+    order: {
+      supplierId: string | null;
+      supplierContactId: string | null;
+      supplierLocationId: string | null;
+    };
+    locations: T;
+  }
+): Promise<T> {
+  const { supplierId } = order;
+  if (!supplierId || (order.supplierContactId && order.supplierLocationId)) {
+    return locations;
+  }
+  const party = (
+    await getDefaultPurchaseOrderSupplierParties(client, companyId, [
+      supplierId
+    ])
+  ).get(supplierId);
+  const locationId = order.supplierLocationId
+    ? null
+    : party?.supplierLocationId;
+  const contactId = order.supplierContactId ? null : party?.supplierContactId;
+  if (!locationId && !contactId) return locations;
+
+  const [location, contact] = await Promise.all([
+    locationId ? getSupplierLocation(client, locationId) : null,
+    contactId ? getSupplierContact(client, contactId, companyId) : null
+  ]);
+  if (location?.error || contact?.error) {
+    logger.warning("Failed to load supplier default address for PO PDF", {
+      supplierId,
+      locationError: location?.error,
+      contactError: contact?.error
+    });
+  }
+  const address = location?.data?.address;
+  const person = contact?.data?.contact;
+  return withDefaultSupplierPrintFields(locations, order, {
+    address: address
+      ? {
+          addressLine1: address.addressLine1,
+          addressLine2: address.addressLine2,
+          city: address.city,
+          stateProvince: address.stateProvince,
+          postalCode: address.postalCode,
+          countryCode: address.country?.alpha2 ?? null,
+          countryName: address.country?.name ?? null
+        }
+      : null,
+    contact: person
+      ? {
+          fullName:
+            [person.firstName, person.lastName].filter(Boolean).join(" ") ||
+            null,
+          email: person.email
+        }
+      : null
+  });
+}
+
+/**
+ * Batched report data for the Suppliers CSV export: the Purchasing/Invoice/Shipping
+ * contact + address, one query per role. Queries supplierPayment/supplierShipping as
+ * the FROM table (forward FK to supplierContact/supplierLocation) rather than
+ * embedding them into `suppliers` — their FK back to supplier is composite
+ * (supplierId, companyId), which supabase-js's type generator marks `isOneToOne:
+ * false` even though supplierId alone is the real PK, so a reverse embed would type
+ * (and risk behaving) as an array instead of a single object.
+ */
 export async function getSupplierReportContacts(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1450,9 +1637,9 @@ export async function getSuppliers(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    type: string | null;
-    status: string | null;
+    search?: string | null;
+    type?: string | null;
+    status?: string | null;
   }
 ) {
   let query = client
@@ -1524,7 +1711,7 @@ export const SUPPLIER_STAGES_PAGING: Paging = {
 export async function getSupplierStages(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("supplierStage")
@@ -1616,7 +1803,7 @@ export const SUPPLIER_TYPES_PAGING: Paging = {
 export async function getSupplierTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("supplierType")
@@ -1650,7 +1837,7 @@ export async function insertSupplier(
   supplier: Omit<z.infer<typeof supplierValidator>, "id"> & {
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client.from("supplier").insert([supplier]).select("*").single();
@@ -1661,14 +1848,18 @@ export async function insertSupplierContact(
   supplierContact: {
     supplierId: string;
     companyId: string;
-    contact: z.infer<typeof supplierContactValidator>;
+    contact: Omit<z.infer<typeof supplierContactValidator>, "email"> & {
+      email?: string | null;
+    };
     supplierLocationId?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { supplierId, companyId, supplierLocationId, contact } =
     supplierContact;
-  if (!hasContactNameOrEmail(contact)) {
+  if (
+    !hasContactNameOrEmail({ ...contact, email: contact.email ?? undefined })
+  ) {
     return { data: null, error: ruleError(contactNameOrEmailMessage.message) };
   }
   try {
@@ -1766,7 +1957,7 @@ export async function insertSupplierLocation(
       postalCode?: string;
       countryCode?: string;
     };
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const insertAddress = await client
@@ -1827,13 +2018,22 @@ export async function finalizePurchaseOrder(
     updateData.orderDate = datetime.today(companyTz).toString();
   }
 
-  return requireAffected(
-    client
-      .from("purchaseOrder")
-      .update(updateData)
-      .eq("id", purchaseOrderId)
-      .select("id")
-  );
+  const updated = await client
+    .from("purchaseOrder")
+    .update(updateData)
+    .eq("id", purchaseOrderId)
+    .in("status", purchaseOrderStatus.from(status))
+    .select("id");
+  if (updated.error || updated.data.length > 0) return updated;
+  return {
+    data: null,
+    error: new ValidationRefusal({
+      message: purchaseOrderStatus.refusal(
+        purchaseOrder.data?.status ?? null,
+        status
+      )
+    })
+  };
 }
 
 /** Not published: `purchasing_sendSupplierQuoteToSupplier` sends a quote, with its share link and email. */
@@ -1941,6 +2141,7 @@ export async function setPurchaseOrderStatus(
     .set({ status, assignee, updatedBy, updatedAt: datetime.timestamp() })
     .where("id", "=", id)
     .where("companyId", "=", companyId)
+    .where("status", "in", purchaseOrderStatus.from(status))
     .executeTakeFirst();
   return Number(result.numUpdatedRows ?? 0);
 }
@@ -1978,7 +2179,7 @@ export async function submitPurchaseOrderForApproval(
     priorVersion?: PurchaseOrderVersion;
   }
 ) {
-  let update = db
+  const updated = await db
     .updateTable("purchaseOrder")
     .set({
       status: "Needs Approval",
@@ -1987,12 +2188,26 @@ export async function submitPurchaseOrderForApproval(
       updatedAt: datetime.timestamp()
     })
     .where("id", "=", id)
-    .where("companyId", "=", companyId);
-  if (fromStatuses) update = update.where("status", "in", [...fromStatuses]);
-  const updated = await update.executeTakeFirst();
+    .where("companyId", "=", companyId)
+    .where(
+      "status",
+      "in",
+      purchaseOrderStatus.from("Needs Approval", fromStatuses)
+    )
+    .executeTakeFirst();
   if (Number(updated.numUpdatedRows ?? 0) !== 1) {
     if (fromStatuses) return false;
-    throw new NotFoundError("Purchase order not found");
+    const current = await db
+      .selectFrom("purchaseOrder")
+      .select("status")
+      .where("id", "=", id)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!current)
+      throw new NotFoundRefusal({ message: "Purchase order not found" });
+    throw new ValidationRefusal({
+      message: purchaseOrderStatus.refusal(current.status, "Needs Approval")
+    });
   }
 
   const pending = await db
@@ -2075,7 +2290,7 @@ async function insertPurchaseOrderVersion(
       hasDelivery: version.delivery !== null,
       ...delivery,
       createdBy: userId
-    } as never)
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   if (version.lines.length === 0) return;
@@ -2095,8 +2310,11 @@ async function insertPurchaseOrderVersion(
           purchaseOrderVersionId: header.id,
           purchaseOrderLineId: id,
           ...columns,
+          purchaseOrderLineType: z
+            .enum(Constants.public.Enums.purchaseOrderLineType)
+            .parse(line.purchaseOrderLineType),
           createdBy: userId
-        } as never;
+        };
       })
     )
     .execute();
@@ -2260,7 +2478,7 @@ export async function restorePurchaseOrderVersion(
       companyId,
       plan.updates.map(({ id, data }) => ({
         id,
-        data: { ...data, ...stamp } as never
+        data: { ...data, ...stamp }
       }))
     );
     if (version.delivery) {
@@ -2271,7 +2489,7 @@ export async function restorePurchaseOrderVersion(
         }
       }
       await updateRowsById(trx, "purchaseOrderDelivery", companyId, [
-        { id: purchaseOrderId, data: { ...delivery, ...stamp } as never }
+        { id: purchaseOrderId, data: { ...delivery, ...stamp } }
       ]);
     }
 
@@ -2287,7 +2505,7 @@ export async function restorePurchaseOrderVersion(
       .set({ status, exchangeRate: version.exchangeRate, ...stamp })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "=", "Rejected")
+      .where("status", "in", purchaseOrderStatus.from(status, ["Rejected"]))
       .execute();
     return true;
   });
@@ -2419,9 +2637,14 @@ export async function rejectPurchaseOrderApproval(
  * deadlock or a lost connection, which a retry gets past.
  */
 function isUnrestorableVersionError(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
+  const kind = classify(error)?.kind;
   return (
-    typeof code === "string" && (code.startsWith("23") || code === "P0001")
+    kind === "raised" ||
+    kind === "duplicate" ||
+    kind === "stillUsed" ||
+    kind === "noMatch" ||
+    kind === "required" ||
+    kind === "breaksRule"
   );
 }
 
@@ -2562,7 +2785,7 @@ export async function purchaseOrderFundsGate(
     intent: PurchaseOrderFundsIntent;
     purchaseOrderLineIds?: (string | null | undefined)[];
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const ids = (
     Array.isArray(purchaseOrderIds) ? purchaseOrderIds : [purchaseOrderIds]
   ).filter((id): id is string => Boolean(id));
@@ -2576,11 +2799,10 @@ export async function purchaseOrderFundsGate(
       .eq("companyId", ctx.company.id)
       .in("id", lineIds);
     if (lines.error) {
-      return ctx.error(
-        "internal",
-        "Failed to read the purchase order lines",
-        lines.error
-      );
+      return new InternalFailure({
+        message: "Failed to read the purchase order lines",
+        cause: lines.error
+      });
     }
     for (const line of lines.data ?? []) ids.push(line.purchaseOrderId);
   }
@@ -2592,13 +2814,12 @@ export async function purchaseOrderFundsGate(
     intent
   );
   if (funds.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the purchase order",
-      funds.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the purchase order",
+      cause: funds.error
+    });
   }
-  return funds.data ? ctx.error("rule", funds.data) : null;
+  return funds.data ? new RuleRefusal({ message: funds.data }) : null;
 }
 
 /**
@@ -2666,36 +2887,41 @@ export async function withPurchaseOrderEditLock<T>(
   ctx: ServiceContext,
   purchaseOrderIds: string[],
   run: () => Promise<T>
-): Promise<T | CarbonError> {
+): Promise<T | ServiceError> {
   class EditLockBusy extends Error {}
   const keys = [...new Set(purchaseOrderIds)].map(
     (id) => `purchase-order-edit:${ctx.company.id}:${id}`
   );
-  try {
-    return await withTransaction(ctx.asSystem.pg, async (trx) => {
-      await sql`SET LOCAL lock_timeout = '5s'`.execute(trx);
-      try {
+  const edited = await Result.tryPromise({
+    try: () =>
+      withTransaction(ctx.asSystem.pg, async (trx) => {
+        await sql`SET LOCAL lock_timeout = '5s'`.execute(trx);
         // Sorted by key, so two edits of the same orders cannot deadlock.
-        await sql`SELECT pg_advisory_xact_lock(k) FROM (SELECT DISTINCT hashtextextended(key, 0) AS k FROM unnest(${keys}::text[]) AS key ORDER BY k) AS locks`.execute(
-          trx
-        );
-      } catch (error) {
-        if ((error as { code?: unknown } | null)?.code === "55P03") {
-          throw new EditLockBusy();
+        const locked = await Result.tryPromise({
+          try: () =>
+            sql`SELECT pg_advisory_xact_lock(k) FROM (SELECT DISTINCT hashtextextended(key, 0) AS k FROM unnest(${keys}::text[]) AS key ORDER BY k) AS locks`.execute(
+              trx
+            ),
+          catch: (error) => error
+        });
+        if (locked.isErr()) {
+          throw classify(locked.error)?.kind === "contention"
+            ? new EditLockBusy()
+            : locked.error;
         }
-        throw error;
-      }
-      return run();
-    });
-  } catch (error) {
-    if (error instanceof EditLockBusy) {
-      return ctx.error(
-        "conflict",
+        return run();
+      }),
+    catch: (error) => error
+  });
+  if (edited.isOk()) return edited.value;
+  if (edited.error instanceof EditLockBusy) {
+    return new ConflictRefusal({
+      message:
         "Another change to this purchase order is being saved. Try again in a moment."
-      );
-    }
-    throw error;
+    });
   }
+  // Anything else is the edit's own failure, for the operation to report.
+  throw edited.error;
 }
 
 type AmendPurchaseOrderOptions = {
@@ -2749,7 +2975,7 @@ export async function amendPurchaseOrder<T>(
   purchaseOrderId: string,
   write: () => Promise<T>,
   options: AmendPurchaseOrderOptions = {}
-): Promise<T | CarbonError> {
+): Promise<T | ServiceError> {
   return withPurchaseOrderEditLock(ctx, [purchaseOrderId], () =>
     amendLockedPurchaseOrder(ctx, purchaseOrderId, write, options)
   );
@@ -2768,7 +2994,7 @@ async function amendLockedPurchaseOrder<T>(
     restatesStatus = false,
     setsPartNumberDisplay = false
   }: AmendPurchaseOrderOptions = {}
-): Promise<T | CarbonError> {
+): Promise<T | ServiceError> {
   const gate = await getPurchaseOrderEditRefusal(
     ctx.asCaller.supabase,
     ctx.company.id,
@@ -2776,17 +3002,17 @@ async function amendLockedPurchaseOrder<T>(
     { supplierId, currencyCode }
   );
   if (gate.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the purchase order",
-      gate.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the purchase order",
+      cause: gate.error
+    });
   }
-  if (!gate.data) return ctx.error("notFound", "Purchase order not found");
-  if (gate.data.refusal) return ctx.error("rule", gate.data.refusal);
+  if (!gate.data)
+    return new NotFoundRefusal({ message: "Purchase order not found" });
+  if (gate.data.refusal) return new RuleRefusal({ message: gate.data.refusal });
   if (setsPartNumberDisplay) {
     const refusal = purchaseOrderPartNumberRefusal(gate.data.status);
-    if (refusal) return ctx.error("rule", refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
   }
   if (line) {
     const lineRefusal =
@@ -2794,7 +3020,7 @@ async function amendLockedPurchaseOrder<T>(
         ? purchaseOrderLineDeleteRefusal(gate.data.status)
         : null) ??
       purchaseOrderLineAmendRefusal(line, line.purchaseQuantity, line.edit);
-    if (lineRefusal) return ctx.error("rule", lineRefusal);
+    if (lineRefusal) return new RuleRefusal({ message: lineRefusal });
     // A date the edit changes follows the same rule as the date routes. A
     // date the edit leaves out is not a change.
     for (const [field, value] of Object.entries(line.dates ?? {})) {
@@ -2805,7 +3031,7 @@ async function amendLockedPurchaseOrder<T>(
         status: gate.data.status,
         receivedComplete: line.receivedComplete ?? false
       });
-      if (dateRefusal) return ctx.error("rule", dateRefusal);
+      if (dateRefusal) return new RuleRefusal({ message: dateRefusal });
     }
   }
 
@@ -2821,12 +3047,15 @@ async function amendLockedPurchaseOrder<T>(
         ])
       ).get(purchaseOrderId);
     } catch (error) {
-      return ctx.error("internal", "Failed to read the purchase order", error);
+      return new InternalFailure({
+        message: "Failed to read the purchase order",
+        cause: error
+      });
     }
   }
 
   const result = await write();
-  if (result instanceof CarbonError) return result;
+  if (isServiceError(result)) return result;
 
   if (settles) {
     try {
@@ -2883,13 +3112,15 @@ async function amendLockedPurchaseOrder<T>(
 export async function unreleasedChangeOrderRefusal(
   ctx: ServiceContext,
   itemId: string | null | undefined
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (!itemId) return null;
   const issue = await getUnreleasedChangeOrderIssue(ctx.asSystem.supabase, {
     itemId,
     companyId: ctx.company.id
   });
-  return issue ? ctx.error("rule", `${issue} It cannot be purchased.`) : null;
+  return issue
+    ? new RuleRefusal({ message: `${issue} It cannot be purchased.` })
+    : null;
 }
 
 /**
@@ -2902,7 +3133,7 @@ export async function unreleasedChangeOrderRefusal(
 export async function lineOperationJob(
   ctx: ServiceContext,
   line: { jobId?: string | null; jobOperationId?: string | null }
-): Promise<string | null | CarbonError> {
+): Promise<string | null | ServiceError> {
   if (!line.jobOperationId) return line.jobId ?? null;
   const operation = await ctx.asSystem.supabase
     .from("jobOperation")
@@ -2911,18 +3142,17 @@ export async function lineOperationJob(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (operation.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the job operation",
-      operation.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the job operation",
+      cause: operation.error
+    });
   }
-  if (!operation.data) return ctx.error("notFound", "Job operation not found");
+  if (!operation.data)
+    return new NotFoundRefusal({ message: "Job operation not found" });
   if (line.jobId && line.jobId !== operation.data.jobId) {
-    return ctx.error(
-      "validation",
-      "The operation is not an operation of the line's job"
-    );
+    return new ValidationRefusal({
+      message: "The operation is not an operation of the line's job"
+    });
   }
   return operation.data.jobId;
 }
@@ -2984,7 +3214,11 @@ export async function restatePurchaseOrderStatus(
       .set({ status, updatedBy: userId, updatedAt: datetime.timestamp() })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...PURCHASE_ORDER_AMENDABLE_STATUSES])
+      .where(
+        "status",
+        "in",
+        purchaseOrderStatus.from(status, PURCHASE_ORDER_AMENDABLE_STATUSES)
+      )
       .execute();
     return status;
   });
@@ -3121,99 +3355,163 @@ export async function reopenPurchaseOrderAsRevision(
     }))
     .where("id", "=", id)
     .where("companyId", "=", companyId)
-    .where("status", "in", [...PURCHASE_ORDER_LOCKED_STATUSES])
+    .where(
+      "status",
+      "in",
+      purchaseOrderStatus.from(status, PURCHASE_ORDER_LOCKED_STATUSES)
+    )
     .where("orderDate", "is not", null)
     .executeTakeFirst();
 
   return Number(result.numUpdatedRows ?? 0);
 }
 
-export async function updateSupplierContact(
+/** A contact's person fields: left out keeps the stored value, null clears it. */
+type ContactPerson = {
+  firstName?: string;
+  lastName?: string;
+  title?: string;
+  email?: string | null;
+  mobilePhone?: string;
+  homePhone?: string;
+  workPhone?: string;
+  notes?: string;
+};
+
+/**
+ * Why a supplier contact's details cannot be saved, or null when they can: it
+ * would have neither a name nor an email, or no email while the company
+ * requires one. Read-only; `updateSupplierContact` writes.
+ */
+export async function supplierContactRefusal(
   client: SupabaseClient<Database>,
   supplierContact: {
     contactId: string;
     companyId: string;
-    contact: z.infer<typeof supplierContactValidator>;
-    supplierLocationId?: string;
-    customFields?: Json;
+    contact: ContactPerson;
   }
 ) {
-  if (!supplierContact.contact.email?.trim()) {
-    const [owner, settings] = await Promise.all([
-      client
-        .from("supplierContact")
-        .select("contact(firstName, lastName, email)")
-        .eq("contactId", supplierContact.contactId)
-        .eq("companyId", supplierContact.companyId)
-        .maybeSingle(),
-      client
-        .from("companySettings")
-        .select("requireSupplierContactEmail")
-        .eq("id", supplierContact.companyId)
-        .maybeSingle()
-    ]);
-    if (owner.error) return { data: null, error: owner.error };
-    if (settings.error) return { data: null, error: settings.error };
-    // A field left out of the update keeps the stored value; a blank one
-    // clears it.
-    const stored = owner.data?.contact;
-    const { contact } = supplierContact;
-    const merged = {
-      firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
-      lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
-      email: "email" in contact ? contact.email : stored?.email
-    };
-    const email = merged.email;
-    if (
-      !hasContactNameOrEmail({
-        firstName: merged.firstName ?? undefined,
-        lastName: merged.lastName ?? undefined,
-        email: email ?? undefined
-      })
-    ) {
-      return {
-        data: null,
-        error: ruleError(contactNameOrEmailMessage.message)
-      };
-    }
-    if (settings.data?.requireSupplierContactEmail && !email?.trim()) {
-      return {
-        data: null,
-        error: ruleError(SUPPLIER_CONTACT_EMAIL_REQUIRED)
-      };
-    }
-  }
-
-  if (supplierContact.customFields) {
-    const customFieldUpdate = await client
+  if (supplierContact.contact.email?.trim()) return null;
+  const [owner, settings] = await Promise.all([
+    client
       .from("supplierContact")
-      .update({
-        customFields: supplierContact.customFields,
-        supplierLocationId: supplierContact.supplierLocationId
-      })
-      .eq("contactId", supplierContact.contactId);
-
-    if (customFieldUpdate.error) {
-      return customFieldUpdate;
-    }
+      .select("contact(firstName, lastName, email)")
+      .eq("contactId", supplierContact.contactId)
+      .eq("companyId", supplierContact.companyId)
+      .maybeSingle(),
+    client
+      .from("companySettings")
+      .select("requireSupplierContactEmail")
+      .eq("id", supplierContact.companyId)
+      .maybeSingle()
+  ]);
+  if (owner.error) return owner.error;
+  if (settings.error) return settings.error;
+  // A field left out of the update keeps the stored value; a blank one
+  // clears it.
+  const stored = owner.data?.contact;
+  const { contact } = supplierContact;
+  const merged = {
+    firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
+    lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
+    email: "email" in contact ? contact.email : stored?.email
+  };
+  if (
+    !hasContactNameOrEmail({
+      firstName: merged.firstName ?? undefined,
+      lastName: merged.lastName ?? undefined,
+      email: merged.email ?? undefined
+    })
+  ) {
+    return ruleError(contactNameOrEmailMessage.message);
   }
-  // The contact id is the row key and the location is set on supplierContact
-  // above; neither is a contact column.
-  const {
-    contactId: _contactId,
-    supplierLocationId: _supplierLocationId,
-    ...contact
-  } = supplierContact.contact;
-  return client
-    .from("contact")
-    .update(sanitize(contact))
-    .eq("id", supplierContact.contactId)
-    .select("id")
-    .single();
+  if (settings.data?.requireSupplierContactEmail && !merged.email?.trim()) {
+    return ruleError(SUPPLIER_CONTACT_EMAIL_REQUIRED);
+  }
+  return null;
 }
 
+/**
+ * Saves a supplier contact: its link's location and custom fields, then the
+ * person. Only a contact linked to a supplier of `companyId` is written; any
+ * other contact id returns null and writes nothing. Run it in a transaction:
+ * the writes go together.
+ */
+export async function updateSupplierContact(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  supplierContact: {
+    contactId: string;
+    contact: ContactPerson;
+    supplierLocationId?: string;
+    customFields?: NonNullable<Json>;
+  }
+) {
+  const { contactId, supplierLocationId, customFields } = supplierContact;
+  // Left out, the location and custom fields keep their values.
+  const linkFields = {
+    ...(customFields ? { customFields } : {}),
+    ...(supplierLocationId !== undefined ? { supplierLocationId } : {})
+  };
+  const link =
+    Object.keys(linkFields).length > 0
+      ? await db
+          .updateTable("supplierContact")
+          .set(linkFields)
+          .where("contactId", "=", contactId)
+          .where("companyId", "=", companyId)
+          .returning("id")
+          .executeTakeFirst()
+      : await db
+          .selectFrom("supplierContact")
+          .select("id")
+          .where("contactId", "=", contactId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+  if (!link) return null;
+
+  // Only the person's own columns: a field left out (undefined) keeps its
+  // value, a null clears it.
+  const {
+    firstName,
+    lastName,
+    title,
+    email,
+    mobilePhone,
+    homePhone,
+    workPhone,
+    notes
+  } = supplierContact.contact;
+  const person = {
+    firstName,
+    lastName,
+    title,
+    email,
+    mobilePhone,
+    homePhone,
+    workPhone,
+    notes
+  };
+  if (Object.values(person).some((value) => value !== undefined)) {
+    await db
+      .updateTable("contact")
+      .set(person)
+      .where("id", "=", contactId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+  return { id: contactId };
+}
+
+/**
+ * Saves a supplier location's name and custom fields, then its address. Only
+ * the address of a supplier location of `companyId` is written; any other
+ * address id returns null and writes nothing. Run it in a transaction: the
+ * writes go together.
+ */
 export async function updateSupplierLocation(
-  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
   supplierLocation: {
     addressId: string;
     name: string;
@@ -3225,35 +3523,33 @@ export async function updateSupplierLocation(
       countryCode?: string;
       postalCode?: string;
     };
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
-  if (supplierLocation.customFields) {
-    const customFieldUpdate = await client
-      .from("supplierLocation")
-      .update({
-        name: supplierLocation.name,
-        customFields: supplierLocation.customFields
-      })
-      .eq("addressId", supplierLocation.addressId);
+  const { addressId, name, address, customFields } = supplierLocation;
+  const location = await db
+    .updateTable("supplierLocation")
+    .set({ name, ...(customFields ? { customFields } : {}) })
+    .where("addressId", "=", addressId)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .executeTakeFirst();
+  if (!location) return null;
 
-    if (customFieldUpdate.error) {
-      return customFieldUpdate;
-    }
-  }
-  return client
-    .from("address")
-    .update(sanitize(supplierLocation.address))
-    .eq("id", supplierLocation.addressId)
-    .select("id")
-    .single();
+  await db
+    .updateTable("address")
+    .set(sanitize(address))
+    .where("id", "=", addressId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return { id: addressId };
 }
 
 export async function updateSupplierPayment(
   client: SupabaseClient<Database>,
   supplierPayment: z.infer<typeof supplierPaymentValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -3307,7 +3603,7 @@ export async function updateSupplierQuoteStatus(
   update: {
     id: string;
     status: (typeof supplierQuoteStatusType)[number];
-    assignee: null | undefined;
+    assignee?: null;
     updatedBy: string;
   }
 ) {
@@ -3320,7 +3616,7 @@ export async function updateSupplierShipping(
   client: SupabaseClient<Database>,
   supplierShipping: z.infer<typeof supplierShippingValidator> & {
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -3342,7 +3638,8 @@ export async function getSupplierTax(
 
 export async function updateSupplierTax(
   client: SupabaseClient<Database>,
-  supplierTax: z.infer<typeof supplierTaxValidator> & {
+  supplierTax: Omit<z.infer<typeof supplierTaxValidator>, "taxExempt"> & {
+    taxExempt?: boolean;
     companyId: string;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;
@@ -3383,6 +3680,9 @@ export async function upsertSupplierTaxCodes(
   );
 }
 
+// Left out takes the supplier's default; sent as null means "leave it empty".
+const isLeftOut = (value: unknown): value is undefined => value === undefined;
+
 export async function insertPurchaseOrder(
   client: SupabaseClient<Database>,
   input: {
@@ -3396,14 +3696,16 @@ export async function insertPurchaseOrder(
     status?: (typeof purchaseOrderStatusType)[number];
     currencyCode?: string;
     orderDate?: string;
-    supplierContactId?: string;
-    supplierLocationId?: string;
+    supplierContactId?: string | null;
+    supplierLocationId?: string | null;
+    /** Fill a contact or location left out (not sent as null) from the supplier's defaults. */
+    defaultSupplierParty?: boolean;
     supplierQuoteId?: string;
     receiptRequestedDate?: string;
     supplierReference?: string;
     notes?: Json;
     externalNotes?: Json;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; purchaseOrderId: string; exchangeRate: number } | null;
@@ -3445,20 +3747,50 @@ export async function insertPurchaseOrder(
     exchangeRateUpdatedAt = new Date().toISOString();
   }
 
-  const [supplierInteraction, supplierPayment, supplierShipping, purchaser] =
+  const needsParty =
+    input.defaultSupplierParty &&
+    (isLeftOut(input.supplierContactId) || isLeftOut(input.supplierLocationId));
+  const shippingRead = getSupplierShipping(client, input.supplierId);
+  const [supplierPayment, supplierShipping, purchaser, parties] =
     await Promise.all([
-      insertSupplierInteraction(client, input.companyId, input.supplierId),
       getSupplierPayment(client, input.supplierId),
-      getSupplierShipping(client, input.supplierId),
-      getEmployeeJob(client, input.createdBy, input.companyId)
+      shippingRead,
+      getEmployeeJob(client, input.createdBy, input.companyId),
+      needsParty
+        ? readDefaultPurchaseOrderSupplierParties(
+            {
+              ...supplierPartyReads(client, input.companyId, [
+                input.supplierId
+              ]),
+              shippings: shippingRead.then(({ data, error }) => ({
+                data: data ? [data] : null,
+                error
+              }))
+            },
+            { companyId: input.companyId, supplierId: input.supplierId }
+          )
+        : null
     ]);
 
-  if (supplierInteraction.error)
-    return { data: null, error: supplierInteraction.error };
   if (supplierPayment.error)
     return { data: null, error: supplierPayment.error };
   if (supplierShipping.error)
     return { data: null, error: supplierShipping.error };
+  const party = parties?.get(input.supplierId);
+  const orderDate =
+    input.orderDate ??
+    datetime
+      .today(await getCompanyTimeZone(client, input.companyId))
+      .toString();
+
+  // Inserted only after every read, so a failed read leaves no orphan row.
+  const supplierInteraction = await insertSupplierInteraction(
+    client,
+    input.companyId,
+    input.supplierId
+  );
+  if (supplierInteraction.error)
+    return { data: null, error: supplierInteraction.error };
 
   const {
     paymentTermId,
@@ -3478,15 +3810,15 @@ export async function insertPurchaseOrder(
       purchaseOrderId,
       purchaseOrderType: input.purchaseOrderType,
       supplierId: input.supplierId,
-      supplierContactId: input.supplierContactId,
-      supplierLocationId: input.supplierLocationId,
+      supplierContactId: isLeftOut(input.supplierContactId)
+        ? (party?.supplierContactId ?? undefined)
+        : input.supplierContactId,
+      supplierLocationId: isLeftOut(input.supplierLocationId)
+        ? (party?.supplierLocationId ?? undefined)
+        : input.supplierLocationId,
       supplierInteractionId: supplierInteraction.data?.id,
       status: input.status ?? "Draft",
-      orderDate:
-        input.orderDate ??
-        datetime
-          .today(await getCompanyTimeZone(client, input.companyId))
-          .toString(),
+      orderDate,
       currencyCode: input.currencyCode,
       exchangeRate,
       exchangeRateUpdatedAt,
@@ -3558,7 +3890,7 @@ export async function updatePurchaseOrder(
     supplierReference?: string;
     purchaseOrderType?: (typeof purchaseOrderTypeType)[number];
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -3613,15 +3945,17 @@ export async function updatePurchaseOrder(
 export async function upsertPurchaseOrderDelivery(
   client: SupabaseClient<Database>,
   purchaseOrderDelivery:
-    | (z.infer<typeof purchaseOrderDeliveryValidator> & {
+    | (Omit<z.infer<typeof purchaseOrderDeliveryValidator>, "dropShipment"> & {
+        dropShipment?: boolean;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof purchaseOrderDeliveryValidator> & {
+    | (Omit<z.infer<typeof purchaseOrderDeliveryValidator>, "dropShipment"> & {
+        dropShipment?: boolean;
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in purchaseOrderDelivery) {
@@ -3731,7 +4065,10 @@ async function updatePurchaseOrderLineRestatingCompletion(
         line.purchaseQuantity
       );
       if (refusal) {
-        return { data: null, error: new InvalidInputError(refusal) };
+        return {
+          data: null,
+          error: new ValidationRefusal({ message: refusal })
+        };
       }
     }
 
@@ -3770,21 +4107,30 @@ async function updatePurchaseOrderLineRestatingCompletion(
   };
 }
 
+/** A null `taxCodeId` clears the line's tax code. */
+type PurchaseOrderLineWrite = Omit<
+  z.infer<typeof purchaseOrderLineValidator>,
+  "id" | "taxCodeId" | "taxPercent"
+> & {
+  taxCodeId?: string | null;
+  taxPercent?: number;
+};
+
 export async function upsertPurchaseOrderLine(
   client: SupabaseClient<Database>,
   purchaseOrderLine:
-    | (Omit<z.infer<typeof purchaseOrderLineValidator>, "id"> & {
+    | (PurchaseOrderLineWrite & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
         /** Projects Phase 3: a line bought for a planning group (no project). */
         planningGroupId?: string;
       })
-    | (Omit<z.infer<typeof purchaseOrderLineValidator>, "id"> & {
+    | (PurchaseOrderLineWrite & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const normalized = normalizePurchaseOrderLineReferences(purchaseOrderLine);
@@ -3807,7 +4153,7 @@ export async function upsertPurchaseOrderLine(
     );
   }
 
-  const [existing, delivery] = await Promise.all([
+  const [existing, delivery, described] = await Promise.all([
     client
       .from("purchaseOrderLine")
       .select("sortOrder")
@@ -3817,9 +4163,11 @@ export async function upsertPurchaseOrderLine(
       .select("receiptRequestedDate, receiptPromisedDate")
       .eq("id", normalized.purchaseOrderId)
       .eq("companyId", normalized.companyId)
-      .maybeSingle()
+      .maybeSingle(),
+    withItemDescription(client, normalized.companyId, normalized)
   ]);
   if (delivery.error) return { data: null, error: delivery.error };
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -3830,7 +4178,7 @@ export async function upsertPurchaseOrderLine(
     .from("purchaseOrderLine")
     .insert([
       {
-        ...normalized,
+        ...described.data,
         requiredDate:
           normalized.requiredDate ??
           delivery.data?.receiptRequestedDate ??
@@ -4328,21 +4676,23 @@ async function settlementDecimals(
     currencyCode: string | null;
   }
 ): Promise<number | null> {
-  const currencyCode =
-    args.currencyCode ??
-    (
-      await client
-        .from("company")
-        .select("baseCurrencyCode")
-        .eq("id", args.companyId)
-        .single()
-    ).data?.baseCurrencyCode;
+  let currencyCode = args.currencyCode;
+  if (!currencyCode) {
+    const company = await client
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", args.companyId)
+      .single();
+    if (company.error) throw company.error;
+    currencyCode = company.data.baseCurrencyCode;
+  }
   if (!currencyCode) return null;
   const currency = await getCurrencyByCode(
     client,
     args.companyGroupId,
     currencyCode
   );
+  if (currency.error) throw currency.error;
   return currency.data?.decimalPlaces ?? null;
 }
 
@@ -4404,6 +4754,16 @@ export async function shortClosePurchaseOrderLine(
   | { found: true; refusal: null; status: PurchaseOrderStatus }
 > {
   return db.transaction().execute(async (trx) => {
+    // The order before the line, as every writer of the line's counters
+    // takes them (`lockOrderLines`); the join below would lock them in
+    // either order.
+    await trx
+      .selectFrom("purchaseOrder")
+      .select("id")
+      .where("id", "=", purchaseOrderId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .execute();
     const line = await trx
       .selectFrom("purchaseOrderLine")
       .innerJoin("purchaseOrder", (join) =>
@@ -4477,6 +4837,7 @@ export async function shortClosePurchaseOrderLine(
       })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchaseOrderStatus.from(status))
       .execute();
 
     return { found: true, refusal: null, status };
@@ -4800,12 +5161,12 @@ export async function upsertPurchaseOrderPayment(
   purchaseOrderPayment:
     | (z.infer<typeof purchaseOrderPaymentValidator> & {
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof purchaseOrderPaymentValidator> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("id" in purchaseOrderPayment) {
@@ -4823,18 +5184,28 @@ export async function upsertPurchaseOrderPayment(
     .single();
 }
 
+/** A null `partNumberDisplay` falls back to the company default. */
+type SupplierWrite = Omit<
+  z.infer<typeof supplierValidator>,
+  "id" | "partNumberDisplay"
+> & {
+  partNumberDisplay?:
+    | z.infer<typeof supplierValidator>["partNumberDisplay"]
+    | null;
+};
+
 export async function upsertSupplier(
   client: SupabaseClient<Database>,
   supplier:
-    | (Omit<z.infer<typeof supplierValidator>, "id"> & {
+    | (SupplierWrite & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof supplierValidator>, "id"> & {
+    | (SupplierWrite & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplier) {
@@ -4861,12 +5232,12 @@ export async function upsertSupplierProcess(
     | (Omit<z.infer<typeof supplierProcessValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierProcessValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplierProcess) {
@@ -4899,7 +5270,7 @@ export async function insertSupplierQuote(
     supplierContactId?: string;
     supplierLocationId?: string;
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     quotedDate?: string;
     supplierReference?: string;
     supplierQuoteType?: (typeof purchaseOrderTypeType)[number];
@@ -5011,7 +5382,7 @@ export async function updateSupplierQuote(
     supplierContactId?: string | null;
     supplierLocationId?: string | null;
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -5059,33 +5430,38 @@ export async function updateSupplierQuote(
     .single();
 }
 
-export async function upsertSupplierQuoteLine(
+export function updateSupplierQuoteLine(
   client: SupabaseClient<Database>,
-  supplierQuoteLine:
-    | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: Json;
-      })
-    | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: Json;
-      })
-) {
-  if ("id" in supplierQuoteLine) {
-    return client
-      .from("supplierQuoteLine")
-      .update(sanitize(supplierQuoteLine))
-      .eq("id", supplierQuoteLine.id)
-      .select("id")
-      .single();
+  supplierQuoteLine: Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
+    id: string;
+    updatedBy: string;
+    customFields?: NonNullable<Json>;
   }
-
-  const existing = await client
+) {
+  return client
     .from("supplierQuoteLine")
-    .select("sortOrder")
-    .eq("supplierQuoteId", supplierQuoteLine.supplierQuoteId);
+    .update(sanitize(supplierQuoteLine))
+    .eq("id", supplierQuoteLine.id)
+    .select("id")
+    .single();
+}
+
+export async function insertSupplierQuoteLine(
+  client: SupabaseClient<Database>,
+  supplierQuoteLine: Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
+    companyId: string;
+    createdBy: string;
+    customFields?: NonNullable<Json>;
+  }
+) {
+  const [existing, described] = await Promise.all([
+    client
+      .from("supplierQuoteLine")
+      .select("sortOrder")
+      .eq("supplierQuoteId", supplierQuoteLine.supplierQuoteId),
+    withItemDescription(client, supplierQuoteLine.companyId, supplierQuoteLine)
+  ]);
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -5096,8 +5472,8 @@ export async function upsertSupplierQuoteLine(
     .from("supplierQuoteLine")
     .insert([
       {
-        ...supplierQuoteLine,
-        description: supplierQuoteLine.description ?? "",
+        ...described.data,
+        description: described.data.description ?? "",
         sortOrder: maxSortOrder + 1
       }
     ])
@@ -5128,12 +5504,12 @@ export async function upsertSupplierType(
     | (Omit<z.infer<typeof supplierTypeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof supplierTypeValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in supplierType) {
@@ -5194,7 +5570,7 @@ export async function getPurchasingRFQs(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -5280,7 +5656,7 @@ export async function insertPurchasingRFQ(
     employeeId?: string;
     status?: (typeof purchasingRfqStatusType)[number];
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; rfqId: string } | null;
@@ -5345,7 +5721,7 @@ export async function updatePurchasingRFQ(
     employeeId?: string | null;
     status?: (typeof purchasingRfqStatusType)[number];
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string } | null;
@@ -5381,7 +5757,7 @@ export async function upsertPurchasingRFQ(
     companyId: string;
     createdBy?: string;
     updatedBy?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   if (purchasingRfq.id) {
@@ -5399,48 +5775,44 @@ export async function upsertPurchasingRFQ(
     .single();
 }
 
-export async function upsertPurchasingRFQLine(
+type PurchasingRfqLineWrite = {
+  purchasingRfqId: string;
+  itemId: string;
+  description?: string;
+  quantity: number[];
+  purchaseUnitOfMeasureCode: string;
+  inventoryUnitOfMeasureCode: string;
+  conversionFactor?: number;
+  order: number;
+  companyId: string;
+  customFields?: NonNullable<Json>;
+};
+
+export function updatePurchasingRFQLine(
   client: SupabaseClient<Database>,
-  purchasingRfqLine:
-    | {
-        purchasingRfqId: string;
-        itemId: string;
-        description?: string;
-        quantity: number[];
-        purchaseUnitOfMeasureCode: string;
-        inventoryUnitOfMeasureCode: string;
-        conversionFactor?: number;
-        order: number;
-        companyId: string;
-        createdBy: string;
-        customFields?: Json;
-      }
-    | {
-        id: string;
-        purchasingRfqId: string;
-        itemId: string;
-        description?: string;
-        quantity: number[];
-        purchaseUnitOfMeasureCode: string;
-        inventoryUnitOfMeasureCode: string;
-        conversionFactor?: number;
-        order: number;
-        companyId: string;
-        updatedBy: string;
-        customFields?: Json;
-      }
+  purchasingRfqLine: PurchasingRfqLineWrite & { id: string; updatedBy: string }
 ) {
-  if ("id" in purchasingRfqLine) {
-    return client
-      .from("purchasingRfqLine")
-      .update(sanitize(purchasingRfqLine))
-      .eq("id", purchasingRfqLine.id)
-      .select("id")
-      .single();
-  }
   return client
     .from("purchasingRfqLine")
-    .insert([purchasingRfqLine])
+    .update(sanitize(purchasingRfqLine))
+    .eq("id", purchasingRfqLine.id)
+    .select("id")
+    .single();
+}
+
+export async function insertPurchasingRFQLine(
+  client: SupabaseClient<Database>,
+  purchasingRfqLine: PurchasingRfqLineWrite & { createdBy: string }
+) {
+  const described = await withItemDescription(
+    client,
+    purchasingRfqLine.companyId,
+    purchasingRfqLine
+  );
+  if (described.error) return { data: null, error: described.error };
+  return client
+    .from("purchasingRfqLine")
+    .insert([described.data])
     .select("id")
     .single();
 }
@@ -5499,7 +5871,8 @@ export async function upsertPurchasingRFQSuppliers(
  */
 export async function requiredPromisedDateRefusal(
   ctx: ServiceContext,
-  purchaseOrderId: string
+  purchaseOrderId: string,
+  action: "finalize" | "approve" = "finalize"
 ): Promise<string | null> {
   const companyId = ctx.company.id;
   const settings = await getCompanySettings(ctx.asSystem.supabase, companyId);
@@ -5517,9 +5890,18 @@ export async function requiredPromisedDateRefusal(
   const [lines, delivery] = await Promise.all([
     ctx.asSystem.pg
       .selectFrom("purchaseOrderLine")
-      .select(["purchaseOrderLineType", "promisedDate"])
-      .where("companyId", "=", companyId)
-      .where("purchaseOrderId", "=", purchaseOrderId)
+      .leftJoin("item", "item.id", "purchaseOrderLine.itemId")
+      .select([
+        "purchaseOrderLine.purchaseOrderLineType",
+        "purchaseOrderLine.promisedDate",
+        "purchaseOrderLine.description",
+        "item.readableIdWithRevision as itemReadableId"
+      ])
+      .where("purchaseOrderLine.companyId", "=", companyId)
+      .where("purchaseOrderLine.purchaseOrderId", "=", purchaseOrderId)
+      // The order the lines show in (`getPurchaseOrderLines`).
+      .orderBy("purchaseOrderLine.sortOrder")
+      .orderBy("purchaseOrderLine.createdAt")
       .execute(),
     ctx.asSystem.pg
       .selectFrom("purchaseOrderDelivery")
@@ -5528,12 +5910,10 @@ export async function requiredPromisedDateRefusal(
       .where("id", "=", purchaseOrderId)
       .executeTakeFirst()
   ]);
-  return isPurchaseOrderMissingPromisedDate(
-    lines,
-    delivery?.receiptPromisedDate
-  )
-    ? "Add a promised date before you finalize this purchase order."
-    : null;
+  return missingPromisedDateRefusal(
+    linesMissingPromisedDate(lines, delivery?.receiptPromisedDate),
+    action
+  );
 }
 
 /**
@@ -5585,7 +5965,9 @@ export async function insertRequestQuoteRfqs(
       suppliers.length !== supplierIds.length ||
       (locationId && !location)
     ) {
-      throw new InvalidInputError("Item, supplier or location not found");
+      throw new ValidationRefusal({
+        message: "Item, supplier or location not found"
+      });
     }
 
     const supplierParts = await trx
@@ -5698,7 +6080,7 @@ export async function updatePurchasingRFQStatus(
     updatedBy: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("purchasingRfq")
     .update({
       status: args.status,
@@ -5707,8 +6089,14 @@ export async function updatePurchasingRFQStatus(
       updatedAt: new Date().toISOString()
     })
     .eq("id", args.id)
+    .in("status", purchasingRfqStatus.from(args.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (updated.error || updated.data) return updated;
+  return {
+    data: null,
+    error: ruleError(purchasingRfqStatus.refusal(null, args.status))
+  };
 }
 
 export async function getLinkedSupplierQuotes(
@@ -5741,7 +6129,7 @@ export async function getLinkedPurchasingRfqs(
     .eq("supplierQuoteId", supplierQuoteId);
 }
 
-// Get sibling quotes (quotes sharing any RFQ with current quote)
+/** Sibling quotes: the quotes that share any RFQ with the current quote. */
 export async function getSiblingQuotesForQuote(
   client: SupabaseClient<Database>,
   supplierQuoteId: string
@@ -5837,7 +6225,6 @@ export async function getSupplierQuotesForComparison(
   };
 }
 
-// Get RFQ suppliers with their supplier info
 export async function getPurchasingRFQSuppliersWithLinks(
   client: SupabaseClient<Database>,
   purchasingRfqId: string
@@ -5863,26 +6250,52 @@ export async function getDefaultAttachmentsForPO(
     itemIds: string[];
   }
 ): Promise<PoDefaultAttachment[]> {
-  const { companyId, supplierId, itemIds } = args;
-
-  const prefixes: { source: PoDefaultAttachment["source"]; path: string }[] = [
-    { source: "company", path: `${companyId}/default-attachments/company` }
-  ];
-  if (supplierId) {
-    prefixes.push({
-      source: "supplier",
-      path: `${companyId}/default-attachments/supplier/${supplierId}`
-    });
-  }
-  // One listing of the item folder says which items have default attachments
-  // at all, so only those are listed. A listing per PO line item, almost
-  // always empty, was most of the storage calls a PO page made. A failed
-  // listing falls back to checking every item.
+  const { companyId, itemIds } = args;
   const bucket = storage(client).company(companyId);
   const itemFolders =
     itemIds.length === 0
       ? null
       : await bucket.list(`${companyId}/default-attachments/item`);
+  const prefixes = defaultAttachmentFolders(args, itemFolders);
+  const listings = await Promise.all(
+    prefixes.map(({ path }) => bucket.list(path))
+  );
+  return defaultAttachmentsIn(prefixes, listings);
+}
+
+type DefaultAttachmentFolder = {
+  source: PoDefaultAttachment["source"];
+  path: string;
+};
+
+/**
+ * The folders a PO's default attachments are in: the company's, the
+ * supplier's, and each item's that has any. One listing of the item folder
+ * (`itemFolders`, a folder's entry has no id) says which items have default
+ * attachments at all, so only those are listed: a listing per PO line item,
+ * almost always empty, was most of the storage calls a PO page made. A failed
+ * listing falls back to every item.
+ */
+export function defaultAttachmentFolders(
+  {
+    companyId,
+    supplierId,
+    itemIds
+  }: { companyId: string; supplierId: string | null; itemIds: string[] },
+  itemFolders: {
+    data: { id: string | null; name: string }[] | null;
+    error: unknown;
+  } | null
+): DefaultAttachmentFolder[] {
+  const folders: DefaultAttachmentFolder[] = [
+    { source: "company", path: `${companyId}/default-attachments/company` }
+  ];
+  if (supplierId) {
+    folders.push({
+      source: "supplier",
+      path: `${companyId}/default-attachments/supplier/${supplierId}`
+    });
+  }
   const withAttachments = itemFolders?.error
     ? null
     : new Set(
@@ -5890,32 +6303,33 @@ export async function getDefaultAttachmentsForPO(
           .filter((entry) => entry.id === null)
           .map((entry) => entry.name)
       );
-  for (const id of itemIds ?? []) {
+  for (const id of itemIds) {
     if (withAttachments && !withAttachments.has(id)) continue;
-    prefixes.push({
+    folders.push({
       source: "item",
       path: `${companyId}/default-attachments/item/${id}`
     });
   }
+  return folders;
+}
 
-  const results = await Promise.all(
-    prefixes.map(({ path }) => bucket.list(path))
-  );
-
-  return results.flatMap((result, idx) => {
-    const { source, path: prefix } = prefixes[idx];
-    // the union helper's structural type omits supabase's metadata field
-    return (result.data ?? []).map((f) => ({
-      source,
-      name: f.name,
-      size:
-        (f.metadata as { size?: number } | null | undefined)?.size != null
-          ? Math.round(
-              ((f.metadata as { size?: number }).size as number) / 1024
-            )
-          : null,
-      path: `${prefix}/${f.name}`
-    }));
+/** The files each folder's listing holds, sized in KB. */
+export function defaultAttachmentsIn(
+  folders: DefaultAttachmentFolder[],
+  listings: { data: { name: string; metadata?: unknown }[] | null }[]
+): PoDefaultAttachment[] {
+  return listings.flatMap((listing, idx) => {
+    const { source, path: prefix } = folders[idx];
+    return (listing.data ?? []).map((file) => {
+      const size = (file.metadata as { size?: number } | null | undefined)
+        ?.size;
+      return {
+        source,
+        name: file.name,
+        size: size != null ? round(size / 1024, 0) : null,
+        path: `${prefix}/${file.name}`
+      };
+    });
   });
 }
 
@@ -6143,9 +6557,9 @@ export async function getPurchaseReturnOrders(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    status?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -6238,7 +6652,7 @@ export async function insertPurchaseReturnOrder(
     currencyCode?: string;
     expirationDate?: string;
     assignee?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; purchaseReturnOrderId: string } | null;
@@ -6334,7 +6748,7 @@ export async function upsertPurchaseReturnOrderLine(
       > & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<
         z.infer<typeof purchaseReturnOrderLineValidator>,
@@ -6342,7 +6756,7 @@ export async function upsertPurchaseReturnOrderLine(
       > & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in line) {
@@ -6686,6 +7100,7 @@ export async function confirmPurchaseReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchaseReturnOrderStatus.from(status, ["Draft"]))
       .execute();
   });
 }
@@ -6753,6 +7168,11 @@ export async function reopenPurchaseReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where(
+        "status",
+        "in",
+        purchaseReturnOrderStatus.from("Draft", ["To Ship", "Cancelled"])
+      )
       .execute();
   });
 }
@@ -6818,6 +7238,7 @@ export async function cancelPurchaseReturnOrder(
       })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchaseReturnOrderStatus.from("Cancelled"))
       .execute();
 
     return { id };
@@ -6902,6 +7323,7 @@ export async function shortClosePurchaseReturnOrderLine(
         })
         .where("id", "=", purchaseReturnOrderId)
         .where("companyId", "=", companyId)
+        .where("status", "in", purchaseReturnOrderStatus.from(status))
         .execute();
     }
   });
@@ -7351,7 +7773,10 @@ export async function createReplacementPurchaseOrder(
     companyId: string;
     companyGroupId: string;
     userId: string;
-  }
+  },
+  // Purchasing → Returns owns the return order: pass the system client once
+  // the caller's purchase order permission has passed, so the link is written.
+  system: SupabaseClient<Database> = client
 ): Promise<{
   data: { id: string } | null;
   error: PostgrestError | null;
@@ -7434,6 +7859,7 @@ export async function createReplacementPurchaseOrder(
     locationId: order.data.locationId ?? undefined,
     supplierContactId: order.data.supplierContactId ?? undefined,
     supplierLocationId: order.data.supplierLocationId ?? undefined,
+    defaultSupplierParty: true,
     supplierReference: order.data.purchaseReturnOrderId
   });
   if (purchaseOrder.error || !purchaseOrder.data) {
@@ -7467,42 +7893,12 @@ export async function createReplacementPurchaseOrder(
     supplierPart:
       | { currencyCode: string | null; supplierUnitPrice: number | null }
       | undefined
-  ) => {
-    if (supplierPart?.supplierUnitPrice == null) return null;
-    const currencyCode = supplierPartCurrency(
-      supplierPart.currencyCode,
-      baseCurrencyCode
-    );
-    // Base is always 1, whether or not the group lists it.
-    const exchangeRate =
-      currencyCode === orderCurrency.currencyCode
-        ? orderCurrency.exchangeRate
-        : currencyCode === baseCurrencyCode
-          ? 1
-          : exchangeRateByCurrency.get(currencyCode);
-    // No rate: leave it to the next fallback rather than price it at par.
-    if (!exchangeRate) return null;
-    return convertUnitPrice(
-      supplierPart.supplierUnitPrice,
-      { currencyCode, exchangeRate },
-      orderCurrency
-    );
-  };
-
-  const lineTypeFor = (
-    itemType: string | null | undefined
-  ): Database["public"]["Enums"]["purchaseOrderLineType"] => {
-    switch (itemType) {
-      case "Part":
-      case "Material":
-      case "Tool":
-      case "Consumable":
-      case "Service":
-        return itemType;
-      default:
-        return "Part";
-    }
-  };
+  ) =>
+    supplierPartPriceInOrder(supplierPart, {
+      baseCurrencyCode,
+      exchangeRateByCurrency,
+      order: orderCurrency
+    });
 
   const replacementLines = (lines.data ?? []).map((line) => {
     const poLine = line.purchaseOrderLineId
@@ -7526,7 +7922,7 @@ export async function createReplacementPurchaseOrder(
 
     return {
       purchaseOrderId,
-      purchaseOrderLineType: lineTypeFor(line.item?.type),
+      purchaseOrderLineType: purchaseOrderLineTypeForItem(line.item?.type),
       itemId: line.itemId,
       purchaseQuantity,
       supplierUnitPrice: unitPrice,
@@ -7569,7 +7965,7 @@ export async function createReplacementPurchaseOrder(
   }
 
   const link = await requireAffected(
-    client
+    system
       .from("purchaseReturnOrder")
       .update({
         replacementPurchaseOrderId: purchaseOrderId,
@@ -7627,7 +8023,7 @@ export async function createSupplierInteractionLineDocumentUploadUrl(
 }
 
 // ----------------------------------------------------------------------
-// Leases (lessee, ASC 842; spec `.ai/specs/2026-10-11-lessee-leases.md`).
+// Leases (lessee, ASC 842; spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
 // Lifecycle changes — activate, modify, terminate, purchase, cancel — go
 // through the `post-lease` server function; invoices are drafted by
 // `create-lease-invoices`. These are the plain reads and the Draft writes.
@@ -7649,7 +8045,7 @@ export const LEASES_PAGING: Paging = {
 export async function getLeases(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("leases")
@@ -7689,7 +8085,7 @@ export async function insertLease(
     leaseId: string;
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   return client
@@ -7866,7 +8262,8 @@ export async function deleteLeaseLine(
  *  paid outside Carbon and is Skipped. */
 export async function upsertLeasePayment(
   client: SupabaseClient<Database>,
-  payment: z.infer<typeof leasePaymentValidator> & {
+  payment: Omit<z.infer<typeof leasePaymentValidator>, "paymentType"> & {
+    paymentType?: z.infer<typeof leasePaymentValidator>["paymentType"];
     companyId: string;
     userId: string;
   }
@@ -7995,7 +8392,7 @@ export async function getLeaseRelatedDocuments(
   companyId: string
 ) {
   // Plain id reads, then one read per document table: the embedded selects
-  // trip TS2589 on these busy tables (.ai/lessons.md).
+  // trip TS2589 on these busy tables.
   // Paged: every lease run month adds journal lines.
   const [invoiceLines, journalLines] = await Promise.all([
     fetchAllRecords(() =>
@@ -8247,7 +8644,7 @@ export async function updateDraftLease(
     companyId: string;
     userId: string;
     terms: Omit<z.infer<typeof leaseValidator>, "id" | "leaseId">;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{ paymentsCut: boolean }> {
   const { leaseId, companyId, userId } = args;
@@ -8387,6 +8784,7 @@ async function releaseLeasePayments(
     })
     .where("companyId", "=", companyId)
     .where("purchaseInvoiceLineId", "in", purchaseInvoiceLineIds)
+    .where("status", "in", leasePaymentStatus.from("Pending"))
     .execute();
 }
 
@@ -8578,20 +8976,17 @@ export async function generateLeaseInvoicesNow(
  *  as `draftRentalAgreementSetupPath`. */
 export async function draftLeaseSetupPath(
   client: SupabaseClient<Database>,
-  args: { companyId: string; userId: string; id: string }
+  args: { companyId: string; permissions: ExpandedClaims; id: string }
 ): Promise<string | null> {
-  const { companyId, userId, id } = args;
-  const [lease, claims] = await Promise.all([
-    client
-      .from("lease")
-      .select("status")
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .maybeSingle(),
-    getUserClaims(userId, companyId)
-  ]);
-  if (lease.data?.status !== "Draft") return null;
-  if (!hasPermission(claims?.permissions, "purchasing", "update", companyId)) {
+  const { companyId, permissions, id } = args;
+  const lease = await client
+    .from("lease")
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (lease.error || lease.data?.status !== "Draft") return null;
+  if (!holdsGate(permissions, { "purchasing.leases": "Edit" }, companyId)) {
     return null;
   }
   return path.to.leaseSetup(id, "assets");
@@ -8957,14 +9352,17 @@ export async function statusesOf(
     | "purchasingRfq"
     | "supplierQuote",
   ids: string[]
-): Promise<(string | null)[] | CarbonError> {
+): Promise<(string | null)[] | ServiceError> {
   const rows = await ctx.asCaller.supabase
     .from(table as "purchaseOrder")
     .select("status")
     .in("id", ids)
     .eq("companyId", ctx.company.id);
   if (rows.error) {
-    return ctx.error("internal", "Failed to read the records", rows.error);
+    return new InternalFailure({
+      message: "Failed to read the records",
+      cause: rows.error
+    });
   }
   return rows.data.map((row) => row.status);
 }
@@ -8979,7 +9377,7 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   ctx: ServiceContext,
   purchaseOrderId: string,
   receiptPromisedDate: string | undefined
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   if (receiptPromisedDate === undefined) return null;
   const [statuses, stored] = await Promise.all([
     statusesOf(ctx, "purchaseOrder", [purchaseOrderId]),
@@ -8990,13 +9388,12 @@ export async function purchaseOrderPromisedDateChangeRefusal(
       .eq("companyId", ctx.company.id)
       .maybeSingle()
   ]);
-  if (statuses instanceof CarbonError) return statuses;
+  if (isServiceError(statuses)) return statuses;
   if (stored.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the purchase order delivery",
-      stored.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the purchase order delivery",
+      cause: stored.error
+    });
   }
   if (
     (stored.data?.receiptPromisedDate ?? null) === (receiptPromisedDate || null)
@@ -9006,7 +9403,7 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   const refusal = statuses
     .map(purchaseOrderPromisedDateRefusal)
     .find((message) => message !== null);
-  return refusal ? ctx.error("rule", refusal) : null;
+  return refusal ? new RuleRefusal({ message: refusal }) : null;
 }
 
 /**
@@ -9021,7 +9418,7 @@ export async function supplierQuoteLink(
     supplierId: string | null;
     expirationDate: string | null;
   }
-): Promise<string | CarbonError> {
+): Promise<string | ServiceError> {
   const client = ctx.asSystem.supabase;
   const link = await upsertExternalLink(client, {
     id: quote.externalLinkId ?? undefined,
@@ -9032,7 +9429,10 @@ export async function supplierQuoteLink(
     companyId: ctx.company.id
   });
   if (link.error || !link.data) {
-    return ctx.error("internal", "Failed to create the share link", link.error);
+    return new InternalFailure({
+      message: "Failed to create the share link",
+      cause: link.error
+    });
   }
   if (quote.externalLinkId !== link.data.id) {
     await client
@@ -9057,15 +9457,18 @@ export async function sharedSupplierQuote(
   const quote = await ctx.asSystem.supabase
     .from("supplierQuote")
     .select(
-      "id, createdBy, exchangeRate, externalLinkId, externalNotes, supplierId, quotedDate"
+      "id, createdBy, exchangeRate, externalLinkId, externalNotes, status, supplierId, quotedDate"
     )
     .eq("id", supplierQuoteId)
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (quote.error) {
-    return ctx.error("internal", "Failed to read the quote", quote.error);
+    return new InternalFailure({
+      message: "Failed to read the quote",
+      cause: quote.error
+    });
   }
-  if (!quote.data) return ctx.error("notFound", "Quote not found");
+  if (!quote.data) return new NotFoundRefusal({ message: "Quote not found" });
   return quote.data;
 }
 
@@ -9076,10 +9479,10 @@ export function refusedBy(
   ctx: ServiceContext,
   err: unknown,
   fallback: string
-): CarbonError {
+): ServiceError {
   return err instanceof Error && !isDataLayerError(err)
-    ? ctx.error("rule", err.message, err)
-    : ctx.error("internal", fallback, err);
+    ? new RuleRefusal({ message: err.message, cause: err })
+    : new InternalFailure({ message: fallback, cause: err });
 }
 
 // ── Leases (lessee) ─────────────────────────────────────────────────────────
@@ -9089,10 +9492,10 @@ export function refusedBy(
 async function leaseNotFound(
   ctx: ServiceContext,
   leaseId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const lease = await getLease(ctx.asCaller.supabase, leaseId, ctx.company.id);
   return lease.error || lease.data?.companyId !== ctx.company.id
-    ? ctx.error("notFound", "Lease not found", lease.error)
+    ? new NotFoundRefusal({ message: "Lease not found", cause: lease.error })
     : null;
 }
 
@@ -9102,26 +9505,27 @@ export async function postLease(
   ctx: ServiceContext,
   input: z.input<typeof postLeaseInput>,
   fallback: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const missing = await leaseNotFound(ctx, input.leaseId);
   if (missing) return missing;
   const result = await invokePosting(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "post-lease",
     input,
     postLeaseAction
   );
-  return result.error ? fromServerFn(ctx, result.error, fallback) : null;
+  return result.error ? withFailureMessage(result.error, fallback) : null;
 }
 
 /**
  * Write (or clear) a Draft lease asset's classification override, audit
  * logged. An accounting decision, so it runs as the system on the caller's
- * `update: accounting`: an accountant need not hold the purchasing write the
+ * Edit on Accounting Leases: an accountant need not hold the purchasing write the
  * lease's own policies ask for.
  */
 export async function writeClassificationOverride(
@@ -9138,7 +9542,7 @@ export async function writeClassificationOverride(
       reason: string;
     } | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
   const [lease, line] = await Promise.all([
@@ -9157,20 +9561,18 @@ export async function writeClassificationOverride(
       .maybeSingle()
   ]);
   if (lease.error || line.error) {
-    return ctx.error(
-      "internal",
-      "Leased asset not found",
-      lease.error ?? line.error
-    );
+    return new InternalFailure({
+      message: "Leased asset not found",
+      cause: lease.error ?? line.error
+    });
   }
   if (!lease.data || !line.data) {
-    return ctx.error("notFound", "Leased asset not found");
+    return new NotFoundRefusal({ message: "Leased asset not found" });
   }
   const fixed = () =>
-    ctx.error(
-      "rule",
-      "The classification is fixed once the lease is activated"
-    );
+    new RuleRefusal({
+      message: "The classification is fixed once the lease is activated"
+    });
   if (lease.data.status !== "Draft") return fixed();
 
   // Activation stamps `lesseeClassification`, so an unstamped asset is one
@@ -9191,13 +9593,12 @@ export async function writeClassificationOverride(
     .select("id")
     .maybeSingle();
   if (update.error) {
-    return ctx.error(
-      "internal",
-      override
+    return new InternalFailure({
+      message: override
         ? "Failed to override the classification"
         : "Failed to remove the classification override",
-      update.error
-    );
+      cause: update.error
+    });
   }
   if (!update.data) return fixed();
 
@@ -9224,7 +9625,7 @@ export async function writeClassificationOverride(
       }
     ]);
   } catch (err) {
-    logger.warning("audit write skipped for a lease classification override", {
+    logger.error("audit write skipped for a lease classification override", {
       error: err
     });
   }
@@ -9253,29 +9654,9 @@ export async function cancelPendingApprovals(
     .where("documentType", "=", "purchaseOrder")
     .where("documentId", "in", purchaseOrderIds)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Pending")
+    .where("status", "in", approvalRequestStatus.from("Cancelled", ["Pending"]))
     .returning("id")
     .execute();
-}
-
-/** The active Admins of the company (`isCompanyAdmin`, @carbon/ee), as user ids. */
-export async function getCompanyAdminIds(
-  db: Kysely<KyselyDatabase>,
-  companyId: string
-): Promise<string[]> {
-  const rows = await db
-    .selectFrom("employee")
-    .innerJoin("employeeType", (join) =>
-      join
-        .onRef("employeeType.id", "=", "employee.employeeTypeId")
-        .onRef("employeeType.companyId", "=", "employee.companyId")
-    )
-    .select("employee.id")
-    .where("employee.companyId", "=", companyId)
-    .where("employee.active", "=", true)
-    .where("employeeType.systemType", "=", "Admin")
-    .execute();
-  return rows.map((row) => row.id);
 }
 
 /**
@@ -9612,6 +9993,15 @@ export async function restorePurchaseOrderReceived(
   }
 ): Promise<void> {
   await withTransaction(db, async (trx) => {
+    // The order, then its lines in id order: the order every writer of the
+    // lines' counters takes them in (`lockOrderLines`).
+    await trx
+      .selectFrom("purchaseOrder")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where("id", "=", purchaseOrderId)
+      .forUpdate()
+      .execute();
     const [receiptLines, orderLines] = await Promise.all([
       trx
         .selectFrom("receiptLine")
@@ -9630,6 +10020,7 @@ export async function restorePurchaseOrderReceived(
         ])
         .where("companyId", "=", companyId)
         .where("purchaseOrderId", "=", purchaseOrderId)
+        .orderBy("id")
         .forUpdate()
         .execute()
     ]);
@@ -9673,7 +10064,11 @@ export async function restorePurchaseOrderReceived(
       .set({ status, updatedBy: userId, updatedAt: now })
       .where("id", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
-      .where("status", "in", [...PURCHASE_ORDER_RELEASED_STATUSES])
+      .where(
+        "status",
+        "in",
+        purchaseOrderStatus.from(status, PURCHASE_ORDER_RELEASED_STATUSES)
+      )
       .execute();
   });
 }
@@ -9697,31 +10092,15 @@ export async function resolveForceDeleteReversalAccounting(
   db: Kysely<KyselyDatabase>,
   { companyId, userId }: { companyId: string; userId: string }
 ): Promise<ForceDeleteReversalAccounting> {
-  const today = datetime
-    .today(await getCompanyTimeZone(db, companyId))
-    .toString();
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const cutoverDate = await readAccountingCutoverDate(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-  const company = await db
-    .selectFrom("company")
-    .select("companyGroupId")
-    .where("id", "=", companyId)
-    .executeTakeFirstOrThrow();
-  const dimensions = await db
-    .selectFrom("dimension")
-    .select(["id", "entityType"])
-    .where("companyGroupId", "=", company.companyGroupId as string)
-    .where("active", "=", true)
-    .where("entityType", "in", ["Item", "ItemPostingGroup", "Location"])
-    .execute();
+  const { timeZone, cutoverDate, postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
+  const today = datetime.today(timeZone).toString();
   const dimensionMap: Record<string, string> = {};
-  for (const dim of dimensions) {
-    if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
   const accountingPeriodId =
     postingStatus === "Posted"
       ? await getCurrentAccountingPeriod(companyId, db, today)
@@ -9730,15 +10109,15 @@ export async function resolveForceDeleteReversalAccounting(
     today,
     cutoverDate: cutoverDate ? String(cutoverDate) : null,
     goodsReceivedNotInvoicedAccount:
-      accountDefaults.data.goodsReceivedNotInvoicedAccount,
+      accountDefaults.goodsReceivedNotInvoicedAccount,
     accounting: {
       postingStatus,
       accountingPeriodId,
       accountDefaults: {
-        rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-        finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+        rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+        finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
         inventoryAdjustmentVarianceAccount:
-          accountDefaults.data.inventoryAdjustmentVarianceAccount
+          accountDefaults.inventoryAdjustmentVarianceAccount
       },
       userId,
       dimensions: dimensionMap
@@ -9817,7 +10196,11 @@ export async function reverseReceiptsByAdjustment(
           .where("companyId", "=", companyId)
           .where("sourceDocument", "=", "Receipt")
           .where("sourceDocumentId", "=", receipt.id)
-          .where("status", "in", ["Pending", "In Progress"])
+          .where(
+            "status",
+            "in",
+            inspectionStatus.from("Cancelled", ["Pending", "In Progress"])
+          )
           .execute()
       );
     }
@@ -9920,17 +10303,16 @@ export async function reverseReceiptsByAdjustment(
           .returning("id")
           .executeTakeFirstOrThrow();
         for (const entity of entities) {
+          const status =
+            entity.status === "Scrapped" || entity.status === "Rejected"
+              ? entity.status
+              : "Consumed";
           await trx
             .updateTable("trackedEntity")
-            .set({
-              quantity: 0,
-              status:
-                entity.status === "Scrapped" || entity.status === "Rejected"
-                  ? entity.status
-                  : "Consumed"
-            })
+            .set({ quantity: 0, status })
             .where("id", "=", entity.id)
             .where("companyId", "=", companyId)
+            .where("status", "in", trackedEntityStatus.from(status))
             .execute();
           await trx
             .insertInto("trackedActivityInput")
@@ -9955,6 +10337,7 @@ export async function reverseReceiptsByAdjustment(
         })
         .where("id", "=", receipt.id)
         .where("companyId", "=", companyId)
+        .where("status", "in", receiptStatus.from("Voided"))
         .execute();
       await sql`SELECT public.refresh_receipt_inspection_status(${receipt.id})`.execute(
         trx
@@ -10048,6 +10431,7 @@ export type PurchaseOrderForceDeleteRequest = {
   claimExpired: boolean;
   reason: string;
   requestedBy: string;
+  approverId: string | null;
   requestedAt: string;
   purchaseOrderStatus: string;
 };
@@ -10077,7 +10461,14 @@ export async function claimPurchaseOrderForceDeleteRequest(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("requestedBy", "<>", userId)
+    .where(
+      "status",
+      "in",
+      purchaseOrderForceDeleteRequestStatus.from("Approving", [
+        "Pending",
+        "Approving"
+      ])
+    )
     .where((eb) =>
       eb.or([
         eb("status", "=", "Pending"),
@@ -10105,7 +10496,11 @@ export async function releaseExpiredPurchaseOrderForceDeleteClaim(
     .set({ status: "Pending", decidedBy: null, decidedAt: null })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      purchaseOrderForceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedAt", "<", sql<string>`now() - interval '10 minutes'`)
     .execute();
 }
@@ -10130,7 +10525,11 @@ export async function releasePurchaseOrderForceDeleteClaim(
     })
     .where("id", "=", requestId)
     .where("companyId", "=", companyId)
-    .where("status", "=", "Approving")
+    .where(
+      "status",
+      "in",
+      purchaseOrderForceDeleteRequestStatus.from("Pending", ["Approving"])
+    )
     .where("decidedBy", "=", userId)
     .execute();
 }
@@ -10148,6 +10547,10 @@ export async function getPendingPurchaseOrderForceDeleteRequest(
       "requestedBy",
       "requestedAt",
       "purchaseOrderStatus",
+      designatedApproverId(
+        "purchaseOrderForceDelete",
+        "purchaseOrderForceDeleteRequest.id"
+      ),
       sql<boolean>`coalesce("decidedAt" < now() - interval '10 minutes', false)`.as(
         "claimExpired"
       )
@@ -10173,19 +10576,21 @@ export async function notifyForceDelete(
     event,
     purchaseOrderId,
     requestId,
-    requestedBy
+    requestedBy,
+    approverIds
   }: {
     event: "Requested" | "Approved" | "Rejected";
     purchaseOrderId: string;
     requestId: string;
     requestedBy: string;
+    approverIds?: string[];
   }
 ) {
   const companyId = ctx.company.id;
   try {
     const userIds =
       event === "Requested"
-        ? (await getCompanyAdminIds(ctx.asSystem.pg, companyId)).filter(
+        ? adminApprovalApproverIds(approverIds ?? [], requestedBy).filter(
             (id) => id !== requestedBy
           )
         : requestedBy === ctx.auditUserId
@@ -10238,7 +10643,7 @@ export async function auditForceDelete(
       }
     ]);
   } catch (err) {
-    logger.warning("audit write skipped for a purchase order force delete", {
+    logger.error("audit write skipped for a purchase order force delete", {
       error: err
     });
   }
@@ -10259,8 +10664,8 @@ type PurchaseOrderRow = NonNullable<
  */
 export async function attachPurchaseOrderPdf(
   ctx: ServiceContext,
-  { purchaseOrder, locale }: { purchaseOrder: PurchaseOrderRow; locale: string }
-): Promise<{ fileName: string; path: string; size: number } | CarbonError> {
+  purchaseOrder: PurchaseOrderRow
+): Promise<{ fileName: string; path: string; size: number } | ServiceError> {
   const companyId = ctx.company.id;
   const purchaseOrderId = purchaseOrder.id!;
   let pdf: Awaited<ReturnType<typeof renderPurchaseOrderPdf>>;
@@ -10268,11 +10673,13 @@ export async function attachPurchaseOrderPdf(
     pdf = await renderPurchaseOrderPdf(ctx.asCaller.supabase, {
       companyId,
       companyGroupId: ctx.company.groupId,
-      purchaseOrderId,
-      locale
+      purchaseOrderId
     });
   } catch (err) {
-    return ctx.error("internal", "Failed to generate PDF", err);
+    return new InternalFailure({
+      message: "Failed to generate PDF",
+      cause: err
+    });
   }
 
   const fileName = storedDocumentPdfName(
@@ -10288,7 +10695,10 @@ export async function attachPurchaseOrderPdf(
       upsert: true
     });
   if (upload.error) {
-    return ctx.error("internal", "Failed to upload file", upload.error);
+    return new InternalFailure({
+      message: "Failed to upload file",
+      cause: upload.error
+    });
   }
 
   const size = kilobytes(pdf.body);
@@ -10304,7 +10714,10 @@ export async function attachPurchaseOrderPdf(
     companyId
   });
   if (document.error) {
-    return ctx.error("internal", "Failed to create document", document.error);
+    return new InternalFailure({
+      message: "Failed to create document",
+      cause: document.error
+    });
   }
   return { fileName, path, size };
 }
@@ -10317,9 +10730,8 @@ export async function purchaseOrderEmail(
   ctx: ServiceContext,
   {
     purchaseOrderId,
-    supplierContactId,
-    locale
-  }: { purchaseOrderId: string; supplierContactId: string; locale: string }
+    supplierContactId
+  }: { purchaseOrderId: string; supplierContactId: string }
 ) {
   const client = ctx.asSystem.supabase;
   const companyId = ctx.company.id;
@@ -10330,7 +10742,8 @@ export async function purchaseOrderEmail(
     lines,
     locations,
     paymentTerms,
-    buyer
+    buyer,
+    { formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getSupplierContact(client, supplierContactId, companyId),
@@ -10338,7 +10751,12 @@ export async function purchaseOrderEmail(
     getPurchaseOrderLines(client, purchaseOrderId),
     getPurchaseOrderLocations(client, purchaseOrderId),
     getPaymentTermsList(client, companyId),
-    getUser(client, ctx.auditUserId)
+    getUser(client, ctx.auditUserId),
+    getPrintedDocument(client, {
+      companyId,
+      documentType: "purchaseOrder",
+      documentId: purchaseOrderId
+    })
   ]);
   if (!contact.data?.contact) throw new Error("Failed to get supplier contact");
   if (!company.data) throw new Error("Failed to get company");
@@ -10361,10 +10779,11 @@ export async function purchaseOrderEmail(
       )
     : null;
   const template = PurchaseOrderEmail({
-    // @ts-expect-error TS2739 - TODO: fix type
-    company: company.data,
+    company: company.data as Parameters<
+      typeof PurchaseOrderEmail
+    >[0]["company"],
     currencyDecimals: currency?.data?.decimalPlaces ?? null,
-    locale,
+    formats,
     purchaseOrder: purchaseOrder.data,
     purchaseOrderLines: lines.data ?? [],
     purchaseOrderLocations: locations.data,
@@ -10408,6 +10827,7 @@ export async function updatePricesOnFinalize(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "update-purchased-prices",
@@ -10433,13 +10853,13 @@ export async function releaseApprovedPurchaseOrder(
     notification,
     supplierContact,
     cc,
-    locale
+    bcc
   }: {
     purchaseOrderId: string;
     notification?: "Email" | "None";
     supplierContact?: string;
     cc?: string[];
-    locale?: string;
+    bcc?: string[];
   }
 ) {
   const purchaseOrder = await getPurchaseOrder(
@@ -10448,18 +10868,14 @@ export async function releaseApprovedPurchaseOrder(
   );
   if (!purchaseOrder.data) return;
 
-  const pdf = await attachPurchaseOrderPdf(ctx, {
-    purchaseOrder: purchaseOrder.data,
-    locale: locale ?? "en-US"
-  });
-  if (pdf instanceof CarbonError) {
+  const pdf = await attachPurchaseOrderPdf(ctx, purchaseOrder.data);
+  if (isServiceError(pdf)) {
     logger.error("Failed to generate PDF after approval", { error: pdf.cause });
   } else if (notification === "Email" && supplierContact) {
     try {
       const email = await purchaseOrderEmail(ctx, {
         purchaseOrderId,
-        supplierContactId: supplierContact,
-        locale: locale ?? "en-US"
+        supplierContactId: supplierContact
       });
       if (email) {
         const [attachment] = await signedAttachments(
@@ -10471,6 +10887,7 @@ export async function releaseApprovedPurchaseOrder(
           document: true,
           to: email.to,
           cc: cc?.length ? cc : undefined,
+          bcc: bcc?.length ? bcc : undefined,
           from: email.from,
           subject: email.subject,
           html: email.html,
@@ -10490,6 +10907,194 @@ export async function releaseApprovedPurchaseOrder(
   }
 
   await updatePricesOnFinalize(ctx, purchaseOrderId);
+}
+
+export type PendingPurchaseOrderRequest = {
+  id: string;
+  amount: number | null;
+  requestedBy: string | null;
+};
+
+/** Decides `request`, the order's pending approval request (read by the
+ *  caller for this company), with the follow-ups `decidePurchaseOrderApproval`
+ *  documents. */
+export async function decidePendingPurchaseOrderRequest(
+  ctx: ServiceContext,
+  request: PendingPurchaseOrderRequest,
+  input: {
+    purchaseOrderId: string;
+    decision: "Approved" | "Rejected";
+    notification?: "Email" | "None";
+    supplierContact?: string;
+    cc?: string[];
+    bcc?: string[];
+  }
+) {
+  const { purchaseOrderId, decision } = input;
+  const approvalRequestId = request.id;
+  const system = ctx.asSystem.supabase;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const canApprove = await canApproveRequest(
+    system,
+    { amount: request.amount, documentType: "purchaseOrder", companyId },
+    userId
+  );
+  if (!canApprove) {
+    return new ForbiddenRefusal({
+      message: "You do not have permission to approve this request"
+    });
+  }
+
+  // The date can be cleared while the order waits for approval.
+  if (decision === "Approved") {
+    const promisedDateRule = await requiredPromisedDateRefusal(
+      ctx,
+      purchaseOrderId,
+      "approve"
+    );
+    if (promisedDateRule) {
+      return new RuleRefusal({ message: promisedDateRule });
+    }
+  }
+
+  if (
+    decision === "Approved" &&
+    input.notification === "Email" &&
+    !input.supplierContact
+  ) {
+    return new ValidationRefusal({
+      message: "Supplier contact is required for email"
+    });
+  }
+
+  if (
+    decision === "Approved" &&
+    input.notification === "Email" &&
+    input.supplierContact &&
+    !(await supplierContactHasEmail(system, input.supplierContact, companyId))
+  ) {
+    return new ValidationRefusal({
+      message:
+        "The supplier contact has no email address. Pick another contact, or send without email."
+    });
+  }
+
+  // An edit's rejection puts back the version that was approved.
+  const rejected =
+    decision === "Rejected"
+      ? await rejectPurchaseOrderApproval(ctx.asSystem.pg, {
+          approvalRequestId,
+          purchaseOrderId,
+          companyId,
+          userId
+        })
+      : null;
+  const decided =
+    rejected ??
+    (await approveRequest(ctx.asSystem.pg, approvalRequestId, userId));
+  if (decided.error && "code" in decided.error) {
+    return new ValidationRefusal({ message: decided.error.message });
+  }
+  if (decided.error) {
+    return new InternalFailure({
+      message: decided.error.message ?? "Failed to process approval decision",
+      cause: decided.error
+    });
+  }
+
+  const event =
+    decision === "Approved"
+      ? NotificationEvent.ApprovalApproved
+      : NotificationEvent.ApprovalRejected;
+  const requestedBy = request.requestedBy;
+  if (requestedBy && requestedBy !== userId) {
+    const notified = await Result.tryPromise({
+      try: () =>
+        trigger("notify", {
+          event,
+          companyId,
+          documentId: purchaseOrderId,
+          documentType: "purchaseOrder",
+          recipient: { type: "user", userId: requestedBy },
+          from: userId
+        }),
+      catch: (error) => error
+    });
+    if (notified.isErr()) {
+      logger.error("Failed to trigger approval decision notification", {
+        error: notified.error
+      });
+    }
+  }
+  // The approvers of every lower tier see spend that bypassed their tier.
+  const lowerTierNotified = await Result.tryPromise({
+    try: async () => {
+      const lowerTier = await getLowerTierApproverUserIds(
+        system,
+        "purchaseOrder",
+        companyId,
+        request.amount ?? undefined
+      );
+      const recipients = lowerTier.filter(
+        (id) => id !== requestedBy && id !== userId
+      );
+      if (recipients.length > 0) {
+        await trigger("notify", {
+          event,
+          companyId,
+          documentId: purchaseOrderId,
+          documentType: "purchaseOrder",
+          recipient: { type: "users", userIds: recipients },
+          from: userId
+        });
+      }
+    },
+    catch: (error) => error
+  });
+  if (lowerTierNotified.isErr()) {
+    logger.error(
+      "Failed to trigger lower-tier spend notification for purchase order",
+      { error: lowerTierNotified.error }
+    );
+  }
+
+  // The decision is committed: a failed follow-up is logged, never reported
+  // as a failed decision (a retry would skip the order and never release it).
+  if (decision === "Approved") {
+    const released = await Result.tryPromise({
+      try: () => releaseApprovedPurchaseOrder(ctx, input),
+      catch: (error) => error
+    });
+    if (released.isErr()) {
+      logger.error("Failed to release a purchase order after approval", {
+        purchaseOrderId,
+        error: released.error
+      });
+    }
+  }
+  // The rejection stands; the order is Rejected with the edit's values, and
+  // someone has to correct the lines or reopen it.
+  const warning =
+    rejected?.data?.versionKept && !rejected.data.restored
+      ? "Rejected, but the approved version could not be put back, so the order is Rejected with the edited values. Correct the lines, or reopen it."
+      : null;
+  return { purchaseOrderId, decision, warning };
+}
+/** Whether approval request `id` of the context's company is still pending.
+ *  A failed read answers true, so the caller reports a failure rather than a
+ *  skip. */
+export async function isPendingApprovalRequest(
+  ctx: ServiceContext,
+  id: string
+): Promise<boolean> {
+  const request = await ctx.asSystem.supabase
+    .from("approvalRequest")
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
+  return request.error ? true : request.data?.status === "Pending";
 }
 
 // ── Purchasing planning ─────────────────────────────────────────────────────
@@ -10536,10 +11141,9 @@ export function worklistChange(
       Reopened: "reopen",
       Assigned: "assign"
     }[verb];
-    return ctx.error(
-      "conflict",
-      `Nothing to ${what} — these actions changed since the page loaded`
-    );
+    return new ConflictRefusal({
+      message: `Nothing to ${what} — these actions changed since the page loaded`
+    });
   }
   return {
     changed,
@@ -10555,7 +11159,7 @@ export const finalizeSupplierQuoteInput = z.object({
 });
 
 export const finalizeSupplierQuotePermission = {
-  create: "purchasing"
+  "purchasing.supplierQuotes": "Create"
 } satisfies PermissionRule<z.output<typeof finalizeSupplierQuoteInput>>;
 
 /**
@@ -10579,13 +11183,16 @@ export async function finalizeSupplierQuote(
   await db.transaction().execute(async (trx) => {
     const quote = await trx
       .selectFrom("supplierQuote")
-      .select(["id", "supplierId", "currencyCode", "exchangeRate"])
+      .select(["id", "status", "supplierId", "currencyCode", "exchangeRate"])
       .where("id", "=", supplierQuoteId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!quote) throw new NotFoundError("Supplier quote not found");
+    if (!quote)
+      throw new NotFoundRefusal({ message: "Supplier quote not found" });
     if (!quote.supplierId) {
-      throw new ServerFnError("Supplier quote has no supplier", 400);
+      throw new ValidationRefusal({
+        message: "Supplier quote has no supplier"
+      });
     }
     const supplierId = quote.supplierId;
 
@@ -10630,12 +11237,12 @@ export async function finalizeSupplierQuote(
             .where("companyId", "=", companyId)
             .executeTakeFirst()
         : undefined;
-      throw new InvalidInputError(
-        `Line ${item?.readableIdWithRevision ?? unpriced.id} must have at least one quantity with price and lead time`
-      );
+      throw new ValidationRefusal({
+        message: `Line ${item?.readableIdWithRevision ?? unpriced.id} must have at least one quantity with price and lead time`
+      });
     }
 
-    await trx
+    const activated = await trx
       .updateTable("supplierQuote")
       .set({
         status: "Active",
@@ -10644,7 +11251,14 @@ export async function finalizeSupplierQuote(
       })
       .where("id", "=", supplierQuoteId)
       .where("companyId", "=", companyId)
-      .execute();
+      .where("status", "in", supplierQuoteStatus.from("Active"))
+      .returning("id")
+      .executeTakeFirst();
+    if (!activated) {
+      throw new ValidationRefusal({
+        message: supplierQuoteStatus.refusal(quote.status, "Active")
+      });
+    }
 
     const pricedLines = lines.flatMap((line) => {
       const linePrices = pricesByLine[line.id] ?? [];
@@ -10717,7 +11331,9 @@ export async function finalizeSupplierQuote(
     for (const line of pricedLines) {
       const supplierPart = supplierPartByItem.get(line.itemId);
       if (!supplierPart) {
-        throw new ServerFnError("Failed to create supplier part", 500);
+        throw new InternalFailure({
+          message: "Failed to create supplier part"
+        });
       }
       const supplierPartId = supplierPart.id;
       // Quote prices are per purchase unit, the basis a supplier part keeps.
@@ -10803,10 +11419,6 @@ export type FinalizedSupplierQuote = {
   externalLinkId: string;
 };
 
-export const finalizePurchasingRfqPermission = {
-  create: "purchasing"
-} satisfies PermissionRule<z.output<typeof finalizePurchasingRfqInput>>;
-
 /**
  * Sends a purchasing RFQ out: one Draft supplier quote per RFQ supplier, each
  * with its share link and a line per RFQ line that names an item, then the RFQ
@@ -10830,11 +11442,11 @@ export async function finalizePurchasingRfq(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!rfq) throw new NotFoundError("RFQ not found");
+    if (!rfq) throw new NotFoundRefusal({ message: "RFQ not found" });
     if (rfq.status !== "Draft") {
-      throw new InvalidInputError(
-        `Only a draft RFQ can be finalized; this one is ${rfq.status}`
-      );
+      throw new ValidationRefusal({
+        message: `Only a draft RFQ can be finalized; this one is ${rfq.status}`
+      });
     }
 
     const suppliers = await trx
@@ -10846,7 +11458,9 @@ export async function finalizePurchasingRfq(
       .orderBy("id")
       .execute();
     if (suppliers.length === 0) {
-      throw new InvalidInputError("No suppliers found for this RFQ");
+      throw new ValidationRefusal({
+        message: "No suppliers found for this RFQ"
+      });
     }
 
     const lines = await selectRows(
@@ -10856,7 +11470,9 @@ export async function finalizePurchasingRfq(
       { orderBy: ["order"] }
     );
     if (lines.length === 0) {
-      throw new InvalidInputError("No line items found for this RFQ");
+      throw new ValidationRefusal({
+        message: "No line items found for this RFQ"
+      });
     }
     // supplierQuoteLine.itemId is NOT NULL
     const quotableLines = lines.flatMap((line) =>
@@ -10964,6 +11580,7 @@ export async function finalizePurchasingRfq(
       })
       .where("id", "=", rfqId)
       .where("companyId", "=", companyId)
+      .where("status", "in", purchasingRfqStatus.from("Requested", ["Draft"]))
       .execute();
 
     return created;
@@ -11017,7 +11634,7 @@ const calculateLeadTimeInDays = (
 };
 
 export const updatePurchasedPricesPermission = {
-  update: "purchasing"
+  "purchasing.purchaseOrders": "Edit"
 } satisfies PermissionRule<z.output<typeof updatePurchasedPricesInput>>;
 
 export async function updatePurchasedPrices(
@@ -11064,7 +11681,7 @@ export async function updatePurchasedPrices(
 
       if (purchaseOrder.error) throw new Error("Failed to fetch purchaseOrder");
       if (!purchaseOrder.data)
-        throw new NotFoundError("Purchase order not found");
+        throw new NotFoundRefusal({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error("Failed to fetch purchase order lines");
       if (!purchaseOrder.data.supplierId)
@@ -11147,7 +11764,7 @@ export async function updatePurchasedPrices(
       if (purchaseInvoice.error)
         throw new Error("Failed to fetch purchaseInvoice");
       if (!purchaseInvoice.data)
-        throw new NotFoundError("Purchase invoice not found");
+        throw new NotFoundRefusal({ message: "Purchase invoice not found" });
       if (purchaseInvoiceLines.error)
         throw new Error("Failed to fetch invoice lines");
       if (!purchaseInvoice.data.supplierId)
@@ -11573,11 +12190,13 @@ export type LeaseLineRow = {
 const num = (value: unknown): number | null =>
   value === null || value === undefined ? null : Number(value);
 
-// Re-read under the caller's company and lock: the id comes from the payload,
-// and the permission check proves nothing about it. The lock serializes two
-// actions on one lease (a double-clicked Activate, a Modify racing a
-// Terminate of one asset). DATE columns are selected as text — the lease
-// math works on `YYYY-MM-DD` strings.
+/**
+ * Re-read under the caller's company and lock: the id comes from the payload,
+ * and the permission check proves nothing about it. The lock serializes two
+ * actions on one lease (a double-clicked Activate, a Modify racing a
+ * Terminate of one asset). DATE columns are selected as text — the lease
+ * math works on `YYYY-MM-DD` strings.
+ */
 export async function lockLease(
   trx: Trx,
   companyId: string,
@@ -11606,7 +12225,7 @@ export async function lockLease(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!lease) throw new NotFoundError("Lease not found");
+  if (!lease) throw new NotFoundRefusal({ message: "Lease not found" });
   return {
     ...lease,
     annualEscalationPercent: Number(lease.annualEscalationPercent),
@@ -11660,7 +12279,7 @@ export async function readLines(
 /** The one asset of the lease the payload names, or a 404. */
 export function findLine(lines: LeaseLineRow[], id: string): LeaseLineRow {
   const line = lines.find((row) => row.id === id);
-  if (!line) throw new NotFoundError("Leased asset not found");
+  if (!line) throw new NotFoundRefusal({ message: "Leased asset not found" });
   return line;
 }
 
@@ -11749,7 +12368,7 @@ export async function loadLesseeAccounting(
   if (!defaults) throw new Error("Error getting account defaults");
   const ids = LESSEE_DEFAULT_COLUMNS.map((column) => defaults[column]);
   if (ids.some((id) => !id)) {
-    throw new InvalidInputError(LESSEE_ACCOUNTS_REQUIRED);
+    throw new ValidationRefusal({ message: LESSEE_ACCOUNTS_REQUIRED });
   }
 
   // `account` is group-scoped; the ids came from this company's defaults.
@@ -11761,9 +12380,9 @@ export async function loadLesseeAccounting(
   const classOf = (id: string): AccountClass => {
     const account = accounts.find((row) => row.id === id);
     if (!account?.class) {
-      throw new InvalidInputError(
-        `Account ${id} in the lease account defaults has no class. Set its class in Accounting → Chart of Accounts.`
-      );
+      throw new ValidationRefusal({
+        message: `Account ${id} in the lease account defaults has no class. Set its class in Accounting → Chart of Accounts.`
+      });
     }
     return account.class;
   };
@@ -12472,9 +13091,10 @@ export function purchaseLines(args: {
 }): { lines: PostingLine[]; assetCost: number } {
   const { legs, assetCost } = lesseePurchaseLegs(args);
   if (assetCost < 0) {
-    throw new InvalidInputError(
-      "The purchased asset would have a negative cost; check the purchase price"
-    );
+    throw new ValidationRefusal({
+      message:
+        "The purchased asset would have a negative cost; check the purchase price"
+    });
   }
   return {
     lines: postLegs(
@@ -12564,23 +13184,25 @@ async function prepare(
 ): Promise<Map<string, LesseeCarrying>> {
   const { companyId, lease, lines, startDate, label } = args;
   if (lease.status !== "Active") {
-    throw new InvalidInputError(
-      `The lease is ${lease.status}; only an Active lease can be ${label}`
-    );
+    throw new ValidationRefusal({
+      message: `The lease is ${lease.status}; only an Active lease can be ${label}`
+    });
   }
   const ended = lines.find((line) => line.status !== "Active");
   if (ended) {
-    throw new InvalidInputError(
-      `${ended.description} is ${ended.status}; only an active asset can be ${label}`
-    );
+    throw new ValidationRefusal({
+      message: `${ended.description} is ${ended.status}; only an active asset can be ${label}`
+    });
   }
   if (leaseMonthStarting(lease.commencementDate, startDate) === null) {
-    throw new InvalidInputError(
-      `The date must fall on a lease-month boundary: the month starts on day ${lease.commencementDate.slice(8)} of a month`
-    );
+    throw new ValidationRefusal({
+      message: `The date must fall on a lease-month boundary: the month starts on day ${lease.commencementDate.slice(8)} of a month`
+    });
   }
   if (lease.endDate && startDate > addDays(lease.endDate, 1)) {
-    throw new InvalidInputError("The date is after the end of the lease");
+    throw new ValidationRefusal({
+      message: "The date is after the end of the lease"
+    });
   }
 
   const lineIds = lines.map((line) => line.id);
@@ -12589,17 +13211,17 @@ async function prepare(
   );
   const straddled = straddledPeriod(payments, startDate);
   if (straddled) {
-    throw new InvalidInputError(
-      `The date falls inside the payment period ${straddled.periodStart} to ${straddled.periodEnd}; choose a date where a payment period starts or ends`
-    );
+    throw new ValidationRefusal({
+      message: `The date falls inside the payment period ${straddled.periodStart} to ${straddled.periodEnd}; choose a date where a payment period starts or ends`
+    });
   }
   const invoiced = payments.find(
     (payment) => payment.status === "Invoiced" && payment.dueDate >= startDate
   );
   if (invoiced) {
-    throw new InvalidInputError(
-      `The payment due ${invoiced.dueDate} is already invoiced; choose a later date or delete the invoice`
-    );
+    throw new ValidationRefusal({
+      message: `The payment due ${invoiced.dueDate} is already invoiced; choose a later date or delete the invoice`
+    });
   }
   // A Skipped row was paid outside Carbon. One on or after the date would
   // outlive the change: it is neither cut again nor ever invoiced. Checked
@@ -12609,9 +13231,9 @@ async function prepare(
       (payment) => payment.status === "Skipped" && payment.dueDate >= startDate
     );
     if (skipped) {
-      throw new InvalidInputError(
-        `The payment due ${skipped.dueDate} is Skipped (paid outside Carbon); choose a date after it`
-      );
+      throw new ValidationRefusal({
+        message: `The payment due ${skipped.dueDate} is Skipped (paid outside Carbon); choose a date after it`
+      });
     }
   };
 
@@ -12645,9 +13267,9 @@ async function prepare(
     .orderBy("s.scheduledDate")
     .executeTakeFirst();
   if (unposted) {
-    throw new InvalidInputError(
-      `Post the lease run for ${unposted.scheduledDate} first: the months before the change must be on the books`
-    );
+    throw new ValidationRefusal({
+      message: `Post the lease run for ${unposted.scheduledDate} first: the months before the change must be on the books`
+    });
   }
   // A month already posted — by a lease run or in an opening balance — is in
   // the GL. Rewriting it from an earlier date would post it twice, or leave
@@ -12667,9 +13289,9 @@ async function prepare(
     .orderBy("s.scheduledDate", "desc")
     .executeTakeFirst();
   if (postedLater) {
-    throw new InvalidInputError(
-      `The month ending ${postedLater.scheduledDate} is already posted; choose a date after it`
-    );
+    throw new ValidationRefusal({
+      message: `The month ending ${postedLater.scheduledDate} is already posted; choose a date after it`
+    });
   }
   const run = await heldByRun(trx, {
     companyId,
@@ -12678,9 +13300,9 @@ async function prepare(
     leaseLineIds: recognizedIds
   });
   if (run) {
-    throw new InvalidInputError(
-      `${run} holds this lease's entries from ${startDate}; delete or recalculate it first`
-    );
+    throw new ValidationRefusal({
+      message: `${run} holds this lease's entries from ${startDate}; delete or recalculate it first`
+    });
   }
   refuseSkipped();
 
@@ -12803,6 +13425,13 @@ async function endAsset(
   }
 ): Promise<void> {
   const { companyId, userId } = args;
+  const current =
+    args.lines.find((line) => line.id === args.leaseLineId)?.status ?? null;
+  if (!current || !leaseLineStatus.can(current, args.status)) {
+    throw new ValidationRefusal({
+      message: leaseLineStatus.refusal(current, args.status)
+    });
+  }
   const now = datetime.timestamp();
   await trx
     .updateTable("leaseLine")
@@ -12819,6 +13448,11 @@ async function endAsset(
     (line) => line.id !== args.leaseLineId && line.status === "Active"
   );
   if (stillActive) return;
+  if (!leaseStatus.can(args.lease.status, args.status)) {
+    throw new ValidationRefusal({
+      message: leaseStatus.refusal(args.lease.status, args.status)
+    });
+  }
   await trx
     .updateTable("lease")
     .set({
@@ -12856,12 +13490,15 @@ export async function modify(
       (line) => line.status === "Active"
     );
     if (lines.length === 0) {
-      throw new InvalidInputError("The lease has no active asset to modify");
+      throw new ValidationRefusal({
+        message: "The lease has no active asset to modify"
+      });
     }
     if (!lease.endDate) {
-      throw new InvalidInputError(
-        "An open-ended lease has no term to modify; terminate it and enter the new terms as a new lease"
-      );
+      throw new ValidationRefusal({
+        message:
+          "An open-ended lease has no term to modify; terminate it and enter the new terms as a new lease"
+      });
     }
     for (const entry of payload.lines) findLine(lines, entry.leaseLineId);
     const startDate = payload.effectiveDate;
@@ -12876,9 +13513,10 @@ export async function modify(
       lines.some((line) => line.lesseeClassification === "Short-Term") &&
       !isTermWithinTwelveMonths(lease.commencementDate, payload.endDate)
     ) {
-      throw new InvalidInputError(
-        "A short-term lease cannot run past 12 months; end it and enter the extension as a new lease"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A short-term lease cannot run past 12 months; end it and enter the extension as a new lease"
+      });
     }
     // `prepare` accepted the date as a lease-month boundary.
     const fromMonth = leaseMonthsAt(lease.commencementDate, startDate);
@@ -13009,20 +13647,18 @@ export async function modify(
         userId,
         postingDate: startDate,
         description: `Lease Modification ${lease.leaseId}`,
-        assets: remeasured.map(
-          (asset): AssetLines => ({
-            leaseLineId: asset.line.id,
-            locationId: asset.line.locationId ?? lease.locationId,
-            lines:
-              asset.result.adjustment === 0 && asset.result.gain === 0
-                ? []
-                : remeasurementLines({
-                    adjustment: asset.result.adjustment,
-                    gain: asset.result.gain,
-                    accounts: accounting.accounts
-                  })
-          })
-        ),
+        assets: remeasured.map((asset): AssetLines => ({
+          leaseLineId: asset.line.id,
+          locationId: asset.line.locationId ?? lease.locationId,
+          lines:
+            asset.result.adjustment === 0 && asset.result.gain === 0
+              ? []
+              : remeasurementLines({
+                  adjustment: asset.result.adjustment,
+                  gain: asset.result.gain,
+                  accounts: accounting.accounts
+                })
+        })),
         lease
       });
 
@@ -13033,31 +13669,29 @@ export async function modify(
       });
       await writeSchedules(trx, {
         leaseId: lease.id,
-        schedules: remeasured.map(
-          (asset): AssetSchedule => ({
-            // The months after the change are still the commencement's.
-            leaseLineId: asset.line.id,
-            commencementDate: lease.commencementDate,
-            fromMonth,
+        schedules: remeasured.map((asset): AssetSchedule => ({
+          // The months after the change are still the commencement's.
+          leaseLineId: asset.line.id,
+          commencementDate: lease.commencementDate,
+          fromMonth,
+          classification: asset.after,
+          lines: buildLesseeSchedule({
+            openingLiability: asset.result.liability,
+            openingRouAsset: asset.result.rouAsset,
+            payments: asset.points,
+            months: span.months,
+            annualRate: payload.discountRate,
+            timing: lease.paymentTiming,
             classification: asset.after,
-            lines: buildLesseeSchedule({
-              openingLiability: asset.result.liability,
-              openingRouAsset: asset.result.rouAsset,
-              payments: asset.points,
-              months: span.months,
-              annualRate: payload.discountRate,
-              timing: lease.paymentTiming,
-              classification: asset.after,
-              amortizationMonths: amortizationMonths(
-                asset.line,
-                span.months,
-                fromMonth
-              ),
-              periodDates: span.periodDates,
-              lastMonthShare: span.lastMonthShare
-            })
+            amortizationMonths: amortizationMonths(
+              asset.line,
+              span.months,
+              fromMonth
+            ),
+            periodDates: span.periodDates,
+            lastMonthShare: span.lastMonthShare
           })
-        ),
+        })),
         accounts: accounting.accounts,
         companyId,
         userId
@@ -13124,9 +13758,9 @@ export async function terminate(
     const line = findLine(lines, payload.leaseLineId);
     const endOfLease = payload.terminationDate;
     if (endOfLease < lease.commencementDate) {
-      throw new InvalidInputError(
-        `The termination date cannot be before the commencement date, ${lease.commencementDate}`
-      );
+      throw new ValidationRefusal({
+        message: `The termination date cannot be before the commencement date, ${lease.commencementDate}`
+      });
     }
     const startDate = addDays(endOfLease, 1);
     const carrying = (
@@ -13247,39 +13881,41 @@ export async function purchase(
     const lines = await readLines(trx, companyId, lease.id);
     const line = findLine(lines, payload.leaseLineId);
     if (line.lesseeClassification === "Short-Term") {
-      throw new InvalidInputError(
-        "A short-term asset has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A short-term asset has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
+      });
     }
     if (!lease.endDate) {
-      throw new InvalidInputError(
-        "An open-ended lease is short-term and has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
-      );
+      throw new ValidationRefusal({
+        message:
+          "An open-ended lease is short-term and has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
+      });
     }
     const exerciseDate = payload.exerciseDate;
     if (exerciseDate < lease.commencementDate) {
-      throw new InvalidInputError(
-        `The exercise date cannot be before the commencement date, ${lease.commencementDate}`
-      );
+      throw new ValidationRefusal({
+        message: `The exercise date cannot be before the commencement date, ${lease.commencementDate}`
+      });
     }
     // An asset whose ownership transfers is the lessee's at the end of the
     // lease with no option to exercise: it is "purchased" then, for nothing.
     const hasOption = (line.purchaseOptionAmount ?? 0) > 0;
     if (!hasOption) {
       if (!line.ownershipTransfers) {
-        throw new InvalidInputError(
-          `${line.description} has no purchase option`
-        );
+        throw new ValidationRefusal({
+          message: `${line.description} has no purchase option`
+        });
       }
       if (exerciseDate !== lease.endDate) {
-        throw new InvalidInputError(
-          `Ownership of ${line.description} passes at the end of the lease; take it on ${lease.endDate}`
-        );
+        throw new ValidationRefusal({
+          message: `Ownership of ${line.description} passes at the end of the lease; take it on ${lease.endDate}`
+        });
       }
       if (!equals(payload.purchasePrice, 0)) {
-        throw new InvalidInputError(
-          `${line.description} has no purchase option: ownership passes at the end of the lease for nothing, so the price is 0`
-        );
+        throw new ValidationRefusal({
+          message: `${line.description} has no purchase option: ownership passes at the end of the lease for nothing, so the price is 0`
+        });
       }
     }
     const startDate = addDays(exerciseDate, 1);
@@ -13307,7 +13943,9 @@ export async function purchase(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!assetClass || assetClass.isConstructionInProgress) {
-      throw new InvalidInputError("Choose an in-service fixed asset class");
+      throw new ValidationRefusal({
+        message: "Choose an in-service fixed asset class"
+      });
     }
     // `account` is group-scoped; the id came from this company's class.
     const assetAccount = await trx
@@ -13316,9 +13954,9 @@ export async function purchase(
       .where("id", "=", assetClass.assetAccountId)
       .executeTakeFirst();
     if (!assetAccount?.class) {
-      throw new InvalidInputError(
-        "The fixed asset class's asset account has no class"
-      );
+      throw new ValidationRefusal({
+        message: "The fixed asset class's asset account has no class"
+      });
     }
     const assetAccountWithClass = {
       id: assetAccount.id,
@@ -13340,9 +13978,9 @@ export async function purchase(
       invoicedOption &&
       round(Number(invoicedOption.amount)) !== round(payload.purchasePrice)
     ) {
-      throw new InvalidInputError(
-        `The purchase option is already invoiced at ${Number(invoicedOption.amount)}; exercise it at that price or delete the invoice`
-      );
+      throw new ValidationRefusal({
+        message: `The purchase option is already invoiced at ${Number(invoicedOption.amount)}; exercise it at that price or delete the invoice`
+      });
     }
 
     // Otherwise the option is paid once, on the exercise date; nothing after
@@ -13465,7 +14103,7 @@ export async function purchase(
 }
 /**
  * Payload contract and pure blockers for `post-lease` (a lessee lease, spec
- * `.ai/specs/2026-10-11-lessee-leases.md`). No I/O, so the server function's
+ * `.ai/specs/implemented/2026-10-11-lessee-leases.md`). No I/O, so the server function's
  * decisions can be pinned without a database.
  */
 
@@ -13585,7 +14223,7 @@ export function activateBlocker(args: {
   }
   return null;
 }
-// The lifecycle of a lessee lease (spec `.ai/specs/2026-10-11-lessee-leases.md`).
+// The lifecycle of a lessee lease (spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
 // A lease holds one or more assets (`leaseLine`); each asset is a separate
 // lease component (ASC 842-10-15-28) with its own classification,
 // measurement, payment rows and schedule. Each action is ONE transaction that
@@ -13608,7 +14246,7 @@ export function activateBlocker(args: {
 //   purchase   exercise one asset's purchase option into a fixed asset
 //              (lifecycle.ts).
 //
-// Business-validation failures are 400s (InvalidInputError) with the message
+// Business-validation failures are 400s (ValidationRefusal) with the message
 // the app shows; a record the caller's company does not own is a 404.
 
 /** The carrying liability and the accumulated ROU amortization a schedule
@@ -13683,9 +14321,10 @@ async function retainedEarningsAccount(
     .where("accountDefault.companyId", "=", companyId)
     .executeTakeFirst();
   if (!row?.class) {
-    throw new InvalidInputError(
-      "Set the retained earnings account in Accounting → Default Accounts before activating a lease that started before accounting was set up"
-    );
+    throw new ValidationRefusal({
+      message:
+        "Set the retained earnings account in Accounting → Default Accounts before activating a lease that started before accounting was set up"
+    });
   }
   return { id: row.id, class: row.class };
 }
@@ -13716,7 +14355,7 @@ async function activate(
       currencyCode: lease.currencyCode,
       baseCurrencyCode: company.baseCurrencyCode
     });
-    if (blocker) throw new InvalidInputError(blocker);
+    if (blocker) throw new ValidationRefusal({ message: blocker });
 
     const { shortTermExpedient, ...thresholds } = await readThresholds(
       trx,
@@ -13726,7 +14365,7 @@ async function activate(
     // short-term (spec Addendum A10); it needs the expedient.
     const endDate = lease.endDate;
     if (!endDate && !shortTermExpedient) {
-      throw new InvalidInputError(OPEN_ENDED_NEEDS_EXPEDIENT);
+      throw new ValidationRefusal({ message: OPEN_ENDED_NEEDS_EXPEDIENT });
     }
     const measured: MeasuredAsset[] = lines.map((line) =>
       endDate
@@ -13784,7 +14423,7 @@ async function activate(
             periodDates: span.periodDates,
             openingAsOf
           });
-          if (skipped) throw new InvalidInputError(skipped);
+          if (skipped) throw new ValidationRefusal({ message: skipped });
         }
       }
 
@@ -13879,6 +14518,11 @@ async function activate(
           .set({ status: "Skipped", updatedBy: userId, updatedAt: now })
           .where("id", "in", inOpening)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            leasePaymentStatus.from("Skipped", ["Pending"])
+          )
           .execute();
       }
     }
@@ -13908,6 +14552,7 @@ async function activate(
       })
       .where("id", "=", lease.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", leaseStatus.from("Active", ["Draft"]))
       .execute();
     return { id: lease.id };
   });
@@ -13924,14 +14569,14 @@ async function cancel(
   return db.transaction().execute(async (trx: Trx) => {
     const lease = await lockLease(trx, companyId, payload.leaseId);
     if (lease.status === "Draft") {
-      throw new InvalidInputError(
-        "A Draft lease is deleted, not cancelled; delete it instead"
-      );
+      throw new ValidationRefusal({
+        message: "A Draft lease is deleted, not cancelled; delete it instead"
+      });
     }
     if (lease.status !== "Active") {
-      throw new InvalidInputError(
-        `The lease is ${lease.status}; only an Active lease with nothing invoiced or posted can be cancelled`
-      );
+      throw new ValidationRefusal({
+        message: `The lease is ${lease.status}; only an Active lease with nothing invoiced or posted can be cancelled`
+      });
     }
 
     // Cancel undoes the activation and nothing else: once an asset has
@@ -13941,9 +14586,9 @@ async function cancel(
       (line) => line.status !== "Active"
     );
     if (ended) {
-      throw new InvalidInputError(
-        `${ended.description} is ${ended.status}; a lease with an ended asset cannot be cancelled. Terminate its other assets instead.`
-      );
+      throw new ValidationRefusal({
+        message: `${ended.description} is ${ended.status}; a lease with an ended asset cannot be cancelled. Terminate its other assets instead.`
+      });
     }
     const event = await trx
       .selectFrom("leaseEvent")
@@ -13952,9 +14597,9 @@ async function cancel(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (event) {
-      throw new InvalidInputError(
-        `The lease has a ${event.eventType} since it commenced; terminate it instead`
-      );
+      throw new ValidationRefusal({
+        message: `The lease has a ${event.eventType} since it commenced; terminate it instead`
+      });
     }
     const invoiced = await trx
       .selectFrom("leasePayment")
@@ -13964,15 +14609,16 @@ async function cancel(
       .where("status", "=", "Invoiced")
       .executeTakeFirst();
     if (invoiced) {
-      throw new InvalidInputError(
-        "A payment of this lease is already invoiced; terminate the lease instead"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A payment of this lease is already invoiced; terminate the lease instead"
+      });
     }
     const run = await heldByRun(trx, { companyId, leaseId: lease.id });
     if (run) {
-      throw new InvalidInputError(
-        `${run} holds this lease's entries; delete or recalculate it first`
-      );
+      throw new ValidationRefusal({
+        message: `${run} holds this lease's entries; delete or recalculate it first`
+      });
     }
     // Rows an opening balance wrote Posted carry no run line; voiding the
     // opening journal takes them back out with the rest.
@@ -13985,9 +14631,10 @@ async function cancel(
       .where("runLineId", "is not", null)
       .executeTakeFirst();
     if (posted) {
-      throw new InvalidInputError(
-        "A lease run has posted entries of this lease; terminate the lease instead"
-      );
+      throw new ValidationRefusal({
+        message:
+          "A lease run has posted entries of this lease; terminate the lease instead"
+      });
     }
 
     // The only journal an unchanged lease has: its commencement (or opening
@@ -14001,9 +14648,10 @@ async function cancel(
         .executeTakeFirstOrThrow();
       const cutoverDate = await readAccountingCutoverDate(trx, companyId);
       if (isBeforeCutover(journal.postingDate, cutoverDate)) {
-        throw new InvalidInputError(
-          "This lease commenced before accounting was set up; its balances came from the opening journal. Terminate it instead."
-        );
+        throw new ValidationRefusal({
+          message:
+            "This lease commenced before accounting was set up; its balances came from the opening journal. Terminate it instead."
+        });
       }
       await voidLeaseJournal(trx, {
         journalId: lease.commencementJournalId,
@@ -14031,6 +14679,7 @@ async function cancel(
       })
       .where("id", "=", lease.id)
       .where("companyId", "=", companyId)
+      .where("status", "in", leaseStatus.from("Cancelled"))
       .execute();
     return { id: lease.id };
   });
@@ -14041,7 +14690,7 @@ export const postLeaseInput = payloadValidator;
 export type PostLeaseInput = LeasePayload;
 
 export const postLeaseActionPermission = {
-  update: "purchasing"
+  "purchasing.leases": "Edit"
 } satisfies PermissionRule<z.output<typeof postLeaseInput>>;
 
 export async function postLeaseAction(
@@ -14346,6 +14995,7 @@ async function draftLeaseInvoices(
         updatedAt: sql`now()`
       }))
       .where("companyId", "=", companyId)
+      .where("status", "in", leasePaymentStatus.from("Invoiced", ["Pending"]))
       .where(
         "id",
         "in",
@@ -14488,8 +15138,8 @@ export const createLeaseInvoicesInput = z.object({
 });
 
 export const createLeaseInvoicesPermission = {
-  update: "purchasing",
-  create: "invoicing"
+  "purchasing.leases": "Edit",
+  "invoicing.purchaseInvoices": "Create"
 } satisfies PermissionRule<z.output<typeof createLeaseInvoicesInput>>;
 
 /** Drafts the lease invoices due on or before `asOf` (see
@@ -14509,4 +15159,1588 @@ export async function createLeaseInvoices(
     asOf,
     leaseId
   });
+}
+
+// ── Purchase requisitions ───────────────────────────────────────────────────
+// A requisition is ordered while it points at a PO line: deleting the line
+// nulls the pointer (ON DELETE SET NULL) and the requisition is back in the queue.
+
+/** The PO statuses whose unreceived lines count as already on order. */
+const ON_ORDER_STATUSES = [
+  "Planned",
+  "Needs Approval",
+  "To Review",
+  "To Receive",
+  "To Receive and Invoice"
+] as const satisfies ReadonlyArray<
+  Database["public"]["Enums"]["purchaseOrderStatus"]
+>;
+
+/**
+ * Inserts a requisition with the item's preferred supplier, read in the same
+ * statement. Nothing is inserted unless the location, item and job (when
+ * given) are the company's. An id the caller already used returns that
+ * requisition, so a resubmit never adds a second; null when the references
+ * are not the company's or the id is someone else's.
+ */
+export async function insertPurchaseRequisition(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    requisition: {
+      id?: string;
+      itemId: string;
+      locationId: string;
+      quantity: number;
+      neededBy: string;
+      jobId?: string;
+      note?: string;
+    };
+  }
+): Promise<{ id: string } | null> {
+  const { companyId, userId, requisition } = args;
+  const jobId = requisition.jobId ?? null;
+  const inserted = await db
+    .insertInto("purchaseRequisition")
+    .columns([
+      "id",
+      "companyId",
+      "locationId",
+      "itemId",
+      "quantity",
+      "neededBy",
+      "jobId",
+      "note",
+      "supplierId",
+      "createdBy"
+    ])
+    .expression((eb) =>
+      eb
+        .selectFrom("location as l")
+        .innerJoin("item as i", (join) =>
+          join
+            .on("i.id", "=", requisition.itemId)
+            .onRef("i.companyId", "=", "l.companyId")
+        )
+        .leftJoin("itemReplenishment as ir", (join) =>
+          join
+            .onRef("ir.itemId", "=", "i.id")
+            .onRef("ir.companyId", "=", "l.companyId")
+        )
+        .select((s) => [
+          requisition.id
+            ? s.val(requisition.id).as("id")
+            : s.fn<string>("id", [s.val("preq")]).as("id"),
+          "l.companyId",
+          "l.id as locationId",
+          "i.id as itemId",
+          s.cast(s.val(requisition.quantity), "numeric").as("quantity"),
+          s.cast(s.val(requisition.neededBy), "date").as("neededBy"),
+          s.val(jobId).as("jobId"),
+          s.val(requisition.note ?? null).as("note"),
+          "ir.preferredSupplierId",
+          s.val(userId).as("createdBy")
+        ])
+        .where("l.id", "=", requisition.locationId)
+        .where("l.companyId", "=", companyId)
+        .$if(jobId !== null, (qb) =>
+          qb.where(({ exists, selectFrom }) =>
+            exists(
+              selectFrom("job")
+                .select("job.id")
+                .where("job.id", "=", jobId!)
+                .where("job.companyId", "=", companyId)
+            )
+          )
+        )
+    )
+    .onConflict((oc) => oc.columns(["id", "companyId"]).doNothing())
+    .returning("id")
+    .executeTakeFirst();
+  if (inserted) return inserted;
+  if (!requisition.id) return null;
+  // the id was taken: a resubmit of this user's requisition, or not ours to return
+  const existing = await db
+    .selectFrom("purchaseRequisition")
+    .select("id")
+    .where("id", "=", requisition.id)
+    .where("companyId", "=", companyId)
+    .where("createdBy", "=", userId)
+    .executeTakeFirst();
+  return existing ?? null;
+}
+
+/** Where a requisition is: Ordered while it points at a PO line, else its status. */
+export type PurchaseRequisitionState =
+  | Database["public"]["Enums"]["purchaseRequisitionStatus"]
+  | "Ordered";
+
+/** A purchase requisition, as every read returns it. */
+export type PurchaseRequisition = {
+  id: string;
+  itemId: string;
+  itemReadableId: string;
+  itemName: string;
+  unitOfMeasureCode: string | null;
+  quantity: number;
+  neededBy: string;
+  locationId: string;
+  locationName: string;
+  jobId: string | null;
+  jobReadableId: string | null;
+  note: string | null;
+  supplierId: string | null;
+  supplierName: string | null;
+  status: PurchaseRequisitionState;
+  dismissedReason: string | null;
+  purchaseOrderId: string | null;
+  purchaseOrderReadableId: string | null;
+  requestedBy: string;
+  requestedByName: string | null;
+  createdAt: string;
+};
+
+/** The company's requisitions with every column the resource returns. */
+function selectPurchaseRequisitions(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  return db
+    .selectFrom("purchaseRequisition as pr")
+    .innerJoin("item as i", "i.id", "pr.itemId")
+    .innerJoin("location as l", (join) =>
+      join
+        .onRef("l.id", "=", "pr.locationId")
+        .onRef("l.companyId", "=", "pr.companyId")
+    )
+    .innerJoin("user as u", "u.id", "pr.createdBy")
+    .leftJoin("job as jb", "jb.id", "pr.jobId")
+    .leftJoin("supplier as s", "s.id", "pr.supplierId")
+    .leftJoin("purchaseOrderLine as pol", "pol.id", "pr.purchaseOrderLineId")
+    .leftJoin("purchaseOrder as po", "po.id", "pol.purchaseOrderId")
+    .select((eb) => [
+      "pr.id",
+      "pr.itemId",
+      eb.fn
+        .coalesce("i.readableIdWithRevision", "i.readableId")
+        .as("itemReadableId"),
+      "i.name as itemName",
+      "i.unitOfMeasureCode",
+      "pr.quantity",
+      "pr.neededBy",
+      "pr.locationId",
+      "l.name as locationName",
+      "pr.jobId",
+      "jb.jobId as jobReadableId",
+      "pr.note",
+      "pr.supplierId",
+      "s.name as supplierName",
+      "pr.status",
+      "pr.purchaseOrderLineId",
+      "pr.dismissedReason",
+      "po.id as purchaseOrderId",
+      "po.purchaseOrderId as purchaseOrderReadableId",
+      "pr.createdBy as requestedBy",
+      "u.fullName as requestedByName",
+      eb.cast<string>("pr.createdAt", "text").as("createdAt")
+    ])
+    .where("pr.companyId", "=", companyId);
+}
+
+function toPurchaseRequisition<
+  T extends Omit<PurchaseRequisition, "status"> & {
+    status: Database["public"]["Enums"]["purchaseRequisitionStatus"];
+    purchaseOrderLineId: string | null;
+  }
+>({ purchaseOrderLineId, ...row }: T) {
+  return {
+    ...row,
+    status: (purchaseOrderLineId
+      ? "Ordered"
+      : row.status) as PurchaseRequisitionState
+  };
+}
+
+/** One requisition of the company, or undefined. */
+export async function getPurchaseRequisition(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; id: string }
+): Promise<PurchaseRequisition | undefined> {
+  const row = await selectPurchaseRequisitions(db, args.companyId)
+    .where("pr.id", "=", args.id)
+    .executeTakeFirst();
+  return row && toPurchaseRequisition(row);
+}
+
+/** One user's requisitions, newest first. */
+export async function getMyPurchaseRequisitions(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; limit: number }
+): Promise<PurchaseRequisition[]> {
+  const rows = await selectPurchaseRequisitions(db, args.companyId)
+    .where("pr.createdBy", "=", args.userId)
+    .orderBy("pr.createdAt", "desc")
+    .limit(args.limit)
+    .execute();
+  return rows.map(toPurchaseRequisition);
+}
+
+export type PurchaseRequisitionSupplierOption = {
+  supplierId: string;
+  name: string;
+  preferred: boolean;
+  unitPrice: number | null;
+  currencyCode: string | null;
+  supplierUnitOfMeasureCode: string | null;
+  conversionFactor: number;
+  minimumOrderQuantity: number | null;
+};
+
+export type PurchaseRequisitionQueueRow = PurchaseRequisition & {
+  quantityOnHand: number;
+  quantityOnOrder: number;
+  /** The item's active suppliers, the preferred one first. */
+  suppliers: PurchaseRequisitionSupplierOption[];
+  /** The chosen supplier's oldest Draft PO at the requisition's location. */
+  draftPurchaseOrder: { id: string; purchaseOrderId: string } | null;
+};
+
+/**
+ * The buyer queue: requisitions not yet ordered, soonest needed first, each
+ * with what the buyer decides on in one read — stock on hand and on order at
+ * its location, the item's active suppliers with their prices, and the chosen
+ * supplier's Draft PO there. Paged by (neededBy, id) after a cursor.
+ */
+export async function getPurchaseRequisitionQueue(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    locationId?: string | null;
+    after?: { neededBy: string; id: string } | null;
+    limit: number;
+  }
+): Promise<PurchaseRequisitionQueueRow[]> {
+  const { after, locationId } = args;
+  const rows = await selectPurchaseRequisitions(db, args.companyId)
+    .leftJoin("itemReplenishment as ir", (join) =>
+      join
+        .onRef("ir.itemId", "=", "pr.itemId")
+        .onRef("ir.companyId", "=", "pr.companyId")
+    )
+    .select((eb) => [
+      eb.fn
+        .coalesce(
+          eb
+            .selectFrom("itemStockQuantities as q")
+            .select((q) => q.fn.sum<number>("q.quantityOnHand").as("quantity"))
+            .whereRef("q.companyId", "=", "pr.companyId")
+            .whereRef("q.itemId", "=", "pr.itemId")
+            .whereRef("q.locationId", "=", "pr.locationId"),
+          eb.lit(0)
+        )
+        .as("quantityOnHand"),
+      eb.fn
+        .coalesce(
+          eb
+            .selectFrom("purchaseOrderLine as ool")
+            .innerJoin("purchaseOrder as oo", "oo.id", "ool.purchaseOrderId")
+            .select((o) =>
+              o.fn
+                .sum<number>(
+                  o(
+                    "ool.quantityToReceive",
+                    "*",
+                    o.fn.coalesce("ool.conversionFactor", o.lit(1))
+                  )
+                )
+                .as("quantity")
+            )
+            .whereRef("ool.companyId", "=", "pr.companyId")
+            .whereRef("ool.itemId", "=", "pr.itemId")
+            .whereRef("ool.locationId", "=", "pr.locationId")
+            .where("oo.status", "in", ON_ORDER_STATUSES),
+          eb.lit(0)
+        )
+        .as("quantityOnOrder"),
+      jsonArrayFrom(
+        eb
+          .selectFrom("supplierPart as sp")
+          .innerJoin("supplier as sup", "sup.id", "sp.supplierId")
+          .select((o) => [
+            "sp.supplierId",
+            "sup.name",
+            o(
+              "sp.supplierId",
+              "is not distinct from",
+              o.ref("ir.preferredSupplierId")
+            ).as("preferred"),
+            "sp.supplierUnitPrice as unitPrice",
+            o.fn
+              .coalesce("sp.currencyCode", "sup.currencyCode")
+              .as("currencyCode"),
+            "sp.supplierUnitOfMeasureCode",
+            "sp.conversionFactor",
+            "sp.minimumOrderQuantity"
+          ])
+          .whereRef("sp.companyId", "=", "pr.companyId")
+          .whereRef("sp.itemId", "=", "pr.itemId")
+          .where("sp.active", "=", true)
+          .where((o) =>
+            o(
+              o.fn.coalesce("sup.supplierStatus", o.val("Active")),
+              "=",
+              "Active"
+            )
+          )
+          .orderBy(
+            (o) =>
+              o(
+                "sp.supplierId",
+                "is not distinct from",
+                o.ref("ir.preferredSupplierId")
+              ),
+            "desc"
+          )
+          .orderBy("sup.name")
+      ).as("suppliers"),
+      jsonObjectFrom(
+        eb
+          .selectFrom("purchaseOrder as dpo")
+          .innerJoin("purchaseOrderDelivery as d", "d.id", "dpo.id")
+          .select(["dpo.id", "dpo.purchaseOrderId"])
+          .whereRef("dpo.companyId", "=", "pr.companyId")
+          .whereRef("dpo.supplierId", "=", "pr.supplierId")
+          .whereRef("d.locationId", "=", "pr.locationId")
+          .where("dpo.status", "=", "Draft")
+          .where("dpo.purchaseOrderType", "=", "Purchase")
+          .orderBy("dpo.createdAt")
+          .limit(1)
+      ).as("draftPurchaseOrder")
+    ])
+    .where("pr.status", "=", "Open")
+    .where("pr.purchaseOrderLineId", "is", null)
+    .$if(!!locationId, (qb) => qb.where("pr.locationId", "=", locationId!))
+    .$if(!!after, (qb) =>
+      qb.where((eb) =>
+        eb(
+          eb.refTuple("pr.neededBy", "pr.id"),
+          ">",
+          eb.tuple(after!.neededBy, after!.id)
+        )
+      )
+    )
+    .orderBy("pr.neededBy")
+    .orderBy("pr.id")
+    .limit(args.limit)
+    .execute();
+  return rows.map(
+    (row) => toPurchaseRequisition(row) as PurchaseRequisitionQueueRow
+  );
+}
+
+/** Points open, unordered requisitions at a supplier of the company; the ids changed. */
+export async function setPurchaseRequisitionSupplier(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; ids: string[]; supplierId: string }
+): Promise<string[]> {
+  const rows = await db
+    .updateTable("purchaseRequisition")
+    .set({
+      supplierId: args.supplierId,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "in", args.ids)
+    .where("companyId", "=", args.companyId)
+    .where("status", "=", "Open")
+    .where("purchaseOrderLineId", "is", null)
+    .where(({ exists, selectFrom }) =>
+      exists(
+        selectFrom("supplier")
+          .select("supplier.id")
+          .where("supplier.id", "=", args.supplierId)
+          .where("supplier.companyId", "=", args.companyId)
+      )
+    )
+    .returning("id")
+    .execute();
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Changes the quantity, date or note of a requester's own requisition while it
+ * is open and not yet ordered; false when there is no such requisition.
+ */
+export async function updatePurchaseRequisition(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    id: string;
+    quantity?: number;
+    neededBy?: string;
+    note?: string | null;
+  }
+): Promise<boolean> {
+  const row = await db
+    .updateTable("purchaseRequisition")
+    .set({
+      ...(args.quantity !== undefined && { quantity: args.quantity }),
+      ...(args.neededBy !== undefined && { neededBy: args.neededBy }),
+      ...(args.note !== undefined && { note: args.note }),
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", args.id)
+    .where("companyId", "=", args.companyId)
+    .where("createdBy", "=", args.userId)
+    .where("status", "=", "Open")
+    .where("purchaseOrderLineId", "is", null)
+    .returning("id")
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/**
+ * Moves open, unordered requisitions to Dismissed or Cancelled; the ids changed.
+ * `createdBy` limits it to one requester's own (a cancel).
+ */
+export async function closePurchaseRequisitions(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    ids: string[];
+    status: "Dismissed" | "Cancelled";
+    dismissedReason?: string;
+    createdBy?: string;
+  }
+): Promise<string[]> {
+  let query = db
+    .updateTable("purchaseRequisition")
+    .set({
+      status: args.status,
+      dismissedReason:
+        args.status === "Dismissed" ? (args.dismissedReason ?? null) : null,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "in", args.ids)
+    .where("companyId", "=", args.companyId)
+    .where("status", "in", purchaseRequisitionStatus.from(args.status))
+    .where("purchaseOrderLineId", "is", null);
+  if (args.createdBy) query = query.where("createdBy", "=", args.createdBy);
+  const rows = await query.returning("id").execute();
+  return rows.map((row) => row.id);
+}
+
+/** Which of the requisitions asked for changed, and which someone had already handled. */
+export function purchaseRequisitionChange(ids: string[], changed: string[]) {
+  const done = new Set(changed);
+  return {
+    changed,
+    alreadyHandled: ids.filter((id) => !done.has(id))
+  };
+}
+
+export type PurchaseRequisitionToOrder = {
+  id: string;
+  itemId: string;
+  itemReadableId: string;
+  itemName: string;
+  itemType: string | null;
+  unitOfMeasureCode: string | null;
+  purchasingBlocked: boolean;
+  quantity: number;
+  neededBy: string;
+  locationId: string;
+  jobId: string | null;
+  supplierId: string | null;
+  supplierCurrencyCode: string | null;
+  /** Per inventory unit, in the base currency: the price when the supplier part has none. */
+  itemUnitCost: number | null;
+  supplierPart:
+    | (RequisitionSupplierPart & {
+        supplierPartId: string | null;
+        supplierUnitOfMeasureCode: string | null;
+      })
+    | null;
+};
+
+/** The open, unordered requisitions among `ids`, with what their PO lines are priced from. */
+export async function getPurchaseRequisitionsToOrder(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; ids: string[] }
+): Promise<PurchaseRequisitionToOrder[]> {
+  const rows = await db
+    .selectFrom("purchaseRequisition as pr")
+    .innerJoin("item as i", "i.id", "pr.itemId")
+    .leftJoin("itemReplenishment as ir", (join) =>
+      join
+        .onRef("ir.itemId", "=", "pr.itemId")
+        .onRef("ir.companyId", "=", "pr.companyId")
+    )
+    .leftJoin("supplier as s", "s.id", "pr.supplierId")
+    .leftJoin("itemCost as ic", (join) =>
+      join
+        .onRef("ic.itemId", "=", "pr.itemId")
+        .onRef("ic.companyId", "=", "pr.companyId")
+    )
+    // the supplier's oldest active part for the item
+    .leftJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom("supplierPart as sp")
+          .select((o) => [
+            "sp.id",
+            "sp.supplierPartId",
+            "sp.supplierUnitPrice",
+            "sp.currencyCode",
+            "sp.conversionFactor",
+            "sp.minimumOrderQuantity",
+            "sp.orderMultiple",
+            "sp.supplierUnitOfMeasureCode",
+            jsonArrayFrom(
+              o
+                .selectFrom("supplierPartPrice as spp")
+                .select(["spp.quantity", "spp.supplierUnitPrice"])
+                .whereRef("spp.supplierPartId", "=", "sp.id")
+                .orderBy("spp.quantity")
+            ).as("priceBreaks")
+          ])
+          .whereRef("sp.companyId", "=", "pr.companyId")
+          .whereRef("sp.itemId", "=", "pr.itemId")
+          .whereRef("sp.supplierId", "=", "pr.supplierId")
+          .where("sp.active", "=", true)
+          .orderBy("sp.createdAt")
+          .limit(1)
+          .as("sp"),
+      (join) => join.onTrue()
+    )
+    .select((eb) => [
+      "pr.id",
+      "pr.itemId",
+      eb.fn
+        .coalesce("i.readableIdWithRevision", "i.readableId")
+        .as("itemReadableId"),
+      "i.name as itemName",
+      "i.type as itemType",
+      "i.unitOfMeasureCode",
+      eb.fn
+        .coalesce("ir.purchasingBlocked", eb.lit(false))
+        .as("purchasingBlocked"),
+      "pr.quantity",
+      "pr.neededBy",
+      "pr.locationId",
+      "pr.jobId",
+      "pr.supplierId",
+      "s.currencyCode as supplierCurrencyCode",
+      "ic.unitCost as itemUnitCost",
+      "sp.id as supplierPartRowId",
+      "sp.supplierPartId",
+      "sp.supplierUnitPrice",
+      "sp.currencyCode",
+      "sp.conversionFactor",
+      "sp.minimumOrderQuantity",
+      "sp.orderMultiple",
+      "sp.supplierUnitOfMeasureCode",
+      "sp.priceBreaks"
+    ])
+    .where("pr.companyId", "=", args.companyId)
+    .where("pr.id", "in", args.ids)
+    .where("pr.status", "=", "Open")
+    .where("pr.purchaseOrderLineId", "is", null)
+    .orderBy("pr.neededBy")
+    .orderBy("pr.id")
+    .execute();
+  return rows.map(
+    ({
+      supplierPartRowId,
+      supplierPartId,
+      supplierUnitPrice,
+      currencyCode,
+      conversionFactor,
+      minimumOrderQuantity,
+      orderMultiple,
+      supplierUnitOfMeasureCode,
+      priceBreaks,
+      ...row
+    }) => ({
+      ...row,
+      supplierPart: supplierPartRowId
+        ? {
+            supplierPartId,
+            supplierUnitPrice,
+            currencyCode,
+            conversionFactor,
+            minimumOrderQuantity,
+            orderMultiple,
+            supplierUnitOfMeasureCode,
+            priceBreaks: priceBreaks ?? []
+          }
+        : null
+    })
+  );
+}
+
+/** Each (supplier, location)'s oldest Draft purchase order, keyed `supplierId:locationId`. */
+export async function getDraftPurchaseOrdersFor(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    pairs: ReadonlyArray<{ supplierId: string; locationId: string }>;
+  }
+): Promise<
+  Map<
+    string,
+    {
+      id: string;
+      purchaseOrderId: string;
+      currencyCode: string | null;
+      exchangeRate: number;
+    }
+  >
+> {
+  if (args.pairs.length === 0) return new Map();
+  const rows = await db
+    .selectFrom("purchaseOrder as po")
+    .innerJoin("purchaseOrderDelivery as d", "d.id", "po.id")
+    .distinctOn(["po.supplierId", "d.locationId"])
+    .select([
+      "po.id",
+      "po.purchaseOrderId",
+      "po.supplierId",
+      "d.locationId",
+      "po.currencyCode",
+      "po.exchangeRate"
+    ])
+    .where("po.companyId", "=", args.companyId)
+    .where("po.status", "=", "Draft")
+    .where("po.purchaseOrderType", "=", "Purchase")
+    .where((eb) =>
+      eb(
+        eb.refTuple("po.supplierId", "d.locationId"),
+        "in",
+        args.pairs.map((p) => eb.tuple(p.supplierId, p.locationId))
+      )
+    )
+    .orderBy("po.supplierId")
+    .orderBy("d.locationId")
+    .orderBy("po.createdAt")
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      `${row.supplierId}:${row.locationId}`,
+      {
+        id: row.id,
+        purchaseOrderId: row.purchaseOrderId,
+        currencyCode: row.currencyCode,
+        exchangeRate: row.exchangeRate ?? 1
+      }
+    ])
+  );
+}
+
+export type PurchaseRequisitionLine = {
+  requisitionId: string;
+  supplierId: string;
+  purchaseOrderId: string;
+  purchaseOrderLineType: Database["public"]["Enums"]["purchaseOrderLineType"];
+  itemId: string;
+  description: string;
+  purchaseQuantity: number;
+  purchaseUnitOfMeasureCode: string | null;
+  inventoryUnitOfMeasureCode: string | null;
+  conversionFactor: number;
+  supplierUnitPrice: number;
+  exchangeRate: number;
+  supplierPartId: string | null;
+  taxCodeId: string | null;
+  taxPercent: number;
+  supplierTaxAmount: number;
+  requiredDate: string;
+  locationId: string;
+  jobId: string | null;
+};
+
+/**
+ * Orders requisitions onto Draft POs; call it in a transaction. The target POs
+ * are locked in id order (two buyers adding to one PO wait, never deadlock)
+ * and must still be Draft. Then the requisitions are locked, also in id order,
+ * and each one still open, unordered and for the supplier it was priced for
+ * gets its PO line. One someone else ordered, dismissed or re-pointed
+ * meanwhile is skipped. Returns the requisitions ordered, with their PO.
+ */
+export async function orderPurchaseRequisitionLines(
+  tx: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; lines: PurchaseRequisitionLine[] }
+): Promise<{ requisitionId: string; purchaseOrderId: string }[]> {
+  const { companyId, userId } = args;
+  if (args.lines.length === 0) return [];
+  const drafts = await tx
+    .selectFrom("purchaseOrder")
+    .select("id")
+    .where("id", "in", [...new Set(args.lines.map((l) => l.purchaseOrderId))])
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Draft")
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const lockedOrders = new Set(drafts.map((po) => po.id));
+
+  const claimed = await tx
+    .selectFrom("purchaseRequisition")
+    .select(["id", "supplierId"])
+    .where(
+      "id",
+      "in",
+      args.lines.map((l) => l.requisitionId)
+    )
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Open")
+    .where("purchaseOrderLineId", "is", null)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const supplierOf = new Map(claimed.map((r) => [r.id, r.supplierId]));
+  const lines = args.lines.filter(
+    (l) =>
+      lockedOrders.has(l.purchaseOrderId) &&
+      supplierOf.get(l.requisitionId) === l.supplierId
+  );
+  if (lines.length === 0) return [];
+  const orderIds = [...new Set(lines.map((l) => l.purchaseOrderId))];
+
+  // A line added by hand forfeits a planning PO's approval bypass; so does this one.
+  await tx
+    .updateTable("purchaseOrder")
+    .set({ createdFromPlanning: false })
+    .where("id", "in", orderIds)
+    .where("companyId", "=", companyId)
+    .where("createdFromPlanning", "=", true)
+    .execute();
+
+  const lastSortOrders = await tx
+    .selectFrom("purchaseOrderLine")
+    .select((eb) => ["purchaseOrderId", eb.fn.max("sortOrder").as("sortOrder")])
+    .where("purchaseOrderId", "in", orderIds)
+    .where("companyId", "=", companyId)
+    .groupBy("purchaseOrderId")
+    .execute();
+  const nextSortOrder = new Map(
+    lastSortOrders.map((row) => [
+      row.purchaseOrderId,
+      Number(row.sortOrder ?? 0)
+    ])
+  );
+  // Each line's sort order is unique on its PO, so it pairs the inserted row
+  // back with its requisition.
+  const placed = new Map<string, PurchaseRequisitionLine>();
+  const values = lines
+    .toSorted(
+      (a, b) =>
+        a.requiredDate.localeCompare(b.requiredDate) ||
+        a.requisitionId.localeCompare(b.requisitionId)
+    )
+    .map((line) => {
+      const sortOrder = (nextSortOrder.get(line.purchaseOrderId) ?? 0) + 1;
+      nextSortOrder.set(line.purchaseOrderId, sortOrder);
+      placed.set(`${line.purchaseOrderId}:${sortOrder}`, line);
+      return {
+        purchaseOrderId: line.purchaseOrderId,
+        companyId,
+        purchaseOrderLineType: line.purchaseOrderLineType,
+        itemId: line.itemId,
+        description: line.description,
+        purchaseQuantity: line.purchaseQuantity,
+        purchaseUnitOfMeasureCode: line.purchaseUnitOfMeasureCode,
+        inventoryUnitOfMeasureCode: line.inventoryUnitOfMeasureCode,
+        conversionFactor: line.conversionFactor,
+        supplierUnitPrice: line.supplierUnitPrice,
+        exchangeRate: line.exchangeRate,
+        supplierShippingCost: 0,
+        supplierPartId: line.supplierPartId,
+        taxCodeId: line.taxCodeId,
+        taxPercent: line.taxPercent,
+        supplierTaxAmount: line.supplierTaxAmount,
+        requiredDate: line.requiredDate,
+        locationId: line.locationId,
+        jobId: line.jobId,
+        sortOrder,
+        createdBy: userId
+      };
+    });
+  const inserted = await tx
+    .insertInto("purchaseOrderLine")
+    .values(values)
+    .returning(["id", "purchaseOrderId", "sortOrder"])
+    .execute();
+  const ordered = inserted.map((row) => {
+    const line = placed.get(`${row.purchaseOrderId}:${row.sortOrder}`)!;
+    return { requisitionId: line.requisitionId, lineId: row.id, line };
+  });
+
+  const [first, ...rest] = ordered;
+  await tx
+    .updateTable("purchaseRequisition")
+    .set((eb) => {
+      let lineOf = eb
+        .case()
+        .when("id", "=", first!.requisitionId)
+        .then(first!.lineId);
+      for (const row of rest) {
+        lineOf = lineOf.when("id", "=", row.requisitionId).then(row.lineId);
+      }
+      return {
+        purchaseOrderLineId: lineOf.end(),
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      };
+    })
+    .where(
+      "id",
+      "in",
+      ordered.map((row) => row.requisitionId)
+    )
+    .where("companyId", "=", companyId)
+    .execute();
+  return ordered.map((row) => ({
+    requisitionId: row.requisitionId,
+    purchaseOrderId: row.line.purchaseOrderId
+  }));
+}
+
+/** One outside processing line as Reprice prices it, in the order's currency. */
+export type OutsideProcessingRepricingLine = {
+  id: string;
+  jobReadableId: string | null;
+  purchaseQuantity: number;
+  currentUnitPrice: number;
+  newUnitPrice: number;
+};
+
+/** The outside processing lines of one process on an order, priced together. */
+export type OutsideProcessingRepricingGroup = {
+  processId: string;
+  processName: string;
+  baseTotal: number;
+  minimum: number;
+  total: number;
+  lines: OutsideProcessingRepricingLine[];
+};
+
+/** What Reprice would write on an order. */
+export type OutsideProcessingRepricing = {
+  id: string;
+  purchaseOrderId: string;
+  status: string;
+  currencyCode: string | null;
+  groups: OutsideProcessingRepricingGroup[];
+};
+
+type RepricedLine = OutsideProcessingRepricingLine & {
+  itemId: string | null;
+  taxCodeId: string | null;
+  taxPercent: number | null;
+  supplierTaxAmount: number | null;
+  supplierShippingCost: number | null;
+};
+
+/** The company's base currency: an order with no currency is in it. */
+const baseCurrencyOf = async (db: Kysely<KyselyDatabase>, companyId: string) =>
+  (
+    await db
+      .selectFrom("company")
+      .select("baseCurrencyCode")
+      .where("id", "=", companyId)
+      .executeTakeFirstOrThrow()
+  ).baseCurrencyCode;
+
+async function priceOrderOutsideProcessing(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string,
+  { lock = false }: { lock?: boolean } = {}
+): Promise<{
+  repricing: OutsideProcessingRepricing;
+  lines: RepricedLine[];
+  /** The rate the new prices are in. */
+  exchangeRate: number;
+} | null> {
+  const order = await db
+    .selectFrom("purchaseOrder")
+    .select(["id", "purchaseOrderId", "status", "currencyCode", "exchangeRate"])
+    .where("id", "=", purchaseOrderId)
+    .where("companyId", "=", companyId)
+    // Finalize takes no edit lock: the row lock makes it wait for the write.
+    .$if(lock, (query) => query.forNoKeyUpdate())
+    .executeTakeFirst();
+  if (!order) return null;
+  const rows = await db
+    .selectFrom("purchaseOrderLine as pol")
+    .innerJoin("jobOperation as jo", (join) =>
+      join
+        .onRef("jo.id", "=", "pol.jobOperationId")
+        .onRef("jo.companyId", "=", "pol.companyId")
+    )
+    .innerJoin("process as p", (join) =>
+      join
+        .onRef("p.id", "=", "jo.processId")
+        .onRef("p.companyId", "=", "jo.companyId")
+    )
+    .leftJoin("job as j", (join) =>
+      join
+        .onRef("j.id", "=", "pol.jobId")
+        .onRef("j.companyId", "=", "pol.companyId")
+    )
+    .select([
+      "pol.id",
+      "pol.itemId",
+      "pol.purchaseQuantity",
+      "pol.supplierUnitPrice",
+      "pol.supplierShippingCost",
+      "pol.supplierTaxAmount",
+      "pol.taxCodeId",
+      "pol.taxPercent",
+      "jo.processId",
+      "jo.operationUnitCost",
+      "jo.operationMinimumCost",
+      "p.name as processName",
+      "j.jobId as jobReadableId"
+    ])
+    .where("pol.purchaseOrderId", "=", purchaseOrderId)
+    .where("pol.companyId", "=", companyId)
+    .orderBy("pol.sortOrder")
+    .orderBy("pol.id")
+    .execute();
+
+  const byProcess = Map.groupBy(rows, (row) => row.processId!);
+  const groups: OutsideProcessingRepricingGroup[] = [];
+  const lines: RepricedLine[] = [];
+  for (const [processId, group] of byProcess) {
+    const price = priceOutsideProcessingLines(
+      group.map((row) => ({
+        quantity: row.purchaseQuantity ?? 0,
+        unitCost: row.operationUnitCost ?? 0,
+        minimumCost: row.operationMinimumCost ?? 0
+      })),
+      order.exchangeRate ?? 1
+    );
+    const priced = group.map((row, index) => ({
+      id: row.id,
+      jobReadableId: row.jobReadableId,
+      purchaseQuantity: row.purchaseQuantity ?? 0,
+      currentUnitPrice: row.supplierUnitPrice ?? 0,
+      newUnitPrice: price.lines[index]!.supplierUnitPrice
+    }));
+    groups.push({
+      processId,
+      processName: group[0]!.processName,
+      baseTotal: price.baseTotal,
+      minimum: price.minimum,
+      total: price.total,
+      lines: priced
+    });
+    group.forEach((row, index) => {
+      lines.push({
+        ...priced[index]!,
+        itemId: row.itemId,
+        taxCodeId: row.taxCodeId,
+        taxPercent: row.taxPercent,
+        supplierTaxAmount: row.supplierTaxAmount,
+        supplierShippingCost: row.supplierShippingCost
+      });
+    });
+  }
+  return {
+    repricing: {
+      id: order.id,
+      purchaseOrderId: order.purchaseOrderId,
+      status: order.status,
+      currencyCode: order.currencyCode,
+      groups
+    },
+    lines,
+    exchangeRate: order.exchangeRate ?? 1
+  };
+}
+
+/**
+ * What Reprice would write on an order: its outside processing lines priced
+ * together for each process, with one minimum for each process. Null when
+ * the order is not the company's.
+ */
+export async function readOutsideProcessingRepricing(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string
+): Promise<OutsideProcessingRepricing | null> {
+  return (
+    (await priceOrderOutsideProcessing(db, companyId, purchaseOrderId))
+      ?.repricing ?? null
+  );
+}
+
+/**
+ * Writes Reprice's prices on a Draft or Planned order, under the order's
+ * edit lock. The caller sends the prices the preview showed: when a job
+ * operation's cost changed since, the prices differ and nothing is written.
+ * A coded line's tax amount follows the new price, as a price edit's does.
+ * Like every manual line edit, it ends the order's planning origin.
+ */
+export async function repriceOutsideProcessingLines(
+  ctx: ServiceContext,
+  input: {
+    purchaseOrderId: string;
+    lines: { id: string; supplierUnitPrice: number }[];
+  }
+): Promise<{ updated: number } | ServiceError> {
+  const companyId = ctx.company.id;
+  return amendPurchaseOrder(ctx, input.purchaseOrderId, async () => {
+    const settled = await ctx.transaction(async (tx) => {
+      const db = tx.asSystem.pg as KyselyTx;
+      const priced = await priceOrderOutsideProcessing(
+        db,
+        companyId,
+        input.purchaseOrderId,
+        { lock: true }
+      );
+      if (!priced)
+        return new NotFoundRefusal({ message: "Purchase order not found" });
+      const { repricing, lines, exchangeRate } = priced;
+      if (!purchaseOrderStatus.is("staging", repricing.status)) {
+        return new RuleRefusal({
+          message: `${repricing.purchaseOrderId} is ${repricing.status}. Reprice works only on a Draft or Planned purchase order.`
+        });
+      }
+      if (lines.length === 0) {
+        return new RuleRefusal({
+          message: `${repricing.purchaseOrderId} has no outside processing lines`
+        });
+      }
+      const sent = new Map(
+        input.lines.map((line) => [line.id, line.supplierUnitPrice])
+      );
+      const unchanged =
+        sent.size === lines.length &&
+        lines.every(
+          (line) =>
+            sent.has(line.id) && equals(sent.get(line.id)!, line.newUnitPrice)
+        );
+      if (!unchanged) {
+        return new ConflictRefusal({
+          message: "Prices changed since the preview. Open Reprice again."
+        });
+      }
+
+      const itemIds = [
+        ...new Set(lines.flatMap((line) => (line.itemId ? [line.itemId] : [])))
+      ];
+      const codeIds = [
+        ...new Set(
+          lines.flatMap((line) => (line.taxCodeId ? [line.taxCodeId] : []))
+        )
+      ];
+      const restatesTax = lines.some(
+        (line) => line.taxCodeId || line.taxPercent
+      );
+      const currencyCode =
+        repricing.currencyCode ?? (await baseCurrencyOf(db, companyId));
+      const [items, codes, decimals] = await Promise.all([
+        itemIds.length > 0
+          ? db
+              .selectFrom("item")
+              .select(["id", "taxable"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", itemIds)
+              .execute()
+          : [],
+        codeIds.length > 0
+          ? db
+              .selectFrom("taxCode")
+              .select(["id", "calculationType"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", codeIds)
+              .execute()
+          : [],
+        // A line's tax follows its new price, in the order's currency (the
+        // company's when the order has none): a currency not set up refuses
+        // rather than keep a stale amount.
+        restatesTax ? currencyDecimals(db, companyId, currencyCode) : null
+      ]);
+      const taxable = new Map(items.map((item) => [item.id, item.taxable]));
+      const codeById = new Map(codes.map((code) => [code.id, code]));
+
+      const values: { id: string; price: number; tax: number | null }[] = [];
+      for (const line of lines) {
+        const base = taxableBase(
+          line.newUnitPrice,
+          line.purchaseQuantity,
+          line.supplierShippingCost ?? 0
+        );
+        const amount = decidePurchaseTaxAmount({
+          itemTaxable: line.itemId ? taxable.get(line.itemId) !== false : true,
+          tax: {
+            taxCodeId: line.taxCodeId,
+            taxPercent: line.taxPercent ?? undefined
+          },
+          code: line.taxCodeId ? (codeById.get(line.taxCodeId) ?? null) : null,
+          codeWasSent: false,
+          sentTaxAmount: undefined,
+          base,
+          currencyDecimals: decimals
+        });
+        if (amount.error !== null)
+          return new RuleRefusal({ message: amount.error });
+        values.push({
+          id: line.id,
+          price: line.newUnitPrice,
+          // An uncoded line's amount follows its percent, as the line form
+          // restates it when the price changes (`useTaxPair`).
+          tax:
+            amount.data ??
+            (line.taxPercent && decimals !== null
+              ? applyRate(base, line.taxPercent, decimals)
+              : line.supplierTaxAmount)
+        });
+      }
+
+      // An order planning made is no longer only planning's once a person
+      // changes its lines (`clearPlanningOrigin`).
+      await db
+        .updateTable("purchaseOrder")
+        .set({ createdFromPlanning: false })
+        .where("companyId", "=", companyId)
+        .where("id", "=", input.purchaseOrderId)
+        .where("createdFromPlanning", "=", true)
+        .execute();
+
+      const rows = sql.join(
+        values.map(
+          (value) =>
+            sql`(${value.id}::text, ${value.price}::numeric, ${value.tax}::numeric)`
+        )
+      );
+      // The prices are at the order's rate: a line added on another day's
+      // rate takes the order's, so its company-currency price is the cost.
+      const updated = await sql<{
+        id: string;
+      }>`UPDATE "purchaseOrderLine" AS t SET "supplierUnitPrice" = v."price", "supplierTaxAmount" = v."tax", "exchangeRate" = ${exchangeRate}::numeric, "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "price", "tax") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${input.purchaseOrderId} RETURNING t."id"`.execute(
+        db
+      );
+      if (updated.rows.length !== values.length) {
+        return new ConflictRefusal({
+          message: "Prices changed since the preview. Open Reprice again."
+        });
+      }
+      return { updated: updated.rows.length };
+    });
+    return settled.isErr() ? settled.error : settled.value;
+  });
+}
+
+/** An order that can take another order's outside processing lines. */
+export type OutsideProcessingMoveTarget = {
+  id: string;
+  purchaseOrderId: string;
+  status: string;
+};
+
+/**
+ * What Move lines can do with an order: the orders it can take the order's
+ * outside processing lines to, and those lines with their jobs.
+ */
+export type OutsideProcessingMoveTargets = {
+  orders: OutsideProcessingMoveTarget[];
+  lines: { id: string; jobReadableId: string | null }[];
+};
+
+/**
+ * The orders Move lines can take this order's outside processing lines to:
+ * the supplier's other Draft or Planned Outside Processing orders in the
+ * same currency (`outsideProcessingTargetRefusal`). Each line comes with its
+ * job: lines of several jobs for one part look the same otherwise. Null when
+ * the order is not the company's.
+ */
+export async function getOutsideProcessingMoveTargets(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string
+): Promise<OutsideProcessingMoveTargets | null> {
+  const source = await db
+    .selectFrom("purchaseOrder")
+    .select(["id", "supplierId", "currencyCode"])
+    .where("id", "=", purchaseOrderId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!source) return null;
+  const [lines, orders, baseCurrencyCode] = await Promise.all([
+    db
+      .selectFrom("purchaseOrderLine as pol")
+      .leftJoin("job as j", (join) =>
+        join
+          .onRef("j.id", "=", "pol.jobId")
+          .onRef("j.companyId", "=", "pol.companyId")
+      )
+      .select(["pol.id", "j.jobId as jobReadableId"])
+      .where("pol.purchaseOrderId", "=", source.id)
+      .where("pol.companyId", "=", companyId)
+      .where("pol.jobOperationId", "is not", null)
+      .orderBy("pol.sortOrder")
+      .orderBy("pol.id")
+      .execute(),
+    db
+      .selectFrom("purchaseOrder")
+      .select([
+        "id",
+        "purchaseOrderId",
+        "status",
+        "supplierId",
+        "currencyCode",
+        "purchaseOrderType"
+      ])
+      .where("companyId", "=", companyId)
+      .where("supplierId", "=", source.supplierId)
+      .where("id", "!=", source.id)
+      .where("purchaseOrderType", "=", "Outside Processing")
+      .where("status", "in", [...purchaseOrderStatus.sets.staging])
+      .orderBy("purchaseOrderId")
+      .execute(),
+    baseCurrencyOf(db, companyId)
+  ]);
+  const targets = orders
+    .filter(
+      (order) =>
+        outsideProcessingTargetRefusal(
+          { ...order, currencyCode: order.currencyCode ?? baseCurrencyCode },
+          {
+            supplierId: source.supplierId,
+            currencyCode: source.currencyCode ?? baseCurrencyCode
+          }
+        ) === null
+    )
+    .map(({ id, purchaseOrderId, status }) => ({
+      id,
+      purchaseOrderId,
+      status
+    }));
+  return { orders: targets, lines };
+}
+
+const countByLine = async (
+  query: Promise<{ lineId: string | null; count: string | number | bigint }[]>
+) => new Map((await query).map((row) => [row.lineId, Number(row.count)]));
+
+/**
+ * Moves outside processing lines from a Draft or Planned order to another
+ * one of the same supplier and currency, or to a new Draft order made from
+ * the first. Each line keeps its job, price and tax; Reprice on the target
+ * shares the minimum. Both orders stay under their edit locks and row locks
+ * for the whole move, so an edit or a second move of either waits for it.
+ */
+export async function movePurchaseOrderLines(
+  ctx: ServiceContext,
+  input: {
+    purchaseOrderId: string;
+    lineIds: string[];
+    targetPurchaseOrderId?: string;
+  }
+): Promise<
+  { purchaseOrderId: string; readableId: string; moved: number } | ServiceError
+> {
+  const companyId = ctx.company.id;
+  const targetId = input.targetPurchaseOrderId;
+  if (targetId === input.purchaseOrderId) {
+    return new ValidationRefusal({
+      message: "The lines are already on this purchase order"
+    });
+  }
+  return withPurchaseOrderEditLock(
+    ctx,
+    targetId ? [input.purchaseOrderId, targetId] : [input.purchaseOrderId],
+    async () => {
+      const settled = await ctx.transaction(async (tx) => {
+        const db = tx.asSystem.pg as KyselyTx;
+        // Row locks in id order: a status change of either order waits.
+        const orders = await db
+          .selectFrom("purchaseOrder")
+          .select([
+            "id",
+            "purchaseOrderId",
+            "status",
+            "supplierId",
+            "supplierContactId",
+            "supplierLocationId",
+            "currencyCode",
+            "exchangeRate",
+            "exchangeRateUpdatedAt",
+            "purchaseOrderType"
+          ])
+          .where("companyId", "=", companyId)
+          .where(
+            "id",
+            "in",
+            targetId
+              ? [input.purchaseOrderId, targetId]
+              : [input.purchaseOrderId]
+          )
+          .orderBy("id")
+          .forNoKeyUpdate()
+          .execute();
+        const source = orders.find(
+          (order) => order.id === input.purchaseOrderId
+        );
+        if (!source)
+          return new NotFoundRefusal({ message: "Purchase order not found" });
+        const baseCurrencyCode = await baseCurrencyOf(db, companyId);
+        const currencyCode = source.currencyCode ?? baseCurrencyCode;
+
+        const sourceRefusal = purchaseOrderMoveSourceRefusal({
+          purchaseOrderId: source.purchaseOrderId,
+          status: source.status
+        });
+        if (sourceRefusal) return new RuleRefusal({ message: sourceRefusal });
+
+        const target = targetId
+          ? orders.find((order) => order.id === targetId)
+          : undefined;
+        if (targetId) {
+          const targetRefusal = outsideProcessingTargetRefusal(
+            target && {
+              ...target,
+              currencyCode: target.currencyCode ?? baseCurrencyCode
+            },
+            { supplierId: source.supplierId, currencyCode }
+          );
+          if (targetRefusal) return new RuleRefusal({ message: targetRefusal });
+        }
+
+        const lines = await db
+          .selectFrom("purchaseOrderLine as pol")
+          .leftJoin("job as j", (join) =>
+            join
+              .onRef("j.id", "=", "pol.jobId")
+              .onRef("j.companyId", "=", "pol.companyId")
+          )
+          .select([
+            "pol.id",
+            "pol.jobId",
+            "pol.jobOperationId",
+            "pol.quantityShipped",
+            "pol.quantityReceived",
+            "pol.quantityInvoiced",
+            "j.jobId as jobReadableId"
+          ])
+          .where("pol.companyId", "=", companyId)
+          .where("pol.purchaseOrderId", "=", source.id)
+          .where("pol.id", "in", input.lineIds)
+          .orderBy("pol.sortOrder")
+          .orderBy("pol.id")
+          // The job is read alongside: lock only the lines.
+          .modifyEnd(sql`FOR NO KEY UPDATE OF pol`)
+          .execute();
+        if (lines.length !== input.lineIds.length) {
+          return new NotFoundRefusal({
+            message: "Purchase order line not found on this purchase order"
+          });
+        }
+
+        const ids = lines.map((line) => line.id);
+        const [
+          shipments,
+          receipts,
+          assetReceipts,
+          invoices,
+          nonConformances,
+          returns
+        ] = await Promise.all([
+          countByLine(
+            db
+              .selectFrom("shipmentLine")
+              .select((eb) => ["lineId", eb.fn.countAll().as("count")])
+              .where("companyId", "=", companyId)
+              .where("lineId", "in", ids)
+              .groupBy("lineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("receiptLine")
+              .select((eb) => ["lineId", eb.fn.countAll().as("count")])
+              .where("companyId", "=", companyId)
+              .where("lineId", "in", ids)
+              .groupBy("lineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("receiptFixedAssetLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("purchaseInvoiceLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("nonConformancePurchaseOrderLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("purchaseReturnOrderLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          )
+        ]);
+        for (const line of lines) {
+          const refusal = purchaseOrderLineMoveRefusal({
+            jobReadableId: line.jobReadableId,
+            jobOperationId: line.jobOperationId,
+            quantityShipped: line.quantityShipped,
+            quantityReceived: line.quantityReceived,
+            quantityInvoiced: line.quantityInvoiced,
+            shipmentOrReceiptLines:
+              (shipments.get(line.id) ?? 0) +
+              (receipts.get(line.id) ?? 0) +
+              (assetReceipts.get(line.id) ?? 0),
+            purchaseInvoiceLines: invoices.get(line.id) ?? 0,
+            nonConformanceLines: nonConformances.get(line.id) ?? 0,
+            purchaseReturnLines: returns.get(line.id) ?? 0
+          });
+          if (refusal) return new RuleRefusal({ message: refusal });
+        }
+
+        let destination: {
+          id: string;
+          purchaseOrderId: string;
+          exchangeRate: number;
+        };
+        if (target) {
+          destination = {
+            id: target.id,
+            purchaseOrderId: target.purchaseOrderId,
+            exchangeRate: target.exchangeRate ?? 1
+          };
+        } else {
+          const [delivery, payment] = await Promise.all([
+            db
+              .selectFrom("purchaseOrderDelivery")
+              .select(["locationId", "shippingMethodId", "shippingTermId"])
+              .where("id", "=", source.id)
+              .where("companyId", "=", companyId)
+              .executeTakeFirst(),
+            db
+              .selectFrom("purchaseOrderPayment")
+              .select([
+                "paymentTermId",
+                "invoiceSupplierId",
+                "invoiceSupplierContactId",
+                "invoiceSupplierLocationId"
+              ])
+              .where("id", "=", source.id)
+              .where("companyId", "=", companyId)
+              .executeTakeFirst()
+          ]);
+          const created = await insertOutsideProcessingPurchaseOrder(db, {
+            companyId,
+            userId: ctx.auditUserId,
+            supplierId: source.supplierId,
+            supplierContactId: source.supplierContactId,
+            supplierLocationId: source.supplierLocationId,
+            jobId: lines[0]!.jobId,
+            jobReadableId: lines[0]!.jobReadableId,
+            currencyCode,
+            exchangeRate: source.exchangeRate ?? 1,
+            exchangeRateUpdatedAt: source.exchangeRateUpdatedAt,
+            delivery: {
+              locationId: delivery?.locationId ?? null,
+              shippingMethodId: delivery?.shippingMethodId,
+              shippingTermId: delivery?.shippingTermId
+            },
+            payment: {
+              paymentTermId: payment?.paymentTermId,
+              invoiceSupplierId: payment?.invoiceSupplierId,
+              invoiceSupplierContactId: payment?.invoiceSupplierContactId,
+              invoiceSupplierLocationId: payment?.invoiceSupplierLocationId
+            }
+          });
+          destination = {
+            ...created,
+            exchangeRate: source.exchangeRate ?? 1
+          };
+        }
+
+        const last = await db
+          .selectFrom("purchaseOrderLine")
+          .select((eb) => eb.fn.max("sortOrder").as("sortOrder"))
+          .where("companyId", "=", companyId)
+          .where("purchaseOrderId", "=", destination.id)
+          .executeTakeFirst();
+        const after = Number(last?.sortOrder ?? 0);
+        const rows = sql.join(
+          lines.map(
+            (line, index) =>
+              sql`(${line.id}::text, ${after + index + 1}::numeric)`
+          )
+        );
+        const moved = await sql<{
+          id: string;
+        }>`UPDATE "purchaseOrderLine" AS t SET "purchaseOrderId" = ${destination.id}, "exchangeRate" = ${destination.exchangeRate}, "sortOrder" = v."sortOrder", "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "sortOrder") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${source.id} RETURNING t."id"`.execute(
+          db
+        );
+        if (moved.rows.length !== lines.length) {
+          return new ConflictRefusal({
+            message: "A line changed while it moved. Try again."
+          });
+        }
+
+        // An order planning made is no longer only planning's once a person
+        // changes its lines (`clearPlanningOrigin`).
+        await db
+          .updateTable("purchaseOrder")
+          .set({ createdFromPlanning: false })
+          .where("companyId", "=", companyId)
+          .where("id", "in", [source.id, destination.id])
+          .where("createdFromPlanning", "=", true)
+          .execute();
+
+        return {
+          purchaseOrderId: destination.id,
+          readableId: destination.purchaseOrderId,
+          moved: moved.rows.length
+        };
+      });
+      return settled.isErr() ? settled.error : settled.value;
+    }
+  );
 }

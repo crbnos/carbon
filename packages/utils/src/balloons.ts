@@ -9,9 +9,11 @@
 /** Callout / anchor stroke (orange border, hollow fill). */
 export const BALLOON_CALLOUT_STROKE = "#f97316";
 
-// A balloon is stored as the top-left corner of a box this size (normalized to
-// the page); the circle sits at the box's center. The plan editor places
-// balloons with the same box, so both views agree on where a circle is.
+/**
+ * A balloon is stored as the top-left corner of a box this size (normalized to
+ * the page); the circle sits at the box's center. The plan editor places
+ * balloons with the same box, so both views agree on where a circle is.
+ */
 export const BALLOON_W_NORM = 0.04;
 export const BALLOON_H_NORM = 0.04;
 

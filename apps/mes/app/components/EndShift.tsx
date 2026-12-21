@@ -11,11 +11,10 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { LuCircleStop } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { useUser } from "~/hooks";
-import type { action as endShiftAction } from "~/routes/x+/end-shift";
-import { getActiveJobOperationsByEmployee } from "~/services/operations.service";
-import type { Operation } from "~/services/types";
-import { path } from "~/utils/path";
+import { useUser } from "#/hooks";
+import type { action as endShiftAction } from "#/routes/x+/end-shift";
+import type { Operation } from "#/services/types";
+import { path } from "#/utils/path";
 import { ToolSurface, useToolSurface } from "./MoreSheet";
 
 export function EndShift() {
@@ -30,7 +29,6 @@ export function EndShift() {
   // Ending every operation is destructive: open on Cancel, not on the submit.
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (fetcher.data?.success === true) {
       surface.done();
@@ -40,6 +38,7 @@ export function EndShift() {
     if (fetcher.data?.success === false) {
       toast.error(fetcher.data?.message ?? t`Failed to end operations`);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [fetcher.data?.success]);
 
   const openModal = async () => {
@@ -49,10 +48,10 @@ export function EndShift() {
     });
 
     if (!carbon) return;
-    const { data, error } = await getActiveJobOperationsByEmployee(carbon, {
-      employeeId: user.id,
-      companyId: user.company.id
-    });
+    const { data, error } = await carbon.rpc(
+      "get_active_job_operations_by_employee",
+      { employee_id: user.id, company_id: user.company.id }
+    );
     if (error) {
       toastError(t`Failed to fetch active operations`, error);
     }

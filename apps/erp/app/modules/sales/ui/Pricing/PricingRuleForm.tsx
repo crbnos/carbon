@@ -17,7 +17,7 @@ import {
   Subheading,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import {
@@ -102,8 +102,8 @@ const PricingRuleForm = ({
   });
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.pricingRules": "Edit" })
+    : !permissions.has({ "sales.pricingRules": "Create" });
 
   return (
     <ModalDrawerProvider type="drawer">

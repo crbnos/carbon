@@ -48,8 +48,8 @@ import { SearchEmptyState } from "~/components/Layout/Topbar/Search/SearchEmptyS
 import { SearchFilterChips } from "~/components/Layout/Topbar/Search/SearchFilterChips";
 import type { EntityTypeFilter } from "~/components/Layout/Topbar/Search/types";
 import { useModules, useSettingsModule, useUser } from "~/hooks";
-import { useModuleSubmodules } from "~/hooks/useModuleSubmodules";
 import { useSubmoduleLayout } from "~/hooks/useModules";
+import { useModuleSubmodules } from "~/hooks/useModuleSubmodules";
 import useSettingsSubmodules from "~/modules/settings/ui/useSettingsSubmodules";
 import type { SearchResponse } from "~/routes/api+/search";
 import { useUIStore } from "~/stores/ui";
@@ -320,7 +320,10 @@ export const SearchModal = () => {
                             </span>
                           </span>
                         ) : (
-                          <VStack spacing={0} className="flex-1 min-w-0">
+                          <VStack
+                            spacing={0}
+                            className="flex-1 min-w-0 [&>*]:max-w-full"
+                          >
                             <span className="font-medium truncate">
                               {result.name}
                             </span>
@@ -435,7 +438,10 @@ export const SearchModal = () => {
                     <ResultIconContainer entityType={result.entityType}>
                       <ResultIcon entityType={result.entityType} />
                     </ResultIconContainer>
-                    <VStack spacing={0} className="flex-1 min-w-0">
+                    <VStack
+                      spacing={0}
+                      className="flex-1 min-w-0 [&>*]:max-w-full"
+                    >
                       <span className="font-medium text-foreground truncate">
                         {result.title}
                       </span>

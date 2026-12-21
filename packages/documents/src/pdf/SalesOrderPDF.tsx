@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { JSONContent } from "@carbon/react";
-import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils";
+import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils/format";
 import type { DocumentTemplate, ResolvedSection } from "../template";
 import {
   documentValues,
@@ -26,8 +26,8 @@ import {
   type TaxCodeSummaryRow,
   toTaxSummaryCodes
 } from "../utils/tax-summary";
-import { DocumentPage } from "./blocks/DocumentPage";
 import { documentChrome } from "./blocks/documentChrome";
+import { DocumentPage } from "./blocks/DocumentPage";
 import type { SalesOrderData, SalesOrderLocations } from "./blocks/salesOrder";
 import {
   buildSalesOrderVars,
@@ -74,7 +74,7 @@ const SalesOrderPDF = ({
   paymentTerms,
   shippingMethods,
   thumbnails,
-  locale,
+  formats,
   currencyDecimals,
   template,
   sections = {},
@@ -83,10 +83,10 @@ const SalesOrderPDF = ({
   partNumberDisplayDraft
 }: SalesOrderPDFProps) => {
   const currencyCode = salesOrder.currencyCode ?? company.baseCurrencyCode;
-  const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
+  const numberFormatter = getMoneyFormatter(formats, currencyDecimals);
   // The unit-price COLUMN is a rate, not a settlement amount — see
   // getRateFormatter. Totals/tax/shipping stay on numberFormatter.
-  const rateFormatter = getRateFormatter(locale, currencyDecimals);
+  const rateFormatter = getRateFormatter(formats, currencyDecimals);
 
   const resolved = resolveTemplate("salesOrder", template);
   const { theme, settings, footerSectionId } = resolved;
@@ -115,7 +115,7 @@ const SalesOrderPDF = ({
       salesOrderLocations,
       company,
       currencyCode,
-      locale,
+      formats,
       paymentTerms,
       shippingMethods,
       numberFormatter
@@ -140,7 +140,7 @@ const SalesOrderPDF = ({
   const data: SalesOrderData = {
     company,
     companySettings,
-    locale,
+    formats,
     salesOrder,
     salesOrderLines,
     salesOrderLocations,

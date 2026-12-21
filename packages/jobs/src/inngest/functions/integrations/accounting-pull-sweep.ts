@@ -16,7 +16,7 @@ import {
   type SyncContext
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 /**
  * Generic accounting pull sweep — the correctness guarantee behind every
  * provider's inbound sync (webhooks, where a provider supports them, are
@@ -347,9 +347,9 @@ async function sweepCompanyProvider(args: {
     await enqueueChange(change.entityType, change.remoteId, change.updatedAt);
   }
 
-  // Drain through the shared machinery (a RatelimitError propagates so the
-  // step retries; claimed rows stay In Flight and become re-claimable once
-  // stale)
+  // Drain through the shared machinery (a rate limit propagates so the
+  // step retries after the provider's Retry-After, with the unfinished rows
+  // back to Pending)
   const drain = await drainSyncOperations({
     client,
     database,
@@ -443,8 +443,12 @@ async function storePullCursor(
 }
 
 export const accountingPullSweepFunction = inngest.createFunction(
-  { id: "accounting-pull-sweep", retries: 2 },
-  { cron: "*/30 * * * *" }, // every 30 minutes
+  {
+    id: "accounting-pull-sweep",
+    retries: 2,
+    // every 30 minutes
+    triggers: { cron: "*/30 * * * *" }
+  },
   async ({ step }) => {
     const client = getCarbonServiceRole();
 

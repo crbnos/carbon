@@ -3,13 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { accountProfileValidator } from "@carbon/account";
-import { toResult } from "@carbon/api/service-fn.server";
-import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { error, success } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { validationError, validator } from "@carbon/form";
+import { validator } from "@carbon/form";
 import { RecordOutlet } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
   ActionFunctionArgs,
@@ -18,14 +17,7 @@ import type {
 } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { z } from "zod";
-import { getEmployeeSummary } from "~/modules/people/people.service";
 import { PersonPreview, PersonSidebar } from "~/modules/people/ui/Person";
-import { serviceContext } from "~/modules/service-context.server";
-import { getCompanySettings } from "~/modules/settings/settings.service";
-import {
-  updateOwnAvatar,
-  updatePersonAvatar
-} from "~/modules/users/users.server";
 import {
   getAllAttributeCategories,
   updatePublicAccount
@@ -38,19 +30,18 @@ export const handle: Handle = {
   breadcrumb: detailBreadcrumb(
     { breadcrumb: msg`People`, to: path.to.people },
     (data) => data?.employeeSummary?.name
-  ),
+  )
   // Required for Recently Viewed: the recorder only captures a match whose
   // handle has BOTH a detail breadcrumb and a module (mirrors every other detail
   // route, e.g. tool+/$itemId.tsx). Without it, viewing a person never records.
-  module: "people"
 };
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.employeeSummary?.name, "Person");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "people"
+  const { client, companyId, api } = await authorize(request, {
+    "people.employees": "View"
   });
 
   const { personId } = params;
@@ -58,9 +49,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [employeeSummary, attributeCategories, companySettings] =
     await Promise.all([
-      getEmployeeSummary(client, personId, companyId),
+      api.people.getEmployeeSummary({ employeeId: personId }),
       getAllAttributeCategories(client, personId, companyId),
-      getCompanySettings(client, companyId)
+      api.settings.getCompanySettings({})
     ]);
 
   if (employeeSummary.error) {
@@ -80,45 +71,31 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-const personPhotoValidator = z.object({
-  intent: z.literal("photo"),
-  path: z.string()
-});
+const personForm = z.discriminatedUnion("intent", [
+  accountProfileValidator.extend({ intent: z.literal("about") }),
+  z.object({ intent: z.literal("photo"), path: z.string() })
+]);
 
-export async function action({ request, params }: ActionFunctionArgs) {
-  assertIsPost(request);
-  const { personId } = params;
-  if (!personId) throw new Error("No person ID provided");
-  const formData = await request.formData();
-
-  // ProfilePhotoForm posts through a fetcher whose useAction toasts the result.
-  // The operations hold the permissions: your own photo saves like Account →
-  // Profile, with none; another person's needs people and users update.
-  if (formData.get("intent") === "photo") {
-    const auth = await requirePermissions(request, {});
-    const photo = await validator(personPhotoValidator).validate(formData);
-    if (photo.error) return validationError(photo.error);
-    const ctx = serviceContext(auth);
-    const { path } = photo.data;
-    return toResult(
-      personId === auth.userId
-        ? await updateOwnAvatar(ctx, { path })
-        : await updatePersonAvatar(ctx, { userId: personId, path })
-    );
-  }
-
-  const { client } = await requirePermissions(request, {
-    update: "people"
+export async function action(args: ActionFunctionArgs) {
+  const input = await validator(personForm).request(args, {
+    params: ["personId"]
   });
-  const validation = await validator(accountProfileValidator).validate(
-    formData
-  );
+  if ("invalid" in input) return input.invalid;
+  const { request } = args;
+  const { personId } = input.params;
+  const form = input.data;
 
-  if (validation.error) {
-    return validationError(validation.error);
+  // The operations hold the levels: your own photo needs none, as in the
+  // account settings; another person's needs Edit on Employees and Accounts.
+  if (form.intent === "photo") {
+    const { api, userId } = await authorize(request);
+    return personId === userId
+      ? api.users.updateOwnAvatar({ path: form.path })
+      : api.users.updatePersonAvatar({ userId: personId, path: form.path });
   }
 
-  const { firstName, lastName, about, phone } = validation.data;
+  const { client } = await authorize(request, { "people.employees": "Edit" });
+  const { firstName, lastName, about, phone } = form;
 
   const updateAccount = await updatePublicAccount(client, {
     id: personId,

@@ -16,7 +16,7 @@ import {
 } from "@carbon/auth/session.server";
 import { setClientCompanyId } from "@carbon/query/cache";
 import { Toaster, useNProgress } from "@carbon/react";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction
@@ -24,8 +24,10 @@ import type {
 import { Outlet, useLoaderData } from "react-router";
 import { path } from "~/utils/path";
 
-// The refreshed session reaches the client through this loader, and the
-// refresh asks for no other loader to re-run.
+/**
+ * The refreshed session reaches the client through this loader, and the
+ * refresh asks for no other loader to re-run.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = ({
   formAction,
   defaultShouldRevalidate

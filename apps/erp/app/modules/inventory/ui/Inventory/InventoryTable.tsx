@@ -14,7 +14,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -696,7 +696,8 @@ const InventoryTable = memo(
           }
         ]}
         primaryAction={
-          <div className="flex items-center gap-2">
+          // Wraps beside an open item panel instead of widening the list past it.
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Combobox
               aria-label={t`Location`}
               asButton

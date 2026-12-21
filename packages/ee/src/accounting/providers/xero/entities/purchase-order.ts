@@ -3,7 +3,8 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
-import { distributeRoundingResidual } from "@carbon/utils";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
+import { distributeRoundingResidual } from "@carbon/database/precision";
 import { createMappingService } from "../../../core/external-mapping";
 import {
   type Accounting,
@@ -143,6 +144,43 @@ export function xeroPurchaseOrderLineParts(
     { shipping: false, ...tax, netAmount: goods, taxAmount: split[0]! },
     { shipping: true, ...tax, netAmount: shipping, taxAmount: split[1]! }
   ];
+}
+
+/**
+ * The Xero lines of one PO line from its parts: the goods, naming its item,
+ * then its shipping. `taxTypes` is each part's mapped purchase rate (NONE for
+ * an untaxed legacy line). Pure — exported for tests.
+ */
+export function xeroPurchaseOrderLineItems(
+  line: XeroPurchaseOrderLine,
+  parts: XeroPurchaseOrderLinePart[],
+  taxTypes: string[],
+  itemCode?: string | null
+): Xero.PurchaseOrderLineItem[] {
+  // PO is non-posting — Xero accepts PO lines without AccountCode, so only
+  // send one when the line actually carries an account number (no blunt
+  // default-account-code fallback).
+  const accountCode = line.accountNumber ?? undefined;
+  return parts.map((part, index) => ({
+    ...(part.shipping
+      ? {
+          Description: line.description
+            ? `Shipping: ${line.description}`
+            : "Shipping",
+          Quantity: 1,
+          UnitAmount: part.netAmount
+        }
+      : {
+          Description: line.description ?? undefined,
+          Quantity: line.quantity,
+          UnitAmount: line.unitPrice,
+          ItemCode: itemCode?.slice(0, 30) ?? undefined
+        }),
+    AccountCode: accountCode,
+    TaxAmount: part.taxAmount,
+    LineAmount: part.netAmount,
+    TaxType: taxTypes[index]
+  }));
 }
 
 // Status mapping between Carbon and Xero
@@ -492,31 +530,12 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
           }
         }
 
-        // PO is non-posting — Xero accepts PO lines without AccountCode, so
-        // only send one when the line actually carries an account number
-        // (no blunt default-account-code fallback).
-        const accountCode = line.accountNumber ?? undefined;
-        return lineParts[index]!.map((part, partIndex) => ({
-          ...(part.shipping
-            ? {
-                Description: line.description
-                  ? `Shipping: ${line.description}`
-                  : "Shipping",
-                Quantity: 1,
-                UnitAmount: part.netAmount
-              }
-            : {
-                Description: line.description ?? undefined,
-                Quantity: line.quantity,
-                UnitAmount: line.unitPrice,
-                ItemCode: itemCode?.slice(0, 30) ?? undefined
-              }),
-          AccountCode: accountCode,
-          TaxAmount: part.taxAmount,
-          LineAmount: part.netAmount,
-          // The mapped purchase rate; NONE for an untaxed legacy line.
-          TaxType: taxTypes[index]![partIndex]
-        }));
+        return xeroPurchaseOrderLineItems(
+          line,
+          lineParts[index]!,
+          taxTypes[index]!,
+          itemCode
+        );
       })
     );
     const lineItems = lineItemGroups.flat();
@@ -621,7 +640,7 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
 
     if (existingLocalId) {
       // Update existing purchase order (mapping is handled by linkEntities in base class)
-      await tx
+      const mirrored = await tx
         .updateTable("purchaseOrder")
         .set({
           supplierId: supplierId ?? undefined,
@@ -634,7 +653,18 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
         })
         .where("id", "=", existingLocalId)
         .where("companyId", "=", this.companyId)
-        .execute();
+        .where(
+          "status",
+          "in",
+          data.status
+            ? purchaseOrderStatus.from(data.status)
+            : purchaseOrderStatus.states
+        )
+        .returning("id")
+        .executeTakeFirst();
+      // The remote moved it where Carbon's lifecycle refuses (reopened a
+      // document Carbon voided or closed): Carbon's state stands.
+      if (!mirrored) return existingLocalId;
 
       // Update lines
       await this.upsertLines(tx, existingLocalId, data.lines ?? []);
@@ -725,17 +755,15 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
           createdBy: po.createdBy,
           description: line.description,
           purchaseQuantity: line.quantity,
-          unitPrice: line.unitPrice,
+          // unitPrice, taxAmount and the extended prices are generated from
+          // the supplier's amounts and the exchange rate.
           supplierUnitPrice: line.unitPrice,
           itemId,
           accountId: line.accountNumber
             ? (accountIdMap.get(line.accountNumber) ?? null)
             : null,
           taxPercent: line.taxPercent,
-          taxAmount: line.taxAmount,
           supplierTaxAmount: line.taxAmount ?? 0,
-          extendedPrice: line.totalAmount,
-          supplierExtendedPrice: line.totalAmount,
           exchangeRate: po.exchangeRate ?? 1,
           purchaseOrderLineType: itemId ? "Part" : "G/L Account",
           supplierShippingCost: 0,
@@ -842,7 +870,7 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
   // 9. SHOULD SYNC: Only sync POs that are past Draft/Planned status
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroPurchaseOrder, Xero.PurchaseOrder>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {

@@ -11,6 +11,7 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { UserSelect } from "../Selectors";
@@ -60,7 +61,7 @@ const Users = ({
   };
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && (
         <FormLabel htmlFor={name} isOptional={fieldIsOptional}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

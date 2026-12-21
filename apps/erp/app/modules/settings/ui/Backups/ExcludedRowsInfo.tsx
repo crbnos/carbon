@@ -16,10 +16,12 @@ export type ExcludedRow = {
   cause?: "violation" | "cascade";
 };
 
-// "i" popover listing the exact table.column → refTable edges behind a
-// "rows excluded" line or a failed-backup banner, so support can act on them.
-// Product words live in the row's own line; exact names and the raw error live
-// here (copy rule D9 of the backup spec).
+/**
+ * "i" popover listing the exact table.column → refTable edges behind a
+ * "rows excluded" line or a failed-backup banner, so support can act on them.
+ * Product words live in the row's own line; exact names and the raw error live
+ * here (copy rule D9 of the backup spec).
+ */
 export function ExcludedRowsInfo({
   excludedRows,
   title,

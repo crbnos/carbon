@@ -5,6 +5,7 @@
 import { useEffect, useRef } from "react";
 import { hasOpenDialog } from "../utils/dialog";
 import { isEditableTarget } from "../utils/keyboard";
+import { markShortcutFired } from "../utils/shortcutOpen";
 
 const SEQUENCE_TIMEOUT_MS = 1500;
 /** Two printable keys closer than this are a scanner burst, not a human chord. */
@@ -100,6 +101,7 @@ export function useShortcutSequence({
       stateRef.current = result.state;
       if (result.match) {
         event.preventDefault();
+        markShortcutFired();
         mapRef.current[result.match]?.();
       }
     };

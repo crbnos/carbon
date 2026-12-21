@@ -3,6 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { Gate } from "@carbon/database/access";
+import { projectStatus } from "@carbon/database/lifecycle";
+import { EPSILON, equals, round } from "@carbon/database/precision";
 import {
   isPlanLayerField,
   PLAN_LAYER_FIELDS,
@@ -17,33 +20,34 @@ import {
   toPlanSnapshot
 } from "@carbon/database/project-plan";
 import { stripCsvFormulaPrefix } from "@carbon/files/csv";
+import { formatPercent, formatQuantity } from "@carbon/utils/format";
+import { estimateAtCompletion } from "@carbon/utils/project-billing";
+import {
+  type QualifiedHours,
+  type Section6765Input,
+  wageQres,
+  workCountryClass
+} from "@carbon/utils/rd-tax";
 import {
   computeWbsCodes,
-  EPSILON,
-  equals,
-  estimateAtCompletion,
-  formatPercent,
-  formatQuantity,
   isValidWbsCode,
-  type QualifiedHours,
-  round,
-  type Section6765Input,
-  type WbsNode,
+  type WbsNode
+} from "@carbon/utils/wbs";
+import {
   type WbsTemplateRow,
-  wageQres,
-  wbsTemplateParentCode,
-  workCountryClass
-} from "@carbon/utils";
+  wbsTemplateParentCode
+} from "@carbon/utils/wbs-templates";
 import { getDayOfWeek, parseDate, startOfWeek } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { type DiffEntry, diffFields, diffRows } from "../shared/diff";
+import { withContractRead } from "~/modules/sales/sales.models";
 import {
   methodType,
   months,
   optionalTiptapDoc,
   toTiptapDoc
 } from "../shared/shared.models";
+import { type DiffEntry, diffFields, diffRows } from "../shared/shared.utils";
 
 type Enums = Database["public"]["Enums"];
 
@@ -259,25 +263,15 @@ export const projectValidator = z
   );
 
 /**
- * The status changes the project header offers, by current status. Release
- * opens a Draft project to charges; Close is final.
+ * Whether the project header offers a change from `from` to `to`: a move of
+ * the project's machine. Release opens a Draft project to charges; Close is
+ * final.
  */
-export const projectStatusTransitions: Record<
-  ProjectStatus,
-  readonly ProjectStatus[]
-> = {
-  Draft: ["Released"],
-  Released: ["On Hold", "Technically Complete"],
-  "On Hold": ["Released", "Technically Complete"],
-  "Technically Complete": ["Released", "Closed"],
-  Closed: []
-};
-
 export function canChangeProjectStatus(
   from: ProjectStatus,
   to: ProjectStatus
 ): boolean {
-  return projectStatusTransitions[from].includes(to);
+  return projectStatus.next(from).includes(to);
 }
 
 /**
@@ -957,6 +951,12 @@ export function assertCanApprove(args: {
   }
 }
 
+/** Issue to Project moves stock to a project: its route and its sidebar entry. */
+export const PROJECT_ISSUE_GATE = {
+  "inventory.quantities": "Edit",
+  "projects.projects": "Edit"
+} as const satisfies Gate;
+
 export const projectIssueDirections = ["Issue", "Return"] as const;
 
 export const projectIssueValidator = z.object({
@@ -1256,7 +1256,7 @@ export function planElementDrop<
     e.parentId && byId.has(e.parentId) ? e.parentId : null;
 
   // The target may not sit in the dragged element's subtree.
-  for (let id: string | null = targetId; id; ) {
+  for (let id: string | null = targetId; id;) {
     if (id === elementId) return null;
     const current = byId.get(id);
     id = current ? parentOf(current) : null;
@@ -1732,7 +1732,7 @@ export type ProjectCostFigures = {
 
 // The estimate at completion lives in `@carbon/utils` so the Costs tab and
 // the contract funding notice compute it the same way.
-export { estimateAtCompletion } from "@carbon/utils";
+export { estimateAtCompletion } from "@carbon/utils/project-billing";
 
 /**
  * The Costs tab figures for each element (its subtree) and for the project.
@@ -2209,8 +2209,9 @@ export function evaluateFormula(
           case "/":
             if (right === 0) return fail("Division by zero");
             return left / right;
+          default:
+            return fail("Unknown operator");
         }
-        return fail("Unknown operator");
       }
       case "call": {
         const values = node.args.map(evaluate);
@@ -2930,20 +2931,16 @@ export function rewriteFormulaRefs(
 
 type CopyRow = Record<string, unknown>;
 
-/** The columns a copy never takes from its source; the caller sets them. */
-const COPY_AUDIT_KEYS = [
-  "companyId",
-  "createdBy",
-  "createdAt",
-  "updatedBy",
-  "updatedAt"
-] as const;
-
-/** The row without its audit columns (the type keeps them, as optional). */
-function withoutAudit<T extends CopyRow>(row: T): T {
-  const copy: CopyRow = { ...row };
-  for (const key of COPY_AUDIT_KEYS) delete copy[key];
-  return copy as T;
+/** The row without the audit columns a copy never takes from its source; the caller sets them. */
+function withoutAudit<T extends CopyRow>({
+  companyId,
+  createdBy,
+  createdAt,
+  updatedBy,
+  updatedAt,
+  ...row
+}: T) {
+  return row;
 }
 
 export type ProjectCopyElement = CopyRow & {
@@ -2957,18 +2954,30 @@ export type ProjectCopyElement = CopyRow & {
   parameterFormula: string | null;
 };
 
-export type ProjectCopySource = {
-  milestones: (CopyRow & { id: string })[];
-  elements: ProjectCopyElement[];
+type ProjectCopyLink = CopyRow & {
+  id: string;
+  fromElementId: string;
+  toElementId: string;
+};
+
+type ProjectCopyLine = CopyRow & { id: string; projectElementId: string };
+
+/** The rows a copy reads; each planned row keeps its source row's type. */
+export type ProjectCopySource<
+  Milestone extends CopyRow & { id: string } = CopyRow & { id: string },
+  Element extends ProjectCopyElement = ProjectCopyElement,
+  Link extends ProjectCopyLink = ProjectCopyLink,
+  Material extends ProjectCopyLine = ProjectCopyLine,
+  Labor extends ProjectCopyLine = ProjectCopyLine,
+  Cost extends ProjectCopyLine = ProjectCopyLine
+> = {
+  milestones: Milestone[];
+  elements: Element[];
   elementLabels: { projectElementId: string; projectLabelId: string }[];
-  links: (CopyRow & {
-    id: string;
-    fromElementId: string;
-    toElementId: string;
-  })[];
-  materials: (CopyRow & { id: string; projectElementId: string })[];
-  labor: (CopyRow & { id: string; projectElementId: string })[];
-  costs: (CopyRow & { id: string; projectElementId: string })[];
+  links: Link[];
+  materials: Material[];
+  labor: Labor[];
+  costs: Cost[];
 };
 
 /** The id prefixes of the copied tables, as the SQL `id()` defaults use them. */
@@ -2991,8 +3000,15 @@ export const projectCopyIdPrefixes = {
  * history is cleared: the element's asset, a test verdict, a link's suspect
  * flag and review, a material's issued quantity and its job or PO line.
  */
-export function planProjectCopy(
-  source: ProjectCopySource,
+export function planProjectCopy<
+  Milestone extends CopyRow & { id: string },
+  Element extends ProjectCopyElement,
+  Link extends ProjectCopyLink,
+  Material extends ProjectCopyLine,
+  Labor extends ProjectCopyLine,
+  Cost extends ProjectCopyLine
+>(
+  source: ProjectCopySource<Milestone, Element, Link, Material, Labor, Cost>,
   newProjectId: string,
   identifier: string,
   makeId: (prefix: string) => string,
@@ -3066,12 +3082,7 @@ export function planProjectCopy(
       verdictBy: null
     }));
 
-  const planLines = <
-    T extends CopyRow & { id: string; projectElementId: string }
-  >(
-    rows: T[],
-    prefix: string
-  ) =>
+  const planLines = <T extends ProjectCopyLine>(rows: T[], prefix: string) =>
     rows
       .filter((row) => elementIds.has(row.projectElementId))
       .map((row) => ({
@@ -3460,9 +3471,13 @@ export type BurnPoint = {
   actual: number | null;
 };
 
+/** Two years of daily points; a longer milestone is sampled to stay under it. */
+const BURN_SERIES_MAX_POINTS = 732;
+
 /**
- * One point per day from `startDate` to `endDate` (both `YYYY-MM-DD`): the
- * ideal hours, `plannedHours × day ÷ days`, and the cumulative posted hours of
+ * One point per day from `startDate` to `endDate` (both `YYYY-MM-DD`), or every
+ * Nth day when that would pass `BURN_SERIES_MAX_POINTS`, with the end date
+ * always included: the ideal hours, `plannedHours × day ÷ days`, and the cumulative posted hours of
  * `entries` up to that day (an entry before the start counts from day 0; one
  * after the end does not count). Days after `today`, when given, have no
  * actual. An end before the start gives no points.
@@ -3489,9 +3504,12 @@ export function buildBurnSeries(args: {
   const today = args.today ? parseDate(args.today) : null;
   const points: BurnPoint[] = [];
   let cumulative = 0;
+  let step = 1;
+  while (days / step > BURN_SERIES_MAX_POINTS - 2) step++;
   for (let day = 0; day <= days; day++) {
-    const date = start.add({ days: day });
     cumulative += hoursByDay[day] ?? 0;
+    if (day % step !== 0 && day !== days) continue;
+    const date = start.add({ days: day });
     points.push({
       date: date.toString(),
       day,
@@ -3788,6 +3806,75 @@ export function parseElementPlanFieldValue(
       return { value: raw };
   }
 }
+
+/**
+ * What the stored payload of an Add item inserts, per plan table: the
+ * plan-layer columns but the row's identity and project (an element Add also
+ * sets its progress fields). A column the payload leaves out takes its
+ * default; anything else in the payload is dropped.
+ */
+export const changeRequestAddPayloadValidators = {
+  projectElement: z.object({
+    parentId: z.string().nullish(),
+    wbsCode: z.string().nullish(),
+    sortOrder: z.number().optional(),
+    type: z.enum(projectElementTypes),
+    name: z.string(),
+    description: z.json().nullish(),
+    isChargeable: z.boolean().optional(),
+    budget: z.number().nullish(),
+    estimatedHours: z.number().nullish(),
+    itemId: z.string().nullish(),
+    trackedEntityId: z.string().nullish(),
+    requirementCategory: z.enum(requirementCategories).nullish(),
+    targetOperator: z.enum(requirementTargetOperators).nullish(),
+    targetValue: z.number().nullish(),
+    targetUpperValue: z.number().nullish(),
+    targetUnit: z.string().nullish(),
+    verificationMethod: z.enum(requirementVerificationMethods).nullish(),
+    actualParameterId: z.string().nullish(),
+    qualityDocumentId: z.string().nullish(),
+    parameterValue: z.number().nullish(),
+    parameterUnit: z.string().nullish(),
+    parameterSource: z.enum(parameterSources).nullish(),
+    parameterFormula: z.string().nullish(),
+    parameterItemField: z.string().nullish(),
+    parameterContingencyPercent: z.number().nullish(),
+    allocationPercent: z.number().nullish(),
+    stateId: z.string(),
+    ownerId: z.string().nullish(),
+    priority: z.enum(projectElementPriorities).optional(),
+    milestoneId: z.string().nullish(),
+    startDate: z.string().nullish(),
+    targetDate: z.string().nullish()
+  }),
+  projectElementLink: z.object({
+    fromElementId: z.string(),
+    toElementId: z.string(),
+    linkType: z.enum(projectElementLinkTypes)
+  }),
+  projectElementMaterial: z.object({
+    projectElementId: z.string(),
+    itemId: z.string(),
+    methodType: z.enum(methodType).optional(),
+    quantity: z.number(),
+    unitOfMeasureCode: z.string().nullish(),
+    requiredDate: z.string().nullish(),
+    unitCost: z.number().nullish()
+  }),
+  projectElementLabor: z.object({
+    projectElementId: z.string(),
+    laborCategoryId: z.string(),
+    hours: z.number(),
+    startDate: z.string().nullish(),
+    endDate: z.string().nullish()
+  }),
+  projectElementCost: z.object({
+    projectElementId: z.string(),
+    description: z.string(),
+    amount: z.number()
+  })
+} as const satisfies Record<ProjectPlanTable, z.ZodType>;
 
 /** One write a plan-layer route sends to a change request. */
 export type ChangeRequestChange = {
@@ -4118,21 +4205,28 @@ export function isProjectReportKey(value: string): value is ProjectReportKey {
 }
 
 /**
- * The modules a user must be able to view to run each report. The report
- * page, its CSV and the Reports list all read this one map.
+ * The page gate a user must pass to run each report. The report page, its
+ * CSV and the Reports list all read this one map.
  */
-export const projectReportPermissions: Record<
-  ProjectReportKey,
-  { view: string[] }
-> = {
-  "late-entries": { view: ["projects"] },
-  "missing-time": { view: ["projects"] },
-  "labor-transfers": { view: ["projects"] },
-  "timesheet-audit": { view: ["projects"] },
-  "labor-distribution": { view: ["projects", "people"] },
-  "cost-by-clin": { view: ["sales"] },
-  "rd-section-174a": { view: ["projects", "accounting"] },
-  "rd-form-6765-g": { view: ["projects", "accounting"] }
+export const projectReportPermissions: Record<ProjectReportKey, Gate> = {
+  "late-entries": { "projects.reports": "View" },
+  "missing-time": { "projects.reports": "View" },
+  "labor-transfers": { "projects.reports": "View" },
+  "timesheet-audit": { "projects.reports": "View" },
+  "labor-distribution": {
+    "projects.reports": "View",
+    "people.employees": "View"
+  },
+  // Either contracts list opens the contracts the report rolls up.
+  "cost-by-clin": withContractRead({ "projects.reports": "View" }),
+  "rd-section-174a": {
+    "projects.reports": "View",
+    "accounting.reporting": "View"
+  },
+  "rd-form-6765-g": {
+    "projects.reports": "View",
+    "accounting.reporting": "View"
+  }
 };
 
 /**
@@ -5174,7 +5268,7 @@ export type MspdiInput = {
 };
 
 /** Control characters XML 1.0 forbids even escaped: one makes the file unreadable. */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
+// oxlint-disable-next-line no-control-regex -- matching them is the point
 const XML_INVALID_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
 
 const xmlEscape = (value: string) =>

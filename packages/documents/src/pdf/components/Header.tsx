@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatCityStatePostalCode } from "@carbon/utils";
+import { formatCityStatePostalCode } from "@carbon/utils/address";
 import { Text, View } from "@react-pdf/renderer";
 import { DEFAULT_HEADER_OPTIONS, type HeaderOptions } from "../../template";
 import type { Company } from "../../types";
@@ -16,7 +16,6 @@ type HeaderProps = {
   documentSubId?: string | null;
   date?: string | null;
   currencyCode?: string | null;
-  locale?: string;
   /** Per-template display options (logo + which fields show). */
   options?: HeaderOptions;
   /**
@@ -71,7 +70,7 @@ const Header = ({
         {opts.showCompanyDetails ? (
           <View
             style={tw(
-              "flex flex-col grow items-center text-[9px] text-gray-800"
+              "flex flex-col grow items-start text-[9px] text-gray-800"
             )}
           >
             {company.name ? (

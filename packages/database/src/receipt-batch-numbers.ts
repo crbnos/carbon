@@ -4,6 +4,7 @@
 
 import { type Kysely, sql } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
+import { trackedEntityStatus } from "./lifecycle/index.ts";
 
 // Deliveries of one item against one purchase order on one day that still get
 // a generated number. Past it a line is left for the receiver to number.
@@ -125,9 +126,10 @@ export async function syncReceiptBatchQuantities(
     UPDATE "trackedEntity" te
     SET "quantity" = v.quantity,
         "status" = CASE
-          WHEN v.quantity <= 0 AND te."status" NOT IN ('Scrapped', 'Rejected')
+          WHEN v.quantity <= 0 AND te."status"::text = ANY(${[...trackedEntityStatus.from("Consumed", ["Available", "Reserved", "On Hold", "Consumed"])]}::text[])
             THEN 'Consumed'
-          WHEN v.quantity > 0 AND te."status" = 'Consumed' THEN 'On Hold'
+          WHEN v.quantity > 0 AND te."status"::text = ANY(${[...trackedEntityStatus.from("On Hold", ["Consumed"])]}::text[])
+            THEN 'On Hold'
           ELSE te."status"
         END::"trackedEntityStatus"
     FROM unnest(

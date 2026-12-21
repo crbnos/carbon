@@ -42,7 +42,8 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { async, groupBy } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { motion } from "motion/react";
@@ -58,8 +59,10 @@ import {
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { DateTime } from "~/components";
+import Money from "~/components/Money";
+import { CompanySettingsProvider, CurrenciesProvider } from "~/hooks";
+import { getCurrenciesList } from "~/modules/accounting/accounting.server";
 import { externalSupplierQuoteValidator } from "~/modules/purchasing/purchasing.models";
-import { recordSupplierQuoteLinkVisit } from "~/modules/purchasing/purchasing.server";
 import {
   getItemSupplierFiles,
   getSupplierQuoteByExternalLinkId,
@@ -74,6 +77,7 @@ import {
   supplierQuoteForSupplier
 } from "~/modules/purchasing/purchasing.utils";
 import { shareLinkContext } from "~/modules/service-context.server";
+import { getCompanySettings } from "~/modules/settings/settings.server";
 import { getCompany } from "~/modules/settings/settings.service";
 import { getBase64ImageFromSupabase } from "~/modules/shared/shared.service";
 import type { action } from "~/routes/api+/purchasing.digital-quote.$id";
@@ -119,13 +123,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     };
   }
 
-  const ctx = await shareLinkContext(quote.data);
-  if (ctx && quote.data.externalLinkId) {
-    await recordSupplierQuoteLinkVisit(ctx, {
-      externalLinkId: quote.data.externalLinkId
-    });
-  }
-
   if (
     quote.data.expirationDate &&
     new Date(quote.data.expirationDate) < new Date() &&
@@ -137,14 +134,35 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     };
   }
 
-  // No companySettings here: the page never reads it, and the row carries
-  // internal config (markups, notification groups, printing) that must not
-  // reach an unauthenticated supplier.
-  const [company, quoteLines, quoteLinePrices] = await Promise.all([
-    getCompany(serviceRole, quote.data.companyId),
-    getSupplierQuoteLines(serviceRole, quote.data.id),
-    getSupplierQuoteLinePricesByQuoteId(serviceRole, quote.data.id)
-  ]);
+  const ctx = await shareLinkContext(quote.data);
+
+  // Of companySettings only the amount display preference leaves the server:
+  // the row carries internal config (markups, notification groups, printing)
+  // that must not reach an unauthenticated supplier. The currencies API is
+  // permission-gated, so the page carries the group's configured decimals
+  // itself, as the customer quote page does.
+  const [company, quoteLines, quoteLinePrices, companySettings, currencies] =
+    await Promise.all([
+      getCompany(serviceRole, quote.data.companyId),
+      getSupplierQuoteLines(serviceRole, quote.data.id),
+      getSupplierQuoteLinePricesByQuoteId(serviceRole, quote.data.id),
+      ctx ? getCompanySettings(ctx, {}) : null,
+      ctx ? getCurrenciesList(ctx, {}) : null
+    ]);
+  // The amounts still render without them: padded, at CLDR's decimals.
+  const settings = companySettings?.isOk() ? companySettings.value : null;
+  const currencyList = currencies?.isOk() ? currencies.value : null;
+  const displayError = companySettings?.isErr()
+    ? companySettings.error
+    : currencies?.isErr()
+      ? currencies.error
+      : null;
+  if (displayError) {
+    logger.error("Failed to read a supplier quote's amount display settings", {
+      supplierQuoteId: quote.data.id,
+      error: displayError
+    });
+  }
 
   // The part files the quote was shared with (`sharedFilePaths`, picked when
   // it was sent), as links signed for an hour (a reload signs them again).
@@ -229,6 +247,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         prices: quoteLinePrices.data ?? []
       }),
       thumbnails: thumbnails,
+      companySettings: settings
+        ? { showCurrencyTrailingZeros: settings.showCurrencyTrailingZeros }
+        : null,
+      currencies: currencyList ?? [],
       files: Object.fromEntries(
         (quoteLines.data ?? []).flatMap((line) =>
           line.id && line.itemId
@@ -497,7 +519,7 @@ const LineItems = ({
                   thumbnail beside it, pushing the description past the card
                   edge. min-w-0 is what lets truncate bite. */}
               <VStack spacing={0} className="flex-1 min-w-0">
-                {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
+                {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
                 <div
                   className="flex flex-col cursor-pointer w-full min-w-0"
                   onClick={(e) => {
@@ -624,11 +646,6 @@ const LinePricing = ({
         : [1]; // Default to showing at least one row with quantity 1
 
   const isDisabled = !["Draft"].includes(quoteStatus || "");
-
-  const formatter = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: currencyCode
-  });
 
   // Get pricing data for a specific quantity
   const getPricingForQuantity = (qty: number) => {
@@ -938,7 +955,11 @@ const LinePricing = ({
                   </Td>
                 )}
                 <Td className="w-[150px]">
-                  {isSelected && total > 0 ? formatter.format(total) : "—"}
+                  {isSelected && total > 0 ? (
+                    <Money value={total} currency={currencyCode} />
+                  ) : (
+                    "—"
+                  )}
                 </Td>
               </Tr>
             );
@@ -1236,8 +1257,16 @@ export default function ExternalSupplierQuote() {
   switch (state) {
     case QuoteState.Valid:
       if (data) {
-        // TODO: Remove any (gaurav)
-        return <Quote data={data as any} />;
+        // The authenticated route these would otherwise be read from isn't
+        // mounted here, so the loader's copies are handed down.
+        return (
+          <CompanySettingsProvider value={data.companySettings ?? undefined}>
+            <CurrenciesProvider value={data.currencies}>
+              {/* TODO: Remove any (gaurav) */}
+              <Quote data={data as any} />
+            </CurrenciesProvider>
+          </CompanySettingsProvider>
+        );
       }
       return (
         <ErrorMessage

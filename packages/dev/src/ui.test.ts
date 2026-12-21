@@ -40,7 +40,10 @@ describe("steady", () => {
         return true;
       }
     } as unknown as NodeJS.WriteStream;
-    return { writes, out: steady(stream) };
+    const exits: (() => void)[] = [];
+    const out = steady(stream, (flush) => exits.push(flush));
+    const exit = () => exits.forEach((flush) => flush());
+    return { writes, out, exit };
   }
 
   it("sends the erase and the redraw in one write", () => {
@@ -52,13 +55,6 @@ describe("steady", () => {
       "\x1b[?2026h\x1b[1G\x1b[J◆  Pulling docker images...\x1b[?2026l"
     ]);
     expect(out.columns).toBe(80);
-  });
-
-  it("sends held writes when the process exits", () => {
-    const { writes, out } = fakeStream();
-    out.write("\x1b[?25h");
-    process.emit("exit", 0);
-    expect(writes).toEqual(["\x1b[?2026h\x1b[?25h\x1b[?2026l"]);
   });
 
   it("flushes cursor-only writes and runs their callbacks", async () => {

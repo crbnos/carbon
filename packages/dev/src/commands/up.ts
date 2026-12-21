@@ -36,7 +36,6 @@ import { withExponentialBackoff } from "../retry.js";
 import {
   assemblerMissingPrerequisite,
   installDeps,
-  installSkills,
   spawnApps,
   spawnAssembler,
   spawnEmailPreview,
@@ -93,6 +92,7 @@ import {
   waitForProxyReady
 } from "../services/portless.js";
 import { provisionWorktreeData } from "../services/shared-db.js";
+import { removeStaleSkillCopies } from "../services/skills.js";
 import { type Stack, stackAt } from "../stack.js";
 import { teardown } from "../teardown.js";
 import {
@@ -242,8 +242,10 @@ export async function up(opts: UpOpts = {}) {
   // Outside `tasks`, so pnpm's progress streams when it installs.
   if (await installDeps(root)) log.step("pnpm install");
   else log.info("pnpm install skipped (lockfile in sync)");
-  // The skill links are gitignored, and `prepare` runs only with an install.
-  if (await installSkills(root)) log.step("skills + rules linked");
+  // `.codex/` is gitignored, so no pull removes the copies an older setup made.
+  if (removeStaleSkillCopies(root) > 0) {
+    log.step("removed stale skill and rule copies from .codex");
+  }
   // Written once the installs are done: a failed install leaves the mode of
   // the stack that is still running.
   if (!borrowSlug) writeStackMode(slug, mode);
@@ -384,7 +386,7 @@ export async function up(opts: UpOpts = {}) {
   }
   if (!runsProcesses) {
     // The stack outlives crbn: so does the stripe listener.
-    stripe?.unref();
+    stripe?.nodeChildProcess.unref();
     outro("services up (run `crbn down` to stop)");
     return;
   }
@@ -701,7 +703,7 @@ async function setupPortless(
 // A root proxy writes /etc/hosts itself when routes.json changes (fs.watch),
 // a moment after the aliases land. Otherwise, or when it falls behind, sudo.
 async function ensureHostsFile() {
-  if (proxyRunsAsRoot()) {
+  if (await proxyRunsAsRoot()) {
     const synced = await waitUntil(async () => hostsFileInSync(), {
       timeoutMs: 3_000,
       intervalMs: 300

@@ -5,7 +5,7 @@
 import { getMESUrl } from "@carbon/auth";
 import { requireAuthSession } from "@carbon/auth/session.server";
 import { TooltipProvider } from "@carbon/react";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { Outlet } from "react-router";
 

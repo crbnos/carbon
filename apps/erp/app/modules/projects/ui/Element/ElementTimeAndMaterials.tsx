@@ -22,10 +22,11 @@ import {
   LuTimer
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
-  useQuantityFormatter
+  useQuantityFormatter,
+  useBaseCurrency
 } from "~/hooks";
 import { useItems, usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -38,13 +39,6 @@ import type {
   ElementOpenTimeRow
 } from "../../projects.service";
 import {
-  CostCard,
-  CostToolbar,
-  FigureSeparator,
-  NoMatchingCosts,
-  useCostTypeLabels
-} from "./CostCards";
-import {
   type ActualSort,
   type CostTypeFilter,
   type FoldedLedgerEntry,
@@ -53,6 +47,13 @@ import {
   matchesSearch,
   sortActualCards
 } from "./cost-cards";
+import {
+  CostCard,
+  CostToolbar,
+  FigureSeparator,
+  NoMatchingCosts,
+  useCostTypeLabels
+} from "./CostCards";
 import { OpenTimeAction } from "./OpenTimeAction";
 import type { PlanLineType } from "./plan-rows";
 import { TimesheetEntryStatus } from "./TimesheetEntryStatus";
@@ -138,7 +139,7 @@ export function ElementTimeAndMaterials({
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const formatMoney = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
   const { formatDate } = useDateFormatter();
   const typeLabels = useCostTypeLabels();
@@ -347,7 +348,7 @@ export function ElementTimeAndMaterials({
         ])}
         actions={
           <span className="px-1 text-sm font-medium tabular-nums">
-            {formatMoney.format(row.amount)}
+            <Money value={row.amount} currency={baseCurrency} />
           </span>
         }
       />
@@ -383,7 +384,7 @@ export function ElementTimeAndMaterials({
         ])}
         actions={
           <span className="px-1 text-sm font-medium tabular-nums">
-            {formatMoney.format(job.amount)}
+            <Money value={job.amount} currency={baseCurrency} />
           </span>
         }
         onOpen={() => navigate(path.to.job(job.jobId))}

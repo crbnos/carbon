@@ -51,6 +51,7 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
@@ -98,6 +99,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     consumableSummary: ConsumableSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -168,7 +170,6 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       setTrackingRefusals((count) => count + 1);
     }
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdate = useCallback(
     (
       field:
@@ -182,6 +183,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
         | "consumableId"
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
         | "mpn"
         | "unitOfMeasureCode",
       value: string | null
@@ -200,10 +202,10 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       );
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [itemId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateTags = useCallback(
     (value: string[]) => {
       const formData = new FormData();
@@ -221,10 +223,10 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.consumableSummary?.readableId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -239,6 +241,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.consumableSummary?.readableId]
   );
 
@@ -372,7 +375,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
           id={itemId}
           table="item"
           value={assignee ?? ""}
-          isReadOnly={!permissions.can("update", "parts")}
+          isReadOnly={!permissions.has({ "parts.consumables": "Edit" })}
         />
       </VStack> */}
 
@@ -553,6 +556,13 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
         itemId={itemId}
         taxable={routeDataFromRoute?.taxable}
         onChange={(value) => onUpdate("taxable", value)}
+      />
+      <ScrapReplacementProperty
+        itemId={itemId}
+        operatorPicksScrapReplacement={
+          routeDataFromRoute?.operatorPicksScrapReplacement
+        }
+        onChange={(value) => onUpdate("operatorPicksScrapReplacement", value)}
       />
       {routeData?.consumableSummary?.replenishmentSystem?.includes("Buy") && (
         <ValidatedForm

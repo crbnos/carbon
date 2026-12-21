@@ -1,0 +1,17 @@
+{
+  // The browser tests' own settings, so a machine that installed only what
+  // they load (@carbon/e2e-tests) can read them. The same as ../tsconfig.json,
+  // from one folder deeper.
+  "extends": "@carbon/config/tsconfig/app.json",
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", ".e2e"],
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "~/*": ["../../apps/erp/app/*"],
+      "@mes/*": ["../../apps/mes/app/*"],
+      "@packages/*": ["../../packages/*"],
+      "@tests/*": ["../*"]
+    }
+  }
+}

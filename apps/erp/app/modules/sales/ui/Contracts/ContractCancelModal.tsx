@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { currentPeriodEnd } from "@carbon/database/contract-schedule";
 import { ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -19,7 +20,7 @@ import {
   useDebounce,
   VStack
 } from "@carbon/react";
-import { currentPeriodEnd } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuCircleAlert } from "react-icons/lu";
@@ -97,9 +98,9 @@ const ContractCancelBody = ({
     setSubmittedDate(date);
     previewFetcher.submit(formData, { method: "post", action });
   }, 300);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the date is the only input; the debounced submitter is a new function each render
   useEffect(() => {
     if (endDate) submitPreview(endDate);
+    // oxlint-disable-next-line react/exhaustive-deps -- the date is the only input; the debounced submitter is a new function each render
   }, [endDate]);
 
   const isPreviewing =
@@ -110,10 +111,11 @@ const ContractCancelBody = ({
   const credit = preview ? currencyFormatter.format(preview.credit) : "";
   const removed = preview?.removedInvoices ?? 0;
   // The credit is a credit memo, which needs the invoicing permission.
-  const canCredit = permissions.can("create", "invoicing");
+  const canCredit = permissions.has({ "invoicing.creditMemos": "Create" });
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "contract.cancel")}
       validator={customerContractCancelValidator}
       method="post"
       action={action}
@@ -196,7 +198,9 @@ const ContractCancelBody = ({
         <Submit
           variant="destructive"
           isDisabled={
-            !endDate || isRefused || !permissions.can("update", "sales")
+            !endDate ||
+            isRefused ||
+            !permissions.has({ "sales.serviceContracts": "Edit" })
           }
         >
           <Trans>Cancel Contract</Trans>

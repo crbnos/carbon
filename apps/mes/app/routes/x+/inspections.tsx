@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import {
@@ -30,25 +30,26 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import type { ColumnFilter } from "~/components/Filter";
-import { ActiveFilters, Filter, useFilters } from "~/components/Filter";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { AssigneeTags } from "~/components/OperationCardParts";
-import SearchFilter from "~/components/SearchFilter";
-import { userContext } from "~/context";
-import { useUrlParams } from "~/hooks";
-import { getWorkCentersByCompany } from "~/services/operations.service";
+import { DateTime } from "#/components";
+import type { ColumnFilter } from "#/components/Filter";
+import { ActiveFilters, Filter, useFilters } from "#/components/Filter";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { AssigneeTags } from "#/components/OperationCardParts";
+import SearchFilter from "#/components/SearchFilter";
+import { userContext } from "#/context";
+import { useUrlParams } from "#/hooks";
+import { getWorkCentersByCompany } from "#/services/operations.service";
 import {
   getInspectionJobOperations,
   getInspectionReceiptLines,
   getOpenInspections
-} from "~/services/quality.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { withOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/quality.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["inspection"]
@@ -69,7 +70,10 @@ function filterValues(filters: string[], key: string): string[] {
 }
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(
+    request,
+    QUEUES.inspections.gate
+  );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const locationId = context.get(userContext)?.locationId;
 
@@ -365,7 +369,6 @@ export default function InspectionsRoute() {
   const [activeTab, setActiveTab] = useState("all");
   // Phones: the tab row scrolls sideways; keep the active tab in view.
   const tabsListRef = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the active tab changes
   useEffect(() => {
     tabsListRef.current
       ?.querySelector<HTMLElement>('[data-state="active"]')

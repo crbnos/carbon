@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+
 /** Sample data for previewing the Stock Transfer template. Cast `any`. */
 export const SAMPLE_STOCK_TRANSFER = {
   company: {
@@ -42,9 +44,21 @@ export const SAMPLE_STOCK_TRANSFER = {
       toStorageUnitName: "Bin C1",
       requiresSerialTracking: false,
       requiresBatchTracking: false
+    },
+    {
+      // No source bin: picked from any bin.
+      id: "line-3",
+      itemReadableId: "SPACER-8",
+      itemDescription: "Nylon Spacer",
+      quantity: 100,
+      unitOfMeasure: "EA",
+      fromStorageUnitName: null,
+      toStorageUnitName: "Bin C2",
+      requiresSerialTracking: false,
+      requiresBatchTracking: false
     }
   ],
   location: { name: "Main Warehouse" },
   thumbnails: {},
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

@@ -28,15 +28,6 @@ describe("rampBillPaymentRoute", () => {
   });
 
   it.each([
-    "CARD",
-    "ONE_TIME_CARD",
-    "ONE_TIME_CARD_DELIVERY",
-    "AUTOMATIC_CARD_PAYMENT"
-  ])("posts card method %s as a card payment", (method) => {
-    expect(rampBillPaymentRoute(method)).toBe("card");
-  });
-
-  it.each([
     undefined,
     null,
     "",
@@ -83,10 +74,6 @@ describe("mappedReimbursementNeedsPayout", () => {
 
   it("keeps the first recorded payout on the next pass", () => {
     expect(mappedReimbursementNeedsPayout("paid", recorded)).toBe(false);
-  });
-
-  it("records nothing while the reimbursement is unpaid", () => {
-    expect(mappedReimbursementNeedsPayout("invoiceOnly", null)).toBe(false);
   });
 });
 

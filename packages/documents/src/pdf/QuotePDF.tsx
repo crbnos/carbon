@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { JSONContent } from "@carbon/react";
-import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils";
+import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils/format";
 import type { DocumentTemplate, ResolvedSection } from "../template";
 import {
   documentValues,
@@ -23,8 +23,8 @@ import {
   type TaxSummaryLine,
   toTaxSummaryCodes
 } from "../utils/tax-summary";
-import { DocumentPage } from "./blocks/DocumentPage";
 import { documentChrome } from "./blocks/documentChrome";
+import { DocumentPage } from "./blocks/DocumentPage";
 import type { QuoteCustomerDetails, QuoteData } from "./blocks/quote";
 import { buildQuoteVars, quoteBlockRegistry } from "./blocks/quote";
 
@@ -77,7 +77,7 @@ const QuotePDF = ({
   shipment,
   terms,
   thumbnails,
-  locale,
+  formats,
   currencyDecimals,
   template,
   sections = {},
@@ -88,7 +88,7 @@ const QuotePDF = ({
   const currencyCode = quote.currencyCode ?? company.baseCurrencyCode;
   const shouldConvertCurrency =
     !!currencyCode && currencyCode !== company.baseCurrencyCode;
-  const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
+  const numberFormatter = getMoneyFormatter(formats, currencyDecimals);
 
   // A No Quote line is the company's own decision not to bid — the customer
   // never sees it, its prices, or its lead time.
@@ -211,7 +211,7 @@ const QuotePDF = ({
       printDate,
       company,
       currencyCode,
-      locale,
+      formats,
       payment,
       paymentTerms,
       shipment,
@@ -239,7 +239,7 @@ const QuotePDF = ({
   const data: QuoteData = {
     company,
     companySettings,
-    locale,
+    formats,
     quote,
     quoteLines,
     quoteLinePrices,

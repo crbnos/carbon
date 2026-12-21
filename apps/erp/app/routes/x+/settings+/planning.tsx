@@ -2,39 +2,39 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { Heading, ScrollArea, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { z } from "zod";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggleGroup } from "~/components/SettingToggle";
 import {
   forecastConsumptionValidator,
   mrpScheduleValidator,
   planningHorizonValidator,
+  planningWeekStartDayValidator,
   rescheduleToleranceValidator,
   settingsToggle
 } from "~/modules/settings/settings.models";
+import { getItemPostingGroupResponsibilities } from "~/modules/settings/settings.service";
 import {
-  getCompanySettings,
-  getItemPostingGroupResponsibilities
-} from "~/modules/settings/settings.service";
-import {
-  CalendarWeeksCard,
+  CalendarWeeksToggle,
   ForecastConsumptionCard,
   MrpScheduleCard,
   PlanningHorizonCard,
-  PlanningPurchaseOrderApprovalCard,
+  PlanningPurchaseOrderApprovalToggle,
+  ReorderPointFromStockToggle,
   RescheduleToleranceCard,
-  ResponsibleEmployeeCard
+  ResponsibleEmployeeCard,
+  WeekStartDayCard
 } from "~/modules/settings/ui/Planning";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -47,13 +47,13 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { client, companyId, api } = await authorize(request, {
+    "settings.planning": "View"
   });
 
   const [companySettings, locations, itemGroups, responsibilities] =
     await Promise.all([
-      getCompanySettings(client, companyId),
+      api.settings.getCompanySettings({}),
       client
         .from("location")
         .select("id, name, responsibleEmployee")
@@ -108,6 +108,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     skipApprovalForPlanningPurchaseOrders:
       companySettings.data.skipApprovalForPlanningPurchaseOrders ?? true,
     useCalendarWeeks: companySettings.data.useCalendarWeeks ?? false,
+    planningWeekStartDay: companySettings.data.planningWeekStartDay ?? "Sunday",
+    planReorderPointItemsFromStock:
+      companySettings.data.planReorderPointItemsFromStock ?? false,
     locations: locations.data ?? [],
     itemGroups: itemGroups.data ?? [],
     responsibilities: responsibilities.data ?? []
@@ -160,6 +163,10 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
     "skipApprovalForPlanningPurchaseOrders"
   ),
   settingsToggle("setCalendarWeeks", "useCalendarWeeks"),
+  planningWeekStartDayValidator
+    .extend({ intent: z.literal("setWeekStartDay") })
+    .transform(({ planningWeekStartDay }) => ({ planningWeekStartDay })),
+  settingsToggle("setReorderPointFromStock", "planReorderPointItemsFromStock"),
   rescheduleToleranceValidator
     .extend({ intent: z.literal("setTolerance") })
     .transform(({ days }) => ({ rescheduleToleranceDays: days })),
@@ -182,7 +189,7 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(planningSettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updatePlanningSettings(input.data);
 }
 
@@ -196,6 +203,8 @@ export default function PlanningSettingsRoute() {
     mrpRunTime,
     skipApprovalForPlanningPurchaseOrders,
     useCalendarWeeks,
+    planningWeekStartDay,
+    planReorderPointItemsFromStock,
     locations,
     itemGroups,
     responsibilities
@@ -225,12 +234,20 @@ export default function PlanningSettingsRoute() {
           backwardPeriods={forecastConsumptionBackwardPeriods}
           forwardPeriods={forecastConsumptionForwardPeriods}
         />
-        <CalendarWeeksCard useCalendarWeeks={useCalendarWeeks} />
-        <PlanningPurchaseOrderApprovalCard
-          skipApprovalForPlanningPurchaseOrders={
-            skipApprovalForPlanningPurchaseOrders
-          }
-        />
+        <SettingToggleGroup>
+          <ReorderPointFromStockToggle
+            planReorderPointItemsFromStock={planReorderPointItemsFromStock}
+          />
+          <CalendarWeeksToggle useCalendarWeeks={useCalendarWeeks} />
+        </SettingToggleGroup>
+        <WeekStartDayCard planningWeekStartDay={planningWeekStartDay} />
+        <SettingToggleGroup>
+          <PlanningPurchaseOrderApprovalToggle
+            skipApprovalForPlanningPurchaseOrders={
+              skipApprovalForPlanningPurchaseOrders
+            }
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Ownership</Trans>

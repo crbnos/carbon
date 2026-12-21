@@ -23,7 +23,7 @@ import {
 import { shareLinkContext } from "~/modules/service-context.server";
 import { createIssueFromSlack } from "~/modules/shared/shared.server";
 
-// nodejs runtime: the Slack signature check uses node:crypto.
+/** nodejs runtime: the Slack signature check uses node:crypto. */
 export const config = { runtime: "nodejs" };
 
 const logger = getLogger("erp", "slack", "interactive");
@@ -457,7 +457,7 @@ async function handleViewSubmission(
       priority:
         values.severity_block?.severity?.selected_option?.value || "Medium"
     });
-    if (created.error) {
+    if (created.isErr()) {
       logger.error("Error creating Issue", { error: created.error });
       return failed;
     }

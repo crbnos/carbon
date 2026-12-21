@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { IconButton, Input, NumberField, NumberInput } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuTrash } from "react-icons/lu";
 import { AccountControlled } from "~/components/Form";
@@ -23,13 +24,13 @@ import type {
  * - From 40rem: one row — number, account & details, debit, credit, delete.
  *   Each amount column is up to 176px, room for "$12,345,678.00" in the mono
  *   input font (~118px) plus padding; grid fills a fixed maximum before a 1fr
- *   track gets the rest, so the account gives way, never below 10rem.
+ *   track gets the rest, so the account gives way, never below 12.5rem.
  * - Narrower: the account & details span the row, and debit and credit sit
  *   side by side beneath them, each labelled. A single row there leaves the
  *   account a sliver and clips everything in it.
  */
 export const journalLineGridClassName =
-  "grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_32px] gap-x-3 gap-y-2 @min-[40rem]:grid-cols-[auto_minmax(10rem,1fr)_minmax(0,176px)_minmax(0,176px)_32px] @min-[40rem]:gap-3";
+  "grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_32px] gap-x-3 gap-y-2 @min-[40rem]:grid-cols-[auto_minmax(12.5rem,1fr)_minmax(0,176px)_minmax(0,176px)_32px] @min-[40rem]:gap-3";
 
 /** Where each cell sits in `journalLineGridClassName`, narrow then wide. */
 export const journalLineCell = {
@@ -102,7 +103,7 @@ const JournalLineRow = ({
   };
 
   return (
-    <div className="group">
+    <div role="group" aria-label={t`Line ${lineNumber}`} className="group">
       <div
         className={`${journalLineGridClassName} items-start py-4 px-4 transition-colors hover:bg-muted/30`}
       >
@@ -145,7 +146,10 @@ const JournalLineRow = ({
         </div>
 
         {/* Debit */}
-        <div className={journalLineCell.debit}>
+        <div
+          data-testid={getTestId("field", "debit")}
+          className={journalLineCell.debit}
+        >
           <div className={journalLineCell.narrowLabel}>
             <Trans>Debit</Trans>
           </div>
@@ -166,7 +170,10 @@ const JournalLineRow = ({
         </div>
 
         {/* Credit */}
-        <div className={journalLineCell.credit}>
+        <div
+          data-testid={getTestId("field", "credit")}
+          className={journalLineCell.credit}
+        >
           <div className={journalLineCell.narrowLabel}>
             <Trans>Credit</Trans>
           </div>

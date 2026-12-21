@@ -7,7 +7,7 @@ import {
   formatDateTime,
   formatRelativeTime,
   formatTimeAgo
-} from "@carbon/utils";
+} from "@carbon/utils/date";
 import { useLocale } from "@react-aria/i18n";
 import { useCallback } from "react";
 

@@ -6,14 +6,19 @@ import type { ShortcutHelpEntry } from "@carbon/react";
 import { ShortcutHelpOverlay } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { MES_NAV_SHORTCUTS, SHORTCUTS, START_STOP_SHORTCUT } from "~/shortcuts";
+import { useAllowedQueues } from "#/hooks/useAllowedQueues";
+import { SHORTCUTS, START_STOP_SHORTCUT } from "#/shortcuts";
+import { QUEUE_SHORTCUTS, useQueueTitles } from "./AppSidebar";
 
 /**
  * MES `?` help overlay. Every entry is built from the central shortcut
- * definitions in ~/shortcuts — never write a combo literal here.
+ * definitions in #/shortcuts — never write a combo literal here.
  */
 const ShortcutHelp = () => {
   const { t } = useLingui();
+  // A hidden queue has no shortcut (AppSidebar binds allowed queues only).
+  const allowed = useAllowedQueues();
+  const titles = useQueueTitles();
 
   const entries = useMemo<ShortcutHelpEntry[]>(() => {
     const general = t`General`;
@@ -41,51 +46,12 @@ const ShortcutHelp = () => {
         description: t`Show keyboard shortcuts`,
         group: general
       },
-      {
-        shortcut: MES_NAV_SHORTCUTS.operations,
-        description: t`Schedule`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.assigned,
-        description: t`Assigned`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.active,
-        description: t`Active`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.recent,
-        description: t`Recent`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.jobs,
-        description: t`Jobs`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.maintenance,
-        description: t`Maintenance`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.picking,
-        description: t`Picking`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.service,
-        description: t`Service`,
-        group: navigation
-      },
-      {
-        shortcut: MES_NAV_SHORTCUTS.inspections,
-        description: t`Inspections`,
-        group: navigation
-      },
+      ...allowed.flatMap((key) => {
+        const shortcut = QUEUE_SHORTCUTS[key];
+        return shortcut
+          ? [{ shortcut, description: titles[key], group: navigation }]
+          : [];
+      }),
       // AssemblyView owns these bindings (apps/mes/app/components/AssemblyView.tsx);
       // they are listed here for discoverability.
       {
@@ -104,7 +70,7 @@ const ShortcutHelp = () => {
         group: assembly
       }
     ];
-  }, [t]);
+  }, [t, allowed, titles]);
 
   return (
     <ShortcutHelpOverlay

@@ -2,13 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { ForbiddenRefusal, InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { Result } from "@carbon/database/postgrest";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
+import { itemRule } from "~/modules/items/items.service";
 import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import { modelViewDirection } from "./documents.models";
 import * as service from "./documents.service";
@@ -20,18 +23,18 @@ const logger = getLogger("erp", "documents");
  * @remarks
  * The model must be the company's. `direction` is the viewer's camera (model
  * towards camera, Z up); without it the home view is drawn. Any employee may
- * ask: a preview is part of viewing, not part editing. A part's own thumbnail
- * hides the model's, so the call clears it on every part using the model.
- * That replaces the part's thumbnail, which needs permission to update parts;
- * without it the call is refused. The render writes the model's new
- * `thumbnailPath` when it lands.
+ * ask: a preview is part of viewing, not part editing. An item's own thumbnail
+ * hides the model's, so the call clears it on every item using the model.
+ * That replaces the item's thumbnail, which needs Edit on the page of each
+ * item's type; without it the call is refused. The render writes the model's
+ * new `thumbnailPath` when it lands.
  */
 export const regenerateModelThumbnail = defineServiceFn({
   input: z.object({
     modelUploadId: z.string().min(1),
     direction: modelViewDirection.optional()
   }),
-  permission: {},
+  permission: "employee",
 
   async run(ctx, { modelUploadId, direction }) {
     const missing = await service.findModel(ctx, modelUploadId);
@@ -45,29 +48,35 @@ export const regenerateModelThumbnail = defineServiceFn({
       .select("id")
       .eq("modelUploadId", modelUploadId)
       .eq("companyId", companyId)
-      .not("thumbnailPath", "is", null)
-      .limit(1);
+      .not("thumbnailPath", "is", null);
     if (owned.error) {
-      return ctx.error("internal", "Failed to read the parts", owned.error);
+      return new InternalFailure({
+        message: "Failed to read the parts",
+        cause: owned.error
+      });
     }
     if (owned.data.length > 0) {
-      if (!ctx.can({ update: "parts" })) {
-        return ctx.error(
-          "forbidden",
-          "Replacing a part's thumbnail needs permission to update parts"
-        );
+      // Each item needs its own type's page: Tools for a tool.
+      const refused = await ctx.check(itemRule("Edit", { id: "ids" }), {
+        ids: owned.data.map((item) => item.id)
+      });
+      if (refused?.category === "forbidden") {
+        return new ForbiddenRefusal({
+          message:
+            "Replacing an item's thumbnail needs permission to update the item"
+        });
       }
+      if (refused) return refused;
       const cleared = await ctx.asCaller.supabase
         .from("item")
         .update({ thumbnailPath: null })
         .eq("modelUploadId", modelUploadId)
         .eq("companyId", companyId);
       if (cleared.error) {
-        return ctx.error(
-          "internal",
-          "Failed to clear the part's thumbnail",
-          cleared.error
-        );
+        return new InternalFailure({
+          message: "Failed to clear the part's thumbnail",
+          cause: cleared.error
+        });
       }
     }
 
@@ -96,7 +105,7 @@ export const optimizeModel = defineServiceFn({
     modelUploadId: z.string().min(1),
     force: z.boolean().optional()
   }),
-  permission: {},
+  permission: "employee",
 
   async run(ctx, { modelUploadId, force = false }) {
     const missing = await service.findModel(ctx, modelUploadId);
@@ -146,7 +155,7 @@ export const optimizeModel = defineServiceFn({
  */
 export const cancelModelOptimize = defineServiceFn({
   input: z.object({ modelUploadId: z.string().min(1) }),
-  permission: {},
+  permission: "employee",
 
   async run(ctx, { modelUploadId }) {
     const missing = await service.findModel(ctx, modelUploadId);
@@ -162,32 +171,36 @@ export const cancelModelOptimize = defineServiceFn({
       .in("optimizeStatus", ["Queued", "Processing"])
       .select("id");
     if (cancelled.error) {
-      return ctx.error(
-        "internal",
-        "Failed to cancel the optimisation",
-        cancelled.error
-      );
+      return new InternalFailure({
+        message: "Failed to cancel the optimisation",
+        cause: cancelled.error
+      });
     }
 
     // The optimise job id is `optimize-<modelUploadId>`, so no run lookup.
     if (ASSEMBLER_SERVICE_URL && cancelled.data.length > 0) {
-      await fetch(
-        `${ASSEMBLER_SERVICE_URL}/v1/jobs/optimize-${modelUploadId}/cancel`,
-        {
-          method: "POST",
-          headers: ASSEMBLER_SERVICE_API_KEY
-            ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
-            : {},
-          signal: AbortSignal.timeout(5000)
-        }
-      ).catch((error) => {
+      const cancelledJob = await Result.tryPromise({
+        try: () =>
+          fetch(
+            `${ASSEMBLER_SERVICE_URL}/v1/jobs/optimize-${modelUploadId}/cancel`,
+            {
+              method: "POST",
+              headers: ASSEMBLER_SERVICE_API_KEY
+                ? { Authorization: `Bearer ${ASSEMBLER_SERVICE_API_KEY}` }
+                : {},
+              signal: AbortSignal.timeout(5000)
+            }
+          ),
+        catch: (error) => error
+      });
+      if (cancelledJob.isErr()) {
         // The row is already Failed. A missed cancel only means the compute
         // finishes and flips it to Success, and that artifact is real.
         logger.warning("Failed to cancel the assembler optimise job", {
           modelUploadId,
-          error
+          error: cancelledJob.error
         });
-      });
+      }
     }
 
     return { cancelled: cancelled.data.length > 0 };
@@ -222,46 +235,48 @@ export const recordDocumentDownload = defineServiceFn({
         userId: ctx.auditUserId
       });
     if (recorded.error) {
-      return ctx.error(
-        "internal",
-        "Failed to record the download",
-        recorded.error
-      );
+      return new InternalFailure({
+        message: "Failed to record the download",
+        cause: recorded.error
+      });
     }
     return { documentId };
   }
 });
 /**
- * Delete document
+ * Delete a document's record.
+ *
+ * @remarks
+ * Removes the document row with this `id`. Its labels, favorites and
+ * download history go with it. The call does not remove the stored file.
+ * It is refused when no document with that `id` is visible to the caller.
+ * To keep the record, use `documents_moveDocumentToTrash`.
  *
  * @mcp destructive
  */
 export const deleteDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "documents" },
+  permission: { documents: "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteDocument(ctx.asCaller.supabase, input.id as never)
+      await service.deleteDocument(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get document
+ * Get one document's record by id.
  *
  * @mcp read
  */
 export const getDocument = defineServiceFn({
   input: z.looseObject({ documentId: z.string() }),
-  permission: { view: "documents" },
+  permission: { documents: "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getDocument(
-        ctx.asCaller.supabase,
-        input.documentId as never
-      )
+      await service.getDocument(ctx.asCaller.supabase, input.documentId)
     );
   }
 });
@@ -284,14 +299,19 @@ export const getDocument = defineServiceFn({
  */
 export const getDocumentDownloadUrl = defineServiceFn({
   input: z.object({ documentId: z.string().min(1) }),
-  permission: { view: "documents" },
+  permission: { documents: "View" },
   async run(ctx, { documentId }) {
     return service.documentDownloadUrl(ctx, documentId);
   }
 });
 
 /**
- * Get documents
+ * List the company's documents.
+ *
+ * @remarks
+ * `active` picks live documents (true) or trashed ones (false). `search`
+ * matches name and description. `favorite` keeps the caller's favorites.
+ * `recent` orders by last activity.
  *
  * @mcp read
  */
@@ -308,27 +328,27 @@ export const getDocuments = defineServiceFn({
     recent: z.boolean().optional(),
     active: z.boolean()
   }),
-  permission: { view: "documents" },
+  permission: { documents: "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getDocuments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get document extensions
+ * List the file extensions in use across the company's documents.
  *
  * @mcp read
  */
 export const getDocumentExtensions = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "documents" },
+  permission: { documents: "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -338,13 +358,16 @@ export const getDocumentExtensions = defineServiceFn({
 });
 
 /**
- * Get document labels
+ * List the caller's own document labels.
+ *
+ * @remarks
+ * Labels are per user: other users' labels are not returned.
  *
  * @mcp read
  */
 export const getDocumentLabels = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "documents" },
+  permission: { documents: "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -354,19 +377,23 @@ export const getDocumentLabels = defineServiceFn({
 });
 
 /**
- * Move document to trash
+ * Move a document to the trash.
+ *
+ * @remarks
+ * Soft delete: sets the document with this `id` inactive. The record and
+ * file stay, and `documents_restoreDocument` brings it back.
  *
  * @mcp
  */
 export const moveDocumentToTrash = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { update: "documents" },
+  permission: { documents: "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.moveDocumentToTrash(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId
       )
     );
@@ -374,19 +401,22 @@ export const moveDocumentToTrash = defineServiceFn({
 });
 
 /**
- * Restore document
+ * Restore a trashed document.
+ *
+ * @remarks
+ * Sets the document with this `id` active again.
  *
  * @mcp
  */
 export const restoreDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { update: "documents" },
+  permission: { documents: "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.restoreDocument(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.auditUserId
       )
     );
@@ -410,8 +440,8 @@ export const createDocument = defineServiceFn({
     labels: z.array(z.string().min(1).max(50)).optional(),
     readGroups: z.array(z.string().min(1)).min(1),
     writeGroups: z.array(z.string().min(1)).min(1),
-    path: z.string().optional(),
-    size: z.number().optional(),
+    path: z.string().min(1).describe("The file's storage path."),
+    size: z.number().min(0).describe("The file's size in bytes."),
     sourceDocument: z
       .enum([
         "Job",
@@ -439,7 +469,7 @@ export const createDocument = defineServiceFn({
       .optional(),
     sourceDocumentId: z.string().optional()
   }),
-  permission: { create: "documents" },
+  permission: { documents: "Create" },
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
@@ -447,7 +477,7 @@ export const createDocument = defineServiceFn({
       ctx,
       await service.upsertDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -501,7 +531,7 @@ export const updateDocument = defineServiceFn({
       id: z.string().describe("The document to update.").optional()
     })
     .required({ id: true }),
-  permission: { update: "documents" },
+  permission: { documents: "Edit" },
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
@@ -509,14 +539,24 @@ export const updateDocument = defineServiceFn({
       ctx,
       await service.upsertDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a presigned upload URL for a document in the company's bucket
+ * Get a signed URL to upload a document's file.
+ *
+ * @remarks
+ * Creates no record. PUT the file to the returned URL, then call
+ * `documents_insertUploadedDocument` with the returned path. An upload to a
+ * path that already holds a file replaces it. A `.heic` or `.heif` `name`
+ * returns a staged path; registering it converts the image to JPEG.
+ *
+ * @param folder - Storage folder for the entity, such as `job` or `parts`.
+ * @param entityId - Id of the record the file belongs to.
+ * @param name - File name, with its extension.
  *
  * @mcp
  */
@@ -526,20 +566,31 @@ export const createDocumentUploadUrl = defineServiceFn({
     entityId: z.string(),
     name: z.string()
   }),
-  permission: { create: "documents" },
+  permission: { documents: "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.createDocumentUploadUrl(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Register the metadata row for a file already uploaded to storage
+ * Create the document record for a file already uploaded to storage.
+ *
+ * @remarks
+ * Second step after `documents_createDocumentUploadUrl`: pass the path it
+ * returned. The path must be in the company's folder. Read and write access
+ * default to the caller alone. A staged HEIC upload is converted to an image
+ * and stored under its real path, and the record names that file.
+ *
+ * @param path - Path returned by `documents_createDocumentUploadUrl`.
+ * @param size - File size in KB.
+ * @param sourceDocument - Kind of record the file belongs to. Used with `sourceDocumentId`.
+ * @param sourceDocumentId - Id of that record.
  *
  * @mcp
  */
@@ -575,7 +626,7 @@ export const insertUploadedDocument = defineServiceFn({
       .optional(),
     sourceDocumentId: z.string().optional()
   }),
-  permission: { create: "documents" },
+  permission: { documents: "Create" },
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
@@ -583,7 +634,7 @@ export const insertUploadedDocument = defineServiceFn({
       ctx,
       await service.insertUploadedDocument(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
@@ -599,20 +650,25 @@ export const insertUploadedDocument = defineServiceFn({
  */
 export const updateDocumentFavorite = defineServiceFn({
   input: z.looseObject({ id: z.string(), favorite: z.boolean() }),
-  permission: { update: "documents" },
+  permission: { documents: "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.updateDocumentFavorite(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
 });
 
 /**
- * Update document labels
+ * Replace the caller's labels on a document.
+ *
+ * @remarks
+ * Labels are per user: this removes the caller's existing labels on the
+ * document and adds `labels`. Other users' labels are not touched. An empty
+ * list clears the caller's labels. Leaving `labels` out fails.
  *
  * @mcp destructive
  */
@@ -621,20 +677,30 @@ export const updateDocumentLabels = defineServiceFn({
     documentId: z.string().min(20),
     labels: z.array(z.string().min(1).max(50)).optional()
   }),
-  permission: { update: "documents" },
+  permission: { documents: "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.updateDocumentLabels(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
 });
 
 /**
- * Insert document extraction
+ * Start extracting data from an uploaded document.
+ *
+ * @remarks
+ * Records a document extraction for the file at `storagePath` and queues the
+ * extract-document job. If queuing fails, the extraction is marked failed
+ * and the error is returned. The path must be in the company's folder.
+ *
+ * @param storagePath - Storage path of the uploaded file.
+ * @param documentType - What the file holds: a purchase invoice or a sales RFQ.
+ * @param sourceDocument - Kind of record the extraction feeds.
+ * @param sourceDocumentId - Id of that record.
  *
  * @mcp
  */
@@ -645,7 +711,7 @@ export const insertDocumentExtraction = defineServiceFn({
     sourceDocument: z.string(),
     sourceDocumentId: z.string().optional()
   }),
-  permission: { create: "documents" },
+  permission: { documents: "Create" },
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.storagePath);
     if (foreign) return foreign;
@@ -653,7 +719,7 @@ export const insertDocumentExtraction = defineServiceFn({
       ctx,
       await service.insertDocumentExtraction(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }

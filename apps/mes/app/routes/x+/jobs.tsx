@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import {
@@ -25,21 +25,22 @@ import { useMemo, useState } from "react";
 import { LuSearch } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import EmployeeAvatar from "~/components/EmployeeAvatar";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { userContext } from "~/context";
-import { useUser } from "~/hooks";
+import { DateTime } from "#/components";
+import EmployeeAvatar from "#/components/EmployeeAvatar";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { userContext } from "#/context";
+import { useUser } from "#/hooks";
 import {
   getOpenJobs,
   getOpenWorkCenterIdsByJob,
   getTrackedEntitiesByJobMakeMethodIds,
   getWorkCenterOptionsByLocation
-} from "~/services/operations.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["job", "jobOperation"]
@@ -50,7 +51,7 @@ const log = getLogger("mes");
 export const meta: MetaFunction = () => pageMeta("Open Jobs");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId } = await requirePermissions(request, {});
+  const { companyId } = await authorize(request, QUEUES.jobs.gate);
   const serviceRole = getCarbonServiceRole();
   const locationId = context.get(userContext)?.locationId;
 
@@ -326,7 +327,7 @@ export default function JobsRoute() {
                             <Td className="text-muted-foreground">
                               {job.quantity ?? "—"}
                             </Td>
-                            <Td className="text-muted-foreground">
+                            <Td className="whitespace-nowrap text-muted-foreground">
                               {trackingId ?? "—"}
                             </Td>
                             <Td>

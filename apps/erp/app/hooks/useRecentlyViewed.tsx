@@ -2,21 +2,24 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMatches } from "react-router";
 import type { Handle } from "~/utils/handle";
+import { moduleOfMatches } from "~/utils/nav";
 
-// A document the user opened. Everything here is derived from the route's own
-// `detailBreadcrumb` handle at view time, so nothing has to be kept in sync with
-// a hand-maintained route list:
-//  - `title`     the entity's readable id (last breadcrumb segment)
-//  - `typeLabel` the list-link label the route already declares (e.g. "Orders")
-//  - `module`    the route's `handle.module`, resolved to an icon at display time
-//                against the `useModules` registry
-// `url` is the canonical detail path (link target + de-dupe key); `viewedAt` a
-// UTC instant string.
+/**
+ * A document the user opened. Everything here is derived from the route's own
+ * `detailBreadcrumb` handle at view time, so nothing has to be kept in sync with
+ * a hand-maintained route list:
+ *  - `title`     the entity's readable id (last breadcrumb segment)
+ *  - `typeLabel` the list-link label the route already declares (e.g. "Orders")
+ *  - `module`    the page's module (`moduleOfMatches`), resolved to an icon at
+ *                display time against the `useModules` registry
+ * `url` is the canonical detail path (link target + de-dupe key); `viewedAt` a
+ * UTC instant string.
+ */
 export type RecentDocument = {
   url: string;
   title: string;
@@ -25,7 +28,7 @@ export type RecentDocument = {
   viewedAt: string;
 };
 
-// Up to this many recents are kept. The home page shows the same number.
+/** Up to this many recents are kept. The home page shows the same number. */
 export const RECENT_MAX = 8;
 
 // Per-user, per-browser. Not shared state, so it lives in localStorage — same
@@ -83,23 +86,24 @@ function resolveLabel(
   return "";
 }
 
-// Mounted once in the authenticated shell. Watches the active route matches and,
-// whenever the current page is a resolved detail document, records it. Reads the
-// title, type label, and module straight from the route's `detailBreadcrumb`
-// handle — no per-route wiring, so a new detail route that follows the standard
-// handle convention is picked up automatically. Skips while loading — an
-// unresolved breadcrumb has only the list segment (no string entity id yet).
+/**
+ * Mounted once in the authenticated shell. Watches the active route matches and,
+ * whenever the current page is a resolved detail document, records it. Reads the
+ * title, type label, and module straight from the route's `detailBreadcrumb`
+ * handle — no per-route wiring, so a new detail route that follows the standard
+ * handle convention is picked up automatically. Skips while loading — an
+ * unresolved breadcrumb has only the list segment (no string entity id yet).
+ */
 export function useRecordRecentlyViewed(companyId: string | null | undefined) {
   const matches = useMatches();
   const { i18n } = useLingui();
 
   const detail = useMemo<Omit<RecentDocument, "viewedAt"> | null>(() => {
+    const module = moduleOfMatches(matches);
+    if (!module) return null;
     for (const m of matches) {
       const handle = m.handle as Handle | undefined;
       if (!handle || typeof handle.breadcrumb !== "function") continue;
-      const module =
-        typeof handle.module === "string" ? handle.module : undefined;
-      if (!module) continue;
 
       // A detail route resolves to [listLink, { breadcrumb: entityId }]; a list
       // route resolves to a single segment. Only the former is a document.
@@ -135,8 +139,10 @@ export function useRecordRecentlyViewed(companyId: string | null | undefined) {
   }, [companyId, url, title, typeLabel, module]);
 }
 
-// Reader for the home page. Stays in sync with the recorder in the same tab via
-// the custom event, and across tabs via `storage`.
+/**
+ * Reader for the home page. Stays in sync with the recorder in the same tab via
+ * the custom event, and across tabs via `storage`.
+ */
 export function useRecentlyViewed(companyId: string | null | undefined) {
   const [documents, setDocuments] = useState<RecentDocument[]>([]);
   // localStorage is only readable client-side, so on the server and until the

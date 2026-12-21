@@ -8,7 +8,9 @@ import {
   type ZonedDateTime
 } from "@internationalized/date";
 
-// Can this browser receive Web Push at all? (iOS only inside a Home Screen app.)
+/**
+ * Can this browser receive Web Push at all? (iOS only inside a Home Screen app.)
+ */
 export function supportsPush() {
   return (
     typeof window !== "undefined" &&
@@ -37,8 +39,10 @@ function writeStorage(key: string, value: string | null) {
   }
 }
 
-// The VAPID public key arrives base64url-encoded; pushManager.subscribe()
-// wants the raw bytes.
+/**
+ * The VAPID public key arrives base64url-encoded; pushManager.subscribe()
+ * wants the raw bytes.
+ */
 export function urlBase64ToUint8Array(base64Url: string) {
   const padding = "=".repeat((4 - (base64Url.length % 4)) % 4);
   const base64 = (base64Url + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -48,10 +52,12 @@ export function urlBase64ToUint8Array(base64Url: string) {
   return bytes;
 }
 
-// The bell's "Enable browser notifications" row. "Not now" hides it for
-// PROMPT_SNOOZE_DAYS in this browser; the second "Not now", or disabling
-// browser notifications in settings, hides it for good. Per browser, like
-// the setting it offers.
+/**
+ * The bell's "Enable browser notifications" row. "Not now" hides it for
+ * PROMPT_SNOOZE_DAYS in this browser; the second "Not now", or disabling
+ * browser notifications in settings, hides it for good. Per browser, like
+ * the setting it offers.
+ */
 export const PROMPT_SNOOZE_DAYS = 30;
 const PROMPT_MAX_DISMISSALS = 2;
 
@@ -123,14 +129,16 @@ export function areBrowserNotificationsEnabled() {
   return readStorage(ENABLED_STORAGE_KEY) === "1";
 }
 
-// What a page load does about this browser's notifications for the user
-// signed in now (useRestoreBrowserNotifications):
-// - "remember": the user already owns the row — mark the browser enabled, so
-//   the next user to sign in gets theirs too, and save the row again so its
-//   updatedAt shows a live session.
-// - "save": the browser is enabled but this user has no row (sign-out
-//   deleted the previous one) — save it for them, with no prompt.
-// - "skip": nobody enabled notifications here; the bell row asks.
+/**
+ * What a page load does about this browser's notifications for the user
+ * signed in now (useRestoreBrowserNotifications):
+ * - "remember": the user already owns the row — mark the browser enabled, so
+ *   the next user to sign in gets theirs too, and save the row again so its
+ *   updatedAt shows a live session.
+ * - "save": the browser is enabled but this user has no row (sign-out
+ *   deleted the previous one) — save it for them, with no prompt.
+ * - "skip": nobody enabled notifications here; the bell row asks.
+ */
 export type RestoreStep = "remember" | "save" | "skip";
 
 export function restoreStep({
@@ -144,10 +152,12 @@ export function restoreStep({
   return browserEnabled ? "save" : "skip";
 }
 
-// Was this subscription made with the deployment's current VAPID key? A
-// subscription is bound to the key it was created with: after a key change
-// every push to it fails (403), and pushManager.subscribe() refuses a new key
-// while it exists. Such a subscription must be replaced, not re-saved.
+/**
+ * Was this subscription made with the deployment's current VAPID key? A
+ * subscription is bound to the key it was created with: after a key change
+ * every push to it fails (403), and pushManager.subscribe() refuses a new key
+ * while it exists. Such a subscription must be replaced, not re-saved.
+ */
 export function hasApplicationServerKey(
   subscriptionKey: ArrayBuffer | null | undefined,
   publicKey: string

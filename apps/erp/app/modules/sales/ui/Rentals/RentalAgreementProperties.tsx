@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useEffect } from "react";
@@ -57,6 +57,7 @@ import type { RentalAgreement, RentalAgreementRouteData } from "./types";
 
 type Term =
   | "customerId"
+  | "customerReference"
   | "customerLocationId"
   | "salesPersonId"
   | "locationId"
@@ -126,7 +127,6 @@ const RentalAgreementProperties = () => {
     }
   }, [fetcher.data]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onUpdate = useCallback(
     (field: Term, value: string | null) => {
       const current = agreement?.[field as keyof RentalAgreement];
@@ -142,10 +142,10 @@ const RentalAgreementProperties = () => {
         action: path.to.rentalAgreementUpdate
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [id, agreement]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -157,10 +157,10 @@ const RentalAgreementProperties = () => {
         action: path.to.customFields
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [id]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onUpdateInvoiceAutomation = useCallback(
     (value: string | null) => {
       const next = !value || value === COMPANY_DEFAULT ? null : value;
@@ -174,6 +174,7 @@ const RentalAgreementProperties = () => {
         action: path.to.rentalAgreementUpdate
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [id, agreement]
   );
 
@@ -193,6 +194,7 @@ const RentalAgreementProperties = () => {
     (typeof invoiceAutomations)[number],
     string
   > = {
+    Manual: t`Manual`,
     "Draft Only": t`Draft only`,
     Post: t`Post`,
     "Post and Email": t`Post and email`,
@@ -212,17 +214,23 @@ const RentalAgreementProperties = () => {
   ];
   const isInvoicingReadOnly =
     !["Draft", "Active"].includes(agreement.status ?? "") ||
-    !permissions.can("update", "sales");
+    !permissions.has({ "sales.rentalAgreements": "Edit" });
 
-  // Payment terms and tax are read when each invoice is drafted, so they stay
-  // editable while Active, like Invoicing.
+  // Payment terms, the customer PO, tax and the Rental Site are read when
+  // each invoice is drafted, so they stay editable while Active, like
+  // Invoicing.
   const invoiceTermHelper =
     agreement.status === "Active" && !isInvoicingReadOnly
       ? t`Applies to invoices drafted from now on`
       : undefined;
+  const rentalSiteHelper =
+    agreement.status === "Active" && !isInvoicingReadOnly
+      ? t`Bills and ships invoices drafted from now on`
+      : undefined;
 
   const isDisabled =
-    agreement.status !== "Draft" || !permissions.can("update", "sales");
+    agreement.status !== "Draft" ||
+    !permissions.has({ "sales.rentalAgreements": "Edit" });
   const moneyFormat = INPUT_FORMAT.money(currencyCode, currencyDecimals);
   const moneyStep = INPUT_STEP.money(currencyDecimals);
   // Only a fixed term can be a sales-type lease, so these inputs matter only
@@ -299,6 +307,23 @@ const RentalAgreementProperties = () => {
         />
       </PropertyForm>
       <PropertyForm
+        name="customerReference"
+        value={agreement.customerReference}
+      >
+        <InputControlled
+          name="customerReference"
+          label={t`Customer PO`}
+          size="sm"
+          inline
+          isReadOnly={isInvoicingReadOnly}
+          helperText={invoiceTermHelper}
+          value={agreement.customerReference ?? ""}
+          onBlur={(e) => {
+            onUpdate("customerReference", e.target.value.trim() || null);
+          }}
+        />
+      </PropertyForm>
+      <PropertyForm
         name="customerLocationId"
         value={agreement.customerLocationId}
       >
@@ -307,7 +332,8 @@ const RentalAgreementProperties = () => {
           label={t`Rental Site`}
           customer={agreement.customerId ?? ""}
           inline
-          isReadOnly={isDisabled}
+          isReadOnly={isInvoicingReadOnly}
+          helperText={rentalSiteHelper}
           onChange={(location) => {
             if (location?.id) onUpdate("customerLocationId", location.id);
           }}

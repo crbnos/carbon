@@ -4,29 +4,41 @@
 
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
-import { NotFoundError } from "@carbon/api/errors";
+
 import type { PermissionRule } from "@carbon/api/permissions";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
+  getAppUrl,
   SUPABASE_INTERNAL_URL,
   SUPABASE_URL,
   VERCEL_URL
 } from "@carbon/auth";
-import { bustApiKeyCache } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
-import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
-import type { Database, Json } from "@carbon/database";
+import {
+  consumeOAuthState,
+  type OAuthStateExtras,
+  type OAuthStatePayload
+} from "@carbon/auth/oauth-state.server";
+import type { Database, Json, WeekStartDay } from "@carbon/database";
 import {
   activeJobStatuses,
   fetchAllFromTable,
-  getCompanyTimeZone
+  getCompanyTimeZone,
+  PERIOD_LOCK_KEY,
+  planningWeekIsoDay
 } from "@carbon/database";
+import { ownersOf } from "@carbon/database/access";
 import { ACCOUNT_DEFAULT_COLUMNS } from "@carbon/database/account-import";
 import {
   type Kysely,
@@ -34,7 +46,8 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
-import { single, updateRows } from "@carbon/database/rows";
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
+import { single } from "@carbon/database/rows";
 import {
   accountDefaults,
   accounts,
@@ -51,6 +64,7 @@ import {
   groups,
   nonConformanceRequiredActions,
   nonConformanceTypes,
+  pauseReasons,
   paymentTerms,
   periodCloseTaskDefinitions,
   projectStates,
@@ -86,14 +100,11 @@ import {
   getBuiltInSection,
   isBuiltInSectionId,
   isEmptyDocumentEdit,
-  rewriteValueEditRowKeys,
   toDocumentTemplate
 } from "@carbon/documents/template";
 import {
   type PartNumberDisplay,
-  summarizePartNumberDisplay,
-  TAX_CODE_SUMMARY_SELECT,
-  withRevisionSuffix
+  summarizePartNumberDisplay
 } from "@carbon/documents/utils";
 import { generateTestLabelZPL } from "@carbon/documents/zpl";
 import type {
@@ -115,73 +126,39 @@ import type {
   StandardFieldWriter
 } from "@carbon/ee";
 import {
-  assemblyAssetRows,
   integrations as availableIntegrations,
-  BOM_LINE_FIELDS,
-  bomAssemblySources,
-  bomLineItemType,
-  CUSTOM_FIELD_TYPE_LABELS,
-  changeNoticeDescriptionJson,
-  createdItemExtras,
-  defaultUnitOfMeasureCode,
-  externalIdForAssembly,
-  externalIdForBomLine,
-  externalIdForPart,
-  flattenNodes,
-  getIntegrationConfigById,
-  getIntegrationIdsByRole,
-  IDENTITY_FIELDS,
   type IntegrationHealthcheckResult,
   type IntegrationID,
-  ITEM_METHOD_TYPES,
-  ITEM_REPLENISHMENT_SYSTEMS,
-  ITEM_TRACKING_TYPES,
-  isModelReleaseItem,
-  MAPPABLE_VALUE_TYPES,
-  MAPPING_MODES,
-  mappedFieldValues,
-  mergeChangeNoticeEdit,
-  mergeCustomFieldValues,
-  mergeEditsForCreates,
-  mergeExistingItemEdits,
-  normalizeConfiguration,
-  pickAdoptTarget,
-  pickBomChildRow,
-  pickReuseRow,
-  pickRevisionBase,
+  getIntegrationConfigById,
+  getIntegrationIdsByRole,
+  type OAuthConfig,
+  type OAuthConnectStep,
+  type OAuthConnectTarget,
   picksCredentialFreeEmail,
-  proposeItem,
-  reconcilePushDefaults,
-  releaseBomKey,
   resolveIntegrationSecrets,
-  STANDARD_FIELD_IDS,
-  splitSecrets,
-  standardField,
-  standardSourceErrors,
-  targetKey,
-  translationErrors
+  splitSecrets
 } from "@carbon/ee";
 import {
   buildRilletFieldTarget,
   buildXeroTrackingTarget,
   getAccountingIntegration,
   getProviderIntegration,
-  getSyncOperationTransitionError,
   isAccountingSyncEnabled,
+  planSyncOperationRetry,
   ProviderID,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
   type RilletProvider,
-  SYNC_OPERATION_ALLOWED_TRANSITIONS,
-  SyncOperationStatusSchema,
+  TAX_DIRECTIONS,
+  type TaxDirection,
   type TaxRateOption,
   toXeroTaxRateOptions,
   XERO_MAX_JOURNAL_DIMENSION_SLOTS,
-  type XeroProvider
+  type XeroProvider,
+  SYNC_OPERATION_ALLOWED_TRANSITIONS
 } from "@carbon/ee/accounting";
 import { enableAuditLog } from "@carbon/ee/audit.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import {
   ensureOnshapeReleaseWebhook,
   getIntegrationServerHooks,
@@ -192,6 +169,10 @@ import {
   needsReconnect,
   readConnections
 } from "@carbon/ee/integrations/connections";
+import {
+  discardPendingOAuthApp,
+  stagePendingOAuthApp
+} from "@carbon/ee/integrations/pending-app";
 import type { OeeDevice } from "@carbon/ee/oee";
 import { getOeeProvider } from "@carbon/ee/oee.server";
 import type {
@@ -221,16 +202,55 @@ import {
   takePanelPlan
 } from "@carbon/ee/onshape";
 import {
-  ONSHAPE_PANEL_INTEGRATION_IDS,
-  ONSHAPE_V2_INTEGRATION_ID
-} from "@carbon/ee/onshape/integration-id";
-import { panelCompanyChoices } from "@carbon/ee/onshape/panel-session.server";
-import {
   isOnshapeOAuthIntegrationId,
   loadOnshapeOAuthConfig,
   patchOnshapeOAuthGrant,
   patchOnshapeSettings
 } from "@carbon/ee/onshape.server";
+import {
+  BOM_LINE_FIELDS,
+  CUSTOM_FIELD_TYPE_LABELS,
+  IDENTITY_FIELDS,
+  ITEM_METHOD_TYPES,
+  ITEM_REPLENISHMENT_SYSTEMS,
+  ITEM_TRACKING_TYPES,
+  MAPPABLE_VALUE_TYPES,
+  MAPPING_MODES,
+  STANDARD_FIELD_IDS,
+  assemblyAssetRows,
+  bomAssemblySources,
+  bomLineItemType,
+  changeNoticeDescriptionJson,
+  createdItemExtras,
+  defaultUnitOfMeasureCode,
+  externalIdForAssembly,
+  externalIdForBomLine,
+  externalIdForPart,
+  flattenNodes,
+  isModelReleaseItem,
+  mappedFieldValues,
+  mergeChangeNoticeEdit,
+  mergeCustomFieldValues,
+  mergeEditsForCreates,
+  mergeExistingItemEdits,
+  normalizeConfiguration,
+  pickAdoptTarget,
+  pickBomChildRow,
+  pickReuseRow,
+  pickRevisionBase,
+  proposeItem,
+  reconcilePushDefaults,
+  releaseBomKey,
+  standardField,
+  standardSourceErrors,
+  targetKey,
+  translationErrors
+} from "@carbon/ee/onshape/fields";
+import {
+  ONSHAPE_PANEL_INTEGRATION_IDS,
+  ONSHAPE_V2_INTEGRATION_ID
+} from "@carbon/ee/onshape/integration-id";
+import { panelCompanyChoices } from "@carbon/ee/onshape/panel-session.server";
 import {
   isIntegrationComingSoon,
   isIntegrationWhitelisted
@@ -242,49 +262,43 @@ import {
 import { patchRampSettings } from "@carbon/ee/ramp.server";
 import { resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
+import { isStorageNotFound } from "@carbon/files";
 import { type Events, trigger } from "@carbon/jobs";
 import {
   compatibilityStatus,
   getCompanyTableCatalog,
   purgeScopeViolations,
   reportBackupCompatibility,
-  selectExportableTables
+  selectExportableTables,
+  removeBucketPrefix,
+  type Manifest,
+  type CompatibilityFinding,
+  type BackupCompatibilityStatus
 } from "@carbon/jobs/backups";
 import { packBySize } from "@carbon/jobs/events";
 import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
 import { redis } from "@carbon/kv";
-import { loadTaxSummary } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import {
-  datetime,
   isInternalEmail,
-  labelSizes,
-  requireAffected,
-  requiresItarEntityCertification,
-  searchFilter,
-  withLabelDpi
-} from "@carbon/utils";
-import { parseAbsolute } from "@internationalized/date";
+  requiresItarEntityCertification
+} from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
+import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { stripSpecialCharacters } from "@carbon/utils/string";
+import { searchFilter } from "@carbon/utils/supabase";
+import { toSafeHref } from "@carbon/utils/url";
+import { parseAbsolute, parseDate } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { type Insertable, type Selectable, sql } from "kysely";
+import isEqual from "lodash/isEqual";
 import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { extract as tarExtract } from "tar-stream";
 import { z } from "zod";
-import { getPaymentTermsList } from "~/modules/accounting/accounting.service";
-import {
-  getShippingMethodsList,
-  getShippingTermsList,
-  getStockTransfer,
-  getStockTransferLines
-} from "~/modules/inventory/inventory.service";
-import {
-  getSalesInvoice,
-  getSalesInvoiceCustomerDetails,
-  getSalesInvoiceLines,
-  getSalesInvoiceShipment
-} from "~/modules/invoicing/invoicing.service";
 import { canEditChangeNoticeEngineering } from "~/modules/items/items.models";
 import {
   createMakeMethodVersion,
@@ -301,28 +315,7 @@ import {
   upsertPart
 } from "~/modules/items/items.service";
 import { insertEmployeeJob } from "~/modules/people/people.service";
-import {
-  getPurchaseOrder,
-  getPurchaseOrderApproval,
-  getPurchaseOrderLines,
-  getPurchaseOrderLocations,
-  getPurchasingTerms
-} from "~/modules/purchasing/purchasing.service";
 import { upsertLocation } from "~/modules/resources/resources.service";
-import {
-  getQuote,
-  getQuoteCustomerDetails,
-  getQuotePayment,
-  getQuoteShipment,
-  getSalesOrder,
-  getSalesOrderCustomerDetails,
-  getSalesOrderLines,
-  getSalesTerms
-} from "~/modules/sales/sales.service";
-import {
-  getQuoteLinePricesByQuoteId,
-  getQuoteLines
-} from "~/modules/sales/sales.utils";
 import type {
   Integration,
   JobMissingStorageUnit,
@@ -330,27 +323,13 @@ import type {
 } from "~/modules/settings/types";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import * as sharedService from "~/modules/shared/shared.service";
-import {
-  getItarCertificationStatus,
-  getPermissionCacheKey
-} from "~/modules/users/users.service";
+import { DataType } from "~/modules/shared/types";
+import { getItarCertificationStatus } from "~/modules/users/users.service";
 import { canAccessBackups } from "~/utils/backups";
 import { path } from "~/utils/path";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
-import {
-  type CompanyBackupSummary,
-  listCompanyBackupFolders
-} from "./backups.service";
-import type {
-  IntegrationErrorCode,
-  SharedIntegrationErrorCode
-} from "./integration-errors";
-import { integrationErrorSearch } from "./integration-errors";
-import type { OAuthPopupOutcome, OAuthPopupResult } from "./oauth-popup";
-import { OAUTH_POPUP_MESSAGE } from "./oauth-popup";
-import { oeeDevicesCacheKey } from "./oee-devices-cache";
 import type {
   itemSerialSequenceValidator,
   sequenceValidator,
@@ -361,12 +340,23 @@ import {
   companyValidator,
   type customFieldValidator
 } from "./settings.models";
+import type {
+  IntegrationErrorCode,
+  SharedIntegrationErrorCode,
+  RowsByTable,
+  OAuthPopupOutcome,
+  OAuthPopupResult
+} from "./settings.utils";
 import {
+  integrationErrorSearch,
+  OAUTH_POPUP_MESSAGE,
+  OWN_APP_FIELD_MAX_LENGTH,
   DOCUMENT_EDIT_RECORDS,
   partNumberLinesRefusal
 } from "./settings.utils";
 
-const jsonb = (value: unknown) => sql<Json>`${JSON.stringify(value)}::jsonb`;
+const jsonb = (value: unknown) =>
+  sql<NonNullable<Json>>`${JSON.stringify(value)}::jsonb`;
 
 const PUBLIC_STORAGE_URL_PREFIX = `${SUPABASE_URL}/storage/v1/object/public/public/`;
 
@@ -401,7 +391,7 @@ export async function deleteSubsidiary(
   );
 }
 
-// The key hash never leaves the server.
+/** The key hash never leaves the server. */
 export async function getApiKey(
   client: SupabaseClient<Database>,
   id: string,
@@ -410,7 +400,7 @@ export async function getApiKey(
   return client
     .from("apiKey")
     .select(
-      "id, name, expiresAt, scopes, keyPreview, lastUsedAt, rateLimit, rateLimitWindow, createdAt, createdBy, updatedBy, companyId"
+      "id, name, expiresAt, keyPreview, lastUsedAt, rateLimit, rateLimitWindow, createdAt, createdBy, updatedBy, companyId, permission(module, page, level)"
     )
     .eq("id", id)
     .eq("companyId", companyId)
@@ -424,11 +414,15 @@ export const API_KEYS_PAGING: Paging = {
 export async function getApiKeys(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
+  // Every column but `keyHash`: the hash never leaves the server.
   let query = client
     .from("apiKey")
-    .select("*", { count: listCount(args) })
+    .select(
+      "id, companyId, name, keyPreview, scopes, rateLimit, rateLimitWindow, expiresAt, lastUsedAt, createdAt, createdBy, updatedBy, permission(module, page, level)",
+      { count: listCount(args) }
+    )
     .eq("companyId", companyId);
 
   if (args?.search) {
@@ -646,7 +640,7 @@ export async function getCustomFields(
     .single();
 }
 
-// The `customFieldTables` view has no `id`; one row is one table.
+/** The `customFieldTables` view has no `id`; one row is one table. */
 export const CUSTOM_FIELD_TABLES_PAGING: Paging = {
   defaultSorts: [{ column: "name", ascending: true }],
   idColumn: "table"
@@ -656,7 +650,7 @@ export async function getCustomFieldsTables(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -672,6 +666,209 @@ export async function getCustomFieldsTables(
 
   query = setGenericQueryFilters(query, args, CUSTOM_FIELD_TABLES_PAGING);
   return query;
+}
+
+// Custom field tables whose rows a company group shares: a record carries
+// `companyGroupId`, not `companyId`.
+const GROUP_CUSTOM_FIELD_TABLES = new Set(["account", "currency"]);
+
+/**
+ * What edits the records of a custom field table: the pages that own the
+ * table, whose Edit row-level security asks of a write (one page per item type
+ * for a table the item pages share), and the column that ties a record to the
+ * company. Data is null when the table has no custom fields.
+ */
+export async function getCustomFieldTableEditScope(
+  client: SupabaseClient<Database>,
+  table: string
+) {
+  const { data, error } = await client
+    .from("customFieldTable")
+    .select("table")
+    .eq("table", table)
+    .maybeSingle();
+  if (error || !data) return { data: null, error };
+  return {
+    data: {
+      pages: ownersOf(table),
+      scopeColumn: GROUP_CUSTOM_FIELD_TABLES.has(table)
+        ? ("companyGroupId" as const)
+        : ("companyId" as const)
+    },
+    error: null
+  };
+}
+
+/** A table's custom fields, with what decides the values each takes. */
+export async function getTableCustomFieldTypes(
+  client: SupabaseClient<Database>,
+  table: string,
+  companyId: string
+) {
+  return client
+    .from("customField")
+    .select("id, dataTypeId, listOptions")
+    .eq("table", table)
+    .eq("companyId", companyId);
+}
+
+export type CustomFieldType = {
+  id: string;
+  dataTypeId: number;
+  listOptions: string[] | null;
+};
+
+function isIsoDate(value: string) {
+  try {
+    parseDate(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a record's properties panel (`CustomFormInlineFields`) can send
+ * this value for a field of this type. A File field has no input there.
+ */
+function isCustomFieldValue(field: CustomFieldType, value: unknown) {
+  switch (field.dataTypeId) {
+    case DataType.Boolean:
+      return value === "on" || value === "";
+    case DataType.Date:
+      return value === null || (typeof value === "string" && isIsoDate(value));
+    case DataType.List:
+      return (
+        value === null ||
+        (typeof value === "string" && (field.listOptions ?? []).includes(value))
+      );
+    case DataType.Numeric:
+      return (
+        value === null ||
+        (typeof value === "number" && Number.isFinite(value)) ||
+        (typeof value === "string" &&
+          value.trim() !== "" &&
+          Number.isFinite(Number(value)))
+      );
+    case DataType.Text:
+      return typeof value === "string";
+    case DataType.Link:
+      return (
+        typeof value === "string" &&
+        (value === "" || toSafeHref(value) !== null)
+      );
+    case DataType.User:
+    case DataType.Customer:
+    case DataType.Supplier:
+      return typeof value === "string" && value.length > 0;
+    default:
+      return false;
+  }
+}
+
+/**
+ * What a save does with each custom field key it sent, given the values the
+ * records hold (`stored`, one map per record). `write` is the values it
+ * writes: each a value its field's panel input sends. `notFields` (keys that
+ * are not one of the table's custom fields) and `badValues` (a value its
+ * field's input never sends) refuse the save, unless every record already
+ * holds that value: such a key is in none of the three, taken but not written.
+ * A caller that sends back the stored map (a panel loaded before the panel
+ * sent only its changed field, an API caller) sends a deleted field's value,
+ * or one stored in another shape, unchanged. Values compare as JSON: an
+ * object's members in any order, an array's items in theirs.
+ */
+export function classifyCustomFieldKeys(
+  sent: Record<string, unknown>,
+  fields: readonly CustomFieldType[],
+  stored: readonly (Record<string, unknown> | null)[]
+) {
+  const fieldById = indexBy(fields, (field) => field.id);
+  const heldByEveryRecord = (key: string) =>
+    stored.length > 0 &&
+    stored.every((values) => isEqual(values?.[key], sent[key]));
+  const write: Record<string, unknown> = {};
+  const notFields: string[] = [];
+  const badValues: string[] = [];
+  for (const [key, value] of Object.entries(sent)) {
+    const field = fieldById.get(key);
+    if (field && isCustomFieldValue(field, value)) write[key] = value;
+    else if (heldByEveryRecord(key)) continue;
+    else if (field) badValues.push(key);
+    else notFields.push(key);
+  }
+  return { write, notFields, badValues };
+}
+
+type CustomFieldRecord = {
+  id: string;
+  customFields: Record<string, unknown> | null;
+};
+
+function fromCustomFieldTable(client: SupabaseClient<Database>, table: string) {
+  // The table is only known at runtime, so the generated types cannot name it.
+  return (client as unknown as SupabaseClient).from(table);
+}
+
+/** The stored custom field values of some records of one table. */
+export async function getRecordsCustomFields(
+  client: SupabaseClient<Database>,
+  args: {
+    table: string;
+    ids: string[];
+    scopeColumn: "companyId" | "companyGroupId";
+    scopeId: string;
+  }
+) {
+  return fromCustomFieldTable(client, args.table)
+    .select("id, customFields")
+    .in("id", args.ids)
+    .eq(args.scopeColumn, args.scopeId)
+    .overrideTypes<CustomFieldRecord[], { merge: false }>();
+}
+
+/**
+ * The change a save makes to a record's custom fields: the values it sets,
+ * and the keys a null clears. Keys it does not name are left as stored.
+ */
+function customFieldsPatch(customFields: Record<string, unknown>) {
+  const set: Record<string, unknown> = {};
+  const clear: string[] = [];
+  for (const [key, value] of Object.entries(customFields)) {
+    if (value === null) clear.push(key);
+    else if (value !== undefined) set[key] = value;
+  }
+  return { set, clear };
+}
+
+/**
+ * Set some custom field values on the records of one company (or, for a table
+ * a company group shares, of its group), as one UPDATE that merges them into
+ * each record's stored map (`set_record_custom_fields`): a value another save
+ * wrote to a field this one does not name is kept. RLS on the table applies.
+ */
+export async function updateRecordCustomFields(
+  client: SupabaseClient<Database>,
+  args: {
+    table: string;
+    ids: string[];
+    scopeColumn: "companyId" | "companyGroupId";
+    scopeId: string;
+    customFields: Record<string, unknown>;
+    updatedBy: string;
+  }
+) {
+  const { set, clear } = customFieldsPatch(args.customFields);
+  const { data, error } = await client.rpc("set_record_custom_fields", {
+    p_table: args.table,
+    p_ids: args.ids,
+    p_scope_column: args.scopeColumn,
+    p_scope_id: args.scopeId,
+    p_set: set as Json,
+    p_clear: clear,
+    p_updated_by: args.updatedBy
+  });
+  return { data: data ?? null, error };
 }
 
 export async function getIntegration(
@@ -752,9 +949,21 @@ export async function isIntegrationInstallWithheld(
       integrationId,
       error: existing.error
     });
-    return true;
   }
-  return existing.data?.active !== true;
+  return isWithheldByInstall(existing);
+}
+
+/**
+ * Whether the company's install of a withheld integration still withholds it:
+ * where it was installed, its own admins can still reconnect it. A failed
+ * read withholds.
+ */
+export function isWithheldByInstall(install: {
+  data: { active: boolean | null } | null;
+  error: unknown;
+}): boolean {
+  if (install.error) return true;
+  return install.data?.active !== true;
 }
 
 export async function getIntegrations(
@@ -818,7 +1027,7 @@ export async function getSequences(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -857,7 +1066,7 @@ export async function getItemSerialSequences(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -901,14 +1110,28 @@ export async function getItemSerialSequenceByItemId(
     .maybeSingle();
 }
 
+/**
+ * A sequence's fields as the form or the API sends them: the API may send a
+ * null timing (follow the company setting) and leave the label flag out.
+ */
+type ItemSerialSequenceFields = Omit<
+  z.infer<typeof itemSerialSequenceValidator>,
+  "id" | "serialNumberTiming" | "printLabelOnCompletion"
+> & {
+  serialNumberTiming?:
+    | z.infer<typeof itemSerialSequenceValidator>["serialNumberTiming"]
+    | null;
+  printLabelOnCompletion?: boolean;
+};
+
 export async function upsertItemSerialSequence(
   client: SupabaseClient<Database>,
   itemSerialSequence:
-    | (Omit<z.infer<typeof itemSerialSequenceValidator>, "id"> & {
+    | (ItemSerialSequenceFields & {
         companyId: string;
         createdBy: string;
       })
-    | (Omit<z.infer<typeof itemSerialSequenceValidator>, "id"> & {
+    | (ItemSerialSequenceFields & {
         id: string;
         companyId: string;
         updatedBy: string;
@@ -921,14 +1144,17 @@ export async function upsertItemSerialSequence(
       .select("id")
       .single();
   }
+  // A sequence stays on its item: the update matches only that item's row.
   const { id, companyId, ...update } = itemSerialSequence;
-  return client
-    .from("itemSerialSequence")
-    .update(sanitize(update))
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
+  return requireAffected(
+    client
+      .from("itemSerialSequence")
+      .update(sanitize(update))
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .eq("itemId", update.itemId)
+      .select("id")
+  );
 }
 
 export async function deleteItemSerialSequence(
@@ -1142,8 +1368,8 @@ export async function upsertDocumentSection(
           companyId: documentSection.companyId,
           name: documentSection.name,
           placement: documentSection.placement,
-          content: documentSection.content as Json,
-          config: (documentSection.config ?? {}) as Json,
+          content: documentSection.content as NonNullable<Json>,
+          config: (documentSection.config ?? {}) as NonNullable<Json>,
           createdBy: actor,
           updatedBy: actor,
           updatedAt: new Date().toISOString()
@@ -1158,8 +1384,8 @@ export async function upsertDocumentSection(
       .from("documentSection")
       .insert({
         ...documentSection,
-        content: documentSection.content as Json,
-        config: (documentSection.config ?? {}) as Json
+        content: documentSection.content as NonNullable<Json>,
+        config: (documentSection.config ?? {}) as NonNullable<Json>
       })
       .select("id");
   }
@@ -1169,8 +1395,8 @@ export async function upsertDocumentSection(
       .from("documentSection")
       .update({
         ...update,
-        content: update.content as Json,
-        config: (update.config ?? {}) as Json,
+        content: update.content as NonNullable<Json>,
+        config: (update.config ?? {}) as NonNullable<Json>,
         updatedAt: new Date().toISOString()
       })
       .eq("id", id ?? "")
@@ -1238,7 +1464,7 @@ export const WEBHOOKS_PAGING: Paging = {
 export async function getWebhooks(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("webhook")
@@ -1288,17 +1514,125 @@ export async function insertSubsidiary(
 }
 
 /** Only the company fields: `updateSubsidiaryDetails` gates it and drops the cached time zone. */
+/**
+ * Writes a subsidiary's details. Bypasses row-level security when given the
+ * system client (Settings → Company owns `company`), so it is scoped to the
+ * caller's company group.
+ */
 export async function updateSubsidiary(
   client: SupabaseClient<Database>,
   id: string,
+  companyGroupId: string,
   subsidiary: Partial<z.infer<typeof subsidiaryValidator>> & {
     updatedBy: string;
   }
 ) {
   const { id: _, ...data } = subsidiary;
   return requireAffected(
-    client.from("company").update(data).eq("id", id).select("id")
+    client
+      .from("company")
+      .update(data)
+      .eq("id", id)
+      .eq("companyGroupId", companyGroupId)
+      .select("id")
   );
+}
+
+/**
+ * Who may own a company group: an active employee of any company in it. The
+ * one rule behind the billing page's list (`listOwnershipCandidates`) and the
+ * transfer's check (`readOwnershipTransfer`). Read past RLS: the group's other
+ * companies are not the caller's.
+ */
+function ownershipCandidates(db: Kysely<KyselyDatabase>, groupId: string) {
+  return db
+    .selectFrom("employee")
+    .innerJoin("company", "company.id", "employee.companyId")
+    .innerJoin("userToCompany", (join) =>
+      join
+        .onRef("userToCompany.userId", "=", "employee.id")
+        .onRef("userToCompany.companyId", "=", "employee.companyId")
+    )
+    .where("employee.active", "=", true)
+    .where("userToCompany.role", "=", "employee")
+    .where("company.companyGroupId", "=", groupId);
+}
+
+/** The users the owner of `companyId`'s group may hand it to (`ownershipCandidates`). */
+export async function listOwnershipCandidates(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+): Promise<{ id: string; fullName: string | null; email: string }[]> {
+  const company = await db
+    .selectFrom("company")
+    .select("companyGroupId")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  if (!company?.companyGroupId) return [];
+  return ownershipCandidates(db, company.companyGroupId)
+    .innerJoin("user", "user.id", "employee.id")
+    .select(["user.id", "user.fullName", "user.email"])
+    .distinct()
+    .orderBy("user.fullName")
+    .execute();
+}
+
+/**
+ * What deciding a transfer of the company group's ownership reads: the group
+ * and its owner, and whether the new owner is one of its
+ * `ownershipCandidates`. Read past RLS: `transferCompanyOwnership` decides
+ * itself.
+ */
+export async function readOwnershipTransfer(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; newOwnerId: string }
+): Promise<{
+  groupId: string;
+  ownerId: string | null;
+  newOwnerIsGroupEmployee: boolean;
+} | null> {
+  const group = await db
+    .selectFrom("company")
+    .innerJoin("companyGroup", "companyGroup.id", "company.companyGroupId")
+    .select(["companyGroup.id as groupId", "companyGroup.ownerId"])
+    .where("company.id", "=", args.companyId)
+    .executeTakeFirst();
+  if (!group) return null;
+
+  const employee = await ownershipCandidates(db, group.groupId)
+    .select("employee.id")
+    .where("employee.id", "=", args.newOwnerId)
+    .limit(1)
+    .executeTakeFirst();
+
+  return {
+    groupId: group.groupId,
+    ownerId: group.ownerId,
+    newOwnerIsGroupEmployee: employee !== undefined
+  };
+}
+
+/**
+ * Hand the company group to `toOwnerId`, only while `fromOwnerId` still owns
+ * it. False when the group changed hands since it was read.
+ */
+export async function setCompanyGroupOwner(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    groupId: string;
+    fromOwnerId: string;
+    toOwnerId: string;
+    userId: string;
+  }
+): Promise<boolean> {
+  const updated = await db
+    .updateTable("companyGroup")
+    .set({ ownerId: args.toOwnerId, updatedBy: args.userId })
+    .where("id", "=", args.groupId)
+    .where("ownerId", "=", args.fromOwnerId)
+    .returning("id")
+    .executeTakeFirst();
+  return updated !== undefined;
 }
 
 export async function updateCompanyPlan(
@@ -1404,7 +1738,7 @@ export async function getBaseCurrencyChangePreview(
     `.execute(db)
   ]);
   const row = counts.rows[0];
-  if (!row) throw new NotFoundError("Company not found");
+  if (!row) throw new NotFoundRefusal({ message: "Company not found" });
   const { baseCurrencyCode, ...relabel } = row;
   return { baseCurrencyCode, blockers, ...relabel };
 }
@@ -1732,9 +2066,9 @@ export async function setLocationResponsibleEmployee(
     userId: string;
   }
 ) {
-  // `location` is a resources table: without resources_update, row-level
-  // security matches no row and the update succeeds having changed nothing.
-  // Returning the row lets the caller tell the two apart.
+  // `location` belongs to Resources → Locations; the operation passes the
+  // system client, so the write is scoped to the company. Returning the row
+  // tells a location of another company (no row) from a written one.
   return client
     .from("location")
     .update({ responsibleEmployee: args.employeeId, updatedBy: args.userId })
@@ -1886,7 +2220,13 @@ export async function unpackBackupArchive(
           }
           const up = await client.storage
             .from(companyId)
-            .upload(`${dir}/${rel}`, Buffer.concat(chunks), { upsert: true });
+            .upload(
+              `${dir}/${stripSpecialCharacters(rel)}`,
+              Buffer.concat(chunks),
+              {
+                upsert: true
+              }
+            );
           if (up.error) {
             if (rel.startsWith("assets/")) assetErrors++;
             else criticalErrors++;
@@ -2162,309 +2502,6 @@ export async function revertCompanyTemplate(args: {
 }
 type Client = SupabaseClient<Database>;
 
-export interface PreviewEntity {
-  id: string;
-  label: string;
-}
-
-/**
- * Document types that support previewing against a real record.
- *
- * `hasRevision` marks the types whose records are revised — two revisions share
- * a readable id, so the picker must label them apart. It also gates selecting
- * `revisionId`, which only some of these views carry. Sales orders are NOT
- * revised (the column exists but nothing writes it), so they stay off.
- */
-const LIST_CONFIG: Record<
-  string,
-  { view: string; idColumn: string; hasRevision?: boolean } | undefined
-> = {
-  salesInvoice: { view: "salesInvoices", idColumn: "invoiceId" },
-  salesOrder: { view: "salesOrders", idColumn: "salesOrderId" },
-  purchaseOrder: {
-    view: "purchaseOrders",
-    idColumn: "purchaseOrderId",
-    hasRevision: true
-  },
-  quote: { view: "quotes", idColumn: "quoteId", hasRevision: true },
-  stockTransfer: { view: "stockTransfer", idColumn: "stockTransferId" }
-};
-
-/** Shape `listPreviewEntities` reads back; `revisionId` only when requested. */
-type PreviewRow = {
-  id: string;
-  revisionId?: number | null;
-} & Record<string, string | number | null | undefined>;
-
-/** Recent records of a document type, to populate the preview record picker. */
-export async function listPreviewEntities(
-  client: Client,
-  companyId: string,
-  documentType: string
-): Promise<PreviewEntity[]> {
-  const cfg = LIST_CONFIG[documentType];
-  if (!cfg) return [];
-
-  const { data } = await client
-    .from(cfg.view as never)
-    .select(
-      cfg.hasRevision
-        ? `id, ${cfg.idColumn}, revisionId`
-        : `id, ${cfg.idColumn}`
-    )
-    .eq("companyId", companyId)
-    .order("createdAt", { ascending: false })
-    // Just the latest handful — the picker is for sampling, not browsing.
-    .limit(6);
-
-  return ((data ?? []) as PreviewRow[])
-    .filter((row) => row.id)
-    .map((row) => {
-      const readableId = row[cfg.idColumn];
-      return {
-        id: row.id,
-        label:
-          withRevisionSuffix(
-            typeof readableId === "string" ? readableId : null,
-            row.revisionId
-          ) || row.id
-      };
-    });
-}
-
-const emptyThumbnails: Record<string, string | null> = {};
-
-/**
- * The codes a picked quote's or order's lines name, for its tax summary, as the
- * PDF route reads them. Service role: the caller checked `update: settings`,
- * and the tax tables need accounting, sales or purchasing view.
- */
-async function previewTaxCodes(
-  companyId: string,
-  lines: ReadonlyArray<{ taxCodeId: string | null }> | null
-) {
-  const taxCodeIds = [
-    ...new Set(
-      (lines ?? []).flatMap((line) => (line.taxCodeId ? [line.taxCodeId] : []))
-    )
-  ];
-  if (taxCodeIds.length === 0) return null;
-  const taxCodes = await getCarbonServiceRole()
-    .from("taxCode")
-    .select(TAX_CODE_SUMMARY_SELECT)
-    .eq("companyId", companyId)
-    .in("id", taxCodeIds);
-  return taxCodes.data;
-}
-
-/**
- * Fetch the real data props a document's PDF needs for a record id, mirroring
- * the live PDF route loaders. Returns null when unsupported / not found, so the
- * preview falls back to sample data.
- */
-export async function buildPreviewProps(
-  client: Client,
-  companyId: string,
-  documentType: string,
-  id: string,
-  locale: string
-): Promise<Record<string, unknown> | null> {
-  const [company, companySettings] = await Promise.all([
-    getCompany(client, companyId),
-    getCompanySettings(client, companyId)
-  ]);
-  if (!company.data) return null;
-  const base = {
-    company: company.data,
-    companySettings: companySettings.data,
-    locale,
-    thumbnails: emptyThumbnails
-  };
-
-  switch (documentType) {
-    case "salesInvoice": {
-      const [
-        invoice,
-        lines,
-        locations,
-        shipment,
-        terms,
-        payment,
-        shipping,
-        shippingTerms,
-        ar
-      ] = await Promise.all([
-        getSalesInvoice(client, id),
-        getSalesInvoiceLines(client, id),
-        getSalesInvoiceCustomerDetails(client, id),
-        getSalesInvoiceShipment(client, id),
-        getSalesTerms(client, companyId),
-        getPaymentTermsList(client, companyId),
-        getShippingMethodsList(client, companyId),
-        getShippingTermsList(client, companyId),
-        getAccountsReceivableBillingAddress(client, companyId)
-      ]);
-      if (!invoice.data) return null;
-      const tax = await loadTaxSummary({
-        // The caller checked `update: settings`; the tax tables need
-        // accounting, sales or purchasing view.
-        taxClient: getCarbonServiceRole(),
-        companyId,
-        invoiceId: id,
-        company: company.data,
-        salesInvoice: invoice.data,
-        lines: lines.data ?? [],
-        headerShipping:
-          (shipment.data?.shippingCost ?? 0) * (invoice.data.exchangeRate ?? 1),
-        currencyDecimals: null
-      });
-      return {
-        ...base,
-        ...tax,
-        salesInvoice: invoice.data,
-        salesInvoiceLines: lines.data ?? [],
-        salesInvoiceLocations: locations.data,
-        salesInvoiceShipment: shipment.data,
-        accountsReceivableBillingAddress: companySettings.data
-          ?.accountsReceivableAddress
-          ? ar.data
-          : null,
-        terms: (terms?.data?.salesTerms ?? {}) as JSONContent,
-        paymentTerms: payment.data ?? [],
-        shippingMethods: shipping.data ?? [],
-        shippingTerms: shippingTerms.data ?? []
-      };
-    }
-    case "salesOrder": {
-      const [order, lines, locations, terms, payment, shipping, ar] =
-        await Promise.all([
-          getSalesOrder(client, id),
-          getSalesOrderLines(client, id),
-          getSalesOrderCustomerDetails(client, id),
-          getSalesTerms(client, companyId),
-          getPaymentTermsList(client, companyId),
-          getShippingMethodsList(client, companyId),
-          getAccountsReceivableBillingAddress(client, companyId)
-        ]);
-      if (!order.data) return null;
-      return {
-        ...base,
-        taxCodes: await previewTaxCodes(companyId, lines.data),
-        taxDate:
-          order.data.orderDate ??
-          datetime.today(company.data.timezone ?? "UTC").toString(),
-        salesOrder: order.data,
-        salesOrderLines: lines.data ?? [],
-        salesOrderLocations: locations.data,
-        accountsReceivableBillingAddress: companySettings.data
-          ?.accountsReceivableAddress
-          ? ar.data
-          : null,
-        terms: (terms?.data?.salesTerms ?? {}) as JSONContent,
-        paymentTerms: payment.data ?? [],
-        shippingMethods: shipping.data ?? []
-      };
-    }
-    case "purchaseOrder": {
-      const [order, lines, locations, terms, payment, ap, approval] =
-        await Promise.all([
-          getPurchaseOrder(client, id),
-          getPurchaseOrderLines(client, id),
-          getPurchaseOrderLocations(client, id),
-          getPurchasingTerms(client, companyId),
-          getPaymentTermsList(client, companyId),
-          getAccountsPayableBillingAddress(client, companyId),
-          getPurchaseOrderApproval(getCarbonServiceRole(), {
-            companyId,
-            purchaseOrderId: id,
-            timezone: company.data.timezone,
-            withSignature: true
-          })
-        ]);
-      if (!order.data) return null;
-      return {
-        ...base,
-        approval,
-        purchaseOrder: order.data,
-        purchaseOrderLines: lines.data ?? [],
-        purchaseOrderLocations: locations.data,
-        accountsPayableBillingAddress: companySettings.data
-          ?.accountsPayableAddress
-          ? ap.data
-          : null,
-        terms: (terms?.data?.purchasingTerms ?? {}) as JSONContent,
-        paymentTerms: payment.data ?? []
-      };
-    }
-    case "quote": {
-      const [
-        quote,
-        lines,
-        prices,
-        locations,
-        payment,
-        shipment,
-        terms,
-        paymentTerms,
-        shipping,
-        timeZone
-      ] = await Promise.all([
-        getQuote(client, id),
-        getQuoteLines(client, id),
-        getQuoteLinePricesByQuoteId(client, id),
-        getQuoteCustomerDetails(client, id),
-        getQuotePayment(client, id),
-        getQuoteShipment(client, id),
-        getSalesTerms(client, companyId),
-        getPaymentTermsList(client, companyId),
-        getShippingMethodsList(client, companyId),
-        getCompanyTimeZone(client, companyId)
-      ]);
-      if (!quote.data) return null;
-      // The document's own stamped rate — never a live lookup, so a reprint
-      // can't silently change. Legacy pre-stamping quotes (null) render at 1,
-      // consistent with their line snapshots' default.
-      const exchangeRate = quote.data.exchangeRate ?? 1;
-      return {
-        ...base,
-        exchangeRate,
-        printDate: datetime.today(timeZone).toString(),
-        // A quote has no document date; its codes are read on today.
-        taxCodes: await previewTaxCodes(companyId, lines.data),
-        taxDate: datetime.today(timeZone).toString(),
-        quote: quote.data,
-        quoteLines: lines.data ?? [],
-        quoteLinePrices: prices.data ?? [],
-        quoteCustomerDetails: locations.data,
-        payment: payment?.data,
-        shipment: shipment?.data,
-        terms: (terms?.data?.salesTerms ?? {}) as JSONContent,
-        paymentTerms: paymentTerms.data ?? [],
-        shippingMethods: shipping.data ?? []
-      };
-    }
-    case "stockTransfer": {
-      const [transfer, lines] = await Promise.all([
-        getStockTransfer(client, id),
-        getStockTransferLines(client, id)
-      ]);
-      if (!transfer.data) return null;
-      const location = await client
-        .from("location")
-        .select("*")
-        .eq("id", transfer.data.locationId)
-        .single();
-      return {
-        ...base,
-        stockTransfer: transfer.data,
-        stockTransferLines: lines.data ?? [],
-        location: location.data
-      };
-    }
-    default:
-      return null;
-  }
-}
 export {
   type ResolvedLabelLogo,
   resolveLabelLogo
@@ -2658,42 +2695,6 @@ export async function getOeeDevicesTabData(
 const INTEGRATION_CACHE_TTL = 3600;
 const PIECE_HEALTHY_CACHE_TTL = 300;
 
-/**
- * Drop the cached auth record for an API key so a scope change or revocation
- * takes effect immediately in the common case. An in-flight auth read can still
- * re-prime the cache with the pre-write row, so the hard bound is the 30s TTL —
- * callers that delete the row should bust AGAIN after the delete commits, using
- * the returned keyHash (unreadable from the DB once the row is gone).
- *
- * Service-role on purpose: apiKey's RLS SELECT requires `settings_view`, but the
- * routes that revoke or rescope a key gate on `users_update`, so the caller's own
- * client cannot see the row and the bust would silently do nothing.
- */
-export async function invalidateApiKeyCache(
-  id: string,
-  companyId: string
-): Promise<string | null> {
-  const { data, error } = await getCarbonServiceRole()
-    .from("apiKey")
-    .select("keyHash")
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  // A failed lookup is indistinguishable from a missing row at the return type,
-  // and neither may block the revoke — log it so a stale scope surviving its TTL
-  // is diagnosable rather than silent.
-  if (error) {
-    logger.error("Failed to read api key for cache bust", {
-      error,
-      id,
-      companyId
-    });
-  }
-  if (!data?.keyHash) return null;
-  await bustApiKeyCache(data.keyHash);
-  return data.keyHash;
-}
-
 export async function clearCustomFieldsCache(companyId?: string) {
   const keys = companyId ? `customFields:${companyId}:*` : "customFields:*";
   redis.keys(keys).then(function (keys) {
@@ -2767,23 +2768,39 @@ export async function transitionSyncOperations(
   | { moved: 0; failures: []; error: PostgrestError }
 > {
   const { ids, companyId, to, userId } = args;
-  const from = SyncOperationStatusSchema.options.filter((status) =>
-    SYNC_OPERATION_ALLOWED_TRANSITIONS[status].includes(to)
-  );
+  // Back to Pending only for a record not already queued: the update would
+  // otherwise break the one-live-row index and move nothing at all.
+  const queued =
+    to === "Pending"
+      ? await alreadyQueuedSyncOperations(client, { ids, companyId })
+      : { data: new Set<string>(), error: null };
+  if (queued.error) return { moved: 0, failures: [], error: queued.error };
+  const toMove = ids.filter((id) => !queued.data.has(id));
 
+  // A person moves only what the UI allows; the drain's own moves (In Flight
+  // → Pending among them) stay the drain's.
+  const movable = (
+    Object.keys(SYNC_OPERATION_ALLOWED_TRANSITIONS) as Array<
+      keyof typeof SYNC_OPERATION_ALLOWED_TRANSITIONS
+    >
+  ).filter((from) => SYNC_OPERATION_ALLOWED_TRANSITIONS[from].includes(to));
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
-    .in("id", ids)
-    .in("status", from)
+    .in("id", toMove)
+    .in("status", accountingSyncOperationStatus.from(to, movable))
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
   const moved = new Set(updated.data.map((row) => row.id));
-  const missed = [...new Set(ids)].filter((id) => !moved.has(id));
+  const missed = [...new Set(toMove)].filter((id) => !moved.has(id));
+  const queuedFailures = [...queued.data].map((id) => ({
+    id,
+    reason: `Sync operation ${id} is already queued: a newer sync of its record is pending`
+  }));
   if (missed.length === 0) {
-    return { moved: moved.size, failures: [], error: null };
+    return { moved: moved.size, failures: queuedFailures, error: null };
   }
 
   const current = await client
@@ -2794,6 +2811,7 @@ export async function transitionSyncOperations(
   const statusById = new Map(
     (current.data ?? []).map((row) => [row.id, row.status])
   );
+  const movableSet = new Set<string>(movable);
   const failures = missed.map((id) => {
     const status = statusById.get(id);
     return {
@@ -2802,11 +2820,50 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : (getSyncOperationTransitionError(status, to) ??
-            `Sync operation ${id} changed while it was being updated`)
+          : movableSet.has(status)
+            ? `Sync operation ${id} changed while it was being updated`
+            : status === "In Flight"
+              ? `Sync operation ${id} is being synced now. Wait for it to finish, then try again.`
+              : accountingSyncOperationStatus.refusal(status, to)
     };
   });
-  return { moved: moved.size, failures, error: null };
+  return {
+    moved: moved.size,
+    failures: [...queuedFailures, ...failures],
+    error: null
+  };
+}
+
+/**
+ * The selected operations whose record a retry must not queue again: one
+ * already live, or an older row of a record selected twice.
+ */
+async function alreadyQueuedSyncOperations(
+  client: SupabaseClient<Database>,
+  args: { ids: string[]; companyId: string }
+): Promise<{ data: Set<string>; error: PostgrestError | null }> {
+  const columns = "id, createdAt, integration, entityType, entityId, direction";
+  const selected = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("id", args.ids);
+  if (selected.error) return { data: new Set(), error: selected.error };
+  if (selected.data.length === 0) return { data: new Set(), error: null };
+
+  const live = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("entityId", [...new Set(selected.data.map((row) => row.entityId))])
+    .in("status", ["Pending", "In Flight"]);
+  if (live.error) return { data: new Set(), error: live.error };
+
+  const { alreadyQueued } = planSyncOperationRetry({
+    selected: selected.data,
+    live: live.data
+  });
+  return { data: new Set(alreadyQueued), error: null };
 }
 
 export async function deactivateIntegration(
@@ -2850,7 +2907,12 @@ export async function deleteCustomField(
     clearCustomFieldsCache(companyId);
   } finally {
     return requireAffected(
-      client.from("customField").delete().eq("id", id).select("id")
+      client
+        .from("customField")
+        .delete()
+        .eq("id", id)
+        .eq("companyId", companyId)
+        .select("id")
     );
   }
 }
@@ -3062,7 +3124,7 @@ export async function upsertCompanyIntegration(
 
   const result = await client
     .from("companyIntegration")
-    .upsert([{ ...update, metadata: config as Json }], {
+    .upsert([{ ...update, metadata: config as NonNullable<Json> }], {
       onConflict: "id,companyId"
     })
     .select()
@@ -3079,7 +3141,7 @@ export async function upsertCompanyIntegration(
       {
         p_company_id: update.companyId,
         p_integration_id: update.id,
-        p_secret: secrets as never
+        p_secret: secrets
       }
     );
     if (vaultError) {
@@ -3140,8 +3202,16 @@ export async function upsertCustomField(
         companyId: string;
         createdBy: string;
       })
-    | (Omit<z.infer<typeof customFieldValidator>, "id"> & {
+    // An update writes only the fields it is given: its table and data type
+    // never change.
+    | (Partial<
+        Pick<
+          z.infer<typeof customFieldValidator>,
+          "name" | "listOptions" | "tags" | "required"
+        >
+      > & {
         id: string;
+        companyId: string;
         updatedBy: string;
       })
 ) {
@@ -3152,7 +3222,8 @@ export async function upsertCustomField(
       const sortOrders = await client
         .from("customField")
         .select("sortOrder")
-        .eq("table", customField.table);
+        .eq("table", customField.table)
+        .eq("companyId", customField.companyId);
 
       if (sortOrders.error) return sortOrders;
       const maxSortOrder = sortOrders.data.reduce((max, item) => {
@@ -3161,18 +3232,19 @@ export async function upsertCustomField(
 
       return client
         .from("customField")
-        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }]);
+        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
+        .select("id")
+        .single();
     }
+    const { id, companyId, ...changes } = customField;
     return requireAffected(
       client
         .from("customField")
-        .update(
-          sanitize({
-            ...customField,
-            updatedBy: customField.updatedBy
-          })
-        )
-        .eq("id", customField.id)
+        // Not sanitized: a key left undefined is left out of the JSON, so a
+        // field the update was not given is not written.
+        .update(changes)
+        .eq("id", id)
+        .eq("companyId", companyId)
         .select("id")
     );
   }
@@ -3394,7 +3466,7 @@ export async function invalidateIntegrationHealthCache(
   return await redis.del(key);
 }
 
-// Needs the service-role client for the Vault RPC.
+/** Needs the service-role client for the Vault RPC. */
 export async function updateIntegrationMetadata(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -3441,7 +3513,7 @@ export async function updateIntegrationMetadata(
     const { error } = await serviceRole.rpc("upsert_integration_secret", {
       p_company_id: companyId,
       p_integration_id: integrationId,
-      p_secret: secrets as never
+      p_secret: secrets
     });
     if (error) {
       return { data: null, error };
@@ -3453,7 +3525,7 @@ export async function updateIntegrationMetadata(
       .from("companyIntegration")
       .update(
         sanitize({
-          metadata: config as Json,
+          metadata: config as NonNullable<Json>,
           updatedAt: new Date().toISOString(),
           updatedBy
         })
@@ -3488,7 +3560,9 @@ const SYNC_ENTITY_READABLE_ID_SOURCES: Record<
   journalEntry: { table: "journal", column: "journalEntryId" },
   // One table, two entity types — the sweep splits `memo` by party.
   creditMemo: { table: "memo", column: "memoId" },
-  supplierCredit: { table: "memo", column: "memoId" }
+  supplierCredit: { table: "memo", column: "memoId" },
+  invoiceAttachments: { table: "salesInvoice", column: "invoiceId" },
+  billAttachments: { table: "purchaseInvoice", column: "invoiceId" }
 };
 
 const JOURNAL_REVERSAL_SUFFIX = ":reversal";
@@ -3824,6 +3898,14 @@ export async function getProviderDimensionTargets(
 type CompanySettingsUpdate =
   Database["public"]["Tables"]["companySettings"]["Update"];
 
+/**
+ * Whose console PIN turning console mode on generates: a person's own. An
+ * API key gets none, since whoever holds the key may not be its creator.
+ */
+export function consolePinUserId(actor: Actor): string | undefined {
+  return actor.type === "user" ? actor.userId : undefined;
+}
+
 /** The fields the caller sent: an absent (undefined) one is left out. */
 export function sentFields<T extends object>(fields: T): Partial<T> {
   return Object.fromEntries(
@@ -3834,28 +3916,101 @@ export function sentFields<T extends object>(fields: T): Partial<T> {
 export function nothingSent(
   ctx: ServiceContext,
   input: object
-): CarbonError | null {
+): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? ctx.error("validation", "Send at least one setting to change")
+    ? new ValidationRefusal({ message: "Send at least one setting to change" })
     : null;
 }
 
-/** Writes the sent fields to the company's settings row, as the caller. */
+const sandboxLog = getLogger("erp", "settings", "sandbox");
+
+/** Why a person who is not Carbon staff cannot change the sandbox flag. */
+const SANDBOX_STAFF_ONLY =
+  "Only Carbon staff can change whether a company is a sandbox";
+
+/**
+ * Refuses anyone but Carbon staff: a signed-in user with an internal email.
+ * An API key or a job is never staff.
+ */
+export async function refuseUnlessCarbonStaff(
+  ctx: ServiceContext
+): Promise<ServiceError | null> {
+  if (ctx.actor.type !== "user") {
+    return new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+  }
+  const user = await ctx.asSystem.supabase
+    .from("user")
+    .select("email")
+    .eq("id", ctx.actor.userId)
+    .single();
+  if (user.error) {
+    return new InternalFailure({
+      message: "Failed to read the user",
+      cause: user.error
+    });
+  }
+  return isInternalEmail(user.data.email)
+    ? null
+    : new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+}
+
+/**
+ * Records who changed whether the company is a sandbox. The audit log has no
+ * company entity, so the server log keeps the record.
+ */
+export function recordSandboxChange(
+  ctx: ServiceContext,
+  change: { old: boolean; new: boolean }
+) {
+  sandboxLog.info("Company sandbox flag changed", {
+    companyId: ctx.company.id,
+    actorId: ctx.auditUserId,
+    from: change.old,
+    to: change.new
+  });
+}
+
+/**
+ * Writes the company row's sandbox columns. Bypasses row-level security, and
+ * the service role passes the `guard_company_sandbox_flag` trigger: the
+ * operation's gate is the only check, so call it only after that gate.
+ */
+export async function saveCompanySandbox(
+  ctx: ServiceContext,
+  fields: { isSandbox?: boolean; sandboxRecipients?: string[] },
+  failure: string
+): Promise<ServiceError | null> {
+  const { error } = await requireAffected(
+    ctx.asSystem.supabase
+      .from("company")
+      .update(fields)
+      .eq("id", ctx.company.id)
+      .select("id")
+  );
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
+}
+
+/**
+ * Writes the sent fields to the company's settings row. Bypasses row-level
+ * security: Settings → Company owns the row, and the calling settings page's
+ * operation permission is the gate. Call it only with that operation's
+ * validated fields.
+ */
 export async function saveCompanySettings(
   ctx: ServiceContext,
   fields: CompanySettingsUpdate,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const changes = sentFields(fields);
   if (Object.keys(changes).length === 0) return null;
   const { error } = await requireAffected(
-    ctx.asCaller.supabase
+    ctx.asSystem.supabase
       .from("companySettings")
       .update(changes)
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? ctx.error("internal", failure, error) : null;
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -3879,6 +4034,259 @@ export async function saveCompanySettingsIn(
   return row !== undefined;
 }
 
+/**
+ * Sets the day the company's planning weeks start on, and moves what the
+ * company keeps on its weeks onto the new ones: its demand projections, its
+ * open and dismissed planning actions and its Firm planned orders. A
+ * projection or an action moves to the new week that shares six of its seven
+ * days: a day later for Monday, a day earlier for Sunday. A Firm planned
+ * order moves to the new week that holds its due date.
+ * Without the move the entered forecast would sit on weeks the planning
+ * screens and MRP no longer read, and MRP would read every action of an old
+ * week as one of the present week, so a dismissal or an assignee would pass to
+ * another week's action.
+ *
+ * A row already on its target week (a save that raced an earlier change) is
+ * kept, and the one that would move onto it is dropped. Of two rows that
+ * would move onto one week (`period` has no unique key, so one week can have
+ * two rows), one moves. MRP's actual demand and supply on the old weeks are
+ * deleted: MRP rewrites them on the new weeks, and it never reads the old
+ * ones again, so they would stay counted beside the new ones.
+ *
+ * Run it in a transaction (`ctx.transaction`). True when the day changed,
+ * false when it is the same day, null when the company has no settings row.
+ */
+export async function setPlanningWeekStartDay(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; startDay: WeekStartDay }
+): Promise<boolean | null> {
+  const { companyId, userId, startDay } = args;
+  // The lock orders the change with MRP's writes, which lock the row too
+  // (`assertPlanningWeekUnchanged`, `writeMrpPlan`).
+  const current = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!current) return null;
+  if (current.planningWeekStartDay === startDay) return false;
+
+  if (
+    !(await saveCompanySettingsIn(db, companyId, {
+      planningWeekStartDay: startDay
+    }))
+  ) {
+    return null;
+  }
+
+  const shift = startDay === "Monday" ? 1 : -1;
+  const oldDay = planningWeekIsoDay(current.planningWeekStartDay);
+  const movedAt = datetime.timestamp();
+  // The first week row of the day a moved row's week starts on.
+  const targetWeek = sql`(
+    SELECT t."id" FROM "period" t
+    WHERE t."periodType" = 'Week'
+      AND t."startDate" = p."startDate" + ${shift}::int
+    ORDER BY t."id"
+    LIMIT 1
+  )`;
+
+  // The first day of the new week that holds a planned order's due date.
+  const dueWeekStart = sql`(po."dueDate" - (
+    (EXTRACT(ISODOW FROM po."dueDate")::int - ${planningWeekIsoDay(startDay)}::int + 7) % 7
+  ))`;
+
+  for (const table of ["demandActual", "supplyActual"] as const) {
+    await db
+      .deleteFrom(table)
+      .where("companyId", "=", companyId)
+      .where("periodId", "in", (eb) =>
+        eb
+          .selectFrom("period")
+          .select("id")
+          .where("periodType", "=", "Week")
+          .where(sql<number>`EXTRACT(ISODOW FROM "startDate")`, "=", oldDay)
+      )
+      .execute();
+  }
+
+  // `period` is shared by every company with no unique key on a week: missing
+  // weeks are inserted under the lock every period writer takes.
+  await sql`SELECT pg_advisory_xact_lock(${PERIOD_LOCK_KEY}::bigint)`.execute(
+    db
+  );
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT
+      p."startDate" + ${shift}::int,
+      p."endDate" + ${shift}::int,
+      'Week'::"periodType"
+    FROM "period" p
+    WHERE p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND (
+        EXISTS (
+          SELECT 1 FROM "demandProjection" dp
+          WHERE dp."periodId" = p."id" AND dp."companyId" = ${companyId}
+        )
+        OR EXISTS (
+          SELECT 1 FROM "planningAction" pa
+          WHERE pa."periodId" = p."id"
+            AND pa."companyId" = ${companyId}
+            AND pa."status" <> 'Actioned'
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = p."startDate" + ${shift}::int
+      )
+  `.execute(db);
+  await sql`
+    INSERT INTO "period" ("startDate", "endDate", "periodType")
+    SELECT DISTINCT ${dueWeekStart}, ${dueWeekStart} + 6, 'Week'::"periodType"
+    FROM "plannedOrder" po
+    JOIN "period" p ON p."id" = po."periodId"
+    WHERE po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND NOT EXISTS (
+        SELECT 1 FROM "period" t
+        WHERE t."periodType" = 'Week'
+          AND t."startDate" = ${dueWeekStart}
+      )
+  `.execute(db);
+
+  // One projection per item, location and week: the one already on the target
+  // week, else the one written last.
+  await sql`
+    DELETE FROM "demandProjection" dp
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY m."itemId", m."locationId", p."startDate"
+          ORDER BY m."updatedAt" DESC, m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "demandProjection" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "demandProjection" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE dp."id" = mover."id"
+      AND dp."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
+  `.execute(db);
+  await sql`
+    UPDATE "demandProjection" dp
+    SET "periodId" = ${targetWeek},
+        "updatedBy" = ${userId},
+        "updatedAt" = ${movedAt}
+    FROM "period" p
+    WHERE p."id" = dp."periodId"
+      AND dp."companyId" = ${companyId}
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+
+  // An action with no order (Order, Make, Transfer, Borrow) is one per item,
+  // location, segment, type and week (`planningAction_natural_key_idx`): the
+  // one already on the target week is kept. An action on an order has no week
+  // in its key, and an Actioned one is history that stays on its week.
+  await sql`
+    DELETE FROM "planningAction" pa
+    USING (
+      SELECT
+        m."id",
+        row_number() OVER (
+          PARTITION BY
+            m."itemId", m."locationId", m."planningSegmentId", m."type",
+            COALESCE(m."fromProjectId", ''), COALESCE(m."toProjectId", ''),
+            p."startDate"
+          ORDER BY m."id"
+        ) AS "rank",
+        EXISTS (
+          SELECT 1
+          FROM "planningAction" t
+          JOIN "period" tp ON tp."id" = t."periodId"
+          WHERE t."companyId" = ${companyId}
+            AND t."status" <> 'Actioned'
+            AND COALESCE(
+              t."purchaseOrderLineId", t."jobId", t."plannedOrderId"
+            ) IS NULL
+            AND t."itemId" = m."itemId"
+            AND t."locationId" = m."locationId"
+            AND t."planningSegmentId" = m."planningSegmentId"
+            AND t."type" = m."type"
+            AND COALESCE(t."fromProjectId", '')
+              = COALESCE(m."fromProjectId", '')
+            AND COALESCE(t."toProjectId", '') = COALESCE(m."toProjectId", '')
+            AND tp."periodType" = 'Week'
+            AND tp."startDate" = p."startDate" + ${shift}::int
+        ) AS "taken"
+      FROM "planningAction" m
+      JOIN "period" p ON p."id" = m."periodId"
+      WHERE m."companyId" = ${companyId}
+        AND m."status" <> 'Actioned'
+        AND COALESCE(
+          m."purchaseOrderLineId", m."jobId", m."plannedOrderId"
+        ) IS NULL
+        AND p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+    ) mover
+    WHERE pa."id" = mover."id"
+      AND pa."companyId" = ${companyId}
+      AND (mover."taken" OR mover."rank" > 1)
+  `.execute(db);
+  await sql`
+    UPDATE "planningAction" pa
+    SET "periodId" = ${targetWeek},
+        "updatedBy" = ${userId},
+        "updatedAt" = ${movedAt}
+    FROM "period" p
+    WHERE p."id" = pa."periodId"
+      AND pa."companyId" = ${companyId}
+      AND pa."status" <> 'Actioned'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+
+  // A Firm order is the planner's: MRP never rewrites it, so its week is set
+  // here, to the new week that holds its due date (a Planned one MRP rewrites
+  // on its run, and a Converted one is history). The order was not edited, so
+  // its `updatedBy` and `updatedAt` stay.
+  await sql`
+    UPDATE "plannedOrder" po
+    SET "periodId" = (
+      SELECT t."id" FROM "period" t
+      WHERE t."periodType" = 'Week'
+        AND t."startDate" = ${dueWeekStart}
+      ORDER BY t."id"
+      LIMIT 1
+    )
+    FROM "period" p
+    WHERE p."id" = po."periodId"
+      AND po."companyId" = ${companyId}
+      AND po."status" = 'Firm'
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+  `.execute(db);
+  return true;
+}
+
 const timekeepingLogger = getLogger("erp", "settings", "time");
 
 /**
@@ -3894,7 +4302,7 @@ export async function dcaaTimekeepingRefusal(
     certificationTextExempt?: string | null;
     certificationTextNonExempt?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asCaller.supabase;
   const companyId = ctx.company.id;
   const current = await client
@@ -3909,11 +4317,10 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return ctx.error(
-      "internal",
-      "Failed to read the timekeeping settings",
-      current.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the timekeeping settings",
+      cause: current.error
+    });
   }
 
   const exempt =
@@ -3921,20 +4328,18 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return ctx.error(
-      "validation",
-      "DCAA mode needs the certification text for exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for exempt staff"
+    });
   }
   const nonExempt =
     sent.certificationTextNonExempt !== undefined
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return ctx.error(
-      "validation",
-      "DCAA mode needs the certification text for non-exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for non-exempt staff"
+    });
   }
 
   if (current.data?.timekeepingControls === "DCAA") return null;
@@ -3951,11 +4356,10 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return ctx.error(
-      "internal",
-      "Failed to check the projects' cost objectives",
-      missing.error
-    );
+    return new InternalFailure({
+      message: "Failed to check the projects' cost objectives",
+      cause: missing.error
+    });
   }
   const count = missing.count ?? 0;
   if (count > 0) {
@@ -3966,12 +4370,11 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return ctx.error(
-      "rule",
-      `Set a cost objective on ${count} ${
+    return new RuleRefusal({
+      message: `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
-    );
+    });
   }
   return null;
 }
@@ -3996,28 +4399,26 @@ const BASE_CURRENCY_BLOCKER_MESSAGES: Record<
 export async function refuseBaseCurrencyChange(
   ctx: ServiceContext,
   companyId: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const blockers = await getBaseCurrencyChangeBlockers(
     ctx.asSystem.pg,
     companyId
   );
   if (blockers.length === 0) return null;
-  return ctx.error(
-    "rule",
-    `The base currency can't change: ${blockers
+  return new RuleRefusal({
+    message: `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
-  );
+  });
 }
 
 /** Multi-company management: Carbon staff, and the companies the `multi-company-management` flag turns it on for. */
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
-): Promise<CarbonError | null> {
-  const refused = ctx.error(
-    "forbidden",
-    "Managing companies is not available to this account"
-  );
+): Promise<ServiceError | null> {
+  const refused = new ForbiddenRefusal({
+    message: "Managing companies is not available to this account"
+  });
   if (ctx.actor.type !== "user") return refused;
   const { data } = await ctx.asSystem.supabase
     .from("user")
@@ -4040,7 +4441,7 @@ export async function createHeadquarters(
   ctx: ServiceContext,
   companyId: string,
   location: Omit<z.output<typeof companyValidator>, "baseCurrencyCode">
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const client = ctx.asSystem.supabase;
 
   // Controlled environments (ITAR/CUI, NIST 800-171 3.3.1) capture audit from
@@ -4062,27 +4463,24 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return ctx.error(
-      "internal",
-      "Failed to create headquarters location",
-      headquarters.error
-    );
+    return new InternalFailure({
+      message: "Failed to create headquarters location",
+      cause: headquarters.error
+    });
   }
 
-  const [job] = await Promise.all([
-    insertEmployeeJob(client, {
-      id: ctx.auditUserId,
-      companyId,
-      locationId: headquarters.data.id
-    }),
-    redis.del(getPermissionCacheKey(ctx.auditUserId))
-  ]);
+  // No claims clear: the cache holds one field per company, and a company
+  // just created has none yet.
+  const job = await insertEmployeeJob(client, {
+    id: ctx.auditUserId,
+    companyId,
+    locationId: headquarters.data.id
+  });
   if (job.error) {
-    return ctx.error(
-      "internal",
-      "Failed to create employee job record",
-      job.error
-    );
+    return new InternalFailure({
+      message: "Failed to create employee job record",
+      cause: job.error
+    });
   }
   return null;
 }
@@ -4098,12 +4496,6 @@ export function generateTestLabel(
   const labelSize = labelSizes.find((s) => s.id === mediaSizeId);
   if (!labelSize?.zpl) return null;
   return generateTestLabelZPL(withLabelDpi(labelSize, dpi), printedAt);
-}
-
-/** An API key action on a company without the plan. */
-export function apiKeysEntitlement(ctx: ServiceContext, err: unknown) {
-  if (!(err instanceof EntitlementError)) throw err;
-  return ctx.error("entitlement", "API keys require the Business plan");
 }
 
 /** The integration's stored metadata and its `settings` object, for a merge. */
@@ -4132,7 +4524,7 @@ export async function saveIntegrationMetadata(
   active: boolean,
   metadata: Record<string, unknown>,
   failure: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const update = await upsertCompanyIntegration(ctx.asCaller.supabase, {
     id: integrationId,
     active,
@@ -4140,7 +4532,8 @@ export async function saveIntegrationMetadata(
     companyId: ctx.company.id,
     updatedBy: ctx.auditUserId
   });
-  if (update.error) return ctx.error("internal", failure, update.error);
+  if (update.error)
+    return new InternalFailure({ message: failure, cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }
@@ -4230,7 +4623,8 @@ export async function seedCompany(
 
   const company = await single(db, "company", { id: companyId });
   if (company.error) throw new Error(company.error.message);
-  if (!company.data) throw new NotFoundError("Company not found");
+  if (!company.data)
+    throw new NotFoundRefusal({ message: "Company not found" });
 
   // Idempotency guard. The whole seed runs in a single transaction, so a
   // committed run has inserted `userToCompany(userId, companyId)`. A caller
@@ -4355,35 +4749,7 @@ export async function seedCompany(
     if (!employeeTypeId)
       throw new Error("Failed to insert admin employee type");
 
-    // get the modules
-    const modules = (await trx
-      .selectFrom("modules")
-      .select("name")
-      .execute()) as { name: string }[];
-
-    // create employee type permissions for admin
-    const employeeTypePermissions = modules.reduce<
-      Database["public"]["Tables"]["employeeTypePermission"]["Insert"][]
-    >((acc, module) => {
-      if (module.name) {
-        acc.push({
-          employeeTypeId: employeeTypeId,
-          // @ts-expect-error - it's legit, chill typescript
-          module: module.name,
-          create: [companyId],
-          update: [companyId],
-          delete: [companyId],
-          view: [companyId]
-        });
-      }
-      return acc;
-    }, []);
-
-    // insert employee type permissions
-    await trx
-      .insertInto("employeeTypePermission")
-      .values(employeeTypePermissions)
-      .execute();
+    // The Admin type resolves to Full on every page with no permission rows.
 
     // insert employee
     await trx
@@ -4431,6 +4797,18 @@ export async function seedCompany(
         .insertInto("scrapReason")
         .values(
           scrapReasons.map((name) => ({
+            name,
+            companyId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+
+      // pause reason codes
+      await trx
+        .insertInto("pauseReason")
+        .values(
+          pauseReasons.map((name) => ({
             name,
             companyId,
             createdBy: "system"
@@ -4713,7 +5091,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.
@@ -4749,54 +5127,6 @@ export async function seedCompany(
         await trx.insertInto("fixedAssetClass").values(classRows).execute();
       }
     } // end if (!identityOnly)
-
-    const user = await single(
-      trx,
-      "userPermission",
-      { id: userId },
-      { columns: ["permissions"] }
-    );
-    if (user.error) throw new Error(user.error.message);
-
-    const currentPermissions = (user.data?.permissions ?? {}) as Record<
-      string,
-      string[]
-    >;
-    const newPermissions = { ...currentPermissions };
-    modules.forEach(({ name }) => {
-      const module = name?.toLowerCase();
-      if (`${module}_view` in newPermissions) {
-        newPermissions[`${module}_view`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_view`] = [companyId];
-      }
-
-      if (`${module}_create` in newPermissions) {
-        newPermissions[`${module}_create`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_create`] = [companyId];
-      }
-
-      if (`${module}_update` in newPermissions) {
-        newPermissions[`${module}_update`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_update`] = [companyId];
-      }
-
-      if (`${module}_delete` in newPermissions) {
-        newPermissions[`${module}_delete`]!.push(companyId);
-      } else {
-        newPermissions[`${module}_delete`] = [companyId];
-      }
-    });
-
-    const { error } = await updateRows(
-      trx,
-      "userPermission",
-      { permissions: newPermissions },
-      { id: userId }
-    );
-    if (error) throw new Error(error.message);
 
     // For subsidiaries: set companyGroupId + parentCompanyId now that the
     // reference data (including the supplier/customer sequences) has been
@@ -7075,10 +7405,7 @@ export async function pushOnshapeAssembly(
       { status: 500 }
     );
   }
-  const childMethodFor = (
-    childItem: AssemblyPushItemRow,
-    childMade: boolean
-  ) =>
+  const childMethodFor = (childItem: AssemblyPushItemRow, childMade: boolean) =>
     childMade
       ? methodByItemId.get(childItem.id)
       : childItem.defaultMethodType === "Make to Order"
@@ -8564,7 +8891,7 @@ export async function pushOnshapeRelease(
   }
   // An item the notice could not take is removed: left in place it is outside
   // change control, and a re-push would reuse it instead of staging it. The
-  // service role removes it because the pusher may lack parts_delete.
+  // service role removes it because the pusher may lack Full on its page.
   const stageInNotice = async (
     label: string,
     itemId: string,
@@ -8928,9 +9255,8 @@ export async function pushOnshapeRelease(
   // Delete the revision's copies of the base's Onshape lines (manual lines stay),
   // then the lines a previous push of this release wrote.
   const baseMethodIdByTargetMethodId = new Map<string, string>(
-    bomTargets.flatMap(
-      (target): Array<[string, string]> =>
-        target.baseMethodId ? [[target.methodId, target.baseMethodId]] : []
+    bomTargets.flatMap((target): Array<[string, string]> =>
+      target.baseMethodId ? [[target.methodId, target.baseMethodId]] : []
     )
   );
   const copyTargetMethodIds = [...baseMethodIdByTargetMethodId.entries()]
@@ -9601,7 +9927,9 @@ export async function saveOnshapePropertyMap(
     const updated = await db
       .updateTable("companyIntegration")
       .set({
-        metadata: sql<Json>`((jsonb_set(jsonb_set(metadata::jsonb, '{propertyMap}', ${JSON.stringify(
+        metadata: sql<
+          NonNullable<Json>
+        >`((jsonb_set(jsonb_set(metadata::jsonb, '{propertyMap}', ${JSON.stringify(
           mapEntries
         )}::jsonb, true), '{descriptionModes}', ${JSON.stringify(
           descriptionModes
@@ -9695,49 +10023,103 @@ export const TAX_RATE_MAPPING_PROVIDERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The provider's active tax rates as mapping options, both directions. Xero's
- * read returns [] on failure, and an organisation always has active rates,
- * so an empty Xero list sets `optionsError` like a thrown read. The settings
- * drawer shows what loaded; saving a mapping refuses when the read fails.
+ * The provider's active tax rates as mapping options, and the directions the
+ * company maps codes in (both, except sales only for a US QuickBooks company).
+ * Xero's read returns [] on failure, and an organisation always has active
+ * rates, so an empty Xero list sets `optionsError` like a thrown read. The
+ * settings drawer shows what loaded; saving a mapping refuses when the read
+ * fails.
  */
 export async function getProviderTaxRateOptions(
   client: SupabaseClient<Database>,
   companyId: string,
   integrationId: string
-): Promise<{ options: TaxRateOption[]; optionsError: boolean }> {
+): Promise<{
+  options: TaxRateOption[];
+  optionsError: boolean;
+  directions: readonly TaxDirection[];
+}> {
   try {
-    const providerId =
-      integrationId === ProviderID.XERO
-        ? ProviderID.XERO
-        : ProviderID.QUICKBOOKS;
-    const accountingIntegration = await getAccountingIntegration(
+    const provider = await getTaxMappingProvider(
       client,
       companyId,
-      providerId
+      integrationId
     );
-    const provider = getProviderIntegration(
-      client,
-      companyId,
-      providerId,
-      accountingIntegration.metadata
-    );
-    if (providerId === ProviderID.XERO) {
-      const rates = await (provider as XeroProvider).listTaxRates();
+    if (provider.id === ProviderID.XERO) {
+      const rates = await provider.client.listTaxRates();
       // listTaxRates answers [] on failure; an organisation always has rates.
       return {
         options: toXeroTaxRateOptions(rates),
-        optionsError: rates.length === 0
+        optionsError: rates.length === 0,
+        directions: TAX_DIRECTIONS
       };
     }
-    const options = await (provider as QboProvider).listTaxRateOptions();
-    return { options, optionsError: false };
+    const { options, directions } = await provider.client.listTaxRateOptions();
+    return { options, optionsError: false, directions };
   } catch (err) {
     getLogger("erp", "settings", "tax-rates").error(
       "Failed to load provider tax rates",
       { companyId, integrationId, error: err }
     );
-    return { options: [], optionsError: true };
+    return { options: [], optionsError: true, directions: TAX_DIRECTIONS };
   }
+}
+
+/**
+ * The directions the company maps tax codes in, for the sync switch's gate:
+ * both for Xero, read from the company's country for QuickBooks (sales only
+ * in the US, which has no purchase tax).
+ */
+export async function getProviderTaxDirections(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<
+  | { data: readonly TaxDirection[]; error: null }
+  | { data: null; error: unknown }
+> {
+  if (integrationId === ProviderID.XERO) {
+    return { data: TAX_DIRECTIONS, error: null };
+  }
+  try {
+    const provider = await getTaxMappingProvider(
+      client,
+      companyId,
+      integrationId
+    );
+    if (provider.id === ProviderID.XERO) {
+      return { data: TAX_DIRECTIONS, error: null };
+    }
+    return { data: await provider.client.listTaxDirections(), error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+}
+
+async function getTaxMappingProvider(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<
+  | { id: typeof ProviderID.XERO; client: XeroProvider }
+  | { id: typeof ProviderID.QUICKBOOKS; client: QboProvider }
+> {
+  const providerId =
+    integrationId === ProviderID.XERO ? ProviderID.XERO : ProviderID.QUICKBOOKS;
+  const accountingIntegration = await getAccountingIntegration(
+    client,
+    companyId,
+    providerId
+  );
+  const provider = getProviderIntegration(
+    client,
+    companyId,
+    providerId,
+    accountingIntegration.metadata
+  );
+  return providerId === ProviderID.XERO
+    ? { id: ProviderID.XERO, client: provider as XeroProvider }
+    : { id: ProviderID.QUICKBOOKS, client: provider as QboProvider };
 }
 
 // Strict backflush gaps. Each count and its drawer list share one query, the
@@ -10190,7 +10572,7 @@ export async function saveDocumentEditRow(
           [record.notesColumn]: jsonb(args.notes ?? {}),
           updatedBy: userId,
           updatedAt: now
-        } as never)
+        })
         .where("id", "=", documentId)
         .where("companyId", "=", companyId)
         .execute();
@@ -10219,27 +10601,27 @@ export async function saveDocumentEditRow(
 }
 
 /**
- * Give a new copy of a document the same edits (a quote revision prints like
- * the quote it revises). Nothing happens when the source has none.
+ * Give a document the edits another carries: a quote revision prints like the
+ * quote it revises, and a drafted rental invoice like its agreement's invoice
+ * edit. `mapValueEdits` maps the source's value edits onto the copy's rows.
+ * Nothing happens when the source has none.
  */
 export async function copyDocumentEdit(
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
-    documentType: DocumentEditType;
-    fromId: string;
-    toId: string;
+    from: { documentType: DocumentEditType; documentId: string };
+    to: { documentType: DocumentEditType; documentId: string };
     userId: string;
-    /** The copy's id for each of the record's row ids. */
-    rowIds: ReadonlyMap<string, string>;
+    mapValueEdits: (edits: ValueEdits | undefined) => ValueEdits | undefined;
   }
 ) {
   const source = await db
     .selectFrom("documentEdit")
     .select(["blocks", "settings"])
     .where("companyId", "=", args.companyId)
-    .where("documentType", "=", args.documentType)
-    .where("documentId", "=", args.fromId)
+    .where("documentType", "=", args.from.documentType)
+    .where("documentId", "=", args.from.documentId)
     .executeTakeFirst();
   if (!source) return;
 
@@ -10248,19 +10630,13 @@ export async function copyDocumentEdit(
     .insertInto("documentEdit")
     .values({
       companyId: args.companyId,
-      documentType: args.documentType,
-      documentId: args.toId,
+      documentType: args.to.documentType,
+      documentId: args.to.documentId,
       blocks: jsonb(source.blocks),
-      settings: jsonb(
-        settings.valueEdits
-          ? {
-              ...settings,
-              valueEdits: rewriteValueEditRowKeys(settings.valueEdits, (id) =>
-                args.rowIds.get(id)
-              )
-            }
-          : settings
-      ),
+      settings: jsonb({
+        ...settings,
+        valueEdits: args.mapValueEdits(settings.valueEdits)
+      }),
       createdBy: args.userId
     })
     .onConflict((oc) =>
@@ -10268,3 +10644,877 @@ export async function copyDocumentEdit(
     )
     .execute();
 }
+
+// Backups
+
+// Company backup data access. Export is enqueued server-side
+// (exportCompanyBackup in backups.server.ts) and runs in the
+// carbon/company-export inngest job. Restore is also enqueued server-side (see
+// backups.server.ts) and tracked via the externalIntegrationMapping marker
+// (getCompanyRestoreRuns).
+
+// A backup is a folder `exports/<name>/` of small objects: `manifest.json`, one
+// `tables/<table>.ndjson.gz` per table, and `assets/<path>` files. Pre-restore
+// snapshots use the same layout under a `_pre-restore-*` name. Must match the
+// `backup*Path` helpers in packages/jobs/.../company-backup.ts.
+const SNAPSHOT_PREFIX = "_pre-restore-";
+
+/**
+ * One FK edge whose rows escape company scope, as the export/restore jobs record
+ * it in their failure marker. Typed here rather than imported from `@carbon/jobs`
+ * — the app must not pull job internals (and Node `Buffer` with them) into its
+ * bundle.
+ */
+export type ScopeViolationSummary = {
+  table: string;
+  column: string;
+  refTable: string;
+  rows: number;
+};
+/** Supabase storage caps a `list` call; page until a short page comes back. */
+const BACKUP_LIST_PAGE_SIZE = 100;
+const BACKUP_LIST_MAX_PAGES = 50;
+
+/**
+ * Remove every object under a prefix (recursing into folders) so a deleted
+ * backup actually releases its bucket space rather than orphaning files.
+ */
+export type CompanyBackupSummary = {
+  /** Backup folder name (also the restore `source` identifier). */
+  name: string;
+  /** "ready" once manifest.json (the last-written commit marker) exists;
+   *  "pending" while the export is still writing the folder. */
+  status: "ready" | "pending";
+  exportedAt: string | null;
+  label: string | null;
+  rows: number;
+  /** Total bundled asset bytes (the bulk of a backup's footprint). */
+  sizeBytes: number;
+  /**
+   * "Would this backup restore into TODAY's schema?" — computed live against
+   * the current schema by `getCompanyBackups` (settings.service.ts) on every
+   * load, never stored. The hard refusal is still `assertBackupImportable`
+   * inside the restore job; this is the same diff, disclosed upfront.
+   *
+   * `null` when the schema could not be read (database unreachable, pool
+   * exhausted). That is "we did not check", NOT "clean" — the row shows no
+   * badge and the restore screen says so. Never substitute a `ready` verdict
+   * here: claiming a backup is restorable without comparing anything is the
+   * exact failure this whole computation replaced.
+   */
+  compatibility: {
+    status: BackupCompatibilityStatus;
+    findings: CompatibilityFinding[];
+  } | null;
+  /** Per-edge breakdown of what a `skipCorrupted` export left out; `[]` for a full export. */
+  excludedRows: NonNullable<Manifest["excludedRows"]>;
+  /** DISTINCT excluded rows per table — sum this, never `excludedRows`. */
+  excludedRowsByTable: RowsByTable[];
+};
+
+/**
+ * List a company's backup folders (`exports/<name>/`, snapshots excluded),
+ * reading each manifest for its metadata. Storage layer only: `compatibility`
+ * is a placeholder here — `getCompanyBackups` in settings.service.ts computes
+ * the real verdict from the returned `manifest` (server-only, since it needs
+ * `@carbon/jobs/backups` and a schema read) and strips it before the loader
+ * returns.
+ */
+export async function listCompanyBackupFolders(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<{
+  data: (CompanyBackupSummary & { manifest: Manifest | null })[] | null;
+  error: Error | null;
+}> {
+  // Paged: storage caps a list call, and an un-listed backup can be neither
+  // restored nor deleted. The page cap only guards a misbehaving storage
+  // response from looping forever.
+  const entries: Awaited<
+    ReturnType<ReturnType<typeof client.storage.from>["list"]>
+  >["data"] = [];
+  for (let page = 0; page < BACKUP_LIST_MAX_PAGES; page++) {
+    const { data, error } = await client.storage
+      .from(companyId)
+      .list("exports", {
+        limit: BACKUP_LIST_PAGE_SIZE,
+        offset: page * BACKUP_LIST_PAGE_SIZE
+      });
+    if (error) return { data: null, error };
+    entries.push(...(data ?? []));
+    if ((data?.length ?? 0) < BACKUP_LIST_PAGE_SIZE) break;
+  }
+
+  const folders = entries.filter(
+    (e) => e.id === null && !e.name.startsWith(SNAPSHOT_PREFIX)
+  );
+
+  const backups = await Promise.all(
+    folders.map(
+      async (
+        folder
+      ): Promise<CompanyBackupSummary & { manifest: Manifest | null }> => {
+        const summary: CompanyBackupSummary & { manifest: Manifest | null } = {
+          name: folder.name,
+          status: "pending",
+          exportedAt: null,
+          label: null,
+          rows: 0,
+          sizeBytes: 0,
+          compatibility: null,
+          excludedRows: [],
+          excludedRowsByTable: [],
+          manifest: null
+        };
+        const mf = await client.storage
+          .from(companyId)
+          .download(`exports/${folder.name}/manifest.json`);
+        if (mf.error) {
+          // A running export has no manifest yet; either way the backup stays
+          // "pending" and listed, so the user can still delete it.
+          if (!(await isStorageNotFound(mf.error))) {
+            log.warning("Failed to read a backup manifest", {
+              companyId,
+              folder: folder.name,
+              error: mf.error
+            });
+          }
+        } else if (mf.data) {
+          try {
+            const m = JSON.parse(await mf.data.text()) as Manifest;
+            summary.status = "ready";
+            summary.exportedAt = m.exportedAt ?? null;
+            summary.label = m.label ?? null;
+            summary.rows = (m.tables ?? []).reduce(
+              (sum, t) => sum + (t.rows ?? 0),
+              0
+            );
+            summary.sizeBytes = (m.storage ?? [])
+              .filter((x) => x.included)
+              .reduce((sum, x) => sum + (x.size ?? 0), 0);
+            summary.excludedRows = m.excludedRows ?? [];
+            summary.excludedRowsByTable = m.excludedRowsByTable ?? [];
+            summary.manifest = { ...m, tables: m.tables ?? [] };
+          } catch {
+            // Manifest present but unreadable — treat as a partial/aborted
+            // export (stays "pending"); still listed so the user can delete it.
+          }
+        }
+        return summary;
+      }
+    )
+  );
+
+  backups.sort((a, b) =>
+    (b.exportedAt ?? "").localeCompare(a.exportedAt ?? "")
+  );
+  return { data: backups, error: null };
+}
+
+/** Delete a backup — the whole `exports/<name>/` folder (data + manifest + assets). */
+export async function deleteCompanyBackup(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  name: string
+) {
+  try {
+    await removeBucketPrefix(client, companyId, `exports/${name}`, {
+      strict: true
+    });
+    return { error: null as Error | null };
+  } catch (err) {
+    return { error: err instanceof Error ? err : new Error(String(err)) };
+  }
+}
+
+/**
+ * Pending in-place restore runs. One marker row per restore (integration =
+ * 'company-restore'), holding the pre-restore snapshot path in metadata. A row
+ * exists between the restore completing and the user keeping or reverting it.
+ */
+export async function getCompanyRestoreRuns(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  const markers = await client
+    .from("externalIntegrationMapping")
+    .select("entityId, metadata, createdAt")
+    .eq("integration", "company-restore")
+    .eq("companyId", companyId)
+    .order("createdAt", { ascending: false });
+
+  if (markers.error) return { data: null, error: markers.error };
+
+  const runs = (markers.data ?? []).map((m) => {
+    const meta = (m.metadata ?? {}) as {
+      restoreRunId?: string;
+      status?: "running" | "ready" | "failed" | "reverting";
+      rows?: number;
+      label?: string | null;
+      error?: string | null;
+      startedAt?: string;
+      progress?: { phase: string; done: number; total: number };
+      filePath?: string;
+      includeStorage?: "none" | "all";
+      reason?: "scope-violations";
+      violations?: ScopeViolationSummary[];
+      violationRowsByTable?: RowsByTable[];
+    };
+    return {
+      restoreRunId: meta.restoreRunId ?? m.entityId,
+      status: meta.status ?? "running",
+      rows: meta.rows ?? 0,
+      label: meta.label ?? null,
+      error: meta.error ?? null,
+      progress: meta.progress ?? null,
+      startedAt: meta.startedAt ?? m.createdAt,
+      // Why it failed + what it was restoring, so the recovery action can
+      // restart the same restore once the live data is fixed.
+      reason: meta.reason ?? null,
+      violations: meta.violations ?? [],
+      violationRowsByTable: meta.violationRowsByTable ?? [],
+      filePath: meta.filePath ?? null,
+      includeStorage: meta.includeStorage ?? null
+    };
+  });
+
+  return { data: runs, error: null };
+}
+
+/**
+ * The one-per-company marker row for a long-running job, or null when none.
+ * Shared by the export and demo-template readers below: both are a single row
+ * keyed on `integration`, whose `metadata` JSON the job owns. `createdAt` comes
+ * back too, as the fallback for a marker written before its first heartbeat.
+ */
+async function readIntegrationMarker(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integration: "company-export" | "company-template"
+): Promise<{
+  data: { meta: Record<string, unknown>; createdAt: string } | null;
+  error: Error | null;
+}> {
+  const marker = await client
+    .from("externalIntegrationMapping")
+    .select("metadata, createdAt")
+    .eq("integration", integration)
+    .eq("companyId", companyId)
+    .maybeSingle();
+
+  if (marker.error) return { data: null, error: marker.error };
+  if (!marker.data) return { data: null, error: null };
+
+  return {
+    data: {
+      meta: (marker.data.metadata ?? {}) as Record<string, unknown>,
+      createdAt: marker.data.createdAt
+    },
+    error: null
+  };
+}
+
+export type CompanyExportRun = {
+  status: "running" | "failed";
+  progress: { phase: string; done: number; total: number } | null;
+  startedAt: string | null;
+  error: string | null;
+  /** "scope-violations" = the closure guard refused; the only failure with a skip recovery. */
+  reason: "scope-violations" | null;
+  /** Per-edge breakdown for the details popover. */
+  violations: ScopeViolationSummary[];
+  /** DISTINCT rows per table — sum this for anything a user reads. */
+  violationRowsByTable: RowsByTable[];
+  /** What the failed run asked for, so the retry can reuse it. */
+  label: string | null;
+  includeStorage: "none" | "all" | null;
+};
+
+/**
+ * The current export marker, or null when none. One marker per company
+ * (integration = 'company-export'), written by the export job: absent = not
+ * running (the new backup appearing in the list is what signals completion),
+ * "running" = in flight, "failed" = the last export died and the user hasn't
+ * dismissed it yet.
+ */
+export async function getCompanyExportRun(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<{
+  data: CompanyExportRun | null;
+  error: Error | null;
+}> {
+  const marker = await readIntegrationMarker(
+    client,
+    companyId,
+    "company-export"
+  );
+  if (marker.error || !marker.data) return { data: null, error: marker.error };
+
+  const meta = marker.data.meta as {
+    status?: "running" | "failed";
+    startedAt?: string;
+    progress?: { phase: string; done: number; total: number };
+    error?: string;
+    reason?: "scope-violations";
+    violations?: ScopeViolationSummary[];
+    violationRowsByTable?: RowsByTable[];
+    label?: string | null;
+    includeStorage?: "none" | "all";
+  };
+  return {
+    data: {
+      status: meta.status ?? "running",
+      progress: meta.progress ?? null,
+      startedAt: meta.startedAt ?? marker.data.createdAt,
+      error: meta.error ?? null,
+      reason: meta.reason ?? null,
+      violations: meta.violations ?? [],
+      violationRowsByTable: meta.violationRowsByTable ?? [],
+      label: meta.label ?? null,
+      includeStorage: meta.includeStorage ?? null
+    },
+    error: null
+  };
+}
+
+export type CompanyTemplateRun = {
+  templateRunId: string;
+  status: "running" | "ready" | "failed" | "reverting";
+  datasetKey: string | null;
+  startedAt: string | null;
+  error: string | null;
+  /** Phase + done/total while the apply or revert is in flight. */
+  progress: { phase: string; done: number; total: number } | null;
+  /** Whether a pre-apply snapshot exists yet — the UI offers a revert retry on a
+   *  stalled run only when there is actually something to put back. */
+  hasSnapshot: boolean;
+  reason: "scope-violations" | null;
+  violations: ScopeViolationSummary[];
+  violationRowsByTable: RowsByTable[];
+};
+
+/**
+ * The current demo-template marker, or null when none. Written by the
+ * company-template job: absent = no demo data change is outstanding, "running" =
+ * in flight, "ready" = applied and waiting on a keep/revert decision,
+ * "reverting" = the undo is in flight, "failed" = it did not land and the user
+ * hasn't dismissed it yet.
+ *
+ * The metadata shape is typed here rather than imported from `@carbon/jobs` —
+ * the app must not pull job internals (and Node `Buffer` with them) into its
+ * bundle.
+ */
+export async function getCompanyTemplateRun(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<{
+  data: CompanyTemplateRun | null;
+  error: Error | null;
+}> {
+  const marker = await readIntegrationMarker(
+    client,
+    companyId,
+    "company-template"
+  );
+  if (marker.error || !marker.data) return { data: null, error: marker.error };
+
+  const meta = marker.data.meta as {
+    templateRunId?: string;
+    status?: "running" | "ready" | "failed" | "reverting";
+    datasetKey?: string;
+    startedAt?: string;
+    error?: string;
+    progress?: { phase: string; done: number; total: number } | null;
+    snapshotPath?: string;
+    reason?: "scope-violations" | null;
+    violations?: ScopeViolationSummary[] | null;
+    violationRowsByTable?: RowsByTable[] | null;
+  };
+
+  // Only whether a snapshot EXISTS is projected, never where — the job owns its
+  // lifecycle end to end, and the client has no use for the location.
+  return {
+    data: {
+      templateRunId: meta.templateRunId ?? "",
+      status: meta.status ?? "running",
+      datasetKey: meta.datasetKey ?? null,
+      startedAt: meta.startedAt ?? marker.data.createdAt,
+      error: meta.error ?? null,
+      progress: meta.progress ?? null,
+      hasSnapshot: Boolean(meta.snapshotPath),
+      reason: meta.reason ?? null,
+      violations: meta.violations ?? [],
+      violationRowsByTable: meta.violationRowsByTable ?? []
+    },
+    error: null
+  };
+}
+
+// Integration OAuth
+
+type IntegrationOAuthConfig = {
+  authUrl: string;
+  clientId: string;
+  redirectUri: string;
+  scopes: string[];
+};
+
+export function buildIntegrationOAuthUrl(
+  oauth: IntegrationOAuthConfig,
+  state: string | undefined,
+  origin: string
+): string | null {
+  if (!state) return null;
+
+  const url = new URL(oauth.authUrl);
+  url.searchParams.set("client_id", oauth.clientId);
+  url.searchParams.set("redirect_uri", `${origin}${oauth.redirectUri}`);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("state", state);
+  url.searchParams.set("scope", oauth.scopes.join(" "));
+  return url.toString();
+}
+
+export type IntegrationRole = "accounting" | "spend" | "oee";
+
+/** Several OEE providers may be active at once, so the role has no incumbent. */
+export function takesRoleSlot(
+  role: IntegrationRole | undefined
+): role is Exclude<IntegrationRole, "oee"> {
+  return role !== undefined && role !== "oee";
+}
+
+/** The mode and scopes of a connect, or why it is refused before consent. */
+export function planIntegrationConnect(args: {
+  integrationId: string;
+  scopes: readonly string[];
+  modes: readonly { id: string; scopes: readonly string[] }[];
+  requestedMode: string | null;
+  /** The integrations that share this one's role slot. */
+  roleIds: readonly string[];
+  /** The company's active integrations. */
+  activeIds: readonly (string | null)[];
+}):
+  | { error: "role-conflict" | "invalid-mode"; conflictsWith?: string }
+  | { mode: string | undefined; scopes: readonly string[] } {
+  const incumbent = args.activeIds.find(
+    (id) => id && id !== args.integrationId && args.roleIds.includes(id)
+  );
+  if (incumbent) return { error: "role-conflict", conflictsWith: incumbent };
+
+  if (args.modes.length === 0) return { mode: undefined, scopes: args.scopes };
+  // An unrecognised or absent mode is an ERROR, never a silent default. Falling
+  // back to the first mode would request `accounting:write` against a customer
+  // who chose push-only — exactly the thing the mode exists to prevent.
+  const chosen = args.modes.find((mode) => mode.id === args.requestedMode);
+  if (!chosen) return { error: "invalid-mode" };
+  return { mode: chosen.id, scopes: chosen.scopes };
+}
+
+/**
+ * An OAuth integration whose connect asks for a mode or an environment is
+ * installed only by its consent (`api+/integrations.$id.connect`): saving its
+ * settings first would show it installed with no connection.
+ */
+export function installsOnlyThroughConsent(
+  integration: object,
+  active: boolean
+): boolean {
+  if (active || !("oauth" in integration) || !integration.oauth) return false;
+  const { modes, connectStep } = integration as {
+    modes?: readonly unknown[];
+    connectStep?: unknown;
+  };
+  return (modes?.length ?? 0) > 0 || !!connectStep;
+}
+
+/** The connect step's choices as the connect form posts them. */
+export type IntegrationConnectAppRequest = {
+  environment?: string;
+  /** `carbon` for the deployment's app, `own` for the company's. */
+  app?: string;
+  clientId?: string;
+  clientSecret?: string;
+  /** The person confirmed the company is a test company. */
+  testCompany?: boolean;
+};
+
+/**
+ * The environment and OAuth app of a connect, or why it is refused before
+ * consent. `authorize` is all the consent URL needs; the own app's secret is
+ * kept apart from it so it can only be staged in the vault.
+ */
+export function planIntegrationConnectApp(
+  args: {
+    step: {
+      environments: readonly {
+        id: string;
+        authUrl: string;
+        testData?: boolean;
+      }[];
+      carbonAppEnvironment: string;
+    };
+    /** The deployment's app, empty when it has none. */
+    carbonClientId: string;
+    /**
+     * The company's install. `synced`: documents synced in its environment,
+     * read only when the connect names another.
+     */
+    installed?: { active: boolean; environment: string; synced?: boolean };
+  } & IntegrationConnectAppRequest
+):
+  | {
+      error:
+        | "invalid-environment"
+        | "environment-locked"
+        | "environment-synced"
+        | "test-company-required"
+        | "invalid-app"
+        | "app-required";
+    }
+  | {
+      environment: string;
+      authorize: { authUrl: string; clientId: string };
+      ownApp?: { clientId: string; clientSecret: string };
+    } {
+  const environment = args.step.environments.find(
+    (e) => e.id === args.environment
+  );
+  if (!environment) return { error: "invalid-environment" };
+  if (args.installed && args.installed.environment !== environment.id) {
+    // A live install moves to another environment only through an uninstall,
+    // which takes its connection down at the provider first.
+    if (args.installed.active) return { error: "environment-locked" };
+    // After documents synced, a move would leave one environment's data in
+    // the books beside the other's.
+    if (args.installed.synced) return { error: "environment-synced" };
+  }
+  // Demo data posts to the company's books like real data.
+  if (environment.testData && !args.testCompany) {
+    return { error: "test-company-required" };
+  }
+
+  if (args.app === "carbon") {
+    // The deployment's app is registered in one environment; its client id is
+    // refused everywhere else, after the customer has already been sent there.
+    if (
+      environment.id !== args.step.carbonAppEnvironment ||
+      !args.carbonClientId
+    ) {
+      return { error: "invalid-app" };
+    }
+    return {
+      environment: environment.id,
+      authorize: {
+        authUrl: environment.authUrl,
+        clientId: args.carbonClientId
+      }
+    };
+  }
+
+  if (args.app !== "own") return { error: "invalid-app" };
+  const clientId = args.clientId?.trim() ?? "";
+  const clientSecret = args.clientSecret?.trim() ?? "";
+  if (
+    !clientId ||
+    !clientSecret ||
+    clientId.length > OWN_APP_FIELD_MAX_LENGTH ||
+    clientSecret.length > OWN_APP_FIELD_MAX_LENGTH
+  ) {
+    return { error: "app-required" };
+  }
+  return {
+    environment: environment.id,
+    authorize: { authUrl: environment.authUrl, clientId },
+    ownApp: { clientId, clientSecret }
+  };
+}
+
+/** Why a connect is refused before consent: a code the integrations page explains. */
+export type IntegrationConnectRefusal = {
+  integrationId?: string;
+  error: string;
+  conflictsWith?: string;
+};
+
+/**
+ * Start an OAuth connect: everything checked before consent, the company's
+ * own app staged in the vault when the connect step names one, the signed
+ * state issued, and the provider's consent URL built.
+ *
+ * `step` is the connect step's posted choice. Without it the connect starts
+ * from a link, which an integration with a connect step refuses: its choice
+ * may carry a client secret.
+ *
+ * A staged app the connect then cannot use is removed before the refusal.
+ *
+ * @param issueState - Signs the state and sets its cookie, keeping the other
+ * integrations' pending states in the request's cookie.
+ */
+export async function startIntegrationConnect(
+  db: Kysely<KyselyDatabase>,
+  serviceRole: SupabaseClient<Database>,
+  caller: {
+    client: SupabaseClient<Database>;
+    companyId: string;
+    userId: string;
+    email: string;
+  },
+  request: {
+    integrationId: string | undefined;
+    mode: string | undefined;
+    step?: IntegrationConnectAppRequest;
+  },
+  issueState: (
+    payload: OAuthStatePayload & OAuthStateExtras
+  ) => Promise<{ state: string; cookie: string }>
+): Promise<
+  | { refused: IntegrationConnectRefusal }
+  | { authorizeUrl: string; cookie: string }
+> {
+  const { companyId, userId } = caller;
+  const integration = availableIntegrations.find(
+    (i) => i.id === request.integrationId
+  );
+  if (!integration) return { refused: { error: "not-found" } };
+  const integrationId = integration.id;
+  const refused = (error: string, conflictsWith?: string) => ({
+    refused: { integrationId, error, conflictsWith }
+  });
+
+  const oauth: OAuthConfig | undefined =
+    "oauth" in integration ? integration.oauth : undefined;
+  if (!oauth) return refused("not-oauth");
+
+  if (
+    await isIntegrationInstallWithheld(caller.client, {
+      companyId,
+      integrationId,
+      email: caller.email,
+      userId
+    })
+  ) {
+    return refused("coming-soon");
+  }
+
+  const { connectStep, resolveConnectTarget, providerRole, modes } =
+    integration as {
+      connectStep?: OAuthConnectStep;
+      resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
+      providerRole?: IntegrationRole;
+      modes?: Array<{ id: string; scopes: readonly string[] }>;
+    };
+
+  // The active rows, for the role slot, and this integration's own row, for
+  // its install, in one read. A failed read must not pass as a free slot.
+  let rows: { id: string; active: boolean | null; metadata: unknown }[];
+  try {
+    rows = await db
+      .selectFrom("companyIntegration")
+      .select(["id", "active", "metadata"])
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([eb("active", "=", true), eb("id", "=", integrationId)])
+      )
+      .execute();
+  } catch (error) {
+    integrationInstallLogger.error(
+      "Failed to read the company's integrations before a connect",
+      { companyId, integrationId, error }
+    );
+    return refused("connect-failed");
+  }
+
+  // Refuse before consent when the role slot is taken. The database enforces
+  // it too (`companyIntegration_single_active_role`), but refusing AFTER the
+  // customer authorized at the provider leaves a live grant and no install.
+  const plan = planIntegrationConnect({
+    integrationId,
+    scopes: oauth.scopes,
+    modes: modes ?? [],
+    requestedMode: request.mode ?? null,
+    roleIds: takesRoleSlot(providerRole)
+      ? getIntegrationIdsByRole(providerRole)
+      : [],
+    activeIds: rows.filter((row) => row.active).map((row) => row.id)
+  });
+  if ("error" in plan) return refused(plan.error, plan.conflictsWith);
+
+  const hasStep = !!(connectStep && resolveConnectTarget);
+  if (hasStep !== !!request.step) {
+    return refused(hasStep ? "install-required" : "not-oauth");
+  }
+
+  let app:
+    | Exclude<ReturnType<typeof planIntegrationConnectApp>, { error: string }>
+    | undefined;
+  if (connectStep && resolveConnectTarget && request.step) {
+    const row = rows.find((r) => r.id === integrationId);
+    const installedEnvironment = row
+      ? resolveConnectTarget(row.metadata).environment
+      : undefined;
+    let synced = false;
+    if (
+      row &&
+      !row.active &&
+      request.step.environment !== installedEnvironment
+    ) {
+      try {
+        synced = await hasSyncedDocuments(
+          db,
+          companyId,
+          integrationId,
+          connectStep.setupEntityTypes
+        );
+      } catch (error) {
+        integrationInstallLogger.error(
+          "Failed to read what synced before a connect",
+          { companyId, integrationId, error }
+        );
+        return refused("connect-failed");
+      }
+    }
+    const planned = planIntegrationConnectApp({
+      step: connectStep,
+      carbonClientId: oauth.clientId,
+      installed:
+        row && installedEnvironment
+          ? {
+              active: row.active === true,
+              environment: installedEnvironment,
+              synced
+            }
+          : undefined,
+      ...request.step
+    });
+    if ("error" in planned) return refused(planned.error);
+    app = planned;
+  }
+
+  let pendingAppId: string | undefined;
+  if (app?.ownApp) {
+    pendingAppId = crypto.randomUUID();
+    try {
+      await stagePendingOAuthApp(
+        serviceRole,
+        companyId,
+        integrationId,
+        { id: pendingAppId, environment: app.environment, ...app.ownApp },
+        userId
+      );
+    } catch (error) {
+      integrationInstallLogger.error(
+        "Failed to stage the company's OAuth app before consent",
+        { companyId, integrationId, error }
+      );
+      return refused("connect-failed");
+    }
+  }
+
+  try {
+    const { state, cookie } = await issueState({
+      integrationId,
+      userId,
+      companyId,
+      mode: plan.mode,
+      environment: app?.environment,
+      clientId: app?.ownApp?.clientId,
+      pendingAppId
+    });
+    const authorizeUrl = buildIntegrationOAuthUrl(
+      { ...oauth, ...app?.authorize, scopes: [...plan.scopes] },
+      state,
+      getAppUrl()
+    );
+    if (authorizeUrl) return { authorizeUrl, cookie };
+    integrationInstallLogger.error("No consent URL for a connect", {
+      companyId,
+      integrationId
+    });
+  } catch (error) {
+    integrationInstallLogger.error("Failed to issue a connect's state", {
+      companyId,
+      integrationId,
+      error
+    });
+  }
+  if (pendingAppId) {
+    try {
+      await discardPendingOAuthApp(db, companyId, integrationId, pendingAppId);
+    } catch (error) {
+      integrationInstallLogger.error(
+        "Could not discard the OAuth app of a connect that did not start",
+        { companyId, integrationId, error }
+      );
+    }
+  }
+  return refused("connect-failed");
+}
+
+/**
+ * Whether a document synced with the integration for the company: any of its
+ * mappings that is not setup (`setupEntityTypes`).
+ */
+async function hasSyncedDocuments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  integrationId: string,
+  setupEntityTypes: readonly string[]
+): Promise<boolean> {
+  let query = db
+    .selectFrom("externalIntegrationMapping")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("integration", "=", integrationId);
+  if (setupEntityTypes.length > 0) {
+    query = query.where("entityType", "not in", [...setupEntityTypes]);
+  }
+  return (await query.limit(1).executeTakeFirst()) !== undefined;
+}
+
+export type XeroConnection = {
+  id: string;
+  authEventId?: string;
+  tenantId: string;
+  tenantName?: string | null;
+};
+
+/** The `authentication_event_id` claim of a Xero access token (a JWT), or null. */
+export function xeroAuthEventId(accessToken: string): string | null {
+  const payload = accessToken.split(".")[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return typeof claims?.authentication_event_id === "string"
+      ? claims.authentication_event_id
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The organisation the user picked in this authorisation: the connection made
+ * by this auth event. Earlier connections stay listed, so the first entry is
+ * not necessarily the one just chosen.
+ */
+export function pickXeroConnection(
+  connections: ReadonlyArray<XeroConnection>,
+  authEventId: string | null
+): XeroConnection | null {
+  const fromThisAuth = authEventId
+    ? connections.find((c) => c.authEventId === authEventId)
+    : undefined;
+  return fromThisAuth ?? connections[0] ?? null;
+}
+
+// OEE devices cache
+
+/**
+ * The Redis key of an OEE integration's cached device list. Its own module so
+ * `settings.server.ts` can clear the key without importing the provider code
+ * in `oee-devices.server.ts`.
+ */
+export const oeeDevicesCacheKey = (companyId: string, integrationId: string) =>
+  `oee-devices:${companyId}:${integrationId}`;

@@ -12,7 +12,10 @@ import {
   SESSION_HEARTBEAT_MS,
   SESSION_IDLE_LOCK_MS
 } from "@carbon/auth";
-import { getCarbonForRequest } from "@carbon/auth/client.server";
+import {
+  getCarbonForRequest,
+  getCarbonServiceRole
+} from "@carbon/auth/client.server";
 import { getCompanyId, setCompanyId } from "@carbon/auth/company.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import {
@@ -49,19 +52,18 @@ import {
   useViewport
 } from "@carbon/react";
 import { getStripeCustomerByCompanyId } from "@carbon/stripe/stripe.server";
+import { requiresItarEntityCertification } from "@carbon/utils/const";
+import { formatDate } from "@carbon/utils/date";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import {
   deferRootActionPost,
-  Edition,
-  formatDate,
-  redirect,
-  redirectExternal,
-  requiresItarEntityCertification,
   SHELL_MAX_AGE_MS
-} from "@carbon/utils";
+} from "@carbon/utils/revalidate";
+import { Edition } from "@carbon/utils/types";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import posthog from "posthog-js";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Suspense, useEffect } from "react";
 import type {
   LoaderFunctionArgs,
@@ -72,6 +74,7 @@ import { Await, data, Outlet, useLoaderData } from "react-router";
 import { RealtimeDataProvider } from "~/components";
 import ChangelogPanel from "~/components/ChangelogPanel";
 import {
+  CollapsibleSidebarProvider,
   ModuleSidebarLayout,
   PrimaryNavigation,
   Topbar
@@ -97,6 +100,7 @@ import {
   employeeCompaniesOf,
   getEmployeeCompanies
 } from "~/modules/settings/settings.service";
+import { integrationsForShell } from "~/modules/settings/settings.utils";
 import {
   getAppShell,
   getCustomFieldsSchemas,
@@ -222,16 +226,39 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return null;
   });
 
+  // Which integrations are set up, past RLS: see `integrationsForShell`.
+  const installedIntegrations = getCarbonServiceRole()
+    .from("companyIntegration")
+    .select("*")
+    .eq("companyId", companyId)
+    .then(({ data, error }) => {
+      if (error) {
+        log.error("Failed to read the company's integrations", {
+          companyId,
+          error
+        });
+      }
+      return data;
+    });
+
   // Parallelize all requests
-  const [shell, stripeCustomer, plan, customFields, claims, itarCertification] =
-    await Promise.all([
-      shellPromise,
-      getStripeCustomerByCompanyId(companyId, userId),
-      getPlan(client, companyId),
-      getCustomFieldsSchemas(client, { companyId }),
-      getUserClaims(userId, companyId),
-      itarCertificationPromise
-    ]);
+  const [
+    shell,
+    stripeCustomer,
+    plan,
+    customFields,
+    claims,
+    itarCertification,
+    installed
+  ] = await Promise.all([
+    shellPromise,
+    getStripeCustomerByCompanyId(companyId, userId),
+    getPlan(client, companyId),
+    getCustomFieldsSchemas(client, { companyId }),
+    getUserClaims(userId, companyId),
+    itarCertificationPromise,
+    installedIntegrations
+  ]);
 
   // The same shapes the nine separate reads returned, so what follows reads as
   // it did. A failed shell read fails each of them, as each could before.
@@ -243,10 +270,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const integrations = read(shell.data?.companyIntegrations);
   // Whether documents can be emailed, settled once for every
   // `integrations.has("email")` (withEmailDelivery).
-  const companyIntegrations = withEmailDelivery(
-    integrations.data ?? [],
-    companyId,
-    SERVER_MAIL_CONFIGURED
+  // Email's state comes from the full row (its provider and account), so it
+  // is settled before a row the user can't read loses its settings. Without
+  // the system read, the user's own rows are all there is, as before.
+  const readableIntegrationIds = new Set(
+    (integrations.data ?? []).map((integration) => integration.id)
+  );
+  const companyIntegrations = integrationsForShell(
+    withEmailDelivery(
+      installed ?? integrations.data ?? [],
+      companyId,
+      SERVER_MAIL_CONFIGURED
+    ),
+    readableIntegrationIds
   );
   const companySettings = read(shell.data?.companySettings ?? undefined);
   const savedViews = read(shell.data?.savedViews);
@@ -433,25 +469,11 @@ export default function AuthenticatedRoute() {
   } = loaderData;
   // During render, not in an effect: clientLoaders and the first child read it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
-  const { t } = useLingui();
   // Not data a save or a realtime change touches, so it refreshes on its own.
   const systemStatus = useLoaderQuery<typeof systemStatusLoader>(
     path.to.api.systemStatus,
     { invalidate: false, refetchInterval: RefreshRate.Low }
   );
-  const { locale } = useLocale();
-  const moveDate = systemStatus.data?.accountMoveDate;
-  // The account move outranks the deployment-wide announcement, and cannot
-  // be dismissed: it stays until the date is cleared on the company.
-  const announcement = moveDate
-    ? {
-        id: `account-move:${moveDate}`,
-        severity: "warning" as const,
-        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
-        dismissible: false
-      }
-    : systemStatus.data?.announcement;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs each time the loader does
   useEffect(() => {
     shellLoadedAt = Date.now();
   }, [loaderData]);
@@ -514,7 +536,7 @@ export default function AuthenticatedRoute() {
   // attestation. Declining either logs the user out.
   //
   // `entityRequired` is false for Carbon staff — they provision customer tenants
-  // and so hold users_update there, but the Rider binds the customer's own
+  // and so hold Edit on Accounts there, but the Rider binds the customer's own
   // organization and is not theirs to sign. They fall straight through to their
   // own attestation; the customer's first admin binds the customer.
   let itarScreen: ReactNode = null;
@@ -525,7 +547,7 @@ export default function AuthenticatedRoute() {
     (entityBlocking || !itarCertification.userCertified)
   ) {
     if (entityBlocking) {
-      itarScreen = permissions.can("update", "users") ? (
+      itarScreen = permissions.has({ "users.accounts": "Edit" }) ? (
         <ItarEntityCertification
           companyName={companyName ?? "your company"}
           riderPdfPath={ITAR_RIDER_PDF_PATH}
@@ -604,30 +626,33 @@ export default function AuthenticatedRoute() {
                           Mounted only on phones so their hooks
                           (notifications, sheets) never run on desktop. */}
                       {isPhone && <MobileAppBar />}
-                      <Topbar />
-                      <AnnouncementBar
-                        announcement={announcement}
-                        userId={user?.id ?? ""}
-                        dismissLabel={t`Dismiss`}
-                        defaultLinkLabel={t`Learn more`}
-                      />
-                      <main className="flex-1 overflow-y-auto scrollbar-hide relative">
-                        <ModuleSidebarLayout>
-                          {/* A company switch stays on the same page. Without the key the page
-                              keeps its state, so a form still held the previous company's
-                              values and saving wrote them to the new one. */}
-                          <Outlet key={companyId} />
-                        </ModuleSidebarLayout>
-                        {/* Room to scroll a page's end out from under the
-                            floating dock. A spacer, not padding: padding would
-                            shrink h-full pages and end them above the dock. */}
-                        {isPhone && (
-                          <div
-                            aria-hidden
-                            className="h-[var(--dock-height,0px)] md:hidden"
-                          />
-                        )}
-                      </main>
+                      {/* Wraps the top bar too, so its toggle can reopen the
+                          module sidebar from any page, not only from a table. */}
+                      <CollapsibleSidebarProvider>
+                        <Topbar />
+                        <ShellAnnouncement
+                          moveDate={systemStatus.data?.accountMoveDate}
+                          announcement={systemStatus.data?.announcement}
+                          userId={user?.id ?? ""}
+                        />
+                        <main className="flex-1 overflow-y-auto scrollbar-hide relative">
+                          <ModuleSidebarLayout>
+                            {/* A company switch stays on the same page. Without the key the page
+                                keeps its state, so a form still held the previous company's
+                                values and saving wrote them to the new one. */}
+                            <Outlet key={companyId} />
+                          </ModuleSidebarLayout>
+                          {/* Room to scroll a page's end out from under the
+                              floating dock. A spacer, not padding: padding would
+                              shrink h-full pages and end them above the dock. */}
+                          {isPhone && (
+                            <div
+                              aria-hidden
+                              className="h-[var(--dock-height,0px)] md:hidden"
+                            />
+                          )}
+                        </main>
+                      </CollapsibleSidebarProvider>
                       {isPhone && (
                         <MobileBottomChrome>
                           <MobileDock />
@@ -674,5 +699,41 @@ export default function AuthenticatedRoute() {
         </CarbonProvider>
       )}
     </div>
+  );
+}
+
+// Its own component, not part of the layout: react-aria's useLocale reads
+// useIsSSR, which re-renders synchronously right after hydration. In the layout
+// that re-render reached every Suspense boundary still hydrating below it and
+// threw "This Suspense boundary received an update before it finished
+// hydrating" on every page load.
+function ShellAnnouncement({
+  moveDate,
+  announcement,
+  userId
+}: {
+  moveDate: string | null | undefined;
+  announcement: ComponentProps<typeof AnnouncementBar>["announcement"];
+  userId: string;
+}) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  // The account move outranks the deployment-wide announcement, and cannot
+  // be dismissed: it stays until the date is cleared on the company.
+  const shown = moveDate
+    ? {
+        id: `account-move:${moveDate}`,
+        severity: "warning" as const,
+        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
+        dismissible: false
+      }
+    : announcement;
+  return (
+    <AnnouncementBar
+      announcement={shown}
+      userId={userId}
+      dismissLabel={t`Dismiss`}
+      defaultLinkLabel={t`Learn more`}
+    />
   );
 }

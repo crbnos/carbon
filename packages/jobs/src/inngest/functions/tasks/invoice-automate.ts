@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { getJobDatabaseClient } from "../../../db";
 import {
   attachPostedInvoicePdf,
@@ -15,37 +16,28 @@ import { inngest } from "../../client";
 
 /**
  * Posts (and emails, or sends via Stripe) one drafted recurring invoice per
- * its source's invoice automation. Fired by Invoice / Sell to Customer for the invoices they
- * drafted, and by the invoice's Send action with `resend: true` to retry a
- * failed send — through Stripe when that is the configured mode, else by
- * email. The daily recurring-billing job runs the same steps inline. One run
- * per invoice at a time; every step is idempotent.
+ * its source's invoice automation. Fired by Invoice / Sell to Customer for the
+ * invoices they drafted; a person's Send is the sales-invoice-send job's. The
+ * daily recurring-billing job runs the same steps inline. One run per invoice
+ * at a time; every step is idempotent.
  */
 export const invoiceAutomateFunction = inngest.createFunction(
   {
     id: "invoice-automate",
     retries: 2,
-    concurrency: { key: "event.data.invoiceId", limit: 1 }
+    concurrency: { key: "event.data.invoiceId", limit: 1 },
+    triggers: { event: "carbon/invoice.automate" }
   },
-  { event: "carbon/invoice.automate" },
   async ({ event, step, logger }) => {
     const { companyId, invoiceId } = event.data;
     const client = getCarbonServiceRole();
 
-    const configured =
+    const mode =
       event.data.mode ??
       (await step.run("resolve-mode", () =>
         resolveInvoiceAutomation(client, companyId, invoiceId)
       ));
-    // A resend is a person asking for the posted invoice to go out: through
-    // Stripe when that is how this invoice is sent, otherwise by email — also
-    // for a mode that never sends, or an invoice with no recurring source.
-    const mode = event.data.resend
-      ? configured === "Post and Send via Stripe"
-        ? configured
-        : "Post and Email"
-      : configured;
-    if (!mode || mode === "Draft Only") return { mode, outcome: "skipped" };
+    if (!invoiceAutomationPosts(mode)) return { mode, outcome: "skipped" };
 
     const posted = await step.run("post", () =>
       postSalesInvoiceUnattended({
@@ -79,7 +71,12 @@ export const invoiceAutomateFunction = inngest.createFunction(
     }
 
     const emailed = await step.run("email", () =>
-      emailPostedInvoice({ client, companyId, invoiceId })
+      emailPostedInvoice({
+        client,
+        db: getJobDatabaseClient(),
+        companyId,
+        invoiceId
+      })
     );
     return { mode, posted, emailed };
   }

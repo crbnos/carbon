@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { DAY_MS } from "@carbon/utils";
+import { DAY_MS } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useDateFormatter } from "~/hooks";
 

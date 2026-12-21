@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { Edition } from "@carbon/utils";
+import { Edition } from "@carbon/utils/types";
 import { checkBotId } from "botid/server";
 import {
   BOT_PROTECTION,
@@ -18,35 +18,43 @@ const log = getLogger("auth");
 
 const BOT_BLOCKED_MESSAGE = "Bot verification failed. Please try again.";
 
-// Which bot check guards login, decided once per process so the loader (which
-// sets up the client half) and the action (which verifies) can never disagree.
-//
-// BOT_PROTECTION chooses. BotID is invisible but only works on Vercel: the
-// challenge script is served through the rewrites in apps/*/vercel.json and
-// checkBotId() needs Vercel's request context. Turnstile works anywhere with
-// its two keys; the BYOC console's Integrations tab is where a self-hosted
-// operator sets them. Unset: BotID for Cloud on Vercel, else Turnstile if its
-// keys are set, else no check (the IP rate limit and lockout still stand).
-// "none" turns the check off even where keys are set: a cloud dev container
-// sets it so the DEV_BYPASS_EMAIL login and agent-driven logins can post the
-// form without a Cloudflare widget.
-//
-// An explicit choice that cannot work stops the process at boot rather than
-// leaving login unguarded without anyone noticing.
+/**
+ * Which bot check guards login, decided once per process so the loader (which
+ * sets up the client half) and the action (which verifies) can never disagree.
+ *
+ * BOT_PROTECTION chooses. BotID is invisible but only works on Vercel: the
+ * challenge script is served through the rewrites in apps/*\/vercel.json and
+ * checkBotId() needs Vercel's request context. Turnstile works anywhere with
+ * its two keys; the BYOC console's Integrations tab is where a self-hosted
+ * operator sets them. Unset: BotID for Cloud on Vercel, else Turnstile if its
+ * keys are set, else no check (the IP rate limit and lockout still stand).
+ * "none" turns the check off even where keys are set: a cloud dev container
+ * sets it so the DEV_BYPASS_EMAIL login and agent-driven logins can post the
+ * form without a Cloudflare widget.
+ *
+ * An explicit choice that cannot work stops the process at boot rather than
+ * leaving login unguarded without anyone noticing.
+ */
 export type BotProtection =
   | { provider: "botid" }
   | { provider: "turnstile"; siteKey: string }
   | null;
 
-function resolveBotProtection(): BotProtection {
+export function resolveBotProtection(env: {
+  BOT_PROTECTION?: string;
+  CarbonEdition: Edition;
+  CLOUDFLARE_TURNSTILE_SITE_KEY?: string;
+  CLOUDFLARE_TURNSTILE_SECRET_KEY?: string;
+  IS_VERCEL: boolean;
+}): BotProtection {
   const turnstile: BotProtection =
-    CLOUDFLARE_TURNSTILE_SITE_KEY && CLOUDFLARE_TURNSTILE_SECRET_KEY
-      ? { provider: "turnstile", siteKey: CLOUDFLARE_TURNSTILE_SITE_KEY }
+    env.CLOUDFLARE_TURNSTILE_SITE_KEY && env.CLOUDFLARE_TURNSTILE_SECRET_KEY
+      ? { provider: "turnstile", siteKey: env.CLOUDFLARE_TURNSTILE_SITE_KEY }
       : null;
 
-  switch (BOT_PROTECTION) {
+  switch (env.BOT_PROTECTION) {
     case "botid":
-      if (!IS_VERCEL) {
+      if (!env.IS_VERCEL) {
         throw new Error("BOT_PROTECTION=botid only works on Vercel");
       }
       return { provider: "botid" };
@@ -61,21 +69,29 @@ function resolveBotProtection(): BotProtection {
       return null;
     case undefined:
     case "":
-      return CarbonEdition === Edition.Cloud && IS_VERCEL
+      return env.CarbonEdition === Edition.Cloud && env.IS_VERCEL
         ? { provider: "botid" }
         : turnstile;
     default:
       throw new Error(
-        `BOT_PROTECTION must be "botid", "turnstile" or "none", got "${BOT_PROTECTION}"`
+        `BOT_PROTECTION must be "botid", "turnstile" or "none", got "${env.BOT_PROTECTION}"`
       );
   }
 }
 
-export const botProtection = resolveBotProtection();
+export const botProtection = resolveBotProtection({
+  BOT_PROTECTION,
+  CarbonEdition,
+  CLOUDFLARE_TURNSTILE_SITE_KEY,
+  CLOUDFLARE_TURNSTILE_SECRET_KEY,
+  IS_VERCEL
+});
 
-// Returns a user-facing message when the request looks automated, null when
-// the gate passes. `token` is the Turnstile response the form posted; BotID
-// needs none, it reads the header its patched fetch added.
+/**
+ * Returns a user-facing message when the request looks automated, null when
+ * the gate passes. `token` is the Turnstile response the form posted; BotID
+ * needs none, it reads the header its patched fetch added.
+ */
 export async function verifyBotProtection({
   token,
   ip,

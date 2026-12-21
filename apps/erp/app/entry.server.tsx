@@ -14,7 +14,7 @@ import { initFlags } from "@carbon/env/flags.server";
 import { redisFlagsStore } from "@carbon/kv";
 import { inngest } from "@carbon/lib/inngest";
 import { createTracing } from "@carbon/logger/tracing.server";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import { attachDatabasePool, waitUntil } from "@vercel/functions";
 import { handleRequest as vercelHandleRequest } from "@vercel/react-router/entry.server";
 import { InngestSpanProcessor } from "inngest/experimental";

@@ -42,29 +42,27 @@ describe("agingExcelResponse", () => {
       const sheet = workbook.getWorksheet(
         side === "ar" ? "AR Aging" : "AP Aging"
       );
-      expect(sheet).toBeDefined();
-      const worksheet = sheet!;
       expect(
-        worksheet.getCell(`${worksheet.getColumn(columnCount).letter}2`).value
+        sheet!.getCell(`${sheet!.getColumn(columnCount).letter}2`).value
       ).toEqual({
         formula: `SUM(${firstBucket}2:${lastBucket}2)`,
         result: 125
       });
-      expect(worksheet.getCell(`${originalAmount}3`).value).toEqual({
+      expect(sheet!.getCell(`${originalAmount}3`).value).toEqual({
         formula: `SUM(${originalAmount}2:${originalAmount}2)`,
         result: 200
       });
-      expect(worksheet.getCell(`${lastBucket}3`).value).toEqual({
+      expect(sheet!.getCell(`${lastBucket}3`).value).toEqual({
         formula: `SUM(${lastBucket}2:${lastBucket}2)`,
         result: -5
       });
       expect(
-        worksheet.getCell(`${worksheet.getColumn(columnCount).letter}3`).value
+        sheet!.getCell(`${sheet!.getColumn(columnCount).letter}3`).value
       ).toEqual({
-        formula: `SUM(${worksheet.getColumn(columnCount).letter}2:${worksheet.getColumn(columnCount).letter}2)`,
+        formula: `SUM(${sheet!.getColumn(columnCount).letter}2:${sheet!.getColumn(columnCount).letter}2)`,
         result: 125
       });
-      expect(worksheet.getCell("A3").value).toBe("Total");
+      expect(sheet!.getCell("A3").value).toBe("Total");
     }
   );
 });

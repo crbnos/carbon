@@ -13,13 +13,15 @@
 import type { Database } from "@carbon/database";
 import { fetchAllFromTable } from "@carbon/database";
 import {
-  type ConditionAst,
   type ItemFilter,
   ruleAppliesToItem,
-  type SalesRuleSurface,
-  type Severity,
   toItemFilter
-} from "@carbon/utils";
+} from "@carbon/utils/rule-filters";
+import type {
+  ConditionAst,
+  SalesRuleSurface,
+  Severity
+} from "@carbon/utils/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { itemPostingGroupIdFromEmbed } from "../storage/context";
 

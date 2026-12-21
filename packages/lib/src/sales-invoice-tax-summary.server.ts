@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import type { SalesInvoicePDF } from "@carbon/documents/pdf";
+import type { SalesInvoicePDFProps } from "@carbon/documents/pdf";
 import {
   buildTaxSummary,
   getInvoiceMessages,
@@ -18,14 +18,13 @@ import {
   toTaxSummaryCodes
 } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
-import { DEFAULT_CURRENCY_DECIMALS, datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const logger = getLogger("lib", "sales-invoice-tax-summary");
 
 type Client = SupabaseClient<Database>;
-
-type SalesInvoicePDFProps = Parameters<typeof SalesInvoicePDF>[0];
 
 type SalesInvoiceLine = Database["public"]["Views"]["salesInvoiceLines"]["Row"];
 

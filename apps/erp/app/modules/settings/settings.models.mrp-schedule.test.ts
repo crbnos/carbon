@@ -2,20 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// Isolation mock — see settings.models.sso.test.ts.
-vi.mock("@carbon/content/glossary", () => ({
-  getDefinitionText: vi.fn(),
-  getEntry: vi.fn(),
-  getTermText: vi.fn(),
-  glossaryEntries: [],
-  hasEntry: vi.fn(() => false),
-  listEntries: vi.fn(() => []),
-  lookupEntry: vi.fn(),
-  termSlug: vi.fn(),
-  terms: {}
-}));
+import { describe, expect, it } from "vitest";
 
 const { mrpScheduleValidator } = await import("./settings.models");
 

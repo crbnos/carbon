@@ -35,10 +35,10 @@ import type { ChangeEvent } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LuImage, LuMailbox } from "react-icons/lu";
 import { useFetcher, useLocation } from "react-router";
-import { useUser } from "~/hooks";
-import type { action } from "~/routes/x+/suggestion";
-import { suggestionValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { useUser } from "#/hooks";
+import type { action } from "#/routes/x+/suggestion";
+import { suggestionValidator } from "#/services/models";
+import { path } from "#/utils/path";
 import { MorePage, useMorePage } from "./MoreSheet";
 
 // Lazy, not a static import: @emoji-mart/react is CommonJS, so under SSR its
@@ -81,7 +81,6 @@ const Suggestion = () => {
 
   const companyId = user.company.id;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per submission result
   useEffect(() => {
     if (fetcher.data?.success) {
       toast.success(fetcher.data.message);
@@ -95,6 +94,7 @@ const Suggestion = () => {
     } else if (fetcher.data?.message) {
       toast.error(fetcher.data.message);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- runs once per submission result
   }, [fetcher.data]);
 
   const uploadImage = async (e: ChangeEvent<HTMLInputElement>) => {

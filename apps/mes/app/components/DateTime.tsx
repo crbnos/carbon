@@ -7,7 +7,7 @@ import { DateTime as DateTimeBase } from "@carbon/react";
 import {
   useCompanyTimeZone,
   useLocationTimeZone
-} from "~/hooks/useCompanyTimeZone";
+} from "#/hooks/useCompanyTimeZone";
 
 /**
  * MES timestamps carry both calendars: the company (ledger) zone and the

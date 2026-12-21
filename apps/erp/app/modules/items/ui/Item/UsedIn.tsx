@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database, Json } from "@carbon/database";
+import { anyOf, ITEM_PAGES, type PageId } from "@carbon/database/access";
 import {
   Badge,
   Count,
@@ -25,7 +26,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { getReadableIdWithRevision } from "@carbon/utils";
+import { getReadableIdWithRevision } from "@carbon/utils/items";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -123,7 +124,8 @@ const USED_IN_TOOLTIPS: Partial<Record<UsedInTooltipKey, MessageDescriptor>> = {
 export type UsedInNode = {
   key: UsedInKey;
   name: string;
-  module: string;
+  /** The pages of the records listed: any one at View shows the node. */
+  pages: readonly PageId[];
   children: {
     id: string;
     documentReadableId: string;
@@ -210,7 +212,7 @@ export function UsedInTree({
           node={{
             key: (revisions?.[0]?.type as UsedInKey) ?? "Part",
             name: hasSizesInsteadOfRevisions ? "Sizes" : "Revisions",
-            module: "parts",
+            pages: ITEM_PAGES,
             children: revisions
           }}
           maxRevision={revisions?.[0]?.revision ?? ""}
@@ -244,7 +246,7 @@ export function UsedInTree({
  *
  * The lookup lives here rather than in the callers so that neither `UsedInItem`
  * nor `RevisionsItem` gains a hook — `UsedInItem` has a conditional early
- * return, so any hook added after it trips `useHookAtTopLevel`.
+ * return, so any hook added after it trips `react/rules-of-hooks`.
  */
 function UsedInGroupTooltip({
   tooltipKey,
@@ -332,7 +334,7 @@ export function RevisionsItem({
             </div>
           </button>
         </UsedInGroupTooltip>
-        {permissions.can("create", "parts") &&
+        {permissions.has({ "parts.parts": "Create" }) &&
           (isChangeNoticeLocked ? (
             <ItemChangeNoticeLock
               changeNotices={openChangeNotices}
@@ -387,7 +389,7 @@ export function RevisionsItem({
                   <Hyperlink
                     to={getUseInLink(child, node.key, "")}
                     className={cn(
-                      "pr-6 flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap",
+                      "pr-6 flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap [&>span:first-child]:flex [&>span:first-child]:items-center [&>span:first-child]:gap-1",
                       isActive && "bg-accent"
                     )}
                   >
@@ -398,7 +400,7 @@ export function RevisionsItem({
                     />
                     <span className="truncate">{child.documentReadableId}</span>
                   </Hyperlink>
-                  {permissions.can("update", "parts") && (
+                  {permissions.has({ "parts.parts": "Edit" }) && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <IconButton
@@ -502,7 +504,7 @@ export function UsedInItem({
   );
   const permissions = usePermissions();
 
-  if (!permissions.can("view", node.module)) {
+  if (!permissions.has(anyOf(node.pages, "View"))) {
     return null;
   }
 
@@ -527,8 +529,8 @@ export function UsedInItem({
               className={cn("size-4", isExpanded && "rotate-90")}
             />
           </div>
-          <div className="flex flex-grow items-center justify-between gap-2">
-            <span>{node.name}</span>
+          <div className="flex min-w-0 flex-grow items-center justify-between gap-2">
+            <span className="truncate">{node.name}</span>
             {filteredChildren.length > 0 && (
               <Count count={filteredChildren.length} />
             )}
@@ -553,14 +555,15 @@ export function UsedInItem({
                 <RowLink
                   key={index}
                   to={getUseInLink(child, node.key, itemReadableIdWithRevision)}
-                  // Hyperlink wraps its children in a span; min-w-0 lets that span
-                  // shrink so the id truncates instead of pushing "Open" out of view.
-                  className="flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap [&>span]:min-w-0"
+                  // Hyperlink wraps its children in a span: keep it a shrinking flex row
+                  // so the id truncates, and float the hover "Open" pill over the row's
+                  // end instead of letting it take the id's width.
+                  className="relative flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap [&>span]:min-w-0 [&>span:first-child]:flex [&>span:first-child]:items-center [&>span:first-child]:gap-1 [&>[aria-hidden=true]]:absolute [&>[aria-hidden=true]]:right-1"
                 >
                   <LevelLine isSelected={false} className="mr-2 shrink-0" />
                   {child.methodType === "Shipment" ? (
                     <LuTruck className="mr-2 shrink-0 text-indigo-600" />
-                  ) : node.module === "quality" ? (
+                  ) : node.key === "issues" || node.key === "inspections" ? (
                     <LuShieldX className="mr-2 shrink-0 text-red-600" />
                   ) : (
                     <MethodIcon
@@ -687,7 +690,9 @@ function getUseInLink(
   }
 }
 
-// Shared by four call sites (part/tool × tabbed/Buy branch) so the node shape can't drift.
+/**
+ * Shared by four call sites (part/tool × tabbed/Buy branch) so the node shape can't drift.
+ */
 export function changeNoticesUsedInNode(
   changeNotices: {
     id: string;
@@ -699,7 +704,7 @@ export function changeNoticesUsedInNode(
   return {
     key: "changeNotices",
     name,
-    module: "parts",
+    pages: ["parts.changeNotices"],
     children: changeNotices.map((cn) => ({
       id: cn.id,
       documentId: cn.id,

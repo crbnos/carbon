@@ -4,7 +4,7 @@
 
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
-import { toDisplayCredit, toDisplayDebit } from "@carbon/utils";
+import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getAllGeneralLedgerLines,
@@ -17,8 +17,10 @@ import { resolveGeneralLedgerRequest } from "./general-ledger.server";
 
 const logger = getLogger("erp", "reports-general-ledger-csv");
 
-// Every line of the period with the page's filters, not only the page on
-// screen — the general ledger is exported to be worked on elsewhere.
+/**
+ * Every line of the period with the page's filters, not only the page on
+ * screen — the general ledger is exported to be worked on elsewhere.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, selectedCompany, companyGroupId, query } =
     await resolveGeneralLedgerRequest(request);

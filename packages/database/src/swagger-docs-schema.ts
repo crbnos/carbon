@@ -9321,6 +9321,123 @@ export default {
         tags: ["eventSystemTrigger"]
       }
     },
+    "/operatorActivity": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.lastActiveAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/operatorActivity"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["operatorActivity"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.operatorActivity"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["operatorActivity"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.lastActiveAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["operatorActivity"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.lastActiveAt"
+          },
+          {
+            $ref: "#/parameters/body.operatorActivity"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["operatorActivity"]
+      }
+    },
     "/jobOperationsWithDependencies": {
       get: {
         parameters: [
@@ -10392,6 +10509,294 @@ export default {
         tags: ["makeMethod"]
       }
     },
+    "/jobOperationStepResult": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.jobOperationStepId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.unitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.stepKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.position"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.attempt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.verdict"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.verdictSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.metrics"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.data"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.requestHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.occurredAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobOperationStepResult"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobOperationStepResult"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.jobOperationStepResult"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["jobOperationStepResult"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.jobOperationStepId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.unitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.stepKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.position"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.attempt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.verdict"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.verdictSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.metrics"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.data"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.requestHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.occurredAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepResult"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.jobOperationStepId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.unitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.stepKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.position"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.attempt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.verdict"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.verdictSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.metrics"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.data"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.source"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.requestHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.occurredAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.jobOperationStepResult"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepResult"]
+      }
+    },
     "/shift": {
       get: {
         parameters: [
@@ -11311,6 +11716,15 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperationStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -11421,6 +11835,15 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperationStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -11483,6 +11906,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quoteOperationStep.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationStep.inspectionSpec"
           },
           {
             $ref: "#/parameters/body.quoteOperationStep"
@@ -13234,6 +13666,131 @@ export default {
           }
         },
         tags: ["documentLabel"]
+      }
+    },
+    "/locationScheduleRun": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.lastRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/locationScheduleRun"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.locationScheduleRun"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.lastRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.locationScheduleRun.lastRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/body.locationScheduleRun"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        summary:
+          "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+        tags: ["locationScheduleRun"]
       }
     },
     "/assemblyInstructionStepMaterial": {
@@ -15628,6 +16185,150 @@ export default {
           }
         },
         tags: ["supplierInteraction"]
+      }
+    },
+    "/jobPause": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobPause.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.pausedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.resumedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.createdAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobPause"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobPause"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.jobPause"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["jobPause"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobPause.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.pausedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.resumedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.createdAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobPause"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobPause.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.pausedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.resumedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobPause.createdAt"
+          },
+          {
+            $ref: "#/parameters/body.jobPause"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobPause"]
       }
     },
     "/receipt": {
@@ -19085,6 +19786,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.rentalAgreements.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.rentalAgreements.customerReference"
           },
           {
             $ref: "#/parameters/rowFilter.rentalAgreements.customerName"
@@ -24396,6 +25100,78 @@ export default {
         tags: ["inventoryCountLines"]
       }
     },
+    "/unitQualityHold": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.issueId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.issueNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.issueType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.unitQualityHold.disposition"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/unitQualityHold"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["unitQualityHold"]
+      }
+    },
     "/supplierPart": {
       get: {
         parameters: [
@@ -24646,6 +25422,213 @@ export default {
           }
         },
         tags: ["supplierPart"]
+      }
+    },
+    "/permission": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.permission.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.employeeTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.userId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.apiKeyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.module"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.page"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.level"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.convertedFrom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/permission"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["permission"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.permission"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["permission"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.permission.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.employeeTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.userId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.apiKeyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.module"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.page"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.level"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.convertedFrom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["permission"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.permission.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.employeeTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.userId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.apiKeyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.module"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.page"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.level"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.convertedFrom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.permission.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.permission"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["permission"]
       }
     },
     "/partner": {
@@ -24940,6 +25923,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -25098,6 +26084,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -25208,6 +26197,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
           },
           {
             $ref: "#/parameters/body.rentalAgreement"
@@ -31696,6 +32688,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -31869,6 +32870,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -31994,6 +33004,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
           },
           {
             $ref: "#/parameters/body.salesInvoice"
@@ -32659,6 +33678,9 @@ export default {
             $ref: "#/parameters/rowFilter.location.rejectedStorageUnitId"
           },
           {
+            $ref: "#/parameters/rowFilter.location.planningTimeFenceDays"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -32787,6 +33809,9 @@ export default {
             $ref: "#/parameters/rowFilter.location.rejectedStorageUnitId"
           },
           {
+            $ref: "#/parameters/rowFilter.location.planningTimeFenceDays"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -32867,6 +33892,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.location.rejectedStorageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.location.planningTimeFenceDays"
           },
           {
             $ref: "#/parameters/body.location"
@@ -33129,6 +34157,141 @@ export default {
         tags: ["apiKeyRateLimit"]
       }
     },
+    "/materialRequests": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.createdByName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.itemUnitOfMeasureCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.onBom"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobItemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobItemReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobItemName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.jobOperationDescription"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.workCenterId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.workCenterName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.locationName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.resolvedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.resolvedByName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequests.minutesToResolve"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/materialRequests"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["materialRequests"]
+      }
+    },
     "/companies": {
       get: {
         parameters: [
@@ -33239,6 +34402,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companies.timezone"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companies.dimensions"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companies.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companies.sandboxRecipients"
           },
           {
             $ref: "#/parameters/rowFilter.companies.userId"
@@ -35827,6 +36999,312 @@ export default {
           }
         },
         tags: ["timeCardEntries"]
+      }
+    },
+    "/plannedOrder": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantityTrace"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.periodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.splitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.lowLevelCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/plannedOrder"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["plannedOrder"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.plannedOrder"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["plannedOrder"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantityTrace"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.periodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.splitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.lowLevelCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["plannedOrder"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.quantityTrace"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.periodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.splitIndex"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.lowLevelCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.firmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.plannedOrder.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.plannedOrder"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["plannedOrder"]
       }
     },
     "/supplierTax": {
@@ -39016,6 +40494,57 @@ export default {
           }
         },
         tags: ["jobMakeMethod"]
+      }
+    },
+    "/jobReceivedSerial": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobReceivedSerial.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReceivedSerial.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReceivedSerial.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobReceivedSerial"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobReceivedSerial"]
       }
     },
     "/salesRfqLine": {
@@ -45787,6 +47316,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.customerContractLineId"
           },
           {
+            $ref: "#/parameters/rowFilter.job.createdByMrp"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -45993,6 +47525,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.customerContractLineId"
           },
           {
+            $ref: "#/parameters/rowFilter.job.createdByMrp"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -46151,6 +47686,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.job.customerContractLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
             $ref: "#/parameters/body.job"
@@ -49669,6 +51207,213 @@ export default {
           }
         },
         tags: ["salesInvoiceFundingAllocation"]
+      }
+    },
+    "/jobOperationStepRecordFile": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.stepRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.photoCaptureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobOperationStepRecordFile"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.jobOperationStepRecordFile"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.stepRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.photoCaptureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.stepRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.photoCaptureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepRecordFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.jobOperationStepRecordFile"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepRecordFile"]
       }
     },
     "/workflowStepRun": {
@@ -54193,6 +55938,15 @@ export default {
             $ref: "#/parameters/rowFilter.procedureStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.procedureStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -54303,6 +56057,15 @@ export default {
             $ref: "#/parameters/rowFilter.procedureStep.description"
           },
           {
+            $ref: "#/parameters/rowFilter.procedureStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -54365,6 +56128,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.procedureStep.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.procedureStep.inspectionSpec"
           },
           {
             $ref: "#/parameters/body.procedureStep"
@@ -55873,6 +57645,9 @@ export default {
             $ref: "#/parameters/rowFilter.planningAction.projectBorrowId"
           },
           {
+            $ref: "#/parameters/rowFilter.planningAction.plannedOrderId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -56022,6 +57797,9 @@ export default {
             $ref: "#/parameters/rowFilter.planningAction.projectBorrowId"
           },
           {
+            $ref: "#/parameters/rowFilter.planningAction.plannedOrderId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -56123,6 +57901,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningAction.projectBorrowId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningAction.plannedOrderId"
           },
           {
             $ref: "#/parameters/body.planningAction"
@@ -59146,6 +60927,9 @@ export default {
             $ref: "#/parameters/rowFilter.serviceJob.laborBillRate"
           },
           {
+            $ref: "#/parameters/rowFilter.serviceJob.rentalAgreementLineId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -59316,6 +61100,9 @@ export default {
             $ref: "#/parameters/rowFilter.serviceJob.laborBillRate"
           },
           {
+            $ref: "#/parameters/rowFilter.serviceJob.rentalAgreementLineId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -59438,6 +61225,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.serviceJob.laborBillRate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.serviceJob.rentalAgreementLineId"
           },
           {
             $ref: "#/parameters/body.serviceJob"
@@ -69555,6 +71345,267 @@ export default {
         tags: ["fixture"]
       }
     },
+    "/productionRecord": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.version"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.formatVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshot"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.previousRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/productionRecord"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["productionRecord"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.productionRecord"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["productionRecord"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.version"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.formatVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshot"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.previousRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["productionRecord"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.version"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.formatVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshot"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.snapshotHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.factsHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.correctionReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.previousRecordId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.reviewedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.confirmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionRecord.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.productionRecord"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["productionRecord"]
+      }
+    },
     "/customerContract": {
       get: {
         parameters: [
@@ -71140,6 +73191,15 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -71259,6 +73319,15 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -71332,6 +73401,15 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/body.jobOperationStep"
           },
           {
@@ -71344,6 +73422,249 @@ export default {
           }
         },
         tags: ["jobOperationStep"]
+      }
+    },
+    "/purchaseRequisition": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.neededBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/purchaseRequisition"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["purchaseRequisition"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.purchaseRequisition"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["purchaseRequisition"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.neededBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["purchaseRequisition"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.neededBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseRequisition.materialRequestId"
+          },
+          {
+            $ref: "#/parameters/body.purchaseRequisition"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["purchaseRequisition"]
       }
     },
     "/purchasingRfqToSupplierQuote": {
@@ -71572,6 +73893,15 @@ export default {
             $ref: "#/parameters/rowFilter.assemblyInstructionStep.orientation"
           },
           {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -71736,6 +74066,15 @@ export default {
             $ref: "#/parameters/rowFilter.assemblyInstructionStep.orientation"
           },
           {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -71852,6 +74191,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.assemblyInstructionStep.orientation"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.assemblyInstructionStep.inspectionSpec"
           },
           {
             $ref: "#/parameters/body.assemblyInstructionStep"
@@ -81577,6 +83925,9 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRequest.hasPriorVersion"
           },
           {
+            $ref: "#/parameters/rowFilter.approvalRequest.approverId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -81687,6 +84038,9 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRequest.hasPriorVersion"
           },
           {
+            $ref: "#/parameters/rowFilter.approvalRequest.approverId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -81749,6 +84103,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.approvalRequest.hasPriorVersion"
+          },
+          {
+            $ref: "#/parameters/rowFilter.approvalRequest.approverId"
           },
           {
             $ref: "#/parameters/body.approvalRequest"
@@ -86226,6 +88583,84 @@ export default {
         tags: ["agentThread"]
       }
     },
+    "/workCenterOccupancy": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.workCenterId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.productionEventId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobOperationBatchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.jobReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.operationDescription"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.employeeName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.isSensor"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenterOccupancy.startTime"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/workCenterOccupancy"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["workCenterOccupancy"]
+      }
+    },
     "/projectChangeRequest": {
       get: {
         parameters: [
@@ -87157,6 +89592,168 @@ export default {
           }
         },
         tags: ["changeOrderRequiredAction"]
+      }
+    },
+    "/accountingCutoverItemCost": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.unitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/accountingCutoverItemCost"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.accountingCutoverItemCost"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.unitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.unitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverItemCost.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.accountingCutoverItemCost"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["accountingCutoverItemCost"]
       }
     },
     "/nonConformanceType": {
@@ -88973,6 +91570,21 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoices.invoiceCustomerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.automateOn"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.scheduled"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.state"
           },
           {
             $ref: "#/parameters/select"
@@ -92725,6 +95337,9 @@ export default {
             $ref: "#/parameters/rowFilter.inspection.acceptedQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.inspection.acceptedUnitIds"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -92883,6 +95498,9 @@ export default {
             $ref: "#/parameters/rowFilter.inspection.acceptedQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.inspection.acceptedUnitIds"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -92993,6 +95611,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.inspection.acceptedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.inspection.acceptedUnitIds"
           },
           {
             $ref: "#/parameters/body.inspection"
@@ -94984,6 +97605,12 @@ export default {
             $ref: "#/parameters/rowFilter.company.dimensions"
           },
           {
+            $ref: "#/parameters/rowFilter.company.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.sandboxRecipients"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -95154,6 +97781,12 @@ export default {
             $ref: "#/parameters/rowFilter.company.dimensions"
           },
           {
+            $ref: "#/parameters/rowFilter.company.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.sandboxRecipients"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -95276,6 +97909,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.company.dimensions"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.isSandbox"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.sandboxRecipients"
           },
           {
             $ref: "#/parameters/body.company"
@@ -95561,6 +98200,30 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesOrderLocations.paymentCountryName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCustomerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToAddressLine1"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToAddressLine2"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToStateProvince"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToPostalCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCountryCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLocations.shipToCountryName"
           },
           {
             $ref: "#/parameters/select"
@@ -97518,6 +100181,222 @@ export default {
         tags: ["externalLink"]
       }
     },
+    "/jobOperationStepResultFile": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.resultId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.captureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.size"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobOperationStepResultFile"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobOperationStepResultFile"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.jobOperationStepResultFile"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["jobOperationStepResultFile"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.resultId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.captureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.size"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepResultFile"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.resultId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.captureId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.label"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.path"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.contentType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.size"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationStepResultFile.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.jobOperationStepResultFile"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobOperationStepResultFile"]
+      }
+    },
     "/supplierLocation": {
       get: {
         parameters: [
@@ -98224,6 +101103,15 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -98337,6 +101225,15 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationStep.assemblyInstructionStepId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.inspectionSpec"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -98402,6 +101299,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodOperationStep.assemblyInstructionStepId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.photoCaptures"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.key"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.inspectionSpec"
           },
           {
             $ref: "#/parameters/body.methodOperationStep"
@@ -98830,6 +101736,105 @@ export default {
           }
         },
         tags: ["tag"]
+      }
+    },
+    "/customerAssets": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.assetType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.serialNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.itemReadableIdWithRevision"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.itemName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerLocationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerLocationName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.shippedDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.laborWarrantyEndDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.partsWarrantyEndDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.rentalAgreementId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.rentalAgreementReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.createdAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/customerAssets"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["customerAssets"]
       }
     },
     "/paymentTerm": {
@@ -99640,6 +102645,12 @@ export default {
             $ref: "#/parameters/rowFilter.itemPlanning.deliveryDateControl"
           },
           {
+            $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemPlanning.autoCreateJobs"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -99774,6 +102785,12 @@ export default {
             $ref: "#/parameters/rowFilter.itemPlanning.deliveryDateControl"
           },
           {
+            $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemPlanning.autoCreateJobs"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -99860,6 +102877,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.itemPlanning.deliveryDateControl"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemPlanning.autoCreateJobs"
           },
           {
             $ref: "#/parameters/body.itemPlanning"
@@ -105376,6 +108399,168 @@ export default {
           }
         },
         tags: ["customerItemPriceOverrideBreak"]
+      }
+    },
+    "/pauseReason": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.customFields"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/pauseReason"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["pauseReason"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.pauseReason"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["pauseReason"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.customFields"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["pauseReason"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.customFields"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.pauseReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.pauseReason"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["pauseReason"]
       }
     },
     "/projectMilestone": {
@@ -110908,6 +114093,12 @@ export default {
             $ref: "#/parameters/rowFilter.item.taxable"
           },
           {
+            $ref: "#/parameters/rowFilter.item.looseKit"
+          },
+          {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -111051,6 +114242,12 @@ export default {
             $ref: "#/parameters/rowFilter.item.taxable"
           },
           {
+            $ref: "#/parameters/rowFilter.item.looseKit"
+          },
+          {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -111146,6 +114343,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.item.taxable"
+          },
+          {
+            $ref: "#/parameters/rowFilter.item.looseKit"
+          },
+          {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
           },
           {
             $ref: "#/parameters/body.item"
@@ -113335,6 +116538,9 @@ export default {
             $ref: "#/parameters/rowFilter.productionEvent.jobOperationBatchId"
           },
           {
+            $ref: "#/parameters/rowFilter.productionEvent.pauseReasonId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -113442,6 +116648,9 @@ export default {
             $ref: "#/parameters/rowFilter.productionEvent.jobOperationBatchId"
           },
           {
+            $ref: "#/parameters/rowFilter.productionEvent.pauseReasonId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -113501,6 +116710,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.productionEvent.jobOperationBatchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.productionEvent.pauseReasonId"
           },
           {
             $ref: "#/parameters/body.productionEvent"
@@ -114322,6 +117534,9 @@ export default {
             $ref: "#/parameters/rowFilter.workCenter.minimumBatchQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.workCenter.oneJobAtATime"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -114444,6 +117659,9 @@ export default {
             $ref: "#/parameters/rowFilter.workCenter.minimumBatchQuantity"
           },
           {
+            $ref: "#/parameters/rowFilter.workCenter.oneJobAtATime"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -114518,6 +117736,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.workCenter.minimumBatchQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.workCenter.oneJobAtATime"
           },
           {
             $ref: "#/parameters/body.workCenter"
@@ -119302,6 +122523,9 @@ export default {
             $ref: "#/parameters/rowFilter.quote.emailOrderOnAcceptance"
           },
           {
+            $ref: "#/parameters/rowFilter.quote.sendViaEmail"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -119466,6 +122690,9 @@ export default {
             $ref: "#/parameters/rowFilter.quote.emailOrderOnAcceptance"
           },
           {
+            $ref: "#/parameters/rowFilter.quote.sendViaEmail"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -119582,6 +122809,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quote.emailOrderOnAcceptance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quote.sendViaEmail"
           },
           {
             $ref: "#/parameters/body.quote"
@@ -121360,6 +124590,45 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requirePauseReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.language"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.dateFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -121725,6 +124994,45 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requirePauseReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.language"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.dateFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -122044,6 +125352,45 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.customerPartNumberDisplay"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.holdUnitsWithOpenIssues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.lastMrpRunStartedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.stepOrderPolicy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requirePauseReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.requireNextJob"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.language"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.dateFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
             $ref: "#/parameters/body.companySettings"
           },
           {
@@ -122254,6 +125601,267 @@ export default {
           }
         },
         tags: ["part"]
+      }
+    },
+    "/paymentRequest": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseInvoiceId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.requestNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.documentPath"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.isAutomatic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.paymentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.customFields"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/paymentRequest"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["paymentRequest"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.paymentRequest"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["paymentRequest"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseInvoiceId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.requestNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.documentPath"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.isAutomatic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.paymentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.customFields"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["paymentRequest"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseInvoiceId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.purchaseOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.requestNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.documentPath"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.isAutomatic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.paymentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.idempotencyKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.paymentRequest.customFields"
+          },
+          {
+            $ref: "#/parameters/body.paymentRequest"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["paymentRequest"]
       }
     },
     "/jobCorrectionTrigger": {
@@ -124195,6 +127803,24 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -124296,6 +127922,24 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -124349,6 +127993,24 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
           },
           {
             $ref: "#/parameters/body.materialRequest"
@@ -124566,6 +128228,51 @@ export default {
         tags: ["(rpc) get_current_training_period"]
       }
     },
+    "/rpc/check_group_system_flags": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_group_system_flags"]
+      }
+    },
     "/rpc/create_audit_log_table": {
       post: {
         parameters: [
@@ -124673,6 +128380,51 @@ export default {
           }
         },
         tags: ["(rpc) set_shelf_life_for_operation"]
+      }
+    },
+    "/rpc/sync_job_pause_history": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sync_job_pause_history"]
       }
     },
     "/rpc/save_inspection_document_atomic": {
@@ -125634,6 +129386,85 @@ export default {
           }
         },
         tags: ["(rpc) reconcile_item_stock_quantities"]
+      }
+    },
+    "/rpc/get_material_request_lots": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_location_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_item_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_lots"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_item_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id", "p_location_id", "p_item_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_lots"]
       }
     },
     "/rpc/delete_from_search_index": {
@@ -126770,6 +130601,51 @@ export default {
         tags: ["(rpc) get_period_end_date"]
       }
     },
+    "/rpc/check_employee_type_system_type": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_employee_type_system_type"]
+      }
+    },
     "/rpc/attach_audit_log_append_only": {
       post: {
         parameters: [
@@ -127588,63 +131464,6 @@ export default {
           }
         },
         tags: ["(rpc) get_ap_aging"]
-      }
-    },
-    "/rpc/has_any_company_permission": {
-      get: {
-        parameters: [
-          {
-            format: "text",
-            in: "query",
-            name: "claim",
-            required: true,
-            type: "string"
-          }
-        ],
-        produces: [
-          "application/json",
-          "application/vnd.pgrst.object+json;nulls=stripped",
-          "application/vnd.pgrst.object+json"
-        ],
-        responses: {
-          "200": {
-            description: "OK"
-          }
-        },
-        tags: ["(rpc) has_any_company_permission"]
-      },
-      post: {
-        parameters: [
-          {
-            in: "body",
-            name: "args",
-            required: true,
-            schema: {
-              properties: {
-                claim: {
-                  format: "text",
-                  type: "string"
-                }
-              },
-              required: ["claim"],
-              type: "object"
-            }
-          },
-          {
-            $ref: "#/parameters/preferParams"
-          }
-        ],
-        produces: [
-          "application/json",
-          "application/vnd.pgrst.object+json;nulls=stripped",
-          "application/vnd.pgrst.object+json"
-        ],
-        responses: {
-          "200": {
-            description: "OK"
-          }
-        },
-        tags: ["(rpc) has_any_company_permission"]
       }
     },
     "/rpc/is_claims_admin": {
@@ -128520,6 +132339,110 @@ export default {
         tags: ["(rpc) sync_insert_quote_material_make_method"]
       }
     },
+    "/rpc/get_material_request_summary": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "date",
+            in: "query",
+            name: "p_from",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "date",
+            in: "query",
+            name: "p_to",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_location_id",
+            required: false,
+            type: "string"
+          },
+          {
+            format: '"materialRequestStatus"[]',
+            in: "query",
+            name: "p_statuses",
+            required: false,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_summary"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_from: {
+                  format: "date",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_statuses: {
+                  format: '"materialRequestStatus"[]',
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_to: {
+                  format: "date",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id", "p_from", "p_to"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_summary"]
+      }
+    },
     "/rpc/get_company_groups_for_employee": {
       post: {
         parameters: [
@@ -128657,6 +132580,51 @@ export default {
           }
         },
         tags: ["(rpc) getIntercompanyBalance"]
+      }
+    },
+    "/rpc/check_employee_type_change": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_employee_type_change"]
       }
     },
     "/rpc/complete_job_remaining_quantities": {
@@ -130472,41 +134440,6 @@ export default {
         tags: ["(rpc) get_warehouse_storage_unit_ids"]
       }
     },
-    "/rpc/get_my_permission": {
-      post: {
-        parameters: [
-          {
-            in: "body",
-            name: "args",
-            required: true,
-            schema: {
-              properties: {
-                claim: {
-                  format: "text",
-                  type: "string"
-                }
-              },
-              required: ["claim"],
-              type: "object"
-            }
-          },
-          {
-            $ref: "#/parameters/preferParams"
-          }
-        ],
-        produces: [
-          "application/json",
-          "application/vnd.pgrst.object+json;nulls=stripped",
-          "application/vnd.pgrst.object+json"
-        ],
-        responses: {
-          "200": {
-            description: "OK"
-          }
-        },
-        tags: ["(rpc) get_my_permission"]
-      }
-    },
     "/rpc/xid_decode": {
       post: {
         parameters: [
@@ -131427,6 +135360,49 @@ export default {
         tags: ["(rpc) searchQuotes"]
       }
     },
+    "/rpc/finish_mes_job_operation": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_job_operation_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_user_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_job_operation_id", "p_company_id", "p_user_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) finish_mes_job_operation"]
+      }
+    },
     "/rpc/populate_company_search_index": {
       post: {
         parameters: [
@@ -132129,6 +136105,170 @@ export default {
           }
         },
         tags: ["(rpc) get_action_tasks_by_item_and_process"]
+      }
+    },
+    "/rpc/get_material_request_bins": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_location_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_item_id",
+            required: false,
+            type: "string"
+          },
+          {
+            format: "integer",
+            in: "query",
+            name: "p_bins_per_item",
+            required: false,
+            type: "integer"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_bins"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_bins_per_item: {
+                  format: "integer",
+                  type: "integer"
+                },
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_item_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id", "p_location_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_bins"]
+      }
+    },
+    "/rpc/get_companies_with_module_view": {
+      get: {
+        parameters: [
+          {
+            format: "text[]",
+            in: "query",
+            name: "modules",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text[]",
+            in: "query",
+            name: "permissions",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_module_view"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                modules: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                permissions: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                }
+              },
+              required: ["modules", "permissions"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_module_view"]
       }
     },
     "/rpc/xid_pid": {
@@ -133618,6 +137758,78 @@ export default {
         tags: ["(rpc) create_embedding_subscriptions_for_company"]
       }
     },
+    "/rpc/complete_job_from_receipt_preview": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_preview: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_unit_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_job_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_quantity_complete: {
+                  format: "numeric",
+                  type: "number"
+                },
+                p_storage_unit_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_user_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_job_id",
+                "p_quantity_complete",
+                "p_company_id",
+                "p_user_id",
+                "p_expected_preview"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) complete_job_from_receipt_preview"]
+      }
+    },
     "/rpc/get_period_start_date": {
       get: {
         parameters: [
@@ -134187,6 +138399,51 @@ export default {
         tags: ["(rpc) get_radan_v1"]
       }
     },
+    "/rpc/check_user_to_company_admin": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_user_to_company_admin"]
+      }
+    },
     "/rpc/assert_company_access": {
       get: {
         parameters: [
@@ -134749,6 +139006,51 @@ export default {
         tags: ["(rpc) storage_unit_block_location_change_with_children"]
       }
     },
+    "/rpc/check_workflow_version_lock": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_workflow_version_lock"]
+      }
+    },
     "/rpc/sync_propagate_item_readable_id_to_tracked_entity": {
       post: {
         parameters: [
@@ -135171,6 +139473,74 @@ export default {
           }
         },
         tags: ["(rpc) sync_verify_integration"]
+      }
+    },
+    "/rpc/complete_job_to_inventory_previewed": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_unit_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_job_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_quantity_complete: {
+                  format: "numeric",
+                  type: "number"
+                },
+                p_storage_unit_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_user_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_job_id",
+                "p_quantity_complete",
+                "p_company_id",
+                "p_user_id",
+                "p_expected_unit_ids"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) complete_job_to_inventory_previewed"]
       }
     },
     "/rpc/sync_insert_job_make_method": {
@@ -136457,6 +140827,8 @@ export default {
             name: "args",
             required: true,
             schema: {
+              description:
+                "Deprecated. Splits eligible units for completion, keeping held and previously received units intact. Job receipt now splits units automatically.",
               properties: {
                 p_company_id: {
                   format: "text",
@@ -136498,6 +140870,8 @@ export default {
             description: "OK"
           }
         },
+        summary:
+          "Deprecated. Splits eligible units for completion, keeping held and previously received units intact. Job receipt now splits units automatically.",
         tags: ["(rpc) split_serial_units_for_completion"]
       }
     },
@@ -136663,6 +141037,74 @@ export default {
           }
         },
         tags: ["(rpc) increment_webhook_error"]
+      }
+    },
+    "/rpc/sales_invoice_state": {
+      get: {
+        parameters: [
+          {
+            format: '"salesInvoice"',
+            in: "query",
+            name: "si",
+            required: true,
+            type: "string"
+          },
+          {
+            format: '"invoiceAutomation"',
+            in: "query",
+            name: "p_agreement_automation",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_state"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_agreement_automation: {
+                  format: '"invoiceAutomation"',
+                  type: "string"
+                },
+                si: {
+                  format: '"salesInvoice"',
+                  type: "string"
+                }
+              },
+              required: ["si", "p_agreement_automation"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_state"]
       }
     },
     "/rpc/get_audit_logs_for_archive": {
@@ -137998,6 +142440,66 @@ export default {
         tags: ["(rpc) get_lineside_credit"]
       }
     },
+    "/rpc/get_companies_with_any_employee_permission": {
+      get: {
+        parameters: [
+          {
+            format: "text[]",
+            in: "query",
+            name: "permissions",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_any_employee_permission"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                permissions: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                }
+              },
+              required: ["permissions"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_companies_with_any_employee_permission"]
+      }
+    },
     "/rpc/get_api_key_scopes": {
       post: {
         parameters: [
@@ -138239,6 +142741,51 @@ export default {
           }
         },
         tags: ["(rpc) sync_add_employee_to_type_group"]
+      }
+    },
+    "/rpc/check_membership_system_group": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_membership_system_group"]
       }
     },
     "/rpc/generateEliminationEntries": {
@@ -138674,6 +143221,78 @@ export default {
           }
         },
         tags: ["(rpc) upsert_integration_secret"]
+      }
+    },
+    "/rpc/set_record_custom_fields": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_clear: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_scope_column: {
+                  format: "text",
+                  type: "string"
+                },
+                p_scope_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_set: {
+                  format: "jsonb"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                },
+                p_updated_by: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_table",
+                "p_ids",
+                "p_scope_column",
+                "p_scope_id",
+                "p_set",
+                "p_clear",
+                "p_updated_by"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) set_record_custom_fields"]
       }
     },
     "/rpc/get_training_assignment_summary": {
@@ -139798,6 +144417,131 @@ export default {
         tags: ["(rpc) sync_update_customer_type_group_name"]
       }
     },
+    "/rpc/sales_invoice_send_in_flight": {
+      get: {
+        parameters: [
+          {
+            format: "timestamp with time zone",
+            in: "query",
+            name: "p_queued_at",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_send_in_flight"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_queued_at: {
+                  format: "timestamp with time zone",
+                  type: "string"
+                }
+              },
+              required: ["p_queued_at"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_send_in_flight"]
+      }
+    },
+    "/rpc/get_item_type": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "item_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_item_type"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                item_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["item_id", "company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_item_type"]
+      }
+    },
     "/rpc/sync_set_initial_dependency_status": {
       post: {
         parameters: [
@@ -139957,6 +144701,51 @@ export default {
           }
         },
         tags: ["(rpc) harden_pegs_for_supply"]
+      }
+    },
+    "/rpc/check_workflow_owner_change": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_workflow_owner_change"]
       }
     },
     "/rpc/get_contract_line_subtree": {
@@ -140867,6 +145656,51 @@ export default {
         tags: ["(rpc) searchSalesOrders"]
       }
     },
+    "/rpc/check_production_record_lock": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_production_record_lock"]
+      }
+    },
     "/rpc/drop_company_search_index": {
       post: {
         parameters: [
@@ -141114,6 +145948,77 @@ export default {
           }
         },
         tags: ["(rpc) sync_storage_type_nettable"]
+      }
+    },
+    "/rpc/get_items_used_in": {
+      get: {
+        parameters: [
+          {
+            format: "text[]",
+            in: "query",
+            name: "item_ids",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_items_used_in"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                item_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                }
+              },
+              required: ["item_ids", "company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_items_used_in"]
       }
     },
     "/rpc/update_receipt_line_batch_tracking": {
@@ -142003,6 +146908,51 @@ export default {
           }
         },
         tags: ["(rpc) inspection_lot_holds"]
+      }
+    },
+    "/rpc/check_row_identity_change": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_row_identity_change"]
       }
     },
     "/rpc/get_job_operation_step_records": {
@@ -142991,6 +147941,74 @@ export default {
           }
         },
         tags: ["(rpc) items_search"]
+      }
+    },
+    "/rpc/sales_invoice_agreement_automation": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_invoice_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_agreement_automation"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_invoice_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_invoice_id", "p_company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_agreement_automation"]
       }
     },
     "/rpc/get_direct_ancestors_of_tracked_entity_strict": {
@@ -146936,6 +151954,29 @@ export default {
       },
       type: "object"
     },
+    operatorActivity: {
+      required: ["companyId", "employeeId", "lastActiveAt"],
+      properties: {
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        employeeId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        lastActiveAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     jobOperationsWithDependencies: {
       properties: {
         id: {
@@ -147412,6 +152453,132 @@ export default {
           description:
             "Note:\nThis is a Foreign Key to `changeOrder.id`.<fk table='changeOrder' column='id'/>",
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    jobOperationStepResult: {
+      required: [
+        "id",
+        "companyId",
+        "jobOperationStepId",
+        "unitIndex",
+        "jobId",
+        "attempt",
+        "verdict",
+        "verdictSource",
+        "metrics",
+        "source",
+        "idempotencyKey",
+        "requestHash",
+        "occurredAt",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('sres'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationStepId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperationStep.id`.<fk table='jobOperationStep' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        unitIndex: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        stepKey: {
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          description:
+            "Note:\nThis is a Foreign Key to `trackedEntity.id`.<fk table='trackedEntity' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        position: {
+          format: "text",
+          type: "string"
+        },
+        attempt: {
+          format: "integer",
+          type: "integer"
+        },
+        verdict: {
+          enum: ["Pass", "Fail"],
+          format: 'public."inspectionStatus"',
+          type: "string"
+        },
+        verdictSource: {
+          enum: ["Caller", "Limits"],
+          format: 'public."inspectionResultVerdictSource"',
+          type: "string"
+        },
+        metrics: {
+          format: "jsonb"
+        },
+        data: {
+          format: "jsonb"
+        },
+        failureReason: {
+          format: "text",
+          type: "string"
+        },
+        source: {
+          format: "text",
+          type: "string"
+        },
+        idempotencyKey: {
+          format: "text",
+          type: "string"
+        },
+        requestHash: {
+          format: "text",
+          type: "string"
+        },
+        occurredAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -147992,6 +153159,16 @@ export default {
         },
         description: {
           format: "json"
+        },
+        photoCaptures: {
+          format: "jsonb"
+        },
+        key: {
+          format: "text",
+          type: "string"
+        },
+        inspectionSpec: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -148969,6 +154146,30 @@ export default {
       },
       type: "object"
     },
+    locationScheduleRun: {
+      description:
+        "Start of the last schedule run that saved each location (database clock). A run that started earlier skips its save. Written by the scheduler only.",
+      required: ["locationId", "companyId", "lastRunStartedAt"],
+      properties: {
+        locationId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        lastRunStartedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     assemblyInstructionStepMaterial: {
       required: [
         "id",
@@ -149871,6 +155072,43 @@ export default {
         },
         supplierId: {
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    jobPause: {
+      required: ["id", "companyId", "jobId", "pausedAt", "createdAt"],
+      properties: {
+        id: {
+          default: "public.id('jp'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        pausedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        resumedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -151581,6 +156819,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -151590,6 +156829,10 @@ export default {
           type: "string"
         },
         taxCodeId: {
+          format: "text",
+          type: "string"
+        },
+        customerReference: {
           format: "text",
           type: "string"
         },
@@ -151615,6 +156858,7 @@ export default {
         },
         effectiveInvoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -154336,6 +159580,67 @@ export default {
       },
       type: "object"
     },
+    unitQualityHold: {
+      properties: {
+        companyId: {
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          format: "text",
+          type: "string"
+        },
+        issueId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        issueNumber: {
+          format: "text",
+          type: "string"
+        },
+        name: {
+          format: "text",
+          type: "string"
+        },
+        description: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          enum: ["Registered", "In Progress", "Closed"],
+          format: 'public."nonConformanceStatus"',
+          type: "string"
+        },
+        createdAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        issueType: {
+          format: "text",
+          type: "string"
+        },
+        disposition: {
+          enum: [
+            "Conditional Acceptance",
+            "Deviation Accepted",
+            "Hold",
+            "No Action Required",
+            "Pending",
+            "Quarantine",
+            "Repair",
+            "Return to Supplier",
+            "Rework",
+            "Scrap",
+            "Use As Is",
+            "Return to Customer"
+          ],
+          format: "public.disposition",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     supplierPart: {
       required: [
         "id",
@@ -154440,6 +159745,112 @@ export default {
           description:
             "Currency of supplierUnitPrice and of every supplierPartPrice row. NULL = the company base currency.\n\nNote:\nThis is a Foreign Key to `currencyCode.code`.<fk table='currencyCode' column='code'/>",
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    permission: {
+      required: [
+        "id",
+        "companyId",
+        "module",
+        "level",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('prm'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        employeeTypeId: {
+          description:
+            "Note:\nThis is a Foreign Key to `employeeType.id`.<fk table='employeeType' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        userId: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        apiKeyId: {
+          description:
+            "Note:\nThis is a Foreign Key to `apiKey.id`.<fk table='apiKey' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        module: {
+          enum: [
+            "Accounting",
+            "Documents",
+            "Invoicing",
+            "Inventory",
+            "Items",
+            "Messaging",
+            "Parts",
+            "People",
+            "Production",
+            "Purchasing",
+            "Resources",
+            "Sales",
+            "Settings",
+            "Users",
+            "Quality",
+            "Printing",
+            "Workflows",
+            "Projects",
+            "Service",
+            "Mes"
+          ],
+          format: "public.module",
+          type: "string"
+        },
+        page: {
+          format: "text",
+          type: "string"
+        },
+        level: {
+          enum: ["None", "View", "Create", "Edit", "Full"],
+          format: 'public."permissionLevel"',
+          type: "string"
+        },
+        convertedFrom: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -154699,6 +160110,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -154708,6 +160120,10 @@ export default {
           type: "string"
         },
         taxCodeId: {
+          format: "text",
+          type: "string"
+        },
+        customerReference: {
           format: "text",
           type: "string"
         }
@@ -157350,7 +162766,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -157832,6 +163249,18 @@ export default {
         customerContractId: {
           format: "text",
           type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        sendVia: {
+          format: "text",
+          type: "string"
+        },
+        automateOn: {
+          format: "date",
+          type: "string"
         }
       },
       type: "object"
@@ -157864,7 +163293,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -158078,7 +163508,8 @@ export default {
         "companyId",
         "createdBy",
         "createdAt",
-        "requiresStaffing"
+        "requiresStaffing",
+        "planningTimeFenceDays"
       ],
       properties: {
         id: {
@@ -158186,6 +163617,11 @@ export default {
             "Note:\nThis is a Foreign Key to `storageUnit.id`.<fk table='storageUnit' column='id'/>",
           format: "text",
           type: "string"
+        },
+        planningTimeFenceDays: {
+          default: 0,
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -158347,6 +163783,152 @@ export default {
           default: 1,
           format: "integer",
           type: "integer"
+        }
+      },
+      type: "object"
+    },
+    materialRequests: {
+      properties: {
+        id: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        status: {
+          enum: ["Open", "Resolved", "Dismissed", "Cancelled"],
+          format: 'public."materialRequestStatus"',
+          type: "string"
+        },
+        createdAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdByName: {
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemReadableId: {
+          format: "text",
+          type: "string"
+        },
+        itemName: {
+          format: "text",
+          type: "string"
+        },
+        itemUnitOfMeasureCode: {
+          format: "text",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        deliveredQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        note: {
+          format: "text",
+          type: "string"
+        },
+        onBom: {
+          format: "boolean",
+          type: "boolean"
+        },
+        jobMaterialId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobMaterial.id`.<fk table='jobMaterial' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        jobReadableId: {
+          format: "text",
+          type: "string"
+        },
+        jobItemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobItemReadableId: {
+          format: "text",
+          type: "string"
+        },
+        jobItemName: {
+          format: "text",
+          type: "string"
+        },
+        jobOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperation.id`.<fk table='jobOperation' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationDescription: {
+          format: "text",
+          type: "string"
+        },
+        workCenterId: {
+          format: "text",
+          type: "string"
+        },
+        workCenterName: {
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          format: "text",
+          type: "string"
+        },
+        locationName: {
+          format: "text",
+          type: "string"
+        },
+        resolvedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        resolvedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        resolvedByName: {
+          format: "text",
+          type: "string"
+        },
+        dismissedReason: {
+          format: "text",
+          type: "string"
+        },
+        minutesToResolve: {
+          format: "numeric",
+          type: "number"
         }
       },
       type: "object"
@@ -158513,6 +164095,20 @@ export default {
         timezone: {
           format: "text",
           type: "string"
+        },
+        dimensions: {
+          format: "jsonb"
+        },
+        isSandbox: {
+          format: "boolean",
+          type: "boolean"
+        },
+        sandboxRecipients: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         },
         userId: {
           description:
@@ -159702,6 +165298,154 @@ export default {
         },
         status: {
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    plannedOrder: {
+      required: [
+        "id",
+        "companyId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "orderType",
+        "status",
+        "quantity",
+        "scrapQuantity",
+        "dueDate",
+        "releaseDate",
+        "periodId",
+        "splitIndex",
+        "lowLevelCode",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('plo'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        planningSegmentId: {
+          default: "",
+          format: "text",
+          type: "string"
+        },
+        orderType: {
+          enum: ["Make", "Buy", "Transfer"],
+          format: 'public."plannedOrderType"',
+          type: "string"
+        },
+        status: {
+          default: "Planned",
+          enum: ["Planned", "Firm", "Converted"],
+          format: 'public."plannedOrderStatus"',
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        scrapQuantity: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        quantityTrace: {
+          format: "jsonb"
+        },
+        dueDate: {
+          format: "date",
+          type: "string"
+        },
+        releaseDate: {
+          format: "date",
+          type: "string"
+        },
+        periodId: {
+          description:
+            "Note:\nThis is a Foreign Key to `period.id`.<fk table='period' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        splitIndex: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        lowLevelCode: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        supplierId: {
+          description:
+            "Note:\nThis is a Foreign Key to `supplier.id`.<fk table='supplier' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        firmedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        firmedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        purchaseOrderLineId: {
+          description:
+            "Note:\nThis is a Foreign Key to `purchaseOrderLine.id`.<fk table='purchaseOrderLine' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -161150,6 +166894,27 @@ export default {
             "Scrap percentage from itemReplenishment at time of job creation",
           format: "numeric",
           type: "number"
+        }
+      },
+      type: "object"
+    },
+    jobReceivedSerial: {
+      properties: {
+        jobId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -164193,7 +169958,8 @@ export default {
         "createdBy",
         "priority",
         "consumeToProject",
-        "receiveToProjectStock"
+        "receiveToProjectStock",
+        "createdByMrp"
       ],
       properties: {
         id: {
@@ -164447,6 +170213,11 @@ export default {
             "The project contract line (CLIN) whose part this job builds.",
           format: "text",
           type: "string"
+        },
+        createdByMrp: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -165930,6 +171701,86 @@ export default {
         amount: {
           format: "numeric",
           type: "number"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    jobOperationStepRecordFile: {
+      required: [
+        "id",
+        "companyId",
+        "stepRecordId",
+        "label",
+        "path",
+        "fileName",
+        "sortOrder",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('srf'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        stepRecordId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperationStepRecord.id`.<fk table='jobOperationStepRecord' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        photoCaptureId: {
+          format: "text",
+          type: "string"
+        },
+        label: {
+          format: "text",
+          type: "string"
+        },
+        path: {
+          format: "text",
+          type: "string"
+        },
+        fileName: {
+          format: "text",
+          type: "string"
+        },
+        contentType: {
+          format: "text",
+          type: "string"
+        },
+        sortOrder: {
+          default: 0,
+          format: "integer",
+          type: "integer"
         },
         createdBy: {
           description:
@@ -168332,6 +174183,16 @@ export default {
         },
         description: {
           format: "json"
+        },
+        photoCaptures: {
+          format: "jsonb"
+        },
+        key: {
+          format: "text",
+          type: "string"
+        },
+        inspectionSpec: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -169046,7 +174907,8 @@ export default {
             "Decrease",
             "Release",
             "Transfer",
-            "Borrow"
+            "Borrow",
+            "Overdue"
           ],
           format: 'public."planningActionType"',
           type: "string"
@@ -169162,6 +175024,10 @@ export default {
           type: "string"
         },
         projectBorrowId: {
+          format: "text",
+          type: "string"
+        },
+        plannedOrderId: {
           format: "text",
           type: "string"
         }
@@ -170819,6 +176685,10 @@ export default {
         laborBillRate: {
           format: "numeric",
           type: "number"
+        },
+        rentalAgreementLineId: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -175668,6 +181538,119 @@ export default {
       },
       type: "object"
     },
+    productionRecord: {
+      required: [
+        "id",
+        "companyId",
+        "jobId",
+        "version",
+        "status",
+        "formatVersion",
+        "snapshot",
+        "snapshotHash",
+        "factsHash",
+        "reviewedBy",
+        "reviewedAt",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('prec'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        version: {
+          format: "integer",
+          type: "integer"
+        },
+        status: {
+          default: "Reviewed",
+          enum: ["Reviewed", "Confirmed", "Superseded"],
+          format: 'public."productionRecordStatus"',
+          type: "string"
+        },
+        formatVersion: {
+          default: 1,
+          format: "integer",
+          type: "integer"
+        },
+        snapshot: {
+          format: "jsonb"
+        },
+        snapshotHash: {
+          format: "text",
+          type: "string"
+        },
+        factsHash: {
+          format: "text",
+          type: "string"
+        },
+        correctionReason: {
+          format: "text",
+          type: "string"
+        },
+        previousRecordId: {
+          format: "text",
+          type: "string"
+        },
+        reviewedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        reviewedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        confirmedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        confirmedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     customerContract: {
       required: [
         "id",
@@ -175840,6 +181823,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -176388,6 +182372,119 @@ export default {
             "Note:\nThis is a Foreign Key to `assemblyInstructionStep.id`.<fk table='assemblyInstructionStep' column='id'/>",
           format: "text",
           type: "string"
+        },
+        photoCaptures: {
+          format: "jsonb"
+        },
+        key: {
+          format: "text",
+          type: "string"
+        },
+        inspectionSpec: {
+          format: "jsonb"
+        }
+      },
+      type: "object"
+    },
+    purchaseRequisition: {
+      required: [
+        "id",
+        "companyId",
+        "locationId",
+        "itemId",
+        "quantity",
+        "neededBy",
+        "status",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('preq'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        neededBy: {
+          format: "date",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        note: {
+          format: "text",
+          type: "string"
+        },
+        supplierId: {
+          description:
+            "Note:\nThis is a Foreign Key to `supplier.id`.<fk table='supplier' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        status: {
+          default: "Open",
+          enum: ["Open", "Dismissed", "Cancelled"],
+          format: 'public."purchaseRequisitionStatus"',
+          type: "string"
+        },
+        purchaseOrderLineId: {
+          description:
+            "Note:\nThis is a Foreign Key to `purchaseOrderLine.id`.<fk table='purchaseOrderLine' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        dismissedReason: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        materialRequestId: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -176610,6 +182707,16 @@ export default {
           type: "boolean"
         },
         orientation: {
+          format: "jsonb"
+        },
+        photoCaptures: {
+          format: "jsonb"
+        },
+        key: {
+          format: "text",
+          type: "string"
+        },
+        inspectionSpec: {
           format: "jsonb"
         }
       },
@@ -180904,6 +187011,12 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        approverId: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -183247,6 +189360,70 @@ export default {
       },
       type: "object"
     },
+    workCenterOccupancy: {
+      properties: {
+        workCenterId: {
+          description:
+            "Note:\nThis is a Foreign Key to `workCenter.id`.<fk table='workCenter' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        productionEventId: {
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperation.id`.<fk table='jobOperation' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobOperationBatchId: {
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobReadableId: {
+          format: "text",
+          type: "string"
+        },
+        operationDescription: {
+          format: "text",
+          type: "string"
+        },
+        employeeId: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        employeeName: {
+          format: "text",
+          type: "string"
+        },
+        isSensor: {
+          format: "boolean",
+          type: "boolean"
+        },
+        startTime: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     projectChangeRequest: {
       required: [
         "id",
@@ -183693,6 +189870,62 @@ export default {
         },
         customFields: {
           format: "jsonb"
+        }
+      },
+      type: "object"
+    },
+    accountingCutoverItemCost: {
+      required: [
+        "id",
+        "companyId",
+        "itemId",
+        "unitCost",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('acic'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        unitCost: {
+          format: "numeric",
+          type: "number"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -184769,6 +191002,26 @@ export default {
           type: "string"
         },
         invoiceCustomerName: {
+          format: "text",
+          type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        sendVia: {
+          format: "text",
+          type: "string"
+        },
+        automateOn: {
+          format: "date",
+          type: "string"
+        },
+        scheduled: {
+          format: "boolean",
+          type: "boolean"
+        },
+        state: {
           format: "text",
           type: "string"
         }
@@ -186478,6 +192731,13 @@ export default {
         acceptedQuantity: {
           format: "numeric",
           type: "number"
+        },
+        acceptedUnitIds: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -187544,7 +193804,9 @@ export default {
         "isEliminationEntity",
         "active",
         "timezone",
-        "dimensions"
+        "dimensions",
+        "isSandbox",
+        "sandboxRecipients"
       ],
       properties: {
         id: {
@@ -187716,6 +193978,18 @@ export default {
         },
         dimensions: {
           format: "jsonb"
+        },
+        isSandbox: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        sandboxRecipients: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -187879,6 +194153,40 @@ export default {
           type: "string"
         },
         paymentCountryName: {
+          format: "text",
+          type: "string"
+        },
+        shipToCustomerName: {
+          format: "text",
+          type: "string"
+        },
+        shipToAddressLine1: {
+          format: "text",
+          type: "string"
+        },
+        shipToAddressLine2: {
+          format: "text",
+          type: "string"
+        },
+        shipToCity: {
+          format: "text",
+          type: "string"
+        },
+        shipToStateProvince: {
+          format: "text",
+          type: "string"
+        },
+        shipToPostalCode: {
+          format: "text",
+          type: "string"
+        },
+        shipToCountryCode: {
+          description:
+            "Note:\nThis is a Foreign Key to `country.alpha2`.<fk table='country' column='alpha2'/>",
+          format: "text",
+          type: "string"
+        },
+        shipToCountryName: {
           format: "text",
           type: "string"
         }
@@ -188621,6 +194929,89 @@ export default {
       },
       type: "object"
     },
+    jobOperationStepResultFile: {
+      required: [
+        "id",
+        "companyId",
+        "resultId",
+        "captureId",
+        "label",
+        "path",
+        "fileName",
+        "sortOrder",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('srsf'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        resultId: {
+          format: "text",
+          type: "string"
+        },
+        captureId: {
+          format: "text",
+          type: "string"
+        },
+        label: {
+          format: "text",
+          type: "string"
+        },
+        path: {
+          format: "text",
+          type: "string"
+        },
+        fileName: {
+          format: "text",
+          type: "string"
+        },
+        contentType: {
+          format: "text",
+          type: "string"
+        },
+        size: {
+          format: "bigint",
+          type: "integer"
+        },
+        sortOrder: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     supplierLocation: {
       required: ["id", "supplierId", "addressId", "name", "companyId"],
       properties: {
@@ -189187,6 +195578,16 @@ export default {
             "Note:\nThis is a Foreign Key to `assemblyInstructionStep.id`.<fk table='assemblyInstructionStep' column='id'/>",
           format: "text",
           type: "string"
+        },
+        photoCaptures: {
+          format: "jsonb"
+        },
+        key: {
+          format: "text",
+          type: "string"
+        },
+        inspectionSpec: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -189351,6 +195752,87 @@ export default {
           description:
             "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    customerAssets: {
+      properties: {
+        id: {
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          format: "text",
+          type: "string"
+        },
+        assetType: {
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          format: "text",
+          type: "string"
+        },
+        serialNumber: {
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          format: "text",
+          type: "string"
+        },
+        itemReadableIdWithRevision: {
+          format: "text",
+          type: "string"
+        },
+        itemName: {
+          format: "text",
+          type: "string"
+        },
+        customerId: {
+          format: "text",
+          type: "string"
+        },
+        customerName: {
+          format: "text",
+          type: "string"
+        },
+        customerLocationId: {
+          format: "text",
+          type: "string"
+        },
+        customerLocationName: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          format: "text",
+          type: "string"
+        },
+        shippedDate: {
+          format: "date",
+          type: "string"
+        },
+        laborWarrantyEndDate: {
+          format: "date",
+          type: "string"
+        },
+        partsWarrantyEndDate: {
+          format: "date",
+          type: "string"
+        },
+        rentalAgreementId: {
+          format: "text",
+          type: "string"
+        },
+        rentalAgreementReadableId: {
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -189633,7 +196115,8 @@ export default {
         "maximumInventoryQuantity",
         "demandAccumulationSafetyStock",
         "minimumReserveQuantity",
-        "allowCommonSupplyForProjects"
+        "allowCommonSupplyForProjects",
+        "autoCreateJobs"
       ],
       properties: {
         itemId: {
@@ -189769,6 +196252,16 @@ export default {
         deliveryDateControl: {
           enum: ["None", "Lead Time", "Stock", "Capacity"],
           format: 'public."deliveryDateControl"',
+          type: "string"
+        },
+        planningTimeFenceDays: {
+          format: "integer",
+          type: "integer"
+        },
+        autoCreateJobs: {
+          default: "Off",
+          enum: ["Off", "Create", "Create and release"],
+          format: 'public."itemAutoCreateJobs"',
           type: "string"
         }
       },
@@ -190224,7 +196717,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -192378,6 +198872,52 @@ export default {
             "Note:\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
           format: "text",
           type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    pauseReason: {
+      required: ["id", "name", "companyId", "createdBy", "createdAt"],
+      properties: {
+        id: {
+          default: "public.id('psr'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        name: {
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        customFields: {
+          format: "jsonb"
         },
         createdBy: {
           description:
@@ -195234,7 +201774,9 @@ export default {
         "createdAt",
         "sourcingType",
         "revisionStatus",
-        "taxable"
+        "taxable",
+        "looseKit",
+        "operatorPicksScrapReplacement"
       ],
       properties: {
         id: {
@@ -195380,6 +201922,16 @@ export default {
         },
         taxable: {
           default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        looseKit: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        operatorPicksScrapReplacement: {
+          default: false,
           format: "boolean",
           type: "boolean"
         }
@@ -196734,6 +203286,10 @@ export default {
         jobOperationBatchId: {
           format: "text",
           type: "string"
+        },
+        pauseReasonId: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -197067,7 +203623,8 @@ export default {
         "createdAt",
         "machineRate",
         "overheadRate",
-        "alwaysOn"
+        "alwaysOn",
+        "oneJobAtATime"
       ],
       properties: {
         id: {
@@ -197193,6 +203750,11 @@ export default {
             "Advisory minimum pieces to justify a batch run; NULL means no minimum.",
           format: "numeric",
           type: "number"
+        },
+        oneJobAtATime: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -197992,6 +204554,7 @@ export default {
         },
         invoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -198085,6 +204648,7 @@ export default {
         },
         effectiveInvoiceAutomation: {
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -199404,7 +205968,8 @@ export default {
         "companyId",
         "createdAt",
         "createdBy",
-        "emailOrderOnAcceptance"
+        "emailOrderOnAcceptance",
+        "sendViaEmail"
       ],
       properties: {
         id: {
@@ -199584,6 +206149,11 @@ export default {
           type: "string"
         },
         emailOrderOnAcceptance: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        sendViaEmail: {
           default: true,
           format: "boolean",
           type: "boolean"
@@ -200125,7 +206695,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -200323,7 +206894,18 @@ export default {
         "receiptBatchNumbersFromPurchaseOrder",
         "sequenceWeekNumbering",
         "supplierPartNumberDisplay",
-        "customerPartNumberDisplay"
+        "customerPartNumberDisplay",
+        "holdUnitsWithOpenIssues",
+        "pickMadePartsOnRelease",
+        "planReorderPointItemsFromStock",
+        "planningWeekStartDay",
+        "stepOrderPolicy",
+        "requirePauseReason",
+        "requireNextJob",
+        "language",
+        "dateFormat",
+        "numberFormat",
+        "defaultInvoiceBcc"
       ],
       properties: {
         id: {
@@ -200668,6 +207250,7 @@ export default {
         invoiceAutomation: {
           default: "Post and Email",
           enum: [
+            "Manual",
             "Draft Only",
             "Post",
             "Post and Email",
@@ -200868,6 +207451,74 @@ export default {
           enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
           format: 'public."partNumberDisplay"',
           type: "string"
+        },
+        holdUnitsWithOpenIssues: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        lastMrpRunStartedAt: {
+          description:
+            "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        pickMadePartsOnRelease: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        planReorderPointItemsFromStock: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        operationIdleTimeoutMinutes: {
+          format: "integer",
+          type: "integer"
+        },
+        planningWeekStartDay: {
+          default: "Sunday",
+          enum: ["Sunday", "Monday"],
+          format: 'public."weekStartDay"',
+          type: "string"
+        },
+        stepOrderPolicy: {
+          default: "Off",
+          format: "text",
+          type: "string"
+        },
+        requirePauseReason: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        requireNextJob: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        language: {
+          default: "en",
+          format: "text",
+          type: "string"
+        },
+        dateFormat: {
+          default: "MMM d, yyyy",
+          format: "text",
+          type: "string"
+        },
+        numberFormat: {
+          default: "1,234.56",
+          format: "text",
+          type: "string"
+        },
+        defaultInvoiceBcc: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -200936,6 +207587,108 @@ export default {
             type: "string"
           },
           type: "array"
+        }
+      },
+      type: "object"
+    },
+    paymentRequest: {
+      required: [
+        "id",
+        "companyId",
+        "requestNumber",
+        "status",
+        "currencyCode",
+        "isAutomatic",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('preq'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        purchaseInvoiceId: {
+          format: "text",
+          type: "string"
+        },
+        purchaseOrderId: {
+          format: "text",
+          type: "string"
+        },
+        requestNumber: {
+          format: "integer",
+          type: "integer"
+        },
+        status: {
+          default: "Planned",
+          enum: ["Planned", "Ready", "Sent", "Paid", "Cancelled"],
+          format: 'public."paymentRequestStatus"',
+          type: "string"
+        },
+        amount: {
+          format: "numeric",
+          type: "number"
+        },
+        currencyCode: {
+          format: "text",
+          type: "string"
+        },
+        dueDate: {
+          format: "date",
+          type: "string"
+        },
+        description: {
+          format: "text",
+          type: "string"
+        },
+        documentPath: {
+          format: "text",
+          type: "string"
+        },
+        isAutomatic: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        paymentId: {
+          format: "text",
+          type: "string"
+        },
+        idempotencyKey: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        customFields: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -201243,7 +207996,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -201775,7 +208529,7 @@ export default {
         },
         status: {
           default: "Open",
-          enum: ["Open", "Resolved"],
+          enum: ["Open", "Resolved", "Dismissed", "Cancelled"],
           format: 'public."materialRequestStatus"',
           type: "string"
         },
@@ -201808,6 +208562,36 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        jobMaterialId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobMaterial.id`.<fk table='jobMaterial' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        storageUnitId: {
+          description:
+            "Note:\nThis is a Foreign Key to `storageUnit.id`.<fk table='storageUnit' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        deliveredQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        dismissedReason: {
+          format: "text",
+          type: "string"
+        },
+        parentTrackedEntityId: {
+          description:
+            "Note:\nThis is a Foreign Key to `trackedEntity.id`.<fk table='trackedEntity' column='id'/>",
+          format: "text",
           type: "string"
         }
       },
@@ -206430,6 +213214,33 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.operatorActivity": {
+      name: "operatorActivity",
+      description: "operatorActivity",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/operatorActivity"
+      }
+    },
+    "rowFilter.operatorActivity.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.operatorActivity.employeeId": {
+      name: "employeeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.operatorActivity.lastActiveAt": {
+      name: "lastActiveAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.jobOperationsWithDependencies": {
       name: "jobOperationsWithDependencies",
       description: "jobOperationsWithDependencies",
@@ -206936,6 +213747,147 @@ export default {
     },
     "rowFilter.makeMethod.changeOrderId": {
       name: "changeOrderId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.jobOperationStepResult": {
+      name: "jobOperationStepResult",
+      description: "jobOperationStepResult",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobOperationStepResult"
+      }
+    },
+    "rowFilter.jobOperationStepResult.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.jobOperationStepId": {
+      name: "jobOperationStepId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.unitIndex": {
+      name: "unitIndex",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.stepKey": {
+      name: "stepKey",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.trackedEntityId": {
+      name: "trackedEntityId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.position": {
+      name: "position",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.attempt": {
+      name: "attempt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.verdict": {
+      name: "verdict",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.verdictSource": {
+      name: "verdictSource",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.metrics": {
+      name: "metrics",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.data": {
+      name: "data",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.failureReason": {
+      name: "failureReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.source": {
+      name: "source",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.idempotencyKey": {
+      name: "idempotencyKey",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.requestHash": {
+      name: "requestHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.occurredAt": {
+      name: "occurredAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResult.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -207557,6 +214509,24 @@ export default {
     },
     "rowFilter.quoteOperationStep.description": {
       name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteOperationStep.photoCaptures": {
+      name: "photoCaptures",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteOperationStep.key": {
+      name: "key",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteOperationStep.inspectionSpec": {
+      name: "inspectionSpec",
       required: false,
       in: "query",
       type: "string"
@@ -208652,6 +215622,33 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.locationScheduleRun": {
+      name: "locationScheduleRun",
+      description: "locationScheduleRun",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/locationScheduleRun"
+      }
+    },
+    "rowFilter.locationScheduleRun.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.locationScheduleRun.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.locationScheduleRun.lastRunStartedAt": {
+      name: "lastRunStartedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.assemblyInstructionStepMaterial": {
       name: "assemblyInstructionStepMaterial",
       description: "assemblyInstructionStepMaterial",
@@ -209632,6 +216629,51 @@ export default {
     },
     "rowFilter.supplierInteraction.supplierId": {
       name: "supplierId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.jobPause": {
+      name: "jobPause",
+      description: "jobPause",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobPause"
+      }
+    },
+    "rowFilter.jobPause.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.pausedAt": {
+      name: "pausedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.resumedAt": {
+      name: "resumedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobPause.createdAt": {
+      name: "createdAt",
       required: false,
       in: "query",
       type: "string"
@@ -211486,6 +218528,12 @@ export default {
     },
     "rowFilter.rentalAgreements.taxCodeId": {
       name: "taxCodeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.rentalAgreements.customerReference": {
+      name: "customerReference",
       required: false,
       in: "query",
       type: "string"
@@ -214681,6 +221729,75 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.unitQualityHold": {
+      name: "unitQualityHold",
+      description: "unitQualityHold",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/unitQualityHold"
+      }
+    },
+    "rowFilter.unitQualityHold.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.trackedEntityId": {
+      name: "trackedEntityId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.issueId": {
+      name: "issueId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.issueNumber": {
+      name: "issueNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.name": {
+      name: "name",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.description": {
+      name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.issueType": {
+      name: "issueType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.unitQualityHold.disposition": {
+      name: "disposition",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.supplierPart": {
       name: "supplierPart",
       description: "supplierPart",
@@ -214798,6 +221915,93 @@ export default {
       name: "currencyCode",
       description:
         "Currency of supplierUnitPrice and of every supplierPartPrice row. NULL = the company base currency.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.permission": {
+      name: "permission",
+      description: "permission",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/permission"
+      }
+    },
+    "rowFilter.permission.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.employeeTypeId": {
+      name: "employeeTypeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.userId": {
+      name: "userId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.apiKeyId": {
+      name: "apiKeyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.module": {
+      name: "module",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.page": {
+      name: "page",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.level": {
+      name: "level",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.convertedFrom": {
+      name: "convertedFrom",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.permission.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -215080,6 +222284,12 @@ export default {
     },
     "rowFilter.rentalAgreement.taxCodeId": {
       name: "taxCodeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.rentalAgreement.customerReference": {
+      name: "customerReference",
       required: false,
       in: "query",
       type: "string"
@@ -218584,6 +225794,24 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesInvoice.sendQueuedAt": {
+      name: "sendQueuedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoice.sendVia": {
+      name: "sendVia",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoice.automateOn": {
+      name: "automateOn",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customFieldTable": {
       name: "customFieldTable",
       description: "customFieldTable",
@@ -218962,6 +226190,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.location.planningTimeFenceDays": {
+      name: "planningTimeFenceDays",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.kanbans": {
       name: "kanbans",
       description: "kanbans",
@@ -219168,6 +226402,201 @@ export default {
     },
     "rowFilter.apiKeyRateLimit.requestCount": {
       name: "requestCount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.materialRequests": {
+      name: "materialRequests",
+      description: "materialRequests",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/materialRequests"
+      }
+    },
+    "rowFilter.materialRequests.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.createdByName": {
+      name: "createdByName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemReadableId": {
+      name: "itemReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemName": {
+      name: "itemName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.itemUnitOfMeasureCode": {
+      name: "itemUnitOfMeasureCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.deliveredQuantity": {
+      name: "deliveredQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.note": {
+      name: "note",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.onBom": {
+      name: "onBom",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobMaterialId": {
+      name: "jobMaterialId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobReadableId": {
+      name: "jobReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobItemId": {
+      name: "jobItemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobItemReadableId": {
+      name: "jobItemReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobItemName": {
+      name: "jobItemName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobOperationId": {
+      name: "jobOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.jobOperationDescription": {
+      name: "jobOperationDescription",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.workCenterId": {
+      name: "workCenterId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.workCenterName": {
+      name: "workCenterName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.locationName": {
+      name: "locationName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.resolvedAt": {
+      name: "resolvedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.resolvedBy": {
+      name: "resolvedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.resolvedByName": {
+      name: "resolvedByName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.dismissedReason": {
+      name: "dismissedReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequests.minutesToResolve": {
+      name: "minutesToResolve",
       required: false,
       in: "query",
       type: "string"
@@ -219393,6 +226822,24 @@ export default {
     },
     "rowFilter.companies.timezone": {
       name: "timezone",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companies.dimensions": {
+      name: "dimensions",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companies.isSandbox": {
+      name: "isSandbox",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companies.sandboxRecipients": {
+      name: "sandboxRecipients",
       required: false,
       in: "query",
       type: "string"
@@ -220721,6 +228168,159 @@ export default {
     },
     "rowFilter.timeCardEntries.status": {
       name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.plannedOrder": {
+      name: "plannedOrder",
+      description: "plannedOrder",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/plannedOrder"
+      }
+    },
+    "rowFilter.plannedOrder.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.planningSegmentId": {
+      name: "planningSegmentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.orderType": {
+      name: "orderType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.scrapQuantity": {
+      name: "scrapQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.quantityTrace": {
+      name: "quantityTrace",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.dueDate": {
+      name: "dueDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.releaseDate": {
+      name: "releaseDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.periodId": {
+      name: "periodId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.splitIndex": {
+      name: "splitIndex",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.lowLevelCode": {
+      name: "lowLevelCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.supplierId": {
+      name: "supplierId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.firmedBy": {
+      name: "firmedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.firmedAt": {
+      name: "firmedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.purchaseOrderLineId": {
+      name: "purchaseOrderLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.plannedOrder.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -222322,6 +229922,33 @@ export default {
       name: "itemScrapPercentage",
       description:
         "Scrap percentage from itemReplenishment at time of job creation",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.jobReceivedSerial": {
+      name: "jobReceivedSerial",
+      description: "jobReceivedSerial",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobReceivedSerial"
+      }
+    },
+    "rowFilter.jobReceivedSerial.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReceivedSerial.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReceivedSerial.trackedEntityId": {
+      name: "trackedEntityId",
       required: false,
       in: "query",
       type: "string"
@@ -225994,6 +233621,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.job.createdByMrp": {
+      name: "createdByMrp",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.changeOrderAffectedItem": {
       name: "changeOrderAffectedItem",
       description: "changeOrderAffectedItem",
@@ -227621,6 +235254,93 @@ export default {
       type: "string"
     },
     "rowFilter.salesInvoiceFundingAllocation.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.jobOperationStepRecordFile": {
+      name: "jobOperationStepRecordFile",
+      description: "jobOperationStepRecordFile",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobOperationStepRecordFile"
+      }
+    },
+    "rowFilter.jobOperationStepRecordFile.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.stepRecordId": {
+      name: "stepRecordId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.photoCaptureId": {
+      name: "photoCaptureId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.label": {
+      name: "label",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.path": {
+      name: "path",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.fileName": {
+      name: "fileName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.contentType": {
+      name: "contentType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.sortOrder": {
+      name: "sortOrder",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepRecordFile.updatedAt": {
       name: "updatedAt",
       required: false,
       in: "query",
@@ -230248,6 +237968,24 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.procedureStep.photoCaptures": {
+      name: "photoCaptures",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.procedureStep.key": {
+      name: "key",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.procedureStep.inspectionSpec": {
+      name: "inspectionSpec",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customerItemRentalRate": {
       name: "customerItemRentalRate",
       description: "customerItemRentalRate",
@@ -231138,6 +238876,12 @@ export default {
     },
     "rowFilter.planningAction.projectBorrowId": {
       name: "projectBorrowId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningAction.plannedOrderId": {
+      name: "plannedOrderId",
       required: false,
       in: "query",
       type: "string"
@@ -232962,6 +240706,12 @@ export default {
     },
     "rowFilter.serviceJob.laborBillRate": {
       name: "laborBillRate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.serviceJob.rentalAgreementLineId": {
+      name: "rentalAgreementLineId",
       required: false,
       in: "query",
       type: "string"
@@ -238475,6 +246225,129 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.productionRecord": {
+      name: "productionRecord",
+      description: "productionRecord",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/productionRecord"
+      }
+    },
+    "rowFilter.productionRecord.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.version": {
+      name: "version",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.formatVersion": {
+      name: "formatVersion",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.snapshot": {
+      name: "snapshot",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.snapshotHash": {
+      name: "snapshotHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.factsHash": {
+      name: "factsHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.correctionReason": {
+      name: "correctionReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.previousRecordId": {
+      name: "previousRecordId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.reviewedBy": {
+      name: "reviewedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.reviewedAt": {
+      name: "reviewedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.confirmedBy": {
+      name: "confirmedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.confirmedAt": {
+      name: "confirmedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.productionRecord.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customerContract": {
       name: "customerContract",
       description: "customerContract",
@@ -239263,6 +247136,135 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.jobOperationStep.photoCaptures": {
+      name: "photoCaptures",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStep.key": {
+      name: "key",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStep.inspectionSpec": {
+      name: "inspectionSpec",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.purchaseRequisition": {
+      name: "purchaseRequisition",
+      description: "purchaseRequisition",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/purchaseRequisition"
+      }
+    },
+    "rowFilter.purchaseRequisition.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.neededBy": {
+      name: "neededBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.note": {
+      name: "note",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.supplierId": {
+      name: "supplierId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.purchaseOrderLineId": {
+      name: "purchaseOrderLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.dismissedReason": {
+      name: "dismissedReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseRequisition.materialRequestId": {
+      name: "materialRequestId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.purchasingRfqToSupplierQuote": {
       name: "purchasingRfqToSupplierQuote",
       description: "purchasingRfqToSupplierQuote",
@@ -239505,6 +247507,24 @@ export default {
     },
     "rowFilter.assemblyInstructionStep.orientation": {
       name: "orientation",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.assemblyInstructionStep.photoCaptures": {
+      name: "photoCaptures",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.assemblyInstructionStep.key": {
+      name: "key",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.assemblyInstructionStep.inspectionSpec": {
+      name: "inspectionSpec",
       required: false,
       in: "query",
       type: "string"
@@ -244252,6 +252272,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.approvalRequest.approverId": {
+      name: "approverId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.workCenterShift": {
       name: "workCenterShift",
       description: "workCenterShift",
@@ -246801,6 +254827,87 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.workCenterOccupancy": {
+      name: "workCenterOccupancy",
+      description: "workCenterOccupancy",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/workCenterOccupancy"
+      }
+    },
+    "rowFilter.workCenterOccupancy.workCenterId": {
+      name: "workCenterId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.productionEventId": {
+      name: "productionEventId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobOperationId": {
+      name: "jobOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobOperationBatchId": {
+      name: "jobOperationBatchId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.jobReadableId": {
+      name: "jobReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.operationDescription": {
+      name: "operationDescription",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.employeeId": {
+      name: "employeeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.employeeName": {
+      name: "employeeName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.isSensor": {
+      name: "isSensor",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenterOccupancy.startTime": {
+      name: "startTime",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.projectChangeRequest": {
       name: "projectChangeRequest",
       description: "projectChangeRequest",
@@ -247328,6 +255435,63 @@ export default {
     },
     "rowFilter.changeOrderRequiredAction.customFields": {
       name: "customFields",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.accountingCutoverItemCost": {
+      name: "accountingCutoverItemCost",
+      description: "accountingCutoverItemCost",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/accountingCutoverItemCost"
+      }
+    },
+    "rowFilter.accountingCutoverItemCost.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.unitCost": {
+      name: "unitCost",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverItemCost.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -248581,6 +256745,36 @@ export default {
     },
     "rowFilter.salesInvoices.invoiceCustomerName": {
       name: "invoiceCustomerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.sendQueuedAt": {
+      name: "sendQueuedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.sendVia": {
+      name: "sendVia",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.automateOn": {
+      name: "automateOn",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.scheduled": {
+      name: "scheduled",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.state": {
+      name: "state",
       required: false,
       in: "query",
       type: "string"
@@ -250390,6 +258584,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.inspection.acceptedUnitIds": {
+      name: "acceptedUnitIds",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.processes": {
       name: "processes",
       description: "processes",
@@ -251838,6 +260038,18 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.company.isSandbox": {
+      name: "isSandbox",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.company.sandboxRecipients": {
+      name: "sandboxRecipients",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.documentTemplate": {
       name: "documentTemplate",
       description: "documentTemplate",
@@ -252050,6 +260262,54 @@ export default {
     },
     "rowFilter.salesOrderLocations.paymentCountryName": {
       name: "paymentCountryName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCustomerName": {
+      name: "shipToCustomerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToAddressLine1": {
+      name: "shipToAddressLine1",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToAddressLine2": {
+      name: "shipToAddressLine2",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCity": {
+      name: "shipToCity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToStateProvince": {
+      name: "shipToStateProvince",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToPostalCode": {
+      name: "shipToPostalCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCountryCode": {
+      name: "shipToCountryCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLocations.shipToCountryName": {
+      name: "shipToCountryName",
       required: false,
       in: "query",
       type: "string"
@@ -252882,6 +261142,99 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.jobOperationStepResultFile": {
+      name: "jobOperationStepResultFile",
+      description: "jobOperationStepResultFile",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobOperationStepResultFile"
+      }
+    },
+    "rowFilter.jobOperationStepResultFile.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.resultId": {
+      name: "resultId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.captureId": {
+      name: "captureId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.label": {
+      name: "label",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.path": {
+      name: "path",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.fileName": {
+      name: "fileName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.contentType": {
+      name: "contentType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.size": {
+      name: "size",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.sortOrder": {
+      name: "sortOrder",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationStepResultFile.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.supplierLocation": {
       name: "supplierLocation",
       description: "supplierLocation",
@@ -253503,6 +261856,24 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.methodOperationStep.photoCaptures": {
+      name: "photoCaptures",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodOperationStep.key": {
+      name: "key",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodOperationStep.inspectionSpec": {
+      name: "inspectionSpec",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.enforcementRule": {
       name: "enforcementRule",
       description: "enforcementRule",
@@ -253673,6 +262044,129 @@ export default {
     },
     "rowFilter.tag.updatedBy": {
       name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.customerAssets": {
+      name: "customerAssets",
+      description: "customerAssets",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/customerAssets"
+      }
+    },
+    "rowFilter.customerAssets.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.assetType": {
+      name: "assetType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.trackedEntityId": {
+      name: "trackedEntityId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.serialNumber": {
+      name: "serialNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.itemReadableIdWithRevision": {
+      name: "itemReadableIdWithRevision",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.itemName": {
+      name: "itemName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerId": {
+      name: "customerId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerName": {
+      name: "customerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerLocationId": {
+      name: "customerLocationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerLocationName": {
+      name: "customerLocationName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.shippedDate": {
+      name: "shippedDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.laborWarrantyEndDate": {
+      name: "laborWarrantyEndDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.partsWarrantyEndDate": {
+      name: "partsWarrantyEndDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.rentalAgreementId": {
+      name: "rentalAgreementId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.rentalAgreementReadableId": {
+      name: "rentalAgreementReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.createdAt": {
+      name: "createdAt",
       required: false,
       in: "query",
       type: "string"
@@ -254114,6 +262608,18 @@ export default {
     },
     "rowFilter.itemPlanning.deliveryDateControl": {
       name: "deliveryDateControl",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemPlanning.planningTimeFenceDays": {
+      name: "planningTimeFenceDays",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemPlanning.autoCreateJobs": {
+      name: "autoCreateJobs",
       required: false,
       in: "query",
       type: "string"
@@ -257108,6 +265614,63 @@ export default {
       type: "string"
     },
     "rowFilter.customerItemPriceOverrideBreak.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.pauseReason": {
+      name: "pauseReason",
+      description: "pauseReason",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/pauseReason"
+      }
+    },
+    "rowFilter.pauseReason.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.name": {
+      name: "name",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.customFields": {
+      name: "customFields",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.pauseReason.updatedAt": {
       name: "updatedAt",
       required: false,
       in: "query",
@@ -260404,6 +268967,18 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.item.looseKit": {
+      name: "looseKit",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.item.operatorPicksScrapReplacement": {
+      name: "operatorPicksScrapReplacement",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.inspectionDocuments": {
       name: "inspectionDocuments",
       description: "inspectionDocuments",
@@ -261979,6 +270554,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.productionEvent.pauseReasonId": {
+      name: "pauseReasonId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.periodCloseTaskDefinition": {
       name: "periodCloseTaskDefinition",
       description: "periodCloseTaskDefinition",
@@ -262453,6 +271034,12 @@ export default {
       name: "minimumBatchQuantity",
       description:
         "Advisory minimum pieces to justify a batch run; NULL means no minimum.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.workCenter.oneJobAtATime": {
+      name: "oneJobAtATime",
       required: false,
       in: "query",
       type: "string"
@@ -265121,6 +273708,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.quote.sendViaEmail": {
+      name: "sendViaEmail",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.salesInvoiceLine": {
       name: "salesInvoiceLine",
       description: "salesInvoiceLine",
@@ -266460,6 +275053,86 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.companySettings.holdUnitsWithOpenIssues": {
+      name: "holdUnitsWithOpenIssues",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.lastMrpRunStartedAt": {
+      name: "lastMrpRunStartedAt",
+      description:
+        "Start of the last MRP run that saved (database clock). An MRP run that started earlier skips its save.",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.pickMadePartsOnRelease": {
+      name: "pickMadePartsOnRelease",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.planReorderPointItemsFromStock": {
+      name: "planReorderPointItemsFromStock",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.operationIdleTimeoutMinutes": {
+      name: "operationIdleTimeoutMinutes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.planningWeekStartDay": {
+      name: "planningWeekStartDay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.stepOrderPolicy": {
+      name: "stepOrderPolicy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.requirePauseReason": {
+      name: "requirePauseReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.requireNextJob": {
+      name: "requireNextJob",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.language": {
+      name: "language",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.dateFormat": {
+      name: "dateFormat",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.numberFormat": {
+      name: "numberFormat",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.defaultInvoiceBcc": {
+      name: "defaultInvoiceBcc",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.part": {
       name: "part",
       description: "part",
@@ -266537,6 +275210,129 @@ export default {
     },
     "rowFilter.part.tags": {
       name: "tags",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.paymentRequest": {
+      name: "paymentRequest",
+      description: "paymentRequest",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/paymentRequest"
+      }
+    },
+    "rowFilter.paymentRequest.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.purchaseInvoiceId": {
+      name: "purchaseInvoiceId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.purchaseOrderId": {
+      name: "purchaseOrderId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.requestNumber": {
+      name: "requestNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.amount": {
+      name: "amount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.currencyCode": {
+      name: "currencyCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.dueDate": {
+      name: "dueDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.description": {
+      name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.documentPath": {
+      name: "documentPath",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.isAutomatic": {
+      name: "isAutomatic",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.paymentId": {
+      name: "paymentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.idempotencyKey": {
+      name: "idempotencyKey",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.paymentRequest.customFields": {
+      name: "customFields",
       required: false,
       in: "query",
       type: "string"
@@ -267470,6 +276266,42 @@ export default {
     },
     "rowFilter.materialRequest.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.jobMaterialId": {
+      name: "jobMaterialId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.storageUnitId": {
+      name: "storageUnitId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.deliveredQuantity": {
+      name: "deliveredQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.dismissedReason": {
+      name: "dismissedReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.parentTrackedEntityId": {
+      name: "parentTrackedEntityId",
       required: false,
       in: "query",
       type: "string"

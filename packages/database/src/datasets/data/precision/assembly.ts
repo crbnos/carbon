@@ -4,13 +4,15 @@
 
 import type { AssemblySpec } from "../../types.ts";
 
-// Animated 3D work instructions over the bundled hydraulic power unit model (an
-// original, generated model — see assets/ATTRIBUTION.md). Node ids are graph.json
-// keys from that exact file; regenerate them whenever the model is re-baked.
-//
-// Built deep: the valve stack goes into the manifold, the manifold and the pump
-// cartridge go into one module, and the module goes onto the frame. The actuator
-// is built on its own and joins at the frame.
+/**
+ * Animated 3D work instructions over the bundled hydraulic power unit model (an
+ * original, generated model — see assets/ATTRIBUTION.md). Node ids are graph.json
+ * keys from that exact file; regenerate them whenever the model is re-baked.
+ *
+ * Built deep: the valve stack goes into the manifold, the manifold and the pump
+ * cartridge go into one module, and the module goes onto the frame. The actuator
+ * is built on its own and joins at the frame.
+ */
 export const precisionAssembly: AssemblySpec = {
   model: "hpu-manifold",
   name: "HPU Manifold Assembly — Build Sequence",

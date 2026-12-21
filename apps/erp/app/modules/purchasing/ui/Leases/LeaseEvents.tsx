@@ -19,6 +19,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { path } from "~/utils/path";
 import { useLesseeClassificationLabel } from "./LesseeClassificationBadge";
 import type {
@@ -47,6 +48,7 @@ const LeaseEvents = ({
   journals,
   fixedAssets
 }: LeaseEventsProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const classificationLabel = useLesseeClassificationLabel();
   const currencyCode = lease.currencyCode;
@@ -165,29 +167,29 @@ const LeaseEvents = ({
                     <Td className="text-right whitespace-nowrap">
                       <Money
                         value={event.liabilityBefore}
-                        currencyCode={currencyCode}
+                        currency={currencyCode ?? baseCurrency}
                       />
                       {" → "}
                       <Money
                         value={event.liabilityAfter}
-                        currencyCode={currencyCode}
+                        currency={currencyCode ?? baseCurrency}
                       />
                     </Td>
                     <Td className="text-right whitespace-nowrap">
                       <Money
                         value={event.rouAssetBefore}
-                        currencyCode={currencyCode}
+                        currency={currencyCode ?? baseCurrency}
                       />
                       {" → "}
                       <Money
                         value={event.rouAssetAfter}
-                        currencyCode={currencyCode}
+                        currency={currencyCode ?? baseCurrency}
                       />
                     </Td>
                     <Td className="text-right whitespace-nowrap">
                       <Money
                         value={event.gainLoss}
-                        currencyCode={currencyCode}
+                        currency={currencyCode ?? baseCurrency}
                       />
                     </Td>
                     <Td className="whitespace-nowrap">

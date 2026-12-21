@@ -10,10 +10,13 @@ import {
   type LayerBeforeCutover,
   unitCostAtCutover
 } from "../accounting-cutover";
+import { withTransaction } from "../client";
 import { isCostLayer } from "../cost-relief";
+import { readAccountingCutoverDate } from "../journal-posting-status";
 import { EPSILON, round } from "../precision";
 import type { Database } from "../types";
 import {
+  ACCOUNTING_ALREADY_SET_UP,
   type AccountDefaults,
   type CutoverArgs,
   type CutoverDb,
@@ -26,8 +29,12 @@ export type CutoverInventoryItem = {
   name: string;
   /** On-hand at the cutover across every location (`itemLedger`). */
   quantity: number;
-  /** The default unit cost the reset uses. */
+  /** The unit cost the reset uses (`openingUnitCost`). */
   unitCost: number;
+  /** A FIFO or LIFO item's cost from its layers; null for any other item. */
+  layerUnitCost: number | null;
+  /** True when a cost typed on the Inventory step decides `unitCost`. */
+  costOverridden: boolean;
   costingMethod: string;
   inventoryAccountId: string;
 };
@@ -46,6 +53,30 @@ type ItemType = Database["public"]["Enums"]["itemType"];
 
 /** A row of the cutover inventory query: the item and its type. */
 type CutoverInventoryRow = CutoverInventoryItem & { type: ItemType };
+
+/**
+ * The unit cost an item opens at. A FIFO or LIFO item takes the cost typed on
+ * the wizard's Inventory step, else its layer value; an Average item its
+ * `itemCost.unitCost`; a Standard item its standard cost.
+ */
+export function openingUnitCost(args: {
+  costingMethod: string;
+  layerUnitCost: number | null;
+  typedUnitCost: number | null;
+  unitCost: number;
+  standardCost: number;
+}): { unitCost: number; costOverridden: boolean } {
+  if (args.costingMethod === "Standard") {
+    return { unitCost: args.standardCost, costOverridden: false };
+  }
+  if (args.costingMethod === "FIFO" || args.costingMethod === "LIFO") {
+    if (args.typedUnitCost !== null) {
+      return { unitCost: args.typedUnitCost, costOverridden: true };
+    }
+    return { unitCost: args.layerUnitCost ?? 0, costOverridden: false };
+  }
+  return { unitCost: args.unitCost, costOverridden: false };
+}
 
 /**
  * The value the opening journal gives an item: on-hand × unit cost, rounded
@@ -107,11 +138,12 @@ export async function getCutoverInventoryValuation(
 
 /**
  * Per inventory item, the on-hand quantity at the cutover across every
- * location and its default unit cost: the standard cost for a Standard item;
- * for a FIFO or LIFO item, the value of its stock at the cutover replayed
- * from the layers dated before it (`unitCostAtCutover`); for an Average item,
- * `itemCost.unitCost`. The inventory account follows
- * the item's replenishment, as the postings resolve it.
+ * location and its unit cost (`openingUnitCost`): the standard cost for a
+ * Standard item; for a FIFO or LIFO item, the cost typed on the Inventory
+ * step (`accountingCutoverItemCost`), else the value of its stock at the
+ * cutover replayed from the layers dated before it (`unitCostAtCutover`); for
+ * an Average item, `itemCost.unitCost`. The inventory account follows the
+ * item's replenishment, as the postings resolve it.
  */
 export async function getCutoverInventory(
   db: CutoverDb,
@@ -140,7 +172,7 @@ async function inventoryRowsFor(
     defaults
   }: CutoverArgs & { defaults: AccountDefaults }
 ): Promise<CutoverInventoryRow[]> {
-  const [onHand, layers] = await Promise.all([
+  const [onHand, layers, typedCosts] = await Promise.all([
     db
       .selectFrom("itemLedger")
       .innerJoin("item", (join) =>
@@ -200,8 +232,16 @@ async function inventoryRowsFor(
       .where(isCostLayer)
       .orderBy("costLedger.postingDate")
       .orderBy("costLedger.createdAt")
+      .execute(),
+    db
+      .selectFrom("accountingCutoverItemCost")
+      .select(["itemId", "unitCost"])
+      .where("companyId", "=", companyId)
       .execute()
   ]);
+  const typedCostByItem = new Map(
+    typedCosts.map((row) => [row.itemId, Number(row.unitCost)])
+  );
 
   const layersByItem = new Map<string, LayerBeforeCutover[]>();
   for (const layer of layers) {
@@ -221,17 +261,22 @@ async function inventoryRowsFor(
       );
     }
     const quantity = Number(row.quantity);
-    const unitCost =
-      costingMethod === "Standard"
-        ? Number(row.standardCost ?? 0)
-        : costingMethod === "FIFO" || costingMethod === "LIFO"
-          ? unitCostAtCutover(
-              layersByItem.get(row.itemId) ?? [],
-              quantity,
-              costingMethod,
-              Number(row.unitCost ?? 0)
-            )
-          : Number(row.unitCost ?? 0);
+    const layerUnitCost =
+      costingMethod === "FIFO" || costingMethod === "LIFO"
+        ? unitCostAtCutover(
+            layersByItem.get(row.itemId) ?? [],
+            quantity,
+            costingMethod,
+            Number(row.unitCost ?? 0)
+          )
+        : null;
+    const { unitCost, costOverridden } = openingUnitCost({
+      costingMethod,
+      layerUnitCost,
+      typedUnitCost: typedCostByItem.get(row.itemId) ?? null,
+      unitCost: Number(row.unitCost ?? 0),
+      standardCost: Number(row.standardCost ?? 0)
+    });
     const isMade =
       row.replenishmentSystem === "Make" ||
       row.replenishmentSystem === "Buy and Make";
@@ -242,10 +287,71 @@ async function inventoryRowsFor(
       type: row.type,
       quantity: round(quantity),
       unitCost,
+      layerUnitCost,
+      costOverridden,
       costingMethod,
       inventoryAccountId: isMade
         ? defaults.finishedGoodsAccount
         : defaults.rawMaterialsAccount
     };
+  });
+}
+
+/**
+ * Sets the opening unit cost of a FIFO or LIFO item, or clears it with
+ * `null`. Returns a refusal for the user, or null when it saved. Refused after
+ * the cutover: the enable has used the costs.
+ */
+export async function setCutoverItemCost(
+  db: CutoverDb,
+  {
+    companyId,
+    userId,
+    itemId,
+    unitCost
+  }: {
+    companyId: string;
+    userId: string;
+    itemId: string;
+    unitCost: number | null;
+  }
+): Promise<string | null> {
+  return withTransaction(db, async (trx) => {
+    // FOR SHARE: the enable takes FOR UPDATE on the same row, so a cost
+    // saved here commits before the enable reads the costs, or is refused.
+    if (await readAccountingCutoverDate(trx, companyId)) {
+      return ACCOUNTING_ALREADY_SET_UP;
+    }
+    const cost = await trx
+      .selectFrom("itemCost")
+      .select("costingMethod")
+      .where("itemId", "=", itemId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!cost) return "The item could not be found";
+    if (cost.costingMethod !== "FIFO" && cost.costingMethod !== "LIFO") {
+      return "Only a FIFO or LIFO item takes a typed opening cost";
+    }
+    if (unitCost === null) {
+      await trx
+        .deleteFrom("accountingCutoverItemCost")
+        .where("companyId", "=", companyId)
+        .where("itemId", "=", itemId)
+        .execute();
+      return null;
+    }
+    const value = round(unitCost);
+    await trx
+      .insertInto("accountingCutoverItemCost")
+      .values({ companyId, itemId, unitCost: value, createdBy: userId })
+      .onConflict((oc) =>
+        oc.columns(["companyId", "itemId"]).doUpdateSet({
+          unitCost: value,
+          updatedBy: userId,
+          updatedAt: sql`now()`
+        })
+      )
+      .execute();
+    return null;
   });
 }

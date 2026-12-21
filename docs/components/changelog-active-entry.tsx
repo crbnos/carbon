@@ -13,7 +13,9 @@ import { useEffect } from "react";
  * scrolled into view, which gated content behind the scroll and read as lag. */
 export function ChangelogActiveEntry() {
   useEffect(() => {
-    const articles = Array.from(document.querySelectorAll<HTMLElement>("article[id]"));
+    const articles = Array.from(
+      document.querySelectorAll<HTMLElement>("article[id]")
+    );
     if (articles.length === 0) return;
 
     const setActive = (target: Element) => {

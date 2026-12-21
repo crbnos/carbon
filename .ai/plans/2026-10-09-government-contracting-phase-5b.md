@@ -3,7 +3,6 @@
 **Spec:** .ai/specs/implemented/2026-10-09-government-contracting.md
 - *Phase 5b: indirect rates and burden*; decisions 9, 10, 15–19; the Q1 and Q3 answers
 - the Phase 5b acceptance criteria; Risks: *A rate engine error misstates every Cost Plus invoice*
-**Research:** .ai/research/government-contracting-layer.md (patterns 1–3, Answers 1–2, Recommended Approach 2–7)
 **Branch:** projects-wbs-research-spec
 **Prerequisite:** these plans are done and committed:
 - projects Phases 1a, 1b and 1c (`projectLedger`, `get_project_cost_summary`, `project-posting.ts`, `projectBaseline`);
@@ -37,7 +36,7 @@ Brad decided on 2026-10-09 that Phase 5b is commercial (spec decision 18, Q1). F
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/projects-system.md`, `packages/server-functions/AGENTS.md` and `apps/erp/app/modules/accounting/AGENTS.md` before Task 1.
+- Read `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `.claude/rules/date-handling.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `packages/server-functions/AGENTS.md` and `apps/erp/app/modules/accounting/AGENTS.md` before Task 1.
 - Before Task 1, run the checks below. If one prints nothing, STOP and report the missing artifact.
 
 ```bash
@@ -124,7 +123,7 @@ These correct or add to the spec. Task 21 records them there.
 **Depends on:** none
 **Files:**
 - Create: `packages/database/supabase/migrations/<timestamp>_government-contracting-5b-enums.sql`
-- Copy from (precedent): the Phase 3 enum migration in `.ai/plans/2026-10-08-projects-phase-3.md` Task 1
+- Copy from (precedent): the Phase 3 enum migration
 
 **Steps:**
 1. Run `pnpm db:migrate:new government-contracting-5b-enums`.
@@ -976,7 +975,7 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs --filter=@carbon/lib --filte
 ```
 
 3. In the close route, add an intent `compute-burden`:
-   1. Run `requirePermissions(request, { create: "accounting" })`.
+   1. Run `authorize(request, { create: "accounting" })`.
    2. Call `requireFeature({ request, client, companyId, redirectTo: path.to.accountingPeriodClose(periodId), feature: "GOVERNMENT_CONTRACTING" })`. Use the real path helper name from `path.ts`.
    3. Call `runIndirectRatePeriod(getDatabaseClient(), client, { companyId, userId, accountingPeriodId: periodId })`.
    4. Catch `EntitlementError`. Flash the error or "Burden computed".
@@ -1035,7 +1034,7 @@ pnpm exec turbo run typecheck --filter=erp
    3. Schedule B shows an unallowable account in its own column.
    4. Schedule G gives a difference of 0 when every ledger row has a journal line.
 5. In the route `loader`:
-   1. Run `requirePermissions(request, { view: "accounting" })`.
+   1. Run `authorize(request, { view: "accounting" })`.
    2. Parse `fiscalYear` (integer) and `schedule` (`z.enum(ICE_SCHEDULES)`) from the query string. Answer 400 on failure.
    3. Call `buildIceSchedule`. Catch `EntitlementError` and answer `new Response("Upgrade required", { status: 402 })`.
    4. Return `encodeCsvTable(fields, rows)` with `Content-Type: CSV_CONTENT_TYPE` and `Content-Disposition: attachment; filename="ice-<fy>-schedule-<s>.csv"`.
@@ -1066,13 +1065,13 @@ pnpm exec turbo run typecheck --filter=@carbon/ee --filter=erp
 **Steps:**
 1. Add the path helpers: `indirectPools`, `newIndirectPool`, `indirectPool(id)`, `deleteIndirectPool(id)`.
 2. `indirect-pools.tsx`:
-   - loader: `requirePermissions(request, { view: "accounting" })`, then `getIndirectPools`. No redirect.
+   - loader: `authorize(request, { view: "accounting" })`, then `getIndirectPools`. No redirect.
    - UI: if `usePlanGate({ feature: "GOVERNMENT_CONTRACTING" }).isGated`, render `IndirectRatesUpgradeOverlay`. Else render `IndirectPoolsTable`: sequence, name, type, base type, applies to projects, active.
 3. `IndirectRatesUpgradeOverlay.ee.tsx` wraps `~/components/RulesUpgradeOverlay` with a blurred mock pools table.
    - Title: "Indirect rates".
    - Description: "Compute fringe, overhead and G&A rates, burden your projects and bill at provisional rates."
 4. `indirect-pools.new.tsx` and `indirect-pools.$poolId.tsx`:
-   - action: `requirePermissions(request, { create: "accounting" })` or `update`, then `requireFeature`, then `upsertIndirectPool`. Catch `EntitlementError`.
+   - action: `authorize(request, { create: "accounting" })` or `update`, then `requireFeature`, then `upsertIndirectPool`. Catch `EntitlementError`.
    - form `IndirectPoolForm.ee.tsx`: name, pool type, sequence, base type and applied account (`Account` picker);
    - the switches: applies to projects, offset absorbed overhead (Overhead only) and active.
 5. `IndirectPoolAccounts.ee.tsx` on the pool page lists the mappings: role, account, dimension, value. **Add** opens a modal: role, account, dimension (`Dimension` picker), value. Intents `account-add` and `account-delete` call `upsertIndirectPoolAccount` and `deleteIndirectPoolAccount`.
@@ -1108,7 +1107,7 @@ pnpm exec turbo run typecheck --filter=erp
    - **Run period** picks a Locked period. Intent `run` calls `runIndirectRatePeriod`.
    - **Run true-up** shows when the year has Final rates for every applied pool. It picks a Locked period. Intent `true-up` calls `runFinalTrueUp`.
 5. `BurdenSettingsForm.ee.tsx`: burden rate type (Provisional or Actual) and **Post applied burden for Contract projects**. Intent `settings` calls `updateBurdenSettings`.
-6. Every intent runs `requirePermissions(request, { update: "accounting" })`, then `requireFeature`. It catches `EntitlementError` and flashes the result.
+6. Every intent runs `authorize(request, { update: "accounting" })`, then `requireFeature`. It catches `EntitlementError` and flashes the result.
 7. `indirect-rates.statement.tsx` (`?fiscalYear&periodNumber`) renders `IndirectExpenseStatement.ee.tsx`. For each pool, in sequence order, it shows:
    1. the account lines (amount, unallowable, claimed);
    2. the Carried Burden lines;
@@ -1139,7 +1138,7 @@ pnpm exec turbo run typecheck --filter=erp
 1. Find the page and its action with `grep -rln "upsertContractLaborRate" apps/erp/app/routes apps/erp/app/modules/sales/ui`. If nothing matches, STOP and report.
 2. Show `ContractRateCeilings.ee.tsx` below the labor rates, for Cost Plus lines only. Its rows show the pool and the ceiling rate (`usePercentFormatter`), with **Add** and delete.
 3. If the company is gated, render the section through `UpgradeOverlaySection` from `~/components/UpgradeOverlay`. Copy its use in `apps/erp/app/routes/x+/settings+/security.tsx`.
-4. Add intents `ceiling-upsert` and `ceiling-delete` to the action. Each runs `requirePermissions(request, { update: "sales" })`, then `requireFeature`, then the ee function.
+4. Add intents `ceiling-upsert` and `ceiling-delete` to the action. Each runs `authorize(request, { update: "sales" })`, then `requireFeature`, then the ee function.
 5. Load the ceilings with `getContractRateCeilings` in the page loader.
 
 **Verify:**
@@ -1242,9 +1241,9 @@ pnpm --filter erp build
 
 **Depends on:** 20
 **Files:**
-- Create: `.claude/rules/indirect-rates.md`
+- Create: `packages/ee/src/indirect-rates/AGENTS.md`
 - Modify: `.claude/rules/commercial-licensing.md` — the rollout list
-- Modify: `.claude/rules/projects-system.md`
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/implemented/2026-10-09-government-contracting.md`
 
@@ -1279,9 +1278,6 @@ cd docs && pnpm typecheck
 ## Task 22: Verify in the browser
 
 **Depends on:** 1–21
-**Files:**
-- Create: `.ai/playbooks/government-contracting-phase-5b.md` (written by `/test`)
-
 **Steps:**
 1. Run `/test` on a satellite dataset company with accounting on and the Business plan.
 2. Cover the spec's Phase 5b criteria:
@@ -1292,12 +1288,10 @@ cd docs && pnpm typecheck
    5. **True-up:** Final rates below Provisional, then **Run true-up**, create negative burden items.
    6. **ICE export:** Schedule H lists each contract's direct cost and its burden at the claimed rates. Schedule I lists cumulative claimed and billed.
 3. Check the gate: on a Community plan company, Indirect Rates shows the upgrade overlay.
-4. Save the playbook to `.ai/playbooks/government-contracting-phase-5b.md`.
 
 **Verify:**
 ```bash
-ls .ai/playbooks/government-contracting-phase-5b.md
-# Expected: the file exists, and the /test run reports every step passed
+# Expected: the /test run reports every step passed
 ```
 
 **Out of scope:** Phase 5c.
@@ -1428,7 +1422,7 @@ ls .ai/playbooks/government-contracting-phase-5b.md
   5. 🛑 `pnpm --filter erp build` fails with "Server-only module referenced by client", and the cause is outside Phase 5b: `packages/planning/src/mrp/mrp.ts` imports `@carbon/ee/plan.server` and `planning-actions.ts` imports `@carbon/ee/pegging.server` (dynamic imports, Projects Phase 3, `1b80ed58f5`). The ERP's client graph reaches `@carbon/planning` through `purchasing.service.ts` and `production.service.ts`. No 5b commit touches `packages/planning`. With those 2 imports bypassed in the working tree only (then restored), the build passes, so 5b adds no server-only import to the client graph. The fix belongs to Phase 3 and is left for Brad.
   6. `pnpm db:check:backups`: `schema.json` restorable. `pnpm db:check:datasets`: all four pass.
 - Task 21:
-  1. `.claude/rules/indirect-rates.md` also tracks the `indirect-rates` job, the Indirect Rates UI folder and the `indirect-*` routes in its `paths:`, so the rule loads where the pages are edited.
+  1. `packages/ee/src/indirect-rates/AGENTS.md` also tracks the `indirect-rates` job, the Indirect Rates UI folder and the `indirect-*` routes in its `paths:`, so the rule loads where the pages are edited.
   2. `government-contracting.md` said Phases 5b–5d were not built. It now points to `indirect-rates.md` for 5b.
   3. The spec's *Data Model Changes* also gains `projectLedger.burdenFiscalYear` (B8), which the 5b migration adds. Phase 5b is marked done in the status line, *Delivery phases* and the changelog; the acceptance criteria stay unticked until the browser check.
   4. `cd docs && pnpm typecheck` passes.

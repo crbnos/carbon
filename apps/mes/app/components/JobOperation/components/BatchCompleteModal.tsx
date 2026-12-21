@@ -27,10 +27,10 @@ import { type RefObject, useState } from "react";
 import { LuLayers, LuTriangleAlert } from "react-icons/lu";
 import type { useFetcher } from "react-router";
 import type { z } from "zod";
-import { completeJobOperationBatchValidator } from "~/services/models";
-import type { JobOperationBatch } from "~/services/operations.service";
-import { decimalInput } from "~/utils/display";
-import { path } from "~/utils/path";
+import { completeJobOperationBatchValidator } from "#/services/models";
+import type { JobOperationBatch } from "#/services/operations.service";
+import { decimalInput } from "#/utils/display";
+import { path } from "#/utils/path";
 
 // Spreadsheet-style numeric cell — a bare input (no react-aria stepper arrows),
 // full-cell, right-aligned monospace numerals, focus ring inset so it never
@@ -91,11 +91,13 @@ function BatchErrorSummary() {
   );
 }
 
-// The batch completion form, opened from the batched operation view. Posts to
-// batch.$batchId.complete (the same action the retired batch page used), which
-// runs the batch-operations posting: slice the shared timers per member,
-// record quantities, flip members Done + batch Completed. A phase-2 failure
-// leaves the batch Completing and re-submitting resumes without double effects.
+/**
+ * The batch completion form, opened from the batched operation view. Posts to
+ * batch.$batchId.complete (the same action the retired batch page used), which
+ * runs the batch-operations posting: slice the shared timers per member,
+ * record quantities, flip members Done + batch Completed. A phase-2 failure
+ * leaves the batch Completing and re-submitting resumes without double effects.
+ */
 export function BatchCompleteModal({
   batch,
   isCompleting,
@@ -171,8 +173,8 @@ export function BatchCompleteModal({
     const m = members[i];
     return Boolean(
       m?.requiresBatchTracking &&
-        m?.trackedEntityId &&
-        toNumber(rows[i]?.quantity ?? "0") > 0
+      m?.trackedEntityId &&
+      toNumber(rows[i]?.quantity ?? "0") > 0
     );
   };
   const merged = Boolean(batch.mergeOutput && batch.outputLotNumber);

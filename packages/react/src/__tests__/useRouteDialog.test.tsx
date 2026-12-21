@@ -9,7 +9,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { To } from "react-router";
 import { createMemoryRouter, RouterProvider, useBlocker } from "react-router";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { useRouteDialog } from "../hooks/useRouteDialog";
 import { Modal, ModalContent, ModalTitle } from "../Modal";
 import { RecordOutlet } from "../RecordOutlet";
@@ -111,7 +111,8 @@ async function clickCancel(settleMs = 0, label = "Cancel") {
   const cancel = Array.from(document.querySelectorAll("button")).find(
     (button) => button.textContent === label
   );
-  expect(cancel).toBeDefined();
+  // Found, and enabled: a click on a disabled button does nothing.
+  expect(cancel?.disabled).toBe(false);
   // `act` runs effects only when its callback ends, so the click and the
   // wait are two calls: the hook's effect runs after the click, as it does
   // in a browser.
@@ -122,20 +123,6 @@ async function clickCancel(settleMs = 0, label = "Cancel") {
     await new Promise((resolve) => setTimeout(resolve, settleMs));
   });
 }
-
-beforeAll(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-  // jsdom has no matchMedia; the dialogs read the viewport through it.
-  window.matchMedia = (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined
-    }) as unknown as MediaQueryList;
-});
 
 afterEach(() => {
   act(() => root?.unmount());
@@ -148,7 +135,7 @@ afterEach(() => {
 describe("useRouteDialog", () => {
   it("closes the dialog first and leaves the route once it is off the page", async () => {
     const router = mount();
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(dialogTitles()).toEqual(["New record:open"]);
 
     await clickCancel();
 

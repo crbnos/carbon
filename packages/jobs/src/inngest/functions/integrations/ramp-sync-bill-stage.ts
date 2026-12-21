@@ -3,8 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import { createMappingService } from "@carbon/ee/accounting";
-import { round } from "@carbon/utils";
+import {
+  isPostedRampBill,
+  rampBillMatchesInvoice
+} from "@carbon/ee/ramp.server";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { buildRampBillPurchaseOrderLines } from "./ramp-sync-bill-po";
 
@@ -32,17 +36,9 @@ export type RampBillDraft = {
   lines: RampBillLine[];
   purchaseOrderId?: string;
   memo?: string;
+  /** The bill's remote id, when it is not a payment request's. */
   carbonBornInvoiceId?: string | null;
 };
-
-export const POSTED_BILL_STATUSES = [
-  "Open",
-  "Paid",
-  "Partially Paid",
-  "Overdue"
-] as const;
-export const isPostedRampBill = (status: string) =>
-  POSTED_BILL_STATUSES.some((posted) => posted === status);
 
 /**
  * The source lock protects the entire Draft, including its mapping, not merely
@@ -70,21 +66,32 @@ export async function stageOrResumeRampBill(
       );
     }
     const mapping = createMappingService(tx, args.companyId);
-    const mappedId = await mapping.getEntityId("ramp", args.sourceId, "bill");
-    const explicitId = mappedId ?? args.carbonBornInvoiceId;
-    let existing = explicitId
-      ? await tx
-          .selectFrom("purchaseInvoice")
-          .selectAll()
-          .where("id", "=", explicitId)
-          .where("companyId", "=", args.companyId)
-          .forUpdate()
-          .executeTakeFirst()
-      : undefined;
-    if (explicitId && !existing)
-      throw new Error(
-        "Mapped Ramp bill invoice does not exist in this company"
-      );
+    const invoiceOf = (id: string | null | undefined) =>
+      id
+        ? tx
+            .selectFrom("purchaseInvoice")
+            .selectAll()
+            .where("id", "=", id)
+            .where("companyId", "=", args.companyId)
+            .forUpdate()
+            .executeTakeFirst()
+        : undefined;
+    let mappedId = await mapping.getEntityId("ramp", args.sourceId, "bill");
+    let existing = await invoiceOf(mappedId);
+    // Only a Draft can be deleted, so a mapping to a missing invoice names a
+    // deleted Draft: release it, and the bill stages again.
+    if (mappedId && !existing) {
+      await mapping.unlink("bill", mappedId, "ramp");
+      mappedId = null;
+    }
+    // Whoever creates a bill writes its remote id. It names a Carbon invoice
+    // only when this company has one with that id; any other value came from
+    // another system, and the bill is staged like one entered in Ramp.
+    const carbonBorn = mappedId
+      ? undefined
+      : await invoiceOf(args.carbonBornInvoiceId);
+    existing ??= carbonBorn;
+    const explicitId = mappedId ?? carbonBorn?.id;
     if (!existing && args.supplierReference) {
       const candidates = await tx
         .selectFrom("purchaseInvoice")
@@ -112,13 +119,20 @@ export async function stageOrResumeRampBill(
           `Ramp bill invoice is ${existing.status}, not safely postable`
         );
       }
-      if (
-        existing.supplierId !== args.supplierId ||
-        existing.currencyCode !== args.currencyCode ||
-        existing.supplierReference !== args.supplierReference
-      ) {
+      const differs = [
+        existing.supplierId !== args.supplierId && "supplier",
+        existing.currencyCode !== args.currencyCode && "currency",
+        !rampBillMatchesInvoice(
+          {
+            supplierReference: existing.supplierReference,
+            invoiceNumber: existing.invoiceId
+          },
+          args.supplierReference
+        ) && "invoice number"
+      ].filter(Boolean);
+      if (differs.length > 0) {
         throw new Error(
-          "Existing Ramp bill invoice identity or currency does not match"
+          `Existing Ramp bill invoice identity or currency does not match: its ${differs.join(", ")} differs from the Ramp bill`
         );
       }
       const otherSource = await mapping.getExternalId(
@@ -131,9 +145,7 @@ export async function stageOrResumeRampBill(
       if (
         !mappedId &&
         existing.status === "Draft" &&
-        (existing.createdBy !== "system" ||
-          existing.postingDate ||
-          args.carbonBornInvoiceId)
+        (existing.createdBy !== "system" || existing.postingDate || carbonBorn)
       ) {
         throw new Error(
           "Untracked Draft is not a valid legacy Ramp bill; reconcile manually"
@@ -222,6 +234,9 @@ export async function stageOrResumeRampBill(
             "Existing Draft does not match the complete Ramp bill lines"
           );
       }
+      // This link replaces the mapping's metadata. A link made by hand loses
+      // its marker here, so it cannot be removed once the sync accepts it
+      // (`unlinkRampBillFromInvoice`).
       await mapping.link("bill", existing.id, "ramp", args.sourceId, {
         createdBy: "system"
       });

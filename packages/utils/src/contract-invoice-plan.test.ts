@@ -5,8 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONTRACT_HOLD_ADJUSTMENT,
-  contractInvoiceHold,
-  recurringHoldRebill
+  contractInvoiceHold
 } from "./contract-invoice-plan";
 
 const row = (
@@ -48,11 +47,5 @@ describe("contractInvoiceHold", () => {
     expect(
       contractInvoiceHold("Post and Send via Stripe", [row(320), row(100)])
     ).toBeNull();
-  });
-
-  it("re-exports the shared re-bill wording", () => {
-    expect(recurringHoldRebill(["INV-7", "INV-8"])).toEqual(
-      "Re-billing INV-7, INV-8, which were voided"
-    );
   });
 });

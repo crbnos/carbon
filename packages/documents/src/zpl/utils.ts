@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils";
+import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
 
 export type ZplLabelGeometry = {
   dpi: number;

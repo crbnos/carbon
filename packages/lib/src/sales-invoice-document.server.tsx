@@ -4,13 +4,20 @@
 
 import type { Database } from "@carbon/database";
 import type { SalesInvoiceEmail } from "@carbon/documents/email";
-import { ensureFont, SalesInvoicePDF } from "@carbon/documents/pdf";
+import type { SalesInvoicePDFProps } from "@carbon/documents/pdf";
+import {
+  ensureFont,
+  SalesInvoicePDF,
+  salesInvoiceEmailSummary
+} from "@carbon/documents/pdf";
 import type { DocumentEdit } from "@carbon/documents/template";
 import {
+  applyDocumentEdit,
   collectSectionIds,
   resolveTemplate,
   templateShowsThumbnails
 } from "@carbon/documents/template";
+import { withFormatOverrides } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -18,19 +25,20 @@ import {
   getCompany,
   renderPdfToBuffer,
   resolveSections,
-  withEmailLogos,
   withPdfLogos
 } from "./document-data.server";
-import { getCompanyTemplate, getPrintedTemplate } from "./document-edit.server";
+import {
+  getCompanyFormats,
+  getCompanyTemplate,
+  getPrintedDocument
+} from "./document-edit.server";
 import { loadTaxSummary } from "./sales-invoice-tax-summary.server";
 
 export { loadTaxSummary };
 
 const logger = getLogger("lib", "sales-invoice-document");
 
-// The documents package does not export its prop interfaces; derive them.
-export type SalesInvoicePDFProps = Parameters<typeof SalesInvoicePDF>[0];
-type SalesInvoiceEmailProps = Parameters<typeof SalesInvoiceEmail>[0];
+export type { SalesInvoicePDFProps };
 
 /**
  * Everything needed to render a sales invoice as a PDF and as an email body,
@@ -39,7 +47,7 @@ type SalesInvoiceEmailProps = Parameters<typeof SalesInvoiceEmail>[0];
  */
 export type SalesInvoiceDocument = {
   pdfProps: SalesInvoicePDFProps;
-  email: Omit<SalesInvoiceEmailProps, "recipient" | "sender" | "locale">;
+  email: Omit<Parameters<typeof SalesInvoiceEmail>[0], "recipientName">;
   invoiceReadableId: string;
   fileName: string;
 };
@@ -113,19 +121,11 @@ export async function loadSalesInvoiceDocument(args: {
   companyId: string;
   companyGroupId: string;
   invoiceId: string;
-  locale: string;
   /** Draft edits to preview; omitted, the saved ones are read. */
   edit?: DocumentEdit | null;
 }): Promise<SalesInvoiceDocument> {
-  const {
-    client,
-    taxClient,
-    companyId,
-    companyGroupId,
-    invoiceId,
-    locale,
-    edit
-  } = args;
+  const { client, taxClient, companyId, companyGroupId, invoiceId, edit } =
+    args;
 
   const [
     {
@@ -141,7 +141,7 @@ export async function loadSalesInvoiceDocument(args: {
     salesInvoiceLines,
     salesInvoiceLocations,
     salesInvoiceShipment,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     loadCompanyInvoiceData(client, companyId),
     client
@@ -170,7 +170,7 @@ export async function loadSalesInvoiceDocument(args: {
       .eq("id", invoiceId)
       .eq("companyId", companyId)
       .single(),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "salesInvoice", documentId: invoiceId },
       edit
@@ -316,15 +316,12 @@ export async function loadSalesInvoiceDocument(args: {
   const pdfCompany = withPdfLogos(
     company.data
   ) as unknown as SalesInvoicePDFProps["company"];
-  const emailCompany = withEmailLogos(
-    company.data
-  ) as unknown as SalesInvoicePDFProps["company"];
   const lines = salesInvoiceLines.data ?? [];
 
   const pdfProps: SalesInvoicePDFProps = {
     company: pdfCompany,
     companySettings: companySettings.data,
-    locale,
+    formats,
     currencyDecimals,
     meta: {
       author: "Carbon",
@@ -357,13 +354,8 @@ export async function loadSalesInvoiceDocument(args: {
   return {
     pdfProps,
     email: {
-      company: emailCompany,
-      currencyDecimals,
-      salesInvoice: salesInvoice.data,
-      salesInvoiceLines: lines,
-      salesInvoiceLocations: salesInvoiceLocations.data,
-      salesInvoiceShipment: salesInvoiceShipment.data,
-      paymentTerms: paymentTerms.data ?? []
+      companyName: company.data.name,
+      summary: salesInvoiceEmailSummary(pdfProps)
     },
     invoiceReadableId,
     fileName: `${company.data.name} - ${invoiceReadableId}.pdf`
@@ -379,6 +371,8 @@ export type UnsavedSalesInvoice = {
   customerLocationId: string | null;
   customerContactId: string | null;
   paymentTermId: string | null;
+  /** The customer's PO, printed as Customer Ref. */
+  customerReference: string | null;
   currencyCode: string;
   exchangeRate: number;
   dateIssued: string;
@@ -400,8 +394,9 @@ export type UnsavedSalesInvoice = {
 /**
  * The PDF props of an invoice that exists only in memory — a preview of what
  * a billing run will draft. Reads the company, the customer, its location and
- * contact, and the company's sales invoice template (no per-document edit:
- * there is no document). Writes nothing.
+ * contact, and the company's sales invoice template, with `edit` on top when
+ * given (a rental agreement's invoice edit: there is no invoice of its own).
+ * Writes nothing.
  */
 export async function loadUnsavedSalesInvoiceDocument(args: {
   client: Client;
@@ -409,11 +404,10 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
   taxClient: Client;
   companyId: string;
   companyGroupId: string;
-  locale: string;
   invoice: UnsavedSalesInvoice;
+  edit?: DocumentEdit | null;
 }): Promise<{ pdfProps: SalesInvoicePDFProps; fileName: string }> {
-  const { client, taxClient, companyId, companyGroupId, locale, invoice } =
-    args;
+  const { client, taxClient, companyId, companyGroupId, invoice } = args;
 
   const [
     companyData,
@@ -422,7 +416,8 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
     location,
     contact,
     currency,
-    templateConfig
+    companyFormats,
+    companyTemplate
   ] = await Promise.all([
     loadCompanyInvoiceData(client, companyId),
     client
@@ -460,8 +455,14 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
       .eq("code", invoice.currencyCode)
       .eq("companyGroupId", companyGroupId)
       .maybeSingle(),
+    getCompanyFormats(client, companyId),
     getCompanyTemplate(client, { companyId, documentType: "salesInvoice" })
   ]);
+  const templateConfig = applyDocumentEdit(companyTemplate, args.edit ?? null);
+  const formats = withFormatOverrides(
+    companyFormats,
+    templateConfig.settings.formats
+  );
 
   const { company, companySettings, arBillingAddress, terms } = companyData;
   // A failed address or contact read would print an invoice with no Bill To.
@@ -512,7 +513,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
     totalTax: invoice.totalTax,
     totalDiscount: 0,
     totalAmount: invoice.totalAmount,
-    customerReference: null,
+    customerReference: invoice.customerReference,
     externalNotes: null,
     customFields: null,
     companyId
@@ -601,7 +602,7 @@ export async function loadUnsavedSalesInvoiceDocument(args: {
   const pdfProps: SalesInvoicePDFProps = {
     company: pdfCompany,
     companySettings: companySettings.data,
-    locale,
+    formats,
     currencyDecimals: currency.data?.decimalPlaces ?? null,
     meta: {
       author: "Carbon",

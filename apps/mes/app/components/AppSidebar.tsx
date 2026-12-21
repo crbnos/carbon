@@ -47,11 +47,23 @@ import {
   LuTruck,
   LuWrench
 } from "react-icons/lu";
-import { Await, Link, useLocation, useNavigate } from "react-router";
-import type { Location } from "~/services/types";
-import { MES_NAV_SHORTCUTS } from "~/shortcuts";
-import type { PinnedInUser } from "~/types";
-import { ERP_URL, path } from "~/utils/path";
+import {
+  Await,
+  Link,
+  useLocation,
+  useMatches,
+  useNavigate
+} from "react-router";
+import {
+  useAllowedQueues,
+  useCanAdjustInventory
+} from "#/hooks/useAllowedQueues";
+import type { Location } from "#/services/types";
+import { MES_NAV_SHORTCUTS } from "#/shortcuts";
+import type { PinnedInUser } from "#/types";
+import type { Handle } from "#/utils/handle";
+import { ERP_URL, path } from "#/utils/path";
+import { QUEUE_KEYS, QUEUES, type QueueKey, queuePath } from "#/utils/queues";
 import { AdjustInventory } from "./AdjustInventory";
 import { EndShift } from "./EndShift";
 import { MoreSheet } from "./MoreSheet";
@@ -103,6 +115,9 @@ export function AppSidebar({
   const { t } = useLingui();
   const { isMobile } = useSidebar();
   const { optimisticLocation } = useLocationSwitch(location);
+  // With no queue shared, an empty Operations group leaves a stray divider.
+  const hasQueues = useAllowedQueues().length > 0;
+  const canAdjustInventory = useCanAdjustInventory();
 
   const queues = (
     <QueueLinks
@@ -134,10 +149,12 @@ export function AppSidebar({
   );
   const tools = (
     <>
-      <NavRailGroup label={t`Inventory Adjustments`}>
-        <AdjustInventory add={true} />
-        <AdjustInventory add={false} />
-      </NavRailGroup>
+      {canAdjustInventory ? (
+        <NavRailGroup label={t`Inventory Adjustments`}>
+          <AdjustInventory add={true} />
+          <AdjustInventory add={false} />
+        </NavRailGroup>
+      ) : null}
       <NavRailGroup label={t`Tools`}>
         <EndShift />
         <Suggestion />
@@ -203,7 +220,9 @@ export function AppSidebar({
         </>
       }
     >
-      <NavRailGroup label={t`Operations`}>{queues}</NavRailGroup>
+      {hasQueues ? (
+        <NavRailGroup label={t`Operations`}>{queues}</NavRailGroup>
+      ) : null}
       {tools}
     </NavRail>
   );
@@ -332,6 +351,19 @@ function CompanySwitcher({
   );
 }
 
+/** The ERP page of the record on screen, else the ERP home. */
+function useErpLink() {
+  const matches = useMatches();
+  for (const match of [...matches].reverse()) {
+    const link = (match.handle as Handle | undefined)?.erpLink?.({
+      params: match.params,
+      data: match.data
+    });
+    if (link) return link;
+  }
+  return ERP_URL;
+}
+
 /** Leads back to the ERP; on phones, the More sheet's first row. */
 function CompanyLink({
   company,
@@ -340,6 +372,7 @@ function CompanyLink({
   company: Company;
   locationName?: string;
 }) {
+  const erpLink = useErpLink();
   return (
     <NavRailSwitcher
       asChild
@@ -349,7 +382,7 @@ function CompanyLink({
       logoDark={company.logoDarkIcon}
       trailing={<LuArrowUpRight className="md:hidden" />}
     >
-      <Link to={ERP_URL} />
+      <Link to={erpLink} />
     </NavRailSwitcher>
   );
 }
@@ -360,10 +393,11 @@ function CompanyLink({
  */
 function BackToErpLink() {
   const { t } = useLingui();
+  const erpLink = useErpLink();
 
   return (
     <NavRailLink
-      to={ERP_URL}
+      to={erpLink}
       icon={<LuArrowLeft />}
       label={t`Back to ERP`}
       external
@@ -371,34 +405,24 @@ function BackToErpLink() {
   );
 }
 
-export type QueueKey = keyof typeof MES_NAV_SHORTCUTS | "materialRequests";
-
 /** Every digit has its queue, so a later queue has no shortcut. */
-const QUEUE_SHORTCUTS: Partial<Record<QueueKey, ShortcutInput>> =
+export const QUEUE_SHORTCUTS: Partial<Record<QueueKey, ShortcutInput>> =
   MES_NAV_SHORTCUTS;
 
-/** The task queues, in rail order; each one's ⌥-digit comes from its key. */
-export const QUEUES: { key: QueueKey; icon: typeof LuActivity; to: string }[] =
-  [
-    { key: "operations", icon: LuCalendarDays, to: path.to.operations },
-    { key: "assigned", icon: LuClipboardList, to: path.to.assigned },
-    { key: "active", icon: LuActivity, to: path.to.active },
-    { key: "recent", icon: LuHistory, to: path.to.recent },
-    { key: "jobs", icon: LuCirclePlay, to: path.to.jobs },
-    { key: "maintenance", icon: LuWrench, to: path.to.maintenance },
-    { key: "picking", icon: LuPackageCheck, to: path.to.picking },
-    { key: "service", icon: LuHeadphones, to: path.to.service },
-    { key: "inspections", icon: LuClipboardCheck, to: path.to.inspections },
-    { key: "lineFeed", icon: LuTruck, to: path.to.lineFeed },
-    {
-      key: "materialRequests",
-      icon: LuPackageSearch,
-      to: path.to.materialRequests
-    }
-  ];
-
-/** `path.to.operations` carries a `?saved=1` query; activity matches on paths. */
-export const queuePath = (to: string) => to.split("?")[0];
+/** Each queue's rail icon; `QUEUES` (#/utils/queues) holds its address and gate. */
+const QUEUE_ICONS: Record<QueueKey, typeof LuActivity> = {
+  operations: LuCalendarDays,
+  assigned: LuClipboardList,
+  active: LuActivity,
+  recent: LuHistory,
+  jobs: LuCirclePlay,
+  maintenance: LuWrench,
+  picking: LuPackageCheck,
+  service: LuHeadphones,
+  inspections: LuClipboardCheck,
+  lineFeed: LuTruck,
+  materialRequests: LuPackageSearch
+};
 
 /** The queue titles. The rail, the tab bar and Back labels share them. */
 export function useQueueTitles(): Record<QueueKey, string> {
@@ -423,33 +447,50 @@ export function useQueueTitles(): Record<QueueKey, string> {
 
 /** The queue a path belongs to. Job detail (`/x/job/:id`) belongs to Jobs. */
 export function queueKeyForPath(pathname: string): QueueKey | undefined {
-  const queue = QUEUES.find((q) => pathname.startsWith(queuePath(q.to)));
-  if (queue) return queue.key;
+  const key = QUEUE_KEYS.find((k) =>
+    pathname.startsWith(queuePath(QUEUES[k].to))
+  );
+  if (key) return key;
   // generatePath drops a trailing slash, so add it back for the prefix test.
   return pathname.startsWith(`${path.to.jobDag("")}/`) ? "jobs" : undefined;
+}
+
+/** The queues the acting user may open, in rail order; the server refuses the others. */
+export function useAllowedQueueLinks() {
+  const allowed = useAllowedQueues();
+  return useMemo(
+    () =>
+      allowed.map((key) => ({
+        key,
+        to: QUEUES[key].to,
+        icon: QUEUE_ICONS[key]
+      })),
+    [allowed]
+  );
 }
 
 function QueueLinks({ counts }: { counts: Partial<Record<QueueKey, number>> }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const titles = useQueueTitles();
+  const queues = useAllowedQueueLinks();
 
   useShortcutKeyMap(
     useMemo(
       () =>
-        QUEUES.flatMap((queue) => {
+        queues.flatMap((queue) => {
           const shortcut = QUEUE_SHORTCUTS[queue.key];
           return shortcut
             ? [{ shortcut, action: () => navigate(queue.to) }]
             : [];
         }),
-      [navigate]
+      [navigate, queues]
     )
   );
 
   return (
     <>
-      {QUEUES.map((queue) => (
+      {queues.map((queue) => (
         <NavRailLink
           key={queue.key}
           to={queue.to}

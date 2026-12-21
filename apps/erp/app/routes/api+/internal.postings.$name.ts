@@ -8,13 +8,13 @@ import {
   readInternalCallHeaders,
   verifyInternalCall
 } from "@carbon/api/internal-call";
-import { isMesPosting } from "@carbon/api/postings";
+import { isMesPosting, isMesPostingInput } from "@carbon/api/postings";
 import { type PostingHandles, posting } from "@carbon/api/postings.server";
 import { getCarbon } from "@carbon/auth";
 import { SESSION_SECRET } from "@carbon/env";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { describeCause, reasonText } from "@carbon/utils";
+import { reasonText } from "@carbon/utils/error-reason";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "~/services/database.server";
 
@@ -72,6 +72,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     });
     return refuse(404, `MES does not call ${name} with this input`);
   }
+  if (!isMesPostingInput(name, input)) {
+    return refuse(400, `The input is not what ${name} takes`);
+  }
 
   // `@carbon/kv` answers null both for a nonce already set and when Redis is
   // down or slow, so a null is read back. The value is this request's own:
@@ -116,13 +119,22 @@ export async function action({ request, params }: ActionFunctionArgs) {
     handles.client = getCarbon(token);
   }
 
-  const result = await posting(name, handles, input as never);
+  const result = await posting(name, handles, input);
   if (result.error) {
-    const { status, body: details } = result.error;
-    const reason = result.error.message ? null : describeCause(result.error);
-    const message = result.error.message || (reason ? reasonText(reason) : "");
+    // MES and the ERP deploy apart: `status`, `message` and `body` are what
+    // an older MES reads. An internal failure's message is ours; MES gets the
+    // reason it failed, or nothing. `body` holds the refusal's own fields
+    // (`overIssue`), which MES puts back on the refusal it rebuilds.
+    const { status, category, reason, _tag: code } = result.error;
+    const message =
+      category === "internal"
+        ? reason
+          ? reasonText(reason)
+          : ""
+        : result.error.message;
+    const body = result.error.fields();
     return Response.json(
-      { data: null, error: { status, message, body: details } },
+      { data: null, error: { status, message, code, category, body } },
       { status }
     );
   }

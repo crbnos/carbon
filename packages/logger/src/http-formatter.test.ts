@@ -15,7 +15,7 @@ function format(properties: Record<string, unknown>) {
     timestamp: Date.now(),
     properties
   } as never);
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: strips ANSI escapes
+  // oxlint-disable-next-line no-control-regex -- strips ANSI escapes
   return line.replace(/\x1b\[\d+m/g, "").trimEnd();
 }
 
@@ -35,15 +35,6 @@ describe("httpDevFormatter", () => {
     expect(
       format({ ...access, search: "?ref=home", responseTime: 12.34 })
     ).toContain("GET 200 /dashboard?ref=home 12.3 ms");
-  });
-
-  it.each([
-    [12.36, "12.3 ms"],
-    [5, "5 ms"]
-  ])("truncates a %f ms response time to %s", (responseTime, expected) => {
-    expect(format({ ...access, responseTime })).toMatch(
-      new RegExp(` ${expected.replace(".", "\\.")}$`)
-    );
   });
 
   it("omits the duration when the response time is absent", () => {

@@ -19,7 +19,7 @@ import { openPr } from "../runner/pr";
 import { shell } from "../runner/shell";
 import { DEFAULT_CONFIG, type RunnerConfig } from "../runner/types";
 
-// Usage: tsx src/scripts/run-loop.ts <binding.loop.md> [--cwd <worktree>] [--no-pr]
+// Usage: oxnode src/scripts/run-loop.ts <binding.loop.md> [--cwd <worktree>] [--no-pr]
 //        [--doer-budget <usd>] [--judge-budget <usd>] [--judge-turns <n>]
 //
 // Milestone 1: run inside a worktree you already created (`crbn new` + `crbn up`)

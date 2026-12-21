@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, error, success } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import {
   type ProjectStockTransferAction,
@@ -39,7 +39,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
   const transferAction = action as ProjectStockTransferAction;
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const result = await api.projects.updateProjectStockTransferStatus({
     id,
     action: transferAction

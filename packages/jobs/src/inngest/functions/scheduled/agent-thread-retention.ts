@@ -3,10 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { pluckUnique } from "@carbon/utils";
+import { pluckUnique } from "@carbon/utils/arrays";
 import { sql } from "kysely";
 
-// Agent chat threads are transient: purged after this many days without a message.
+/**
+ * Agent chat threads are transient: purged after this many days without a message.
+ */
 export const AGENT_THREAD_TTL_DAYS = 7;
 const BATCH = 1000;
 // Bounds one run; a larger backlog drains over the following runs.

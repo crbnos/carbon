@@ -3,12 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success, useCarbon } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import { getDocumentType, storage } from "@carbon/files";
+import { getLogger } from "@carbon/logger";
 import { useAction, useRevalidator } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -43,13 +44,11 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import {
-  datetime,
-  formatQuantity,
-  isServiceJobLocked,
-  redirect,
-  stripSpecialCharacters
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { formatQuantity } from "@carbon/utils/format";
+import { redirect } from "@carbon/utils/redirect";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
@@ -71,14 +70,14 @@ import {
 } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Link, useFetcher, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import EmployeeAvatar from "~/components/EmployeeAvatar";
-import FileDropzone from "~/components/FileDropzone";
+import { DateTime } from "#/components";
+import EmployeeAvatar from "#/components/EmployeeAvatar";
+import FileDropzone from "#/components/FileDropzone";
 import {
   IconButtonWithTooltip,
   PauseButton,
   PlayButton
-} from "~/components/JobOperation/components/Controls";
+} from "#/components/JobOperation/components/Controls";
 import {
   CoverageBadge,
   ServiceJobAddPartModal,
@@ -86,7 +85,7 @@ import {
   ServicePriorityIcon,
   useWorkSiteLabels,
   WarrantyBadge
-} from "~/components/ServiceJob";
+} from "#/components/ServiceJob";
 import {
   WorkRecordChip,
   WorkRecordDock,
@@ -97,11 +96,12 @@ import {
   WorkRecordStats,
   WorkRecordTablePanel,
   WorkRecordTitle
-} from "~/components/WorkRecord";
-import { useImageUpload, useUser } from "~/hooks";
-import { erpPosting } from "~/services/erp";
+} from "#/components/WorkRecord";
+import { useImageUpload, useUser } from "#/hooks";
+import { erpPosting } from "#/services/erp";
 import {
   getRunningServiceClock,
+  getRentalAgreementNumber,
   getServiceJob,
   getServiceJobFiles,
   getServiceJobItems,
@@ -109,17 +109,23 @@ import {
   getServiceLaborRates,
   type ServiceJobTechnicianUpdate,
   updateServiceJobFields
-} from "~/services/service.service";
-import { useItems } from "~/stores";
-import type { Handle } from "~/utils/handle";
-import { getPrivateUrl, path } from "~/utils/path";
+} from "#/services/service.service";
+import { useItems } from "#/stores";
+import type { Handle } from "#/utils/handle";
+import { getPrivateUrl, path } from "#/utils/path";
+
+const log = getLogger("mes", "service-job");
 
 export const handle: Handle = {
+  erpLink: ({ params }) =>
+    params.jobId ? path.to.serviceJobDetail(params.jobId) : undefined,
   realtime: [{ table: "serviceJob", column: "id", param: "jobId" }]
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {
+    "mes.service": "View"
+  });
   const { jobId } = params;
   if (!jobId) throw new Error("Service job is required");
 
@@ -141,8 +147,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  const rental = job.data.rentalAgreementLineId
+    ? await getRentalAgreementNumber(
+        getCarbonServiceRole(),
+        companyId,
+        job.data.rentalAgreementLineId
+      )
+    : null;
+  if (rental?.error) {
+    log.error("Failed to load the job's rental agreement", {
+      companyId,
+      jobId,
+      error: rental.error
+    });
+    throw new Response("Failed to load the service job", { status: 500 });
+  }
+
   return {
     job: job.data,
+    rentalAgreementNumber:
+      rental?.data?.rentalAgreement?.rentalAgreementId ?? null,
     time: time.data ?? [],
     items: items.data ?? [],
     // A signature captured before signatures were removed is not a photo.
@@ -164,7 +188,9 @@ const TECHNICIAN_FIELDS = ["findings", "resolution", "repairable"] as const;
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {
+    "mes.service": "View"
+  });
   const { jobId } = params;
   if (!jobId) {
     return data(
@@ -394,7 +420,7 @@ function RepairableSection({
             key={option.value}
             value={option.value}
             className={cn(
-              "rounded-full bg-transparent text-muted-foreground transition-all duration-200 hover:bg-active hover:text-active-foreground data-[state=on]:shadow-sm",
+              "rounded-full bg-transparent text-muted-foreground transition-[background-color,color,box-shadow] duration-200 hover:bg-active hover:text-active-foreground data-[state=on]:shadow-sm",
               "h-10 min-w-24 px-6 text-base",
               option.on
             )}
@@ -499,6 +525,7 @@ function PhotosSection({
 export default function ServiceJobRoute() {
   const {
     job,
+    rentalAgreementNumber,
     time,
     items,
     files,
@@ -706,12 +733,13 @@ export default function ServiceJobRoute() {
               {workSites[job.workSite]}
             </WorkRecordChip>
             <WorkRecordChip
+              className="shrink-0"
               icon={<ServicePriorityIcon priority={job.priority} />}
             >
               {job.priority}
             </WorkRecordChip>
             {job.dueDate && (
-              <WorkRecordChip icon={<LuCalendarClock />}>
+              <WorkRecordChip className="shrink-0" icon={<LuCalendarClock />}>
                 <DateTime value={job.dueDate} variant="date" />
               </WorkRecordChip>
             )}
@@ -802,6 +830,10 @@ export default function ServiceJobRoute() {
                     </span>
                   )}
                 </VStack>
+              ) : job.rentalAgreementLineId ? (
+                <span className="text-muted-foreground text-sm">
+                  <Trans>Rental</Trans> {rentalAgreementNumber}
+                </span>
               ) : (
                 <span className="text-muted-foreground text-sm">
                   <Trans>No registered asset</Trans>

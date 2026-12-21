@@ -6,8 +6,8 @@ import type { Database } from "@carbon/database";
 import { fetchAllFromTable } from "@carbon/database";
 import { type LiveList, useLiveList } from "@carbon/query";
 import { useMemo } from "react";
-import { useUser } from "~/hooks";
-import type { ListItem } from "~/types";
+import { useUser } from "#/hooks";
+import type { ListItem } from "#/types";
 
 export type Item = ListItem & {
   readableIdWithRevision: string;

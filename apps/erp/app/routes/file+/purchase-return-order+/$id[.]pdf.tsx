@@ -2,18 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
-import { getPreferenceHeaders } from "@carbon/utils";
+import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderPurchaseReturnOrderPdf } from "~/modules/purchasing/purchasing.pdf";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await requirePermissions(
-    request,
-    {
-      view: "purchasing"
-    }
-  );
+  const { client, companyId, companyGroupId } = await authorize(request, {
+    "purchasing.returns": "View"
+  });
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -21,8 +17,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const pdf = await renderPurchaseReturnOrderPdf(client, {
     companyId,
     companyGroupId,
-    purchaseReturnOrderId: id,
-    locale: getPreferenceHeaders(request).locale
+    purchaseReturnOrderId: id
   });
 
   const headers = new Headers({

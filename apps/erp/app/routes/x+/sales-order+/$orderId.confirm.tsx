@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils";
 import type { ActionFunctionArgs } from "react-router";
 import { salesConfirmValidator } from "~/modules/sales/sales.models";
 
@@ -13,12 +12,11 @@ export async function action(args: ActionFunctionArgs) {
     params: ["orderId"]
   });
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.sales.confirmSalesOrder({
     ...input.data,
     salesOrderId: input.params.orderId,
-    acknowledged: input.formData?.get("acknowledged") === "true",
-    locale: getPreferenceHeaders(args.request).locale
+    acknowledged: input.formData?.get("acknowledged") === "true"
   });
   // The violation modal reads `violations` off the response.
   if (result.data && "violations" in result.data) return result.data;

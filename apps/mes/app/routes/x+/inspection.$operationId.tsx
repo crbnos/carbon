@@ -3,25 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { holdsGate } from "@carbon/database/access";
 import {
   getOrCreateJobOperationInspection,
   getRecentInspectionGauges,
   prefillInspectionSamples,
   reconcileInspectionSamplingPlans
 } from "@carbon/database/quality";
+import { floorRuleRefusal } from "@carbon/lib/production/floor";
+import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useParams } from "react-router";
-import { InspectionView } from "~/components/Inspection/InspectionView";
-import { getDatabaseClient } from "~/services/database.server";
+import { InspectionView } from "#/components/Inspection/InspectionView";
+import { getDatabaseClient } from "#/services/database.server";
 import {
-  floorRefusal,
-  getAbilityShortfall,
   getJob,
   getJobMakeMethod,
   getJobOperationById,
@@ -29,7 +30,7 @@ import {
   getProductionQuantitiesForJobOperation,
   getReworkCorrectionName,
   getTrackedEntitiesForOperation
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 import {
   getInspection,
   getInspectionDocumentWithBalloons,
@@ -37,15 +38,18 @@ import {
   getInspectionMeasurements,
   getInspectionSamplingPlans,
   getIssueTypesList
-} from "~/services/quality.service";
-import type { InspectionSample, OperationWithDetails } from "~/services/types";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { resolveOperationView } from "~/utils/operationView";
-import { path } from "~/utils/path";
+} from "#/services/quality.service";
+import type { InspectionSample, OperationWithDetails } from "#/services/types";
+import { readUnitHolds } from "#/services/unit-hold.server";
+import { makeDurations } from "#/utils/durations";
+import { type Handle, startGateRealtime } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { resolveOperationView } from "#/utils/operationView";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
+  erpLink: ({ data }) =>
+    data?.job?.id ? path.to.jobDetail(data.job.id) : undefined,
   realtime: [
     {
       table: "inspection",
@@ -59,7 +63,8 @@ export const handle: Handle = {
           ? `inspectionId=eq.${data.inspection.id}`
           : undefined
     },
-    { table: "jobOperation", column: "id", param: "operationId" }
+    { table: "jobOperation", column: "id", param: "operationId" },
+    ...startGateRealtime
   ]
 };
 
@@ -75,7 +80,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { userId, companyId } = await requirePermissions(request, {});
+  const { userId, companyId, permissions } = await authorize(request, {});
 
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
@@ -87,7 +92,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // this company before any of them runs.
   const scopedOperation = await serviceRole
     .from("jobOperation")
-    .select("id, jobId, jobOperationBatchId")
+    .select(
+      "id, jobId, jobOperationBatchId, jobMakeMethod(requiresSerialTracking)"
+    )
     .eq("id", operationId)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -98,7 +105,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: scopedOperation.error
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(scopedOperation.error, "Failed to fetch operation")
@@ -113,29 +120,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   if (job.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(job.error, "Failed to fetch job"))
     );
   if (operation.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
 
-  const notOnFloor = await floorRefusal(serviceRole, {
-    jobStatus: job.data?.status,
+  const notOnFloor = await floorRuleRefusal(serviceRole, {
+    jobId: scopedOperation.data.jobId,
+    jobStatus: job.data?.status ?? null,
     jobOperationBatchId: scopedOperation.data.jobOperationBatchId,
     companyId
   });
   if (notOnFloor) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, notOnFloor))
     );
   }
 
   const op = operation.data?.[0];
-  if (!op) throw redirect(path.to.operations);
+  if (!op) throw redirect(path.to.authenticatedRoot);
 
   // Redirect guard (ADR-0005): only Inspection operations render here.
   // Guards only redirect kinds they don't serve, so no loop.
@@ -154,7 +162,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (lot.error || !lot.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(lot.error, "Failed to create inspection"))
     );
   }
@@ -178,7 +186,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const inspectionResult = await getInspection(serviceRole, lot.data.id);
   if (inspectionResult.error || !inspectionResult.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(inspectionResult.error, "Failed to fetch inspection")
@@ -223,6 +231,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     getInspectionMeasurements(serviceRole, lot.data.id, companyId),
     getIssueTypesList(serviceRole, companyId),
     getTrackedEntitiesForOperation(serviceRole, {
+      jobId: scopedOperation.data.jobId,
+      includeSerialOutputs:
+        scopedOperation.data.jobMakeMethod?.requiresSerialTracking === true,
       operationId,
       jobMakeMethodId: op.jobMakeMethodId,
       companyId
@@ -274,14 +285,57 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       a.id.localeCompare(b.id)
   );
 
-  const abilityWarning = await getAbilityShortfall(serviceRole, {
-    operationId,
-    employeeId: userId,
-    companyId
-  });
+  const requiresSerialTracking =
+    jobMakeMethod.data?.requiresSerialTracking ?? false;
+  if (trackedEntities.error || jobMakeMethod.error || linkedQuantities.error) {
+    throw redirect(
+      path.to.authenticatedRoot,
+      await flash(
+        request,
+        error(
+          trackedEntities.error ??
+            jobMakeMethod.error ??
+            linkedQuantities.error,
+          "Failed to read the inspection's production units"
+        )
+      )
+    );
+  }
+  const [holds, startGates] = await Promise.all([
+    requiresSerialTracking
+      ? readUnitHolds(serviceRole, {
+          companyId,
+          unitIds: (trackedEntities.data ?? []).map((unit) => unit.id)
+        })
+      : { data: {}, error: null },
+    // A failed read fails open; the timer Start re-checks on its own read.
+    loadStartGates(serviceRole, {
+      companyId,
+      employeeId: userId,
+      operation: {
+        id: operationId,
+        status: op.operationStatus,
+        workCenterId: op.workCenterId,
+        jobOperationBatchId: scopedOperation.data.jobOperationBatchId
+      },
+      jobStatus: op.jobStatus ?? null,
+      hasTime: !!events.error || (events.data ?? []).length > 0,
+      permitted: (gate) => holdsGate(permissions, gate, companyId)
+    })
+  ]);
+  if (holds.error) {
+    throw redirect(
+      path.to.authenticatedRoot,
+      await flash(
+        request,
+        error(holds.error, "Failed to check the units on hold")
+      )
+    );
+  }
 
   return {
-    abilityWarning,
+    gates: startGates.gates,
+    oneJobAtATime: startGates.oneJobAtATime,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
     correctionName,
@@ -293,7 +347,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     recentGaugeIds: recentGauges.data ?? [],
     issueTypes: issueTypes.data ?? [],
     trackedEntities: trackedEntities.data ?? [],
-    requiresSerialTracking: jobMakeMethod.data?.requiresSerialTracking ?? false,
+    requiresSerialTracking,
+    unitHolds: holds.data,
     requiresBatchTracking: jobMakeMethod.data?.requiresBatchTracking ?? false,
     events: events.data ?? [],
     productionQuantities,
@@ -320,5 +375,8 @@ export default function InspectionRoute() {
   if (!operationId) throw new Error("Operation ID is required");
 
   const data = useLoaderData<typeof loader>();
-  return <InspectionView {...data} operationId={operationId} />;
+  // Keyed by operation: the auto-start decision and local state belong to one operation.
+  return (
+    <InspectionView key={operationId} {...data} operationId={operationId} />
+  );
 }

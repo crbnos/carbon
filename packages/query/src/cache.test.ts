@@ -6,11 +6,11 @@ import { QueryClient } from "@tanstack/react-query";
 import type { ClientLoaderFunctionArgs } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  autofillQueryKey,
   cachedApiQuery,
   cachedClientLoader,
   getClientCache,
   getCompanyId,
-  LOADER,
   loaderQuery,
   loaderQueryKey,
   setClientCompanyId
@@ -87,19 +87,6 @@ describe("cachedClientLoader", () => {
     ).toEqual({});
   });
 
-  it("loads again after the loader entries are invalidated", async () => {
-    const cache = inBrowser("company-a");
-    const serverLoader = vi.fn(async () => ({}));
-    const load = cachedClientLoader();
-    const url = "http://localhost/api/x";
-
-    await load(args(url, serverLoader));
-    await cache.invalidateQueries({ queryKey: [LOADER] });
-    await load(args(url, serverLoader));
-
-    expect(serverLoader).toHaveBeenCalledTimes(2);
-  });
-
   it("goes straight to the server, uncached, with no company", async () => {
     const cache = inBrowser(null);
     const serverLoader = vi.fn(async () => ({}));
@@ -162,6 +149,23 @@ describe("who the cache belongs to", () => {
 
     expect(cache.getQueryState(loader.queryKey)?.isInvalidated).toBe(true);
     expect(cache.getQueryState(own.queryKey)?.isInvalidated).toBe(false);
+  });
+
+  it("drops a company's autofill reads on leaving it", () => {
+    const cache = install();
+    setClientCompanyId("company-a", "user-a");
+    const key = autofillQueryKey(["purchase-order-line", "item-1"]);
+    cache.setQueryData(key, { unitPrice: 4 });
+
+    setClientCompanyId("company-b", "user-a");
+
+    expect(key).toEqual([
+      "autofill",
+      "company-a",
+      "purchase-order-line",
+      "item-1"
+    ]);
+    expect(cache.getQueryData(key)).toBeUndefined();
   });
 
   it("drops a company's self-refreshed reads on leaving it", () => {

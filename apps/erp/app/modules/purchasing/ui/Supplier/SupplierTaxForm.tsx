@@ -16,7 +16,7 @@ import {
   toast,
   toastError
 } from "@carbon/react";
-import { isEoriCountry } from "@carbon/utils";
+import { isEoriCountry } from "@carbon/utils/country";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useCallback, useState } from "react";
@@ -64,7 +64,7 @@ const SupplierTaxForm = ({
   const [taxCodeId, setTaxCodeId] = useState(initialValues.taxCodeId);
   const suggestedName = suggestedTaxCode?.name;
 
-  const isDisabled = !permissions.can("update", "purchasing");
+  const isDisabled = !permissions.has({ "purchasing.suppliers": "Edit" });
 
   const onDrop = useCallback(
     async (acceptedFiles: File[]) => {

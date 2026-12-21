@@ -71,40 +71,29 @@ export function AccountingSyncControl({
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          {checked ? (
-            <Trans>
-              Records and posted journals are being sent to and received from
-              this provider.
-            </Trans>
-          ) : isBlocked ? (
+          <Trans>
+            Sends records and posted journals to this provider and brings its
+            changes back.
+          </Trans>
+          {isBlocked && unmappedRequiredCount > 0 && (
             <>
-              <Trans>Nothing is synced until you turn sync on.</Trans>
-              {unmappedRequiredCount > 0 && (
-                <>
-                  {" "}
-                  <Plural
-                    value={unmappedRequiredCount}
-                    one="Map the # remaining required account first."
-                    other="Map the # remaining required accounts first."
-                  />
-                </>
-              )}
-              {unmappedTaxCodeCount > 0 && (
-                <>
-                  {" "}
-                  <Plural
-                    value={unmappedTaxCodeCount}
-                    one="Map the # remaining tax code first."
-                    other="Map the # remaining tax codes first."
-                  />
-                </>
-              )}
+              {" "}
+              <Plural
+                value={unmappedRequiredCount}
+                one="Map the # remaining required account first."
+                other="Map the # remaining required accounts first."
+              />
             </>
-          ) : (
-            <Trans>
-              Nothing is synced until you turn sync on. Every required account
-              is mapped.
-            </Trans>
+          )}
+          {isBlocked && unmappedTaxCodeCount > 0 && (
+            <>
+              {" "}
+              <Plural
+                value={unmappedTaxCodeCount}
+                one="Map the # remaining tax code first."
+                other="Map the # remaining tax codes first."
+              />
+            </>
           )}
         </p>
         {isBlocked && unmappedRequiredCount > 0 && (
@@ -131,7 +120,9 @@ export function AccountingSyncControl({
       <Switch
         checked={checked}
         disabled={
-          !permissions.can("update", "settings") || isSubmitting || isBlocked
+          !permissions.has({ "settings.integrations": "Edit" }) ||
+          isSubmitting ||
+          isBlocked
         }
         aria-label={t`Sync`}
         onCheckedChange={(next) =>

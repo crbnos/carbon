@@ -16,8 +16,10 @@ import { Plural, Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { type RowsByTable, totalScopeRows } from "../../settings.utils";
 
-// Shared by a failed restore and a failed demo data apply, whose safety snapshots
-// refuse on the same out-of-scope rows. Callers own the differing copy and the submit.
+/**
+ * Shared by a failed restore and a failed demo data apply, whose safety snapshots
+ * refuse on the same out-of-scope rows. Callers own the differing copy and the submit.
+ */
 export function PurgeCorruptedRowsModal({
   open = true,
   rowsByTable,

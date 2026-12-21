@@ -21,7 +21,7 @@
   - [x] The 10 functions of the MES closure are ported with Phase 6: `batch-operations`, `create`, `issue`, `post-inventory-adjustment`, `post-maintenance-event`, `post-picking`, `post-production-event`, `recalculate`, `reschedule`, `trigger-rework`
   - [x] `route-action-shape` flags `invokePosting` and `invokeCreate` in a route. The `server-fn-authorizes-caller` check and the `serverFns` pattern are deleted with the package
   - [x] The shared `lib` helpers are in `shared.service.ts`
-- [x] Phase 6 — MES calls the ERP's postings over signed HTTP calls (design approved 2026-10-17; `.ai/plans/2026-10-17-mes-calls-erp-postings.md`). Verification against the local stack is still open there
+- [x] Phase 6 — MES calls the ERP's postings over signed HTTP calls (design approved 2026-10-17). Verification against the local stack is still open
 - [ ] Phase 7 — Clean up
   - [x] Module layout: `<module>.server.ts` operations, `<module>.service.ts` building blocks, no barrels; flat names `<module>_<function>`; `account` merged into `users`
   - [x] Legacy pipeline deleted (dispatcher, registry, service-file parser, validator registry, `sql-effects`, blocked/exposure lists, aliases)
@@ -52,7 +52,7 @@ MCP tools and the v1 API are generated from `*.service.ts` exports. The real log
 
 The fix: every operation is one `defineServiceFn` const. Routes, the HTTP API, MCP, workflows, jobs and MES call that same const. One permission gate runs for every caller. The API and MCP manifest comes from the consts and their TSDoc.
 
-Scale, from `.ai/research/2026-10-09-service-function-inventory.md` (the work list for this plan):
+Scale:
 
 | | Count |
 |---|---|
@@ -134,13 +134,13 @@ Each phase is its own PR from main, except where a phase says otherwise. Never p
    2. Check the required params (throw 400).
    3. Validate the form. Return `{ data, params, formData }` or `{ invalid }` (from `validationError`).
 9. Add `carbon(request)` in `apps/erp/app/modules/carbon.server.ts`:
-   1. Call `requirePermissions(request, {})`. Extend it to return the claims it already reads (`auth.server.ts:348`).
+   1. Call `authorize(request, {})`. Extend it to return the claims it already reads (`auth.server.ts:348`).
    2. Build the context.
    3. Return a lazy proxy over the router. Each leaf returns `toResult(...)`.
 10. Add `apps/erp/app/modules/router.server.ts`. It combines each module's `index.server.ts`.
 11. Give `useAction` (`packages/query/src/useAction.ts`) a default `onError` that shows `error.message` as a toast.
 12. Add the conformance check `route-action-shape` (`packages/checks`). An ERP route action fails it if it writes through a client, calls `serverFns`, or calls more than one write function. Baseline every current hit. A PR may only remove baseline entries.
-13. Write the idempotency spec (`.ai/specs/2026-10-15-service-fn-idempotency.md`, unlogged Postgres table). No code.
+13. Write the idempotency spec (unlogged Postgres table). No code.
 14. Copy this plan to `.ai/plans/2026-10-15-service-function-migration.md`.
 
 ### Phase 1 — One gate for every caller (own PR from main, ships first)
@@ -229,14 +229,13 @@ Rules that apply to every wave:
    - each module `AGENTS.md`
    - the root `AGENTS.md` (the module layout and the "one `{module}.service.ts`" rule)
    - `.ai/docs/module-conventions.md`
-4. Add the lessons to `.ai/lessons.md`.
 
 ## The per-module recipe
 
 1. Read the module's rows in the inventory (sections 3 and 4). Review the proposed names, because the naming rules have known flaws.
 2. For each route action, write the service function in `{module}.server.ts`:
    - input: the existing `.models.ts` validator
-   - permission: copied from the route's `requirePermissions`
+   - permission: copied from the route's `authorize`
    - TSDoc with a summary line, plus `@remarks` and `@mcp` where it is safe to publish
 3. Move the action's logic into `run`. Keep the behavior the same. List each deliberate difference in the PR.
 4. Rewrite the action to the end-state shape: validator, `carbon`, one call, return.
@@ -255,7 +254,7 @@ Rules that apply to every wave:
 - `apps/erp/app/services/service-fn.server.ts`, `service-context.server.ts` → `apps/erp/app/modules/`
 - `packages/form/src/server.ts`, `packages/form/src/zod.ts` (validator)
 - `packages/query/src/useAction.ts`
-- `packages/auth/src/services/auth.server.ts` (`requirePermissions` returns the claims)
+- `packages/auth/src/services/auth.server.ts` (`authorize` returns the claims)
 - `apps/erp/app/routes/api+/v1+/lib/{base,router,call,dispatch,registry,operations}.server.ts`
 - `apps/erp/app/routes/api+/inngest.ts`, `packages/jobs/src/workflows/engine/owner.ts`
 - `scripts/generate-mcp.ts`, `scripts/lib/{service-metadata,service-ast,response-schema}.ts`

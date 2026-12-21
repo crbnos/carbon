@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { cn } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,7 +17,8 @@ import {
 } from "react-icons/lu";
 import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
 import { path } from "~/utils/path";
 import type { AccountingSyncTieOutListItem } from "../../accounting.service";
 
@@ -59,15 +60,14 @@ const SyncTieOutTable = memo(
   ({ data, count, integrations, accounts }: SyncTieOutTableProps) => {
     const { t } = useLingui();
     const { locale } = useLocale();
-    const currencyFormatter = useCurrencyFormatter();
-
+    const baseCurrency = useBaseCurrency();
     const columns = useMemo<ColumnDef<AccountingSyncTieOutListItem>[]>(() => {
       const formatAmount = (value: number | null | undefined) =>
         value == null ? (
           "—"
         ) : (
           <span className="tabular-nums">
-            {currencyFormatter.format(Number(value))}
+            <Money value={Number(value)} currency={baseCurrency} />
           </span>
         );
 
@@ -81,7 +81,7 @@ const SyncTieOutTable = memo(
               nonzero && "font-semibold text-destructive"
             )}
           >
-            {currencyFormatter.format(Number(value))}
+            <Money value={Number(value)} currency={baseCurrency} />
           </span>
         );
       };
@@ -223,7 +223,7 @@ const SyncTieOutTable = memo(
           meta: { icon: <LuCalendar /> }
         }
       ];
-    }, [accounts, currencyFormatter, integrations, locale, t]);
+    }, [accounts, integrations, locale, t, baseCurrency]);
 
     return (
       <Table<AccountingSyncTieOutListItem>

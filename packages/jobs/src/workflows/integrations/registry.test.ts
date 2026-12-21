@@ -7,19 +7,10 @@ import { allowlistEntry, PIECE_ALLOWLIST } from "./allowlist";
 import {
   getPieceAction,
   getPieceActions,
-  getPieceOAuth2Auth,
-  loadPiece,
-  UnknownPieceActionError,
-  UnknownPieceError
+  UnknownPieceActionError
 } from "./registry";
 
 describe("piece registry", () => {
-  it("loads the installed piece by shape", async () => {
-    const piece = await loadPiece("google-calendar");
-    expect(typeof piece.actions).toBe("function");
-    expect(Object.keys(piece.actions()).length).toBeGreaterThan(0);
-  });
-
   it("resolves an allowlisted action", async () => {
     const action = await getPieceAction(
       "google-calendar",
@@ -29,91 +20,36 @@ describe("piece registry", () => {
     expect(action.props.title?.type).toBe("SHORT_TEXT");
   });
 
-  it("exposes only the allowlisted actions", async () => {
-    const actions = await getPieceActions("google-calendar");
-    expect(Object.keys(actions).sort()).toEqual(
-      [...PIECE_ALLOWLIST["google-calendar"]!.actions].sort()
-    );
-  });
-
   it("refuses an action the piece has but the allowlist does not", async () => {
     // A real action on the piece — the allowlist, not the piece, is the gate.
     await expect(
       getPieceAction("google-calendar", "custom_api_call")
     ).rejects.toBeInstanceOf(UnknownPieceActionError);
   });
-
-  it("refuses an unknown piece", async () => {
-    await expect(getPieceAction("notion", "post")).rejects.toBeInstanceOf(
-      UnknownPieceError
-    );
-  });
-
-  it("returns the OAuth2 member when the piece offers several auth shapes", async () => {
-    const auth = await getPieceOAuth2Auth("google-calendar");
-    expect(auth.authUrl).toBe("https://accounts.google.com/o/oauth2/auth");
-    expect(auth.tokenUrl).toBe("https://oauth2.googleapis.com/token");
-    expect(auth.scope).toContain(
-      "https://www.googleapis.com/auth/calendar.events"
-    );
-  });
 });
 
 describe("slack", () => {
-  it("loads the piece", async () => {
-    const piece = await loadPiece("slack");
-    expect(Object.keys(piece.actions())).toContain("send_channel_message");
-  });
-
   it("exposes exactly the allowlisted actions", async () => {
     const actions = await getPieceActions("slack");
-    expect(Object.keys(actions).sort()).toEqual(
-      [...PIECE_ALLOWLIST.slack!.actions].sort()
-    );
-  });
-
-  it("refuses an action the piece has but the allowlist does not", async () => {
-    await expect(getPieceAction("slack", "custom_api_call")).rejects.toThrow();
+    expect(Object.keys(actions).sort()).toEqual([
+      "send_channel_message",
+      "send_direct_message",
+      "slack-create-channel",
+      "slack-find-user-by-email"
+    ]);
   });
 
   // The piece's own consent URL asks for a personal user token as well — the reason
   // the allowlist row overrides `authUrl` and `scope`.
-  it("finds the OAuth2 auth, whose authUrl bakes in user scopes", async () => {
-    const auth = await getPieceOAuth2Auth("slack");
-    expect(auth.tokenUrl).toBe("https://slack.com/api/oauth.v2.access");
-    expect(auth.authUrl).toContain("user_scope=");
-  });
 });
 
 describe("gmail", () => {
-  it("loads the piece", async () => {
-    const piece = await loadPiece("gmail");
-    expect(Object.keys(piece.actions())).toContain("gmail_send_email");
-  });
-
   it("exposes exactly the one allowlisted action", async () => {
     const actions = await getPieceActions("gmail");
     expect(Object.keys(actions)).toEqual(["gmail_send_email"]);
   });
 
-  it("refuses the read and reply actions the piece has but the allowlist does not", async () => {
-    await expect(
-      getPieceAction("gmail", "gmail_search_email")
-    ).rejects.toThrow();
-    await expect(
-      getPieceAction("gmail", "gmail_reply_to_thread")
-    ).rejects.toThrow();
-    await expect(getPieceAction("gmail", "send_email")).rejects.toThrow();
-  });
-
   // The piece offers OAuth2 and a service-account CustomAuth; only the former is ours.
-  it("finds the OAuth2 auth, whose scope list includes restricted scopes we do not request", async () => {
-    const auth = await getPieceOAuth2Auth("gmail");
-    expect(auth.tokenUrl).toBe("https://oauth2.googleapis.com/token");
-    expect(auth.scope).toContain(
-      "https://www.googleapis.com/auth/gmail.readonly"
-    );
-  });
 });
 
 describe("allowlistEntry", () => {
@@ -127,4 +63,37 @@ describe("allowlistEntry", () => {
       expect(allowlistEntry(piece)).toBeUndefined();
     }
   );
+});
+
+// A sandbox filters only the recipient props an allowlist entry names: a list
+// of email addresses left out would email live customers from a sandbox.
+describe("recipientProps", () => {
+  const NOT_RECIPIENTS = new Set(["gmail_send_email.reply_to"]);
+
+  it("names every email list prop of an allowlisted action", async () => {
+    const missed: string[] = [];
+    for (const piece of Object.keys(PIECE_ALLOWLIST)) {
+      const named = allowlistEntry(piece)?.recipientProps ?? {};
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      const actions = await getPieceActions(piece);
+      for (const [actionName, action] of Object.entries(actions)) {
+        const recipients = named[actionName];
+        const covered = new Set(
+          [recipients?.to, recipients?.cc, recipients?.bcc].filter(Boolean)
+        );
+        for (const [propName, prop] of Object.entries(action.props)) {
+          const text = `${prop.displayName} ${prop.description ?? ""}`;
+          if (
+            prop.type === "ARRAY" &&
+            /e-?mail/i.test(text) &&
+            !covered.has(propName) &&
+            !NOT_RECIPIENTS.has(`${actionName}.${propName}`)
+          ) {
+            missed.push(`${piece} ${actionName}.${propName}`);
+          }
+        }
+      }
+    }
+    expect(missed).toEqual([]);
+  });
 });

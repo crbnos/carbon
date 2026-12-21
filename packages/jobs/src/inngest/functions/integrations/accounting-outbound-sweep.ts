@@ -27,7 +27,7 @@ import { today } from "@internationalized/date";
  * becomes bounded staleness (≤ the cron interval) instead of permanent
  * loss.
  *
- * v5 (.ai/specs/2026-08-12-accounting-sync-reconciler-unification.md): the
+ * v5 (.ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md): the
  * sweep no longer carries its own diff rules. It converges subscriptions,
  * PAGES the candidate refs for its window (posted journals, posted
  * documents, posted payments, plus parked UNMAPPED_ACCOUNTS bills outside
@@ -285,9 +285,10 @@ async function sweepCompanyProvider(args: {
     });
     scanned.journals = journalIds.length;
     refs.push(
-      ...journalIds.map(
-        (id): ReconcileRef => ({ entityType: "journalEntry", entityId: id })
-      )
+      ...journalIds.map((id): ReconcileRef => ({
+        entityType: "journalEntry",
+        entityId: id
+      }))
     );
   } else {
     skippedReasons.push("journals: posting sync disabled");
@@ -314,9 +315,10 @@ async function sweepCompanyProvider(args: {
     scanned.parkedBills = parked.length;
     const billRefIds = new Set([...billIds, ...parked]);
     refs.push(
-      ...[...billRefIds].map(
-        (id): ReconcileRef => ({ entityType: "bill", entityId: id })
-      )
+      ...[...billRefIds].map((id): ReconcileRef => ({
+        entityType: "bill",
+        entityId: id
+      }))
     );
   } else {
     skippedReasons.push("bills: push disabled");
@@ -343,9 +345,10 @@ async function sweepCompanyProvider(args: {
     });
     scanned.invoices = invoiceIds.length;
     refs.push(
-      ...invoiceIds.map(
-        (id): ReconcileRef => ({ entityType: "invoice", entityId: id })
-      )
+      ...invoiceIds.map((id): ReconcileRef => ({
+        entityType: "invoice",
+        entityId: id
+      }))
     );
   } else {
     skippedReasons.push("invoices: push disabled");
@@ -376,9 +379,10 @@ async function sweepCompanyProvider(args: {
     ];
     scanned.payments = sweptPaymentIds.length;
     refs.push(
-      ...sweptPaymentIds.map(
-        (id): ReconcileRef => ({ entityType: "payment", entityId: id })
-      )
+      ...sweptPaymentIds.map((id): ReconcileRef => ({
+        entityType: "payment",
+        entityId: id
+      }))
     );
   } else {
     skippedReasons.push("payments: provider has no outbound payment push");
@@ -416,9 +420,10 @@ async function sweepCompanyProvider(args: {
     const sweptChargeIds = [...new Set([...chargeIds, ...lateVoidedChargeIds])];
     scanned.charges = sweptChargeIds.length;
     refs.push(
-      ...sweptChargeIds.map(
-        (id): ReconcileRef => ({ entityType: "charge", entityId: id })
-      )
+      ...sweptChargeIds.map((id): ReconcileRef => ({
+        entityType: "charge",
+        entityId: id
+      }))
     );
   } else {
     skippedReasons.push("charges: charge sync is disabled");
@@ -457,9 +462,10 @@ async function sweepCompanyProvider(args: {
     ];
     scanned.reimbursements = sweptReimbursementIds.length;
     refs.push(
-      ...sweptReimbursementIds.map(
-        (id): ReconcileRef => ({ entityType: "reimbursement", entityId: id })
-      )
+      ...sweptReimbursementIds.map((id): ReconcileRef => ({
+        entityType: "reimbursement",
+        entityId: id
+      }))
     );
   } else {
     skippedReasons.push("reimbursements: reimbursement sync is disabled");
@@ -515,9 +521,10 @@ async function sweepCompanyProvider(args: {
     const sweptMemoIds = [...new Set([...memoIds, ...lateVoidedMemoIds])];
     scanned.memos += sweptMemoIds.length;
     refs.push(
-      ...sweptMemoIds.map(
-        (id): ReconcileRef => ({ entityType: side.entityType, entityId: id })
-      )
+      ...sweptMemoIds.map((id): ReconcileRef => ({
+        entityType: side.entityType,
+        entityId: id
+      }))
     );
   }
 
@@ -563,9 +570,10 @@ async function sweepCompanyProvider(args: {
     const ids = [...new Set([...unmapped, ...changed])];
     scanned.masterData += ids.length;
     refs.push(
-      ...ids.map(
-        (id): ReconcileRef => ({ entityType: master.entityType, entityId: id })
-      )
+      ...ids.map((id): ReconcileRef => ({
+        entityType: master.entityType,
+        entityId: id
+      }))
     );
   }
 
@@ -655,10 +663,13 @@ async function sweepCompanyProvider(args: {
 }
 
 export const accountingOutboundSweepFunction = inngest.createFunction(
-  { id: "accounting-outbound-sweep", retries: 2 },
-  // Offset from the inbound pull sweep (*/30) so the two never contend
-  // for the same company's ledger claims
-  { cron: "15,45 * * * *" },
+  {
+    id: "accounting-outbound-sweep",
+    retries: 2,
+    // Offset from the inbound pull sweep (*/30) so the two never contend
+    // for the same company's ledger claims
+    triggers: { cron: "15,45 * * * *" }
+  },
   async ({ event, step, runId }) => {
     const client = getCarbonServiceRole();
 

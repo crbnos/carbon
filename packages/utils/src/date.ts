@@ -176,7 +176,7 @@ export function formatDateTimeInZone(
   }
 }
 
-// DST-correct because the offset is resolved at the instant, not "today"
+/** DST-correct because the offset is resolved at the instant, not "today" */
 export function getTimeZoneOffsetLabel(isoString: string, timeZone: string) {
   try {
     const instant = parseAbsolute(isoString, timeZone);
@@ -190,12 +190,14 @@ export function getTimeZoneOffsetLabel(isoString: string, timeZone: string) {
   }
 }
 
-// Relative distance between two `YYYY-MM-DD` calendar days, in the most
-// humane unit: exact days near the present ("in 8 days", with "today"/
-// "tomorrow"/"yesterday"), months beyond ~a month, years beyond ~a year —
-// never "589 days ago". The caller supplies `todayString` on whichever
-// calendar the date belongs to (company/location), so the flip happens at
-// business midnight.
+/**
+ * Relative distance between two `YYYY-MM-DD` calendar days, in the most
+ * humane unit: exact days near the present ("in 8 days", with "today"/
+ * "tomorrow"/"yesterday"), months beyond ~a month, years beyond ~a year —
+ * never "589 days ago". The caller supplies `todayString` on whichever
+ * calendar the date belongs to (company/location), so the flip happens at
+ * business midnight.
+ */
 export function formatRelativeCalendarDays(
   dateString: string,
   todayString: string,
@@ -217,10 +219,12 @@ export function formatRelativeCalendarDays(
   }
 }
 
-// Format a bare wall-clock time (`"HH:MM"` / `"HH:MM:SS"`, e.g. a shift start)
-// as a localized short time ("8:00 AM"). These carry no date or timezone, so
-// there is nothing to convert — the value is anchored to a fixed UTC instant
-// purely so `Intl` can format it, and formatted back in UTC to avoid any shift.
+/**
+ * Format a bare wall-clock time (`"HH:MM"` / `"HH:MM:SS"`, e.g. a shift start)
+ * as a localized short time ("8:00 AM"). These carry no date or timezone, so
+ * there is nothing to convert — the value is anchored to a fixed UTC instant
+ * purely so `Intl` can format it, and formatted back in UTC to avoid any shift.
+ */
 export function formatTimeOfDay(
   value?: string | null,
   locale?: string,
@@ -347,4 +351,18 @@ export function parseTypedTime(input: string): Time | null {
 
   if (hour > 23) return null;
   return new Time(hour, minute);
+}
+
+/**
+ * The year a person meant by typing one or two digits, by the CLDR rule: the
+ * year ending in those digits within the 100 years that start 80 years before
+ * `currentYear`. In 2026, `25` is 2025 and `98` is 1998. A year of three or
+ * more digits is returned as typed: `202` may be a slip for 2025 or 2026, and
+ * no rule can tell which.
+ */
+export function expandTwoDigitYear(year: number, currentYear: number): number {
+  if (!Number.isInteger(year) || year < 0 || year > 99) return year;
+  const windowStart = currentYear - 80;
+  const expanded = windowStart - (windowStart % 100) + year;
+  return expanded < windowStart ? expanded + 100 : expanded;
 }

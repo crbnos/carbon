@@ -7,15 +7,17 @@ import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { createCatalogSearch, type McpServerDeps } from "@carbon/ee/mcp";
 import { serveMcpRequest } from "@carbon/ee/mcp.server";
 import { getAppUrl } from "@carbon/env";
-import { Ratelimit, redis } from "@carbon/kv";
 import { addLogContext } from "@carbon/logger/context.server";
-import { datetime, getRequestOrigin } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getRequestOrigin } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import {
-  authenticateApiKey,
+  apiKeyContext,
   findOAuthToken,
-  oauthContext
+  oauthContext,
+  oauthRatelimit,
+  oauthRateLimitResponse
 } from "../v1+/lib/authenticate.server";
 import type { AuthedContext } from "../v1+/lib/base.server";
 
@@ -77,36 +79,6 @@ function addCorsHeaders(response: Response): Response {
   });
 }
 
-/**
- * OAuth (connector) callers get 60 requests/minute — what a company's API keys
- * get in total — but through the app's Redis limiter rather than the
- * Postgres one: `apiKeyRateLimit` has an FK to `apiKey`, so it cannot count a
- * synthetic per-user id, and this route only exists in the Node app where Redis
- * is the house tool (the login limiter is the precedent). Keyed by USER, not by
- * token, so minting extra tokens does not multiply the allowance. Without this,
- * the OAuth branch was the one authenticated path with no rate limit at all —
- * it never touches requirePermissions, where the API-key limit lives.
- */
-const OAUTH_RATE_LIMIT = 60;
-const oauthRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(OAUTH_RATE_LIMIT, "1 m")
-});
-
-function make429Response(reset: number, remaining: number): Response {
-  const retryAfterSeconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
-  return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
-    status: 429,
-    headers: {
-      "X-RateLimit-Limit": OAUTH_RATE_LIMIT.toString(),
-      "X-RateLimit-Remaining": remaining.toString(),
-      "X-RateLimit-Reset": reset.toString(),
-      "Retry-After": retryAfterSeconds.toString(),
-      ...corsHeaders
-    }
-  });
-}
-
 // The MCP server is a commercial (Business+) feature. companyHasFeature returns
 // false on the Community edition and, on Cloud, for Starter-plan companies — so
 // this one gate makes the server unavailable to community/starter across BOTH
@@ -151,21 +123,21 @@ async function resolveAuth(request: Request): Promise<{
       const identity = await findOAuthToken(token);
       if (identity) {
         const rl = await oauthRatelimit.limit(`mcp-oauth:${identity.userId}`);
-        if (!rl.success) {
-          throw make429Response(rl.reset, rl.remaining);
-        }
+        if (!rl.success) throw oauthRateLimitResponse(rl, corsHeaders);
 
-        const ctx = await oauthContext(identity);
+        const ctx = await oauthContext(identity, request);
         if (ctx) return { ctx, request };
       }
 
       throw make401Response(request);
     }
 
-    // Fall back to carbon-key auth
+    // Fall back to carbon-key auth. Same helper as the v1 HTTP transport; the
+    // MCP engine gets the request with the key as its `carbon-key` header.
+    const ctx = await apiKeyContext(request, token);
     const headers = new Headers(request.headers);
     headers.set("carbon-key", token);
-    request = new Request(request, { headers });
+    return { ctx, request: new Request(request, { headers }) };
   }
 
   // No Authorization header at all — return 401 for OAuth discovery
@@ -173,12 +145,9 @@ async function resolveAuth(request: Request): Promise<{
     throw make401Response(request);
   }
 
-  // `request` here carries the carbon-key header for both entry forms
-  // (`Bearer crbn_…` was rewritten above). Same helper as the v1 HTTP transport,
-  // so the requirePermissions-then-read-scopes dance exists once.
   const rawKey = request.headers.get("carbon-key") ?? "";
   return {
-    ctx: await authenticateApiKey(request.url, rawKey),
+    ctx: await apiKeyContext(request, rawKey),
     request
   };
 }

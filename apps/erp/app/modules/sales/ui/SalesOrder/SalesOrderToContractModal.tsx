@@ -32,7 +32,13 @@ import {
   Input,
   Submit
 } from "~/components/Form";
-import { useCompanyToday, usePermissions, useRouteData } from "~/hooks";
+import Money from "~/components/Money";
+import {
+  useCompanyToday,
+  usePermissions,
+  useRouteData,
+  useBaseCurrency
+} from "~/hooks";
 import { path } from "~/utils/path";
 import {
   type ContractDuration,
@@ -45,8 +51,8 @@ import {
   contractTermFromServicePeriods,
   createContractFromSalesOrderValidator
 } from "../../sales.models";
+import { createContractFromSalesOrderPermission } from "../../sales.utils";
 import type { SalesOrder, SalesOrderLine } from "../../types";
-import ContractMoney from "../Contracts/ContractMoney";
 import { useContractLabels } from "../Contracts/useContractLabels";
 
 type RevenueType = (typeof contractRevenueTypes)[number];
@@ -92,6 +98,7 @@ const SalesOrderToContractBody = ({
   lines,
   onClose
 }: Omit<SalesOrderToContractModalProps, "open">) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher<{}>();
@@ -312,7 +319,10 @@ const SalesOrderToContractBody = ({
                           isChecked={!!choice}
                           onCheckedChange={() => toggle(lineId)}
                         />
-                        <VStack spacing={0} className="min-w-0 items-start">
+                        <VStack
+                          spacing={0}
+                          className="min-w-0 items-start [&>*]:max-w-full"
+                        >
                           <span className="text-sm font-medium truncate">
                             {line.itemReadableId}
                           </span>
@@ -323,9 +333,9 @@ const SalesOrderToContractBody = ({
                           )}
                           <span className="text-xs text-muted-foreground tabular-nums">
                             {line.saleQuantity} ×{" "}
-                            <ContractMoney
+                            <Money
                               value={line.convertedUnitPrice ?? line.unitPrice}
-                              currencyCode={currencyCode}
+                              currency={currencyCode ?? baseCurrency}
                               rate
                             />
                           </span>
@@ -408,7 +418,8 @@ const SalesOrderToContractBody = ({
         </Button>
         <Submit
           isDisabled={
-            selectedCount === 0 || !permissions.can("create", "sales")
+            selectedCount === 0 ||
+            !permissions.has(createContractFromSalesOrderPermission)
           }
         >
           <Trans>Create Contract</Trans>

@@ -14,7 +14,7 @@ import {
   MenuIcon,
   MenuItem
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -28,6 +28,7 @@ import {
 } from "~/components/Editable";
 import { useLaborCategories } from "~/components/Form";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -40,7 +41,6 @@ import {
   useDrawerItem
 } from "~/hooks";
 import { usePeople } from "~/stores";
-import ContractMoney from "./ContractMoney";
 
 export type ContractLaborRate = {
   id: string;
@@ -234,11 +234,7 @@ export default function ContractLaborRates({
         ),
         cell: ({ row }) => (
           <span className="block text-right">
-            <ContractMoney
-              value={row.original.billRate}
-              currencyCode={currencyCode}
-              rate
-            />
+            <Money value={row.original.billRate} currency={currencyCode} rate />
           </span>
         )
       },

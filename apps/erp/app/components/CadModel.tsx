@@ -28,9 +28,9 @@ import {
 } from "@carbon/react";
 import {
   getFileSizeLimit,
-  MODEL_RAW_KEEP_MAX_BYTES,
-  requireAffected
-} from "@carbon/utils";
+  MODEL_RAW_KEEP_MAX_BYTES
+} from "@carbon/utils/const";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { modelPreviewUrls } from "@carbon/viewer/model-upload-preview";
 import { OptimizeProgress } from "@carbon/viewer/optimize-progress";

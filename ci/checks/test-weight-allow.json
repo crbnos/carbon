@@ -1,0 +1,3 @@
+{
+  "packages/jobs/src/email/outbound.test.ts :: keepSandboxRecipients removes %s": "The only test of the bare-address rule: with isBareAddress always true, every other test passes while a list entry ending in an allowed domain carries a customer through the sandbox gate. The generated mutants do not reach that regex."
+}

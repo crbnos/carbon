@@ -6,8 +6,8 @@ import { useRevalidator } from "@carbon/query";
 import { toast, useKeyboardWedge } from "@carbon/react";
 import { useRef } from "react";
 import { useNavigate } from "react-router";
-import { parseTravelerCode } from "~/utils/traveler";
-import { postTravelerScan } from "~/utils/travelerScan";
+import { parseTravelerCode } from "#/utils/traveler";
+import { postTravelerScan } from "#/utils/travelerScan";
 
 /**
  * A traveler link scanned on an operation screen. The server decides

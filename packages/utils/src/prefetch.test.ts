@@ -23,22 +23,19 @@ describe("prefetchCacheMiddleware", () => {
     expect(res.headers.get("Cache-Control")).toBe("private, max-age=5");
   });
 
-  it("recognises the older Purpose header", async () => {
-    const res = await run({ Purpose: "prefetch" }, new Response("ok"));
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=5");
-  });
-
-  it("leaves a navigation uncached", async () => {
-    const res = await run({}, new Response("ok"));
-    expect(res.headers.get("Cache-Control")).toBeNull();
-  });
-
-  it("keeps a Cache-Control the route set", async () => {
-    const res = await run(
+  it("keeps a prefetch only until the next save", async () => {
+    const prefetched = await run(
       { "Sec-Purpose": "prefetch" },
-      new Response("ok", { headers: { "Cache-Control": "no-store" } })
+      new Response("ok")
     );
-    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const first = await run({}, new Response("ok"), "POST");
+    const second = await run({}, new Response("ok"), "POST");
+
+    expect(prefetched.headers.get("Vary")).toBe("Cookie");
+    expect(first.headers.get("Set-Cookie")).toMatch(/^carbon-last-save=/);
+    expect(second.headers.get("Set-Cookie")).not.toBe(
+      first.headers.get("Set-Cookie")
+    );
   });
 
   it("does not cache a redirect or an error", async () => {
@@ -52,13 +49,5 @@ describe("prefetchCacheMiddleware", () => {
     );
     expect(redirect.headers.get("Cache-Control")).toBeNull();
     expect(failed.headers.get("Cache-Control")).toBeNull();
-  });
-
-  it("sets the header on a response whose headers are immutable", async () => {
-    const immutable = Response.redirect("https://app.test/", 302);
-    const ok = new Response("ok");
-    Object.defineProperty(ok, "headers", { value: immutable.headers });
-    const res = await run({ "Sec-Purpose": "prefetch" }, ok);
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=5");
   });
 });

@@ -45,7 +45,7 @@ import {
   LuQrCode
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 interface ItemOption {
   value: string;

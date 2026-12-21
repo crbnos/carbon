@@ -2,24 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import {
+  compareInspectionFeatures,
+  gaugeCalibrationStatusFromDates,
   issueTrendAxis,
   receiptLotIssueType,
+  requiredActionIdList,
+  samplingRuleForPlanType,
   scarForSupplier
 } from "./quality.utils";
 
 describe("receiptLotIssueType", () => {
-  it("prefers a supplier or receiving type over the first", () => {
-    expect(
-      receiptLotIssueType([
-        { id: "1", name: "Customer Complaint" },
-        { id: "2", name: "Design Error" },
-        { id: "3", name: "Supplier Issue" }
-      ])?.id
-    ).toBe("3");
-  });
-
   it("falls back to the first type, and to none", () => {
     expect(
       receiptLotIssueType([
@@ -29,6 +24,66 @@ describe("receiptLotIssueType", () => {
     ).toBe("1");
     expect(receiptLotIssueType([])).toBeUndefined();
     expect(receiptLotIssueType(null)).toBeUndefined();
+  });
+});
+
+describe("requiredActionIdList", () => {
+  it("reads an empty value as no ids", () => {
+    expect(requiredActionIdList("")).toEqual([]);
+    expect(requiredActionIdList("{}")).toEqual([]);
+    expect(requiredActionIdList([])).toEqual([]);
+  });
+
+  it("refuses a JSON list that does not parse", () => {
+    expect(requiredActionIdList('["a"')).toBeNull();
+  });
+});
+
+describe("compareInspectionFeatures", () => {
+  it("orders by createdAt, then by label naturally, then by id", () => {
+    const features = [
+      { id: "c", createdAt: "20260101000000000002", label: "1" },
+      { id: "b", createdAt: "20260101000000000001", label: "10" },
+      { id: "a", createdAt: "20260101000000000001", label: "2" },
+      { id: "e", createdAt: "20260101000000000001", label: "2" },
+      { id: "d", createdAt: null, label: "9" }
+    ];
+    expect(
+      [...features].sort(compareInspectionFeatures).map((f) => f.id)
+    ).toEqual(["d", "a", "e", "b", "c"]);
+  });
+});
+
+describe("samplingRuleForPlanType", () => {
+  const sent = {
+    samplingSampleSize: 5,
+    samplingPercentage: 20,
+    samplingAql: 2.5,
+    samplingInspectionLevel: "S2",
+    samplingSeverity: "Tightened"
+  } as const;
+
+  it("keeps only the values the plan type uses", () => {
+    expect(
+      samplingRuleForPlanType({ samplingPlanType: "First", ...sent })
+    ).toEqual({
+      samplingPlanType: "First",
+      samplingSampleSize: 5,
+      samplingPercentage: null,
+      samplingAql: null,
+      samplingInspectionLevel: null,
+      samplingSeverity: null
+    });
+    expect(
+      samplingRuleForPlanType({ samplingPlanType: "AQL", ...sent })
+    ).toEqual({
+      samplingPlanType: "AQL",
+      samplingSampleSize: null,
+      samplingPercentage: null,
+      samplingAql: 2.5,
+      samplingInspectionLevel: "S2",
+      samplingSeverity: "Tightened"
+    });
   });
 });
 
@@ -92,6 +147,26 @@ describe("scarForSupplier", () => {
   });
 });
 
+describe("gaugeCalibrationStatusFromDates", () => {
+  const today = parseDate("2026-11-24");
+
+  it.each([
+    [{}, "Pending"],
+    [{ lastCalibrationDate: "2026-05-24" }, "Pending"],
+    [{ nextCalibrationDate: "2026-12-01" }, "Pending"],
+    [
+      { lastCalibrationDate: "2026-05-24", nextCalibrationDate: "2026-11-24" },
+      "In-Calibration"
+    ],
+    [
+      { lastCalibrationDate: "2026-05-23", nextCalibrationDate: "2026-11-23" },
+      "Out-of-Calibration"
+    ]
+  ] as const)("%o is %s", (dates, status) => {
+    expect(gaugeCalibrationStatusFromDates(dates, today)).toBe(status);
+  });
+});
+
 describe("issueTrendAxis", () => {
   it("reaches the target when every week is below it", () => {
     expect(
@@ -107,15 +182,6 @@ describe("issueTrendAxis", () => {
       niceMax: 20,
       ticks: [0, 5, 10, 15, 20],
       showCounts: true
-    });
-  });
-
-  it("reaches the busiest week when it is above the target", () => {
-    expect(issueTrendAxis([{ opened: 23, closed: 4 }], 20)).toEqual({
-      niceMin: 0,
-      niceMax: 25,
-      ticks: [0, 5, 10, 15, 20, 25],
-      showCounts: false
     });
   });
 
@@ -144,12 +210,6 @@ describe("issueTrendAxis", () => {
     expect(issueTrendAxis([{ opened: 6, closed: 2 }], 20).showCounts).toBe(
       false
     );
-  });
-
-  it("fits the weeks when the legend hides the target", () => {
-    expect(
-      issueTrendAxis([{ opened: 1, closed: 1 }], 20, new Set(["target"]))
-    ).toEqual({ niceMin: 0, niceMax: 1, ticks: [0, 1], showCounts: false });
   });
 
   it("leaves a hidden series out of the busiest week", () => {

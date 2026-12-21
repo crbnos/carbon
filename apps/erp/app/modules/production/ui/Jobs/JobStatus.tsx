@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { JOB_STATUS_COLOR_MAP } from "@carbon/utils";
+import { JOB_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import type { jobStatus } from "../../production.models";
 
-export { JOB_STATUS_COLOR_MAP } from "@carbon/utils";
+export { JOB_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 
 type JobStatusProps = {
   status?: (typeof jobStatus)[number] | null;

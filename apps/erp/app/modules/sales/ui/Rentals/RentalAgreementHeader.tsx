@@ -37,13 +37,23 @@ import {
   LuTruck
 } from "react-icons/lu";
 import { Link, useSubmit } from "react-router";
+import {
+  EditDocumentMenuItem,
+  useDocumentEditModal
+} from "~/components/DocumentEditModal";
 import { usePanels } from "~/components/Layout";
 import { Confirm, ConfirmDelete } from "~/components/Modals";
 import { useCompanyToday, usePermissions } from "~/hooks";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
+import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
 import { path } from "~/utils/path";
-import { rentalEquipmentStatus } from "../../sales.utils";
+import {
+  canDeleteRentalAgreement,
+  holdsDeposit,
+  rentalEquipmentStatus
+} from "../../sales.utils";
+import RentalInvoiceModal from "./RentalInvoiceModal";
 import { RentalCommencementPreview } from "./RentalLeaseClassification";
 import RentalStatus, { RentalEquipmentStatusBadge } from "./RentalStatus";
 import type { RentalAgreementRouteData } from "./types";
@@ -57,9 +67,11 @@ type RentalAgreementHeaderProps = Pick<
   | "leaseInputs"
   | "shipments"
   | "receipts"
+  | "deposits"
+  | "depositsFailed"
 >;
 
-type PendingAction = "activate" | "invoice" | "close" | "cancel";
+type PendingAction = "activate" | "close" | "cancel";
 
 const RentalAgreementHeader = ({
   rentalAgreement,
@@ -68,7 +80,9 @@ const RentalAgreementHeader = ({
   leasePolicy,
   leaseInputs,
   shipments,
-  receipts
+  receipts,
+  deposits,
+  depositsFailed
 }: RentalAgreementHeaderProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -78,17 +92,24 @@ const RentalAgreementHeader = ({
 
   const confirm = useDisclosure();
   const deleteDisclosure = useDisclosure();
+  const invoiceDisclosure = useDisclosure();
   const [action, setAction] = useState<PendingAction | null>(null);
 
   const id = rentalAgreement.id!;
+  const documentEdit = useDocumentEditModal("rentalAgreementInvoice", id);
   const readableId = rentalAgreement.rentalAgreementId ?? "";
   const status = rentalAgreement.status;
-  const canUpdate = permissions.can("update", "sales");
+  const canUpdate = permissions.has({ "sales.rentalAgreements": "Edit" });
   // Invoicing drafts sales invoices, so it needs the invoicing permission too.
-  const canInvoice = canUpdate && permissions.can("create", "invoicing");
+  const canInvoice =
+    canUpdate && permissions.has({ "invoicing.salesInvoices": "Create" });
 
   const isDraft = status === "Draft";
   const isActive = status === "Active";
+  // A deposit keeps the agreement: a Draft holding one is cancelled, not deleted.
+  const hasDeposit = holdsDeposit(deposits);
+  // Unread deposits leave a Draft's choice unknown: offer Cancel, disabled, not Delete.
+  const draftChoiceUnknown = isDraft && depositsFailed;
   const hasLines = lines.length > 0;
   // Activation refuses a unit at no rate.
   const hasUnpricedUnit = lines.some((line) => Number(line.rate) <= 0);
@@ -100,7 +121,12 @@ const RentalAgreementHeader = ({
   );
   const hasUnitOnRent = lines.some((line) => line.status === "On Rent");
   // Delivering and returning draft inventory documents.
-  const canMoveUnits = canUpdate && permissions.can("create", "inventory");
+  const canMoveUnits =
+    canUpdate &&
+    permissions.has({
+      "inventory.shipments": "Create",
+      "inventory.receipts": "Create"
+    });
   const hasPendingUnit = lines.some((line) => line.status === "Pending");
   // A receipt also holds Pending units (spec Q8).
   const canReturn = hasUnitOnRent || hasPendingUnit;
@@ -155,12 +181,6 @@ const RentalAgreementHeader = ({
       text: t`Activating checks every unit is available, classifies each unit's accounting treatment and cuts the first billing periods at each unit's rate. The terms and lines are fixed afterwards.`,
       confirmText: t`Activate`
     },
-    invoice: {
-      action: path.to.rentalAgreementInvoice(id),
-      title: t`Invoice ${readableId} now?`,
-      text: t`Invoices are created automatically every day for whatever is due. Use this to bill what's due right away — for example after adding a charge. Invoices then follow this agreement's invoicing setting.`,
-      confirmText: t`Invoice`
-    },
     close: {
       action: path.to.rentalAgreementStatus(id),
       title: t`Close ${readableId}`,
@@ -207,9 +227,19 @@ const RentalAgreementHeader = ({
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
+                {documentEdit.canEdit && (
+                  <EditDocumentMenuItem onSelect={documentEdit.openEditor}>
+                    <Trans>Edit invoice document</Trans>
+                  </EditDocumentMenuItem>
+                )}
                 <DropdownMenuItem
                   destructive
-                  disabled={!isDraft || !permissions.can("delete", "sales")}
+                  disabled={
+                    !canDeleteRentalAgreement(rentalAgreement) ||
+                    hasDeposit ||
+                    depositsFailed ||
+                    !permissions.has({ "sales.rentalAgreements": "Full" })
+                  }
                   onClick={deleteDisclosure.onOpen}
                 >
                   <DropdownMenuIcon icon={<LuTrash />} />
@@ -217,17 +247,19 @@ const RentalAgreementHeader = ({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <RentalStatus status={status} />
-            {isActive && (
-              <RentalEquipmentStatusBadge
-                status={rentalEquipmentStatus(lines)}
-              />
-            )}
-            {isPastEndDate && (
-              <Badge variant="orange">
-                <Trans>Past end date</Trans>
-              </Badge>
-            )}
+            <HStack role="group" aria-label={t`Status`}>
+              <RentalStatus status={status} />
+              {isActive && (
+                <RentalEquipmentStatusBadge
+                  status={rentalEquipmentStatus(lines)}
+                />
+              )}
+              {isPastEndDate && (
+                <Badge variant="orange">
+                  <Trans>Past end date</Trans>
+                </Badge>
+              )}
+            </HStack>
           </HStack>
           <HStack>
             {isActive &&
@@ -325,12 +357,12 @@ const RentalAgreementHeader = ({
                 variant="secondary"
                 leftIcon={<LuCreditCard />}
                 isDisabled={!canInvoice}
-                onClick={() => open("invoice")}
+                onClick={invoiceDisclosure.onOpen}
               >
                 <Trans>Invoice</Trans>
               </Button>
             )}
-            {(isDraft || isActive) &&
+            {(isActive || (isDraft && hasDeposit) || draftChoiceUnknown) &&
               (hasCommencedSalesTypeLine ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -357,7 +389,12 @@ const RentalAgreementHeader = ({
                 <Button
                   variant="secondary"
                   leftIcon={<LuCircleStop />}
-                  isDisabled={!canUpdate || hasUnitOnRent || hasInvoicedPeriod}
+                  isDisabled={
+                    !canUpdate ||
+                    hasUnitOnRent ||
+                    hasInvoicedPeriod ||
+                    draftChoiceUnknown
+                  }
                   onClick={() => open("cancel")}
                 >
                   <Trans>Cancel</Trans>
@@ -426,6 +463,13 @@ const RentalAgreementHeader = ({
         </Confirm>
       )}
 
+      <RentalInvoiceModal
+        open={invoiceDisclosure.isOpen}
+        onClose={invoiceDisclosure.onClose}
+        rentalAgreement={rentalAgreement}
+        initialPeriods={initialInvoicePeriods(lines, periods)}
+      />
+
       <ConfirmDelete
         action={path.to.deleteRentalAgreement(id)}
         isOpen={deleteDisclosure.isOpen}
@@ -434,6 +478,8 @@ const RentalAgreementHeader = ({
         onCancel={deleteDisclosure.onClose}
         onSubmit={deleteDisclosure.onClose}
       />
+
+      {documentEdit.modal}
     </>
   );
 };

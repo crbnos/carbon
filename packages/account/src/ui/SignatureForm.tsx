@@ -25,7 +25,7 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
-import { SIGNATURES_BUCKET } from "@carbon/utils";
+import { SIGNATURES_BUCKET } from "@carbon/utils/signature";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -104,7 +104,7 @@ export default function SignatureForm({
         <button
           type="button"
           onClick={() => setIsDialogOpen(true)}
-          className="group flex h-24 w-full items-center justify-center gap-3 rounded-lg border border-dashed border-border text-left transition-[background-color,border-color,transform] duration-150 ease-out hover:border-foreground/25 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
+          className="group flex h-24 w-full items-center justify-center gap-3 rounded-lg border border-dashed border-border text-left transition-[background-color,border-color,scale] duration-150 ease-out hover:border-foreground/25 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
         >
           <span className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors duration-150 group-hover:text-foreground">
             <LuPenLine className="size-4" />

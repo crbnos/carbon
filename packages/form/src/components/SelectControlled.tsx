@@ -10,9 +10,10 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { useEffect } from "react";
+import { getTestId } from "@carbon/testing";
 
-import { useControlField, useField } from "../hooks";
+import { useField } from "../hooks";
+import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
 import type { SelectBaseProps } from "./Select";
@@ -48,20 +49,15 @@ const SelectControlled = ({
   const isDisabled = formState.isDisabled || props.isDisabled;
   const isReadOnly = formState.isReadOnly || props.isReadOnly;
   const resolvedIsOptional = isOptional ?? fieldIsOptional ?? false;
-  const [controlValue, setControlValue] = useControlField<string | undefined>(
-    name
-  );
+  const [controlValue, setControlValue] = useControlFieldWithValue<
+    string | undefined
+  >(name, props.value);
   const inlineField = useInlineField({
     inline: !!props.inline,
     label,
     isEmpty: !controlValue,
     isReadOnly: isReadOnly || isDisabled
   });
-
-  useEffect(() => {
-    if (props.value !== null && props.value !== undefined)
-      setControlValue(props.value);
-  }, [props.value, setControlValue]);
 
   const onChange = (value: string) => {
     if (value) {
@@ -72,7 +68,7 @@ const SelectControlled = ({
   };
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && inlineField.showLabel && (
         <FormLabel
           htmlFor={name}

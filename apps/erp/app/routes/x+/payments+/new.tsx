@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { toDocumentAmount } from "@carbon/database/accounting-currency";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import {
@@ -15,7 +16,8 @@ import {
   CardHeader,
   CardTitle
 } from "@carbon/react";
-import { datetime, redirect, toDocumentAmount } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -25,13 +27,11 @@ import { paymentValidator } from "~/modules/invoicing/invoicing.models";
 import {
   checkDepositDocument,
   getDepositDocuments,
-  getPaymentCurrencyConfiguration,
   getSeedableOpenInvoices,
   getSeededDiscounts
 } from "~/modules/invoicing/invoicing.service";
 import { PaymentForm } from "~/modules/invoicing/ui";
 import { heldAdvanceCovering } from "~/modules/invoicing/ui/Payment/payment-logic";
-import { getCompany } from "~/modules/settings/settings.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { setCustomFields } from "~/utils/form";
 import { newRecordMeta } from "~/utils/meta";
@@ -39,24 +39,25 @@ import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "payments");
 
-// Loader pre-fills the form. Query params:
-//   customerId  -> seeds counterparty + paymentType=Receipt
-//   supplierId  -> seeds counterparty + paymentType=Disbursement
-//   invoiceId   -> one or more; their open balances, less any advance held
-//                  for their orders, are summed into the total and (on
-//                  submit) one application is seeded per invoice
-//   amount      -> fallback total when no invoiceId is supplied
-//   salesOrderId / rentalAgreementId / customerContractId -> seeds the
-//                  deposit document
-//   purchaseOrderId -> seeds the supplier prepayment's order
-//   financingRequestId -> the contract financing request the payment receives
 export const meta = newRecordMeta("Payment");
 
+/**
+ * Loader pre-fills the form. Query params:
+ *   customerId  -> seeds counterparty + paymentType=Receipt
+ *   supplierId  -> seeds counterparty + paymentType=Disbursement
+ *   invoiceId   -> one or more; their open balances, less any advance held
+ *                  for their orders, are summed into the total and (on
+ *                  submit) one application is seeded per invoice
+ *   amount      -> fallback total when no invoiceId is supplied
+ *   salesOrderId / rentalAgreementId / customerContractId -> seeds the
+ *                  deposit document
+ *   purchaseOrderId -> seeds the supplier prepayment's order
+ *   financingRequestId -> the contract financing request the payment receives
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await requirePermissions(
-    request,
-    { create: "invoicing" }
-  );
+  const { client, companyId, companyGroupId, api } = await authorize(request, {
+    "invoicing.payments": "Create"
+  });
 
   const url = new URL(request.url);
   const customerId = url.searchParams.get("customerId");
@@ -76,7 +77,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const partyId = paymentType === "Receipt" ? customerId : supplierId;
 
   const [company, defaults, depositDocuments] = await Promise.all([
-    getCompany(client, companyId),
+    api.settings.getCompany({}),
     getDefaultAccounts(client, companyId),
     getDepositDocuments(client, companyId, [salesOrderId], [purchaseOrderId])
   ]);
@@ -113,9 +114,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
             error(null, "Selected invoices must use the same currency")
           )
         );
-      const api = await carbon(request);
       const [configuration, discounts, funding] = await Promise.all([
-        getPaymentCurrencyConfiguration(client, companyId, currencyCode),
+        api.invoicing
+          .getPaymentCurrencyConfiguration({ currencyCode })
+          .then(dataOrThrow),
         // Net of any early-payment discount the invoice's terms grant as of
         // the payment date, so a "2/10 net 30" invoice paid today pre-fills
         // the discounted cash amount.
@@ -190,8 +192,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action(args: ActionFunctionArgs) {
-  const { client, companyId } = await requirePermissions(args.request, {
-    create: "invoicing"
+  const { client, companyId } = await authorize(args.request, {
+    "invoicing.payments": "Create"
   });
   const input = await validator(paymentValidator).request(args);
   if ("invalid" in input) return input.invalid;
@@ -206,7 +208,7 @@ export async function action(args: ActionFunctionArgs) {
     return validationError({ fieldErrors: { depositDocument: depositError } });
   }
   const formData = input.formData ?? new FormData();
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.invoicing.createPayment({
     ...input.data,
     customFields: setCustomFields(formData),
@@ -225,9 +227,14 @@ export async function action(args: ActionFunctionArgs) {
   }
   // The payment exists either way; a failed seed is applied by hand there.
   const { id, warning } = result.data;
+  // A warning goes to the payment too: it was made, and staying on this form
+  // would make a second one when it is saved again.
   return respond(args.request, {
     error: warning ? { message: warning } : null
-  }).redirect(path.to.payment(id), { message: "Payment created" });
+  }).redirect(path.to.payment(id), {
+    message: "Payment created",
+    onError: path.to.payment(id)
+  });
 }
 
 export default function NewPaymentRoute() {

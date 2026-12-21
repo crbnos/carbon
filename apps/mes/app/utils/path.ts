@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getAppUrl, getMESUrl, SUPABASE_URL } from "@carbon/auth";
-import { requestReferrer } from "@carbon/utils";
+import { requestReferrer } from "@carbon/utils/headers";
 import { generatePath } from "react-router";
 
 export const ERP_URL = getAppUrl();
@@ -40,6 +40,16 @@ export const path = {
       loginVerifyCode: `${api}/login/verify-code`,
       materialRequestCatalog: (search: string) =>
         `${api}/material-request/catalog?${new URLSearchParams({ search })}`,
+      materialRequestDelivery: (materialRequestId: string) =>
+        generatePath(`${api}/material-request/${materialRequestId}/delivery`),
+      materialRequestShelves: (materialRequestId: string, search = "") =>
+        `${generatePath(`${api}/material-request/${materialRequestId}/shelves`)}${
+          search.trim()
+            ? `?${new URLSearchParams({ search: search.trim() })}`
+            : ""
+        }`,
+      materialRequestMine: (jobOperationId: string) =>
+        `${api}/material-request/mine?${new URLSearchParams({ jobOperationId })}`,
       materialRequestJobItems: (jobOperationId: string) =>
         `${api}/material-request/job-items?${new URLSearchParams({ jobOperationId })}`,
       modelArtifacts: (modelUploadId: string) =>
@@ -50,6 +60,8 @@ export const path = {
       modelReoptimize: `${api}/model/reoptimize`,
       pickedAllocation: (jobMaterialId: string) =>
         generatePath(`${api}/picked-allocation?jobMaterialId=${jobMaterialId}`),
+      inspectionResults: (stepId: string, unitIndex: number) =>
+        `${api}/inspection-results?${new URLSearchParams({ stepId, unitIndex: String(unitIndex) })}`,
       qualityIssueTypes: `${api}/quality-issue-types`,
       serialNumbers: (itemId: string, operationId: string) =>
         generatePath(
@@ -65,11 +77,14 @@ export const path = {
         generatePath(
           `${api}/suggested-allocation?itemId=${itemId}&locationId=${locationId}&quantity=${quantity}${operationId ? `&operationId=${operationId}` : ""}`
         ),
-      systemStatus: `${api}/system-status`
+      systemStatus: `${api}/system-status`,
+      unitStepRecords: (operationId: string, trackedEntityId: string) =>
+        `${api}/unit-step-records?${new URLSearchParams({ operationId, trackedEntityId })}`
     },
     assembly: (id: string) => generatePath(`${x}/assembly/${id}`),
     assigned: `${x}/assigned`,
     authenticatedRoot: x,
+    autoStartOperation: (id: string) => generatePath(`${x}/auto-start/${id}`),
     batch: (id: string) => generatePath(`${x}/batch/${id}`),
     batchComplete: (id: string) => generatePath(`${x}/batch/${id}/complete`),
     // Batch details live in ERP; MES links to it cross-origin.
@@ -87,6 +102,8 @@ export const path = {
     displays: display,
     endOperation: (id: string) => generatePath(`${x}/end/${id}`),
     endShift: `${x}/end-shift`,
+    endIdleTimers: `${x}/idle-stop`,
+    idleHeartbeat: `${x}/idle-heartbeat`,
     erpAccountSecurity: `${ERP_URL}/x/account/security`,
     // The ERP's API routes, through the proxy (`x+/proxy.$.tsx`).
     erpApi: `${x}/proxy/api`,
@@ -226,8 +243,14 @@ export const path = {
       `${getAppUrl()}${x}/job/${jobId}/make/${makeMethodId}`,
     jobs: `${x}/jobs`,
     lineFeed: `${x}/line-feed`,
+    lineFeedPurchase: (materialRequestId: string) =>
+      generatePath(`${x}/line-feed/${materialRequestId}/purchase`),
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
+    lineFeedDismiss: (id: string) =>
+      generatePath(`${x}/line-feed/${id}/dismiss`),
+    lineFeedItem: (itemId: string) =>
+      generatePath(`${x}/line-feed/item/:itemId`, { itemId }),
     lineFeedTransfer: `${x}/line-feed/transfer`,
     location: `${x}/location`,
     login: "/login",
@@ -242,6 +265,8 @@ export const path = {
     manualInspection: (id: string) =>
       generatePath(`${x}/manual-inspection/${id}`),
     manualPrint: `${x}/print`,
+    materialRequestCancel: (materialRequestId: string) =>
+      generatePath(`${x}/material-request/${materialRequestId}/cancel`),
     materialRequestNew: `${x}/material-request/new`,
     materialRequests: `${x}/material-requests`,
     messagingNotify: `${x}/proxy/api/messaging/notify`,
@@ -257,6 +282,9 @@ export const path = {
     pickingLineQuantity: (id: string) =>
       generatePath(`${x}/picking/${id}/line/quantity`),
     pickingStatus: (id: string) => generatePath(`${x}/picking/${id}/status`),
+    pickingScan: (id: string, code?: string) =>
+      generatePath(`${x}/picking/${id}/scan`) +
+      (code === undefined ? "" : `?code=${encodeURIComponent(code)}`),
     pickingTracked: (id: string, lineId: string) =>
       generatePath(`${x}/picking/${id}/tracked/${lineId}`),
     printingSettings: `${ERP_URL}/x/settings/printing`,
@@ -264,6 +292,7 @@ export const path = {
     qualityIssueNew: `${x}/quality-issue/new`,
     recent: `${x}/recent`,
     record: `${x}/record`,
+    inspectionResult: `${x}/inspection-result`,
     recordDelete: (id: string) => generatePath(`${x}/record/${id}/delete`),
     refreshSession: "/refresh-session",
     requestAccess: "/request-access",
@@ -287,12 +316,15 @@ export const path = {
     },
     scrapParts: (operationId: string) =>
       generatePath(`${x}/scrap-parts/${operationId}`),
+    pauseReasons: `${api}/pause-reasons`,
     scrapReasons: `${api}/scrap-reasons`,
     service: `${x}/service`,
     serviceJob: (id: string) => generatePath(`${x}/service/${id}`),
     serviceJobDetail: (id: string) => `${getAppUrl()}${x}/service-job/${id}`,
     serviceSettings: `${ERP_URL}/x/settings/service`,
     serviceTime: `${x}/service-time`,
+    serviceUnits: (serial: string) =>
+      `${api}/service-units?${new URLSearchParams({ serial })}`,
     setupRequired: "/setup-required",
     startOperation: (id: string) => generatePath(`${x}/start/${id}`),
     suggestion: `${x}/suggestion`,

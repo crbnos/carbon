@@ -174,7 +174,7 @@ import {
   EnumerableAsText,
   useEnumerableAsText
 } from "./Enumerable";
-import { ErrorReason, errorDescription, toastError } from "./ErrorReason";
+import { errorDescription, toastError } from "./ErrorReason";
 import { File } from "./File";
 import {
   FormControl,
@@ -184,9 +184,6 @@ import {
 } from "./Form";
 import { useFormControl, useInlineTriggerLabel } from "./Form/useFormControl";
 import { Heading } from "./Heading";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "./HoverCard";
-import { HStack } from "./HStack";
-import { generateHTML, HTML, isRichTextEmpty, RichTextView } from "./HTML";
 import type {
   Modifier,
   Shortcut,
@@ -195,6 +192,9 @@ import type {
   ShortcutKeyMapEntry
 } from "./hooks/useShortcutKeys";
 import { KeyboardKeys, useShortcutKeyMap } from "./hooks/useShortcutKeys";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "./HoverCard";
+import { HStack } from "./HStack";
+import { generateHTML, HTML, isRichTextEmpty, RichTextView } from "./HTML";
 import { IconButton } from "./IconButton";
 import type { InputProps } from "./Input";
 import {
@@ -280,6 +280,7 @@ import {
   ModalDrawerTypeProvider,
   useModalDrawerType
 } from "./ModalDrawer";
+import MoneyText from "./MoneyText";
 import type { MultiSelectProps } from "./MultiSelect";
 import { MultiSelect } from "./MultiSelect";
 import {
@@ -327,6 +328,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup
 } from "./Resizable";
+import { type MentionAttrs, RichText } from "./RichText";
 import { ScrollArea, ScrollBar } from "./ScrollArea";
 import {
   Select,
@@ -344,6 +346,8 @@ import { Separator } from "./Separator";
 import type { ShortcutHelpEntry } from "./ShortcutHelpOverlay";
 import { ShortcutHelpKeys, ShortcutHelpOverlay } from "./ShortcutHelpOverlay";
 import { ShortcutKey, shortcutKeyVariants } from "./ShortcutKey";
+import type { MenuItemShortcut } from "./shortcuts";
+import { MENU_ITEM_SHORTCUTS, SHORTCUTS } from "./shortcuts";
 import {
   Sidebar,
   SidebarContent,
@@ -370,12 +374,8 @@ import {
   SidebarTrigger,
   useSidebar
 } from "./Sidebar";
-import type {
-  SignatureContext,
-  SignaturePadHandle,
-  SignaturePadProps
-} from "./SignaturePad";
-import { createSignatureDrawing, SignaturePad } from "./SignaturePad";
+import type { SignaturePadHandle, SignaturePadProps } from "./SignaturePad";
+import { SignaturePad } from "./SignaturePad";
 import { Skeleton } from "./Skeleton";
 import { Slider } from "./Slider";
 import { Spinner } from "./Spinner";
@@ -384,8 +384,6 @@ import { Status } from "./Status";
 import type { SubheadingProps } from "./Subheading";
 import { Subheading } from "./Subheading";
 import { Switch } from "./Switch";
-import type { MenuItemShortcut } from "./shortcuts";
-import { MENU_ITEM_SHORTCUTS, SHORTCUTS } from "./shortcuts";
 import { TabBar, TabBarItem } from "./TabBar";
 import { Table, TableCaption, Tbody, Td, Tfoot, Th, Thead, Tr } from "./Table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
@@ -427,6 +425,7 @@ import {
   optionLabelText,
   reactNodeToString
 } from "./utils/react";
+import { openedByShortcut } from "./utils/shortcutOpen";
 import { useViewport, ViewportProvider } from "./Viewport";
 import { VStack } from "./VStack";
 
@@ -465,7 +464,6 @@ export type {
   ShortcutHelpEntry,
   ShortcutInput,
   ShortcutKeyMapEntry,
-  SignatureContext,
   SignaturePadHandle,
   SignaturePadProps,
   SubheadingProps,
@@ -565,7 +563,6 @@ export {
   CreatableMultiSelect,
   cn,
   copyToClipboard,
-  createSignatureDrawing,
   DatePicker,
   DateRangePicker,
   DateTime,
@@ -608,7 +605,6 @@ export {
   dockMenuRowClassName,
   Enumerable,
   EnumerableAsText,
-  ErrorReason,
   errorDescription,
   File,
   FormControl,
@@ -625,6 +621,8 @@ export {
   HoverCardTrigger,
   HStack,
   HTML,
+  type MentionAttrs,
+  RichText,
   hasOpenDialog,
   hasWorkInstruction,
   IconButton,
@@ -697,6 +695,7 @@ export {
   ModalPortal,
   ModalTitle,
   ModalTrigger,
+  MoneyText,
   MultiSelect,
   multiSelectTriggerVariants,
   NavRail,
@@ -715,6 +714,7 @@ export {
   NumberInputStepper,
   navRailItemClasses,
   OperatingSystemContextProvider,
+  openedByShortcut,
   optionLabelText,
   Paragraph,
   Popover,

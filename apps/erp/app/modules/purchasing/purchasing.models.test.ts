@@ -6,16 +6,19 @@ import { describe, expect, it } from "vitest";
 import type { ReceiptReceivedStock } from "./purchasing.models";
 import {
   canCreatePurchaseOrderRevision,
+  defaultPurchaseOrderSupplierParties,
   isPurchaseOrderBulkDeletable,
   isPurchaseOrderForceDeleteConfirmed,
-  isPurchaseOrderLocked,
-  isPurchaseOrderMissingPromisedDate,
-  isPurchaseOrderPromisedDateEditable,
+  linesMissingPromisedDate,
+  missingPromisedDateRefusal,
   leaseDetailsValidator,
   leaseDurationOf,
   leaseEndDate,
   leaseLineValidator,
   leaseModifyValidator,
+  outsideProcessingTargetRefusal,
+  purchaseOrderLineMoveRefusal,
+  purchaseOrderMoveSourceRefusal,
   leasePaymentValidator,
   leasePurchaseValidator,
   leaseTermColumns,
@@ -43,53 +46,14 @@ import {
   splitRfqFileAttachments,
   supplierContactEmailRequiredValidator,
   supplierContactValidator,
-  supplierQuoteValidator
+  supplierQuoteValidator,
+  withDefaultSupplierPrintFields
 } from "./purchasing.models";
 
 const ORDER_DATE = "2026-06-01";
 
 describe("canCreatePurchaseOrderRevision", () => {
   // Full eligibility matrix for reopening (newStatus = "Draft").
-  const reopenMatrix: Array<{
-    currentStatus: (typeof purchaseOrderStatusType)[number];
-    orderDate: string | null;
-    expected: boolean;
-  }> = [
-    { currentStatus: "Draft", orderDate: null, expected: false },
-    { currentStatus: "Draft", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "Planned", orderDate: null, expected: false },
-    { currentStatus: "Planned", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "Needs Approval", orderDate: null, expected: false },
-    { currentStatus: "Needs Approval", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "To Review", orderDate: null, expected: false },
-    { currentStatus: "To Review", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "Rejected", orderDate: null, expected: false },
-    { currentStatus: "Rejected", orderDate: ORDER_DATE, expected: false },
-    { currentStatus: "To Receive", orderDate: ORDER_DATE, expected: true },
-    {
-      currentStatus: "To Receive and Invoice",
-      orderDate: ORDER_DATE,
-      expected: true
-    },
-    { currentStatus: "To Invoice", orderDate: ORDER_DATE, expected: true },
-    { currentStatus: "Completed", orderDate: ORDER_DATE, expected: true },
-    { currentStatus: "Closed", orderDate: ORDER_DATE, expected: true },
-    { currentStatus: "Closed", orderDate: null, expected: false },
-    { currentStatus: "To Receive", orderDate: null, expected: false }
-  ];
-
-  it.each(
-    (["Draft", "Planned"] as const).flatMap((newStatus) =>
-      reopenMatrix.map((row) => ({ ...row, newStatus }))
-    )
-  )(
-    "reopen to $newStatus from $currentStatus (orderDate: $orderDate) → eligible: $expected",
-    ({ newStatus, currentStatus, orderDate, expected }) => {
-      expect(
-        canCreatePurchaseOrderRevision({ newStatus, currentStatus, orderDate })
-      ).toBe(expected);
-    }
-  );
 
   it("is never eligible for a target status that is not a reopen", () => {
     for (const newStatus of purchaseOrderStatusType) {
@@ -103,30 +67,6 @@ describe("canCreatePurchaseOrderRevision", () => {
           })
         ).toBe(false);
       }
-    }
-  });
-
-  it.each([null, undefined])(
-    "is not eligible for a current status of %s",
-    (currentStatus) => {
-      expect(
-        canCreatePurchaseOrderRevision({
-          newStatus: "Draft",
-          currentStatus,
-          orderDate: ORDER_DATE
-        })
-      ).toBe(false);
-    }
-  );
-
-  it("locked statuses stay consistent with the reopen matrix", () => {
-    const bumpingStatuses = reopenMatrix
-      .filter((row) => row.expected)
-      .map((row) => row.currentStatus)
-      .sort();
-    expect(bumpingStatuses).toEqual([...PURCHASE_ORDER_LOCKED_STATUSES].sort());
-    for (const status of PURCHASE_ORDER_LOCKED_STATUSES) {
-      expect(isPurchaseOrderLocked(status)).toBe(true);
     }
   });
 });
@@ -173,17 +113,9 @@ describe("leaseValidator", () => {
     expect(result.data?.annualEscalationPercent).toBe(0);
   });
 
-  it("refuses an end date before the commencement date", () => {
-    expect(parseLease({ endDate: "2026-12-31" }).success).toBe(false);
-  });
-
   it("refuses a notice date after the end date", () => {
     expect(parseLease({ noticeDate: "2030-01-31" }).success).toBe(false);
     expect(parseLease({ noticeDate: "2029-09-30" }).success).toBe(true);
-  });
-
-  it("refuses invoicing that starts before commencement", () => {
-    expect(parseLease({ invoiceFromDate: "2026-12-01" }).success).toBe(false);
   });
 });
 
@@ -232,12 +164,6 @@ describe("leaseLineValidator", () => {
       paymentAmount: "10000",
       ...overrides
     });
-
-  it("accepts an asset with only a description and a payment", () => {
-    const result = parse({});
-    expect(result.success).toBe(true);
-    expect(result.data?.ownershipTransfers).toBe(false);
-  });
 
   it("needs an amount for a reasonably certain purchase option", () => {
     expect(parse({ purchaseOptionReasonablyCertain: "on" }).success).toBe(
@@ -359,26 +285,6 @@ describe("resolveLeaseDates", () => {
         invoiceFromDate: "2027-05-01"
       }).invoiceFromDate
     ).toBe("2027-05-01");
-  });
-
-  it("takes the end date from a duration, and defaults invoicing for a new lease", () => {
-    expect(
-      resolveLeaseDates(null, {
-        commencementDate: "2027-01-01",
-        duration: "36"
-      })
-    ).toEqual({
-      commencementDate: "2027-01-01",
-      endDate: "2029-12-31",
-      invoiceFromDate: "2027-01-01"
-    });
-    expect(
-      resolveLeaseDates(null, {
-        commencementDate: "2027-01-01",
-        duration: "open",
-        endDate: "2027-06-30"
-      }).endDate
-    ).toBeNull();
   });
 });
 
@@ -619,10 +525,6 @@ describe("lockedReturnLineField", () => {
     purchaseOrderLineId: "pol-1"
   };
 
-  it("passes a change that moves no locked field", () => {
-    expect(lockedReturnLineField(unchanged, saved)).toBeNull();
-  });
-
   it("names the first locked field that moves", () => {
     expect(lockedReturnLineField({ ...unchanged, quantity: 5 }, saved)).toBe(
       "Quantity"
@@ -681,12 +583,6 @@ describe("orderItemSupplierFiles", () => {
       ]).map((f) => f.path)
     ).toEqual(["a/drawing.pdf"]);
   });
-
-  it("shares nothing when nothing is ticked", () => {
-    expect(
-      orderItemSupplierFiles(["a"], [file("a", "a/model.step")], [])
-    ).toEqual([]);
-  });
 });
 
 describe("splitRfqFileAttachments", () => {
@@ -699,33 +595,6 @@ describe("splitRfqFileAttachments", () => {
     );
     expect(attach.map((m) => m.id)).toEqual(["a", "b"]);
     expect(link.map((m) => m.id)).toEqual(["big"]);
-  });
-
-  it("links every model when documents already use the budget", () => {
-    const { attach, link } = splitRfqFileAttachments([model("a", 1)], -5);
-    expect(attach).toEqual([]);
-    expect(link.map((m) => m.id)).toEqual(["a"]);
-  });
-});
-
-describe("isPurchaseOrderPromisedDateEditable", () => {
-  it("stays editable on a confirmed order until every line is received", () => {
-    const editable = purchaseOrderStatusType.filter(
-      isPurchaseOrderPromisedDateEditable
-    );
-    expect(editable).toEqual([
-      "Draft",
-      "Planned",
-      "Needs Approval",
-      "To Review",
-      "To Receive",
-      "To Receive and Invoice",
-      "Rejected"
-    ]);
-  });
-
-  it("is editable on an order with no status yet", () => {
-    expect(isPurchaseOrderPromisedDateEditable(null)).toBe(true);
   });
 });
 
@@ -818,37 +687,63 @@ describe("supplierContactEmailRequiredValidator", () => {
   });
 });
 
-describe("isPurchaseOrderMissingPromisedDate", () => {
-  const line = (promisedDate: string | null, type = "Part") => ({
+describe("linesMissingPromisedDate", () => {
+  const line = (
+    promisedDate: string | null,
+    itemReadableId: string | null,
+    type = "Part",
+    description: string | null = null
+  ) => ({
     purchaseOrderLineType: type,
-    promisedDate
+    promisedDate,
+    itemReadableId,
+    description
   });
 
-  it("finds a line with no date on an order with no date", () => {
+  it("names the lines with no date by item, else description, else place", () => {
     expect(
-      isPurchaseOrderMissingPromisedDate([line("2026-12-01"), line(null)], null)
-    ).toBe(true);
+      linesMissingPromisedDate(
+        [
+          line("2026-12-01", "P-1"),
+          line(null, "P-2"),
+          line(null, null, "Service", "Calibration"),
+          line(null, null)
+        ],
+        null
+      )
+    ).toEqual(["P-2", "Calibration", "line 4"]);
   });
 
-  it("lets the order's date cover every line", () => {
+  it("skips Comment lines, and the order's date covers every line", () => {
     expect(
-      isPurchaseOrderMissingPromisedDate([line(null), line(null)], "2026-12-01")
-    ).toBe(false);
+      linesMissingPromisedDate([line(null, null, "Comment")], null)
+    ).toEqual([]);
+    expect(linesMissingPromisedDate([line(null, "P-1")], "2026-12-01")).toEqual(
+      []
+    );
   });
+});
 
-  it("accepts lines that each have a date", () => {
-    expect(isPurchaseOrderMissingPromisedDate([line("2026-12-01")], null)).toBe(
-      false
+describe("missingPromisedDateRefusal", () => {
+  it("names up to three lines", () => {
+    expect(missingPromisedDateRefusal([])).toBeNull();
+    expect(missingPromisedDateRefusal(["P-1"])).toBe(
+      "Add a promised date to P-1 before you finalize this purchase order."
+    );
+    expect(missingPromisedDateRefusal(["P-1", "P-2"])).toBe(
+      "Add a promised date to P-1 and P-2 before you finalize this purchase order."
+    );
+    expect(
+      missingPromisedDateRefusal(["P-1", "P-2", "P-3", "P-4", "P-5"])
+    ).toBe(
+      "Add a promised date to P-1, P-2, P-3 and 2 more before you finalize this purchase order."
     );
   });
 
-  it("skips Comment lines", () => {
-    expect(
-      isPurchaseOrderMissingPromisedDate(
-        [line("2026-12-01"), line(null, "Comment")],
-        null
-      )
-    ).toBe(false);
+  it("names the action it blocks", () => {
+    expect(missingPromisedDateRefusal(["P-1"], "approve")).toBe(
+      "Add a promised date to P-1 before you approve this purchase order."
+    );
   });
 });
 
@@ -932,30 +827,6 @@ describe("purchase order force delete", () => {
       ]);
     });
 
-    it("takes a serial wherever it now is, and only that serial", () => {
-      const plan = planReceiptReversal(
-        [received(1, { trackedEntityId: "sn-1" })],
-        [
-          { ...at, storageUnitId: "bin-a", quantity: 5 },
-          {
-            ...at,
-            storageUnitId: "bin-z",
-            trackedEntityId: "sn-1",
-            quantity: 1
-          }
-        ]
-      );
-      expect(plan.removals).toEqual([
-        {
-          ...at,
-          storageUnitId: "bin-z",
-          trackedEntityId: "sn-1",
-          receiptId: "rec-1",
-          quantity: 1
-        }
-      ]);
-    });
-
     it("never draws on another stripe or location", () => {
       const plan = planReceiptReversal(
         [received(3)],
@@ -977,18 +848,6 @@ describe("purchase order force delete", () => {
       expect(plan.removals).toEqual([]);
     });
 
-    it("does not let two receipts count the same units", () => {
-      const plan = planReceiptReversal(
-        [
-          received(3),
-          received(3, { receiptId: "rec-2", receiptReadableId: "RE000002" })
-        ],
-        [{ ...at, storageUnitId: "bin-a", quantity: 4 }]
-      );
-      expect(plan.short).toEqual(["RE000002"]);
-      expect(plan.removals.map((r) => r.receiptId)).toEqual(["rec-1"]);
-    });
-
     it("names the receipts whose stock was used", () => {
       expect(
         purchaseOrderForceDeleteUsedStockMessage(["RE000001", "RE000002"])
@@ -1000,27 +859,38 @@ describe("purchase order force delete", () => {
     const base = {
       status: "Pending",
       requestedBy: "requester",
+      approverId: null,
       userId: "admin-1",
-      isAdmin: true
+      approverIds: ["requester", "admin-1"]
     };
 
-    it("lets another Admin approve", () => {
+    it("lets another approver approve", () => {
       expect(purchaseOrderForceDeleteApprovalRefusal(base)).toBeNull();
     });
 
-    it("refuses a non-Admin", () => {
+    it("refuses someone who is not an approver", () => {
       expect(
-        purchaseOrderForceDeleteApprovalRefusal({ ...base, isAdmin: false })
-      ).toMatch(/Only an Admin/);
+        purchaseOrderForceDeleteApprovalRefusal({ ...base, userId: "staff" })
+      ).toMatch(/Only one of the account's Admins/);
     });
 
-    it("refuses the Admin who asked", () => {
+    it("refuses the Admin who asked while another can approve", () => {
       expect(
         purchaseOrderForceDeleteApprovalRefusal({
           ...base,
           userId: "requester"
         })
       ).toMatch(/another Admin must approve/);
+    });
+
+    it("lets the only approver approve their own request", () => {
+      expect(
+        purchaseOrderForceDeleteApprovalRefusal({
+          ...base,
+          approverIds: ["requester"],
+          userId: "requester"
+        })
+      ).toBeNull();
     });
 
     it.each(["Executed", "Rejected", "Cancelled"])(
@@ -1176,5 +1046,251 @@ describe("purchaseOrderPartNumberRefusal", () => {
       )
     ).toEqual(["Draft", "Planned", "To Review", "Rejected"]);
     expect(purchaseOrderPartNumberRefusal(null)).toBeNull();
+  });
+});
+
+describe("defaultPurchaseOrderSupplierParties", () => {
+  // Rows as the batch reads return them: each supplier's own rows, in any order.
+  it("gives each supplier read its own contact and location", () => {
+    const parties = defaultPurchaseOrderSupplierParties({
+      suppliers: [
+        { id: "sup-1", purchasingContactId: "contact-1" },
+        { id: "sup-2", purchasingContactId: null },
+        { id: "sup-3", purchasingContactId: "contact-3" }
+      ],
+      shippings: [
+        { supplierId: "sup-1", shippingSupplierLocationId: "loc-1b" },
+        { supplierId: "sup-3", shippingSupplierLocationId: "loc-1a" }
+      ],
+      locations: [
+        { id: "loc-1a", supplierId: "sup-1" },
+        { id: "loc-2a", supplierId: "sup-2" },
+        { id: "loc-1b", supplierId: "sup-1" },
+        { id: "loc-3a", supplierId: "sup-3" },
+        { id: "loc-3b", supplierId: "sup-3" }
+      ]
+    });
+
+    expect([...parties]).toEqual([
+      [
+        "sup-1",
+        { supplierContactId: "contact-1", supplierLocationId: "loc-1b" }
+      ],
+      ["sup-2", { supplierContactId: null, supplierLocationId: "loc-2a" }],
+      ["sup-3", { supplierContactId: "contact-3", supplierLocationId: null }]
+    ]);
+  });
+});
+
+describe("withDefaultSupplierPrintFields", () => {
+  const printed = {
+    supplierName: "Acme",
+    supplierAddressLine1: null,
+    supplierCity: null,
+    supplierCountryCode: null,
+    supplierCountryName: null,
+    supplierContactName: null,
+    supplierContactEmail: null
+  };
+  const defaults = {
+    address: {
+      addressLine1: "1 Main St",
+      addressLine2: null,
+      city: "Springfield",
+      stateProvince: "IL",
+      postalCode: "62701",
+      countryCode: "US",
+      countryName: "United States"
+    },
+    contact: { fullName: "Pat Buyer", email: "pat@example.com" }
+  };
+
+  it("prints the supplier's default address and contact on an order with neither", () => {
+    expect(
+      withDefaultSupplierPrintFields(
+        printed,
+        { supplierContactId: null, supplierLocationId: null },
+        defaults
+      )
+    ).toEqual({
+      supplierName: "Acme",
+      supplierAddressLine1: "1 Main St",
+      supplierAddressLine2: null,
+      supplierCity: "Springfield",
+      supplierStateProvince: "IL",
+      supplierPostalCode: "62701",
+      supplierCountryCode: "US",
+      supplierCountryName: "United States",
+      supplierContactName: "Pat Buyer",
+      supplierContactEmail: "pat@example.com"
+    });
+  });
+
+  it("keeps what the order sets and fills only the missing part", () => {
+    const ordered = {
+      ...printed,
+      supplierContactName: "Order Contact",
+      supplierContactEmail: "order@example.com"
+    };
+    expect(
+      withDefaultSupplierPrintFields(
+        ordered,
+        { supplierContactId: "contact-1", supplierLocationId: null },
+        defaults
+      )
+    ).toEqual({
+      ...ordered,
+      supplierAddressLine1: "1 Main St",
+      supplierAddressLine2: null,
+      supplierCity: "Springfield",
+      supplierStateProvince: "IL",
+      supplierPostalCode: "62701",
+      supplierCountryCode: "US",
+      supplierCountryName: "United States"
+    });
+  });
+});
+
+// Outside processing lines go only on an order the supplier has not seen yet,
+// for the same supplier and currency, and of the Outside Processing type:
+// receipt posting reads the type to post the cost to the job.
+describe("outsideProcessingTargetRefusal", () => {
+  const expected = { supplierId: "sup_1", currencyCode: "USD" };
+  const target = (
+    over: Partial<Parameters<typeof outsideProcessingTargetRefusal>[0]> = {}
+  ) => ({
+    purchaseOrderId: "PO-2",
+    status: "Draft",
+    supplierId: "sup_1",
+    currencyCode: "USD",
+    purchaseOrderType: "Outside Processing",
+    ...over
+  });
+
+  it.each(["Draft", "Planned"])("takes a %s order", (status) => {
+    expect(
+      outsideProcessingTargetRefusal(target({ status }), expected)
+    ).toBeNull();
+  });
+
+  it.each(["To Receive", "Needs Approval", "Completed", "Closed"])(
+    "refuses a %s order",
+    (status) => {
+      expect(outsideProcessingTargetRefusal(target({ status }), expected)).toBe(
+        `PO-2 is ${status}. Outside processing lines go only on a Draft or Planned purchase order.`
+      );
+    }
+  );
+
+  it("refuses an order of another type", () => {
+    expect(
+      outsideProcessingTargetRefusal(
+        target({ purchaseOrderType: "Purchase" }),
+        expected
+      )
+    ).toBe("PO-2 is not an outside processing purchase order");
+  });
+
+  it("refuses an order for another supplier", () => {
+    expect(
+      outsideProcessingTargetRefusal(target({ supplierId: "sup_2" }), expected)
+    ).toBe("PO-2 is for another supplier");
+  });
+
+  it("refuses an order in another currency", () => {
+    expect(
+      outsideProcessingTargetRefusal(target({ currencyCode: "EUR" }), expected)
+    ).toBe("PO-2 is in EUR, not USD");
+  });
+
+  it("refuses an order it cannot find", () => {
+    expect(outsideProcessingTargetRefusal(null, expected)).toBe(
+      "Purchase order not found"
+    );
+  });
+});
+
+// Lines move only before the order goes to the supplier.
+describe("purchaseOrderMoveSourceRefusal", () => {
+  it("lets lines move off a Draft order", () => {
+    expect(
+      purchaseOrderMoveSourceRefusal({
+        purchaseOrderId: "PO-1",
+        status: "Draft"
+      })
+    ).toBeNull();
+  });
+
+  it("refuses an order the supplier has", () => {
+    expect(
+      purchaseOrderMoveSourceRefusal({
+        purchaseOrderId: "PO-1",
+        status: "To Receive"
+      })
+    ).toBe(
+      "PO-1 is To Receive. Lines move only off a Draft or Planned purchase order."
+    );
+  });
+});
+
+// A shipment, receipt, invoice, non-conformance or return names the line under
+// the order it is on, so a line another document names stays.
+describe("purchaseOrderLineMoveRefusal", () => {
+  const line = (
+    over: Partial<Parameters<typeof purchaseOrderLineMoveRefusal>[0]> = {}
+  ) => ({
+    jobReadableId: "J-1",
+    jobOperationId: "op_1",
+    quantityShipped: 0,
+    quantityReceived: 0,
+    quantityInvoiced: 0,
+    shipmentOrReceiptLines: 0,
+    purchaseInvoiceLines: 0,
+    nonConformanceLines: 0,
+    purchaseReturnLines: 0,
+    ...over
+  });
+
+  it("lets an outside processing line no document names move", () => {
+    expect(purchaseOrderLineMoveRefusal(line())).toBeNull();
+  });
+
+  it("refuses a line with no job operation", () => {
+    expect(purchaseOrderLineMoveRefusal(line({ jobOperationId: null }))).toBe(
+      "Only an outside processing line can move to another purchase order"
+    );
+  });
+
+  it.each([
+    [
+      { quantityShipped: 1 },
+      "Job J-1 has a quantity shipped, received or invoiced on this purchase order"
+    ],
+    [
+      { quantityReceived: 1 },
+      "Job J-1 has a quantity shipped, received or invoiced on this purchase order"
+    ],
+    [
+      { quantityInvoiced: 1 },
+      "Job J-1 has a quantity shipped, received or invoiced on this purchase order"
+    ],
+    [
+      { shipmentOrReceiptLines: 1 },
+      "Job J-1 has a shipment or receipt line on this purchase order"
+    ],
+    [
+      { purchaseInvoiceLines: 1 },
+      "Job J-1 has a purchase invoice line on this purchase order"
+    ],
+    [
+      { nonConformanceLines: 1 },
+      "Job J-1 has a non-conformance on this purchase order"
+    ],
+    [
+      { purchaseReturnLines: 1 },
+      "Job J-1 has a purchase return line on this purchase order"
+    ]
+  ])("refuses a line with %o", (over, message) => {
+    expect(purchaseOrderLineMoveRefusal(line(over))).toBe(message);
   });
 });

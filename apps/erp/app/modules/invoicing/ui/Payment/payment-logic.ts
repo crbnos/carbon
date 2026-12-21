@@ -6,17 +6,19 @@
 // invoices, apply credits, applications history).
 
 import {
+  toBaseAmount,
+  toDocumentAmount
+} from "@carbon/database/accounting-currency";
+import { round } from "@carbon/database/precision";
+import {
   allocatePaymentFunding,
   type FundingRequest,
   type FundingScope,
   type FundingScopeIds,
   type FundingSource,
   fundableDocumentAmounts,
-  fundingScopeCovers,
-  round,
-  toBaseAmount,
-  toDocumentAmount
-} from "@carbon/utils";
+  fundingScopeCovers
+} from "@carbon/utils/payment-funding";
 import type { getInvoiceSettlements } from "~/modules/invoicing/invoicing.service";
 
 // ---------------------------------------------------------------------------
@@ -132,7 +134,7 @@ export function heldAdvanceCovering(
 // Apply to invoices / memos / reimbursements
 // ---------------------------------------------------------------------------
 
-// An open invoice for the payment's counterparty.
+/** An open invoice for the payment's counterparty. */
 export type OpenInvoice = {
   id: string;
   invoiceId: string;
@@ -167,7 +169,7 @@ export type ExistingApplication = {
   appliedDate: string;
 };
 
-// The invoice's read-only fields plus the editable selection state.
+/** The invoice's read-only fields plus the editable selection state. */
 export type ApplyRow = {
   sourceAmount: number;
   id: string;
@@ -189,7 +191,7 @@ export type ApplyRow = {
 
 export type AmountField = "appliedAmount" | "discountAmount" | "writeOffAmount";
 
-// Which kind of document the payment settles.
+/** Which kind of document the payment settles. */
 export type ApplyTargets = {
   isReceipt: boolean;
   isRefund: boolean;
@@ -499,7 +501,7 @@ export function buildApplications(
 // Apply available credits (memos)
 // ---------------------------------------------------------------------------
 
-// A posted, balance-reducing memo the party can apply to an open invoice.
+/** A posted, balance-reducing memo the party can apply to an open invoice. */
 export type AvailableCredit = {
   id: string;
   memoId: string;

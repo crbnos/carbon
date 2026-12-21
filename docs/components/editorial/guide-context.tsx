@@ -25,7 +25,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type ReactNode,
+  type ReactNode
 } from "react";
 import { flushSync } from "react-dom";
 
@@ -53,7 +53,8 @@ export type GuideFlow = { slug: string; name: string; firstIndex: number };
 export function flowsOf(chapters: GuideChapter[]): GuideFlow[] {
   const out: GuideFlow[] = [];
   chapters.forEach((c, i) => {
-    if (!out.some((f) => f.slug === c.flow)) out.push({ slug: c.flow, name: c.flowName, firstIndex: i });
+    if (!out.some((f) => f.slug === c.flow))
+      out.push({ slug: c.flow, name: c.flowName, firstIndex: i });
   });
   return out;
 }
@@ -61,7 +62,7 @@ export function flowsOf(chapters: GuideChapter[]): GuideFlow[] {
 /** The chapters belonging to one flow, each paired with its global index. */
 export function chaptersInFlow(
   chapters: GuideChapter[],
-  flow: string,
+  flow: string
 ): { chapter: GuideChapter; index: number }[] {
   return chapters
     .map((chapter, index) => ({ chapter, index }))
@@ -78,7 +79,10 @@ type GuideCtx = {
 
 const Ctx = createContext<GuideCtx | null>(null);
 
-type ViewTransitionLike = { finished?: Promise<unknown>; ready?: Promise<unknown> };
+type ViewTransitionLike = {
+  finished?: Promise<unknown>;
+  ready?: Promise<unknown>;
+};
 type DocWithVT = Document & {
   startViewTransition?: (cb: () => void) => ViewTransitionLike;
 };
@@ -91,7 +95,7 @@ const CHROME = 116;
 export function GuideProvider({
   chapters,
   initialSlug,
-  children,
+  children
 }: {
   chapters: GuideChapter[];
   initialSlug: string;
@@ -99,9 +103,12 @@ export function GuideProvider({
 }) {
   const initialChapter = Math.max(
     0,
-    chapters.findIndex((c) => c.slug === initialSlug),
+    chapters.findIndex((c) => c.slug === initialSlug)
   );
-  const [active, setActive] = useState<Pos>({ chapter: initialChapter, item: 0 });
+  const [active, setActive] = useState<Pos>({
+    chapter: initialChapter,
+    item: 0
+  });
 
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -117,7 +124,10 @@ export function GuideProvider({
     if (!id) return;
     const target = document.getElementById(id);
     if (!target) return;
-    const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - CHROME - 16);
+    const top = Math.max(
+      0,
+      target.getBoundingClientRect().top + window.scrollY - CHROME - 16
+    );
     window.scrollTo(smooth ? { top } : { top, behavior: "auto" });
   }, []);
 
@@ -139,7 +149,9 @@ export function GuideProvider({
       const anchor = pos.item > 0 ? (chapter.items[pos.item]?.id ?? "") : "";
       // Mirror the active section in the URL so a sidebar click is shareable: land on
       // /guides/<slug>#<section-id> (or bare /guides/<slug> for the chapter top).
-      const url = anchor ? `/guides/${chapter.slug}#${anchor}` : `/guides/${chapter.slug}`;
+      const url = anchor
+        ? `/guides/${chapter.slug}#${anchor}`
+        : `/guides/${chapter.slug}`;
 
       // Suppress the scrollspy while we drive the scroll programmatically.
       isUserScrolling.current = true;
@@ -152,7 +164,9 @@ export function GuideProvider({
         // Same chapter — glide to the targeted section, or back up to the top.
         setActive(pos);
         window.history.replaceState(null, "", url);
-        requestAnimationFrame(() => (anchor ? scrollToAnchor(anchor, true) : scrollToTop(true)));
+        requestAnimationFrame(() =>
+          anchor ? scrollToAnchor(anchor, true) : scrollToTop(true)
+        );
         return;
       }
 
@@ -180,7 +194,7 @@ export function GuideProvider({
 
       window.history.replaceState(null, "", url);
     },
-    [chapters, scrollToAnchor, scrollToTop],
+    [chapters, scrollToAnchor, scrollToTop]
   );
 
   // The header wordmark fires `carbon:home` (a plain <Link href="/"> can't reset the
@@ -208,7 +222,9 @@ export function GuideProvider({
           closestItem = i;
         }
       }
-      setActive((p) => (p.item === closestItem ? p : { ...p, item: closestItem }));
+      setActive((p) =>
+        p.item === closestItem ? p : { ...p, item: closestItem }
+      );
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });

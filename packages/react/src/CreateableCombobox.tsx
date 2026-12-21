@@ -18,6 +18,7 @@ import { InlineTrigger } from "./InlineTrigger";
 import type { PickerListOption } from "./PickerList";
 import { PickerList } from "./PickerList";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
+import { Spinner } from "./Spinner";
 import { TruncatedTooltipText } from "./TruncatedTooltipText";
 import { cn } from "./utils/cn";
 import { optionLabelText, withDistinctHelpers } from "./utils/react";
@@ -55,6 +56,8 @@ export type CreatableComboboxProps = Omit<
    * shows only while searching. */
   createOptionText?: (search: string) => string;
   itemHeight?: number;
+  /** Shows a spinner on the trigger while the options or a lookup load. */
+  isLoading?: boolean;
 };
 
 const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
@@ -76,6 +79,7 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
       inlinePlaceholder,
       onCreateOption,
       createOptionText,
+      isLoading = false,
       ...props
     },
     ref
@@ -164,6 +168,8 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
                   "min-w-[160px]",
                   !value && "text-muted-foreground truncate"
                 )}
+                icon={isLoading ? <Spinner className="size-3" /> : undefined}
+                aria-busy={isLoading || undefined}
                 ref={ref}
                 {...props}
                 disabled={isReadOnly}
@@ -177,7 +183,7 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
                     {selectedOption?.label}
                   </TruncatedTooltipText>
                 ) : (
-                  <span className="!text-muted-foreground">
+                  <span className="block min-w-0 flex-1 truncate text-left !text-muted-foreground">
                     {placeholder ?? t`Select`}
                   </span>
                 )}

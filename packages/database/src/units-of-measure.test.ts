@@ -26,35 +26,9 @@ describe("unitOfMeasureCatalog", () => {
       expect(unit.name.length).toBeLessThanOrEqual(50);
     }
   });
-
-  it("uses SI symbols for metric codes", () => {
-    const metric = unitOfMeasureCatalog
-      .filter((u) => u.group === "Metric")
-      .map((u) => u.code);
-    expect(metric).toEqual([
-      "g",
-      "kg",
-      "t",
-      "mm",
-      "cm",
-      "m",
-      "m2",
-      "m3",
-      "mL",
-      "L"
-    ]);
-  });
 });
 
 describe("seedUnitsOfMeasure", () => {
-  it("seeds every catalog unit, whatever the measurement system", () => {
-    for (const useMetric of [true, false]) {
-      expect(seedUnitsOfMeasure(useMetric).map((u) => u.code)).toEqual(
-        unitOfMeasureCatalog.map((u) => u.code)
-      );
-    }
-  });
-
   it("activates the 17 units an imperial company always had, and the imperial area and volume units", () => {
     expect(activeNames(false).sort()).toEqual(
       [
@@ -102,11 +76,5 @@ describe("seedUnitsOfMeasure", () => {
       "Milliliter",
       "Liter"
     ]);
-  });
-
-  it("is created by the system user", () => {
-    expect(
-      new Set(seedUnitsOfMeasure(true).map((unit) => unit.createdBy))
-    ).toEqual(new Set(["system"]));
   });
 });

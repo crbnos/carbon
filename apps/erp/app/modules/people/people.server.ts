@@ -2,7 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
+import {
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal
+} from "@carbon/api/refusal";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { z } from "zod";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
@@ -31,17 +36,22 @@ const shiftInput = z.object({
 });
 
 /**
- * Create a shift.
+ * Create a work shift at a location.
  *
  * @remarks
- * Saves a work schedule at a location: its start and end times and the days
- * of the week it runs.
+ * Saves the shift: its name, start and end times, the weekdays it runs and
+ * the location. Then marks the company's active jobs as needing a new
+ * schedule, because a new shift adds hours to the work centers that run all
+ * of the location's shifts. Answers the new shift's `id`.
+ *
+ * @param startTime - Start of the shift, as a time of day.
+ * @param endTime - End of the shift, as a time of day.
  *
  * @mcp
  */
 export const createShift = defineServiceFn({
   input: shiftInput,
-  permission: { create: "people" },
+  permission: { "people.shifts": "Create" },
   async run(ctx, shift) {
     const created = await service.upsertShift(ctx.asCaller.supabase, {
       ...shift,
@@ -49,7 +59,10 @@ export const createShift = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to create shift", created.error);
+      return new InternalFailure({
+        message: "Failed to create shift",
+        cause: created.error
+      });
     }
     // A new location shift adds hours to every work center that runs all of
     // the location's shifts.
@@ -64,19 +77,21 @@ export const createShift = defineServiceFn({
 });
 
 /**
- * Change a shift.
+ * Change a work shift's name, times, weekdays or location.
  *
  * @remarks
- * Saves the shift, then marks the company's active jobs as needing a new
- * schedule, because the hours people can work have changed. Refused when the
- * shift is not the company's.
+ * Changes the shift with `id`. Then marks the company's active jobs as
+ * needing a new schedule, because the hours people can work have changed.
+ * Refused when the shift is not the company's.
+ *
+ * @param id - The shift to change.
  *
  * @mcp
  */
 export const updateShift = defineServiceFn({
   input: shiftInput.extend({ id: z.string().min(1) }),
   // The route gated on create; the write runs under the update policy.
-  permission: { create: "people", update: "people" },
+  permission: { "people.shifts": "Edit" },
   async run(ctx, shift) {
     const previous = await ctx.asCaller.supabase
       .from("shift")
@@ -85,7 +100,10 @@ export const updateShift = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return ctx.error("internal", "Failed to update shift", previous.error);
+      return new InternalFailure({
+        message: "Failed to update shift",
+        cause: previous.error
+      });
     }
     const updated = await service.upsertShift(ctx.asCaller.supabase, {
       ...shift,
@@ -93,9 +111,13 @@ export const updateShift = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update shift", updated.error);
+      return new InternalFailure({
+        message: "Failed to update shift",
+        cause: updated.error
+      });
     }
-    if (!updated.data) return ctx.error("notFound", "Shift not found");
+    if (!updated.data)
+      return new NotFoundRefusal({ message: "Shift not found" });
     // A shift moved to another location also changes the hours of the
     // stations it leaves behind, which the shift-scoped notice cannot see.
     const moved =
@@ -111,17 +133,18 @@ export const updateShift = defineServiceFn({
 });
 
 /**
- * Change a person's job: title, start date, location, shift, department,
- * manager, and the project time fields (labor category, FLSA status,
- * officer, timesheet required).
+ * Change a person's job: title, location, shift, department, manager and time fields.
  *
  * @remarks
- * Every id is checked against the company, and the person's shift
- * assignment for scheduling is kept in step with the job, in one
- * transaction. Then the company's active jobs are marked as needing a new
- * schedule. Refused when the person, location, shift, department, manager
- * or labor category is not in the company. `isOfficer` and
- * `timesheetRequired` left out keep their stored values.
+ * The project time fields are labor category, FLSA status, officer and
+ * timesheet required. Every id is checked against the company, and the
+ * person's shift assignment for scheduling is kept in step with the job, in
+ * one transaction. Then the company's active jobs are marked as needing a
+ * new schedule. Refused when the person, location, shift, department,
+ * manager or labor category is not in the company. `locationId`, `isOfficer`
+ * and `timesheetRequired` left out keep their stored values.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp
  */
@@ -130,7 +153,7 @@ export const updatePersonJob = defineServiceFn({
     employeeId: z.string().min(1),
     customFields: customFieldValues.optional()
   }),
-  permission: { update: "people" },
+  permission: { "people.employees": "Edit" },
   async run(ctx, { employeeId, ...job }) {
     const updated = await service.updateEmployeeJob(
       ctx.asSystem.pg,
@@ -142,7 +165,10 @@ export const updatePersonJob = defineServiceFn({
       }
     );
     if (updated.error) {
-      return ctx.error("internal", "Failed to update job", updated.error);
+      return new InternalFailure({
+        message: "Failed to update job",
+        cause: updated.error
+      });
     }
     await notifyScheduleInputsChanged(
       ctx.company.id,
@@ -152,14 +178,16 @@ export const updatePersonJob = defineServiceFn({
     return { employeeId };
   }
 });
-// The person timecard page has always let anyone with people view clock a
-// person in or out and edit their entries. That is kept as it was, so these
-// stay unpublished: an API key with view access must not write time.
+// The person timecard page lets anyone with Timecards view clock a person in
+// or out (row-level security still asks Create / Edit for someone else's
+// entry); adding, changing and deleting an entry state the level the write
+// needs. These stay unpublished: an API key with view access must not write
+// time.
 
 /** Clock a person in. Refused when they are already clocked in. */
 export const clockInPerson = defineServiceFn({
   input: z.object({ employeeId: z.string().min(1) }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "View" },
   async run(ctx, { employeeId }) {
     const result = await service.clockIn(ctx.asCaller.supabase, {
       employeeId,
@@ -178,7 +206,7 @@ export const clockOutPerson = defineServiceFn({
     employeeId: z.string().min(1),
     note: z.string().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "View" },
   async run(ctx, { employeeId, note }) {
     const result = await service.clockOut(ctx.asCaller.supabase, {
       employeeId,
@@ -200,7 +228,7 @@ export const addPersonTimeCardEntry = defineServiceFn({
     clockIn: z.string().min(1),
     clockOut: z.string().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "Create" },
   async run(ctx, entry) {
     const created = await service.createTimeCardEntry(ctx.asCaller.supabase, {
       employeeId: entry.employeeId,
@@ -210,7 +238,10 @@ export const addPersonTimeCardEntry = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error) {
-      return ctx.error("internal", "Failed to add entry", created.error);
+      return new InternalFailure({
+        message: "Failed to add entry",
+        cause: created.error
+      });
     }
     return { id: created.data.id };
   }
@@ -224,7 +255,7 @@ export const updatePersonTimeCardEntry = defineServiceFn({
     clockOut: z.string().optional(),
     note: z.string().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "Edit" },
   async run(ctx, entry) {
     const updated = await service.updateTimeCardEntry(ctx.asCaller.supabase, {
       entryId: entry.entryId,
@@ -234,7 +265,10 @@ export const updatePersonTimeCardEntry = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return ctx.error("internal", "Failed to update entry", updated.error);
+      return new InternalFailure({
+        message: "Failed to update entry",
+        cause: updated.error
+      });
     }
     return { id: entry.entryId };
   }
@@ -243,14 +277,17 @@ export const updatePersonTimeCardEntry = defineServiceFn({
 /** Delete a time card entry. */
 export const deletePersonTimeCardEntry = defineServiceFn({
   input: z.object({ entryId: z.string().min(1) }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "Full" },
   async run(ctx, { entryId }) {
     const deleted = await service.deleteTimeCardEntry(
       ctx.asCaller.supabase,
       entryId
     );
     if (deleted.error) {
-      return ctx.error("internal", "Failed to delete entry", deleted.error);
+      return new InternalFailure({
+        message: "Failed to delete entry",
+        cause: deleted.error
+      });
     }
     return { id: entryId };
   }
@@ -259,7 +296,7 @@ export const deletePersonTimeCardEntry = defineServiceFn({
 /** Clock the caller in. Refused when they are already clocked in. */
 export const clockInSelf = defineServiceFn({
   input: z.object({}),
-  permission: {},
+  permission: "employee",
   async run(ctx) {
     const result = await service.clockIn(ctx.asCaller.supabase, {
       employeeId: ctx.auditUserId,
@@ -281,7 +318,7 @@ export const clockOutSelf = defineServiceFn({
     clockOut: z.string().optional(),
     note: z.string().optional()
   }),
-  permission: {},
+  permission: "employee",
   async run(ctx, { clockOut: at, note }) {
     const result = await service.clockOut(ctx.asCaller.supabase, {
       employeeId: ctx.auditUserId,
@@ -297,79 +334,88 @@ export const clockOutSelf = defineServiceFn({
   }
 });
 /**
- * Delete attribute
+ * Deactivate a person attribute.
+ *
+ * @remarks
+ * Marks the attribute inactive, so it no longer appears in reads. The stored
+ * values stay. Fails when no attribute with `attributeId` can be changed by
+ * the caller.
  *
  * @mcp destructive
  */
 export const deleteAttribute = defineServiceFn({
   input: z.looseObject({ attributeId: z.string() }),
-  permission: { delete: "people" },
+  permission: { "people.attributes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteAttribute(
-        ctx.asCaller.supabase,
-        input.attributeId as never
-      )
+      await service.deleteAttribute(ctx.asCaller.supabase, input.attributeId)
     );
   }
 });
 
 /**
- * Delete attribute category
+ * Deactivate a person attribute category.
+ *
+ * @remarks
+ * Marks the category inactive, so it no longer appears in reads. Fails when
+ * no category with `attributeCategoryId` can be changed by the caller.
  *
  * @mcp destructive
  */
 export const deleteAttributeCategory = defineServiceFn({
   input: z.looseObject({ attributeCategoryId: z.string() }),
-  permission: { delete: "people" },
+  permission: { "people.attributes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.deleteAttributeCategory(
         ctx.asCaller.supabase,
-        input.attributeCategoryId as never
+        input.attributeCategoryId
       )
     );
   }
 });
 
 /**
- * Delete department
+ * Delete a department.
+ *
+ * @remarks
+ * Removes the department row. Fails when no department with `departmentId`
+ * can be deleted by the caller, or when the database refuses the delete.
  *
  * @mcp destructive
  */
 export const deleteDepartment = defineServiceFn({
   input: z.looseObject({ departmentId: z.string() }),
-  permission: { delete: "people" },
+  permission: { "people.departments": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteDepartment(
-        ctx.asCaller.supabase,
-        input.departmentId as never
-      )
+      await service.deleteDepartment(ctx.asCaller.supabase, input.departmentId)
     );
   }
 });
 
 /**
- * Delete holiday
+ * Delete a company holiday.
+ *
+ * @remarks
+ * Removes the holiday row, then marks the company's active jobs as needing a
+ * new schedule, because the working days changed. Fails when no holiday with
+ * `holidayId` can be deleted by the caller.
  *
  * @mcp destructive
  */
 export const deleteHoliday = defineServiceFn({
   input: z.looseObject({ holidayId: z.string() }),
-  permission: { delete: "people" },
+  permission: { "people.holidays": "Full" },
   async run(ctx, input) {
     const deleted = unwrap(
       ctx,
-      await service.deleteHoliday(
-        ctx.asCaller.supabase,
-        input.holidayId as never
-      )
+      await service.deleteHoliday(ctx.asCaller.supabase, input.holidayId)
     );
-    if (deleted instanceof CarbonError) return deleted;
+    if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -380,19 +426,25 @@ export const deleteHoliday = defineServiceFn({
 });
 
 /**
- * Delete shift
+ * Deactivate a work shift.
+ *
+ * @remarks
+ * Marks the shift inactive, so it no longer appears in shift reads. It does
+ * not clear the shift from people already assigned to it. Then marks the
+ * company's active jobs as needing a new schedule. Fails when no shift with
+ * `shiftId` can be changed by the caller.
  *
  * @mcp destructive
  */
 export const deleteShift = defineServiceFn({
   input: z.looseObject({ shiftId: z.string() }),
-  permission: { delete: "people" },
+  permission: { "people.shifts": "Full" },
   async run(ctx, input) {
     const deleted = unwrap(
       ctx,
-      await service.deleteShift(ctx.asCaller.supabase, input.shiftId as never)
+      await service.deleteShift(ctx.asCaller.supabase, input.shiftId)
     );
-    if (deleted instanceof CarbonError) return deleted;
+    if (isServiceError(deleted)) return deleted;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "shift",
@@ -404,26 +456,26 @@ export const deleteShift = defineServiceFn({
 });
 
 /**
- * Get attribute
+ * Get an active person attribute with its category name.
  *
  * @mcp read
  */
 export const getAttribute = defineServiceFn({
   input: z.looseObject({ attributeId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.attributes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAttribute(
-        ctx.asCaller.supabase,
-        input.attributeId as never
-      )
+      await service.getAttribute(ctx.asCaller.supabase, input.attributeId)
     );
   }
 });
 
 /**
- * Get attribute categories
+ * List the active attribute categories, each with its active attributes.
+ *
+ * @remarks
+ * Sorted by name. `search` matches the category name.
  *
  * @mcp read
  */
@@ -437,46 +489,49 @@ export const getAttributeCategories = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { view: "people" },
+  permission: { "people.attributes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getAttributeCategories(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get attribute category
+ * Get an attribute category with its active attributes.
+ *
+ * @param id - The attribute category's id.
  *
  * @mcp read
  */
 export const getAttributeCategory = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.attributes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAttributeCategory(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getAttributeCategory(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get attribute data types
+ * List the data types an attribute can hold.
+ *
+ * @remarks
+ * Each type says whether the value is a boolean, date, number, text, user or
+ * file. Pass the type's id as `attributeDataTypeId` to insertAttribute.
  *
  * @mcp read
  */
 export const getAttributeDataTypes = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "people" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -486,32 +541,29 @@ export const getAttributeDataTypes = defineServiceFn({
 });
 
 /**
- * Get department
+ * Get a department by id.
  *
  * @mcp read
  */
 export const getDepartment = defineServiceFn({
   input: z.looseObject({ departmentId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.departments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getDepartment(
-        ctx.asCaller.supabase,
-        input.departmentId as never
-      )
+      await service.getDepartment(ctx.asCaller.supabase, input.departmentId)
     );
   }
 });
 
 /**
- * Get departments list
+ * List every department's id and name, sorted by name.
  *
  * @mcp read
  */
 export const getDepartmentsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "people" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -521,13 +573,16 @@ export const getDepartmentsList = defineServiceFn({
 });
 
 /**
- * Get departments tree
+ * List every department's id, name and parent department id.
+ *
+ * @remarks
+ * Sorted by name. Build the hierarchy from `parentDepartmentId`.
  *
  * @mcp read
  */
 export const getDepartmentsTree = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "people" },
+  permission: { "people.departments": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -537,19 +592,21 @@ export const getDepartmentsTree = defineServiceFn({
 });
 
 /**
- * Get employee job
+ * Get a person's job record: title, location, shift, department and manager.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp read
  */
 export const getEmployeeJob = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.employees": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getEmployeeJob(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -557,19 +614,21 @@ export const getEmployeeJob = defineServiceFn({
 });
 
 /**
- * Get employee summary
+ * Get a person's summary row from the employee summary view.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp read
  */
 export const getEmployeeSummary = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.employees": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getEmployeeSummary(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -577,23 +636,26 @@ export const getEmployeeSummary = defineServiceFn({
 });
 
 /**
- * Get holiday
+ * Get a company holiday by id.
  *
  * @mcp read
  */
 export const getHoliday = defineServiceFn({
   input: z.looseObject({ holidayId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.holidays": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getHoliday(ctx.asCaller.supabase, input.holidayId as never)
+      await service.getHoliday(ctx.asCaller.supabase, input.holidayId)
     );
   }
 });
 
 /**
- * Get holidays
+ * List the company's holidays, earliest date first.
+ *
+ * @remarks
+ * `search` matches the holiday name.
  *
  * @mcp read
  */
@@ -607,27 +669,27 @@ export const getHolidays = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.holidays": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getHolidays(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get holiday years
+ * List the years that have company holidays.
  *
  * @mcp read
  */
 export const getHolidayYears = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "people" },
+  permission: { "people.holidays": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -637,7 +699,11 @@ export const getHolidayYears = defineServiceFn({
 });
 
 /**
- * Get people
+ * List the company's people, each with their attribute values.
+ *
+ * @remarks
+ * `search` matches the person's full name. Each person carries `attributes`, keyed by
+ * attribute id, with the stored value and its data type.
  *
  * @mcp read
  */
@@ -651,37 +717,40 @@ export const getPeople = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.employees": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getPeople(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get shift
+ * Get an active shift by id.
  *
  * @mcp read
  */
 export const getShift = defineServiceFn({
   input: z.looseObject({ shiftId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.shifts": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getShift(ctx.asCaller.supabase, input.shiftId as never)
+      await service.getShift(ctx.asCaller.supabase, input.shiftId)
     );
   }
 });
 
 /**
- * Get shifts
+ * List the company's active shifts, ordered by location.
+ *
+ * @remarks
+ * `search` matches the shift name.
  *
  * @mcp read
  */
@@ -695,47 +764,49 @@ export const getShifts = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.shifts": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getShifts(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get shifts list
+ * List the id and name of active shifts, sorted by name.
+ *
+ * @param locationId - Only shifts at this location. Null for all locations.
  *
  * @mcp read
  */
 export const getShiftsList = defineServiceFn({
   input: z.looseObject({ locationId: z.string().nullable() }),
-  permission: { view: "people" },
+  permission: "employee",
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getShiftsList(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
 });
 
 /**
- * Get employee shifts
+ * List each person's assigned shift as an employee id and shift id pair.
  *
  * @mcp read
  */
 export const getEmployeeShifts = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "people" },
+  permission: { "people.employees": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -745,13 +816,13 @@ export const getEmployeeShifts = defineServiceFn({
 });
 
 /**
- * Get employee departments
+ * List each person's department as an employee id and department id pair.
  *
  * @mcp read
  */
 export const getEmployeeDepartments = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "people" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -764,27 +835,39 @@ export const getEmployeeDepartments = defineServiceFn({
 });
 
 /**
- * Get shifts with times
+ * List a location's active shifts with start time, end time and weekdays.
+ *
+ * @remarks
+ * Sorted by name.
  *
  * @mcp read
  */
 export const getShiftsWithTimes = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { view: "people" },
+  permission: "employee",
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getShiftsWithTimes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.locationId as never
+        input.locationId
       )
     );
   }
 });
 
 /**
- * Insert attribute
+ * Create a person attribute in a category.
+ *
+ * @remarks
+ * The new attribute goes last in its category. Answers the new attribute's
+ * `id`.
+ *
+ * @param attributeDataTypeId - The data type, from getAttributeDataTypes.
+ * @param userAttributeCategoryId - The category the attribute belongs to.
+ * @param listOptions - The choices, for a list attribute.
+ * @param canSelfManage - Whether people may edit their own value.
  *
  * @mcp
  */
@@ -796,20 +879,24 @@ export const insertAttribute = defineServiceFn({
     listOptions: z.array(z.string()).optional(),
     canSelfManage: z.boolean()
   }),
-  permission: { create: "people" },
+  permission: { "people.attributes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.insertAttribute(
         ctx.asCaller.supabase,
-        payload(ctx, input).withoutCompany().forCreate() as never
+        payload(ctx, input).withoutCompany().forCreate()
       )
     );
   }
 });
 
 /**
- * Insert attribute category
+ * Create a person attribute category.
+ *
+ * @remarks
+ * Answers the new category's `id`.
+ *
  *
  * @mcp
  */
@@ -819,63 +906,78 @@ export const insertAttributeCategory = defineServiceFn({
     emoji: z.string().optional(),
     public: z.boolean()
   }),
-  permission: { create: "people" },
+  permission: { "people.attributes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.insertAttributeCategory(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Insert employee job
+ * Create a person's job record with a location.
+ *
+ * @remarks
+ * Writes an `employeeJob` row for the person with `id`. Use updatePersonJob
+ * to fill in the rest.
+ *
+ * @param id - The person's user id.
  *
  * @mcp
  */
 export const insertEmployeeJob = defineServiceFn({
   input: z.looseObject({ id: z.string(), locationId: z.string() }),
-  permission: { create: "people" },
+  permission: { "people.employees": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.insertEmployeeJob(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update attribute
+ * Change a person attribute's name, list options or self-manage flag.
+ *
+ * @remarks
+ * Changes the attribute with `id`. `listOptions` left out is cleared. Fails
+ * when no attribute with `id` can be changed by the caller.
+ *
+ * @param id - The attribute to change. Required.
  *
  * @mcp
  */
 export const updateAttribute = defineServiceFn({
   input: z.looseObject({
-    id: z.string().optional(),
+    id: z.string(),
     name: z.string(),
     listOptions: z.array(z.string()).optional(),
     canSelfManage: z.boolean()
   }),
-  permission: { update: "people" },
+  permission: { "people.attributes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.updateAttribute(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update attribute category
+ * Change an attribute category's name, emoji or visibility.
+ *
+ * @remarks
+ * Changes the category with `id`.
  *
  * @mcp
  */
@@ -886,20 +988,26 @@ export const updateAttributeCategory = defineServiceFn({
     emoji: z.string().optional(),
     public: z.boolean()
   }),
-  permission: { update: "people" },
+  permission: { "people.attributes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.updateAttributeCategory(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Update attribute sort order
+ * Set the sort order of several attributes.
+ *
+ * @remarks
+ * Writes `sortOrder` on each listed attribute.
+ *
+ * @param updates - One entry per attribute: its `id` and the new
+ *   `sortOrder`.
  *
  * @mcp
  */
@@ -907,23 +1015,30 @@ export const updateAttributeSortOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "people" },
+  permission: { "people.attributes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       ...(await service.updateAttributeSortOrder(
         ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
+        input.updates.map(({ id, sortOrder }) => ({
+          id,
+          sortOrder,
+          updatedBy: ctx.auditUserId
+        }))
       ))
     );
   }
 });
 
 /**
- * Create a department
+ * Create a department.
  *
  * @remarks
- * Upsert department
+ * Saves a department with a name and an optional parent department. Answers
+ * the new department.
+ *
+ * @param parentDepartmentId - The department this one sits under.
  *
  * @mcp
  */
@@ -931,29 +1046,31 @@ export const createDepartment = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     parentDepartmentId: z.string().optional(),
-    customFields: z.unknown().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    customFields: customFieldValues.optional()
   }),
-  permission: { create: "people" },
+  permission: { "people.departments": "Create" },
   async run(ctx, input) {
+    // A create only creates: an `id` would make the upsert below change
+    // an existing record instead.
+    const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
       await service.upsertDepartment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, fields).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a department
+ * Change a department's name or parent.
  *
  * @remarks
- * Upsert department
+ * Changes the department with `id`.
+ *
+ * @param id - The department to change.
+ * @param parentDepartmentId - The department this one sits under.
  *
  * @mcp
  */
@@ -962,30 +1079,32 @@ export const updateDepartment = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       parentDepartmentId: z.string().optional(),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The department to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "people" },
+  permission: { "people.departments": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertDepartment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a holiday
+ * Create a company holiday.
  *
  * @remarks
- * Upsert holiday
+ * Saves a holiday with a name and a date. Then marks the company's active
+ * jobs as needing a new schedule, because the working days changed.
+ *
+ * @param id - Leave out. The new holiday gets its own id. Use updateHoliday
+ *   to change one.
+ * @param date - The day of the holiday, ISO 8601 (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -993,22 +1112,22 @@ export const createHoliday = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
     date: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe("Leave out. The new holiday gets its own id.")
       .optional()
   }),
-  permission: { create: "people" },
+  permission: { "people.holidays": "Create" },
   async run(ctx, input) {
     const saved = unwrap(
       ctx,
       await service.upsertHoliday(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
-    if (saved instanceof CarbonError) return saved;
+    if (isServiceError(saved)) return saved;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -1019,10 +1138,14 @@ export const createHoliday = defineServiceFn({
 });
 
 /**
- * Update a holiday
+ * Change a company holiday's name or date.
  *
  * @remarks
- * Upsert holiday
+ * Changes the holiday with `id`, then marks the company's active jobs as
+ * needing a new schedule, because the working days changed.
+ *
+ * @param id - The holiday to change.
+ * @param date - The day of the holiday, ISO 8601 (YYYY-MM-DD).
  *
  * @mcp
  */
@@ -1031,23 +1154,20 @@ export const updateHoliday = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       date: z.string().min(1),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The holiday to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "people" },
+  permission: { "people.holidays": "Edit" },
   async run(ctx, input) {
     const saved = unwrap(
       ctx,
       await service.upsertHoliday(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
-    if (saved instanceof CarbonError) return saved;
+    if (isServiceError(saved)) return saved;
     await notifyScheduleInputsChanged(
       ctx.company.id,
       "location",
@@ -1058,7 +1178,15 @@ export const updateHoliday = defineServiceFn({
 });
 
 /**
- * Create time card entry
+ * Add a time card entry for a person.
+ *
+ * @remarks
+ * Answers the new entry's `id`.
+ *
+ * @param employeeId - The person's user id.
+ * @param clockIn - When the person clocked in, as a timestamp.
+ * @param clockOut - When the person clocked out. Leave out for an entry that
+ *   is still open.
  *
  * @mcp
  */
@@ -1069,51 +1197,57 @@ export const createTimeCardEntry = defineServiceFn({
     clockOut: z.string().nullable().optional(),
     note: z.string().nullable().optional()
   }),
-  permission: { create: "people" },
+  permission: { "people.timecards": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.createTimeCardEntry(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Delete time card entry
+ * Delete a time card entry.
+ *
+ * @remarks
+ * Removes the entry. Fails when no entry with `entryId` can be deleted by
+ * the caller.
  *
  * @mcp destructive
  */
 export const deleteTimeCardEntry = defineServiceFn({
   input: z.looseObject({ entryId: z.string() }),
-  permission: { delete: "people" },
+  permission: { "people.timecards": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteTimeCardEntry(
-        ctx.asCaller.supabase,
-        input.entryId as never
-      )
+      await service.deleteTimeCardEntry(ctx.asCaller.supabase, input.entryId)
     );
   }
 });
 
 /**
- * Get open clock entry
+ * Get a person's open time card entry, the one with no clock-out.
+ *
+ * @remarks
+ * Answers null when the person is not clocked in.
+ *
+ * @param employeeId - The person's user id.
  *
  * @mcp read
  */
 export const getOpenClockEntry = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.employees": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getOpenClockEntry(
         ctx.asCaller.supabase,
-        input.employeeId as never,
+        input.employeeId,
         ctx.company.id
       )
     );
@@ -1121,26 +1255,27 @@ export const getOpenClockEntry = defineServiceFn({
 });
 
 /**
- * Get time card entry
+ * Get a time card entry by id.
  *
  * @mcp read
  */
 export const getTimeCardEntry = defineServiceFn({
   input: z.looseObject({ entryId: z.string() }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getTimeCardEntry(
-        ctx.asCaller.supabase,
-        input.entryId as never
-      )
+      await service.getTimeCardEntry(ctx.asCaller.supabase, input.entryId)
     );
   }
 });
 
 /**
- * Get time card entries
+ * List a person's time card entries, latest clock-in first.
+ *
+ * @param employeeId - The person's user id.
+ * @param from - Only entries that clocked in at or after this time.
+ * @param to - Only entries that clocked in at or before this time.
  *
  * @mcp read
  */
@@ -1150,20 +1285,23 @@ export const getTimeCardEntries = defineServiceFn({
     from: z.string().optional(),
     to: z.string().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getTimeCardEntries(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get timecard entries
+ * List the company's time card entries with employee names, latest clock-in first.
+ *
+ * @remarks
+ * `search` matches first or last name.
  *
  * @mcp read
  */
@@ -1177,14 +1315,14 @@ export const getTimecardEntries = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "people" },
+  permission: { "people.timecards": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getTimecardEntries(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1208,21 +1346,27 @@ export const getPayrollPeriodTotals = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { view: "people" },
+  permission: { "people.payrollTotals": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getPayrollPeriodTotals(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Update time card entry
+ * Change a time card entry's clock-in, clock-out or note.
+ *
+ * @remarks
+ * Changes the entry with `entryId`. A field left out is written as null.
+ * Fails when no entry with `entryId` can be changed by the caller.
+ *
+ * @param entryId - The time card entry to change.
  *
  * @mcp
  */
@@ -1233,13 +1377,13 @@ export const updateTimeCardEntry = defineServiceFn({
     clockOut: z.string().nullable().optional(),
     note: z.string().nullable().optional()
   }),
-  permission: { update: "people" },
+  permission: { "people.timecards": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.updateTimeCardEntry(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }

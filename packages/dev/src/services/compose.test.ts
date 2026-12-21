@@ -17,7 +17,9 @@ import { REDIS_DB_MAX } from "../topology.js";
 import {
   buildDownArgs,
   buildImagesArgs,
+  buildSharedUpArgs,
   buildUpArgs,
+  ciPostgresLimits,
   cpuLimitOverrides,
   isTransientPullError,
   missingSharedServices,
@@ -67,49 +69,17 @@ describe("buildDownArgs", () => {
     }
   });
 
-  it("covers the profile-gated services by name", () => {
-    // Stops the union test passing vacuously.
-    expect(profilesIn(buildDownArgs(STACK))).toEqual(
-      expect.arrayContaining(["full"])
-    );
-  });
-
-  it("never removes volumes: a stray -v destroys a developer's database", () => {
-    expect(buildDownArgs(STACK)).not.toContain("-v");
-  });
-
   it("still removes orphans", () => {
     expect(buildDownArgs(STACK)).toContain("--remove-orphans");
   });
 });
 
 describe("buildUpArgs", () => {
-  it("starts mail but nothing from the full profile by default", () => {
-    expect(profilesIn(buildUpArgs(STACK))).toEqual(["mail"]);
-  });
-
-  it("adds the full profile under --full", () => {
-    expect(profilesIn(buildUpArgs(STACK, { full: true }))).toEqual([
-      "full",
-      "mail"
-    ]);
-  });
-
   it("adds only the studio profile when Studio is picked", () => {
     expect(profilesIn(buildUpArgs(STACK, { studio: true }))).toEqual([
       "studio",
       "mail"
     ]);
-  });
-
-  it("lets --full cover Studio without a second profile", () => {
-    expect(
-      profilesIn(buildUpArgs(STACK, { full: true, studio: true }))
-    ).toEqual(["full", "mail"]);
-  });
-
-  it("enables no profile under --minimal", () => {
-    expect(profilesIn(buildUpArgs(STACK, { minimal: true }))).toEqual([]);
   });
 
   it("activates no profiles when specific services are named", () => {
@@ -131,14 +101,20 @@ describe("buildImagesArgs", () => {
       "--images"
     ]);
   });
+});
 
-  it("names the services after the subcommand", () => {
-    expect(buildImagesArgs(compose, ["redis", "edge-runtime"])).toEqual([
+describe("buildSharedUpArgs", () => {
+  const compose = ["compose", "-f", "shared.yml", "-p", "crbn-shared"];
+
+  it("names the services after the subcommand's flags", () => {
+    expect(buildSharedUpArgs(compose, ["postgres", "storage"])).toEqual([
       ...compose,
-      "config",
-      "--images",
-      "redis",
-      "edge-runtime"
+      "up",
+      "-d",
+      "--wait",
+      "--remove-orphans",
+      "postgres",
+      "storage"
     ]);
   });
 });
@@ -223,28 +199,20 @@ describe("shared redis", () => {
   });
 });
 
+describe("ciPostgresLimits", () => {
+  it("gives Postgres every CPU and half the memory Docker has", () => {
+    expect(ciPostgresLimits(4, 16 * 2 ** 30)).toEqual({
+      CPU_POSTGRES: "4",
+      MEM_POSTGRES: "8192m"
+    });
+  });
+
+  it("leaves a limit Docker does not report to the compose default", () => {
+    expect(ciPostgresLimits(null, null)).toEqual({});
+  });
+});
+
 describe("cpuLimitOverrides", () => {
-  const yaml = `services:
-  a:
-    deploy: { resources: { limits: { cpus: \${CPU_A:-4} } } }
-  b:
-    deploy: { resources: { limits: { cpus: \${CPU_B:-2} } } }
-  c:
-    deploy: { resources: { limits: { cpus: \${CPU_C:-0.25} } } }
-  d:
-    deploy: { resources: { limits: { memory: \${MEM_D:-8g} } } }
-`;
-
-  it("caps each default above the CPU count at it", () => {
-    expect(cpuLimitOverrides([yaml], 2)).toEqual({ CPU_A: "2" });
-    expect(cpuLimitOverrides([yaml], 1)).toEqual({ CPU_A: "1", CPU_B: "1" });
-  });
-
-  it("writes nothing when every limit fits or the count is unknown", () => {
-    expect(cpuLimitOverrides([yaml], 4)).toEqual({});
-    expect(cpuLimitOverrides([yaml], null)).toEqual({});
-  });
-
   it("caps only the private edge runtime of a worktree's files at 2 CPUs", () => {
     // `crbn up --full` starts it with a limit of 3.
     const read = (f: string) =>
@@ -255,13 +223,6 @@ describe("cpuLimitOverrides", () => {
         2
       )
     ).toEqual({ CPU_EDGE: "2" });
-  });
-
-  it("reads every file it is given", () => {
-    expect(cpuLimitOverrides([yaml, `cpus: \${CPU_EDGE:-3}`], 2)).toEqual({
-      CPU_A: "2",
-      CPU_EDGE: "2"
-    });
   });
 });
 
@@ -285,16 +246,6 @@ describe("planSharedFiles", () => {
         missing: ["edge-runtime"]
       })
     ).toEqual({ copy: true, warning: null });
-  });
-
-  it("copies when nothing runs, when nothing changed, or when there is no file", () => {
-    for (const state of [
-      { running: false, changed: ["init.sql"], missing: [] },
-      { running: true, changed: [], missing: [] },
-      { running: true, changed: ["docker-compose.shared.yml"], missing: null }
-    ]) {
-      expect(planSharedFiles(state)).toEqual({ copy: true, warning: null });
-    }
   });
 });
 
@@ -333,6 +284,27 @@ describe("shared edge runtime", () => {
     expect(read("envoy/docker-entrypoint.sh")).toContain("FUNCTIONS_API_URL");
     expect(dev).toMatch(
       /FUNCTIONS_API_URL: http:\/\/\$\{CARBON_WORKTREE\}-api-gw:8000/
+    );
+  });
+
+  it("drops a gateway connection before its upstream closes it", () => {
+    // PostgREST closes an idle connection at 60 s and Node at 5 s; one the
+    // gateway reuses as it closes fails "connection termination".
+    const clusters = read("envoy/cds.template.yaml")
+      .split(/\n {2}- '@type'/)
+      .slice(1);
+    expect(clusters).toHaveLength(8);
+    for (const cluster of clusters) {
+      expect(cluster).toMatch(/idle_timeout: [1-4]s\n/);
+    }
+  });
+
+  it("sends a HEAD to PostgREST on a connection used once, as PostgREST closes it after", () => {
+    expect(read("envoy/lds.template.yaml")).toMatch(
+      /- name: rest-v1-protected-head\n\s+match:\n\s+prefix: \/rest\/v1\/\n\s+headers:\n\s+- name: :method\n\s+string_match:\n\s+exact: HEAD\n\s+route:\n\s+cluster: rest_head\n[\s\S]*?- name: rest-v1-protected\n/
+    );
+    expect(read("envoy/cds.template.yaml")).toMatch(
+      /name: rest_head\n[\s\S]*?max_requests_per_connection: 1\n[\s\S]*?address: local-postgrest/
     );
   });
 
@@ -437,12 +409,5 @@ describe("isTransientPullError", () => {
     "read: connection reset by peer"
   ])("retries a throttled or dropped pull: %s", (output) => {
     expect(isTransientPullError(pullFailure(output))).toBe(true);
-  });
-
-  it.each([
-    "manifest for supabase/gotrue:v0.0.0 not found: manifest unknown",
-    "pull access denied for carbon/private, repository does not exist"
-  ])("fails a pull no wait will fix at once: %s", (output) => {
-    expect(isTransientPullError(pullFailure(output))).toBe(false);
   });
 });

@@ -2,12 +2,26 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useCarbon } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLocationTimeZone } from "@carbon/database";
+import { holdsGate } from "@carbon/database/access";
+import {
+  nextJobAllows,
+  nextUpByWorkCenter,
+  startedOperationIds
+} from "@carbon/lib/production/next-job";
+import {
+  applyProductionEventChange,
+  elapsedMs,
+  type OperationProgress,
+  PRODUCTION_EVENT_COLUMNS,
+  type ProductionEventRow,
+  progressByOperation
+} from "@carbon/lib/production/operation-progress";
+import { compareQueueCards } from "@carbon/lib/production/queue-order";
 import { getLogger } from "@carbon/logger";
-import { useChangedRows } from "@carbon/query";
+import { useChangedRows, useRevalidator } from "@carbon/query";
 import {
   Button,
   CarbonPulse,
@@ -20,34 +34,34 @@ import {
   PopoverTrigger,
   Separator,
   Switch,
-  toast,
   useInterval,
   useLocalStorage,
-  useMount,
   VStack
 } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
-import {
-  getLocalTimeZone,
-  now,
-  parseAbsolute,
-  toZoned
-} from "@internationalized/date";
+import { indexBy } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LuFactory, LuSettings2, LuX } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useFetcher, useLoaderData } from "react-router";
-import type { ColumnFilter } from "~/components/Filter";
-import { ActiveFilters, Filter, useFilters } from "~/components/Filter";
-import type { Column, DisplaySettings, Item } from "~/components/Kanban";
-import { Kanban } from "~/components/Kanban";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import SearchFilter from "~/components/SearchFilter";
-import { userContext } from "~/context";
-import { useUrlParams, useUser } from "~/hooks";
-import { getFilters, setFilters } from "~/services/operation.server";
+import type { ColumnFilter } from "#/components/Filter";
+import { ActiveFilters, Filter, useFilters } from "#/components/Filter";
+import type {
+  Column,
+  DisplaySettings,
+  Item,
+  Progress
+} from "#/components/Kanban";
+import { Kanban } from "#/components/Kanban";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import SearchFilter from "#/components/SearchFilter";
+import { userContext } from "#/context";
+import { useUrlParams, useUser } from "#/hooks";
+import { getCompanySettings } from "#/services/inventory.service";
+import { getFilters, setFilters } from "#/services/operation.server";
 import {
   getActiveJobOperationsByLocation,
   getCustomers,
@@ -56,41 +70,33 @@ import {
   getMyPeopleAssignment,
   getProcessesList,
   getWorkCentersByLocation
-} from "~/services/operations.service";
-import { getPeopleOverride } from "~/services/people.server";
-import { usePeople } from "~/stores";
-import { makeDurations } from "~/utils/durations";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import { getPeopleOverride } from "#/services/people.server";
+import { usePeople } from "#/stores";
+import { type BatchTotals, collapseBatches } from "#/utils/collapseBatches";
+import { makeDurations } from "#/utils/durations";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
+import {
+  matchesDates,
+  parseDates,
+  type ScheduleDate
+} from "#/utils/scheduleFilters";
 
 export const handle: Handle = {
-  realtime: ["job", "jobOperation"]
+  realtime: ["job", "jobOperation", "productionEvent"]
 };
 
 const log = getLogger("mes");
 
-type BatchTotals = {
-  size: number;
-  quantity: number;
-  targetQuantity: number;
-  jobReadableIds: string[];
-};
-
-/**
- * The board's dispatch order, as on the ERP operations board: priority, then id
- * so equal priorities keep a stable order. The RPC orders by start date first,
- * so a reorder on the ERP board, which writes only priority, would not show.
- */
+/** A batch card ties by its smallest member id, as Next up does. */
 function comparePriorityThenId(a: Item, b: Item): number {
-  const aPriority = Number.isFinite(a.priority)
-    ? a.priority
-    : Number.POSITIVE_INFINITY;
-  const bPriority = Number.isFinite(b.priority)
-    ? b.priority
-    : Number.POSITIVE_INFINITY;
-  if (aPriority !== bPriority) return aPriority - bPriority;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  return compareQueueCards(
+    { priority: a.priority, sortId: a.sortId ?? a.id },
+    { priority: b.priority, sortId: b.sortId ?? b.id }
+  );
 }
 
 /**
@@ -121,78 +127,19 @@ function getBatchTotals(
   return totals;
 }
 
-/**
- * Collapse operations sharing a jobOperationBatchId into one card: keep the
- * first as the card, tag it with the member count and summed quantities.
- */
-function collapseBatches(
-  items: Item[],
-  batchTotals: Map<string, BatchTotals>
-): Item[] {
-  const byBatch = new Map<string, Item[]>();
-  const result: Item[] = [];
-  for (const item of items) {
-    // Require a resolvable batch (readableId comes from the join to
-    // jobOperationBatch): a stale batchId whose header is gone must not suppress
-    // the op — render it as an individual card, mirroring the ERP board.
-    if (item.batchId && item.batchReadableId) {
-      const arr = byBatch.get(item.batchId);
-      if (arr) arr.push(item);
-      else byBatch.set(item.batchId, [item]);
-    } else {
-      result.push(item);
-    }
-  }
-  for (const [batchId, members] of byBatch) {
-    const total = batchTotals.get(batchId);
-    // The batch runs as one, so any member projected late makes the run late.
-    const conflicted = members.filter((m) => m.hasConflict);
-    // The earliest dated member deadline is the batch's binding constraint.
-    // Only Hard and Soft Deadline carry a due date; an ASAP job can still hold
-    // a stale one.
-    const earliest = members.reduce<Item | undefined>((acc, m) => {
-      if (
-        !m.dueDate ||
-        m.deadlineType === "ASAP" ||
-        m.deadlineType === "No Deadline"
-      )
-        return acc;
-      if (!acc?.dueDate || m.dueDate < acc.dueDate) return m;
-      return acc;
-    }, undefined);
-    result.push({
-      ...members[0],
-      // The batch runs at its most urgent member's place, as on the ERP board.
-      priority: Math.min(...members.map((m) => m.priority)),
-      dueDate: earliest?.dueDate ?? members[0].dueDate,
-      deadlineType: earliest?.deadlineType ?? members[0].deadlineType,
-      hasConflict: conflicted.length > 0 || undefined,
-      conflictReason: conflicted.length
-        ? conflicted
-            .map((m) =>
-              m.conflictReason ? `${m.title}: ${m.conflictReason}` : m.title
-            )
-            .join("\n")
-        : undefined,
-      batchSize: total?.size ?? members.length,
-      batchJobReadableIds:
-        total?.jobReadableIds ?? members.map((m) => m.title).filter(Boolean),
-      quantity:
-        total?.quantity ??
-        members.reduce((sum, m) => sum + (m.quantity ?? 0), 0),
-      targetQuantity:
-        total?.targetQuantity ??
-        members.reduce((sum, m) => sum + (m.targetQuantity ?? 0), 0)
-    });
-  }
-  return result;
-}
-
 export const meta: MetaFunction = () => pageMeta("Schedule");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId } = await requirePermissions(request, {});
+  const { companyId, permissions } = await authorize(
+    request,
+    QUEUES.operations.gate
+  );
   const serviceRole = getCarbonServiceRole();
+  const canPickAnyJob = holdsGate(
+    permissions,
+    { "production.priorities": "Edit" },
+    companyId
+  );
 
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);
@@ -237,6 +184,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   let selectedSalesOrderIds: string[] = [];
   let selectedTags: string[] = [];
   let selectedAssignee: string[] = [];
+  let selectedDates: ScheduleDate[] = [];
 
   if (filterParam) {
     for (const filter of filterParam) {
@@ -271,6 +219,8 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         } else if (operator === "eq") {
           selectedAssignee = [value];
         }
+      } else if (key === "date") {
+        selectedDates = parseDates(value);
       }
     }
   }
@@ -283,9 +233,13 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const effectiveUserId = context.get(userContext)?.effectiveUserId;
   // The factory's calendar day: card urgency and the people assignment both
   // read it, never the operator device's day.
-  const today = locationId
+  const timeZone = locationId
+    ? await getLocationTimeZone(serviceRole, locationId, companyId)
+    : null;
+  const today = timeZone ? datetime.today(timeZone).toString() : null;
+  const weekEnd = timeZone
     ? datetime
-        .today(await getLocationTimeZone(serviceRole, locationId, companyId))
+        .businessDay(datetime.weekBounds(timeZone).to, timeZone)
         .toString()
     : null;
   let peopleStation: { workCenterId: string; name: string } | null = null;
@@ -307,26 +261,31 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     }
   }
 
-  const [workCenters, processes, operations] = await Promise.all([
-    getWorkCentersByLocation(serviceRole, locationId),
+  const [workCenters, processes, operations, settings] = await Promise.all([
+    getWorkCentersByLocation(serviceRole, locationId, companyId),
     getProcessesList(serviceRole, companyId),
     getActiveJobOperationsByLocation(
       serviceRole,
       locationId,
       selectedWorkCenterIds
-    )
+    ),
+    getCompanySettings(serviceRole, companyId)
   ]);
+  const requireNextJob = settings.data?.requireNextJob ?? false;
 
   if (operations.error) {
     log.error("Failed to load operations", { error: operations.error });
   }
 
-  const activeWorkCenters = new Set();
-  operations.data?.forEach((op) => {
-    if (op.operationStatus === "In Progress") {
-      activeWorkCenters.add(op.workCenterId);
-    }
-  });
+  // Next up from the full queue, before any filter, so filtering the board
+  // never changes which job is next.
+  const allOperations = operations.data ?? [];
+  const started = startedOperationIds(allOperations);
+  const nextUp = nextUpByWorkCenter(allOperations, started);
+  const queueMembersByBatch = Map.groupBy(
+    allOperations.filter((op) => op.jobOperationBatchId),
+    (op) => op.jobOperationBatchId!
+  );
 
   let filteredOperations = selectedWorkCenterIds.length
     ? (operations.data?.filter((op) =>
@@ -431,12 +390,24 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
       peopleStation,
       peopleDate,
       today,
+      progress: {
+        progress: progressByOperation(filteredOperations),
+        asOf: Date.now()
+      },
       columns: filteredWorkCenters
         .map((wc: any) => ({
           id: wc.id!,
           title: wc.name!,
           type: wc.processes ?? [],
-          active: activeWorkCenters.has(wc.id),
+          // Busy / Free: open Machine time on the work center.
+          active: !!wc.occupants?.length,
+          occupant: wc.occupants?.[0]
+            ? {
+                jobReadableId: wc.occupants[0].jobReadableId,
+                employeeName: wc.occupants[0].employeeName,
+                isSensor: wc.occupants[0].isSensor
+              }
+            : null,
           isBlocked: wc.isBlocked ?? false,
           blockingDispatchId: wc.blockingDispatchId ?? undefined,
           blockingDispatchReadableId: wc.blockingDispatchReadableId ?? undefined
@@ -485,11 +456,37 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
             batchId: op.jobOperationBatchId,
             batchReadableId: op.batchReadableId,
             hasConflict: op.hasConflict ?? undefined,
-            conflictReason: op.conflictReason ?? undefined
+            conflictReason: op.conflictReason ?? undefined,
+            startDate: op.startDate ?? undefined
           };
         }) ?? []) satisfies Item[],
-        batchTotals
-      ).sort(comparePriorityThenId),
+        batchTotals,
+        queueMembersByBatch
+      )
+        .sort(comparePriorityThenId)
+        .map((item) => {
+          const next = nextUp.get(item.columnId);
+          // A hint only: the gate decides at Start.
+          const hasTime =
+            started.has(item.id) ||
+            item.status === "In Progress" ||
+            item.status === "Paused";
+          return {
+            ...item,
+            isNextUp: !!next?.operationIds.includes(item.id),
+            locked:
+              requireNextJob &&
+              !canPickAnyJob &&
+              !nextJobAllows(next, item.id, hasTime)
+          };
+        })
+        .filter((item) =>
+          matchesDates(
+            item,
+            selectedDates,
+            today && weekEnd ? { today, weekEnd } : null
+          )
+        ),
       processes: processes.data ?? [],
       workCenters: workCenters.data ?? [],
       customers: customers.data ?? [],
@@ -546,7 +543,8 @@ function KanbanSchedule() {
     workCenters,
     availableTags,
     peopleStation,
-    peopleDate
+    peopleDate,
+    progress
   } = useLoaderData<typeof loader>();
   const peopleOverrideFetcher = useFetcher();
   const [items, setItems] = useState<Item[]>(initialItems);
@@ -584,6 +582,7 @@ function KanbanSchedule() {
   }, [columns, items, mergedDisplaySettings.emptyWorkCenters]);
 
   const { progressByOperation } = useProgressByOperation(
+    progress,
     items,
     setItems,
     sortItems
@@ -643,6 +642,19 @@ function KanbanSchedule() {
             label: person.name,
             value: person.id
           }))
+        }
+      },
+      {
+        accessorKey: "date",
+        header: t`Date`,
+        pluralHeader: t`Dates`,
+        filter: {
+          type: "static",
+          options: [
+            { label: t`Today`, value: "today" },
+            { label: t`This week`, value: "week" },
+            { label: t`Overdue`, value: "overdue" }
+          ]
         }
       }
     ];
@@ -827,23 +839,8 @@ function KanbanSchedule() {
   );
 }
 
-interface Event {
-  id: string;
-  jobOperationId: string;
-  duration: number | null;
-  startTime: string | null;
-  endTime: string | null;
-  employeeId: string | null;
-}
-
-interface Progress {
-  totalDuration: number;
-  progress: number;
-  active: boolean;
-  employees?: Set<string>;
-}
-
 function useProgressByOperation(
+  initial: { progress: Record<string, OperationProgress>; asOf: number },
   items: Item[],
   setItems: React.Dispatch<React.SetStateAction<Item[]>>,
   sortItems: (items: Item[]) => Item[]
@@ -851,113 +848,45 @@ function useProgressByOperation(
   const {
     company: { id: companyId }
   } = useUser();
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
-  const { carbon, accessToken } = useCarbon();
+  const { revalidate } = useRevalidator();
 
-  const [productionEventsByOperation, setProductionEventsByOperation] =
-    useState<Record<string, Event[]>>({});
-
-  const [progressByOperation, setProgressByOperation] = useState<
-    Record<string, Progress>
-  >({});
-
-  const getProductionEvents = useCallback(
-    async (operationIds: string[]) => {
-      if (!carbon) return;
-
-      const { data, error } = await carbon
-        .from("productionEvent")
-        .select(
-          "id, jobOperationId, duration, startTime, endTime, duration, employeeId"
-        )
-        .eq("companyId", companyId)
-        .in("jobOperationId", operationIds);
-
-      if (error) {
-        toast.error(error.message);
-      }
-
-      if (data) {
-        setProductionEventsByOperation(
-          data.reduce<Record<string, Event[]>>((acc, event) => {
-            acc[event.jobOperationId] = [
-              ...(acc[event.jobOperationId] ?? []),
-              event
-            ];
-            return acc;
-          }, {})
-        );
-      }
-    },
-    [carbon, companyId]
-  );
-
-  useMount(() => {
-    getProductionEvents(items.map((item) => item.id));
+  // Seeded by the loader and kept current by realtime; a change that cannot
+  // be applied reloads it. Changes applied to an older loader set give way to
+  // a new one. The ref, written only by the handler, lets back-to-back changes
+  // build on each other before a re-render.
+  const [applied, setApplied] = useState({
+    seed: initial.progress,
+    progress: initial.progress
   });
+  const summaries =
+    applied.seed === initial.progress ? applied.progress : initial.progress;
+  const latest = useRef(applied);
 
-  const getProgress = useCallback(() => {
-    const timeNow = now(getLocalTimeZone());
+  // The loader's clock first, so the server and the hydrating client agree.
+  const [nowMs, setNowMs] = useState(initial.asOf);
+  useInterval(() => setNowMs(Date.now()), 5000);
+
+  const progressByOperation = useMemo(() => {
+    const itemsById = indexBy(items, (item) => item.id);
     const progress: Record<string, Progress> = {};
-
-    Object.entries(productionEventsByOperation).forEach(
-      ([operationId, events]) => {
-        const operation = items.find((item) => item.id === operationId);
-        const totalDuration =
+    for (const [operationId, summary] of Object.entries(summaries)) {
+      const operation = itemsById.get(operationId);
+      progress[operationId] = {
+        totalDuration:
           (operation?.setupDuration ?? 0) +
           (operation?.laborDuration ?? 0) +
-          (operation?.machineDuration ?? 0);
-
-        let currentProgress = 0;
-        let active = false;
-        let employees: Set<string> = new Set();
-        events.forEach((event) => {
-          if (event.endTime && event.duration) {
-            currentProgress += event.duration * 1000;
-          } else if (event.startTime) {
-            active = true;
-
-            if (event.employeeId) {
-              employees.add(event.employeeId);
-            }
-
-            const startTime = toZoned(
-              parseAbsolute(event.startTime, getLocalTimeZone()),
-              getLocalTimeZone()
-            );
-
-            const difference = timeNow.compare(startTime);
-            if (difference > 0) {
-              currentProgress += difference;
-            }
-          }
-        });
-
-        progress[operationId] = {
-          totalDuration,
-          progress: currentProgress,
-          active,
-          employees
-        };
-      }
-    );
-
-    return { progress };
-  }, [productionEventsByOperation, items]);
-
-  useInterval(() => {
-    const { progress } = getProgress();
-
-    setProgressByOperation(progress);
-  }, 5000);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
-  useEffect(() => {
-    if (Object.keys(productionEventsByOperation).length > 0) {
-      const { progress } = getProgress();
-      setProgressByOperation(progress);
+          (operation?.machineDuration ?? 0),
+        progress: elapsedMs(summary, nowMs),
+        active: summary.openEvents.length > 0,
+        employees: new Set(
+          summary.openEvents.flatMap((event) =>
+            event.employeeId ? [event.employeeId] : []
+          )
+        )
+      };
     }
-  }, [productionEventsByOperation]);
+    return progress;
+  }, [summaries, items, nowMs]);
 
   useChangedRows<{ id: string; workCenterId: string; priority: number }>({
     companyId,
@@ -988,31 +917,24 @@ function useProgressByOperation(
     }
   });
 
-  useChangedRows<Event>({
+  useChangedRows<ProductionEventRow>({
     companyId,
     table: "productionEvent",
-    onChange: ({ op, ids, rows }) => {
-      setProductionEventsByOperation((prev) => {
-        if (op === "DELETE") {
-          return Object.fromEntries(
-            Object.entries(prev).map(([operationId, events]) => [
-              operationId,
-              events.filter((event) => !ids.includes(event.id))
-            ])
-          );
-        }
-        const next = { ...prev };
-        for (const row of rows) {
-          if (!row.jobOperationId) continue;
-          if (!items.some((item) => item.id === row.jobOperationId)) continue;
-          const events = next[row.jobOperationId] ?? [];
-          next[row.jobOperationId] = events.some((event) => event.id === row.id)
-            ? events.map((event) => (event.id === row.id ? row : event))
-            : [...events, row];
-        }
-        return next;
-      });
-    }
+    columns: PRODUCTION_EVENT_COLUMNS,
+    onChange: (change) => {
+      const base =
+        latest.current.seed === initial.progress
+          ? latest.current.progress
+          : initial.progress;
+      const result = applyProductionEventChange(base, change);
+      if (result.resync) {
+        revalidate();
+        return;
+      }
+      latest.current = { seed: initial.progress, progress: result.progress };
+      setApplied(latest.current);
+    },
+    onResync: revalidate
   });
 
   return { progressByOperation };

@@ -30,7 +30,7 @@ import {
   ToggleGroup,
   ToggleGroupItem
 } from "@carbon/react";
-import { getTimezones } from "@carbon/utils";
+import { getTimezones } from "@carbon/utils/geo";
 import { getLocalTimeZone } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";

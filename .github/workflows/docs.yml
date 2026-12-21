@@ -1,0 +1,40 @@
+name: Docs
+
+# The docs site (docs/) is not part of a pull request: Checks leaves its
+# typecheck out, and Vercel builds it from main only (docs/vercel.json), since
+# its preview took up to 10 minutes, the longest of a pull request's checks.
+# This checks it every night, and on a branch by hand:
+#   gh workflow run docs.yml --ref <branch>
+# What the ERP bundles of the docs (docs/content) is still tested on every pull
+# request.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - parallel:
+          - uses: pnpm/action-setup@v6
+          - uses: actions/setup-node@v7
+            with:
+              node-version-file: .nvmrc
+              package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      # `next build` checks no types (docs/next.config.mjs).
+      - run: pnpm exec turbo run typecheck --filter=docs
+      - run: pnpm run build:docs

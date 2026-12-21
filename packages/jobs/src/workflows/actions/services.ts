@@ -3,8 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { ExpandedClaims } from "@carbon/database/access";
 import {
   type ActionOutcome,
+  type CatalogAction,
   getActionRoute,
   type OperationOutcome,
   type RuntimeValue,
@@ -14,9 +16,8 @@ import {
   type WorkflowServices
 } from "@carbon/ee/workflows";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { OwnerPermissions } from "../engine/owner";
 import { runCreateAction } from "./create";
-import { getWorkflowDispatch } from "./dispatcher";
+import { getWorkflowDispatch, type WorkflowDispatch } from "./dispatcher";
 import { runNotifyAction } from "./notify";
 import { runOperation } from "./operations";
 import { runSearch } from "./search";
@@ -27,6 +28,43 @@ const GONE = "This step is no longer available.";
 const NO_DISPATCH = "This step is not available in this environment.";
 const UNKNOWN_RESULT = "This step does not say what it creates.";
 
+/** Which executor runs an action, or why none can. */
+export function routeAction(
+  catalog: WorkflowCatalog,
+  actionId: string,
+  dispatch: WorkflowDispatch | undefined
+):
+  | { run: "notify" | "webhook" }
+  | { run: "update"; entity: string; action: CatalogAction }
+  | { run: "create"; dispatch: WorkflowDispatch; call: string; entity: string }
+  | { run: "refuse"; error: string } {
+  if (actionId === "notify" || actionId === "webhook") return { run: actionId };
+
+  // Routed off the catalog, never off the id's shape: an id that reads like
+  // `x.update` but carries no update block must not reach the update executor.
+  const action = catalog.getAction(actionId);
+  const route = getActionRoute(actionId);
+  if (action === undefined || route === undefined) {
+    return { run: "refuse", error: GONE };
+  }
+
+  if (route.update !== undefined) {
+    return { run: "update", entity: route.update.entity, action };
+  }
+
+  if (route.call !== undefined) {
+    if (dispatch === undefined) return { run: "refuse", error: NO_DISPATCH };
+
+    const record = action.outputs.record;
+    if (record === undefined || record.kind !== "entity") {
+      return { run: "refuse", error: UNKNOWN_RESULT };
+    }
+    return { run: "create", dispatch, call: route.call, entity: record.of };
+  }
+
+  return { run: "refuse", error: GONE };
+}
+
 /** Everything the runtime cannot do for itself, behind one owner-scoped client. */
 export function createWorkflowServices(params: {
   client: SupabaseClient<Database>;
@@ -34,7 +72,7 @@ export function createWorkflowServices(params: {
   companyId: string;
   companyGroupId: string;
   ownerId: string;
-  permissions: OwnerPermissions;
+  permissions: ExpandedClaims;
   runId: string;
   workflowId: string;
 }): WorkflowServices {
@@ -69,57 +107,38 @@ export function createWorkflowServices(params: {
     actionId: string,
     inputs: Record<string, RuntimeValue>
   ): Promise<ActionOutcome> {
-    if (actionId === "notify") {
-      return runNotifyAction({ companyId, runId, inputs });
-    }
-    if (actionId === "webhook") {
-      return runWebhookAction({ client, companyId, workflowId, inputs });
-    }
-
-    // Routed off the catalog, never off the id's shape: an id that reads like
-    // `x.update` but carries no update block must not reach the update executor.
-    const action = catalog.getAction(actionId);
-    const route = getActionRoute(actionId);
-    if (action === undefined || route === undefined) {
-      return { ok: false, error: GONE };
-    }
-
-    if (route.update !== undefined) {
-      return runUpdateAction({
-        client,
-        companyId,
-        ownerId,
-        entity: route.update.entity,
-        inputs,
-        action
-      });
-    }
-
-    if (route.call !== undefined) {
-      const dispatch = getWorkflowDispatch();
-      if (dispatch === undefined) return { ok: false, error: NO_DISPATCH };
-
-      const record = action.outputs.record;
-      if (record === undefined || record.kind !== "entity") {
-        return { ok: false, error: UNKNOWN_RESULT };
-      }
-
-      return runCreateAction({
-        dispatch,
-        context: {
+    const route = routeAction(catalog, actionId, getWorkflowDispatch());
+    switch (route.run) {
+      case "refuse":
+        return { ok: false, error: route.error };
+      case "notify":
+        return runNotifyAction({ companyId, runId, inputs });
+      case "webhook":
+        return runWebhookAction({ companyId, workflowId, inputs });
+      case "update":
+        return runUpdateAction({
           client,
           companyId,
-          companyGroupId,
-          userId: ownerId,
-          permissions
-        },
-        call: route.call,
-        entity: record.of,
-        inputs
-      });
+          ownerId,
+          entity: route.entity,
+          inputs,
+          action: route.action
+        });
+      case "create":
+        return runCreateAction({
+          dispatch: route.dispatch,
+          context: {
+            client,
+            companyId,
+            companyGroupId,
+            userId: ownerId,
+            permissions
+          },
+          call: route.call,
+          entity: route.entity,
+          inputs
+        });
     }
-
-    return { ok: false, error: GONE };
   }
 
   return {

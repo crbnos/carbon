@@ -23,7 +23,7 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef, useState } from "react";
 import { LuBraces } from "react-icons/lu";
-import { useDocumentTemplate } from "./context";
+import { useEditorStore } from "./context";
 import { useMergeFieldName } from "./mergeFieldNames";
 
 type MergeField = ReturnType<typeof getMergeFields>[number];
@@ -61,7 +61,7 @@ export function MergeFieldMenu({
   row?: string;
 }) {
   const { t } = useLingui();
-  const { documentType } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
   const [open, setOpen] = useState(false);
   const chosen = useRef<string | null>(null);
   const fields = [

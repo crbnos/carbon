@@ -28,7 +28,9 @@ export function selectableUnitsOfMeasure<
   return units.filter((unit) => unit.active || unit.value === selected);
 }
 
-// getNextRevision — numeric → +1, A → …→ Z → AA, AA → AB, etc.
+/**
+ * The revision after `maxRevision`: numeric → +1, A → … → Z → AA, AA → AB, and so on.
+ */
 export function getNextRevision(maxRevision: string): string {
   if (/^\d+$/.test(maxRevision)) {
     return (parseInt(maxRevision) + 1).toString();

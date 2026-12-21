@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+
 /**
  * Representative sample data for previewing a document template without a real
  * record. Co-located with the PDFs (the "sample" half of Bindery's
@@ -119,7 +121,15 @@ export const SAMPLE_SALES_INVOICE = {
     invoicePostalCode: "60601",
     invoiceCountryName: "United States",
     contactName: "Hank Scorpio",
-    contactEmail: "hank@globex.example"
+    contactEmail: "hank@globex.example",
+    // The shipment went to another address than the invoice's.
+    shipmentCustomerName: "Globex Corporation",
+    shipmentAddressLine1: "88 Harbor Road",
+    shipmentAddressLine2: "Dock 3",
+    shipmentCity: "Springfield",
+    shipmentStateProvince: "IL",
+    shipmentPostalCode: "62701",
+    shipmentCountryName: "United States"
   },
   salesInvoiceShipment: {
     shippingCost: 0,
@@ -150,5 +160,5 @@ export const SAMPLE_SALES_INVOICE = {
       }
     ]
   },
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

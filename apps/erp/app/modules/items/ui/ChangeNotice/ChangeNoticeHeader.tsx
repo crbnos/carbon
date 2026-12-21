@@ -16,7 +16,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { formatDateTime } from "@carbon/utils";
+import { formatDateTime } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
@@ -131,7 +131,7 @@ const ChangeNoticeHeader = () => {
         <DropdownMenuItem
           disabled={
             statusFetcher.state !== "idle" ||
-            !permissions.can("update", "parts")
+            !permissions.has({ "parts.changeNotices": "Edit" })
           }
           onClick={() => {
             statusFetcher.submit(
@@ -153,7 +153,7 @@ const ChangeNoticeHeader = () => {
         <DropdownMenuItem
           disabled={
             statusFetcher.state !== "idle" ||
-            !permissions.can("update", "parts")
+            !permissions.has({ "parts.changeNotices": "Edit" })
           }
           onClick={() => {
             statusFetcher.submit(
@@ -177,7 +177,8 @@ const ChangeNoticeHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         destructive
         disabled={
-          !permissions.can("delete", "parts") || !permissions.is("employee")
+          !permissions.has({ "parts.changeNotices": "Full" }) ||
+          !permissions.is("employee")
         }
         onClick={deleteModal.onOpen}
       >
@@ -209,7 +210,9 @@ const ChangeNoticeHeader = () => {
                 <Button
                   leftIcon={<LuCircleStop />}
                   variant="secondary"
-                  isDisabled={!permissions.can("update", "parts")}
+                  isDisabled={
+                    !permissions.has({ "parts.changeNotices": "Edit" })
+                  }
                   onClick={cancelModal.onOpen}
                 >
                   {t`Cancel`}
@@ -277,7 +280,7 @@ const ChangeNoticeHeader = () => {
                       variant="primary"
                       isDisabled={
                         statusFetcher.state !== "idle" ||
-                        !permissions.can("update", "parts")
+                        !permissions.has({ "parts.changeNotices": "Edit" })
                       }
                       isLoading={statusFetcher.state !== "idle"}
                     >
@@ -294,7 +297,9 @@ const ChangeNoticeHeader = () => {
                 <Button
                   leftIcon={<LuCircleCheck />}
                   variant="primary"
-                  isDisabled={!permissions.can("update", "parts")}
+                  isDisabled={
+                    !permissions.has({ "parts.changeNotices": "Edit" })
+                  }
                   onClick={() => setReleaseDialogOpen(true)}
                 >
                   {t`Release`}

@@ -2,10 +2,30 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  refusal,
+  type ServiceError,
+  UnavailableRefusal,
+  ValidationRefusal,
+  withFailureMessage
+} from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
-import { bustApiKeyCache, hashApiKey } from "@carbon/auth/auth.server";
+import { logOwnershipTransfer } from "@carbon/auth/auth-events.server";
+import { hashApiKey } from "@carbon/auth/auth.server";
+import { isCompanyOwner } from "@carbon/auth/company.server";
+import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
+import { Result } from "@carbon/database/postgrest";
+import { getCompanySandbox } from "@carbon/database/sandbox";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -15,6 +35,7 @@ import {
   type DocumentSettings,
   type DocumentTheme,
   diffDocumentEdit,
+  documentEditTemplateType,
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
@@ -22,9 +43,14 @@ import {
   themeSchema,
   unknownVariables,
   validateDocumentEdit,
-  validateTemplateText
+  validateTemplateText,
+  withoutDefaultTexts,
+  withoutDocumentValues
 } from "@carbon/documents/template";
-import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import {
+  formatOverridesSchema,
+  PART_NUMBER_DISPLAYS
+} from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   getUnmappedRequiredAccounts,
@@ -38,7 +64,7 @@ import {
   upsertTaxCodeMappings,
   validateDimensionSlots
 } from "@carbon/ee/accounting";
-import { deleteApiKey, upsertApiKey } from "@carbon/ee/api-keys.server";
+import { deleteApiKey, saveApiKey } from "@carbon/ee/api-keys.server";
 import {
   disableAuditLog,
   enableAuditLog,
@@ -52,17 +78,29 @@ import {
   readConnection,
   renameConnection
 } from "@carbon/ee/integrations/connections";
+import {
+  MOUNT_ENTITY_TYPES,
+  MOUNT_INTEGRATION_ID,
+  mountNcSwitchRefusal
+} from "@carbon/ee/mount";
+import {
+  updateMountNcSync,
+  updateMountPushOnChange
+} from "@carbon/ee/mount.server";
 import type { OeeDevice } from "@carbon/ee/oee";
 import {
   deleteWorkCenterDevice,
   upsertWorkCenterDevice
 } from "@carbon/ee/oee.server";
 import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape";
+import { subjectGates } from "@carbon/ee/permission-grants";
+import { grantWriteRefusal } from "@carbon/ee/permissions.server";
 import { isIntegrationWhitelisted } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { updateRequireMfaSetting } from "@carbon/ee/two-factor.server";
 import { trigger } from "@carbon/jobs";
 import {
+  getCompanyFormats,
   getCompanyTemplate,
   getDocumentEdit
 } from "@carbon/lib/document-edit.server";
@@ -91,53 +129,63 @@ import { invalidatePrinterCache } from "@carbon/printing/printing.server";
 import type { JSONContent } from "@carbon/react";
 import { getStripeConnectAccountId } from "@carbon/stripe/send-sales-invoice.server";
 import { getBillingPortalRedirectUrl } from "@carbon/stripe/stripe.server";
-import {
-  canResendToPrinter,
-  datetime,
-  formatDateTimeInZone,
-  isUniqueViolation,
-  requireAffected,
-  unchecked
-} from "@carbon/utils";
+import { formatDateTimeInZone } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
+import { canResendToPrinter } from "@carbon/utils/labels";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { parseTime } from "@internationalized/date";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { plmReleaseControl } from "~/modules/items/items.models";
-import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
+import {
+  notifyScheduleInputsChanged,
+  replanAfterChange,
+  requestMrpRun
+} from "~/modules/production/production.service";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
 import {
   getCompanyTimeZone,
   invalidateCompanyTimeZone,
   invokePosting,
-  isActiveCompanyEmployee
+  isActiveCompanyEmployee,
+  refuseKeyWithout,
+  refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import { sendMfaRequiredEmails } from "~/services/mfa-email.server";
 import * as accountingPostings from "../accounting/accounting.service";
-import { fromServerFn } from "../shared/shared.service";
+import { getCustomFieldsSchemas } from "../shared/shared.service";
+import { grantsSchema } from "../users/users.models";
 import {
   accountMappingEntrySchema,
   apiKeyValidator,
   calculatedShelfLifeInputScopes,
   companyDetailsValidator,
   companyValidator,
+  customFieldInputValidator,
   dimensionSlotEntrySchema,
   dimensionValueMappingEntrySchema,
   expiredEntityPolicies,
   incompletePickingListPolicies,
-  invoiceAutomations,
+  inheritableInvoiceAutomations,
   kanbanLabelSizes,
   kanbanOutputTypes,
   purchasePriceUpdateTimingTypes,
   returnPickedMaterialTimings,
+  sandboxRecipientsValidator,
   serialNumberTimings,
+  stepOrderPolicies,
   subsidiaryValidator,
+  taggableTables,
   taxCodeMappingEntrySchema,
   timekeepingControlsModes,
   timesheetTimecardChecks,
-  weekNumberings
+  weekNumberings,
+  weekStartDays
 } from "./settings.models";
 import * as service from "./settings.service";
 import {
+  customFieldNames,
   DOCUMENT_EDIT_RECORDS,
   DOCUMENT_TERMS_FIELD,
   documentEditPermissions
@@ -164,7 +212,7 @@ const billingAddressInput = z.object({
   email: z.string().email().nullable().optional()
 });
 /**
- * Update the accounting settings.
+ * Change the accounting settings: money display, tax depreciation and lease policy.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether money shows its
@@ -192,7 +240,7 @@ export const updateAccountingSettings = defineServiceFn({
     leaseShortTermExpedient: z.boolean().optional(),
     leaseReminderDays: z.number().int().min(0).optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.accounting": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -214,16 +262,17 @@ export const updateAccountingSettings = defineServiceFn({
       deferredTaxExpenseAccountId
     });
     if (Object.keys(accounts).length > 0) {
-      const { error } = await ctx.asCaller.supabase
+      // Accounting → Default Accounts owns the row: written as the system,
+      // after this page's permission, for this company only.
+      const { error } = await ctx.asSystem.supabase
         .from("accountDefault")
         .update({ ...accounts, updatedBy: ctx.auditUserId })
         .eq("companyId", ctx.company.id);
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the deferred tax accounts",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update the deferred tax accounts",
+          cause: error
+        });
       }
     }
     return input;
@@ -237,12 +286,18 @@ export const updateAccountingSettings = defineServiceFn({
  * A company that enabled accounting before the enable wrote journals has
  * documents posted on or after its cutover with no journal. This runs the
  * `journal-legacy-documents` posting, which journals each of them, and
- * returns how many documents it journaled. Not published: it needs two
- * modules' permissions, which the API gate cannot state yet.
+ * returns how many documents it journaled. A document that has a journal is
+ * left alone, so a second run journals nothing. Refused before the
+ * accounting cutover.
+ *
+ * @mcp
  */
 export const writeMissingJournals = defineServiceFn({
   input: z.object({}),
-  permission: { update: ["settings", "accounting"] },
+  permission: {
+    "settings.accounting": "Edit",
+    "accounting.journalEntries": "Edit"
+  },
   async run(ctx) {
     const result = await invokePosting(
       ctx,
@@ -251,8 +306,7 @@ export const writeMissingJournals = defineServiceFn({
       accountingPostings.repairLegacyJournals
     );
     if (result.error) {
-      return fromServerFn(
-        ctx,
+      return withFailureMessage(
         result.error,
         "Failed to write the missing journals"
       );
@@ -265,7 +319,7 @@ export const writeMissingJournals = defineServiceFn({
 });
 
 /**
- * Update the inventory settings.
+ * Change the inventory settings: kanban labels, shelf life, picking and receipts.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: what a kanban card prints
@@ -301,7 +355,7 @@ export const updateInventorySettings = defineServiceFn({
     receiptQuantitiesStartAtZero: z.boolean().optional(),
     receiptBatchNumbersFromPurchaseOrder: z.boolean().optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.inventory": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -315,29 +369,30 @@ export const updateInventorySettings = defineServiceFn({
 });
 
 /**
- * Update the invoicing settings.
+ * Change the invoicing settings: recurring invoices, receivables email and billing address.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: what happens to a recurring
  * invoice when the daily job creates it, the receivables email (the Reply-To
  * and a CC on automated invoice emails), who is also notified about
  * invoices, whether documents print the centralized receivables billing
- * address, that address itself (a null field clears it) and the default CC
- * on customer emails. "Post and Send via Stripe" is refused until Stripe is
+ * address, that address itself (a null field clears it), the default CC
+ * on customer emails and the default BCC on invoice emails. "Post and Send via Stripe" is refused until Stripe is
  * connected in Integrations, or every recurring invoice would be held.
  *
  * @mcp
  */
 export const updateInvoicingSettings = defineServiceFn({
   input: z.object({
-    invoiceAutomation: z.enum(invoiceAutomations).optional(),
+    invoiceAutomation: z.enum(inheritableInvoiceAutomations).optional(),
     accountsReceivableEmail: z.string().email().nullable().optional(),
     invoiceNotificationGroup: notificationGroup.optional(),
     accountsReceivableAddress: z.boolean().optional(),
     accountsReceivableBillingAddress: billingAddressInput.optional(),
-    defaultCustomerCc: z.array(z.string().email()).optional()
+    defaultCustomerCc: z.array(z.string().email()).optional(),
+    defaultInvoiceBcc: z.array(z.string().email()).optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.invoicing": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -347,7 +402,9 @@ export const updateInvoicingSettings = defineServiceFn({
       settings.invoiceAutomation === "Post and Send via Stripe" &&
       !(await getStripeConnectAccountId(ctx.asSystem.supabase, ctx.company.id))
     ) {
-      return ctx.error("rule", "Connect Stripe in Integrations first");
+      return new RuleRefusal({
+        message: "Connect Stripe in Integrations first"
+      });
     }
 
     const saved = await service.saveCompanySettings(
@@ -358,7 +415,8 @@ export const updateInvoicingSettings = defineServiceFn({
     if (saved) return saved;
 
     if (accountsReceivableBillingAddress) {
-      const { error } = await ctx.asCaller.supabase
+      // Settings → Company owns the address; this page's permission is the gate.
+      const { error } = await ctx.asSystem.supabase
         .from("companyAccountsReceivableBillingAddress")
         .upsert({
           id: ctx.company.id,
@@ -366,11 +424,10 @@ export const updateInvoicingSettings = defineServiceFn({
           updatedBy: ctx.auditUserId
         });
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the accounts receivable billing address",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update the accounts receivable billing address",
+          cause: error
+        });
       }
     }
     return input;
@@ -378,7 +435,7 @@ export const updateInvoicingSettings = defineServiceFn({
 });
 
 /**
- * Update the items settings.
+ * Change the item settings: material ids, revision control and backflush.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether material ids are
@@ -401,7 +458,7 @@ export const updateItemsSettings = defineServiceFn({
     preventNegativeBackflush: z.boolean().optional(),
     plmReleaseControl: z.enum(plmReleaseControl).optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.items": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -415,21 +472,29 @@ export const updateItemsSettings = defineServiceFn({
 });
 
 /**
- * Update the production settings.
+ * Change the production settings: notifications, timers, serial numbers and picking lists.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: who is notified when an
- * inventory or a sales job completes, whether opening an operation starts its
- * timer, whether the job traveler lists materials and operations, whether
+ * inventory or a sales job completes, whether the first open of an operation
+ * on a console terminal starts its timer, after how many idle minutes an
+ * operation screen asks whether the operator is still working and stops their
+ * timer when nobody answers (null
+ * turns the check off), whether the job traveler lists materials and operations, whether
  * tracked material is pre-selected without a picking list, when a produced
  * unit draws its serial number (when the job is created, when it is released,
  * or the first time the unit is worked on, scrapped or received), and whether
  * one location requires an assigned operator before the scheduler places work
  * there, whether travelers print at the pick, whether an operation needs its
- * tracked parts issued before completion, and whether releasing a job creates
- * its picking list. The staffing rule lives on the location row and is written for the
- * company's own location only, so a settings admin without the resources
- * permission can still set it. Changing it re-plans the location.
+ * tracked parts issued before completion, whether releasing a job creates
+ * its picking list, whether that list picks made parts from stock, whether
+ * operators must take their work center's next job, whether a Start on an
+ * operation whose earlier steps are unfinished is allowed, confirmed or
+ * refused (`stepOrderPolicy`), and whether pausing a timer needs a reason
+ * (only while the company has pause reasons). The staffing rule lives
+ * on the location row and is written for the company's own location only, so
+ * a settings admin without the resources permission can still set it.
+ * Changing it re-plans the location.
  *
  * @mcp
  */
@@ -438,13 +503,24 @@ export const updateProductionSettings = defineServiceFn({
     inventoryJobCompletedNotificationGroup: notificationGroup.optional(),
     salesJobCompletedNotificationGroup: notificationGroup.optional(),
     autoStartOperationTimer: z.boolean().optional(),
+    operationIdleTimeoutMinutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(1440)
+      .nullable()
+      .optional(),
     includeMaterialsOnTraveler: z.boolean().optional(),
     includeOperationsOnTraveler: z.boolean().optional(),
     autoSelectMaterialWithoutPickingList: z.boolean().optional(),
     serialNumberTiming: z.enum(serialNumberTimings).optional(),
     travelerLabels: z.boolean().optional(),
     requireTrackedMaterialsIssued: z.boolean().optional(),
+    requireNextJob: z.boolean().optional(),
+    stepOrderPolicy: z.enum(stepOrderPolicies).optional(),
+    requirePauseReason: z.boolean().optional(),
     autoPickingListOnRelease: z.boolean().optional(),
+    pickMadePartsOnRelease: z.boolean().optional(),
     locationStaffing: z
       .object({
         locationId: z.string().min(1),
@@ -452,7 +528,7 @@ export const updateProductionSettings = defineServiceFn({
       })
       .optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.production": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -474,14 +550,13 @@ export const updateProductionSettings = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the staffing requirement",
-          current.error
-        );
+        return new InternalFailure({
+          message: "Failed to update the staffing requirement",
+          cause: current.error
+        });
       }
       if (current.data === null) {
-        return ctx.error("notFound", "Location not found");
+        return new NotFoundRefusal({ message: "Location not found" });
       }
       if (current.data.requiresStaffing !== requiresStaffing) {
         const { error } = await requireAffected(
@@ -493,11 +568,10 @@ export const updateProductionSettings = defineServiceFn({
             .select("id")
         );
         if (error) {
-          return ctx.error(
-            "internal",
-            "Failed to update the staffing requirement",
-            error
-          );
+          return new InternalFailure({
+            message: "Failed to update the staffing requirement",
+            cause: error
+          });
         }
         // The scheduler places work only where an operator is manned while
         // this is on, so the location's plan changes either way.
@@ -516,20 +590,22 @@ export const updateProductionSettings = defineServiceFn({
 });
 
 /**
- * Update the purchasing settings.
+ * Change the purchasing settings: billing address, approvals, price updates and part numbers.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether documents print the
  * centralized payables billing address, that address itself (a null field
  * clears it), whether a supplier needs a contact with an email before its
- * documents issue, whether every supplier contact needs an email, whether the
- * RFQ and supplier quote send dialogs start with every part file ticked,
- * whether approving a purchase order needs the approver's
- * signature on file, when a purchase updates the item's price (on invoice post
- * or on order finalize), whether a receipt updates the supplier lead time,
- * whether supplier readable ids show, who is notified about supplier quotes,
- * the default CC on supplier emails, and which part numbers new purchase
- * order lines print (a supplier's own choice overrides it).
+ * documents issue, whether every supplier contact needs an email, whether
+ * the RFQ and supplier quote send dialogs start with every part file ticked,
+ * whether approving a purchase order needs the approver's signature on file,
+ * whether a purchase order needs a promised date before it can be finalized
+ * (`requirePromisedDateToFinalizePurchaseOrder`), when a purchase updates
+ * the item's price (on invoice post or on order finalize), whether a receipt
+ * updates the supplier lead time, whether supplier readable ids show, who is
+ * notified about supplier quotes, the default CC on supplier emails, and
+ * which part numbers new purchase order lines print (a supplier's own choice
+ * overrides it).
  *
  * @mcp
  */
@@ -551,7 +627,7 @@ export const updatePurchasingSettings = defineServiceFn({
     defaultSupplierCc: z.array(z.string().email()).optional(),
     supplierPartNumberDisplay: z.enum(PART_NUMBER_DISPLAYS).optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.purchasing": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -565,7 +641,8 @@ export const updatePurchasingSettings = defineServiceFn({
     if (saved) return saved;
 
     if (accountsPayableBillingAddress) {
-      const { error } = await ctx.asCaller.supabase
+      // Settings → Company owns the address; this page's permission is the gate.
+      const { error } = await ctx.asSystem.supabase
         .from("companyAccountsPayableBillingAddress")
         .update({
           ...service.sentFields(accountsPayableBillingAddress),
@@ -573,11 +650,10 @@ export const updatePurchasingSettings = defineServiceFn({
         })
         .eq("id", ctx.company.id);
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the accounts payable billing address",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update the accounts payable billing address",
+          cause: error
+        });
       }
     }
     return input;
@@ -585,11 +661,12 @@ export const updatePurchasingSettings = defineServiceFn({
 });
 
 /**
- * Update the quality settings.
+ * Change the quality settings and one location's goods-in storage units.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether an inspection needs a
- * second person to sign it off, the sampling standard inspection plans use,
+ * second person to sign it off, whether a serial unit with an open issue is on
+ * hold on the shop floor, the sampling standard inspection plans use,
  * the open-issue target on the quality dashboard, and who is notified when a
  * gauge goes out of calibration. Then one location's goods-in storage units:
  * the inspection storage unit received parts wait in, and the rejected
@@ -603,6 +680,7 @@ export const updatePurchasingSettings = defineServiceFn({
 export const updateQualitySettings = defineServiceFn({
   input: z.object({
     enforceInspectionFourEyes: z.boolean().optional(),
+    holdUnitsWithOpenIssues: z.boolean().optional(),
     samplingStandard: z.enum(["ANSI_Z1_4", "ISO_2859_1"]).optional(),
     qualityIssueTarget: z.number().int().min(0).optional(),
     gaugeCalibrationExpiredNotificationGroup: notificationGroup.optional(),
@@ -614,7 +692,7 @@ export const updateQualitySettings = defineServiceFn({
       })
       .optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.quality": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -622,12 +700,11 @@ export const updateQualitySettings = defineServiceFn({
 
     if (location) {
       // The write below runs as the system, so it checks what the location's
-      // row-level security (resources update) would have.
-      if (!ctx.can({ update: "resources" })) {
-        return ctx.error(
-          "forbidden",
-          "You do not have permission to change this location"
-        );
+      // row-level security (locations edit) would have.
+      if (!ctx.can({ "resources.locations": "Edit" })) {
+        return new ForbiddenRefusal({
+          message: "You do not have permission to change this location"
+        });
       }
       const ids = [
         location.inspectionStorageUnitId,
@@ -640,20 +717,21 @@ export const updateQualitySettings = defineServiceFn({
           .eq("companyId", ctx.company.id)
           .in("id", ids);
         if (units.error) {
-          return ctx.error(
-            "internal",
-            "Failed to read storage units",
-            units.error
-          );
+          return new InternalFailure({
+            message: "Failed to read storage units",
+            cause: units.error
+          });
         }
         const unitById = new Map(units.data.map((unit) => [unit.id, unit]));
         if (
           ids.some((id) => unitById.get(id)?.locationId !== location.locationId)
         ) {
-          return ctx.error("rule", "Choose a storage unit at this location.");
+          return new RuleRefusal({
+            message: "Choose a storage unit at this location."
+          });
         }
         if (ids.some((id) => unitById.get(id)?.active !== true)) {
-          return ctx.error("rule", "Choose an active storage unit.");
+          return new RuleRefusal({ message: "Choose an active storage unit." });
         }
       }
     }
@@ -667,12 +745,12 @@ export const updateQualitySettings = defineServiceFn({
           rejectedStorageUnitId: location.rejectedStorageUnitId,
           userId: ctx.auditUserId
         });
-        if (!row) return tx.error("notFound", "Location not found");
+        if (!row) return new NotFoundRefusal({ message: "Location not found" });
         if (row === "sameUnit") {
-          return tx.error(
-            "rule",
-            "Use different storage units for inspection and rejected stock."
-          );
+          return new RuleRefusal({
+            message:
+              "Use different storage units for inspection and rejected stock."
+          });
         }
       }
       const written = await service.saveCompanySettingsIn(
@@ -681,17 +759,19 @@ export const updateQualitySettings = defineServiceFn({
         settings
       );
       if (!written) {
-        return tx.error("internal", "Failed to update quality settings");
+        return new InternalFailure({
+          message: "Failed to update quality settings"
+        });
       }
       return input;
     });
-    if (saved.error) return saved.error;
+    if (saved.isErr()) return saved.error;
     return input;
   }
 });
 
 /**
- * Update the resources settings.
+ * Change who is notified about suggestions and dispatches.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: who is notified about a new
@@ -708,27 +788,27 @@ export const updateResourcesSettings = defineServiceFn({
     operationsDispatchNotificationGroup: notificationGroup.optional(),
     otherDispatchNotificationGroup: notificationGroup.optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.resources": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
     const { suggestionNotificationGroup, ...settings } = input;
 
     // The suggestion group lives on the company row, not its settings.
+    // Settings → Company owns that row: written as the system, this company's only.
     if (suggestionNotificationGroup) {
       const { error } = await requireAffected(
-        ctx.asCaller.supabase
+        ctx.asSystem.supabase
           .from("company")
           .update({ suggestionNotificationGroup })
           .eq("id", ctx.company.id)
           .select("id")
       );
       if (error) {
-        return ctx.error(
-          "internal",
-          "Failed to update suggestion notifications",
-          error
-        );
+        return new InternalFailure({
+          message: "Failed to update suggestion notifications",
+          cause: error
+        });
       }
     }
 
@@ -742,7 +822,7 @@ export const updateResourcesSettings = defineServiceFn({
 });
 
 /**
- * Update the sales settings.
+ * Change the sales settings: customer rules, digital quotes, markup and part numbers.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether a customer needs a
@@ -782,7 +862,7 @@ export const updateSalesSettings = defineServiceFn({
       .optional(),
     customerPartNumberDisplay: z.enum(PART_NUMBER_DISPLAYS).optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.sales": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -812,7 +892,7 @@ export const updatePeopleSettings = defineServiceFn({
     timeCardEnabled: z.boolean().optional(),
     consoleEnabled: z.boolean().optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.people": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -828,35 +908,24 @@ export const updatePeopleSettings = defineServiceFn({
       return { ...input, pin: null, pinError: null };
     }
 
-    let update: Awaited<ReturnType<typeof updateConsoleSetting>>;
-    try {
-      update = await updateConsoleSetting(
-        ctx.asCaller.supabase,
-        ctx.asSystem.pg,
-        ctx.company.id,
+    const update = await updateConsoleSetting(
+      ctx.asCaller.supabase,
+      ctx.asSystem.pg,
+      {
+        companyId: ctx.company.id,
         consoleEnabled,
-        ctx.actor.type === "user" ? ctx.actor.userId : undefined
-      );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
-      return ctx.error(
-        "entitlement",
-        "Console mode requires the Business plan"
-      );
-    }
-    if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update console mode",
-        update.error
-      );
-    }
+        actorId: ctx.auditUserId,
+        pinUserId: service.consolePinUserId(ctx.actor)
+      }
+    );
+    const notSet = await grantWriteRefusal(update.error);
+    if (notSet) return notSet;
     return { ...input, pin: update.pin, pinError: update.pinError };
   }
 });
 
 /**
- * Update the time settings.
+ * Change the timecard settings: controls, entry window and certification texts.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether timecards are on, the
@@ -880,7 +949,7 @@ export const updateTimeSettings = defineServiceFn({
     certificationTextNonExempt: z.string().trim().nullable().optional(),
     standardWeeklyHours: z.number().gt(0).optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.time": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -911,7 +980,7 @@ export const updateTimeSettings = defineServiceFn({
 });
 
 /**
- * Update the service settings.
+ * Set the service labor cost rate and the default bill rate.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: the labor cost per hour, which
@@ -928,7 +997,7 @@ export const updateServiceSettings = defineServiceFn({
     serviceLaborCostRate: z.number().min(0).nullable().optional(),
     serviceLaborBillRate: z.number().min(0).nullable().optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.service": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -942,7 +1011,7 @@ export const updateServiceSettings = defineServiceFn({
 });
 
 /**
- * Update the sequence settings.
+ * Choose ISO or US week numbering for document, serial and batch numbers.
  *
  * @remarks
  * How the `%{ww}` token counts weeks in document, serial and batch numbers:
@@ -960,7 +1029,7 @@ export const updateSequenceSettings = defineServiceFn({
   input: z.object({
     sequenceWeekNumbering: z.enum(weekNumberings).optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.sequences": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -974,7 +1043,39 @@ export const updateSequenceSettings = defineServiceFn({
 });
 
 /**
- * Update the project settings.
+ * Set the language, date format and number format documents print with.
+ *
+ * @remarks
+ * Writes the fields sent and leaves the rest. Every PDF and the email it goes
+ * out with print their dates, amounts and quantities this way, unless the
+ * document's template or the document itself sets its own. Documents already
+ * sent keep the PDF that was saved. Read the current values with
+ * `getCompanySettings`.
+ *
+ * @param language - The language of month names: one of `en`, `fr`, `de`,
+ * `es`, `it`, `pl`, `pt`, `tr`. The words on a document come from its template.
+ * @param dateFormat - How dates print, such as `dd.MM.yyyy` for "16.12.2026".
+ * @param numberFormat - How amounts and quantities print, named by an example.
+ *
+ * @mcp
+ */
+export const updateCompanyFormats = defineServiceFn({
+  input: formatOverridesSchema,
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const refused = service.nothingSent(ctx, input);
+    if (refused) return refused;
+    const saved = await service.saveCompanySettings(
+      ctx,
+      input,
+      "Failed to save the language and formats"
+    );
+    return saved ?? input;
+  }
+});
+
+/**
+ * Change whether timesheets need approval and project charges need an element.
  *
  * @remarks
  * Writes the fields sent and leaves the rest: whether timesheets need
@@ -988,7 +1089,7 @@ export const updateProjectSettings = defineServiceFn({
     timesheetApprovalRequired: z.boolean().optional(),
     requireProjectElement: z.boolean().optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.projects": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -1016,7 +1117,7 @@ export const updateProjectSettings = defineServiceFn({
  */
 export const updateSecuritySettings = defineServiceFn({
   input: z.object({ requireMfa: z.boolean() }),
-  permission: { update: "settings" },
+  permission: { "settings.security": "Edit" },
   async run(ctx, { requireMfa }) {
     // Read first: the switch re-submits on every flip, and a toggle that
     // lands on the value it already had must not re-announce.
@@ -1026,26 +1127,28 @@ export const updateSecuritySettings = defineServiceFn({
       .eq("id", ctx.company.id)
       .single();
 
-    let update: Awaited<ReturnType<typeof updateRequireMfaSetting>>;
-    try {
-      update = await updateRequireMfaSetting(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        requireMfa
-      );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
-      return ctx.error(
-        "entitlement",
-        "Upgrade to Business to require two-factor authentication"
-      );
+    const updated = await Result.tryPromise({
+      // Settings → Company owns companySettings; this page's permission is the gate.
+      try: () =>
+        updateRequireMfaSetting(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          requireMfa
+        ),
+      catch: (error) => error
+    });
+    if (updated.isErr()) {
+      if (!(updated.error instanceof EntitlementError)) throw updated.error;
+      return new EntitlementRefusal({
+        message: "Upgrade to Business to require two-factor authentication"
+      });
     }
+    const update = updated.value;
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update two-factor requirement",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update two-factor requirement",
+        cause: update.error
+      });
     }
 
     if (
@@ -1062,22 +1165,33 @@ export const updateSecuritySettings = defineServiceFn({
 const employeeOrNone = z.string().min(1).nullable();
 
 /**
- * Update the planning settings.
+ * Change the planning settings: action owners, tolerance, horizon and MRP schedule.
  *
  * @remarks
  * Writes the fields sent and leaves the rest. The planning action owner
  * ladder: the company default responsible employee, one location's
  * responsible employee, and one item group's at a location (null clears a
  * rung, so it inherits from the one above). Each employee must be an active
- * employee of the company. A location is a resources record: without the
- * resources update permission it is refused. Then whether purchase orders
+ * employee of the company. The location's owner is written for the company's
+ * own location only, so a settings admin without the locations permission
+ * can still set it. Then whether purchase orders
  * the planning pages raise skip approval, the reschedule tolerance in days,
  * the default planning horizon in days (null for no time fence), the forecast
  * consumption window in weekly periods back and forward, the time of day
  * scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
- * it every 3 hours), and whether the planning grids and demand forecasts head
+ * it every 3 hours), whether the planning grids and demand forecasts head
  * their weeks by calendar week (ISO 8601 week of the year) rather than
- * counting from the present week.
+ * counting from the present week, whether Fixed Reorder Quantity and
+ * Maximum Quantity items plan from stock levels alone, counting no demand
+ * (changing it queues an MRP run for the company once it is saved), and the
+ * day planning weeks start on (`planningWeekStartDay`, Sunday or Monday;
+ * Monday with calendar weeks gives ISO 8601 weeks). MRP's weekly periods, the
+ * planning grids, demand forecasts, planning purchase orders and the delivery
+ * date check group dates by that week. A change of the day moves each demand
+ * projection, and each open or dismissed planning action, to the new week
+ * that shares six of its seven days, moves each Firm planned order to the new
+ * week that holds its due date, and runs MRP; `warning` says when that run
+ * failed (the change stays).
  *
  * @mcp
  */
@@ -1099,6 +1213,8 @@ export const updatePlanningSettings = defineServiceFn({
       .optional(),
     skipApprovalForPlanningPurchaseOrders: z.boolean().optional(),
     useCalendarWeeks: z.boolean().optional(),
+    planReorderPointItemsFromStock: z.boolean().optional(),
+    planningWeekStartDay: z.enum(weekStartDays).optional(),
     rescheduleToleranceDays: z.number().int().min(0).max(365).optional(),
     defaultPlanningHorizonDays: z
       .number()
@@ -1127,7 +1243,7 @@ export const updatePlanningSettings = defineServiceFn({
       .nullable()
       .optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.planning": "Edit" },
   async run(ctx, input) {
     const refused = service.nothingSent(ctx, input);
     if (refused) return refused;
@@ -1135,6 +1251,7 @@ export const updatePlanningSettings = defineServiceFn({
       locationResponsibleEmployee: location,
       itemGroupResponsibleEmployee: itemGroup,
       mrpRunTime,
+      planningWeekStartDay,
       ...settings
     } = input;
 
@@ -1151,91 +1268,144 @@ export const updatePlanningSettings = defineServiceFn({
           employeeId
         ))
       ) {
-        return ctx.error("rule", "Choose an employee of this company");
+        return new RuleRefusal({
+          message: "Choose an employee of this company"
+        });
       }
     }
 
-    const saved = await service.saveCompanySettings(
-      ctx,
-      {
-        ...settings,
-        mrpRunTime:
-          mrpRunTime === undefined
-            ? undefined
-            : mrpRunTime && parseTime(mrpRunTime).toString()
-      },
-      "Failed to update planning settings"
-    );
-    if (saved) return saved;
-
-    if (location) {
-      const result = await service.setLocationResponsibleEmployee(
-        ctx.asCaller.supabase,
-        {
+    const fields = {
+      ...settings,
+      mrpRunTime:
+        mrpRunTime === undefined
+          ? undefined
+          : mrpRunTime && parseTime(mrpRunTime).toString()
+    };
+    let weekStartChanged = false;
+    if (planningWeekStartDay) {
+      // The week start moves rows; the other fields save with it or not at all.
+      const saved = await ctx.transaction(async (tx) => {
+        const changed = await service.setPlanningWeekStartDay(tx.asSystem.pg, {
           companyId: ctx.company.id,
-          locationId: location.locationId,
-          employeeId: location.responsibleEmployee,
-          userId: ctx.auditUserId
+          userId: ctx.auditUserId,
+          startDay: planningWeekStartDay
+        });
+        // null: the company has no settings row, as the other branch reports.
+        if (
+          changed === null ||
+          !(await service.saveCompanySettingsIn(
+            tx.asSystem.pg,
+            ctx.company.id,
+            fields
+          ))
+        ) {
+          return new InternalFailure({
+            message: "Failed to update planning settings"
+          });
         }
+        return changed;
+      });
+      if (saved.isErr()) return saved.error;
+      weekStartChanged = saved.value;
+    } else {
+      const saved = await service.saveCompanySettings(
+        ctx,
+        fields,
+        "Failed to update planning settings"
       );
-      if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update location ownership",
-          result.error
-        );
-      }
-      // No row back: the location is not this company's, or the caller lacks
-      // resources_update and row-level security matched nothing.
-      if ((result.data?.length ?? 0) === 0) {
-        return ctx.error(
-          "forbidden",
-          "You do not have permission to change this location"
-        );
-      }
+      if (saved) return saved;
     }
 
-    if (itemGroup) {
-      const result = await service.upsertItemPostingGroupResponsibility(
-        ctx.asCaller.supabase,
-        {
-          companyId: ctx.company.id,
-          locationId: itemGroup.locationId,
-          itemPostingGroupId: itemGroup.itemPostingGroupId,
-          employeeId: itemGroup.responsibleEmployee,
-          userId: ctx.auditUserId
-        }
-      );
-      if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update item group ownership",
-          result.error
+    const saveOwners = async (): Promise<ServiceError | null> => {
+      if (location) {
+        // Resources → Locations owns the row: the planning owner is written as
+        // the system, for this company's location only.
+        const result = await service.setLocationResponsibleEmployee(
+          ctx.asSystem.supabase,
+          {
+            companyId: ctx.company.id,
+            locationId: location.locationId,
+            employeeId: location.responsibleEmployee,
+            userId: ctx.auditUserId
+          }
         );
+        if (result.error) {
+          return new InternalFailure({
+            message: "Failed to update location ownership",
+            cause: result.error
+          });
+        }
+        // No row back: the location is not this company's.
+        if ((result.data?.length ?? 0) === 0) {
+          return new NotFoundRefusal({ message: "Location not found" });
+        }
       }
+
+      if (itemGroup) {
+        const result = await service.upsertItemPostingGroupResponsibility(
+          ctx.asCaller.supabase,
+          {
+            companyId: ctx.company.id,
+            locationId: itemGroup.locationId,
+            itemPostingGroupId: itemGroup.itemPostingGroupId,
+            employeeId: itemGroup.responsibleEmployee,
+            userId: ctx.auditUserId
+          }
+        );
+        if (result.error) {
+          return new InternalFailure({
+            message: "Failed to update item group ownership",
+            cause: result.error
+          });
+        }
+      }
+      return null;
+    };
+    const ownersRefused = await saveOwners();
+
+    let warning: string | null = null;
+    // The week start change is committed: the planning screens read MRP's rows
+    // on the new weeks, so MRP runs even when an owner was refused.
+    if (
+      weekStartChanged &&
+      !(await replanAfterChange(ctx, "planning week start day changed"))
+    ) {
+      warning =
+        "Planning week start updated, but MRP did not run. Recalculate on a planning page.";
     }
-    return input;
+    if (ownersRefused) return ownersRefused;
+
+    // The grids read this setting live, but the worklist and planned orders
+    // only change on a run: queue one now rather than wait for the schedule.
+    if (settings.planReorderPointItemsFromStock !== undefined) {
+      await requestMrpRun(ctx, "planning from stock levels changed");
+    }
+    return { ...input, warning };
   }
 });
 /**
- * What a base currency change of a company would do.
+ * Preview what changing a company's base currency would touch, and what blocks it.
  *
  * @remarks
  * The base currency can change until the company records its first
- * transaction. `blockers` lists why it cannot change now (empty when it can):
- * `ledger-has-amounts`, `has-documents`, `has-stock-or-costs`,
- * `has-fixed-assets`, `group-has-data` (a parent whose group holds data) or
- * `accounting-integration`. A change converts nothing: the counts are the
- * stored amounts that keep their numbers and are read in the new currency,
- * and the customers, suppliers and supplier parts set to the current base,
- * which move to the new one unless `keepRecordCurrencies` is sent.
+ * transaction. Returns `baseCurrencyCode` (the current base) and `blockers`,
+ * the reasons it cannot change now (empty when it can): `ledger-has-
+ * amounts`, `has-documents`, `has-stock-or-costs`, `has-fixed-assets`,
+ * `group-has-data` (a parent whose group holds data) or `accounting-
+ * integration`. A change converts nothing. The counts are the stored amounts
+ * that keep their numbers and are read in the new currency (`itemCosts`,
+ * `itemPrices`, `workCenterRates`, `approvalRules`), and the records set to
+ * the current base that move to the new one in `updateCompanyDetails`,
+ * unless it keeps them (`customers`, `suppliers`, `supplierParts`,
+ * `bankAccounts`). Changes nothing.
  *
  * @param companyId - A company of the caller's group; the caller's own when omitted.
+ *
  * @mcp
  */
 export const getBaseCurrencyChange = defineServiceFn({
   input: z.object({ companyId: z.string().optional() }),
-  permission: { view: "settings" },
+  permission: { "settings.company": "View" },
   async run(ctx, { companyId }) {
     const id = companyId ?? ctx.company.id;
     if (id !== ctx.company.id) {
@@ -1248,7 +1418,10 @@ export const getBaseCurrencyChange = defineServiceFn({
         .eq("companyGroupId", ctx.company.groupId)
         .maybeSingle();
       if (inGroup.error || !inGroup.data) {
-        return ctx.error("notFound", "Company not found", inGroup.error);
+        return new NotFoundRefusal({
+          message: "Company not found",
+          cause: inGroup.error
+        });
       }
     }
     return service.getBaseCurrencyChangePreview(ctx.asSystem.pg, id);
@@ -1256,7 +1429,86 @@ export const getBaseCurrencyChange = defineServiceFn({
 });
 
 /**
- * Update the company's details.
+ * Mark the company as a sandbox, or as a live company again.
+ *
+ * @remarks
+ * Only Carbon staff can call it. A sandbox delivers email only to its
+ * employees and the addresses on its sandbox allowlist, with "[Sandbox]"
+ * before the subject, and never sends an invoice through Stripe. A backup
+ * restore never changes the flag.
+ */
+export const updateCompanySandbox = defineServiceFn({
+  input: z.object({ isSandbox: z.boolean() }),
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const refused = await service.refuseUnlessCarbonStaff(ctx);
+    if (refused) return refused;
+    const current = await getCompanySandbox(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
+    if (current.error) {
+      return new InternalFailure({
+        message: "Failed to read the company",
+        cause: current.error
+      });
+    }
+    const saved = await service.saveCompanySandbox(
+      ctx,
+      { isSandbox: input.isSandbox },
+      "Failed to change whether the company is a sandbox"
+    );
+    if (saved) return saved;
+    if (current.data.enabled !== input.isSandbox) {
+      service.recordSandboxChange(ctx, {
+        old: current.data.enabled,
+        new: input.isSandbox
+      });
+    }
+    return input;
+  }
+});
+
+/**
+ * Change who a sandbox company may email besides its employees.
+ *
+ * @remarks
+ * Each entry is an exact address or an `@domain`. The list replaces the
+ * saved one. Refused for a company that is not a sandbox: a live company
+ * emails anyone, so the list would mean nothing.
+ *
+ * @param sandboxRecipients - Exact addresses or `@domain` entries.
+ */
+export const updateSandboxRecipients = defineServiceFn({
+  input: sandboxRecipientsValidator,
+  permission: { "settings.company": "Edit" },
+  async run(ctx, input) {
+    const sandbox = await getCompanySandbox(
+      ctx.asCaller.supabase,
+      ctx.company.id
+    );
+    if (sandbox.error) {
+      return new InternalFailure({
+        message: "Failed to read the company",
+        cause: sandbox.error
+      });
+    }
+    if (!sandbox.data.enabled) {
+      return new RuleRefusal({
+        message: "Only a sandbox company has a recipient allowlist"
+      });
+    }
+    const saved = await service.saveCompanySandbox(
+      ctx,
+      { sandboxRecipients: input.sandboxRecipients ?? [] },
+      "Failed to save the sandbox allowlist"
+    );
+    return saved ?? input;
+  }
+});
+
+/**
+ * Change the company's name, address, time zone, base currency and contact details.
  *
  * @remarks
  * Writes the company's name, address, time zone, base currency, tax and
@@ -1264,19 +1516,22 @@ export const getBaseCurrencyChange = defineServiceFn({
  * until the company records its first transaction (see
  * `getBaseCurrencyChange`); a change is refused with its reasons after that.
  * A change converts nothing: stored amounts keep their numbers. In the same
- * transaction it deletes every exchange-rate override (denominated in the old
- * base), makes the new base active in the group's currencies, moves the item
- * price ladders to it and, unless `keepRecordCurrencies`, moves the
- * customers, suppliers, supplier parts and bank accounts set to the old base.
- * The company's cached time zone is dropped, so a new one applies at once.
+ * transaction it deletes every exchange-rate override (denominated in the
+ * old base), makes the new base active in the group's currencies, moves the
+ * item price ladders and the rental rates to it and, unless
+ * `keepRecordCurrencies`, moves the customers, suppliers, supplier parts and
+ * bank accounts set to the old base. When the company is the top company of
+ * its group, it also clears the group's historical exchange rates. The
+ * company's cached time zone is dropped, so a new one applies at once.
  *
  * @param baseCurrencyCode - The new base currency; omit it to keep the current one.
  * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and bank accounts in the old base.
+ *
  * @mcp
  */
 export const updateCompanyDetails = defineServiceFn({
   input: companyDetailsValidator,
-  permission: { update: "settings" },
+  permission: { "settings.company": "Edit" },
   async run(ctx, { keepRecordCurrencies, ...company }) {
     const existing = await ctx.asCaller.supabase
       .from("company")
@@ -1286,7 +1541,10 @@ export const updateCompanyDetails = defineServiceFn({
     // Without the current base the change could not be told apart from a
     // plain save, which would move the base without moving its records.
     if (existing.error || !existing.data) {
-      return ctx.error("internal", "Failed to update company", existing.error);
+      return new InternalFailure({
+        message: "Failed to update company",
+        cause: existing.error
+      });
     }
 
     const baseCurrencyChanged =
@@ -1299,15 +1557,17 @@ export const updateCompanyDetails = defineServiceFn({
         ctx.company.id
       );
       if (refused) return refused;
-      try {
-        await service.updateCompanyWithBaseCurrencyChange(
-          ctx.asSystem.pg,
-          ctx.company.id,
-          { ...company, keepRecordCurrencies, updatedBy: ctx.auditUserId }
-        );
-      } catch (err) {
-        return ctx.error("internal", "Failed to update company", err);
-      }
+      const changed = await Result.tryPromise({
+        try: () =>
+          service.updateCompanyWithBaseCurrencyChange(
+            ctx.asSystem.pg,
+            ctx.company.id,
+            { ...company, keepRecordCurrencies, updatedBy: ctx.auditUserId }
+          ),
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to update company", cause })
+      });
+      if (changed.isErr()) return changed.error;
     } else {
       // The base stays out of a plain save: written back, it would undo a
       // change committed after the read above and leave its moves behind.
@@ -1318,7 +1578,10 @@ export const updateCompanyDetails = defineServiceFn({
         { ...details, updatedBy: ctx.auditUserId }
       );
       if (update.error) {
-        return ctx.error("internal", "Failed to update company", update.error);
+        return new InternalFailure({
+          message: "Failed to update company",
+          cause: update.error
+        });
       }
     }
 
@@ -1338,12 +1601,15 @@ export const updateCompanyDetails = defineServiceFn({
  */
 export const createCompany = defineServiceFn({
   input: companyValidator,
-  permission: { update: ["settings", "users"] },
+  permission: { "settings.companies": "Edit", "users.accounts": "Edit" },
   async run(ctx, company) {
     const client = ctx.asSystem.supabase;
     const inserted = await service.insertCompany(client, company);
     if (inserted.error || !inserted.data?.id) {
-      return ctx.error("internal", "Failed to create company", inserted.error);
+      return new InternalFailure({
+        message: "Failed to create company",
+        cause: inserted.error
+      });
     }
     const companyId = inserted.data.id;
 
@@ -1354,7 +1620,10 @@ export const createCompany = defineServiceFn({
       service.seedCompany
     );
     if (seed.error) {
-      return ctx.error("internal", "Failed to seed company", seed.error);
+      return new InternalFailure({
+        message: "Failed to seed company",
+        cause: seed.error
+      });
     }
 
     const { baseCurrencyCode: _, ...location } = company;
@@ -1387,7 +1656,7 @@ export const createCompany = defineServiceFn({
  */
 export const createSubsidiary = defineServiceFn({
   input: subsidiaryValidator,
-  permission: { create: "settings" },
+  permission: { "settings.companies": "Create" },
   async run(ctx, subsidiary) {
     const refused = await service.refuseUnlessCanManageCompanies(ctx);
     if (refused) return refused;
@@ -1398,7 +1667,9 @@ export const createSubsidiary = defineServiceFn({
     // Without a parent, seeding would start a new company group: that is
     // creating a company, not a subsidiary, and has its own permissions.
     if (!parentCompanyId) {
-      return ctx.error("validation", "A subsidiary needs a parent company");
+      return new ValidationRefusal({
+        message: "A subsidiary needs a parent company"
+      });
     }
     const parent = await client
       .from("company")
@@ -1407,12 +1678,18 @@ export const createSubsidiary = defineServiceFn({
       .eq("companyGroupId", ctx.company.groupId)
       .maybeSingle();
     if (parent.error || !parent.data) {
-      return ctx.error("notFound", "Parent company not found", parent.error);
+      return new NotFoundRefusal({
+        message: "Parent company not found",
+        cause: parent.error
+      });
     }
 
     const inserted = await service.insertCompany(client, company);
     if (inserted.error || !inserted.data?.id) {
-      return ctx.error("internal", "Failed to create company", inserted.error);
+      return new InternalFailure({
+        message: "Failed to create company",
+        cause: inserted.error
+      });
     }
     const companyId = inserted.data.id;
 
@@ -1423,7 +1700,10 @@ export const createSubsidiary = defineServiceFn({
       service.seedCompany
     );
     if (seed.error) {
-      return ctx.error("internal", "Failed to seed company", seed.error);
+      return new InternalFailure({
+        message: "Failed to seed company",
+        cause: seed.error
+      });
     }
 
     const { baseCurrencyCode: __, ...location } = company;
@@ -1452,7 +1732,7 @@ export const updateSubsidiaryDetails = defineServiceFn({
     id: z.string(),
     keepRecordCurrencies: companyDetailsValidator.shape.keepRecordCurrencies
   }),
-  permission: { update: "settings" },
+  permission: { "settings.companies": "Edit" },
   async run(ctx, { id, keepRecordCurrencies, ...subsidiary }) {
     const refused = await service.refuseUnlessCanManageCompanies(ctx);
     if (refused) return refused;
@@ -1465,10 +1745,13 @@ export const updateSubsidiaryDetails = defineServiceFn({
       .eq("companyGroupId", ctx.company.groupId)
       .maybeSingle();
     if (current.error || !current.data) {
-      return ctx.error("notFound", "Company not found", current.error);
+      return new NotFoundRefusal({
+        message: "Company not found",
+        cause: current.error
+      });
     }
     if (subsidiary.parentCompanyId === id) {
-      return ctx.error("rule", "A company can't be its own parent");
+      return new RuleRefusal({ message: "A company can't be its own parent" });
     }
     if (subsidiary.parentCompanyId) {
       const parent = await client
@@ -1478,7 +1761,10 @@ export const updateSubsidiaryDetails = defineServiceFn({
         .eq("companyGroupId", ctx.company.groupId)
         .maybeSingle();
       if (parent.error || !parent.data) {
-        return ctx.error("notFound", "Parent company not found", parent.error);
+        return new NotFoundRefusal({
+          message: "Parent company not found",
+          cause: parent.error
+        });
       }
     }
 
@@ -1488,29 +1774,34 @@ export const updateSubsidiaryDetails = defineServiceFn({
     ) {
       const refused = await service.refuseBaseCurrencyChange(ctx, id);
       if (refused) return refused;
-      try {
-        await service.updateCompanyWithBaseCurrencyChange(
-          ctx.asSystem.pg,
-          id,
-          { ...subsidiary, keepRecordCurrencies, updatedBy: ctx.auditUserId },
-          Object.keys(subsidiaryValidator.shape).filter((key) => key !== "id")
-        );
-      } catch (error) {
-        return ctx.error("internal", "Failed to update subsidiary", error);
-      }
+      const changed = await Result.tryPromise({
+        try: () =>
+          service.updateCompanyWithBaseCurrencyChange(
+            ctx.asSystem.pg,
+            id,
+            { ...subsidiary, keepRecordCurrencies, updatedBy: ctx.auditUserId },
+            Object.keys(subsidiaryValidator.shape).filter((key) => key !== "id")
+          ),
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to update subsidiary", cause })
+      });
+      if (changed.isErr()) return changed.error;
     } else {
       // As in `updateCompanyDetails`, the base stays out of a plain save.
+      // Settings → Company owns `company`: written as the system, in the
+      // caller's group only (checked above and in the write).
       const { baseCurrencyCode: _baseCurrencyCode, ...details } = subsidiary;
-      const result = await service.updateSubsidiary(ctx.asCaller.supabase, id, {
-        ...details,
-        updatedBy: ctx.auditUserId
-      });
+      const result = await service.updateSubsidiary(
+        ctx.asSystem.supabase,
+        id,
+        ctx.company.groupId,
+        { ...details, updatedBy: ctx.auditUserId }
+      );
       if (result.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update subsidiary",
-          result.error
-        );
+        return new InternalFailure({
+          message: "Failed to update subsidiary",
+          cause: result.error
+        });
       }
     }
     await invalidateCompanyTimeZone(id);
@@ -1533,7 +1824,7 @@ export const updateSubsidiaryDetails = defineServiceFn({
  */
 export const savePrinterRoute = defineServiceFn({
   input: printerRouteValidator,
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, route) {
     const created = !route.id;
     const result = await upsertPrinterRoute(ctx.asCaller.supabase, {
@@ -1547,11 +1838,10 @@ export const savePrinterRoute = defineServiceFn({
       locationId: route.locationId || null
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save printer route",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to save printer route",
+        cause: result.error
+      });
     }
 
     // The route row is saved even if the key below fails, so drop the cache now.
@@ -1583,11 +1873,10 @@ export const savePrinterRoute = defineServiceFn({
             });
           }
         }
-        return ctx.error(
-          "internal",
-          "Failed to save the printer API key",
-          saved.error
-        );
+        return new InternalFailure({
+          message: "Failed to save the printer API key",
+          cause: saved.error
+        });
       }
     }
 
@@ -1605,7 +1894,7 @@ export const savePrinterRoute = defineServiceFn({
  */
 export const testPrinterRoute = defineServiceFn({
   input: z.object({ routeId: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, { routeId }) {
     const { data: route } = await ctx.asCaller.supabase
       .from("printerRoute")
@@ -1613,7 +1902,8 @@ export const testPrinterRoute = defineServiceFn({
       .eq("id", routeId)
       .eq("companyId", ctx.company.id)
       .single();
-    if (!route) return ctx.error("notFound", "Printer route not found");
+    if (!route)
+      return new NotFoundRefusal({ message: "Printer route not found" });
 
     const timeZone = await getCompanyTimeZone(
       ctx.asCaller.supabase,
@@ -1629,10 +1919,10 @@ export const testPrinterRoute = defineServiceFn({
       })
     );
     if (!testLabel) {
-      return ctx.error(
-        "rule",
-        "Test print is only supported for ZPL label printers with a media size configured."
-      );
+      return new RuleRefusal({
+        message:
+          "Test print is only supported for ZPL label printers with a media size configured."
+      });
     }
 
     const headers: Record<string, string> = {
@@ -1645,34 +1935,35 @@ export const testPrinterRoute = defineServiceFn({
         routeId
       );
       if (apiKey.error) {
-        return ctx.error(
-          "internal",
-          "Failed to read the printer API key",
-          apiKey.error
-        );
+        return new InternalFailure({
+          message: "Failed to read the printer API key",
+          cause: apiKey.error
+        });
       }
       if (apiKey.data) headers["X-API-Key"] = apiKey.data;
     }
 
-    try {
-      const response = await fetch(route.printerUrl, {
-        method: "POST",
-        headers,
-        body: testLabel,
-        signal: AbortSignal.timeout(10_000)
+    const printed = await Result.tryPromise({
+      try: () =>
+        fetch(route.printerUrl, {
+          method: "POST",
+          headers,
+          body: testLabel,
+          signal: AbortSignal.timeout(10_000)
+        }),
+      catch: (error) => error
+    });
+    if (printed.isErr()) {
+      return new UnavailableRefusal({
+        message: `Print failed: ${printed.error instanceof Error ? printed.error.message : "Unknown error"}`,
+        cause: printed.error
       });
-      if (!response.ok) {
-        return ctx.error(
-          "unavailable",
-          `Print failed (${response.status} ${response.statusText})`
-        );
-      }
-    } catch (err) {
-      return ctx.error(
-        "unavailable",
-        `Print failed: ${err instanceof Error ? err.message : "Unknown error"}`,
-        err
-      );
+    }
+    const response = printed.value;
+    if (!response.ok) {
+      return new UnavailableRefusal({
+        message: `Print failed (${response.status} ${response.statusText})`
+      });
     }
     return { routeId };
   }
@@ -1689,7 +1980,7 @@ export const testPrinterRoute = defineServiceFn({
  */
 export const saveLabelTemplate = defineServiceFn({
   input: labelTemplateValidator,
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, { id, ...template }) {
     const result = await upsertLabelTemplate(ctx.asCaller.supabase, {
       ...template,
@@ -1697,18 +1988,16 @@ export const saveLabelTemplate = defineServiceFn({
       companyId: ctx.company.id,
       userId: ctx.auditUserId
     });
-    if (isUniqueViolation(result.error)) {
-      return ctx.error(
-        "conflict",
-        "A template for this label type and media size already exists"
-      );
+    if (classify(result.error)?.kind === "duplicate") {
+      return new ConflictRefusal({
+        message: "A template for this label type and media size already exists"
+      });
     }
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save label template",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to save label template",
+        cause: result.error
+      });
     }
     return { created: !id };
   }
@@ -1719,7 +2008,7 @@ export const saveLabelTemplate = defineServiceFn({
  */
 export const removeLabelTemplate = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, { id }) {
     const result = await deleteLabelTemplate(
       ctx.asCaller.supabase,
@@ -1727,18 +2016,17 @@ export const removeLabelTemplate = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete label template",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete label template",
+        cause: result.error
+      });
     }
     return { deleted: true };
   }
 });
 
 /**
- * Delete a printer route.
+ * Delete a printer route and clear it from every printer assignment.
  *
  * @remarks
  * Deletes the company's printer route and its API key, then clears it from
@@ -1750,16 +2038,15 @@ export const removeLabelTemplate = defineServiceFn({
  */
 export const removePrinterRoute = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, { id }) {
     const client = ctx.asCaller.supabase;
     const result = await deletePrinterRoute(client, id, ctx.company.id);
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete printer route",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete printer route",
+        cause: result.error
+      });
     }
 
     // The key of a deleted route can no longer be read; this only tidies it.
@@ -1820,7 +2107,8 @@ export const removePrinterRoute = defineServiceFn({
         assignments[locationId] = next;
       }
       if (dirty) {
-        await updatePrintingSettings(client, ctx.company.id, {
+        // Settings → Company owns companySettings; this page's permission is the gate.
+        await updatePrintingSettings(ctx.asSystem.supabase, ctx.company.id, {
           ...current,
           assignments
         });
@@ -1846,7 +2134,7 @@ export const removePrinterRoute = defineServiceFn({
  */
 export const assignPrinter = defineServiceFn({
   input: updateAssignmentValidator,
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, assignment) {
     const client = ctx.asCaller.supabase;
     const { data: existing } = await getPrintingSettings(
@@ -1867,17 +2155,17 @@ export const assignPrinter = defineServiceFn({
       assignment.contextId
     );
 
+    // Settings → Company owns companySettings; this page's permission is the gate.
     const result = await updatePrintingSettings(
-      client,
+      ctx.asSystem.supabase,
       ctx.company.id,
       updated
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the printer assignment",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to update the printer assignment",
+        cause: result.error
+      });
     }
     await invalidatePrinterCache(ctx.company.id);
     return { locationId: assignment.locationId };
@@ -1898,7 +2186,7 @@ export const assignPrinter = defineServiceFn({
  */
 export const reprintPrintJob = defineServiceFn({
   input: reprintValidator,
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, { printJobId, printerUrl }) {
     const client = ctx.asCaller.supabase;
     const [original, originalMeta] = await Promise.all([
@@ -1911,14 +2199,15 @@ export const reprintPrintJob = defineServiceFn({
       originalMeta.error ||
       !originalMeta.data
     ) {
-      return ctx.error(
-        "notFound",
-        "Failed to load print job",
-        original.error ?? originalMeta.error
-      );
+      return new NotFoundRefusal({
+        message: "Failed to load print job",
+        cause: original.error ?? originalMeta.error
+      });
     }
     if (!original.data.content || !original.data.contentType) {
-      return ctx.error("rule", "Cannot reprint a job that is still generating");
+      return new RuleRefusal({
+        message: "Cannot reprint a job that is still generating"
+      });
     }
 
     // The job keeps only its finished content, not what it was drawn from, so
@@ -1942,10 +2231,9 @@ export const reprintPrintJob = defineServiceFn({
         target?.dpi
       )
     ) {
-      return ctx.error(
-        "rule",
-        `This label was printed for a ${original.data.dpi} dpi printer. Print it again from the record to send it to a ${target?.dpi} dpi printer.`
-      );
+      return new RuleRefusal({
+        message: `This label was printed for a ${original.data.dpi} dpi printer. Print it again from the record to send it to a ${target?.dpi} dpi printer.`
+      });
     }
 
     const job = await createPrintJob(client, {
@@ -1964,18 +2252,24 @@ export const reprintPrintJob = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (job.error || !job.data) {
-      return ctx.error("internal", "Failed to create reprint", job.error);
+      return new InternalFailure({
+        message: "Failed to create reprint",
+        cause: job.error
+      });
     }
 
-    try {
-      await trigger("print-job-deliver", {
-        printJobId: job.data.id,
-        companyId: ctx.company.id
-      });
-    } catch (err) {
+    const delivering = await Result.tryPromise({
+      try: () =>
+        trigger("print-job-deliver", {
+          printJobId: job.data.id,
+          companyId: ctx.company.id
+        }),
+      catch: (error) => error
+    });
+    if (delivering.isErr()) {
       logger.error("Failed to trigger delivery", {
         companyId: ctx.company.id,
-        error: err
+        error: delivering.error
       });
     }
     return { printJobId: job.data.id };
@@ -1983,7 +2277,7 @@ export const reprintPrintJob = defineServiceFn({
 });
 
 /**
- * Delete a print job.
+ * Delete a print job from the print queue history.
  *
  * @remarks
  * Deletes the company's print job from the print queue history.
@@ -1992,7 +2286,7 @@ export const reprintPrintJob = defineServiceFn({
  */
 export const deletePrintJob = defineServiceFn({
   input: z.object({ printJobId: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, { printJobId }) {
     const { error } = await requireAffected(
       ctx.asCaller.supabase
@@ -2002,7 +2296,11 @@ export const deletePrintJob = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .select("id")
     );
-    if (error) return ctx.error("internal", "Failed to delete job", error);
+    if (error)
+      return new InternalFailure({
+        message: "Failed to delete job",
+        cause: error
+      });
     return { id: printJobId };
   }
 });
@@ -2010,7 +2308,7 @@ export const deletePrintJob = defineServiceFn({
 /** What a print job printed: its ZPL or PDF content, and the dpi it was drawn for. */
 export const viewPrintJobContent = defineServiceFn({
   input: z.object({ printJobId: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.printing": "Edit" },
   async run(ctx, { printJobId }) {
     const content = await getPrintJobContent(
       ctx.asCaller.supabase,
@@ -2018,7 +2316,10 @@ export const viewPrintJobContent = defineServiceFn({
       ctx.company.id
     );
     if (content.error || !content.data) {
-      return ctx.error("notFound", "Failed to load content", content.error);
+      return new NotFoundRefusal({
+        message: "Failed to load content",
+        cause: content.error
+      });
     }
     return {
       printJobId: content.data.id,
@@ -2031,8 +2332,8 @@ export const viewPrintJobContent = defineServiceFn({
 
 /**
  * Get the editor for one document: the company template, this document's own
- * edits, whether the record is locked, its notes, and its item lines' part
- * number choice.
+ * edits, the company's language and formats, whether the record is locked, its
+ * notes, and its item lines' part number choice.
  */
 export const getDocumentEditor = defineServiceFn({
   input: z.object({
@@ -2049,13 +2350,27 @@ export const getDocumentEditor = defineServiceFn({
       documentId
     );
     if (record.error) {
-      return ctx.error("internal", "Failed to load the document", record.error);
+      return new InternalFailure({
+        message: "Failed to load the document",
+        cause: record.error
+      });
     }
     if (!record.data) {
-      return ctx.error("notFound", "The document could not be found");
+      return new NotFoundRefusal({
+        message: "The document could not be found"
+      });
     }
-    const termsField = DOCUMENT_TERMS_FIELD[documentType];
-    const [template, edit, terms, partNumberLines] = await Promise.all([
+    const templateType = documentEditTemplateType(documentType);
+    const termsField = DOCUMENT_TERMS_FIELD[templateType];
+    const [
+      companyFormats,
+      template,
+      edit,
+      terms,
+      partNumberLines,
+      customFieldSchemas
+    ] = await Promise.all([
+      getCompanyFormats(client, ctx.company.id),
       getCompanyTemplate(client, { companyId: ctx.company.id, documentType }),
       getDocumentEdit(client, {
         companyId: ctx.company.id,
@@ -2068,14 +2383,24 @@ export const getDocumentEditor = defineServiceFn({
         ctx.company.id,
         documentType,
         documentId
-      )
+      ),
+      // A custom field block's panel names the field it prints.
+      getCustomFieldsSchemas(client, {
+        companyId: ctx.company.id,
+        table: templateType
+      })
     ]);
+    if (customFieldSchemas.error) {
+      return new InternalFailure({
+        message: "Failed to load the custom fields",
+        cause: customFieldSchemas.error
+      });
+    }
     if (partNumberLines.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the document's lines",
-        partNumberLines.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the document's lines",
+        cause: partNumberLines.error
+      });
     }
     const termsSeed = termsField
       ? ((terms?.data?.[termsField] as JSONContent | null) ?? null)
@@ -2092,18 +2417,20 @@ export const getDocumentEditor = defineServiceFn({
       partNumberLineCount: partNumberLines.data?.count ?? 0,
       documentType,
       documentId,
+      companyFormats,
       template,
       edit,
       termsSeed,
-      sections: Object.values(sections)
+      sections: Object.values(sections),
+      customFields: customFieldNames(customFieldSchemas.data, templateType)
     };
   }
 });
 
 /**
- * Save how one document prints: the words, hidden fields and blocks, and Terms
- * that differ from the company template, plus its notes and, when picked, the
- * part numbers every item line prints. Refused once the record is locked; a
+ * Save how one document prints: the words, hidden fields and blocks, language
+ * and formats, and Terms that differ from the company template, plus its notes
+ * and, when picked, the part numbers every item line prints. Refused once the record is locked; a
  * pick is also refused while the lines' choice cannot change
  * (`partNumberLinesRefusal`).
  */
@@ -2124,7 +2451,9 @@ export const saveDocumentEdit = defineServiceFn({
       input.partNumberDisplay !== undefined &&
       !DOCUMENT_EDIT_RECORDS[documentType].partNumberLines
     ) {
-      return ctx.error("validation", "This document has no part number choice");
+      return new ValidationRefusal({
+        message: "This document has no part number choice"
+      });
     }
     const client = ctx.asCaller.supabase;
     const record = await service.getDocumentEditRecord(
@@ -2134,32 +2463,43 @@ export const saveDocumentEdit = defineServiceFn({
       documentId
     );
     if (record.error) {
-      return ctx.error("internal", "Failed to load the document", record.error);
+      return new InternalFailure({
+        message: "Failed to load the document",
+        cause: record.error
+      });
     }
     if (!record.data) {
-      return ctx.error("notFound", "The document could not be found");
+      return new NotFoundRefusal({
+        message: "The document could not be found"
+      });
+    }
+    // Locked says why, where a validation problem would point at words nobody may change.
+    if (record.data.locked) {
+      return new RuleRefusal({ message: "This document is locked." });
     }
     if (
       input.partNumberDisplay !== undefined &&
       !record.data.partNumbersShown
     ) {
-      return ctx.error("validation", "This document has no part number choice");
+      return new ValidationRefusal({
+        message: "This document has no part number choice"
+      });
     }
 
     const template = await getCompanyTemplate(client, {
       companyId: ctx.company.id,
       documentType
     });
-    const edit = diffDocumentEdit(documentType, template, {
+    const templateType = documentEditTemplateType(documentType);
+    const edit = diffDocumentEdit(templateType, template, {
       blocks: input.blocks as DocumentBlock[],
       settings: input.settings as DocumentSettings
     });
     const problems = validateDocumentEdit(documentType, template, edit);
     if (problems.length > 0) {
-      return ctx.error(
-        "validation",
-        problems.map((problem) => problem.message).join("\n")
-      );
+      return new ValidationRefusal({
+        message: problems.map((problem) => problem.message).join("\n")
+      });
     }
 
     const saved = await service.saveDocumentEditRow(ctx.asSystem.pg, {
@@ -2172,11 +2512,14 @@ export const saveDocumentEdit = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (saved === "locked") {
-      return ctx.error("rule", "This document is locked.");
+      return new RuleRefusal({ message: "This document is locked." });
     }
-    if (typeof saved === "object") return ctx.error("rule", saved.refusal);
+    if (typeof saved === "object")
+      return new RuleRefusal({ message: saved.refusal });
     if (saved === "notFound") {
-      return ctx.error("notFound", "The document could not be found");
+      return new NotFoundRefusal({
+        message: "The document could not be found"
+      });
     }
     return { documentId };
   }
@@ -2187,7 +2530,9 @@ export const saveDocumentEdit = defineServiceFn({
  *
  * @remarks
  * Writes the company's template for one document type: its blocks, theme,
- * settings and the header and footer sections it uses. The logo and header
+ * settings and the header and footer sections it uses. Each one sent replaces
+ * the stored one whole: `settings` without `formats` goes back to the company's
+ * language and formats. The logo and header
  * layout (`headerConfig`) is edited with the template but lives on the
  * company-wide header section, so it is saved onto that section in the same
  * transaction as the template, with the section's name and content kept, and
@@ -2206,22 +2551,28 @@ export const saveDocumentTemplate = defineServiceFn({
     footerSectionId: z.string().optional(),
     headerConfig: sectionConfigSchema.optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, template) {
-    // Changed values belong to one document, never to a company template.
+    // Changed values and header parts belong to one document, never to a company template.
     template.settings.valueEdits = undefined;
+    template.settings.headerOptions = undefined;
+    // Only changed texts are stored, so a default changed in code reaches this template.
+    const { blocks, settings } = withoutDefaultTexts({
+      documentType: template.documentType,
+      blocks: withoutDocumentValues(template.blocks as DocumentBlock[]),
+      settings: template.settings as DocumentSettings
+    });
     const { headerConfig, headerSectionId } = template;
 
     const problems = validateTemplateText({
       documentType: template.documentType,
-      blocks: template.blocks as DocumentBlock[],
-      settings: template.settings as DocumentSettings
+      blocks,
+      settings
     });
     if (problems.length > 0) {
-      return ctx.error(
-        "validation",
-        problems.map((problem) => problem.message).join("\n")
-      );
+      return new ValidationRefusal({
+        message: problems.map((problem) => problem.message).join("\n")
+      });
     }
 
     let header: Parameters<typeof service.upsertDocumentTemplate>[2];
@@ -2244,24 +2595,29 @@ export const saveDocumentTemplate = defineServiceFn({
     }
 
     // The header layout and the template land together or not at all.
-    try {
-      await service.upsertDocumentTemplate(
-        ctx.asSystem.pg,
-        {
-          companyId: ctx.company.id,
-          documentType: template.documentType,
-          blocks: template.blocks as DocumentBlock[],
-          theme: template.theme as DocumentTheme,
-          settings: template.settings as DocumentSettings,
-          headerSectionId: headerSectionId || null,
-          footerSectionId: template.footerSectionId || null,
-          userId: ctx.auditUserId
-        },
-        header
-      );
-    } catch (err) {
-      return ctx.error("internal", "Failed to save document layout", err);
-    }
+    const saved = await Result.tryPromise({
+      try: () =>
+        service.upsertDocumentTemplate(
+          ctx.asSystem.pg,
+          {
+            companyId: ctx.company.id,
+            documentType: template.documentType,
+            blocks,
+            theme: template.theme as DocumentTheme,
+            settings,
+            headerSectionId: headerSectionId || null,
+            footerSectionId: template.footerSectionId || null,
+            userId: ctx.auditUserId
+          },
+          header
+        ),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to save document layout",
+          cause
+        })
+    });
+    if (saved.isErr()) return saved.error;
     return { documentType: template.documentType };
   }
 });
@@ -2286,7 +2642,7 @@ export const saveDocumentSection = defineServiceFn({
     content: z.record(z.string(), z.unknown()),
     config: sectionConfigSchema.optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, { id, name, placement, content, config }) {
     // The registration line prints on every document type, so it may use only
     // the company variables every type offers.
@@ -2295,10 +2651,9 @@ export const saveDocumentSection = defineServiceFn({
       COMPANY_MERGE_FIELDS.map((field) => field.token)
     );
     if (unknown.length > 0) {
-      return ctx.error(
-        "validation",
-        `Registration number: unknown variable ${unknown.map((token) => `{${token}}`).join(", ")}`
-      );
+      return new ValidationRefusal({
+        message: `Registration number: unknown variable ${unknown.map((token) => `{${token}}`).join(", ")}`
+      });
     }
     const result = await service.upsertDocumentSection(ctx.asCaller.supabase, {
       id,
@@ -2310,14 +2665,17 @@ export const saveDocumentSection = defineServiceFn({
       ...(id ? { updatedBy: ctx.auditUserId } : { createdBy: ctx.auditUserId })
     });
     if (result.error) {
-      return ctx.error("internal", "Failed to save section", result.error);
+      return new InternalFailure({
+        message: "Failed to save section",
+        cause: result.error
+      });
     }
     return { saved: true };
   }
 });
 
 /**
- * Delete a shared document section.
+ * Delete a shared document section; templates using it render without it.
  *
  * @remarks
  * Templates refer to their header and footer sections without a foreign
@@ -2327,7 +2685,7 @@ export const saveDocumentSection = defineServiceFn({
  */
 export const removeDocumentSection = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, { id }) {
     const result = await service.deleteDocumentSection(
       ctx.asCaller.supabase,
@@ -2335,7 +2693,10 @@ export const removeDocumentSection = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return ctx.error("internal", "Failed to delete section", result.error);
+      return new InternalFailure({
+        message: "Failed to delete section",
+        cause: result.error
+      });
     }
     return { id };
   }
@@ -2346,8 +2707,8 @@ const apiKeyFields = {
   expiresAt: apiKeyValidator.shape.expiresAt,
   /** Requests per minute. Saved on a single-tenant deployment only; Carbon Cloud sets it. */
   rateLimit: z.number().int().min(1).max(1_000_000).optional(),
-  /** Per module, the actions the key may run: `{ "sales": ["view"] }`. */
-  scopes: z.record(z.string(), z.array(z.string()))
+  /** What the key may do: one level per module or page. */
+  grants: grantsSchema
 };
 /**
  * Create an API key.
@@ -2359,64 +2720,51 @@ const apiKeyFields = {
  */
 export const createApiKey = defineServiceFn({
   input: z.object(apiKeyFields),
-  permission: { update: "users" },
-  async run(ctx, { name, scopes, expiresAt, rateLimit }) {
+  // Edit, not Create: the key's grants are written without RLS.
+  permission: subjectGates("Edit").key,
+  async run(ctx, { name, grants, expiresAt, rateLimit }) {
     const rawKey = `crbn_${nanoid()}`;
-    let created: Awaited<ReturnType<typeof upsertApiKey>>;
-    try {
-      created = await upsertApiKey(ctx.asSystem.supabase, {
-        name,
-        scopes,
-        expiresAt: expiresAt || undefined,
-        rateLimit,
-        rawKey,
-        keyHash: hashApiKey(rawKey),
-        keyPreview: rawKey.slice(-5),
+    const refused = await grantWriteRefusal(
+      saveApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
         companyId: ctx.company.id,
-        createdBy: ctx.auditUserId
-      });
-    } catch (err) {
-      return service.apiKeysEntitlement(ctx, err);
-    }
-    const key = created.data && "key" in created.data ? created.data.key : null;
-    if (created.error || !key) {
-      return ctx.error("internal", "Failed to create API key", created.error);
-    }
-    return { key };
+        actor: ctx.actor,
+        actorId: ctx.auditUserId,
+        key: {
+          name,
+          expiresAt,
+          rateLimit,
+          keyHash: hashApiKey(rawKey),
+          keyPreview: rawKey.slice(-5)
+        },
+        grants
+      })
+    );
+    return refused ?? { key: rawKey };
   }
 });
 
 /**
- * Update an API key's name, scopes, expiry and, on a single-tenant deployment,
- * requests per minute.
+ * Update an API key's name, grants, expiry and, on a single-tenant
+ * deployment, requests per minute.
  *
  * @remarks
  * The key itself never changes. Its cached authentication is dropped, so a
- * narrower scope, an earlier expiry or a new limit applies at once.
+ * narrower grant, an earlier expiry or a new limit applies at once.
  */
 export const updateApiKey = defineServiceFn({
   input: z.object({ id: z.string().min(1), ...apiKeyFields }),
-  permission: { update: "users" },
-  async run(ctx, { id, name, scopes, expiresAt, rateLimit }) {
-    let updated: Awaited<ReturnType<typeof upsertApiKey>>;
-    try {
-      updated = await upsertApiKey(ctx.asSystem.supabase, {
-        id,
+  permission: subjectGates("Edit").key,
+  async run(ctx, { id, name, grants, expiresAt, rateLimit }) {
+    const refused = await grantWriteRefusal(
+      saveApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
         companyId: ctx.company.id,
-        name,
-        scopes,
-        expiresAt: expiresAt || undefined,
-        rateLimit
-      });
-    } catch (err) {
-      return service.apiKeysEntitlement(ctx, err);
-    }
-    if (updated.error) {
-      return ctx.error("internal", "Failed to update API key", updated.error);
-    }
-    // A scope or expiry edit must not keep authenticating from the 30s cache.
-    await service.invalidateApiKeyCache(id, ctx.company.id);
-    return { id };
+        actor: ctx.actor,
+        actorId: ctx.auditUserId,
+        key: { id, name, expiresAt, rateLimit },
+        grants
+      })
+    );
+    return refused ?? { id };
   }
 });
 
@@ -2424,31 +2772,26 @@ export const updateApiKey = defineServiceFn({
  * Delete an API key.
  *
  * @remarks
- * The key stops authenticating: its cached authentication is dropped before
- * the delete (the key's hash cannot be read once the row is gone) and again
- * after it, in case a request re-cached the live row in between.
+ * The key stops authenticating at once: its cached authentication is dropped
+ * (`deleteApiKey`). Edit on API Keys is enough: the delete runs as the system
+ * once the gate passes, and a key that was not deleted is refused.
  */
 export const revokeApiKey = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { update: "users" },
+  permission: subjectGates("Edit").key,
   async run(ctx, { id }) {
-    const keyHash = await service.invalidateApiKeyCache(id, ctx.company.id);
-    let deleted: Awaited<ReturnType<typeof deleteApiKey>>;
-    try {
-      deleted = await deleteApiKey(ctx.asSystem.supabase, id, ctx.company.id);
-    } catch (err) {
-      return service.apiKeysEntitlement(ctx, err);
-    }
-    if (deleted.error) {
-      return ctx.error("internal", "Failed to delete API key", deleted.error);
-    }
-    if (keyHash) await bustApiKeyCache(keyHash);
-    return { id };
+    const refused = await grantWriteRefusal(
+      deleteApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        id
+      })
+    );
+    return refused ?? { id };
   }
 });
 
 /**
- * Disconnect an integration.
+ * Disconnect an integration and run its uninstall step.
  *
  * @remarks
  * Marks the company's integration inactive, runs the integration's own
@@ -2460,7 +2803,7 @@ export const revokeApiKey = defineServiceFn({
  */
 export const deactivateCompanyIntegration = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { id }) {
     if (
       !isIntegrationWhitelisted(id) &&
@@ -2468,11 +2811,14 @@ export const deactivateCompanyIntegration = defineServiceFn({
         feature: "INTEGRATIONS"
       }))
     ) {
-      return ctx.error("entitlement", "Integrations require an upgraded plan");
+      return new EntitlementRefusal({
+        message: "Integrations require an upgraded plan"
+      });
     }
 
     const integration = availableIntegrations.find((i) => i.id === id);
-    if (!integration) return ctx.error("notFound", "Integration not found");
+    if (!integration)
+      return new NotFoundRefusal({ message: "Integration not found" });
 
     const update = await service.deactivateIntegration(ctx.asCaller.supabase, {
       id,
@@ -2480,11 +2826,10 @@ export const deactivateCompanyIntegration = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to disconnect integration",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to disconnect integration",
+        cause: update.error
+      });
     }
 
     const hooks = getIntegrationServerHooks(id);
@@ -2503,7 +2848,7 @@ export const deactivateCompanyIntegration = defineServiceFn({
  */
 export const renameIntegrationConnection = defineServiceFn({
   input: z.object({ id: z.string().min(1), name: z.string().trim().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { id, name }) {
     // The table is read-only to API roles, so every write goes through the
     // service role, scoped by the caller's company.
@@ -2513,7 +2858,7 @@ export const renameIntegrationConnection = defineServiceFn({
       id
     );
     if (connection === null) {
-      return ctx.error("notFound", "Connection not found");
+      return new NotFoundRefusal({ message: "Connection not found" });
     }
 
     const update = await renameConnection(
@@ -2524,14 +2869,16 @@ export const renameIntegrationConnection = defineServiceFn({
       ctx.auditUserId
     );
     // Names are unique per app: the unique index refuses a taken one.
-    if (update.error?.code === "23505") {
-      return ctx.error(
-        "conflict",
-        "An account is already called that — pick a different name."
-      );
+    if (classify(update.error)?.kind === "duplicate") {
+      return new ConflictRefusal({
+        message: "An account is already called that — pick a different name."
+      });
     }
     if (update.error) {
-      return ctx.error("internal", "Failed to rename connection", update.error);
+      return new InternalFailure({
+        message: "Failed to rename connection",
+        cause: update.error
+      });
     }
     return { id };
   }
@@ -2547,7 +2894,7 @@ export const renameIntegrationConnection = defineServiceFn({
  */
 export const disconnectIntegrationConnection = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { id }) {
     const connection = await readConnection(
       ctx.asSystem.supabase,
@@ -2555,20 +2902,22 @@ export const disconnectIntegrationConnection = defineServiceFn({
       id
     );
     if (connection === null) {
-      return ctx.error("notFound", "Connection not found");
+      return new NotFoundRefusal({ message: "Connection not found" });
     }
 
-    try {
-      await disconnectConnection(
-        ctx.asSystem.supabase,
-        ctx.company.id,
-        connection.pieceName,
-        id,
-        ctx.auditUserId
-      );
-    } catch (err) {
-      return ctx.error("internal", "Failed to disconnect", err);
-    }
+    const disconnected = await Result.tryPromise({
+      try: () =>
+        disconnectConnection(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          connection.pieceName,
+          id,
+          ctx.auditUserId
+        ),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to disconnect", cause })
+    });
+    if (disconnected.isErr()) return disconnected.error;
 
     // The card's badge is cached (five minutes while healthy) and its health is
     // computed from these rows, so without this Settings keeps saying "Healthy"
@@ -2582,7 +2931,7 @@ export const disconnectIntegrationConnection = defineServiceFn({
 });
 
 /**
- * Turn audit logging on.
+ * Start recording changes to the company's audited tables.
  *
  * @remarks
  * Records every change to the company's audited tables from now on. Audit
@@ -2592,25 +2941,29 @@ export const disconnectIntegrationConnection = defineServiceFn({
  */
 export const enableCompanyAuditLog = defineServiceFn({
   input: z.object({}),
-  permission: { update: "settings" },
+  permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
-    try {
-      await enableAuditLog(ctx.asCaller.supabase, ctx.company.id);
-    } catch (err) {
-      if (err instanceof EntitlementError) {
-        return ctx.error(
-          "entitlement",
-          "Upgrade to Business to enable audit logging"
-        );
+    const enabled = await Result.tryPromise({
+      try: () => enableAuditLog(ctx.asCaller.supabase, ctx.company.id),
+      catch: (error) => error
+    });
+    if (enabled.isErr()) {
+      if (enabled.error instanceof EntitlementError) {
+        return new EntitlementRefusal({
+          message: "Upgrade to Business to enable audit logging"
+        });
       }
-      return ctx.error("internal", "Failed to enable audit logging", err);
+      return new InternalFailure({
+        message: "Failed to enable audit logging",
+        cause: enabled.error
+      });
     }
     return { auditLogEnabled: true };
   }
 });
 
 /**
- * Turn audit logging off.
+ * Stop recording changes to the company's audited tables.
  *
  * @remarks
  * Stops recording changes; the log written so far is kept. A controlled
@@ -2620,19 +2973,22 @@ export const enableCompanyAuditLog = defineServiceFn({
  */
 export const disableCompanyAuditLog = defineServiceFn({
   input: z.object({}),
-  permission: { update: "settings" },
+  permission: { "settings.auditLogs": "Edit" },
   async run(ctx) {
     if (CONTROLLED_ENVIRONMENT) {
-      return ctx.error(
-        "rule",
-        "Audit logging cannot be disabled in a controlled environment"
-      );
+      return new RuleRefusal({
+        message: "Audit logging cannot be disabled in a controlled environment"
+      });
     }
-    try {
-      await disableAuditLog(ctx.asCaller.supabase, ctx.company.id);
-    } catch (err) {
-      return ctx.error("internal", "Failed to disable audit logging", err);
-    }
+    const disabled = await Result.tryPromise({
+      try: () => disableAuditLog(ctx.asCaller.supabase, ctx.company.id),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to disable audit logging",
+          cause
+        })
+    });
+    if (disabled.isErr()) return disabled.error;
     return { auditLogEnabled: false };
   }
 });
@@ -2640,40 +2996,54 @@ export const disableCompanyAuditLog = defineServiceFn({
 /** A signed URL that downloads one of the company's audit log archives. */
 export const getAuditArchiveDownloadUrl = defineServiceFn({
   input: z.object({ archiveId: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.auditLogs": "Edit" },
   async run(ctx, { archiveId }) {
-    try {
-      const url = await getArchiveDownloadUrl(
-        ctx.asSystem.supabase,
-        archiveId,
-        ctx.company.id
-      );
-      return { url };
-    } catch (err) {
-      return ctx.error("internal", "Failed to generate download URL", err);
-    }
+    const signed = await Result.tryPromise({
+      try: () =>
+        getArchiveDownloadUrl(ctx.asSystem.supabase, archiveId, ctx.company.id),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to generate download URL",
+          cause
+        })
+    });
+    if (signed.isErr()) return signed.error;
+    return { url: signed.value };
   }
 });
 
 /** A Stripe billing portal session for the company, for its subscription. */
 export const getBillingPortalUrl = defineServiceFn({
   input: z.object({}),
-  permission: { update: "settings" },
+  permission: { "settings.billing": "Edit" },
   async run(ctx) {
-    try {
-      const plans = await ctx.asCaller.supabase
-        .from("plan")
-        .select("stripePriceId")
-        .eq("userBasedPricing", true);
-      const priceIds = plans.data?.map((plan) => plan.stripePriceId);
-      const url = await getBillingPortalRedirectUrl({
-        companyId: ctx.company.id,
-        priceIds
+    // An API key or a job is never the owner.
+    const callerId = ctx.actor.type === "user" ? ctx.actor.userId : null;
+    if (!(await isCompanyOwner(ctx.company.id, callerId))) {
+      return new ForbiddenRefusal({
+        message: "Only the company owner can manage the subscription"
       });
-      return { url };
-    } catch (err) {
-      return ctx.error("internal", "Failed to access billing portal", err);
     }
+    const portal = await Result.tryPromise({
+      try: async () => {
+        const plans = await ctx.asCaller.supabase
+          .from("plan")
+          .select("stripePriceId")
+          .eq("userBasedPricing", true);
+        const priceIds = plans.data?.map((plan) => plan.stripePriceId);
+        return getBillingPortalRedirectUrl({
+          companyId: ctx.company.id,
+          priceIds
+        });
+      },
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to access billing portal",
+          cause
+        })
+    });
+    if (portal.isErr()) return portal.error;
+    return { url: portal.value };
   }
 });
 
@@ -2681,22 +3051,62 @@ export const getBillingPortalUrl = defineServiceFn({
  * Transfer ownership of the company group to another user.
  *
  * @remarks
- * The owner holds billing and the group's administrative settings.
+ * The owner holds billing and the group's administrative settings. Only the
+ * current owner may transfer, to an active employee of a company in the group
+ * (`ownershipTransferRefusal`). `companyGroup` has no update policy, so the
+ * write runs as the system, for this company's group only.
  */
 export const transferCompanyOwnership = defineServiceFn({
   input: z.object({ newOwnerId: z.string().min(1) }),
-  permission: { update: "settings" },
+  permission: { "settings.billing": "Edit" },
   async run(ctx, { newOwnerId }) {
-    const { error } = await requireAffected(
-      ctx.asCaller.supabase
-        .from("companyGroup")
-        .update({ ownerId: newOwnerId })
-        .eq("id", ctx.company.groupId)
-        .select("id")
-    );
-    if (error) {
-      return ctx.error("internal", "Failed to transfer ownership", error);
+    const callerId = ctx.actor.type === "user" ? ctx.actor.userId : null;
+    const transfer = await service.readOwnershipTransfer(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      newOwnerId
+    });
+    if (!transfer) {
+      return new NotFoundRefusal({ message: "The company has no group" });
     }
+    const refusal = ownershipTransferRefusal({
+      ownerId: transfer.ownerId,
+      callerId,
+      newOwnerId,
+      newOwnerIsGroupEmployee: transfer.newOwnerIsGroupEmployee
+    });
+    if (refusal === "notOwner" || !callerId) {
+      return new ForbiddenRefusal({
+        message: "Only the company owner can transfer ownership"
+      });
+    }
+    if (refusal === "sameOwner") {
+      return new ValidationRefusal({
+        message: "Choose another employee as the owner"
+      });
+    }
+    if (refusal === "notEmployee") {
+      return new ValidationRefusal({
+        message: "The new owner must be an active employee of the company"
+      });
+    }
+
+    const transferred = await service.setCompanyGroupOwner(ctx.asSystem.pg, {
+      groupId: transfer.groupId,
+      fromOwnerId: callerId,
+      toOwnerId: newOwnerId,
+      userId: ctx.auditUserId
+    });
+    if (!transferred) {
+      return new ConflictRefusal({
+        message: "The company's owner changed meanwhile"
+      });
+    }
+    logOwnershipTransfer({
+      actor: callerId,
+      companyId: ctx.company.id,
+      companyGroupId: transfer.groupId,
+      toOwnerId: newOwnerId
+    });
     return { ownerId: newOwnerId };
   }
 });
@@ -2710,24 +3120,29 @@ export const transferCompanyOwnership = defineServiceFn({
  */
 export const setRecordTags = defineServiceFn({
   input: z.object({
-    table: z.string().min(1),
+    table: z.enum(taggableTables),
     ids: z.array(z.string()),
     tags: z.array(z.string())
   }),
-  permission: {},
+  permission: "employee",
   async run(ctx, { table, ids, tags }) {
-    const { error } = await ctx.asCaller.supabase
-      // @ts-expect-error: the table is the caller's, for any taggable record
-      .from(table)
-      .update(
-        unchecked({
-          tags,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
-      .in(unchecked("id"), ids);
-    if (error) return ctx.error("internal", "Failed to update tags", error);
+    const client = ctx.asCaller.supabase;
+    const { error } =
+      table === "suggestion"
+        ? await client.from("suggestion").update({ tags }).in("id", ids)
+        : await client
+            .from(table)
+            .update({
+              tags,
+              updatedBy: ctx.auditUserId,
+              updatedAt: datetime.timestamp()
+            })
+            .in("id", ids);
+    if (error)
+      return new InternalFailure({
+        message: "Failed to update tags",
+        cause: error
+      });
     return { ids };
   }
 });
@@ -2736,32 +3151,137 @@ export const setRecordTags = defineServiceFn({
  * Set the custom field values of some records of one table.
  *
  * @remarks
- * Replaces the `customFields` of each record. Row-level security decides
- * which records the caller may change.
+ * Sets the fields sent on each record, as a record's properties panel saves
+ * one field: a field not sent keeps its stored value, so two saves of
+ * different fields of one record both stand, and a null removes a field of
+ * a type that takes null.
+ * Only the company's records change, and row-level security decides which of
+ * them the caller may change. A table that takes no custom fields is refused.
+ * So is a key that is not one of the table's custom fields, and a value its
+ * field's input never sends, unless the records already hold that value,
+ * which the call then leaves as it is. The values each data type takes:
+ * Yes/No "on" or ""; Date a YYYY-MM-DD date or null; List one of the field's
+ * options or null; Numeric a number, a numeric string or null; Text any
+ * string; Link a web address or ""; User, Customer and Supplier an id. A File
+ * field takes none. A call that changes no record is refused. An API key needs
+ * Edit on the page that owns the table (Parts for part, Materials for
+ * material; any item page for a table every item type shares, such as
+ * makeMethod).
+ *
+ * @param table - A table with custom fields, such as part, customer, salesOrder or job. See settings_getCustomFieldsTables.
+ * @param ids - The records to change, at most 100.
+ * @param customFields - The fields to set, keyed by custom field id. See settings_getCustomFields.
+ *
+ * @returns The ids of the records changed.
+ *
+ * @mcp
  */
 export const setRecordCustomFields = defineServiceFn({
   input: z.object({
     table: z.string().min(1),
-    ids: z.array(z.string()),
+    ids: z.array(z.string()).min(1).max(100),
     customFields: z.record(z.string(), z.unknown())
   }),
-  permission: {},
+  permission: "employee",
   async run(ctx, { table, ids, customFields }) {
-    const { error } = await ctx.asCaller.supabase
-      // @ts-expect-error: the table is the caller's, for any record with custom fields
-      .from(table)
-      .update(
-        unchecked({
-          customFields,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
-      .in(unchecked("id"), ids);
-    if (error) {
-      return ctx.error("internal", "Failed to update custom fields", error);
+    const scope = await service.getCustomFieldTableEditScope(
+      ctx.asSystem.supabase,
+      table
+    );
+    if (scope.error) {
+      return new InternalFailure({
+        message: "Failed to read the custom field table",
+        cause: scope.error
+      });
     }
-    return { ids };
+    if (!scope.data) {
+      return new ValidationRefusal({
+        message: `${table} has no custom fields`
+      });
+    }
+    // Row-level security asks Edit on the page that owns the table.
+    if (ctx.actor.type === "apiKey" && scope.data.pages.length === 0) {
+      return new ForbiddenRefusal({
+        message: `No page owns ${table}: an API key cannot change its records`
+      });
+    }
+    const keyRefused = refuseKeyWithout(ctx, {
+      anyOf: anyOf(scope.data.pages, "Edit")
+    });
+    if (keyRefused) return keyRefused;
+
+    const { scopeColumn } = scope.data;
+    const scopeId =
+      scopeColumn === "companyId" ? ctx.company.id : ctx.company.groupId;
+
+    const fields = await service.getTableCustomFieldTypes(
+      ctx.asCaller.supabase,
+      table,
+      ctx.company.id
+    );
+    if (fields.error) {
+      return new InternalFailure({
+        message: "Failed to read the custom fields",
+        cause: fields.error
+      });
+    }
+    const stored = await service.getRecordsCustomFields(ctx.asCaller.supabase, {
+      table,
+      ids,
+      scopeColumn,
+      scopeId
+    });
+    if (stored.error) {
+      return new InternalFailure({
+        message: "Failed to read the records",
+        cause: stored.error
+      });
+    }
+    const { write, notFields, badValues } = service.classifyCustomFieldKeys(
+      customFields,
+      fields.data ?? [],
+      (stored.data ?? []).map((record) => record.customFields)
+    );
+
+    const refusals: string[] = [];
+    if (notFields.length > 0) {
+      refusals.push(`Not a custom field of ${table}: ${notFields.join(", ")}`);
+    }
+    if (badValues.length > 0) {
+      refusals.push(`Not a value these fields take: ${badValues.join(", ")}`);
+    }
+    if (refusals.length > 0) {
+      return new ValidationRefusal({ message: refusals.join(". ") });
+    }
+
+    // A value taken only because every record already holds it is left out
+    // of the write, neither set nor cleared: written back, it would undo a
+    // save another person made to that field since this caller read it.
+    const { data, error } = await service.updateRecordCustomFields(
+      ctx.asCaller.supabase,
+      {
+        table,
+        ids,
+        scopeColumn,
+        scopeId,
+        customFields: write,
+        updatedBy: ctx.auditUserId
+      }
+    );
+    if (error) {
+      return new InternalFailure({
+        message: "Failed to update custom fields",
+        cause: error
+      });
+    }
+    const changed = data ?? [];
+    if (changed.length === 0) {
+      return new NotFoundRefusal({
+        message:
+          "No record was changed: none exists in this company that you can change"
+      });
+    }
+    return { ids: changed.map((row) => row.id) };
   }
 });
 
@@ -2783,18 +3303,17 @@ export const transitionSyncOperations = defineServiceFn({
       .max(500, { message: "Select at most 500 operations at once" }),
     to: z.enum(["Pending", "Skipped"])
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { ids, to }) {
     const result = await service.transitionSyncOperations(
       ctx.asCaller.supabase,
       { ids, companyId: ctx.company.id, to, userId: ctx.auditUserId }
     );
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update sync operations",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to update sync operations",
+        cause: result.error
+      });
     }
     if (result.failures.length > 0) {
       logger.warning("Sync operations were not transitioned", {
@@ -2802,13 +3321,13 @@ export const transitionSyncOperations = defineServiceFn({
         to,
         failures: result.failures
       });
-      return ctx.error(
-        "rule",
-        result.moved > 0
-          ? `Updated ${result.moved} of ${result.moved + result.failures.length} sync operations`
-          : "Failed to update sync operation",
-        result.failures
-      );
+      return new RuleRefusal({
+        message:
+          result.moved > 0
+            ? `Updated ${result.moved} of ${result.moved + result.failures.length} sync operations`
+            : "Failed to update sync operation",
+        cause: result.failures
+      });
     }
     return { count: result.moved, to };
   }
@@ -2832,18 +3351,17 @@ export const suggestAccountMappings = defineServiceFn({
       })
     )
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { accounts, providerAccounts }) {
     const result = await suggestAccountMatchesWithAI({
       accounts,
       providerAccounts
     });
     if (result.error || !result.data) {
-      return ctx.error(
-        "internal",
-        "Failed to suggest account mappings",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to suggest account mappings",
+        cause: result.error
+      });
     }
     return { proposals: result.data };
   }
@@ -2857,7 +3375,7 @@ export const saveAccountMappings = defineServiceFn({
       .array(accountMappingEntrySchema)
       .min(1, { message: "No account mappings to save" })
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { integrationId, mappings }) {
     const result = await upsertAccountMappings(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -2866,11 +3384,10 @@ export const saveAccountMappings = defineServiceFn({
       mappings
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to save account mappings",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to save account mappings",
+        cause: result.error
+      });
     }
     return { count: mappings.length };
   }
@@ -2892,7 +3409,7 @@ export const updateDimensionSync = defineServiceFn({
     slots: z.array(dimensionSlotEntrySchema),
     onUnmappedDimensionValue: z.enum(["warn", "drop"])
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { integrationId, slots, onUnmappedDimensionValue }) {
     const providerTargets = await service.getProviderDimensionTargets(
       ctx.asCaller.supabase,
@@ -2900,18 +3417,16 @@ export const updateDimensionSync = defineServiceFn({
       integrationId
     );
     if (!providerTargets.supported) {
-      return ctx.error(
-        "rule",
-        "This integration does not support dimension sync"
-      );
+      return new RuleRefusal({
+        message: "This integration does not support dimension sync"
+      });
     }
     // Clearing every slot is always allowed; validating a non-empty config
     // against a failed target fetch would reject every target as unknown.
     if (slots.length > 0 && providerTargets.targetsError) {
-      return ctx.error(
-        "unavailable",
-        "Couldn't load the provider's dimension targets — try again"
-      );
+      return new UnavailableRefusal({
+        message: "Couldn't load the provider's dimension targets — try again"
+      });
     }
     const slotErrors = validateDimensionSlots({
       slots,
@@ -2919,16 +3434,17 @@ export const updateDimensionSync = defineServiceFn({
       maxSlots: providerTargets.maxSlots ?? undefined
     });
     if (slotErrors.length > 0) {
-      return ctx.error(
-        "rule",
-        "Invalid dimension slot configuration",
-        slotErrors.join(" ")
-      );
+      return new RuleRefusal({
+        message: "Invalid dimension slot configuration",
+        cause: slotErrors.join(" ")
+      });
     }
 
     const existing = await service.integrationSettings(ctx, integrationId);
     if (!existing) {
-      return ctx.error("notFound", "Failed to load integration settings");
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
     }
     const postingSync =
       (existing.settings.postingSync as Record<string, unknown> | undefined) ??
@@ -2966,7 +3482,7 @@ export const saveDimensionValueMappings = defineServiceFn({
       .array(dimensionValueMappingEntrySchema)
       .min(1, { message: "No dimension value mappings to save" })
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { integrationId, mappings }) {
     const failures: string[] = [];
     // ponytail: one upsert per value, as the match drawer confirms a page of
@@ -2982,15 +3498,15 @@ export const saveDimensionValueMappings = defineServiceFn({
     }
     if (failures.length > 0) {
       const succeeded = mappings.length - failures.length;
-      return ctx.error(
-        succeeded > 0 ? "rule" : "internal",
-        succeeded > 0
-          ? `Saved ${succeeded} of ${mappings.length} dimension value mappings`
-          : mappings.length === 1
-            ? "Failed to save dimension value mapping"
-            : "Failed to save dimension value mappings",
-        failures[0]
-      );
+      return refusal(succeeded > 0 ? "rule" : "internal", {
+        message:
+          succeeded > 0
+            ? `Saved ${succeeded} of ${mappings.length} dimension value mappings`
+            : mappings.length === 1
+              ? "Failed to save dimension value mapping"
+              : "Failed to save dimension value mappings",
+        cause: failures[0]
+      });
     }
     return { count: mappings.length };
   }
@@ -3014,10 +3530,12 @@ export const saveTaxCodeMappings = defineServiceFn({
       .array(taxCodeMappingEntrySchema)
       .min(1, { message: "No tax code mappings to save" })
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { integrationId, mappings }) {
     if (!service.TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) {
-      return ctx.error("rule", "This integration does not map tax codes");
+      return new RuleRefusal({
+        message: "This integration does not map tax codes"
+      });
     }
     const provider = await service.getProviderTaxRateOptions(
       ctx.asSystem.supabase,
@@ -3025,7 +3543,9 @@ export const saveTaxCodeMappings = defineServiceFn({
       integrationId
     );
     if (provider.optionsError) {
-      return ctx.error("internal", "Failed to load the provider's tax rates");
+      return new InternalFailure({
+        message: "Failed to load the provider's tax rates"
+      });
     }
     const resolved = mappings.map((mapping) => ({
       mapping,
@@ -3037,10 +3557,9 @@ export const saveTaxCodeMappings = defineServiceFn({
     }));
     const unknown = resolved.find(({ option }) => !option);
     if (unknown) {
-      return ctx.error(
-        "rule",
-        `${unknown.mapping.externalId} is not an active ${unknown.mapping.direction} tax rate in the provider`
-      );
+      return new RuleRefusal({
+        message: `${unknown.mapping.externalId} is not an active ${unknown.mapping.direction} tax rate in the provider`
+      });
     }
     const reverseCharge = await loadReverseChargeCodeIds(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -3056,10 +3575,10 @@ export const saveTaxCodeMappings = defineServiceFn({
           option!.rate !== 0
       )
     ) {
-      return ctx.error(
-        "rule",
-        "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
-      );
+      return new RuleRefusal({
+        message:
+          "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
+      });
     }
     const result = await upsertTaxCodeMappings(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -3074,15 +3593,98 @@ export const saveTaxCodeMappings = defineServiceFn({
       }))
     });
     if (result.error) {
-      return ctx.error(
-        "internal",
-        mappings.length === 1
-          ? "Failed to save tax code mapping"
-          : "Failed to save tax code mappings",
-        result.error
-      );
+      return new InternalFailure({
+        message:
+          mappings.length === 1
+            ? "Failed to save tax code mapping"
+            : "Failed to save tax code mappings",
+        cause: result.error
+      });
     }
     return { count: mappings.length };
+  }
+});
+
+/**
+ * Turn Mount push on change on or off for customers, suppliers or parts.
+ *
+ * @remarks
+ * On, a record of that type created or changed in Carbon goes to Mount a
+ * minute after the last change. Off, as on every install until someone turns
+ * it on, it goes in the daily push and when someone presses Push.
+ */
+export const setMountPushOnChange = defineServiceFn({
+  input: z.object({
+    entityType: z.enum(MOUNT_ENTITY_TYPES),
+    pushOnChange: z.boolean()
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { entityType, pushOnChange }) {
+    const existing = await service.integrationSettings(
+      ctx,
+      MOUNT_INTEGRATION_ID
+    );
+    if (!existing?.active) {
+      return new NotFoundRefusal({ message: "Mount is not installed" });
+    }
+
+    const saved = await Result.tryPromise({
+      try: () =>
+        updateMountPushOnChange(ctx.asSystem.supabase, {
+          companyId: ctx.company.id,
+          entityType,
+          enabled: pushOnChange,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to update push on change",
+          cause
+        })
+    });
+    if (saved.isErr()) return saved.error;
+    return { entityType, pushOnChange };
+  }
+});
+
+/**
+ * Turn Mount's Send NCs to Mount on or off.
+ *
+ * @remarks
+ * On, each NC raised in Carbon from then on goes to Mount, and Carbon
+ * completes it when Mount closes it. Turning it on is refused until Set up NCs
+ * has stored its matches. Off, as on every install until someone turns it on,
+ * nothing is sent or read.
+ */
+export const setMountNcSync = defineServiceFn({
+  input: z.object({ ncSync: z.boolean() }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { ncSync }) {
+    const existing = await service.integrationSettings(
+      ctx,
+      MOUNT_INTEGRATION_ID
+    );
+    if (!existing?.active) {
+      return new NotFoundRefusal({ message: "Mount is not installed" });
+    }
+    const refusal = mountNcSwitchRefusal(existing.metadata, ncSync);
+    if (refusal) return new RuleRefusal({ message: refusal });
+
+    const saved = await Result.tryPromise({
+      try: () =>
+        updateMountNcSync(ctx.asSystem.supabase, {
+          companyId: ctx.company.id,
+          enabled: ncSync,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to update Send NCs to Mount",
+          cause
+        })
+    });
+    if (saved.isErr()) return saved.error;
+    return { ncSync };
   }
 });
 
@@ -3102,11 +3704,13 @@ export const setIntegrationSyncEnabled = defineServiceFn({
     integrationId: z.string().min(1),
     syncEnabled: z.boolean()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, { integrationId, syncEnabled }) {
     const existing = await service.integrationSettings(ctx, integrationId);
     if (!existing?.active) {
-      return ctx.error("notFound", "Failed to load integration settings");
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
     }
 
     if (syncEnabled) {
@@ -3115,45 +3719,54 @@ export const setIntegrationSyncEnabled = defineServiceFn({
         integration: integrationId
       });
       if (unmapped.error || !unmapped.data) {
-        return ctx.error(
-          "internal",
-          "Failed to check the account mapping",
-          unmapped.error
-        );
+        return new InternalFailure({
+          message: "Failed to check the account mapping",
+          cause: unmapped.error
+        });
       }
       if (unmapped.data.length > 0) {
-        return ctx.error(
-          "rule",
-          `Map the remaining ${unmapped.data.length} required account${
+        return new RuleRefusal({
+          message: `Map the remaining ${unmapped.data.length} required account${
             unmapped.data.length === 1 ? "" : "s"
           } before turning on sync`
-        );
+        });
       }
 
       // A document whose code has no mapping parks with UNMAPPED_TAX_CODES.
       // Rillet maps no tax codes.
       if (service.TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) {
+        // A US QuickBooks company maps sales codes only: it has no purchase tax.
+        const directions = await service.getProviderTaxDirections(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          integrationId
+        );
+        if (directions.error || !directions.data) {
+          return new InternalFailure({
+            message: "Failed to read the provider's tax settings",
+            cause: directions.error
+          });
+        }
         const unmappedTaxCodes = await getUnmappedTaxCodes(ctx.asSystem.pg, {
           companyId: ctx.company.id,
-          integration: integrationId
+          integration: integrationId,
+          directions: directions.data
         });
         if (unmappedTaxCodes.error || !unmappedTaxCodes.data) {
-          return ctx.error(
-            "internal",
-            "Failed to check the tax code mapping",
-            unmappedTaxCodes.error
-          );
+          return new InternalFailure({
+            message: "Failed to check the tax code mapping",
+            cause: unmappedTaxCodes.error
+          });
         }
         const unmappedTaxCodeCount = new Set(
           unmappedTaxCodes.data.map((code) => code.taxCodeId)
         ).size;
         if (unmappedTaxCodeCount > 0) {
-          return ctx.error(
-            "rule",
-            `Map the remaining ${unmappedTaxCodeCount} tax code${
+          return new RuleRefusal({
+            message: `Map the remaining ${unmappedTaxCodeCount} tax code${
               unmappedTaxCodeCount === 1 ? "" : "s"
             } before turning on sync`
-          );
+          });
         }
       }
     }
@@ -3204,7 +3817,7 @@ export const updatePostingSync = defineServiceFn({
     periodLockPolicy: z.enum(["park", "redate"]),
     lockDate: z.string().optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(ctx, input) {
     const granularityBySourceType = new Map(
       input.sourceTypeConfigs.map((config) => {
@@ -3235,7 +3848,9 @@ export const updatePostingSync = defineServiceFn({
       input.integrationId
     );
     if (!existing) {
-      return ctx.error("notFound", "Failed to load integration settings");
+      return new NotFoundRefusal({
+        message: "Failed to load integration settings"
+      });
     }
 
     // Saving writes the v3 shape: the v2 shim markers (includeManual,
@@ -3296,7 +3911,7 @@ export const saveOeeDeviceMapping = defineServiceFn({
     deviceName: z.string().min(1),
     workCenterId: z.string().optional()
   }),
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   async run(
     ctx,
     { integrationId, externalDeviceId, deviceName, workCenterId }
@@ -3311,18 +3926,16 @@ export const saveOeeDeviceMapping = defineServiceFn({
         (candidate) => candidate.externalDeviceId === externalDeviceId
       );
       if (!device) {
-        return ctx.error(
-          "rule",
-          `Failed to save device mapping: ${
+        return new RuleRefusal({
+          message: `Failed to save device mapping: ${
             provider.error ?? `${deviceName} is not a station of this provider`
           }`
-        );
+        });
       }
     }
 
-    let result: { error: string | null };
-    try {
-      result =
+    const mapped = await Result.tryPromise({
+      try: async () =>
         workCenterId && device
           ? await upsertWorkCenterDevice(
               ctx.asCaller.supabase,
@@ -3347,31 +3960,36 @@ export const saveOeeDeviceMapping = defineServiceFn({
                 integration: integrationId,
                 externalDeviceId
               }
-            );
-    } catch (err) {
-      if (!(err instanceof EntitlementError)) throw err;
-      return ctx.error(
-        "entitlement",
-        `Failed to save device mapping: ${err.message}`
-      );
+            ),
+      catch: (error) => error
+    });
+    if (mapped.isErr()) {
+      if (!(mapped.error instanceof EntitlementError)) throw mapped.error;
+      return new EntitlementRefusal({
+        message: `Failed to save device mapping: ${mapped.error.message}`
+      });
     }
+    const result: { error: string | null } = mapped.value;
     if (result.error) {
-      return ctx.error(
-        "rule",
-        `Failed to save device mapping: ${result.error}`
-      );
+      return new RuleRefusal({
+        message: `Failed to save device mapping: ${result.error}`
+      });
     }
     return { externalDeviceId, workCenterId: workCenterId ?? null };
   }
 });
 /**
- * Get accounts payable billing address
+ * Get the company's centralized accounts payable billing address.
+ *
+ * @remarks
+ * Returns the address that purchasing documents print when the purchasing
+ * setting for it is on. Null when none is stored.
  *
  * @mcp read
  */
 export const getAccountsPayableBillingAddress = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.purchasing": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3384,13 +4002,17 @@ export const getAccountsPayableBillingAddress = defineServiceFn({
 });
 
 /**
- * Get accounts receivable billing address
+ * Get the company's centralized accounts receivable billing address.
+ *
+ * @remarks
+ * Returns the address that invoicing documents print when the invoicing
+ * setting for it is on. Null when none is stored.
  *
  * @mcp read
  */
 export const getAccountsReceivableBillingAddress = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.invoicing": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3403,7 +4025,12 @@ export const getAccountsReceivableBillingAddress = defineServiceFn({
 });
 
 /**
- * Get api keys
+ * List the company's API keys with the permissions each grants.
+ *
+ * @remarks
+ * Changes nothing. Sorted by creation date.
+ *
+ * @param search - Part of the key's name.
  *
  * @mcp
  */
@@ -3417,14 +4044,14 @@ export const getApiKeys = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { update: "users" },
+  permission: { "settings.apiKeys": "Edit" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getApiKeys(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -3437,7 +4064,7 @@ export const getApiKeys = defineServiceFn({
  */
 export const getCompanies = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.companies": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3447,13 +4074,13 @@ export const getCompanies = defineServiceFn({
 });
 
 /**
- * The companies a user can enter in the ERP
+ * List the companies the caller can enter in the ERP as an employee.
  *
  * @mcp read
  */
 export const getEmployeeCompanies = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.companies": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3463,26 +4090,29 @@ export const getEmployeeCompanies = defineServiceFn({
 });
 
 /**
- * Get industries
+ * List the industries a company can choose from.
+ *
+ * @remarks
+ * Active industries in sort order, each with its name, description and icon.
  *
  * @mcp read
  */
 export const getIndustries = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.company": "View" },
   async run(ctx) {
     return unwrap(ctx, await service.getIndustries(ctx.asCaller.supabase));
   }
 });
 
 /**
- * Get company
+ * Get the caller's company record, with logo URLs.
  *
  * @mcp read
  */
 export const getCompany = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3492,13 +4122,16 @@ export const getCompany = defineServiceFn({
 });
 
 /**
- * Get company settings
+ * Get every company-wide setting of the caller's company.
+ *
+ * @remarks
+ * One row with the values the `update*Settings` operations write.
  *
  * @mcp read
  */
 export const getCompanySettings = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3508,32 +4141,39 @@ export const getCompanySettings = defineServiceFn({
 });
 
 /**
- * Get config
+ * Get the API URL and public key that webhooks call.
  *
  * @mcp read
  */
 export const getConfig = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.webhooks": "View" },
   async run(ctx) {
     return unwrap(ctx, await service.getConfig(ctx.asCaller.supabase));
   }
 });
 
 /**
- * Get current sequence
+ * Preview a sequence's current number without advancing it.
+ *
+ * @remarks
+ * Returns the counter's current value, padded to the sequence's size and
+ * wrapped in its prefix and suffix, with date tokens filled in on the
+ * company's calendar. Compare `getNextSequence`, which advances it.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp read
  */
 export const getCurrentSequence = defineServiceFn({
   input: z.looseObject({ table: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.sequences": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getCurrentSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -3541,35 +4181,43 @@ export const getCurrentSequence = defineServiceFn({
 });
 
 /**
- * Get custom field
+ * Get one custom field definition.
+ *
+ * @param id - The custom field. See settings_getCustomFields.
  *
  * @mcp read
  */
 export const getCustomField = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.customFields": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getCustomField(ctx.asCaller.supabase, input.id as never)
+      await service.getCustomField(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get custom fields
+ * Get a table's custom field definitions.
+ *
+ * @remarks
+ * Returns the table with its fields: each field's id, name, data type, list
+ * options, tags, whether it is required, and whether it is active.
+ *
+ * @param table - A table with custom fields, such as part, customer or salesOrder. See settings_getCustomFieldsTables.
  *
  * @mcp read
  */
 export const getCustomFields = defineServiceFn({
   input: z.looseObject({ table: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.customFields": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getCustomFields(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -3577,7 +4225,154 @@ export const getCustomFields = defineServiceFn({
 });
 
 /**
- * Get custom fields tables
+ * Create a custom field definition.
+ *
+ * @remarks
+ * Adds a field to every record of one table, last in its order. A list field
+ * needs at least one option. A name the table already has is refused.
+ *
+ * @param name - The field's label.
+ * @param table - The table it belongs to, such as customer, supplier, part, purchaseOrder or salesOrder. See settings_getCustomFieldsTables.
+ * @param dataTypeId - 1 Yes/No, 2 Date, 3 List, 4 Numeric, 5 Text, 6 User, 7 Customer, 8 Supplier, 9 File, 10 Link.
+ * @param listOptions - The choices of a List field.
+ * @param tags - Tags that limit the records it shows on.
+ * @param required - Whether a record needs a value. Default false.
+ *
+ * @mcp
+ */
+export const createCustomField = defineServiceFn({
+  input: customFieldInputValidator,
+  permission: { "settings.customFields": "Create" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.upsertCustomField(ctx.asCaller.supabase, {
+        ...input,
+        required: input.required ?? false,
+        companyId: ctx.company.id,
+        createdBy: ctx.auditUserId
+      })
+    );
+  }
+});
+
+/**
+ * Change a custom field definition.
+ *
+ * @remarks
+ * Its table and data type cannot change, as in the field form. A field left
+ * out keeps its value. A List field keeps at least one option. Needs Edit on
+ * Custom Fields: the row's security policy asks it of an update.
+ *
+ * @param id - The custom field. See settings_getCustomField.
+ * @param name - The field's label.
+ * @param listOptions - The choices of a List field.
+ * @param tags - Tags that limit the records it shows on.
+ * @param required - Whether a record needs a value.
+ *
+ * @mcp
+ */
+export const updateCustomField = defineServiceFn({
+  input: z.object({
+    id: z.string().min(1),
+    name: z.string().trim().min(1, { message: "Name is required" }).optional(),
+    listOptions: z.string().min(1).array().optional(),
+    tags: z.array(z.string()).optional(),
+    required: z.boolean().optional()
+  }),
+  // The field form's route requires Create; the row's RLS update needs Edit.
+  permission: { "settings.customFields": "Edit" },
+  async run(ctx, { id, ...changes }) {
+    const stored = await ctx.asCaller.supabase
+      .from("customField")
+      .select("name, table, dataTypeId, listOptions, tags, required")
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (stored.error) {
+      return new InternalFailure({
+        message: "Failed to read the custom field",
+        cause: stored.error
+      });
+    }
+    if (!stored.data) {
+      return new NotFoundRefusal({
+        message: "The custom field could not be found"
+      });
+    }
+    const field = customFieldInputValidator.safeParse({
+      name: changes.name ?? stored.data.name,
+      table: stored.data.table,
+      dataTypeId: stored.data.dataTypeId,
+      listOptions: changes.listOptions ?? stored.data.listOptions ?? undefined,
+      tags: changes.tags ?? stored.data.tags ?? undefined,
+      required: changes.required ?? stored.data.required
+    });
+    if (!field.success) {
+      return new ValidationRefusal({ message: z.prettifyError(field.error) });
+    }
+    // The merged definition is only validated: the write takes the fields
+    // sent, so a field left out keeps what is stored when it runs, not the
+    // value read above.
+    const updated = await service.upsertCustomField(ctx.asCaller.supabase, {
+      ...changes,
+      id,
+      companyId: ctx.company.id,
+      updatedBy: ctx.auditUserId
+    });
+    if (updated.error?.code === NOT_APPLIED_CODE) {
+      return new NotFoundRefusal({
+        message: "The custom field could not be found"
+      });
+    }
+    if (updated.error) {
+      return new InternalFailure({
+        message: "Failed to update custom field",
+        cause: updated.error
+      });
+    }
+    return { id };
+  }
+});
+
+/**
+ * Delete a custom field definition.
+ *
+ * @remarks
+ * Removes the field with `id`. Refused when no field has that id.
+ *
+ * @param id - The custom field. See settings_getCustomFields.
+ *
+ * @mcp destructive
+ */
+export const deleteCustomField = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "settings.customFields": "Full" },
+  async run(ctx, { id }) {
+    const deleted = await service.deleteCustomField(
+      ctx.asCaller.supabase,
+      id,
+      ctx.company.id
+    );
+    if (deleted.error?.code === NOT_APPLIED_CODE) {
+      return new NotFoundRefusal({
+        message: "The custom field could not be found"
+      });
+    }
+    if (deleted.error) {
+      return new InternalFailure({
+        message: "Failed to delete custom field",
+        cause: deleted.error
+      });
+    }
+    return { id };
+  }
+});
+
+/**
+ * List the tables that take custom fields, each with its fields.
+ *
+ * @param search - Part of the table's name.
  *
  * @mcp read
  */
@@ -3591,33 +4386,35 @@ export const getCustomFieldsTables = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "settings" },
+  permission: { "settings.customFields": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getCustomFieldsTables(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get integration
+ * Get one integration the company has set up.
+ *
+ * @param id - The integration's id.
  *
  * @mcp read
  */
 export const getIntegration = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.integrations": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIntegration(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3625,13 +4422,16 @@ export const getIntegration = defineServiceFn({
 });
 
 /**
- * Get kanban output setting
+ * Get what a kanban card prints and its label size.
+ *
+ * @remarks
+ * Returns `kanbanOutput` and `kanbanLabelSize` from the inventory settings.
  *
  * @mcp read
  */
 export const getKanbanOutputSetting = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3644,19 +4444,27 @@ export const getKanbanOutputSetting = defineServiceFn({
 });
 
 /**
- * Takes the next number of a sequence, which advances it
+ * Take the next number of a sequence, advancing it.
+ *
+ * @remarks
+ * Consumes the number: the counter goes up by its step and the formatted
+ * number is returned, with prefix, suffix and date tokens filled in. Refused
+ * when the company has no sequence for `table`. To preview without
+ * consuming, use `getCurrentSequence`.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp
  */
 export const getNextSequence = defineServiceFn({
   input: z.looseObject({ table: z.string() }),
-  permission: { update: "settings" },
+  permission: { "settings.sequences": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getNextSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -3664,32 +4472,37 @@ export const getNextSequence = defineServiceFn({
 });
 
 /**
- * Get plans
+ * List the subscription plans.
  *
  * @mcp read
  */
 export const getPlans = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(ctx, await service.getPlans(ctx.asCaller.supabase));
   }
 });
 
 /**
- * Get sequence
+ * Get one number sequence of the company.
+ *
+ * @remarks
+ * Returns its prefix, suffix, next number, step and size.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp read
  */
 export const getSequence = defineServiceFn({
   input: z.looseObject({ table: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.sequences": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -3697,7 +4510,9 @@ export const getSequence = defineServiceFn({
 });
 
 /**
- * Get sequences
+ * List the company's number sequences, sorted by name.
+ *
+ * @param search - Part of the sequence's name.
  *
  * @mcp read
  */
@@ -3711,33 +4526,35 @@ export const getSequences = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "settings" },
+  permission: { "settings.sequences": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getSequences(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get sequences list
+ * List the ids of the sequences for one table.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
  *
  * @mcp read
  */
 export const getSequencesList = defineServiceFn({
   input: z.looseObject({ table: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.sequences": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getSequencesList(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id
       )
     );
@@ -3745,7 +4562,9 @@ export const getSequencesList = defineServiceFn({
 });
 
 /**
- * Get item serial sequences
+ * List the serial number sequences of items, sorted by item id.
+ *
+ * @param search - Part of the item's readable id or name.
  *
  * @mcp read
  */
@@ -3759,33 +4578,35 @@ export const getItemSerialSequences = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "settings" },
+  permission: { "settings.serialNumbers": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getItemSerialSequences(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get item serial sequence
+ * Get one item serial number sequence.
+ *
+ * @param id - The serial sequence. See settings_getItemSerialSequences.
  *
  * @mcp read
  */
 export const getItemSerialSequence = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.serialNumbers": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getItemSerialSequence(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3793,15 +4614,22 @@ export const getItemSerialSequence = defineServiceFn({
 });
 
 /**
- * Create a item serial sequence
+ * Give an item a serial number sequence.
  *
  * @remarks
- * Upsert item serial sequence
+ * Gives an item its serial number sequence, as Settings → Serial Numbers →
+ * New does; numbers are drawn only for serial- or batch-tracked items. A
+ * unit's serial number is the prefix, the counter padded to `size` digits,
+ * and the suffix.
+ *
+ * @param next - The last number issued (the form's Current), not the next one: the next unit gets next + step. Send 0 for a new sequence to start at step (1 with a step of 1).
+ * @param step - How much the counter goes up per unit.
+ * @param size - The counter's digits, zero-padded.
  *
  * @mcp
  */
 export const createItemSerialSequence = defineServiceFn({
-  input: z.looseObject({
+  input: z.object({
     itemId: z.string().min(1),
     prefix: z.string().optional(),
     suffix: z.string().optional(),
@@ -3820,86 +4648,102 @@ export const createItemSerialSequence = defineServiceFn({
       .optional()
       .describe(
         "Print the serial label when the job's last operation completes."
-      ),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+      )
   }),
-  permission: { create: "settings" },
+  permission: { "settings.serialNumbers": "Create" },
   async run(ctx, input) {
+    // The item reference is not company-scoped in the database, and the
+    // insert policy checks only the sequence's own company.
+    const refused = await refuseUnlessOwned(ctx, "item", { id: input.itemId });
+    if (refused) return refused;
     return unwrap(
       ctx,
-      await service.upsertItemSerialSequence(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
+      await service.upsertItemSerialSequence(ctx.asCaller.supabase, {
+        ...input,
+        companyId: ctx.company.id,
+        createdBy: ctx.auditUserId
+      })
     );
   }
 });
 
 /**
- * Update a item serial sequence
+ * Change an item's serial number sequence.
  *
  * @remarks
- * Upsert item serial sequence
+ * Changes an item's serial number sequence, as its edit form in Settings →
+ * Serial Numbers does. Serial numbers already issued keep their values. A
+ * sequence stays on its item: an `itemId` other than its own is refused.
+ *
+ * @param next - The last number issued (the form's Current), not the next one: the next unit gets next + step.
+ * @param step - How much the counter goes up per unit.
+ * @param size - The counter's digits, zero-padded.
  *
  * @mcp
  */
 export const updateItemSerialSequence = defineServiceFn({
-  input: z
-    .looseObject({
-      itemId: z.string().min(1),
-      prefix: z.string().optional(),
-      suffix: z.string().optional(),
-      next: z.number().min(0),
-      step: z.number().min(1),
-      size: z.number().min(1).max(20),
-      serialNumberTiming: z
-        .enum(serialNumberTimings)
-        .nullable()
-        .optional()
-        .describe(
-          "When this item's units draw their serial numbers. Null follows the company setting. Omitted, a new sequence follows the company setting and an update keeps the current value."
-        ),
-      printLabelOnCompletion: z
-        .boolean()
-        .optional()
-        .describe(
-          "Print the serial label when the job's last operation completes."
-        ),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
-    })
-    .required({ id: true }),
-  permission: { update: "settings" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertItemSerialSequence(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+  input: z.object({
+    id: z.string().min(1).describe("The serial sequence to change."),
+    itemId: z.string().min(1),
+    prefix: z.string().optional(),
+    suffix: z.string().optional(),
+    next: z.number().min(0),
+    step: z.number().min(1),
+    size: z.number().min(1).max(20),
+    serialNumberTiming: z
+      .enum(serialNumberTimings)
+      .nullable()
+      .optional()
+      .describe(
+        "When this item's units draw their serial numbers. Null follows the company setting. Omitted, a new sequence follows the company setting and an update keeps the current value."
+      ),
+    printLabelOnCompletion: z
+      .boolean()
+      .optional()
+      .describe(
+        "Print the serial label when the job's last operation completes."
       )
+  }),
+  permission: { "settings.serialNumbers": "Edit" },
+  async run(ctx, input) {
+    const updated = await service.upsertItemSerialSequence(
+      ctx.asCaller.supabase,
+      { ...input, companyId: ctx.company.id, updatedBy: ctx.auditUserId }
     );
+    // The update matches only the sequence's own item: the edit form shows
+    // the item read-only.
+    if (updated.error?.code === NOT_APPLIED_CODE) {
+      return new NotFoundRefusal({
+        message:
+          "No serial sequence with this id is on this item: a sequence stays on its item."
+      });
+    }
+    const rows = unwrap(ctx, updated);
+    if (isServiceError(rows)) return rows;
+    return { id: input.id };
   }
 });
 
 /**
- * Delete item serial sequence
+ * Delete an item's serial number sequence.
+ *
+ * @remarks
+ * Removes the serial sequence with `id`. Refused when no sequence has that
+ * id.
+ *
+ * @param id - The serial sequence. See settings_getItemSerialSequences.
  *
  * @mcp destructive
  */
 export const deleteItemSerialSequence = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "settings" },
+  permission: { "settings.serialNumbers": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.deleteItemSerialSequence(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -3907,13 +4751,17 @@ export const deleteItemSerialSequence = defineServiceFn({
 });
 
 /**
- * Get subsidiaries
+ * List the companies in the caller's company group.
+ *
+ * @remarks
+ * Each row has the company's name, base currency, country, parent company,
+ * whether it is an elimination entity, and whether it is active.
  *
  * @mcp read
  */
 export const getSubsidiaries = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.companies": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3923,13 +4771,13 @@ export const getSubsidiaries = defineServiceFn({
 });
 
 /**
- * Get subsidiary
+ * Get the caller's company record exactly as stored.
  *
  * @mcp read
  */
 export const getSubsidiary = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.companies": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3939,13 +4787,13 @@ export const getSubsidiary = defineServiceFn({
 });
 
 /**
- * Get terms
+ * Get the company's purchasing terms and sales terms.
  *
  * @mcp read
  */
 export const getTerms = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.documentTemplates": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3955,41 +4803,42 @@ export const getTerms = defineServiceFn({
 });
 
 /**
- * Get document template
+ * Get the company's saved layout row for one document type, or null.
+ *
+ * @remarks
+ * Returns the stored blocks, theme and settings. Null when the company never
+ * saved one.
+ *
+ * @param documentType - The document, such as purchaseOrder, salesOrder, quote or packingSlip.
  *
  * @mcp read
  */
 export const getDocumentTemplate = defineServiceFn({
   input: z.looseObject({
-    documentType: z.enum([
-      "purchaseOrder",
-      "salesOrder",
-      "stockTransfer",
-      "salesInvoice",
-      "quote",
-      "purchaseReturnOrder",
-      "salesReturnOrder",
-      "issue",
-      "packingSlip",
-      "jobTraveler",
-      "trackingLabel"
-    ])
+    documentType: documentTemplateTypeSchema
   }),
-  permission: { view: "settings" },
+  permission: "employee",
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getDocumentTemplate(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.documentType as never
+        input.documentType
       )
     );
   }
 });
 
 /**
- * Load a stored document template as a `DocumentTemplate | null` ready to pass to a PDF (which runs it through `resolveTemplate`)
+ * Get the layout a document type prints with, or null.
+ *
+ * @remarks
+ * Returns the company's saved blocks, theme and settings for the document,
+ * ready for its PDF. Null when none is saved, and the document then prints
+ * with the built-in layout.
+ *
+ * @param documentType - The document, such as purchaseOrder, salesOrder, quote or packingSlip.
  *
  * @mcp read
  */
@@ -4009,24 +4858,28 @@ export const getDocumentTemplateConfig = defineServiceFn({
       "trackingLabel"
     ])
   }),
-  permission: { view: "settings" },
+  permission: { "settings.documentTemplates": "View" },
   async run(ctx, input) {
     return await service.getDocumentTemplateConfig(
       ctx.asCaller.supabase,
       ctx.company.id,
-      input.documentType as never
+      input.documentType
     );
   }
 });
 
 /**
- * Get document sections
+ * List the company's shared document sections, sorted by name.
+ *
+ * @remarks
+ * Sections are rich text placed in a document's header, body or footer.
+ * Built-in sections that the company never changed are not listed.
  *
  * @mcp read
  */
 export const getDocumentSections = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: { "settings.documentTemplates": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4036,40 +4889,51 @@ export const getDocumentSections = defineServiceFn({
 });
 
 /**
- * Fetch the given section ids and return them keyed by id for rendering
+ * Look up document sections by id, keyed by id.
+ *
+ * @remarks
+ * Returns each section's name, placement, content and config. A built-in
+ * section comes from the product; a section the company saved under the same
+ * id replaces it. Ids that match neither are left out. Changes nothing.
+ *
+ * @param ids - Section ids.
  *
  * @mcp
  */
 export const resolveSections = defineServiceFn({
   input: z.looseObject({ ids: z.array(z.string()) }),
-  permission: { update: "settings" },
+  permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, input) {
     return await service.resolveSections(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input.ids).build() as never
+      payload(ctx, input.ids).build()
     );
   }
 });
 
 /**
- * Get webhook
+ * Get one webhook.
+ *
+ * @param id - The webhook. See settings_getWebhooks.
  *
  * @mcp read
  */
 export const getWebhook = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "settings" },
+  permission: { "settings.webhooks": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getWebhook(ctx.asCaller.supabase, input.id as never)
+      await service.getWebhook(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get webhooks
+ * List the company's webhooks, oldest first.
+ *
+ * @param search - Part of the webhook's name.
  *
  * @mcp read
  */
@@ -4083,34 +4947,43 @@ export const getWebhooks = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "settings" },
+  permission: { "settings.webhooks": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getWebhooks(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get webhook tables
+ * List the tables a webhook can watch, with their module.
  *
  * @mcp read
  */
 export const getWebhookTables = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "settings" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(ctx, await service.getWebhookTables(ctx.asCaller.supabase));
   }
 });
 
 /**
- * Update sequence
+ * Change a number sequence's prefix, suffix, counter, step or size.
+ *
+ * @remarks
+ * Updates the company's sequence for `table` with the fields sent in
+ * `sequence`; a field left out is not changed. `next` is the counter's
+ * current value, not the next number issued: the next number is `next` plus
+ * `step`. Numbers already issued keep their values.
+ *
+ * @param table - The sequence's key, such as purchaseOrder or salesOrder. See settings_getSequences.
+ * @param sequence - The fields to set: prefix, suffix, next, step and size.
  *
  * @mcp
  */
@@ -4126,15 +4999,15 @@ export const updateSequence = defineServiceFn({
       size: z.number().min(1).max(20).optional()
     })
   }),
-  permission: { update: "settings" },
+  permission: { "settings.sequences": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.updateSequence(
         ctx.asCaller.supabase,
-        input.table as never,
+        input.table,
         ctx.company.id,
-        payload(ctx, input.sequence).forUpdate() as never
+        payload(ctx, input.sequence).forUpdate()
       )
     );
   }
@@ -4150,7 +5023,7 @@ export const updateSequence = defineServiceFn({
  */
 export const detachOnshapeItem = defineServiceFn({
   input: z.object({ itemId: z.string().min(1) }),
-  permission: { update: "parts" },
+  permission: { "parts.parts": "Edit" },
   async run(ctx, { itemId }) {
     const removed = await ctx.asSystem.supabase
       .from("externalIntegrationMapping")
@@ -4161,14 +5034,15 @@ export const detachOnshapeItem = defineServiceFn({
       .eq("entityId", itemId)
       .select("id");
     if (removed.error) {
-      return ctx.error(
-        "internal",
-        "Failed to detach from Onshape",
-        removed.error
-      );
+      return new InternalFailure({
+        message: "Failed to detach from Onshape",
+        cause: removed.error
+      });
     }
     if (removed.data.length === 0) {
-      return ctx.error("notFound", "This item is not linked to Onshape");
+      return new NotFoundRefusal({
+        message: "This item is not linked to Onshape"
+      });
     }
     return { itemId };
   }
@@ -4183,7 +5057,7 @@ export const detachOnshapeItem = defineServiceFn({
  */
 export const saveOnshapePropertyMap = defineServiceFn({
   input: service.onshapePropertyMapInput,
-  permission: { update: "settings" },
+  permission: { "settings.integrations": "Edit" },
   run: (ctx, input) => service.saveOnshapePropertyMap(ctx, input)
 });
 
@@ -4197,7 +5071,7 @@ export const saveOnshapePropertyMap = defineServiceFn({
  */
 export const pushOnshapePart = defineServiceFn({
   input: service.onshapePartPushInput,
-  permission: { create: "parts", update: "parts" },
+  permission: { "parts.parts": "Edit" },
   run: (ctx, input) => service.pushOnshapePart(ctx, input)
 });
 
@@ -4211,7 +5085,7 @@ export const pushOnshapePart = defineServiceFn({
  */
 export const pushOnshapeAssembly = defineServiceFn({
   input: service.onshapeAssemblyPushInput,
-  permission: { create: "parts", update: "parts", delete: "parts" },
+  permission: { "parts.parts": "Full" },
   run: (ctx, input) => service.pushOnshapeAssembly(ctx, input)
 });
 
@@ -4224,6 +5098,6 @@ export const pushOnshapeAssembly = defineServiceFn({
  */
 export const pushOnshapeRelease = defineServiceFn({
   input: service.onshapeReleasePushInput,
-  permission: { create: "parts", update: "parts", delete: "parts" },
+  permission: { "parts.parts": "Full" },
   run: (ctx, input) => service.pushOnshapeRelease(ctx, input)
 });

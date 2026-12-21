@@ -5,15 +5,14 @@
 import { describe, expect, it } from "vitest";
 import { SyncOperationStatusSchema } from "./models";
 import {
+  countedAttempts,
   getClaimEntityTypeExclusion,
   getClaimEntityTypeFilterError,
-  getSyncOperationsByIds,
   getSyncOperationTransitionError,
   isCooldownTrigger,
-  isLiveSyncOperationStatus,
   SYNC_OPERATION_COOLDOWN_MS,
   shouldSkipForCooldown,
-  updateOperationMetadata
+  planSyncOperationRetry
 } from "./operations";
 import type { SyncOperationStatus, SyncOperationTrigger } from "./types";
 
@@ -51,23 +50,6 @@ describe("getSyncOperationTransitionError", () => {
         }
       }
     }
-  });
-
-  it("rejects transitions out of In Flight entirely", () => {
-    for (const to of ALL_STATUSES) {
-      expect(getSyncOperationTransitionError("In Flight", to)).not.toBeNull();
-    }
-  });
-});
-
-describe("isLiveSyncOperationStatus", () => {
-  it("absorbs re-triggers only into Pending and In Flight rows", () => {
-    expect(isLiveSyncOperationStatus("Pending")).toBe(true);
-    expect(isLiveSyncOperationStatus("In Flight")).toBe(true);
-    expect(isLiveSyncOperationStatus("Completed")).toBe(false);
-    expect(isLiveSyncOperationStatus("Failed")).toBe(false);
-    expect(isLiveSyncOperationStatus("Warning")).toBe(false);
-    expect(isLiveSyncOperationStatus("Skipped")).toBe(false);
   });
 });
 
@@ -154,14 +136,6 @@ describe("getClaimEntityTypeExclusion", () => {
     expect(getClaimEntityTypeExclusion([])).toBeNull();
   });
 
-  it("formats a single entity type as a quoted PostgREST list", () => {
-    // The daily-consolidation hold: journalEntry rows stay Pending for the
-    // consolidation cron instead of being claimed by the drain
-    expect(getClaimEntityTypeExclusion(["journalEntry"])).toBe(
-      '("journalEntry")'
-    );
-  });
-
   it("formats multiple entity types comma-separated", () => {
     expect(getClaimEntityTypeExclusion(["journalEntry", "item"])).toBe(
       '("journalEntry","item")'
@@ -170,12 +144,6 @@ describe("getClaimEntityTypeExclusion", () => {
 });
 
 describe("getClaimEntityTypeFilterError", () => {
-  it("allows an include-only claim (daily-consolidation cron)", () => {
-    expect(
-      getClaimEntityTypeFilterError({ entityTypes: ["journalEntry"] })
-    ).toBeNull();
-  });
-
   it("allows an exclude-only claim (drain holding journalEntry)", () => {
     expect(
       getClaimEntityTypeFilterError({ excludeEntityTypes: ["journalEntry"] })
@@ -201,145 +169,51 @@ describe("getClaimEntityTypeFilterError", () => {
   });
 });
 
-// /********************************************************\
-// *      Stateless-caller additions (byIds + metadata)     *
-// \********************************************************/
-// Minimal chainable stub emulating the exact supabase-js chains these two
-// functions use (select().eq().in() thenable; update().eq().eq().select()
-// .single()). Rows mutate in place so assertions read the "table" back.
-
-function makeOperationTableStub(rows: Array<Record<string, unknown>>) {
-  const client = {
-    from(table: string) {
-      if (table !== "accountingSyncOperation") {
-        throw new Error(`unexpected table ${table}`);
-      }
-
-      let matched = rows;
-      let patch: Record<string, unknown> | null = null;
-
-      const applyPatch = () => {
-        if (!patch) return;
-        for (const row of matched) Object.assign(row, patch);
-        patch = null;
-      };
-
-      const builder = {
-        select() {
-          return builder;
-        },
-        update(update: Record<string, unknown>) {
-          patch = update;
-          return builder;
-        },
-        eq(column: string, value: unknown) {
-          matched = matched.filter((row) => row[column] === value);
-          return builder;
-        },
-        in(column: string, values: readonly unknown[]) {
-          matched = matched.filter((row) => values.includes(row[column]));
-          return builder;
-        },
-        single() {
-          applyPatch();
-          return Promise.resolve(
-            matched.length === 1
-              ? { data: matched[0], error: null }
-              : {
-                  data: null,
-                  error: { message: `expected 1 row, got ${matched.length}` }
-                }
-          );
-        },
-        then(
-          onfulfilled?: (value: {
-            data: Array<Record<string, unknown>>;
-            error: null;
-          }) => unknown
-        ) {
-          applyPatch();
-          return Promise.resolve({ data: matched, error: null }).then(
-            onfulfilled
-          );
-        }
-      };
-
-      return builder;
-    }
-  };
-
-  return client as unknown as Parameters<typeof getSyncOperationsByIds>[0];
-}
-
-describe("getSyncOperationsByIds", () => {
-  it("returns only the requested ids scoped to the company", async () => {
-    const rows = [
-      { id: "op-1", companyId: "company-1", status: "In Flight" },
-      { id: "op-2", companyId: "company-1", status: "Pending" },
-      { id: "op-1", companyId: "company-2", status: "In Flight" }
-    ];
-
-    const result = await getSyncOperationsByIds(makeOperationTableStub(rows), {
-      companyId: "company-1",
-      ids: ["op-1", "op-3"]
-    });
-
-    expect(result.error).toBeNull();
-    expect(result.data).toEqual([
-      { id: "op-1", companyId: "company-1", status: "In Flight" }
-    ]);
+// A rate limit that lasts is not the operation's failure: its claims do not
+// bring it to the attempt cap.
+describe("countedAttempts", () => {
+  it("leaves out the claims a rate limit stopped", () => {
+    expect(
+      countedAttempts({ attemptCount: 11, metadata: { rateLimitedClaims: 9 } })
+    ).toBe(2);
   });
 
-  it("short-circuits an empty id list without touching the client", async () => {
-    const client = {
-      from() {
-        throw new Error("should not query for an empty id list");
-      }
-    } as unknown as Parameters<typeof getSyncOperationsByIds>[0];
-
-    const result = await getSyncOperationsByIds(client, {
-      companyId: "company-1",
-      ids: []
-    });
-    expect(result).toEqual({ data: [], error: null });
+  it("counts every claim of an operation no rate limit stopped", () => {
+    expect(countedAttempts({ attemptCount: 3, metadata: null })).toBe(3);
   });
 });
 
-describe("updateOperationMetadata", () => {
-  it("replaces metadata (not merges) and leaves the status untouched", async () => {
-    const rows = [
-      {
-        id: "op-1",
-        companyId: "company-1",
-        status: "In Flight",
-        metadata: { qbdPhase: "query", stale: true },
-        updatedAt: null
-      }
-    ];
-
-    const result = await updateOperationMetadata(makeOperationTableStub(rows), {
-      id: "op-1",
-      companyId: "company-1",
-      metadata: { qbdPhase: "mod" }
-    });
-
-    expect(result.error).toBeNull();
-    expect(rows[0]).toMatchObject({
-      status: "In Flight",
-      metadata: { qbdPhase: "mod" }
-    });
-    expect(rows[0]?.metadata).not.toHaveProperty("stale");
-    expect(rows[0]?.updatedAt).toBeTruthy();
+// A record has one live row at most: a retry that queued it twice moved nothing.
+describe("planSyncOperationRetry", () => {
+  const supplier = (id: string, createdAt: string, entityId = "sup_1") => ({
+    id,
+    createdAt,
+    integration: "xero",
+    entityType: "vendor",
+    entityId,
+    direction: "push-to-accounting" as const
   });
 
-  it("returns an error for a missing operation", async () => {
-    const result = await updateOperationMetadata(makeOperationTableStub([]), {
-      id: "op-missing",
-      companyId: "company-1",
-      metadata: { qbdPhase: "add" }
-    });
+  it("queues the newest of a record's selected rows once", () => {
+    expect(
+      planSyncOperationRetry({
+        selected: [
+          supplier("op_old", "2026-12-08T19:00:00Z"),
+          supplier("op_new", "2026-12-08T20:00:00Z"),
+          supplier("op_other", "2026-12-08T19:30:00Z", "sup_2")
+        ],
+        live: []
+      })
+    ).toEqual({ retry: ["op_new", "op_other"], alreadyQueued: ["op_old"] });
+  });
 
-    expect(result.data).toBeNull();
-    expect(result.error).toMatch(/expected 1 row, got 0/);
+  it("leaves a selected row that is itself live to the status update", () => {
+    const inFlight = supplier("op_in_flight", "2026-12-08T20:00:00Z");
+    expect(
+      planSyncOperationRetry({
+        selected: [inFlight, supplier("op_failed", "2026-12-08T19:00:00Z")],
+        live: [inFlight]
+      })
+    ).toEqual({ retry: [], alreadyQueued: ["op_failed"] });
   });
 });

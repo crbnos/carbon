@@ -2,7 +2,9 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { Badge, Button, toast } from "@carbon/react";
+import { Badge } from "@carbon/react/Badge";
+import { Button } from "@carbon/react/Button";
+import { toast } from "@carbon/react/Toast";
 import { useCallback, useState } from "react";
 import { z } from "zod";
 import { defineIntegration } from "../fns";

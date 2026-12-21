@@ -25,7 +25,7 @@
     "@slack/web-api": "catalog:",
     "ai": "catalog:",
     "axios": "catalog:",
-    "inngest": "^3.54.2",
+    "inngest": "^4.27.0",
     "kysely": "catalog:",
     "nanoid": "catalog:",
     "react-email": "catalog:",
@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@carbon/config": "workspace:*",
+    "@inngest/test": "1.0.0",
     "@supabase/functions-js": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@types/pg": "8.15.6",
@@ -43,11 +44,9 @@
     "pg": "8.20.0",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-pdf": "catalog:",
     "sst": "catalog:",
     "supabase": "catalog:",
-    "tsup": "catalog:",
-    "tsx": "catalog:",
+    "@oxc-node/cli": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
@@ -57,15 +56,16 @@
     "./events": "./src/events.ts",
     "./integrations": "./src/workflows/integrations/index.ts",
     "./inngest": "./src/inngest/index.ts",
+    "./outbound": "./src/email/outbound.ts",
     "./onshape-assets": "./src/inngest/functions/integrations/onshape-asset-state.ts"
   },
   "main": "./src/index.ts",
   "name": "@carbon/jobs",
   "private": true,
   "scripts": {
-    "db:check:backups": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local src/scripts/check-backups.ts",
+    "db:check:backups": "oxnode --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local src/scripts/check-backups.ts",
     "dev:jobs": "pnpm dlx inngest-cli@latest dev --no-discovery -u http://localhost:3000/api/inngest",
-    "plan:company": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local src/scripts/plan-company.ts",
+    "plan:company": "oxnode --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local src/scripts/plan-company.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

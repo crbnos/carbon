@@ -4,8 +4,8 @@
 
 import { proxyToErp } from "@carbon/auth/erp-proxy.server";
 import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
-import { round } from "@carbon/utils";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const logger = getLogger("mes", "line-feed");

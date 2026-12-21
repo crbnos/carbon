@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
 import {
   Badge,
@@ -25,7 +26,9 @@ import {
   Tr,
   useDisclosure
 } from "@carbon/react";
-import { distinctItemText, formatDate, groupBy, round } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { distinctItemText } from "@carbon/utils/items";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Fragment, Suspense, useState } from "react";
@@ -41,23 +44,23 @@ import {
   LuMapPin
 } from "react-icons/lu";
 import { Await, Link } from "react-router";
-import { FileIcon, FilePreview } from "~/components";
-import { ProcedureStepTypeIcon, TrackingTypeIcon } from "~/components/Icons";
-import ItemThumbnail from "~/components/ItemThumbnail";
+import { FileIcon, FilePreview } from "#/components";
+import { ProcedureStepTypeIcon, TrackingTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
   BatchFile,
   BatchMaterialTotal,
   BatchStep,
   BatchWorkInstructions,
   JobOperationBatch
-} from "~/services/operations.service";
-import { getFileType } from "~/services/operations.service";
+} from "#/services/operations.service";
 import type {
   JobMaterial,
   JobOperationStep,
   StorageItem
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { getFileType } from "#/utils/fileType";
+import { path } from "#/utils/path";
 import { BatchRecordModal } from "./BatchRecordModal";
 import { hasStepDescription, StepMedia } from "./Step";
 import { TableSkeleton } from "./TableSkeleton";

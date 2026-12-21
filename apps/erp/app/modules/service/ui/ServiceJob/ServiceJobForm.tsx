@@ -15,9 +15,10 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { suggestCoverage } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { suggestCoverage } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { z } from "zod";
 import {
   Combobox,
@@ -42,7 +43,7 @@ import {
   serviceJobValidator,
   serviceWorkSites
 } from "../../service.models";
-import type { getCustomerAssetsList } from "../../service.service";
+import type { getServiceJobUnits } from "../../service.service";
 import { WarrantyBadge } from "../ServiceStatus";
 import { useCoverageLabels } from "./CoverageBadge";
 import {
@@ -50,21 +51,23 @@ import {
   useWorkSiteLabels
 } from "./useServiceJobLabels";
 
-type CustomerAssetOption = NonNullable<
-  Awaited<ReturnType<typeof getCustomerAssetsList>>["data"]
+type ServiceJobUnit = NonNullable<
+  Awaited<ReturnType<typeof getServiceJobUnits>>["data"]
 >[number];
 
 type ServiceJobFormProps = {
   initialValues: Partial<z.input<typeof serviceJobValidator>>;
-  assets: CustomerAssetOption[];
+  /** Sold customer assets and units On Rent, from the `customerAssets` view. */
+  units: ServiceJobUnit[];
 };
 
 /**
  * Opens a service job from the office: the customer, the unit when it is one
- * of their assets, where the work is done and how it bills. An asset suggests
- * the coverage from its warranty; the user can change it.
+ * of their assets or out on rent to them, where the work is done and how it
+ * bills. A sold unit suggests the coverage from its warranty; the user can
+ * change it.
  */
-const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
+const ServiceJobForm = ({ initialValues, units }: ServiceJobFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const today = useCompanyToday();
@@ -73,13 +76,35 @@ const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
   const billingMethodLabels = useBillingMethodLabels();
 
   const [customerId, setCustomerId] = useState(initialValues.customerId ?? "");
-  const [assetId, setAssetId] = useState(initialValues.customerAssetId ?? "");
-  const asset = assets.find((a) => a.id === assetId) ?? null;
+  const [unitId, setUnitId] = useState(
+    initialValues.customerAssetId ?? initialValues.rentalAgreementLineId ?? ""
+  );
+  const unit = units.find((u) => u.id === unitId) ?? null;
+  const agreement = unit?.rentalAgreementReadableId ?? "";
+  const unitRentalLabel = t`Rental ${agreement}`;
   const [coverage, setCoverage] = useState<ServiceCoverage>(
-    asset ? suggestCoverage(asset, today) : "Billable"
+    unit ? suggestCoverage(unit, today) : "Billable"
   );
 
-  const customerAssets = assets.filter((a) => a.customerId === customerId);
+  const unitOptions = useMemo(
+    () =>
+      units.flatMap((u) => {
+        if (u.customerId !== customerId) return [];
+        const agreement = u.rentalAgreementReadableId ?? "";
+        return {
+          value: u.id,
+          label: u.serialNumber ?? u.id,
+          helper: [
+            u.itemReadableIdWithRevision,
+            u.itemName,
+            u.assetType === "Rental" ? t`Rental ${agreement}` : null
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        };
+      }),
+    [units, customerId, t]
+  );
 
   const [problem, setProblem] = useState<JSONContent>(
     initialValues.problem
@@ -91,6 +116,7 @@ const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "serviceJob")}
         validator={serviceJobValidator}
         method="post"
         action={path.to.newServiceJob}
@@ -114,43 +140,49 @@ const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
                 label={t`Customer`}
                 onChange={(value) => {
                   setCustomerId(value?.value ?? "");
-                  setAssetId("");
+                  setUnitId("");
                 }}
               />
               <div className="flex w-full flex-col gap-1.5 min-w-0">
                 <Combobox
-                  name="customerAssetId"
+                  name="serviceUnit"
                   label={t`Customer Asset`}
                   isOptional
                   isReadOnly={!customerId}
-                  value={assetId}
+                  value={unitId}
                   placeholder={
                     customerId ? t`Search by serial` : t`Choose a customer`
                   }
-                  options={customerAssets.map((a) => ({
-                    value: a.id,
-                    label: a.trackedEntity?.readableId ?? a.id,
-                    helper: [a.item?.readableIdWithRevision, a.item?.name]
-                      .filter(Boolean)
-                      .join(" · ")
-                  }))}
+                  options={unitOptions}
                   onChange={(value) => {
-                    const next = assets.find((a) => a.id === value?.value);
-                    setAssetId(next?.id ?? "");
+                    const next = units.find((u) => u.id === value?.value);
+                    setUnitId(next?.id ?? "");
                     setCoverage(
                       next ? suggestCoverage(next, today) : "Billable"
                     );
                   }}
                 />
-                {asset && (
+                <Hidden
+                  name="customerAssetId"
+                  value={unit?.assetType === "Sale" ? unit.id : ""}
+                />
+                <Hidden
+                  name="rentalAgreementLineId"
+                  value={unit?.assetType === "Rental" ? unit.id : ""}
+                />
+                {unit && (
                   <span className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
                     <span className="truncate">
-                      {[asset.item?.readableIdWithRevision, asset.item?.name]
+                      {[unit.itemReadableIdWithRevision, unit.itemName]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                     <span className="shrink-0">
-                      <WarrantyBadge asset={asset} />
+                      {unit.assetType === "Rental" ? (
+                        unitRentalLabel
+                      ) : (
+                        <WarrantyBadge asset={unit} />
+                      )}
                     </span>
                   </span>
                 )}
@@ -190,8 +222,8 @@ const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
                   label: coverageLabels[value]
                 }))}
                 helperText={
-                  asset
-                    ? t`Suggested from the asset's warranty: ${coverageLabels[suggestCoverage(asset, today)]}`
+                  unit?.assetType === "Sale"
+                    ? t`Suggested from the asset's warranty: ${coverageLabels[suggestCoverage(unit, today)]}`
                     : undefined
                 }
                 onChange={(value) => {
@@ -229,7 +261,7 @@ const ServiceJobForm = ({ initialValues, assets }: ServiceJobFormProps) => {
           </VStack>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.can("create", "service")}>
+          <Submit isDisabled={!permissions.has({ "service.jobs": "Create" })}>
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

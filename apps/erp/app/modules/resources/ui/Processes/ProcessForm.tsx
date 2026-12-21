@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useControlField, ValidatedForm } from "@carbon/form";
+import { toastServiceError, useAction } from "@carbon/query";
 import {
   Button,
   DropdownMenu,
@@ -23,20 +24,20 @@ import {
   ModalDrawerTitle,
   Subheading,
   toast,
-  toastError,
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   LuCirclePlus,
   LuEllipsisVertical,
   LuPencil,
   LuTrash
 } from "react-icons/lu";
-import { useFetcher, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import type { z } from "zod";
 import { OperationTypeIcon, SupplierAvatar } from "~/components";
 import {
@@ -71,26 +72,28 @@ const ProcessForm = ({
 }: ProcessFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
   // Controlled so the Requires Ability description can name the ability,
   // which is the process's own name.
   const [processName, setProcessName] = useState(initialValues.name ?? "");
 
-  useEffect(() => {
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(t`Created process`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toastError(t`Failed to create process`, fetcher.data.error);
+    },
+    onError: (data) => {
+      if (type !== "modal" || !open) return;
+      toastServiceError(data);
     }
-  }, [fetcher.data, fetcher.state, onClose, open, type, t]);
+  });
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "resources")
-    : !permissions.can("create", "resources");
+    ? !permissions.has({ "resources.processes": "Edit" })
+    : !permissions.has({ "resources.processes": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>
@@ -102,6 +105,7 @@ const ProcessForm = ({
       >
         <ModalDrawerContent size="lg">
           <ValidatedForm
+            data-testid={getTestId("form", "process")}
             validator={processValidator}
             method="post"
             action={
@@ -410,7 +414,9 @@ function SupplierProcesses({ processId }: { processId?: string }) {
                           path.to.supplierProcess(sp.supplierId!, sp.id!)
                         )
                       }
-                      disabled={!permissions.can("update", "purchasing")}
+                      disabled={
+                        !permissions.has({ "resources.processes": "Edit" })
+                      }
                     >
                       <DropdownMenuIcon icon={<LuPencil />} />
                       <Trans>Edit Process</Trans>
@@ -422,7 +428,9 @@ function SupplierProcesses({ processId }: { processId?: string }) {
                           path.to.deleteSupplierProcess(sp.supplierId!, sp.id!)
                         )
                       }
-                      disabled={!permissions.can("delete", "purchasing")}
+                      disabled={
+                        !permissions.has({ "resources.processes": "Full" })
+                      }
                     >
                       <DropdownMenuIcon icon={<LuTrash />} />
                       <Trans>Delete Process</Trans>

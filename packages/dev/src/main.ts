@@ -15,10 +15,19 @@ import { removeWorktreeCmd } from "./commands/remove.js";
 import { reset } from "./commands/reset.js";
 import { type RestoreMode, restore } from "./commands/restore.js";
 import { status } from "./commands/status.js";
+import { test } from "./commands/test.js";
 import { up } from "./commands/up.js";
 import { mainCheckoutRoot } from "./git.js";
 import { APPS_IDLE_MINUTES, IDLE_MINUTES } from "./services/hibernate.js";
 import { worktreePath } from "./worktree.js";
+
+/** A string flag's value, or undefined when it was not given. */
+const stringArg = (value: unknown) =>
+  typeof value === "string" && value !== "" ? value : undefined;
+
+// Read once, before any command runs: ui.ts sets CI=true for an instant to
+// calm clack's spinner, which a later read would take for a CI runner.
+const runsInCi = Boolean(process.env.CI);
 
 const main = defineCommand({
   meta: {
@@ -182,6 +191,12 @@ const main = defineCommand({
           description:
             "Regenerate db types + swagger after migrations (use --no-regen to skip)"
         },
+        "dump-service-schemas": {
+          type: "boolean",
+          default: false,
+          description:
+            "CI: write packages/dev/docker/service-schemas.sql from the booted services"
+        },
         force: {
           type: "boolean",
           default: false,
@@ -190,7 +205,89 @@ const main = defineCommand({
         }
       },
       run: ({ args }) =>
-        args.force ? reset() : migrate({ regen: args.regen !== false })
+        args.force
+          ? reset()
+          : migrate({
+              regen: args.regen !== false,
+              ci: runsInCi,
+              dumpSchemas: args["dump-service-schemas"] === true
+            })
+    }),
+    test: defineCommand({
+      meta: {
+        description:
+          "Run the unit, integration and e2e tests, each suite on a test stack of its own (no flag runs all three; arguments after -- go to the suite's runner)"
+      },
+      args: {
+        unit: {
+          type: "boolean",
+          default: false,
+          description: "The unit tests"
+        },
+        integration: {
+          type: "boolean",
+          default: false,
+          description: "The integration tests (tests/integration)"
+        },
+        e2e: {
+          type: "boolean",
+          default: false,
+          description: "The end-to-end browser tests (tests/e2e)"
+        },
+        snapshot: {
+          type: "boolean",
+          default: false,
+          description:
+            "No tests: build the database snapshot image if this checkout has none, and start a stack from it"
+        },
+        "all-triggers": {
+          type: "boolean",
+          default: false,
+          description:
+            "Integration tests: keep the live-update and search-index triggers on"
+        },
+        generate: {
+          type: "boolean",
+          default: false,
+          description:
+            "Integration tests: first write the database types and swagger from the test stack"
+        },
+        headed: {
+          type: "boolean",
+          default: false,
+          description: "E2E tests: run the browser on this machine, to watch it"
+        },
+        "erp-image": {
+          type: "string",
+          description: "E2E tests: the ERP image to test"
+        },
+        "mes-image": {
+          type: "string",
+          description: "E2E tests: the MES image to test"
+        },
+        built: {
+          type: "boolean",
+          default: false,
+          description:
+            "E2E tests: the apps are built already (apps/*/build); start that build without building"
+        }
+      },
+      run: ({ args, rawArgs }) => {
+        const dashes = rawArgs.indexOf("--");
+        return test({
+          unit: args.unit === true,
+          integration: args.integration === true,
+          e2e: args.e2e === true,
+          snapshot: args.snapshot === true,
+          allTriggers: args["all-triggers"] === true,
+          generate: args.generate === true,
+          headed: args.headed === true,
+          erpImage: stringArg(args["erp-image"]),
+          mesImage: stringArg(args["mes-image"]),
+          built: args.built === true,
+          args: dashes === -1 ? [] : rawArgs.slice(dashes + 1)
+        });
+      }
     }),
     restore: defineCommand({
       meta: {

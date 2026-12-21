@@ -8,7 +8,7 @@
 // Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 8, B2, B14)
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { fiscalYearAndPeriodFor, MONTH_NUMBER } from "@carbon/utils";
+import { fiscalYearAndPeriodFor, MONTH_NUMBER } from "@carbon/utils/accounting";
 import { parseDate } from "@internationalized/date";
 import { sql } from "kysely";
 import {

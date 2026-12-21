@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
+import { round } from "@carbon/database/precision";
 import { getLineSupplierPartId } from "@carbon/documents/utils";
 import {
   Button,
@@ -19,10 +21,12 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { distinctItemText, getItemReadableId, round } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import {
+  LuArrowRightLeft,
   LuCirclePlus,
   LuCopy,
   LuEllipsisVertical,
@@ -59,6 +63,7 @@ import { path } from "~/utils/path";
 import { isPurchaseOrderEditLocked } from "../../purchasing.models";
 import type { PurchaseOrder, PurchaseOrderLine, Supplier } from "../../types";
 import DeletePurchaseOrderLine from "./DeletePurchaseOrderLine";
+import MovePurchaseOrderLinesModal from "./MovePurchaseOrderLinesModal";
 import PurchaseOrderLineForm from "./PurchaseOrderLineForm";
 
 export default function PurchaseOrderExplorer() {
@@ -100,6 +105,13 @@ export default function PurchaseOrderExplorer() {
   const newPurchaseOrderLineDisclosure = useDisclosure();
   const deleteLineDisclosure = useDisclosure();
   const [deleteLine, setDeleteLine] = useState<PurchaseOrderLine | null>(null);
+  const moveLine = useDrawerItem<PurchaseOrderLine>();
+  // Outside processing lines move only before the order goes to the supplier.
+  const canMoveLines =
+    purchaseOrderStatus.is(
+      "staging",
+      purchaseOrderData?.purchaseOrder?.status
+    ) && permissions.has({ "purchasing.purchaseOrders": "Edit" });
   const duplicateLine = useDrawerItem<PurchaseOrderLine>();
 
   // A released order keeps its lines editable while it is not complete; an
@@ -119,7 +131,9 @@ export default function PurchaseOrderExplorer() {
   );
 
   const canReorder =
-    !isDisabled && permissions.can("update", "purchasing") && lines.length > 1;
+    !isDisabled &&
+    permissions.has({ "purchasing.purchaseOrders": "Edit" }) &&
+    lines.length > 1;
 
   const editMode = useLineOrderEditMode<PurchaseOrderLine>({
     actionPath: path.to.purchaseOrderLineOrder(orderId),
@@ -165,12 +179,13 @@ export default function PurchaseOrderExplorer() {
                   line={line}
                   onDelete={onDeleteLine}
                   onDuplicate={duplicateLine.open}
+                  onMove={canMoveLines ? moveLine.open : undefined}
                 />
               ))
             )
           ) : (
             <Empty>
-              {permissions.can("update", "sales") && (
+              {permissions.has({ "purchasing.purchaseOrders": "Edit" }) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -195,8 +210,12 @@ export default function PurchaseOrderExplorer() {
             <>
               <Button
                 className="flex-1"
+                data-testid={getTestId("action", "purchaseOrder.addLine")}
                 shortcut={EXPLORER_SHORTCUTS.addLine}
-                isDisabled={isDisabled || !permissions.can("update", "sales")}
+                isDisabled={
+                  isDisabled ||
+                  !permissions.has({ "purchasing.purchaseOrders": "Edit" })
+                }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
                 onClick={newPurchaseOrderLineDisclosure.onOpen}
@@ -232,6 +251,15 @@ export default function PurchaseOrderExplorer() {
           initialValues={getDuplicateLineValues(duplicateLine.item)}
           type="modal"
           onClose={duplicateLine.close}
+        />
+      )}
+      {moveLine.item && (
+        <MovePurchaseOrderLinesModal
+          purchaseOrderId={orderId}
+          lines={lines}
+          initialLineIds={[moveLine.item.id!]}
+          open={moveLine.isOpen}
+          onClose={moveLine.close}
         />
       )}
       {deleteLine && (
@@ -303,7 +331,7 @@ function PurchaseOrderLineBody({
     <ReorderableRow dragHandle={dragHandle} isOverlay={isOverlay}>
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
-        <VStack spacing={0} className="min-w-0">
+        <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
           <span className="font-semibold line-clamp-1">
             {line.purchaseOrderLineType === "G/L Account"
               ? line.description || "Indirect Expense"
@@ -328,6 +356,8 @@ type PurchaseOrderLineItemProps = {
   isDuplicateDisabled: boolean;
   onDelete: (line: PurchaseOrderLine) => void;
   onDuplicate: (line: PurchaseOrderLine) => void;
+  /** Set when the line's order may move outside processing lines. */
+  onMove?: (line: PurchaseOrderLine) => void;
 };
 
 function PurchaseOrderLineItem({
@@ -335,7 +365,8 @@ function PurchaseOrderLineItem({
   isDeleteDisabled,
   isDuplicateDisabled,
   onDelete,
-  onDuplicate
+  onDuplicate,
+  onMove
 }: PurchaseOrderLineItemProps) {
   const { t } = useLingui();
   const [items] = useItems();
@@ -363,7 +394,7 @@ function PurchaseOrderLineItem({
     line.purchaseOrderLineType !== "G/L Account";
   const hasOutstandingQuantity = (line.quantityToReceive ?? 0) > 0;
   const orderStatus = orderData?.purchaseOrder?.status ?? "";
-  const canUpdate = permissions.can("update", "purchasing");
+  const canUpdate = permissions.has({ "purchasing.purchaseOrders": "Edit" });
   const canStopReceiving =
     canUpdate &&
     isReceivableLineType &&
@@ -417,7 +448,7 @@ function PurchaseOrderLineItem({
               type="Part" // TODO
             />
 
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="font-semibold line-clamp-1">{lineName}</span>
               {subtitle && (
                 <span className="text-muted-foreground text-xs truncate line-clamp-1">
@@ -443,7 +474,7 @@ function PurchaseOrderLineItem({
                 shortcut={MENU_ITEM_SHORTCUTS.duplicate}
                 disabled={
                   isDuplicateDisabled ||
-                  !permissions.can("create", "purchasing")
+                  !permissions.has({ "purchasing.purchaseOrders": "Create" })
                 }
                 onClick={(e) => {
                   e.stopPropagation();
@@ -458,7 +489,8 @@ function PurchaseOrderLineItem({
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
                 disabled={
-                  isDeleteDisabled || !permissions.can("delete", "purchasing")
+                  isDeleteDisabled ||
+                  !permissions.has({ "purchasing.purchaseOrders": "Full" })
                 }
                 onClick={(e) => {
                   e.stopPropagation();
@@ -468,6 +500,18 @@ function PurchaseOrderLineItem({
                 <DropdownMenuIcon icon={<LuTrash />} />
                 <Trans>Delete Line</Trans>
               </DropdownMenuItem>
+              {onMove && line.jobOperationId && (
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    onMove(line);
+                  }}
+                >
+                  <DropdownMenuIcon icon={<LuArrowRightLeft />} />
+                  <Trans>Move to Purchase Order</Trans>
+                </DropdownMenuItem>
+              )}
               {(canStopReceiving || canResumeReceiving) && (
                 <DropdownMenuItem
                   onClick={(e) => {

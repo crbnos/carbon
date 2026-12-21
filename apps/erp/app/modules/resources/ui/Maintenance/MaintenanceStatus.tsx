@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { MAINTENANCE_DISPATCH_STATUS_COLOR_MAP } from "@carbon/utils";
-import type { maintenanceDispatchStatus } from "../../resources.models";
+import { MAINTENANCE_DISPATCH_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
+import type { maintenanceDispatchStatuses } from "../../resources.models";
 
 type MaintenanceStatusProps = {
-  status?: (typeof maintenanceDispatchStatus)[number] | null;
+  status?: (typeof maintenanceDispatchStatuses)[number] | null;
   className?: string;
 };
 

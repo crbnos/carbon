@@ -21,7 +21,7 @@ import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-i
 import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape/integration-id";
 import type { Events } from "@carbon/lib/events";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError, RetryAfterError } from "inngest";
 import { sql } from "kysely";
@@ -413,9 +413,9 @@ export const onshapePanelAssetExportFunction = inngest.createFunction(
         key: "'onshape-panel-asset-export-' + event.data.companyId",
         limit: EXPORTS_AT_ONCE
       }
-    ]
+    ],
+    triggers: { event: "carbon/onshape-panel-asset-export" }
   },
-  { event: "carbon/onshape-panel-asset-export" },
   async ({ event, step }) => {
     const carbon = getCarbonServiceRole();
     if (event.data.kind === "drawing") {
@@ -488,9 +488,9 @@ export const onshapePanelAssetBatchFunction = inngest.createFunction(
   {
     id: "onshape-panel-asset-batch",
     // Each export retries itself; a retry here replays the memoized invokes.
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/onshape-panel-asset-batch" }
   },
-  { event: "carbon/onshape-panel-asset-batch" },
   async ({ event, step }) => {
     const { companyId, userId } = event.data;
     const tasks: AssetTask[] = event.data.tasks;
@@ -588,9 +588,9 @@ export const onshapePanelAssetsFunction = inngest.createFunction(
       scope: "env",
       key: "'onshape-panel-assets-' + event.data.companyId",
       limit: 1
-    }
+    },
+    triggers: { event: "carbon/onshape-panel-assets" }
   },
-  { event: "carbon/onshape-panel-assets" },
   async ({ event, step }) => {
     const payload = payloadSchema.parse(event.data) as AssetsPayload;
     const carbon = getCarbonServiceRole();

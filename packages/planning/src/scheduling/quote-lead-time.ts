@@ -12,16 +12,13 @@ import {
 } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Kysely } from "kysely";
+import { DEFAULT_LEAD_TIME_DAYS } from "../mrp/supply-date.ts";
 import {
   type BatchPlacement,
   placeReleasedBatches
 } from "./batch-scheduler.ts";
 import { buildScheduledOperations } from "./date-calculator.ts";
-import {
-  businessDayFromMs,
-  msToInstantIso,
-  toInstantMs
-} from "./date-utils.ts";
+import { businessDayFromMs, msToInstantIso } from "./date-utils.ts";
 import { buildOperationDependencies } from "./dependency-manager.ts";
 import {
   buildFiniteContext,
@@ -43,18 +40,20 @@ import type {
 } from "./types.ts";
 import {
   type FiniteSchedulingContext,
-  WorkCenterSelector
+  projectedFinishMs,
+  WorkCenterSelector,
+  workCenterPools
 } from "./work-center-selector.ts";
 
 const log = getLogger("planning", "quote-lead-time");
 
 const DAY_MS = 24 * 3_600_000;
-/** Same fallback MRP uses when an item has no itemReplenishment.leadTime. */
-const DEFAULT_ITEM_LEAD_TIME_DAYS = 7;
 
-// A quote line's routing rows, already Number()-coerced by the loader. The
-// engine's SchedulingEngine reads jobOperation/jobMaterial; the quote what-if
-// feeds these hand-loaded quote rows through the same pure placement core.
+/**
+ * A quote line's routing rows, already Number()-coerced by the loader. The
+ * engine's SchedulingEngine reads jobOperation/jobMaterial; the quote what-if
+ * feeds these hand-loaded quote rows through the same pure placement core.
+ */
 export type QuoteMakeMethodRow = {
   id: string;
   parentMaterialId: string | null;
@@ -260,14 +259,14 @@ export function buildQuoteSimulation(args: {
     if (material.methodType === "Purchase to Order") {
       floorDays =
         availability.leadTimeDaysByItem.get(material.itemId) ??
-        DEFAULT_ITEM_LEAD_TIME_DAYS;
+        DEFAULT_LEAD_TIME_DAYS;
     } else if (
       material.methodType === "Pull from Inventory" &&
       (availability.onHandByItem.get(material.itemId) ?? 0) < required
     ) {
       floorDays =
         availability.leadTimeDaysByItem.get(material.itemId) ??
-        DEFAULT_ITEM_LEAD_TIME_DAYS;
+        DEFAULT_LEAD_TIME_DAYS;
     }
     if (floorDays <= 0) continue;
 
@@ -607,7 +606,7 @@ async function loadMaterialAvailability(
     if (r.itemId != null) {
       leadTimeDaysByItem.set(
         r.itemId,
-        Number(r.leadTime ?? DEFAULT_ITEM_LEAD_TIME_DAYS)
+        Number(r.leadTime ?? DEFAULT_LEAD_TIME_DAYS)
       );
     }
   }
@@ -705,8 +704,12 @@ export async function runQuoteLeadTimeWhatIf(params: {
     });
   }
 
-  const selector = new WorkCenterSelector(provider, locationId);
-  await selector.initialize();
+  const selector = new WorkCenterSelector(
+    workCenterPools(
+      await provider.getProcessesWithWorkCenters(),
+      await provider.getActiveWorkCenters(locationId)
+    )
+  );
 
   // The op ids, process ids and dependency graph are identical for every
   // quantity — only operationQuantity scales. Build the first simulation to
@@ -781,15 +784,11 @@ export async function runQuoteLeadTimeWhatIf(params: {
       jobDueDate: null,
       batchPlacements
     });
-    // Projected finish = the latest placed end across selections and the
-    // planned reservations, the same union selectWorkCenters() computes.
-    let finishMs: number | null = null;
-    const bump = (ms: number) => {
-      if (finishMs === null || ms > finishMs) finishMs = ms;
-    };
-    for (const s of selections.values()) {
-      if (s.placedEnd) bump(toInstantMs(s.placedEnd));
-    }
+    // Projected finish: the same rule the engine's projected completion uses.
+    const finishMs = projectedFinishMs(
+      selections.values(),
+      selector.getPlannedReservations()
+    );
     // The first placement conflict, if any. An op with no process or no work
     // center at this location comes back as `error` with nothing placed, so it
     // counts too — otherwise the finish silently omits it.
@@ -807,7 +806,6 @@ export async function runQuoteLeadTimeWhatIf(params: {
     let maxWait = -1;
     const wcLoad = new Map<string, { ms: number; ops: number }>();
     for (const p of selector.getPlannedReservations()) {
-      if (p.endAt > p.startAt) bump(p.endAt);
       if (p.scheduleNote) {
         const wait =
           p.earliestStartAt !== undefined ? p.startAt - p.earliestStartAt : 0;

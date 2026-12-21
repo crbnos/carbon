@@ -2,8 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
-import { parseDate } from "@internationalized/date";
+import type { Database, WeekStartDay } from "@carbon/database";
+// A namespace: this module exports its own `jobStatus` (the enum list).
+import * as lifecycle from "@carbon/database/lifecycle";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
+import { groupBy } from "@carbon/utils/object";
+import {
+  type CalendarDate,
+  getDayOfWeek,
+  parseDate
+} from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -19,6 +27,9 @@ import {
   procedureStepType,
   standardFactorType,
   stepListValues,
+  stepInspectionSpecInput,
+  stepKeyInput,
+  stepPhotoCapturesInput,
   toTiptapDoc
 } from "../shared/shared.models";
 import type {
@@ -28,11 +39,15 @@ import type {
   PurchaseOrderStatus
 } from "./types";
 
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const KPIs = [
   {
     key: "utilization",
     label: "Work Center Utilization",
     emptyMessage: "No work center utilization data within range",
+    gate: { "production.jobs": "View" },
     lowerIsBetter: false
   },
   {
@@ -40,12 +55,14 @@ export const KPIs = [
     key: "estimatesVsActuals",
     label: "Estimates vs Actuals",
     emptyMessage: "No completed jobs within range",
+    gate: { "production.jobs": "View" },
     lowerIsBetter: true
   },
   {
     key: "completionTime",
     label: "Completion Time",
     emptyMessage: "No completed jobs within range",
+    gate: { "production.jobs": "View" },
     lowerIsBetter: true
   }
 ] as const;
@@ -57,8 +74,10 @@ export const deadlineTypes = [
   "No Deadline"
 ] as const;
 
-// A due date only applies to the two dated deadline types; ASAP / No Deadline
-// ignore it. Single source for both the validators below and the job form UI.
+/**
+ * A due date only applies to the two dated deadline types; ASAP / No Deadline
+ * ignore it. Single source for both the validators below and the job form UI.
+ */
 export function deadlineRequiresDueDate(
   deadlineType: string | null | undefined
 ): boolean {
@@ -86,6 +105,8 @@ export const planningActionType = [
   "Cancel",
   "Increase",
   "Decrease",
+  // an overdue open order that is still required: reviewed on the order
+  "Overdue",
   "Release",
   // Projects Phase 2b: move stock between owners (common and project stock).
   "Transfer",
@@ -94,9 +115,48 @@ export const planningActionType = [
 
 export const planningActionStatus = ["Open", "Dismissed", "Actioned"] as const;
 
+/**
+ * The planned order statuses a person may still change: MRP's own (Planned)
+ * and the ones a person holds (Firm). A Converted row is the history of its
+ * job or PO line, which is where a change goes.
+ */
+export const PLANNED_ORDER_EDITABLE_STATUSES =
+  lifecycle.plannedOrderStatus.states.filter((status) =>
+    lifecycle.plannedOrderStatus.is("editable", status)
+  );
+
+export function isPlannedOrderEditable(status: string | null | undefined) {
+  return (PLANNED_ORDER_EDITABLE_STATUSES as readonly string[]).includes(
+    status ?? ""
+  );
+}
+
+/**
+ * Firm or unfirm one planned order. `locationId` is the drawer's location: an
+ * order at another location is refused.
+ */
+export const plannedOrderIdValidator = z.object({
+  id: z.string().min(1),
+  locationId: z.string().min(1)
+});
+
+/**
+ * Edit one planned order's quantity or due date. The edit firms the row; a
+ * moved due date moves the release date by the same number of days.
+ */
+export const updatePlannedOrderValidator = z.object({
+  id: z.string().min(1),
+  locationId: z.string().min(1),
+  quantity: z.number().positive().optional(),
+  dueDate: z
+    .string()
+    .refine(isIsoDate, { message: "Enter the due date as YYYY-MM-DD" })
+    .optional()
+});
+
 // Pure (no lingui / JSX) so the ERP vitest suite can import it directly — the
 // models barrel drags the glossary's lingui macros, which vitest does not
-// transform (see apps/erp/test/job-complete-logic.test.ts).
+// transform (see apps/erp/app/modules/production/ui/Jobs/job-complete-logic.test.ts).
 export {
   actionsOfTypes,
   COMMON_SEGMENT_OPTION,
@@ -116,7 +176,9 @@ export {
  * order drawer's inline edits. An allowlist on purpose — a job past Planned is
  * on the floor, finished, closed or cancelled, and is reviewed on the job.
  */
-export const PLANNING_EDITABLE_JOB_STATUSES = ["Draft", "Planned"] as const;
+export const PLANNING_EDITABLE_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("planningEditable", status)
+);
 
 export function isJobEditableFromPlanning(
   status: Database["public"]["Enums"]["jobStatus"] | null | undefined
@@ -250,17 +312,14 @@ export function pastStartRefusalMessages(
 }
 
 // The one definition lives in @carbon/utils, shared with the OEE sync.
-export { isJobLocked, JOB_LOCKED_STATUSES } from "@carbon/utils";
+export { isJobLocked, JOB_LOCKED_STATUSES } from "@carbon/utils/job-status";
 
 /** The statuses a job can be deleted in (`deleteJobs`, and every Delete
  *  menu). "Due Today" and "Overdue" are deprecated statuses that old jobs
  *  can still hold. */
-export const JOB_DELETABLE_STATUSES = [
-  "Draft",
-  "Planned",
-  "Due Today",
-  "Overdue"
-] as const;
+export const JOB_DELETABLE_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("deletable", status)
+);
 
 export function isJobDeletable(status: string | null | undefined): boolean {
   return JOB_DELETABLE_STATUSES.some((allowed) => allowed === status);
@@ -288,13 +347,9 @@ export const JOB_LOCKED_MESSAGE =
   "Cannot modify a locked job. Reopen it first.";
 
 /** The statuses a job can be cancelled from. */
-export const CANCELLABLE_JOB_STATUSES = [
-  "Draft",
-  "Planned",
-  "Ready",
-  "In Progress",
-  "Paused"
-] as const;
+export const CANCELLABLE_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("cancellable", status)
+);
 
 export const DATE_COLUMN_SENTINELS = [
   "unscheduled",
@@ -341,8 +396,10 @@ export function getDueDateForColumn(
   return undefined;
 }
 
-// A number from the API, or the board's text. Blank text is refused rather
-// than read as 0.
+/**
+ * A number from the API, or the board's text. Blank text is refused rather
+ * than read as 0.
+ */
 export const schedulePriorityValidator = z
   .union([z.number(), z.string().trim().min(1).transform(Number)])
   .pipe(z.number().refine(Number.isFinite, "Priority must be finite"));
@@ -393,44 +450,6 @@ export const jobOperationStatus = [
   "Done",
   "Canceled"
 ] as const;
-
-export const maintenanceDispatchPriority = [
-  "Low",
-  "Medium",
-  "High",
-  "Critical"
-] as const;
-
-export const maintenanceDispatchStatus = [
-  "Open",
-  "Assigned",
-  "In Progress",
-  "Completed",
-  "Cancelled"
-] as const;
-
-export const maintenanceFrequency = [
-  "Daily",
-  "Weekly",
-  "Monthly",
-  "Quarterly",
-  "Annual"
-] as const;
-
-export const maintenanceSeverity = [
-  "Preventive",
-  "Operator Performed",
-  "Support Required",
-  "OEM Required"
-] as const;
-
-export const maintenanceSource = [
-  "Scheduled",
-  "Reactive",
-  "Non-Conformance"
-] as const;
-
-export const oeeImpact = ["Down", "Planned", "Impact", "No Impact"] as const;
 
 export const procedureStatus = ["Draft", "Active", "Archived"] as const;
 
@@ -645,6 +664,8 @@ export const leftoverAction = ["ship", "receive", "split", "discard"] as const;
 export type LeftoverAction = (typeof leftoverAction)[number];
 
 export const jobCompleteValidator = z.object({
+  expectedReceiptPreview: zfd.text(z.string().optional()),
+  expectedUnitIds: zfd.json(z.array(z.string()).optional()),
   quantityComplete: zfd.numeric(z.number().min(0)),
   salesOrderId: zfd.text(z.string().optional()),
   salesOrderLineId: zfd.text(z.string().optional()),
@@ -1238,6 +1259,9 @@ export const procedureStepValidator = z
     minValue: zfd.numeric(z.number().min(0).optional()),
     maxValue: zfd.numeric(z.number().min(0).optional()),
     listValues: stepListValues,
+    photoCaptures: stepPhotoCapturesInput,
+    inspectionSpec: stepInspectionSpecInput,
+    key: stepKeyInput,
     sortOrder: zfd.numeric(z.number().min(0).optional())
   })
   .refine(
@@ -1300,7 +1324,8 @@ export const productionEventValidator = z
     workCenterId: zfd.text(z.string().optional()),
     startTime: z.string().min(1, { message: "Start time is required" }),
     endTime: zfd.text(z.string().optional()),
-    notes: zfd.text(z.string().optional())
+    notes: zfd.text(z.string().optional()),
+    pauseReasonId: zfd.text(z.string().optional())
   })
   .refine(
     (data) => {
@@ -1338,6 +1363,8 @@ export const productionOrderValidator = z.object({
   isASAP: z.boolean().optional(),
   // The Make action this suggestion came from, which Make settles
   planningActionId: zfd.text(z.string().optional()),
+  // The planned order this suggestion stands for, which Make converts
+  plannedOrderId: zfd.text(z.string().optional()),
   // Reorder-policy attribution, copied from the Make action (absent on a job
   // the planner added): the chart's order popover explains the suggestion
   // from it, as it does for a purchase order.
@@ -1371,7 +1398,7 @@ export const scheduleOperationUpdateValidator = z.object({
   priority: schedulePriorityValidator
 });
 
-// A drop that renumbers several cards of one column, sent as one request.
+/** A drop that renumbers several cards of one column, sent as one request. */
 export const scheduleOperationReorderValidator = z.object({
   columnId: z.string().min(1, { message: "Column is required" }),
   updates: z
@@ -1398,9 +1425,11 @@ export const scheduleJobUpdateValidator = z.object({
   priority: schedulePriorityValidator
 });
 
-// Job operation batching — group N job operations on one batchable process into
-// one run. No maximum batch size (product decision). See
-// .ai/specs/2026-08-21-job-operation-batching.md.
+/**
+ * Job operation batching — group N job operations on one batchable process into
+ * one run. No maximum batch size (product decision). See
+ * .ai/specs/implemented/2026-08-21-job-operation-batching.md.
+ */
 export const jobOperationBatchStatus = [
   "Planned",
   "Active",
@@ -1468,99 +1497,17 @@ export const scrapReasonValidator = z.object({
   name: z.string().trim().min(1, { message: "Name is required" })
 });
 
-export const failureModeValidator = z.object({
+export const pauseReasonValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" })
-});
-
-export const maintenanceDispatchValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  status: z.enum(maintenanceDispatchStatus),
-  priority: z.enum(maintenanceDispatchPriority),
-  severity: z.enum(maintenanceSeverity).optional(),
-  source: z.enum(maintenanceSource).optional(),
-  oeeImpact: z.enum(oeeImpact).optional(),
-  workCenterId: zfd.text(z.string().optional()),
-  suspectedFailureModeId: zfd.text(z.string().optional()),
-  plannedStartTime: zfd.text(z.string().optional()),
-  plannedEndTime: zfd.text(z.string().optional()),
-  assignee: zfd.text(z.string().optional()),
-  content: zfd.text(z.string().optional())
-});
-
-export const maintenanceDispatchCommentValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  maintenanceDispatchId: z.string().min(1, { message: "Dispatch is required" }),
-  comment: z.string().min(1, { message: "Comment is required" })
-});
-
-export const maintenanceDispatchEventValidator = z
-  .object({
-    id: zfd.text(z.string().optional()),
-    maintenanceDispatchId: z
-      .string()
-      .min(1, { message: "Dispatch is required" }),
-    employeeId: z.string().min(1, { message: "Employee is required" }),
-    workCenterId: z.string().min(1, { message: "Work center is required" }),
-    startTime: z.string().min(1, { message: "Start time is required" }),
-    endTime: zfd.text(z.string().optional()),
-    notes: zfd.text(z.string().optional())
-  })
-  .refine(
-    (data) => {
-      if (data.endTime) {
-        return new Date(data.startTime) < new Date(data.endTime);
-      }
-      return true;
-    },
-    {
-      message: "Start time must be before end time",
-      path: ["endTime"]
-    }
-  );
-
-export const maintenanceDispatchItemValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  maintenanceDispatchId: z.string().min(1, { message: "Dispatch is required" }),
-  itemId: z.string().min(1, { message: "Item is required" }),
-  quantity: zfd.numeric(z.number().min(1)),
-  unitOfMeasureCode: z
-    .string()
-    .min(1, { message: "Unit of measure is required" }),
-  unitCost: zfd.numeric(z.number().min(0).optional())
-});
-
-export const maintenanceDispatchWorkCenterValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  maintenanceDispatchId: z.string().min(1, { message: "Dispatch is required" }),
-  workCenterId: z.string().min(1, { message: "Work center is required" })
-});
-
-export const maintenanceScheduleValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  name: z.string().trim().min(1, { message: "Name is required" }),
-  description: zfd.text(z.string().optional()),
-  workCenterId: z.string().min(1, { message: "Work center is required" }),
-  frequency: z.enum(maintenanceFrequency),
-  priority: z.enum(maintenanceDispatchPriority),
-  estimatedDuration: zfd.numeric(z.number().optional()),
-  active: zfd.checkbox()
-});
-
-export const maintenanceScheduleItemValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  maintenanceScheduleId: z.string().min(1, { message: "Schedule is required" }),
-  itemId: z.string().min(1, { message: "Item is required" }),
-  quantity: zfd.numeric(z.number().min(1)),
-  unitOfMeasureCode: z
-    .string()
-    .min(1, { message: "Unit of measure is required" })
 });
 
 export const demandProjectionValidator = z.object({
   itemId: z.string().min(1, { message: "Item is required" }),
   locationId: z.string().min(1, { message: "Location is required" }),
-  periods: z.array(z.string()).optional(),
+  // The start date (YYYY-MM-DD) of each week column, in order: a Sunday, or a
+  // Monday when the company's planning weeks start on Monday.
+  weekStarts: z.array(z.string()).optional(),
   ...Object.fromEntries(
     Array.from({ length: 52 }, (_, i) => [
       `week${i}`,
@@ -1568,6 +1515,125 @@ export const demandProjectionValidator = z.object({
     ])
   )
 });
+
+/** The form's values: `z.infer` drops the `week{i}` keys the spread adds. */
+type DemandProjectionFormValues = z.infer<typeof demandProjectionValidator> &
+  Partial<Record<`week${number}`, number>>;
+
+/**
+ * The weeks of the demand projection form as the projection operations take
+ * them: each week column's start date and quantity, an empty cell as 0.
+ */
+export function demandProjectionWeeks(data: DemandProjectionFormValues) {
+  return (data.weekStarts ?? []).map((weekStart, i) => ({
+    weekStart,
+    quantity: data[`week${i}`] ?? 0
+  }));
+}
+
+export type DemandProjectionRow = {
+  itemId: string;
+  locationId: string;
+  periodId: string;
+  weekStart: string;
+  forecastQuantity: number;
+  companyId: string;
+  createdBy: string;
+  updatedBy: string;
+};
+
+/** The weeks a demand forecast form shows, from this week on. */
+const DEMAND_PROJECTION_WEEKS = 52;
+
+/**
+ * The first day and the number of the weeks the demand forecast forms show.
+ * The new form counts its weeks from the company's today, the edit form from
+ * the location's: the weeks start at the earlier of the two, with one week
+ * more when the two days are in different planning weeks.
+ */
+export function demandProjectionFormSpan(
+  companyToday: CalendarDate,
+  locationToday: CalendarDate,
+  weekStartDay: WeekStartDay
+): { from: CalendarDate; weeks: number } {
+  const sameWeek =
+    startOfPlanningWeek(companyToday, weekStartDay).compare(
+      startOfPlanningWeek(locationToday, weekStartDay)
+    ) === 0;
+  return {
+    from:
+      companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
+    weeks: DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1)
+  };
+}
+
+/**
+ * The demand projection rows for the weeks sent, each week named by its start
+ * date among `formWeeks`, the weeks the forecast forms show. The week before
+ * the first one is skipped, not written: a form left open over a week
+ * boundary still shows it, and its other weeks must save. Any other week
+ * outside them is refused, and so is a week sent twice.
+ */
+export function demandProjectionRows(
+  formWeeks: { id: string; startDate: string }[],
+  input: {
+    itemId: string;
+    locationId: string;
+    weeks: { weekStart: string; quantity: number }[];
+  },
+  author: { companyId: string; userId: string }
+): { rows: DemandProjectionRow[] } | { refusal: string } {
+  const periodIdByStart: Record<string, string> = Object.fromEntries(
+    formWeeks.map((week) => [week.startDate, week.id])
+  );
+  const isFormWeek = (weekStart: string) =>
+    Object.hasOwn(periodIdByStart, weekStart);
+  const passedWeek = formWeeks[0]
+    ? parseDate(formWeeks[0].startDate).subtract({ weeks: 1 }).toString()
+    : null;
+  const outside = input.weeks
+    .map((week) => week.weekStart)
+    .filter((weekStart) => !isFormWeek(weekStart) && weekStart !== passedWeek);
+  if (outside.length > 0) {
+    const first = formWeeks[0]?.startDate;
+    const last = formWeeks[formWeeks.length - 1]?.startDate;
+    // The form weeks all start on the company's planning week start day.
+    const startDay =
+      first && getDayOfWeek(parseDate(first), "en-GB") === 0
+        ? "Monday"
+        : "Sunday";
+    // A form opened before the start day changed sends every week outside.
+    const named =
+      outside.length > 3
+        ? `${outside.slice(0, 3).join(", ")} and ${outside.length - 3} more are not`
+        : `${outside.join(", ")} ${outside.length === 1 ? "is not one" : "are not"}`;
+    return {
+      refusal: `A week starts on a ${startDay} from ${first} to ${last}: ${named}`
+    };
+  }
+  const repeated = Object.entries(
+    groupBy(input.weeks, (week) => week.weekStart)
+  )
+    .filter(([, sent]) => sent.length > 1)
+    .map(([weekStart]) => weekStart);
+  if (repeated.length > 0) {
+    return { refusal: `Each week is sent once: ${repeated.join(", ")}` };
+  }
+  return {
+    rows: input.weeks
+      .filter((week) => isFormWeek(week.weekStart))
+      .map((week) => ({
+        itemId: input.itemId,
+        locationId: input.locationId,
+        periodId: periodIdByStart[week.weekStart],
+        weekStart: week.weekStart,
+        forecastQuantity: week.quantity,
+        companyId: author.companyId,
+        createdBy: author.userId,
+        updatedBy: author.userId
+      }))
+  };
+}
 
 // --- Assembly Instructions ---------------------------------------------
 
@@ -1650,9 +1716,11 @@ export const motionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") })
 ]);
 
-// A step camera is either a manual "Set view" pose (applied verbatim) or a
-// planner-baked view-direction hint (mesh-precise sight lines; the viewer
-// derives target/distance/frustum fit live at the real viewport aspect).
+/**
+ * A step camera is either a manual "Set view" pose (applied verbatim) or a
+ * planner-baked view-direction hint (mesh-precise sight lines; the viewer
+ * derives target/distance/frustum fit live at the real viewport aspect).
+ */
 export const cameraSchema = z.union([
   z.object({
     position: vector3,
@@ -1711,9 +1779,11 @@ export const assemblyInstructionValidator = z.object({
   itemId: zfd.text(z.string().optional())
 });
 
-// Assembly → BOP sync: which operation receives the instruction's steps. "method"
-// targets the item's (Draft) make-method operation; "job" targets a live job's
-// operation directly.
+/**
+ * Assembly → BOP sync: which operation receives the instruction's steps. "method"
+ * targets the item's (Draft) make-method operation; "job" targets a live job's
+ * operation directly.
+ */
 export const syncAssemblyToBopValidator = z.object({
   operationId: z.string().min(1, { message: "Operation is required" })
 });
@@ -1775,7 +1845,9 @@ export const assemblyInstructionStatusValidator = z.object({
   status: z.enum(assemblyInstructionStatuses)
 });
 
-// Spin a new editable Draft version as a perfect copy of an existing instruction.
+/**
+ * Spin a new editable Draft version as a perfect copy of an existing instruction.
+ */
 export const assemblyInstructionVersionValidator = z.object({
   copyFromId: z.string().min(1, { message: "Source instruction is required" })
 });
@@ -1805,6 +1877,9 @@ const assemblyInstructionStepFields = z.object({
   minValue: zfd.numeric(z.number().min(0).optional()),
   maxValue: zfd.numeric(z.number().min(0).optional()),
   listValues: stepListValues,
+  photoCaptures: stepPhotoCapturesInput,
+  inspectionSpec: stepInspectionSpecInput,
+  key: stepKeyInput,
   componentNodeIds: jsonInput(z.array(z.string()).optional()),
   motion: jsonInput(motionSchema.optional()),
   camera: jsonInput(cameraSchema.nullable().optional()),
@@ -1943,9 +2018,11 @@ export const assemblyStepToolValidator = z.object({
   sortOrder: zfd.numeric(z.number().min(0).optional())
 });
 
-// An assembly unit: model leaf nodes the planner treats as one rigid body — a
-// user override on the automatic BOM-driven derivation. Scoped to the model
-// upload so it survives instruction delete/recreate (like component mappings).
+/**
+ * An assembly unit: model leaf nodes the planner treats as one rigid body — a
+ * user override on the automatic BOM-driven derivation. Scoped to the model
+ * upload so it survives instruction delete/recreate (like component mappings).
+ */
 export const assemblyUnitValidator = z.object({
   id: zfd.text(z.string().optional()),
   modelUploadId: z.string().min(1),
@@ -1964,6 +2041,32 @@ export const peopleAssignmentValidator = z.object({
   note: zfd.text(z.string().optional()),
   // set when assigning a partial-day remainder; absent = whole shift
   hours: zfd.numeric(z.number().gt(0).max(24).optional())
+});
+
+/**
+ * Rows an unassign removed, sent back verbatim to undo it. Same ids, so a
+ * retried undo is a no-op rather than a duplicate.
+ */
+export const peopleRestoreValidator = z.object({
+  rows: zfd.json(
+    z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          workCenterId: z.string().min(1),
+          employeeId: z.string().min(1),
+          locationId: z.string().min(1),
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          shiftId: z.string().min(1).nullable(),
+          hours: z.coerce.number().gt(0).max(24).nullable(),
+          note: z.string().nullable(),
+          overtimeHours: z.coerce.number().min(0).max(24)
+        })
+      )
+      .min(1)
+      // a week at one station, with room for split shifts
+      .max(62)
+  )
 });
 
 export const peopleAbsenceValidator = z.object({
@@ -2036,15 +2139,19 @@ export const peopleMoveValidator = z.object({
   workCenterId: z.string().min(1, { message: "Work center is required" })
 });
 
-// The matrix's drag: one assignment to another person and/or day, same station
+/**
+ * The matrix's drag: one assignment to another person and/or day, same station
+ */
 export const peopleMoveCellValidator = z.object({
   id: z.string().min(1, { message: "Assignment is required" }),
   employeeId: z.string().min(1, { message: "Employee is required" }),
   date: z.string().min(1, { message: "Date is required" })
 });
 
-// One atomic edit of a person's whole day: the given rows become the day's
-// assignments (update/insert/delete reconciliation in one transaction)
+/**
+ * One atomic edit of a person's whole day: the given rows become the day's
+ * assignments (update/insert/delete reconciliation in one transaction)
+ */
 export const peopleDayValidator = z.object({
   employeeId: z.string().min(1, { message: "Employee is required" }),
   locationId: z.string().min(1),
@@ -2066,7 +2173,7 @@ export const peopleDayValidator = z.object({
   )
 });
 
-// Absent hours = back to the whole shift (stored as null)
+/** Absent hours = back to the whole shift (stored as null) */
 export const peopleHoursValidator = z.object({
   id: z.string().min(1, { message: "Assignment is required" }),
   hours: zfd.numeric(z.number().gt(0).max(24).optional())
@@ -2091,8 +2198,10 @@ export type Motion = z.infer<typeof motionSchema>;
 export type CameraPose = z.infer<typeof cameraSchema>;
 export type Fastener = z.infer<typeof fastenerSchema>;
 
-// Must match the demand window in get_job_quantity_on_hand and the scheduling
-// sequence.
+/**
+ * Must match the demand window in get_job_quantity_on_hand and the scheduling
+ * sequence.
+ */
 export const ACTIVE_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] = [
   "Planned",
   "Ready",
@@ -2100,10 +2209,13 @@ export const ACTIVE_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] = [
   "Paused"
 ];
 
-// The jobs the scheduler places (`runLocationSchedule`): a change to any other
-// job moves nothing on the schedule.
-export const SCHEDULED_JOB_STATUSES: Database["public"]["Enums"]["jobStatus"][] =
-  ["Ready", "In Progress", "Paused"];
+/**
+ * The jobs the scheduler places (`runLocationSchedule`): a change to any other
+ * job moves nothing on the schedule.
+ */
+export const SCHEDULED_JOB_STATUSES = lifecycle.jobStatus.states.filter(
+  (status) => lifecycle.jobStatus.is("active", status)
+);
 
 // Explicit list, not the complement of ACTIVE_JOB_STATUSES — active-but-late
 // states like Overdue still surface indicators.
@@ -2120,8 +2232,10 @@ export function isJobOrderStatusHidden(
   return !!jobStatus && JOB_STATUSES_WITHOUT_ORDER_STATUS.includes(jobStatus);
 }
 
-// Highest priority first. Draft, cancelled, closed and rejected are
-// intentionally excluded — a dead PO isn't a real order.
+/**
+ * Highest priority first. Draft, cancelled, closed and rejected are
+ * intentionally excluded — a dead PO isn't a real order.
+ */
 export const PO_STATUS_PRIORITY: PurchaseOrderStatus[] = [
   "To Receive",
   "To Receive and Invoice",
@@ -2132,9 +2246,11 @@ export const PO_STATUS_PRIORITY: PurchaseOrderStatus[] = [
   "Completed"
 ];
 
-// Highest priority first — picks the representative supply-job status when an
-// item is produced by more than one active job. In-flight states outrank merely
-// planned ones, mirroring PO_STATUS_PRIORITY.
+/**
+ * Highest priority first — picks the representative supply-job status when an
+ * item is produced by more than one active job. In-flight states outrank merely
+ * planned ones, mirroring PO_STATUS_PRIORITY.
+ */
 export const JOB_SUPPLY_STATUS_PRIORITY: JobStatus[] = [
   "In Progress",
   "Paused",
@@ -2142,10 +2258,26 @@ export const JOB_SUPPLY_STATUS_PRIORITY: JobStatus[] = [
   "Planned"
 ];
 
-// The single source of truth for order-status precedence. Both the status filter
-// and JobOrderStatusBadge derive from this (the badge maps each category to its
-// icon/label), so they can never disagree. Order of the checks below IS the
-// precedence — keep the highest-priority indicator first.
+/**
+ * What a short line asks for: a part we make and pull from stock is made;
+ * anything the line buys, or a Buy and Make part, is ordered (MRP plans
+ * Buy and Make as Buy).
+ */
+export function shortfallAction(
+  methodType: string | null | undefined,
+  replenishmentSystem: string | null | undefined
+): "make" | "order" {
+  return methodType === "Pull from Inventory" && replenishmentSystem === "Make"
+    ? "make"
+    : "order";
+}
+
+/**
+ * The single source of truth for order-status precedence. Both the status filter
+ * and JobOrderStatusBadge derive from this (the badge maps each category to its
+ * icon/label), so they can never disagree. Order of the checks below IS the
+ * precedence — keep the highest-priority indicator first.
+ */
 export function getJobOrderStatusCategory(
   status: ItemOrderStatus | undefined
 ): JobOrderStatusCategory | null {
@@ -2210,3 +2342,57 @@ export const WEEKDAYS_SUNDAY_FIRST = [
   "friday",
   "saturday"
 ] as const;
+
+export const timeTypes = ["Setup", "Labor", "Machine"] as const;
+
+/** The most runs the time analysis plots: the latest ones. */
+export const timeAnalysisRunLimit = 2000;
+
+/** A Closed job cannot be reopened, so its record must stay reviewable too. */
+export const PRODUCTION_RECORD_REVIEWABLE_JOB_STATUSES = [
+  "Completed",
+  "Closed"
+] as const;
+
+export function isProductionRecordReviewable(
+  status: string | null | undefined
+): boolean {
+  return PRODUCTION_RECORD_REVIEWABLE_JOB_STATUSES.some(
+    (reviewable) => reviewable === status
+  );
+}
+
+export const productionRecordActionValidator = z
+  .discriminatedUnion("intent", [
+    z.object({
+      intent: z.literal("review"),
+      requiresReason: zfd.text(z.enum(["true", "false"]).optional()),
+      correctionReason: zfd.text(z.string().trim().max(2000).optional())
+    }),
+    z.object({
+      intent: z.literal("confirm"),
+      recordId: z.string().min(1),
+      snapshotHash: z.string().min(1)
+    })
+  ])
+  .superRefine((data, ctx) => {
+    if (
+      data.intent === "review" &&
+      data.requiresReason === "true" &&
+      !data.correctionReason
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A correction needs a reason.",
+        path: ["correctionReason"]
+      });
+    }
+  });
+
+/**
+ * The input a shop-floor write takes to name its operator: with an API key,
+ * the employee who did the work (`floorContext`).
+ */
+export const floorOperatorInput = {
+  employeeId: z.string().min(1).optional()
+};

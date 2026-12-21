@@ -6,7 +6,7 @@
 // rules are unit-tested as plain functions; the middleware in
 // ../middleware/security.server.ts wires them to requests.
 
-import { getRequestHost } from "@carbon/utils";
+import { getRequestHost } from "@carbon/utils/headers";
 
 type HeaderReader = Pick<Headers, "get">;
 

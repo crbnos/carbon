@@ -32,12 +32,16 @@ const MONTHS = [
 
 export const PLAN_START_KEY = "plan.startDate";
 export const gateDateKey = (stepKey: string) => `plan.${stepKey}.gateDate`;
-// Per-company duration override (weeks) for a phase. Falls back to the template's
-// `gantt.weeks`. Edited in Setup & Controls; consumed by the Plan timeline.
+/**
+ * Per-company duration override (weeks) for a phase. Falls back to the template's
+ * `gantt.weeks`. Edited in Setup & Controls; consumed by the Plan timeline.
+ */
 export const phaseWeeksKey = (stepKey: string) => `plan.${stepKey}.weeks`;
 
-// Resolve a phase's effective duration in weeks: the per-company override if it's
-// a positive number, else the template default.
+/**
+ * Resolve a phase's effective duration in weeks: the per-company override if it's
+ * a positive number, else the template default.
+ */
 export function effectivePhaseWeeks(
   step: StepDef,
   fields: Map<string, string>
@@ -48,8 +52,10 @@ export function effectivePhaseWeeks(
     : (step.gantt?.weeks ?? 0);
 }
 
-// Parse a `YYYY-MM-DD` field value to a midday-UTC Date (midday avoids DST/tz
-// rollovers shifting the day). Returns null for empty/malformed input.
+/**
+ * Parse a `YYYY-MM-DD` field value to a midday-UTC Date (midday avoids DST/tz
+ * rollovers shifting the day). Returns null for empty/malformed input.
+ */
 export function parseDate(value: string | undefined): Date | null {
   if (!value) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
@@ -63,7 +69,7 @@ export function formatDate(d: Date): string {
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-// `YYYY-MM-DD` for a native <input type="date"> value.
+/** `YYYY-MM-DD` for a native <input type="date"> value. */
 export function toISODate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
@@ -97,7 +103,7 @@ export interface Timeline {
   bars: TimelineBar[];
 }
 
-// Pure: (tier-filtered steps, field overrides) -> render-ready geometry.
+/** Pure: (tier-filtered steps, field overrides) -> render-ready geometry. */
 export function resolveTimeline(
   steps: StepDef[],
   fields: Map<string, string>,

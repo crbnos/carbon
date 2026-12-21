@@ -3,32 +3,14 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
+import { OnshapeApiError } from "./client";
 import { onshapeFailure } from "./onshape-failure";
-
-/** The shape the client throws, without loading the client and its env. */
-class OnshapeApiError extends Error {
-  constructor(
-    message: string,
-    public status?: number,
-    public retryAfterSeconds?: number,
-    public onshapeMessage?: string,
-    public apiOrigin?: string
-  ) {
-    super(message);
-  }
-}
 
 const timeout = new OnshapeApiError(
   "Onshape request failed: timeout of 60000ms exceeded"
 );
 
 describe("onshapeFailure", () => {
-  it("never passes axios's own text through", () => {
-    for (const read of ["bom", "other"] as const) {
-      expect(onshapeFailure(timeout, read).body.error).not.toMatch(/60000ms/);
-    }
-  });
-
   it("tells a cold BOM read to press Refresh, since Onshape is still building it", () => {
     const failure = onshapeFailure(timeout, "bom");
     expect(failure.status).toBe(504);

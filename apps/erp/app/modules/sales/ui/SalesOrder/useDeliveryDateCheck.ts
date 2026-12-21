@@ -18,10 +18,12 @@ export type DeliveryDateControl = Enums["deliveryDateControl"];
 const LINE_METHODS: ReadonlySet<string> = new Set(
   Constants.public.Enums.methodType
 );
-const CHECK_DEBOUNCE_MS = 400;
-// The spinner shows only for a check still running after this long, as the
-// tables do (`useSpinDelay`), so a fast answer never flashes one.
-const SPINNER_DELAY_MS = 300;
+export const CHECK_DEBOUNCE_MS = 400;
+/**
+ * The spinner shows only for a check still running after this long, as the
+ * tables do (`useSpinDelay`), so a fast answer never flashes one.
+ */
+export const SPINNER_DELAY_MS = 300;
 
 export type DeliveryDateCheckLine = {
   orderId: string;
@@ -70,9 +72,9 @@ export function useDeliveryDateCheck(line: DeliveryDateCheckLine) {
   // has stopped editing for CHECK_DEBOUNCE_MS.
   const [asked, setAsked] = useState({ url, controlKey });
   const debounceAsk = useDebounce(setAsked, CHECK_DEBOUNCE_MS);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `debounceAsk` is a new function on each render over the same timer, so only the line decides when to ask
   useEffect(() => {
     debounceAsk({ url, controlKey });
+    // oxlint-disable-next-line react/exhaustive-deps -- `debounceAsk` is a new function on each render over the same timer, so only the line decides when to ask
   }, [url, controlKey]);
 
   // A line that stops being checkable stops at once; only a new check waits.

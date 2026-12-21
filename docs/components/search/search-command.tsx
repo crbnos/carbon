@@ -47,30 +47,43 @@ const SURFACES = [
   { key: "guide", label: "Guide", tag: "guide" },
   { key: "docs", label: "Reference", tag: "docs" },
   { key: "tools", label: "API", tag: "tools" },
-  { key: "resources", label: "Data API", tag: "resources" },
+  { key: "resources", label: "Data API", tag: "resources" }
 ] as const;
 
 const surfaceToneClasses: Record<string, string> = {
   guide: "border-ed-blue-border bg-ed-blue-bg text-ed-blue-mid",
   api: "border-ed-green-border bg-ed-green-bg text-ed-green-text",
   "data-api": "border-ed-amber-stroke bg-ed-amber-fill text-ed-amber-text",
-  docs: "border-ed-warm-400 bg-ed-warm-150 text-ed-ink/60",
+  docs: "border-ed-warm-400 bg-ed-warm-150 text-ed-ink/60"
 };
 
 // Which surface a result belongs to is read back off its URL — the flat result list
 // from fetchClient doesn't echo the index `tag`. Check /api/data before /api.
 function surfaceOf(url: string): { label: string; key: string } {
   if (url.startsWith("/guides")) return { label: "Guide", key: "guide" };
-  if (url.startsWith("/api/data")) return { label: "Data API", key: "data-api" };
+  if (url.startsWith("/api/data"))
+    return { label: "Data API", key: "data-api" };
   if (url.startsWith("/api")) return { label: "API", key: "api" };
   return { label: "Reference", key: "docs" };
 }
 
 function SearchGlyph({ className }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden className={className}>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+      className={className}
+    >
       <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
-      <path d="m20 20-3.2-3.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path
+        d="m20 20-3.2-3.2"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -106,15 +119,18 @@ export function SearchCommand() {
       setValue(v);
       setSearch(v.trim().length >= MIN_QUERY ? v.trim() : "");
     },
-    [setSearch],
+    [setSearch]
   );
 
-  const results = capResults(query.data && query.data !== "empty" ? query.data : []);
+  const results = capResults(
+    query.data && query.data !== "empty" ? query.data : []
+  );
   const ready = value.trim().length >= MIN_QUERY;
 
   // ⌘K / Ctrl+K toggles the palette from anywhere.
   useEffect(() => {
-    if (navigator.platform && !/mac/i.test(navigator.platform)) setModKey("Ctrl ");
+    if (navigator.platform && !/mac/i.test(navigator.platform))
+      setModKey("Ctrl ");
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -142,7 +158,9 @@ export function SearchCommand() {
   }, [results.length, tag]);
 
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" });
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-row="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
   const go = useCallback(
@@ -150,7 +168,7 @@ export function SearchCommand() {
       setOpen(false);
       router.push(url);
     },
-    [router],
+    [router]
   );
 
   function onInputKey(e: React.KeyboardEvent) {
@@ -176,7 +194,9 @@ export function SearchCommand() {
         >
           <span className="flex items-center gap-2">
             <SearchGlyph />
-            <span className="hidden text-ed-14 font-book tracking-[0.15px] sm:inline">Search</span>
+            <span className="hidden text-ed-14 font-book tracking-[0.15px] sm:inline">
+              Search
+            </span>
           </span>
           <kbd className="hidden items-center rounded-[5px] border border-ed-warm-300 bg-ed-paper px-[5px] py-px font-mono text-ed-11 leading-4 text-ed-ink/50 sm:inline-flex">
             {modKey}K
@@ -190,7 +210,9 @@ export function SearchCommand() {
           onOpenAutoFocus={(e) => {
             // Focus the input, not Radix's default first-focusable.
             e.preventDefault();
-            (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>("input")?.focus();
+            (e.currentTarget as HTMLElement)
+              .querySelector<HTMLInputElement>("input")
+              ?.focus();
           }}
           className="fixed left-1/2 top-[11vh] z-[101] flex max-h-[72vh] w-[calc(100vw-32px)] max-w-150 -translate-x-1/2 flex-col overflow-hidden rounded-[14px] border border-ed-warm-300 bg-ed-paper shadow-[0_24px_60px_-12px_rgba(38,35,35,0.28)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
@@ -238,14 +260,18 @@ export function SearchCommand() {
           </div>
 
           {/* Results */}
-          <div ref={listRef} className="scrollbar-hidden-until-scroll min-h-30 flex-1 overflow-y-auto p-2">
+          <div
+            ref={listRef}
+            className="scrollbar-hidden-until-scroll min-h-30 flex-1 overflow-y-auto p-2"
+          >
             {!ready ? (
               <Hint />
             ) : query.isLoading && results.length === 0 ? (
               <Status>Searching…</Status>
             ) : results.length === 0 ? (
               <Status>
-                No results for <span className="text-ink">“{value.trim()}”</span>
+                No results for{" "}
+                <span className="text-ink">“{value.trim()}”</span>
               </Status>
             ) : (
               results.map((r, i) => (
@@ -273,14 +299,19 @@ export function SearchCommand() {
   );
 }
 
-type Result = { id: string; url: string; type: "page" | "heading" | "text"; content: string };
+type Result = {
+  id: string;
+  url: string;
+  type: "page" | "heading" | "text";
+  content: string;
+};
 
 function ResultRow({
   result,
   index,
   active,
   onHover,
-  onClick,
+  onClick
 }: {
   result: Result;
   index: number;

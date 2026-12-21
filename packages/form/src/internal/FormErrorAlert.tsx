@@ -8,7 +8,7 @@ import {
   AlertTitle,
   errorDescription
 } from "@carbon/react";
-import type { FormError } from "@carbon/utils";
+import type { FormError } from "@carbon/utils/form-error";
 import { useEffect, useRef } from "react";
 import { LuCircleAlert } from "react-icons/lu";
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { PERIOD_LOCK_KEY, type WeekStartDay } from "../../period.ts";
 import { resolveDate, resolveTimestamp, weekRangesFrom } from "../dates.ts";
 import {
   insertId,
@@ -12,21 +13,19 @@ import {
   rows
 } from "../sql.ts";
 import type { Ctx } from "../types.ts";
+import { seedProductionRecord } from "./production-record.ts";
 
 // "Fixed Reorder Quantity" with reorderPoint > 0 is the only policy that makes
 // a row visible in the planning RPC without demand rows. "Demand-Based Reorder"
 // (the default) requires explicit demand and produces quantityToOrder = 0 when
 // safetyStockQuantity is 0 (which it is by default).
 
-// Mirrors WEEKS_TO_PROJECT in apps/erp/app/routes/x+/production+/projections.tsx.
+// Mirrors PLANNING_WEEKS in apps/erp/app/modules/shared/shared.service.ts.
 // The whole horizon is seeded (not just the weeks that carry demand) so
 // getOrCreatePeriods finds every period already present and returns them in the
 // order they were inserted — otherwise the loader appends the ones it creates
 // and the Week N column headers stop being consecutive.
 const WEEKS_TO_PROJECT = 12 * 4;
-
-/** Arbitrary but fixed — every seeder must pick the same number to serialize. */
-const PERIOD_LOCK_KEY = 4820260813;
 
 export async function runTier12(ctx: Ctx): Promise<void> {
   const data = ctx.dataset.planning;
@@ -147,12 +146,21 @@ export async function runTier12(ctx: Ctx): Promise<void> {
   }
 
   // ── 4. demandProjection → /x/production/projections ─────────────────────────
-  // getOrCreatePeriods(today, WEEKS_TO_PROJECT) keys periods on startDate +
-  // periodType = 'Week' with a Sunday start (startOfWeek(..., "en-US")), so the
-  // ranges are derived the same way here. `period` has no companyId, so the wipe
+  // getOrCreatePeriods keys periods on startDate + periodType = 'Week' with the
+  // company's planning week start, so the ranges are derived the same way
+  // here. `period` has no companyId, so the wipe
   // leaves it alone — look up first, insert only what is missing, chronologically.
   ctx.log("period — weekly planning horizon");
-  const weekRanges = weekRangesFrom(ctx.anchor, WEEKS_TO_PROJECT);
+  const [settings] = await rows<{ planningWeekStartDay: WeekStartDay }>(
+    client,
+    `SELECT "planningWeekStartDay" FROM "companySettings" WHERE id = $1`,
+    [companyId]
+  );
+  const weekRanges = weekRangesFrom(
+    ctx.anchor,
+    WEEKS_TO_PROJECT,
+    settings?.planningWeekStartDay ?? "Sunday"
+  );
 
   // `period` is global — no companyId, and no unique key on
   // ("periodType","startDate") to conflict against. Two companies onboarding at
@@ -246,4 +254,7 @@ export async function runTier12(ctx: Ctx): Promise<void> {
     const periodId = periodIds[week];
     if (periodId) ctx.refs.misc[`period:week${week + 1}`] = periodId;
   }
+
+  // Last: the record freezes what every earlier tier wrote.
+  await seedProductionRecord(ctx);
 }

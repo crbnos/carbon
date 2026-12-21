@@ -16,7 +16,7 @@ import { beginOAuthPopup } from "../oauth-popup";
 export type ConnectRouteResponse = { url?: string; error?: string };
 
 /** The connect route refused, or could not be reached. `code` is one of the
- * `connection` codes in the ERP's `integration-errors.ts`, which words it. */
+ * `connection` codes in the ERP's `settings.utils.ts` (`integrationErrors`), which words it. */
 export class IntegrationConnectError extends Error {
   readonly code: string;
   constructor(code: string) {

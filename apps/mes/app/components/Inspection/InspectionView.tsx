@@ -9,7 +9,6 @@ import {
   BottomSheetBody,
   BottomSheetContent,
   Button,
-  ClientOnly,
   cn,
   IconButton,
   Modal,
@@ -23,16 +22,9 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatSpecLabel } from "@carbon/utils";
+import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState
-} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   LuCheck,
   LuCheckCheck,
@@ -41,25 +33,22 @@ import {
   LuFlag,
   LuGitPullRequest,
   LuPackageX,
-  LuPause,
-  LuPlay,
   LuScan,
   LuTrash,
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { AbilityWarning } from "~/components/AbilityWarning";
-import { QualityIssueModal } from "~/components/JobOperation/components/QualityIssueModal";
-import { QuantityModal } from "~/components/JobOperation/components/QuantityModal";
-import { ReworkModal } from "~/components/JobOperation/components/ReworkModal";
-import { useScrapParts } from "~/components/JobOperation/components/ScrapPartsModal";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { ReworkBadge } from "~/components/ReworkBadge";
-import {
-  type AbilityShortfall,
-  isSerialEntityIncompleteForOperation
-} from "~/services/operations.service";
+import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
+import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
+import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
+import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
+import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
+import { TimerControl } from "#/components/JobOperation/components/TimerControl";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { ReworkBadge } from "#/components/ReworkBadge";
+import { useUser } from "#/hooks";
+import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import type {
   InspectionGauge,
   InspectionMeasurement,
@@ -70,10 +59,25 @@ import type {
   OperationWithDetails,
   ProductionEvent,
   TrackedEntity
-} from "~/services/types";
-import { OriginInput, useOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
-import { operationUnits } from "~/utils/workUnit";
+} from "#/services/types";
+import { ownOpenEvent } from "#/utils/eventTime";
+import {
+  canPostPassedSamples,
+  getPostableInspectionUnits,
+  getSerialCompletionCandidates,
+  inspectionEntityEligible
+} from "#/utils/inspectionOutcome";
+import { OriginInput, useOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
+import {
+  autoStartAllowed,
+  type StartGates,
+  startBlocked,
+  type WorkType
+} from "#/utils/startGates";
+import type { UnitHolds } from "#/utils/unitHold";
+import { bySerialNumber } from "#/utils/units";
+import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
 import DispositionModal from "./DispositionModal";
 import {
@@ -83,15 +87,11 @@ import {
 } from "./InspectionLotLayout";
 import ScanInspectionSample from "./ScanInspectionSample";
 import type { DrawingBalloonRow, InspectionLot } from "./useInspectionLotState";
-import {
-  isUnsampleableEntityStatus,
-  useInspectionLotState
-} from "./useInspectionLotState";
-
-type WorkType = "Setup" | "Labor" | "Machine";
+import { useInspectionLotState } from "./useInspectionLotState";
 
 type InspectionViewProps = {
-  abilityWarning?: AbilityShortfall | null;
+  /** What stands between the operator and a timer Start. */
+  gates: StartGates;
   operationId: string;
   job: Job;
   operation: OperationWithDetails;
@@ -114,6 +114,7 @@ type InspectionViewProps = {
   model: { modelUploadId: string; modelPath: string | null } | null;
   issueTypes: IssueTypeListItem[];
   trackedEntities: TrackedEntity[];
+  unitHolds: UnitHolds;
   requiresSerialTracking: boolean;
   requiresBatchTracking: boolean;
   events: ProductionEvent[];
@@ -125,13 +126,15 @@ type InspectionViewProps = {
   jobId: string | null;
 };
 
-// Shop-floor inspection execution view for job operations with
-// operationType = 'Inspection'. Same concepts as the ERP quality module's
-// InspectionView (features × samples matrix, ballooned drawing, AQL gating,
-// Accept/Reject disposition) in the MES AssemblyView shell, with the standard
-// shop-floor actions (timer, complete, scrap, rework, quality issue).
+/**
+ * Shop-floor inspection execution view for job operations with
+ * operationType = 'Inspection'. Same concepts as the ERP quality module's
+ * InspectionView (features × samples matrix, ballooned drawing, AQL gating,
+ * Accept/Reject disposition) in the MES AssemblyView shell, with the standard
+ * shop-floor actions (timer, complete, scrap, rework, quality issue).
+ */
 export function InspectionView({
-  abilityWarning,
+  gates,
   operationId,
   job,
   operation,
@@ -150,6 +153,7 @@ export function InspectionView({
   model,
   issueTypes,
   trackedEntities,
+  unitHolds,
   requiresSerialTracking,
   requiresBatchTracking,
   events,
@@ -175,8 +179,12 @@ export function InspectionView({
 
   // The process requires an ability this operator lacks and its policy is
   // Block: the lot is read-only for them, as if closed. The routes refuse too.
-  const abilityBlocked = abilityWarning?.policy === "Block";
+  const abilityBlocked = gates.ability?.policy === "Block";
   const isLocked = lotClosed || abilityBlocked;
+  useAutoStartTimer(
+    operationId,
+    !lotClosed && events.length === 0 && autoStartAllowed(gates)
+  );
 
   const lot = useInspectionLotState({
     inspection,
@@ -220,14 +228,10 @@ export function InspectionView({
 
   // Outcome bookkeeping, mirrored from the disposition route's server-side
   // buckets (which recompute and clamp — these drive the header affordances).
-  const opAttrKey = `Operation ${operationId}`;
   const entityOpenAtOp = useCallback(
-    (entity: TrackedEntity) => {
-      if (isUnsampleableEntityStatus(entity.status)) return false;
-      const attributes = (entity.attributes ?? {}) as Record<string, unknown>;
-      return !attributes[opAttrKey];
-    },
-    [opAttrKey]
+    (entity: TrackedEntity) =>
+      inspectionEntityEligible(entity, operationId, unitHolds),
+    [operationId, unitHolds]
   );
   const linkedSampleIdSet = useMemo(
     () => new Set(linkedSampleIds),
@@ -260,40 +264,47 @@ export function InspectionView({
       (operation.quantityReworked ?? 0)
   );
 
-  // Passed but not yet posted — the "Complete passed (n)" affordance.
+  // The server uses the same candidate list when it posts. The grid can have
+  // newer saved verdicts than the loader, so preview those statuses.
+  const candidateState = {
+    samples: samples.map((sample) => ({
+      id: sample.id,
+      trackedEntityId: sample.trackedEntityId,
+      status: sampleStatuses.get(sample.id) ?? sample.status
+    })),
+    linkedSampleIds: linkedSampleIdSet,
+    entities: trackedEntities,
+    entityEligible: (id: string) => {
+      const entity = entityById.get(id);
+      return !!entity && entityOpenAtOp(entity);
+    }
+  };
   const completablePassed = isSerial
-    ? samples.filter((sample) => {
-        if (sampleStatuses.get(sample.id) !== "Passed") return false;
-        if (linkedSampleIdSet.has(sample.id)) return false;
-        const entity = sample.trackedEntityId
-          ? entityById.get(sample.trackedEntityId)
-          : undefined;
-        return entity != null && entityOpenAtOp(entity);
-      }).length
-    : Math.min(
-        Math.max(0, passes - linkedProductionQuantity),
-        Math.max(0, opRemaining)
-      );
-  const showCompletePassed = !isLocked && completablePassed > 0;
-
-  // What Accept will complete: the open remainder, minus failed units.
+    ? getPostableInspectionUnits(candidateState, inspection).length
+    : Math.min(Math.max(0, passes - linkedProductionQuantity), opRemaining);
+  const showCompletePassed =
+    !abilityBlocked &&
+    canPostPassedSamples(inspection.status, isSerial) &&
+    completablePassed > 0;
   const acceptRemaining = isSerial
-    ? trackedEntities.filter(
-        (entity) => entityOpenAtOp(entity) && !failedEntityIds.has(entity.id)
-      ).length
+    ? getSerialCompletionCandidates(candidateState, {
+        includePending: true,
+        includeSampleless: true,
+        excludeEntityIds: failedEntityIds
+      }).length
     : opRemaining;
 
   // Serial units the reject/partial allocator can route: Reject condemns the
   // whole open remainder; Partial routes only the failed units.
   const allocatableUnits = useMemo<AllocatableUnit[]>(() => {
     if (!isSerial) return [];
-    const units = trackedEntities
-      .filter((entity) => entityOpenAtOp(entity))
-      .map((entity) => ({
-        trackedEntityId: entity.id,
-        label: entity.readableId ?? entity.id.slice(0, 8),
-        failed: failedEntityIds.has(entity.id)
-      }));
+    const units = bySerialNumber(
+      trackedEntities.filter((entity) => entityOpenAtOp(entity))
+    ).map((entity) => ({
+      trackedEntityId: entity.id,
+      label: entity.readableId ?? entity.id.slice(0, 8),
+      failed: failedEntityIds.has(entity.id)
+    }));
     // Failed first — they're the reason the operator is here.
     return units.sort((a, b) => Number(b.failed) - Number(a.failed));
   }, [isSerial, trackedEntities, entityOpenAtOp, failedEntityIds]);
@@ -346,8 +357,7 @@ export function InspectionView({
       .filter(Boolean) as FailedFeatureSummary[];
   }, [hasFeatures, liveFeatures, effectiveMeasurements]);
 
-  // Timers: one control per configured work type (single-phase clocking, same
-  // contract as the assembly view's TimerControl → /x/event).
+  // Timers: one TimerControl per configured work type, shared with the assembly view.
   const workTypes = useMemo<WorkType[]>(() => {
     const list: WorkType[] = [];
     if ((operation.setupDuration ?? 0) > 0) list.push("Setup");
@@ -356,12 +366,13 @@ export function InspectionView({
     return list.length > 0 ? list : ["Labor"];
   }, [operation]);
 
+  const user = useUser();
   const openEventForWorkType = useCallback(
     (type: WorkType) =>
-      (events.find((e) => e.type === type && !e.endTime) as
+      (ownOpenEvent(events, type, user.id) as
         | { id: string; startTime: string }
         | undefined) ?? null,
-    [events]
+    [events, user.id]
   );
   const openByType = (type: string) =>
     (events.find((e) => e.type === type && !e.endTime) ?? undefined) as
@@ -373,9 +384,10 @@ export function InspectionView({
   // only when one is left open here; never one by position. A batch parent
   // shares one lot entity across every unit.
   const openSerialUnits = requiresSerialTracking
-    ? operationUnits(trackedEntities, operation.operationQuantity).filter(
-        (entity) => isSerialEntityIncompleteForOperation(entity, operationId)
-      )
+    ? operationUnits(trackedEntities, operation.operationQuantity, {
+        operationId,
+        holds: unitHolds
+      }).filter(entityOpenAtOp)
     : [];
   const soleSerialUnitId =
     openSerialUnits.length === 1 ? openSerialUnits[0]!.id : undefined;
@@ -397,9 +409,12 @@ export function InspectionView({
                 key={wt}
                 operationId={operationId}
                 workCenterId={operation.workCenterId ?? undefined}
+                events={events}
                 openEvent={openEventForWorkType(wt)}
                 workType={wt}
-                startDisabled={abilityBlocked}
+                startDisabled={startBlocked(gates, wt)}
+                requirePauseReason={gates.requirePauseReason}
+                className="max-md:border-l-0"
               />
             ))}
             <IconButton
@@ -437,10 +452,11 @@ export function InspectionView({
             <Trans>Add Sample</Trans>
           </button>
         ) : null}
-        {!isLocked && completablePassed > 0 ? (
+        {showCompletePassed ? (
           <CompletePassedButton
             inspectionId={inspection.id}
             operationId={operationId}
+            accepted={lotClosed && inspection.status === "Passed"}
             count={completablePassed}
             eventIds={eventIds}
             gridBusy={gridBusy}
@@ -501,18 +517,21 @@ export function InspectionView({
             key={wt}
             operationId={operationId}
             workCenterId={operation.workCenterId ?? undefined}
+            events={events}
             openEvent={openEventForWorkType(wt)}
             workType={wt}
-            startDisabled={abilityBlocked}
+            startDisabled={startBlocked(gates, wt)}
+            requirePauseReason={gates.requirePauseReason}
+            className="max-md:border-l-0"
           />
         ))}
       </InspectionLotHeader>
 
-      {abilityWarning && (
-        <div className="shrink-0 px-4 pt-3">
-          <AbilityWarning warning={abilityWarning} />
-        </div>
-      )}
+      <StartGateBanners
+        gates={gates}
+        runsMachine={workTypes.includes("Machine")}
+        className="shrink-0 px-4 pt-3"
+      />
 
       <InspectionLotBody
         inspection={inspection}
@@ -556,6 +575,7 @@ export function InspectionView({
               <CompletePassedButton
                 inspectionId={inspection.id}
                 operationId={operationId}
+                accepted={lotClosed && inspection.status === "Passed"}
                 count={completablePassed}
                 eventIds={eventIds}
                 gridBusy={gridBusy}
@@ -715,7 +735,8 @@ export function InspectionView({
           jobId={jobId}
           isOpen={reworkModal.isOpen}
           onClose={reworkModal.onClose}
-          trackedEntities={trackedEntities as never}
+          unitHolds={unitHolds}
+          trackedEntities={trackedEntities}
           parentIsSerial={requiresSerialTracking}
           parentIsBatch={requiresBatchTracking}
         />
@@ -793,23 +814,6 @@ export function InspectionView({
         </BottomSheetContent>
       </BottomSheet>
       {scrapParts.modal}
-
-      {/* Inspecting is work: start the labor clock on open whenever no clock
-          is running (any work type — the exclusive start would end it).
-          Always on for inspections, independent of the company-level
-          autoStartOperationTimer setting. */}
-      {!abilityBlocked && (
-        <AutoTimer
-          operationId={operationId}
-          workType={workTypes.includes("Labor") ? "Labor" : workTypes[0]}
-          workCenterId={operation.workCenterId ?? undefined}
-          openEvent={
-            (events.find((e) => !e.endTime) as
-              | { id: string; startTime: string }
-              | undefined) ?? null
-          }
-        />
-      )}
     </div>
   );
 }
@@ -853,6 +857,7 @@ function CompletePassedButton({
   inspectionId,
   operationId,
   count,
+  accepted,
   eventIds,
   gridBusy,
   variant = "header"
@@ -860,6 +865,7 @@ function CompletePassedButton({
   inspectionId: string;
   operationId: string;
   count: number;
+  accepted: boolean;
   eventIds: ProductionEventIdFields;
   // A reading still saving could turn a passed unit into a failed one.
   gridBusy: boolean;
@@ -868,7 +874,9 @@ function CompletePassedButton({
   const { t } = useLingui();
   const fetcher = useFetcher();
   const busy = fetcher.state !== "idle" || gridBusy;
-  const label = t`Complete (${count} passed)`;
+  const label = accepted
+    ? `${t`Complete`} (${count})`
+    : t`Complete (${count} passed)`;
 
   if (variant === "bar") {
     return (
@@ -1056,204 +1064,6 @@ function ActionSheetButton({
       {icon}
       <span className="text-base/6 font-medium">{label}</span>
     </button>
-  );
-}
-
-// Passive operation timer (opt-in) — same one-shot contract as the assembly
-// view's AutoTimer: auto-starts the operator's production event on open,
-// never auto-ends one.
-function AutoTimer({
-  operationId,
-  workType,
-  workCenterId,
-  openEvent
-}: {
-  operationId: string;
-  workType: WorkType;
-  workCenterId?: string;
-  openEvent: { id: string; startTime: string } | null;
-}) {
-  const { t } = useLingui();
-  const fetcher = useFetcher();
-  const startedRef = useRef(false);
-  // "submitted" once the auto-start is sent, "announced" once it landed;
-  // "done" after the first pause, so a later manual start isn't re-announced.
-  const [phase, setPhase] = useState<
-    "idle" | "submitted" | "announced" | "done"
-  >("idle");
-
-  const busy = fetcher.state !== "idle";
-  const running = !!openEvent;
-  const workTypeLabel = {
-    Setup: t`Setup`,
-    Labor: t`Labor`,
-    Machine: t`Machine`
-  }[workType];
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one-shot on open
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-    if (running || busy) return;
-    const fd = new FormData();
-    fd.set("jobOperationId", operationId);
-    fd.set("type", workType);
-    fd.set("action", "Start");
-    fd.set("exclusive", "true");
-    if (workCenterId) fd.set("workCenterId", workCenterId);
-    fetcher.submit(fd, { method: "post", action: path.to.productionEvent });
-    setPhase("submitted");
-  }, []);
-
-  useEffect(() => {
-    if (phase === "submitted" && !busy && running) setPhase("announced");
-    if (phase === "announced" && !running) setPhase("done");
-  }, [phase, busy, running]);
-
-  // The start happens without a press, so say so once it has landed. The
-  // region is mounted empty first: a live region announces changes only.
-  return (
-    <div role="status" className="sr-only">
-      {phase === "announced" ? t`${workTypeLabel} timer started` : ""}
-    </div>
-  );
-}
-
-function formatElapsed(s: number) {
-  const h = Math.floor(s / 3600)
-    .toString()
-    .padStart(2, "0");
-  const m = Math.floor((s % 3600) / 60)
-    .toString()
-    .padStart(2, "0");
-  const sec = (s % 60).toString().padStart(2, "0");
-  return `${h}:${m}:${sec}`;
-}
-
-// Live elapsed seconds from an open production event's startTime.
-function useElapsed(openEvent: { startTime: string } | null) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!openEvent) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [openEvent]);
-  if (!openEvent) return 0;
-  const start = new Date(openEvent.startTime).getTime();
-  return Math.max(0, Math.floor((Date.now() - start) / 1000));
-}
-
-// Single-phase clocking control — posts Start/End to /x/event with
-// exclusive=true so starting one work type ends any other open one. Same
-// contract as the assembly view's TimerControl.
-function TimerControl({
-  operationId,
-  workCenterId,
-  openEvent,
-  workType,
-  startDisabled = false
-}: {
-  operationId: string;
-  workCenterId?: string;
-  openEvent: { id: string; startTime: string } | null;
-  workType: WorkType;
-  // Starting is refused (ability policy Block); a running timer can still be
-  // paused.
-  startDisabled?: boolean;
-}) {
-  const { t } = useLingui();
-  const fetcher = useFetcher();
-  const workTypeLabel = {
-    Setup: t`Setup`,
-    Labor: t`Labor`,
-    Machine: t`Machine`
-  }[workType];
-  const elapsedId = useId();
-
-  // Optimistic state: flip the moment Start/End is submitted instead of
-  // waiting for the post-production-event round-trip.
-  const pendingAction = fetcher.formData?.get("action");
-  const active =
-    pendingAction === "Start"
-      ? true
-      : pendingAction === "End"
-        ? false
-        : !!openEvent;
-
-  // A disabled button drops focus to the page: when the press settles, put
-  // focus back on the button the user pressed.
-  const timerButtonRef = useRef<HTMLButtonElement>(null);
-  const refocusTimer = useRef(false);
-  const isTimerBusy = fetcher.state !== "idle";
-  useEffect(() => {
-    if (isTimerBusy || !refocusTimer.current) return;
-    refocusTimer.current = false;
-    if (!document.activeElement || document.activeElement === document.body) {
-      timerButtonRef.current?.focus();
-    }
-  }, [isTimerBusy]);
-
-  const liveElapsed = useElapsed(pendingAction === "End" ? null : openEvent);
-  const elapsed = pendingAction === "End" ? 0 : liveElapsed;
-
-  return (
-    <fetcher.Form
-      method="post"
-      action={path.to.productionEvent}
-      className="h-full shrink-0"
-    >
-      <input type="hidden" name="jobOperationId" value={operationId} />
-      <input type="hidden" name="type" value={workType} />
-      <input type="hidden" name="exclusive" value="true" />
-      <input type="hidden" name="action" value={openEvent ? "End" : "Start"} />
-      {workCenterId ? (
-        <input type="hidden" name="workCenterId" value={workCenterId} />
-      ) : null}
-      {openEvent ? (
-        <input type="hidden" name="id" value={openEvent.id} />
-      ) : null}
-      <button
-        ref={timerButtonRef}
-        // Disabled while the press is in flight, so a second press can't post
-        // again; the effect above gives focus back once it settles.
-        disabled={isTimerBusy || (startDisabled && !openEvent)}
-        onClick={() => {
-          refocusTimer.current =
-            document.activeElement === timerButtonRef.current;
-        }}
-        type="submit"
-        aria-label={
-          active
-            ? t`Pause ${workTypeLabel} timer`
-            : t`Start ${workTypeLabel} timer`
-        }
-        // The elapsed time, which the label above replaces as the name.
-        aria-describedby={elapsedId}
-        className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors hover:bg-accent active:scale-[0.98] max-md:border-l-0 md:gap-2 md:px-4"
-      >
-        <span className="flex flex-col items-end leading-none">
-          <span id={elapsedId} className="text-sm font-medium tabular-nums">
-            {/* The clock moves between the server render and hydration, so the
-                elapsed time is only rendered in the browser. */}
-            <ClientOnly fallback={formatElapsed(0)}>
-              {() => formatElapsed(elapsed)}
-            </ClientOnly>
-            {/* The running state, read with the elapsed time. */}
-            <span className="sr-only">
-              {active ? t`, running` : t`, not running`}
-            </span>
-          </span>
-          <span className="text-[0.5625rem] max-md:text-xs uppercase tracking-wider text-muted-foreground">
-            {workTypeLabel}
-          </span>
-        </span>
-        {active ? (
-          <LuPause className="size-4" />
-        ) : (
-          <LuPlay className="size-4" />
-        )}
-      </button>
-    </fetcher.Form>
   );
 }
 

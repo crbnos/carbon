@@ -1084,17 +1084,6 @@ export function horizon(terms: ContractTerms, today: string): string {
   return periods[periods.length - 1]?.end ?? nextStart;
 }
 
-/** The basis a contract's lines imply: `Project` when any line is not
- *  `Fixed`, else `Schedule` — the rule the `contract-billing-basis`
- *  migration backfilled with. */
-export function contractBillingBasisFor(
-  lines: { billingMethod: string }[]
-): ContractBillingBasis {
-  return lines.some((line) => line.billingMethod !== "Fixed")
-    ? "Project"
-    : "Schedule";
-}
-
 export type BillingBasisMismatch =
   | "billing-line-on-schedule"
   | "recurring-line-on-project";

@@ -4,7 +4,7 @@
 
 import { useField } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { cachedApiQuery, RefreshRate } from "@carbon/query";
+import { cachedApiQuery, RefreshRate, useLoaderQuery } from "@carbon/query";
 import {
   Badge,
   BadgeCloseButton,
@@ -23,6 +23,7 @@ import {
   PopoverTrigger,
   useMount
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import {
   type KeyboardEvent,
@@ -33,7 +34,9 @@ import {
   useState
 } from "react";
 import { LuUsers } from "react-icons/lu";
+import type { getCustomerContacts } from "~/modules/sales/sales.service";
 import type { User, UserSelectGroup } from "~/modules/users/types";
+import { useCustomers } from "~/stores";
 import { isValidEmail } from "~/utils/form";
 import { path } from "~/utils/path";
 
@@ -44,10 +47,23 @@ type EmailRecipientsProps = {
   label?: string;
   helperText?: string;
   type?: "employee" | "supplier" | "customer";
+  /** Also offer this customer's contacts, in a section under the team's. */
+  customerId?: string;
+};
+
+type RecipientsInputProps = Omit<
+  EmailRecipientsProps,
+  "label" | "helperText"
+> & {
+  placeholder?: string;
+  /** No border of its own: a row of `Recipients` draws it. */
+  bare?: boolean;
+  "aria-label"?: string;
 };
 
 type UserOption = {
-  type: "user";
+  /** "contact" is one of the customer's own contacts. */
+  type: "user" | "contact";
   id: string;
   name: string;
   email: string;
@@ -69,9 +85,36 @@ const toGroupOption = (group: UserSelectGroup): GroupOption => ({
   memberCount: group.userCount
 });
 
+const useCustomerContactOptions = (
+  customerId: string | undefined,
+  search: string
+): UserOption[] => {
+  const contacts = useLoaderQuery<
+    Awaited<ReturnType<typeof getCustomerContacts>>
+  >(customerId ? path.to.api.customerContacts(customerId) : null);
+
+  return useMemo(() => {
+    const needle = search.toLowerCase();
+    return (contacts.data?.data ?? []).flatMap((c) => {
+      const email = c.contact?.email;
+      if (!email) return [];
+      const name = c.contact?.fullName ?? "";
+      if (
+        needle &&
+        !name.toLowerCase().includes(needle) &&
+        !email.toLowerCase().includes(needle)
+      ) {
+        return [];
+      }
+      return [{ type: "contact" as const, id: c.id, name, email }];
+    });
+  }, [contacts.data, search]);
+};
+
 const useEmailOptions = (
   type: "employee" | "supplier" | "customer",
-  inputValue: string
+  inputValue: string,
+  customerId?: string
 ) => {
   const [topGroups, setTopGroups] = useState<UserSelectGroup[]>([]);
   const [searchResults, setSearchResults] = useState<{
@@ -88,6 +131,7 @@ const useEmailOptions = (
   });
 
   const q = inputValue.trim();
+  const contactOptions = useCustomerContactOptions(customerId, q);
 
   useEffect(() => {
     if (q.length < 2) {
@@ -108,12 +152,14 @@ const useEmailOptions = (
   const options = useMemo<Option[]>(() => {
     const hasMembers = (g: UserSelectGroup) => g.userCount + g.groupCount > 0;
 
-    if (q.length >= 2 && searchResults) {
-      const opts: Option[] = searchResults.groups
-        .filter(hasMembers)
-        .map(toGroupOption);
+    const seenEmails = new Set(contactOptions.map((c) => c.email));
 
-      const seenEmails = new Set<string>();
+    if (q.length >= 2 && searchResults) {
+      const opts: Option[] = [
+        ...contactOptions,
+        ...searchResults.groups.filter(hasMembers).map(toGroupOption)
+      ];
+
       searchResults.users.forEach((user) => {
         if (user.email && !seenEmails.has(user.email)) {
           seenEmails.add(user.email);
@@ -129,32 +175,33 @@ const useEmailOptions = (
       return opts;
     }
 
-    return topGroups.filter(hasMembers).map(toGroupOption);
-  }, [topGroups, searchResults, q]);
+    return [
+      ...contactOptions,
+      ...topGroups.filter(hasMembers).map(toGroupOption)
+    ];
+  }, [topGroups, searchResults, q, contactOptions]);
 
   return options;
 };
 
-export default function EmailRecipients({
+/** The chips and the search for one list of addresses, posted as `name[i]`. */
+export function RecipientsInput({
   name,
-  label,
-  helperText,
-  type = "employee"
-}: EmailRecipientsProps) {
+  type = "employee",
+  customerId,
+  placeholder,
+  bare = false,
+  "aria-label": ariaLabel
+}: RecipientsInputProps) {
   const { t } = useLingui();
-  const {
-    error,
-    defaultValue,
-    validate,
-    isOptional: fieldIsOptional
-  } = useField(name);
+  const { defaultValue, validate } = useField(name);
   const [emails, setEmails] = useState<string[]>(defaultValue ?? []);
   const [inputValue, setInputValue] = useState("");
   const [inputError, setInputError] = useState(false);
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const options = useEmailOptions(type, inputValue);
+  const options = useEmailOptions(type, inputValue, customerId);
 
   // Server search covers >= 2 chars; filter the mounted groups for shorter input
   const filteredOptions = useMemo(() => {
@@ -162,6 +209,11 @@ export default function EmailRecipients({
     if (!search || search.length >= 2) return options;
     return options.filter((opt) => opt.name.toLowerCase().includes(search));
   }, [options, inputValue]);
+  const contactOptions = filteredOptions.filter((o) => o.type === "contact");
+  const otherOptions = filteredOptions.filter((o) => o.type !== "contact");
+
+  const [customers] = useCustomers();
+  const customerName = customers.find((c) => c.id === customerId)?.name;
 
   const addEmail = useCallback(
     (email: string) => {
@@ -221,7 +273,7 @@ export default function EmailRecipients({
   };
 
   const handleSelect = async (option: Option) => {
-    if (option.type === "user") {
+    if (option.type !== "group") {
       addEmail(option.email);
     } else {
       try {
@@ -243,12 +295,7 @@ export default function EmailRecipients({
   };
 
   return (
-    <FormControl isInvalid={!!error}>
-      {label && (
-        <FormLabel htmlFor={name} isOptional={fieldIsOptional}>
-          {label}
-        </FormLabel>
-      )}
+    <>
       {emails.map((email, index) => (
         <input
           key={email}
@@ -259,11 +306,16 @@ export default function EmailRecipients({
       ))}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: click only forwards focus to the inner <input>, which is the real control */}
+          {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- click only forwards focus to the inner <input>, which is the real control */}
           <div
             className={cn(
-              "flex flex-wrap gap-1 min-h-10 w-full rounded-md border bg-transparent px-3 py-2 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 cursor-text max-md:min-h-11 max-md:text-base",
-              inputError ? "border-destructive" : "border-input"
+              "flex flex-wrap gap-1 min-h-10 w-full bg-transparent py-2 text-sm cursor-text max-md:min-h-11 max-md:text-base",
+              bare
+                ? inputError && "[&_input]:text-destructive"
+                : [
+                    "rounded-md border px-3 ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+                    inputError ? "border-destructive" : "border-input"
+                  ]
             )}
             onClick={(e) => {
               // Prevent popover toggle, just focus input
@@ -291,7 +343,7 @@ export default function EmailRecipients({
             ))}
             <input
               id={name}
-              aria-label={label ? undefined : t`Email recipients`}
+              aria-label={ariaLabel}
               ref={inputRef}
               value={inputValue}
               onChange={(e) => {
@@ -311,7 +363,9 @@ export default function EmailRecipients({
               }}
               onKeyDown={handleKeyDown}
               placeholder={
-                emails.length === 0 ? "Search or enter email..." : ""
+                emails.length === 0
+                  ? (placeholder ?? t`Search or enter email...`)
+                  : ""
               }
               className="flex-1 min-w-[120px] bg-transparent outline-none placeholder:text-muted-foreground max-md:text-base"
             />
@@ -350,51 +404,92 @@ export default function EmailRecipients({
                   </span>
                 )}
               </CommandEmpty>
-              {filteredOptions.length > 0 && (
-                <CommandGroup>
-                  {filteredOptions.map((option) => (
-                    <CommandItem
-                      key={
-                        option.type === "user"
-                          ? `user-${option.id}`
-                          : `group-${option.id}`
-                      }
-                      value={
-                        option.type === "user"
-                          ? `${option.name} ${option.email}`
-                          : option.name
-                      }
-                      onSelect={() => handleSelect(option)}
-                      className="cursor-pointer"
-                    >
-                      {option.type === "group" ? (
-                        <div className="flex items-center gap-2">
-                          <LuUsers className="h-4 w-4 text-muted-foreground" />
-                          <div className="flex flex-col">
-                            <span>{option.name}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {option.memberCount} member
-                              {option.memberCount !== 1 ? "s" : ""}
-                            </span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col">
-                          <span>{option.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {option.email}
-                          </span>
-                        </div>
-                      )}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
+              {[
+                {
+                  key: "team",
+                  heading: contactOptions.length > 0 ? t`Your team` : undefined,
+                  options: otherOptions
+                },
+                {
+                  key: "contacts",
+                  heading: customerName
+                    ? t`${customerName} contacts`
+                    : t`Customer contacts`,
+                  options: contactOptions
+                }
+              ].map(
+                (section) =>
+                  section.options.length > 0 && (
+                    <CommandGroup key={section.key} heading={section.heading}>
+                      {section.options.map((option) => (
+                        <CommandItem
+                          key={`${option.type}-${option.id}`}
+                          value={
+                            option.type === "group"
+                              ? option.name
+                              : `${option.name} ${option.email}`
+                          }
+                          onSelect={() => handleSelect(option)}
+                          className="cursor-pointer"
+                        >
+                          {option.type === "group" ? (
+                            <div className="flex items-center gap-2">
+                              <LuUsers className="h-4 w-4 text-muted-foreground" />
+                              <div className="flex flex-col">
+                                <span>{option.name}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {option.memberCount} member
+                                  {option.memberCount !== 1 ? "s" : ""}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col">
+                              <span>{option.name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {option.email}
+                              </span>
+                            </div>
+                          )}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )
               )}
             </CommandList>
           </Command>
         </PopoverContent>
       </Popover>
-      {helperText && <FormHelperText>{helperText}</FormHelperText>}
+    </>
+  );
+}
+
+export default function EmailRecipients({
+  name,
+  label,
+  helperText,
+  ...input
+}: EmailRecipientsProps) {
+  const { t } = useLingui();
+  const { error, isOptional } = useField(name);
+  return (
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
+      {label && (
+        <FormLabel htmlFor={name} isOptional={isOptional}>
+          {label}
+        </FormLabel>
+      )}
+      <RecipientsInput
+        name={name}
+        aria-label={label ? undefined : t`Email recipients`}
+        {...input}
+      />
+      {(helperText || input.customerId) && (
+        <FormHelperText>
+          {helperText ??
+            t`Pick a customer contact or teammate, or type an email and press Enter`}
+        </FormHelperText>
+      )}
       {error && <FormErrorMessage>{error}</FormErrorMessage>}
     </FormControl>
   );

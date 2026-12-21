@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import { patchIntegrationState } from "../../integrations/secrets";
@@ -15,6 +15,9 @@ import {
   applyBatchToRecord,
   failPublishRecord,
   isFinalBatch,
+  MOUNT_CHANGE_PUBLISH_BATCH_SIZE,
+  MOUNT_CHANGE_PUBLISH_MAX_BATCHES,
+  MOUNT_PUBLISH_MAX_BATCHES,
   type MountPublishRun,
   startPublishRecord
 } from "./outcome";
@@ -42,6 +45,22 @@ type StoredSettings = {
 };
 
 /**
+ * The batch size and batch cap of a run, by what started it. A press of Push
+ * and the daily sweep keep their batches of 200; a change takes smaller ones.
+ */
+export function mountPublishBatchPlan(trigger: MountPublishRun["trigger"]): {
+  size: number;
+  maxBatches: number;
+} {
+  return trigger === "change"
+    ? {
+        size: MOUNT_CHANGE_PUBLISH_BATCH_SIZE,
+        maxBatches: MOUNT_CHANGE_PUBLISH_MAX_BATCHES
+      }
+    : { size: MOUNT_PUBLISH_BATCH_SIZE, maxBatches: MOUNT_PUBLISH_MAX_BATCHES };
+}
+
+/**
  * One batch of one entity type's publish run. The first batch marks the run
  * as running before it pushes anything, so the page can show it; every batch
  * then adds its outcome to the run's record. `final` tells the job to stop.
@@ -53,7 +72,8 @@ export async function runMountPublishBatch({
   entityType,
   run,
   batch,
-  limit = MOUNT_PUBLISH_BATCH_SIZE
+  limit = MOUNT_PUBLISH_BATCH_SIZE,
+  maxBatches = MOUNT_PUBLISH_MAX_BATCHES
 }: {
   serviceRole: SupabaseClient<Database>;
   db: Kysely<KyselyDatabase>;
@@ -62,6 +82,7 @@ export async function runMountPublishBatch({
   run: MountPublishRun;
   batch: number;
   limit?: number;
+  maxBatches?: number;
 }): Promise<
   | { status: "inactive" }
   | { status: "ran"; record: MountPublishRecord; final: boolean }
@@ -108,7 +129,7 @@ export async function runMountPublishBatch({
   );
   summary.warnings.push(...warnings);
 
-  const final = isFinalBatch(summary, batch);
+  const final = isFinalBatch(summary, batch, maxBatches);
   const record = applyBatchToRecord(current, summary, {
     final,
     at: datetime.timestamp()
@@ -266,7 +287,7 @@ async function writePublishRecord(
 ) {
   try {
     await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
-      metadata: { [`lastPublish.${entityType}`]: record as never }
+      metadata: { [`lastPublish.${entityType}`]: record }
     });
   } catch (error) {
     // Throw rather than carry on: a lost write drops the deferred ids and

@@ -10,16 +10,18 @@
 
 import type { Database } from "@carbon/database";
 import {
+  type ItemFilter,
+  ruleAppliesToItem,
+  toItemFilter
+} from "@carbon/utils/rule-filters";
+import {
   breakQuantities,
   type CompiledRule,
   compileSalesRuleWithCache,
   evaluateRules,
-  type ItemFilter,
-  ruleAppliesToItem,
   type SalesRuleSurface,
-  toItemFilter,
   type Violation
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { companyHasFeature } from "../../plan.server";
 import { itemPostingGroupIdFromEmbed } from "../storage/context";
@@ -363,7 +365,16 @@ export async function resolveSalesOrderShipTo(
     );
   }
 
-  const shipment = shipmentRes.data;
+  return salesOrderShipTo(orderRes.data, shipmentRes.data);
+}
+
+type ShipTo = { customerId: string | null; customerLocationId: string | null };
+
+/** Where a sales order's goods go: a drop shipment's location, else the header's. */
+export function salesOrderShipTo(
+  order: ShipTo | null,
+  shipment: (ShipTo & { dropShipment: boolean | null }) | null
+): ShipTo {
   if (shipment?.dropShipment) {
     // A drop shipment's real destination is the shipment's, never the header's.
     // If it is missing we return null rather than falling back: the header
@@ -373,14 +384,14 @@ export async function resolveSalesOrderShipTo(
     // severity. (The form validator requires the pair, but the column is
     // nullable, so API and legacy rows can still reach here without it.)
     return {
-      customerId: shipment.customerId ?? orderRes.data?.customerId ?? null,
+      customerId: shipment.customerId ?? order?.customerId ?? null,
       customerLocationId: shipment.customerLocationId ?? null
     };
   }
 
   return {
-    customerId: orderRes.data?.customerId ?? null,
-    customerLocationId: orderRes.data?.customerLocationId ?? null
+    customerId: order?.customerId ?? null,
+    customerLocationId: order?.customerLocationId ?? null
   };
 }
 
@@ -424,9 +435,17 @@ export async function resolveSalesInvoiceShipTo(
     );
   }
 
+  return salesInvoiceShipTo(invoiceRes.data, shipmentRes.data);
+}
+
+/** Where a standalone invoice line's goods go: the invoice's ship-to, never its bill-to. */
+export function salesInvoiceShipTo(
+  invoice: { customerId: string | null } | null,
+  shipment: { customerLocationId: string | null } | null
+): ShipTo {
   return {
-    customerId: invoiceRes.data?.customerId ?? null,
-    customerLocationId: shipmentRes.data?.customerLocationId ?? null
+    customerId: invoice?.customerId ?? null,
+    customerLocationId: shipment?.customerLocationId ?? null
   };
 }
 

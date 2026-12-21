@@ -3,24 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { RecordOutlet, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useMatches, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
-import {
-  getRentableFleetAssets,
-  getRentalAgreement,
-  getRentalAgreementCharges,
-  getRentalAgreementContacts,
-  getRentalAgreementDeposits,
-  getRentalAgreementLines,
-  getRentalAgreementRelatedDocuments,
-  getRentalBillingPeriods
-} from "~/modules/sales/sales.service";
+import { SALES_INVOICE_STATE_COLUMNS } from "~/modules/invoicing/invoicing.utils";
+import { getRentalAgreementContacts } from "~/modules/sales/sales.service";
 import type {
   RentalInvoiceLinks,
   RentalLeaseLineInputs
@@ -38,22 +30,23 @@ export const handle: Handle = {
   breadcrumb: detailBreadcrumb(
     { breadcrumb: msg`Rental Agreements`, to: path.to.rentalAgreements },
     (data) => data?.rentalAgreement?.rentalAgreementId
-  ),
-  module: "sales"
+  )
 };
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.rentalAgreement?.rentalAgreementId, "Rental Agreement");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "sales"
+  const { client, companyId, api } = await authorize(request, {
+    "sales.rentalAgreements": "View"
   });
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const rentalAgreement = await getRentalAgreement(client, id, companyId);
+  const rentalAgreement = await api.sales.getRentalAgreement({
+    rentalAgreementId: id
+  });
   if (rentalAgreement.error || !rentalAgreement.data) {
     throw redirect(
       path.to.rentalAgreements,
@@ -78,12 +71,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     related,
     contacts
   ] = await Promise.all([
-    getRentalAgreementLines(client, id, companyId),
-    getRentalAgreementCharges(client, id, companyId),
-    getRentalBillingPeriods(client, id, companyId),
-    getRentalAgreementDeposits(client, id, companyId),
+    api.sales.getRentalAgreementLines({ rentalAgreementId: id }),
+    api.sales.getRentalAgreementCharges({ rentalAgreementId: id }),
+    api.sales.getRentalBillingPeriods({ rentalAgreementId: id }),
+    api.sales.getRentalAgreementDeposits({ rentalAgreementId: id }),
     rentalAgreement.data.status === "Draft"
-      ? getRentableFleetAssets(client, companyId)
+      ? api.sales.getRentableFleetAssets({})
       : Promise.resolve({ data: [], error: null }),
     // Whether invoices can be emailed: the primary contact's email.
     customerContactId
@@ -94,7 +87,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           .eq("companyId", companyId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    getRentalAgreementRelatedDocuments(client, id, companyId),
+    api.sales.getRentalAgreementRelatedDocuments({ rentalAgreementId: id }),
     getRentalAgreementContacts(client, id, companyId)
   ]);
 
@@ -128,7 +121,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? await client
           .from("salesInvoiceLine")
           .select(
-            "id, salesInvoice!salesInvoiceLine_invoiceId_fkey(id, invoiceId, status, automationHoldReason)"
+            `id, salesInvoices!salesInvoiceLine_invoiceId_fkey(id, invoiceId, dateIssued, totalAmount, ${SALES_INVOICE_STATE_COLUMNS})`
           )
           .eq("companyId", companyId)
           .in("id", invoiceLineIds)
@@ -181,14 +174,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const invoiceLinks: RentalInvoiceLinks = {};
   for (const line of invoiceLines?.data ?? []) {
-    if (line.salesInvoice?.id) {
-      invoiceLinks[line.id] = {
-        id: line.salesInvoice.id,
-        invoiceId: line.salesInvoice.invoiceId,
-        status: line.salesInvoice.status,
-        automationHoldReason: line.salesInvoice.automationHoldReason
-      };
-    }
+    if (line.salesInvoices) invoiceLinks[line.id] = line.salesInvoices;
   }
 
   return {
@@ -197,6 +183,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     charges: charges.data ?? [],
     periods: periods.data ?? [],
     deposits: deposits.data ?? [],
+    depositsFailed: !!deposits.error,
     contacts: contacts.error ? null : contacts.data,
     // A failed read leaves the lists empty rather than failing the page.
     shipments: related.error ? [] : related.data.shipments,
@@ -221,7 +208,9 @@ export default function RentalAgreementRoute() {
     leasePolicy,
     leaseInputs,
     shipments,
-    receipts
+    receipts,
+    deposits,
+    depositsFailed
   } = useLoaderData<typeof loader>();
   const { id } = useParams();
   const matches = useMatches();
@@ -244,6 +233,8 @@ export default function RentalAgreementRoute() {
           leaseInputs={leaseInputs}
           shipments={shipments}
           receipts={receipts}
+          deposits={deposits}
+          depositsFailed={depositsFailed}
         />
         <div className="flex h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))] overflow-hidden w-full">
           <div className="flex flex-grow overflow-hidden">

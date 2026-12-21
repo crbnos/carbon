@@ -4,11 +4,21 @@
 
 import { Timezone as TimezoneBase } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import type { TimezoneGroup } from "@carbon/utils";
+import type { TimezoneGroup } from "@carbon/utils/geo";
 import type { ComponentProps } from "react";
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import type { getTimezoneNames } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
+
+type TimezoneNames = NonNullable<
+  Awaited<ReturnType<typeof getTimezoneNames>>["data"]
+>;
+
+/** Set by a route that loaded the names itself: the timezones API needs a
+ *  company, which a user being onboarded does not have yet. */
+const TimezonesContext = createContext<TimezoneNames | undefined>(undefined);
+
+export const TimezonesProvider = TimezonesContext.Provider;
 
 /**
  * Timezone picker fed by the DATABASE's tzdata (pg_timezone_names via
@@ -17,12 +27,13 @@ import { path } from "~/utils/path";
  * runtime's Intl list.
  */
 const Timezone = (props: ComponentProps<typeof TimezoneBase>) => {
+  const provided = useContext(TimezonesContext);
   const fetcher = useLoaderQuery<Awaited<ReturnType<typeof getTimezoneNames>>>(
-    path.to.api.timezones
+    provided ? null : path.to.api.timezones
   );
+  const zones = provided ?? fetcher.data?.data;
 
   const options = useMemo<TimezoneGroup[] | undefined>(() => {
-    const zones = fetcher.data?.data;
     if (!zones?.length) return undefined;
 
     const groups = new Map<string, TimezoneGroup["options"]>();
@@ -65,7 +76,7 @@ const Timezone = (props: ComponentProps<typeof TimezoneBase>) => {
         label,
         options: list.sort((a, b) => a.label.localeCompare(b.label))
       }));
-  }, [fetcher.data]);
+  }, [zones]);
 
   return <TimezoneBase {...props} options={options} />;
 };

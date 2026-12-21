@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { type Database, getCompanyTimeZone } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import {
   ensureFont,
   getQuoteDisplayId,
@@ -20,10 +22,18 @@ import {
   TAX_CODE_SUMMARY_SELECT,
   type TaxCodeSummaryRow
 } from "@carbon/documents/utils";
-import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
+import {
+  getDocumentEdit,
+  getPrintedDocument
+} from "@carbon/lib/document-edit.server";
+import {
+  loadUnsavedSalesInvoiceDocument,
+  renderSalesInvoicePdf
+} from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { rentalInvoiceTotals } from "@carbon/utils/rental-invoice-plan";
 import { renderToStream } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -31,6 +41,7 @@ import {
   getPaymentTermsList
 } from "~/modules/accounting/accounting.service";
 import { getShippingMethodsList } from "~/modules/inventory/inventory.service";
+import { computeInvoiceDateDue } from "~/modules/invoicing/invoicing.service";
 import { getLocation } from "~/modules/resources/resources.service";
 import {
   getAccountsReceivableBillingAddress,
@@ -39,6 +50,7 @@ import {
   resolveSections
 } from "~/modules/settings/settings.service";
 import { getBase64ImageFromSupabase } from "~/modules/shared/shared.service";
+import { getDatabaseClient } from "~/services/database.server";
 import {
   getCustomer,
   getCustomerLocation,
@@ -47,6 +59,8 @@ import {
   getQuoteCustomerDetails,
   getQuotePayment,
   getQuoteShipment,
+  getRentalAgreement,
+  getRentalAgreementSampleInvoiceLines,
   getSalesOrder,
   getSalesOrderCustomerDetails,
   getSalesOrderLines,
@@ -54,7 +68,12 @@ import {
   getSalesReturnOrderLines,
   getSalesTerms
 } from "./sales.service";
-import { getQuoteLinePricesByQuoteId, getQuoteLines } from "./sales.utils";
+import {
+  getQuoteLinePricesByQuoteId,
+  getQuoteLines,
+  type RentalInvoicePreviewLine,
+  rentalInvoiceValueEdits
+} from "./sales.utils";
 
 // The sales documents as PDFs, read with the caller's client. The file
 // routes serve them; the operations that issue a document (quote finalize,
@@ -63,13 +82,12 @@ import { getQuoteLinePricesByQuoteId, getQuoteLines } from "./sales.utils";
 const quotePdfLogger = getLogger("erp", "quote", "pdf");
 const salesOrderPdfLogger = getLogger("erp", "sales-order", "pdf");
 const salesReturnOrderPdfLogger = getLogger("erp", "sales-return-order", "pdf");
+const rentalInvoicePdfLogger = getLogger("erp", "rental-agreement", "pdf");
 
 type PdfArgs = {
   id: string;
   companyId: string;
   companyGroupId: string;
-  /** The reader's locale, for numbers and dates. */
-  locale: string;
   /** Draft edits to preview; omitted, the saved ones are read. */
   edit?: DocumentEdit | null;
   valueCollector?: ValueCollector;
@@ -78,7 +96,7 @@ type PdfArgs = {
 /** The quote as a PDF response. */
 export async function renderQuotePdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale, edit, valueCollector }: PdfArgs
+  { id, companyId, companyGroupId, edit, valueCollector }: PdfArgs
 ): Promise<Response> {
   const [
     company,
@@ -93,7 +111,7 @@ export async function renderQuotePdf(
     paymentTerms,
     terms,
     shippingMethods,
-    templateConfig,
+    { template: templateConfig, formats },
     timeZone
   ] = await Promise.all([
     getCompany(client, companyId),
@@ -108,7 +126,7 @@ export async function renderQuotePdf(
     getPaymentTermsList(client, companyId),
     getSalesTerms(client, companyId),
     getShippingMethodsList(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "quote", documentId: id },
       edit
@@ -232,7 +250,7 @@ export async function renderQuotePdf(
       printDate={datetime.today(timeZone).toString()}
       company={company.data as any}
       companySettings={companySettings.data}
-      locale={locale}
+      formats={formats}
       currencyDecimals={currencyDecimals}
       exchangeRate={exchangeRate}
       quote={quote.data}
@@ -279,7 +297,7 @@ export async function renderQuotePdf(
 /** The sales order as a PDF response. */
 export async function renderSalesOrderPdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale, edit, valueCollector }: PdfArgs
+  { id, companyId, companyGroupId, edit, valueCollector }: PdfArgs
 ): Promise<Response> {
   const [
     company,
@@ -291,7 +309,7 @@ export async function renderSalesOrderPdf(
     terms,
     paymentTerms,
     shippingMethods,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
@@ -302,7 +320,7 @@ export async function renderSalesOrderPdf(
     getSalesTerms(client, companyId),
     getPaymentTermsList(client, companyId),
     getShippingMethodsList(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "salesOrder", documentId: id },
       edit
@@ -431,7 +449,7 @@ export async function renderSalesOrderPdf(
       valueCollector={valueCollector}
       company={company.data as any}
       companySettings={companySettings.data}
-      locale={locale}
+      formats={formats}
       currencyDecimals={currencyDecimals}
       meta={{
         author: "Carbon",
@@ -479,7 +497,7 @@ export async function renderSalesOrderPdf(
 /** The sales return order (RMA) as a PDF response. */
 export async function renderSalesReturnOrderPdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale, edit, valueCollector }: PdfArgs
+  { id, companyId, companyGroupId, edit, valueCollector }: PdfArgs
 ): Promise<Response> {
   const [
     company,
@@ -487,14 +505,14 @@ export async function renderSalesReturnOrderPdf(
     salesReturnOrder,
     salesReturnOrderLines,
     terms,
-    templateConfig
+    { template: templateConfig, formats }
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
     getSalesReturnOrder(client, id),
     getSalesReturnOrderLines(client, id, companyId),
     getSalesTerms(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "salesReturnOrder", documentId: id },
       edit
@@ -615,7 +633,7 @@ export async function renderSalesReturnOrderPdf(
       valueCollector={valueCollector}
       company={company.data as any}
       companySettings={companySettings.data}
-      locale={locale}
+      formats={formats}
       currencyDecimals={currencyDecimals}
       meta={{
         author: "Carbon",
@@ -648,4 +666,117 @@ export async function renderSalesReturnOrderPdf(
     "Content-Disposition": `inline; filename="${company.data.name} - ${salesReturnOrder.data.salesReturnOrderId}.pdf"`
   });
   return new Response(new Uint8Array(body), { status: 200, headers });
+}
+
+/** A rental agreement's invoice that is not drafted yet, as a PDF response,
+ *  printed with the agreement's invoice edit as each invoice it drafts copies
+ *  it (`rentalInvoiceValueEdits`). */
+export async function renderRentalInvoicePreviewPdf(
+  client: SupabaseClient<Database>,
+  {
+    id,
+    companyId,
+    companyGroupId,
+    edit,
+    valueCollector,
+    asOf,
+    lines
+  }: PdfArgs & { asOf: string; lines: RentalInvoicePreviewLine[] }
+): Promise<Response> {
+  const [agreement, agreementEdit] = await Promise.all([
+    getRentalAgreement(client, id, companyId),
+    edit !== undefined
+      ? edit
+      : getDocumentEdit(client, {
+          companyId,
+          documentType: "rentalAgreementInvoice",
+          documentId: id
+        })
+  ]);
+  if (agreement.error || !agreement.data) {
+    rentalInvoicePdfLogger.error("Failed to load the rental agreement", {
+      companyId,
+      rentalAgreementId: id,
+      error: agreement.error
+    });
+    throw new Response("The rental agreement could not be found.", {
+      status: 404
+    });
+  }
+
+  const dateDue = await computeInvoiceDateDue(client, {
+    dateIssued: asOf,
+    paymentTermId: agreement.data.paymentTermId,
+    companyId
+  });
+
+  const valueEdits = agreementEdit?.settings.valueEdits;
+  const exchangeRate = agreement.data.exchangeRate ?? 1;
+  const { pdfProps, fileName } = await loadUnsavedSalesInvoiceDocument({
+    client,
+    taxClient: getCarbonServiceRole(),
+    companyId,
+    companyGroupId,
+    edit:
+      agreementEdit && valueEdits
+        ? {
+            ...agreementEdit,
+            settings: {
+              ...agreementEdit.settings,
+              valueEdits: rentalInvoiceValueEdits(valueEdits, lines)
+            }
+          }
+        : agreementEdit,
+    invoice: {
+      invoiceId: "Preview",
+      customerId: agreement.data.customerId!,
+      customerLocationId: agreement.data.customerLocationId ?? null,
+      customerContactId: agreement.data.customerContactId ?? null,
+      paymentTermId: agreement.data.paymentTermId ?? null,
+      customerReference: agreement.data.customerReference ?? null,
+      currencyCode: agreement.data.currencyCode!,
+      exchangeRate,
+      dateIssued: asOf,
+      dateDue,
+      ...rentalInvoiceTotals(lines),
+      lines: lines.map((line) => ({
+        id: line.id,
+        invoiceLineType: "Rental",
+        description: line.description,
+        unitPrice: line.unitPrice,
+        convertedUnitPrice: round(line.unitPrice * exchangeRate),
+        taxPercent: line.taxPercent,
+        taxCodeId: line.taxCodeId
+      }))
+    }
+  });
+
+  const body = await renderSalesInvoicePdf({ ...pdfProps, valueCollector });
+  const headers = new Headers({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `inline; filename="${fileName}"`
+  });
+  return new Response(new Uint8Array(body), { status: 200, headers });
+}
+
+/** The sample of a rental agreement's next invoice its Edit invoice document
+ *  prints: one rent line per unit (`getRentalAgreementSampleInvoiceLines`),
+ *  issued on its next period's start, else today. */
+export async function renderRentalAgreementInvoicePdf(
+  client: SupabaseClient<Database>,
+  args: PdfArgs
+): Promise<Response> {
+  const { asOf, lines } = await getRentalAgreementSampleInvoiceLines(
+    getDatabaseClient(),
+    { companyId: args.companyId, rentalAgreementId: args.id }
+  );
+  return renderRentalInvoicePreviewPdf(client, {
+    ...args,
+    asOf:
+      asOf ??
+      datetime
+        .today(await getCompanyTimeZone(client, args.companyId))
+        .toString(),
+    lines
+  });
 }

@@ -14,12 +14,13 @@ import {
 import type { PDF } from "../types";
 import type { PartNumberDisplay } from "../utils/part-number";
 import { resolveRegistrationLine } from "../utils/shared";
-import { DocumentPage } from "./blocks/DocumentPage";
 import { documentChrome } from "./blocks/documentChrome";
+import { DocumentPage } from "./blocks/DocumentPage";
 import type {
   PackingSlipData,
   PackingSlipDocumentType,
-  PackingSlipRentalUnit
+  PackingSlipRentalUnit,
+  PackingSlipTrackedEntity
 } from "./blocks/packingSlip";
 import {
   buildPackingSlipVars,
@@ -40,7 +41,7 @@ interface PackingSlipProps extends PDF {
   paymentTerm: { id: string; name: string };
   shippingMethod: { id: string; name: string };
   terms: JSONContent;
-  trackedEntities: Database["public"]["Tables"]["trackedEntity"]["Row"][];
+  trackedEntitiesByLine: Record<string, PackingSlipTrackedEntity[]>;
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
   template?: DocumentTemplate | null;
@@ -66,8 +67,8 @@ const PackingSlipPDF = ({
   paymentTerm,
   shippingMethod,
   documentType = "packingSlip",
-  locale,
-  trackedEntities,
+  formats,
+  trackedEntitiesByLine,
   rentalUnits,
   thumbnails,
   template,
@@ -89,7 +90,7 @@ const PackingSlipPDF = ({
       shippingMethod,
       paymentTerm,
       company,
-      locale
+      formats
     })
   );
   const chrome = documentChrome({
@@ -119,7 +120,7 @@ const PackingSlipPDF = ({
     documentTitle,
     documentNumber,
     company,
-    locale,
+    formats,
     customer,
     customerReference,
     documentType,
@@ -131,7 +132,7 @@ const PackingSlipPDF = ({
     paymentTerm,
     shippingMethod,
     terms,
-    trackedEntities,
+    trackedEntitiesByLine,
     rentalUnits,
     thumbnails,
     theme,

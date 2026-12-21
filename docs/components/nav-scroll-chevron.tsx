@@ -19,7 +19,9 @@ export function NavScrollChevron() {
     const scroller = el?.closest("aside");
     if (!el || !scroller) return;
     const update = () => {
-      setMore(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 8);
+      setMore(
+        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 8
+      );
     };
     update();
     scroller.addEventListener("scroll", update, { passive: true });
@@ -45,7 +47,9 @@ export function NavScrollChevron() {
       className={`pointer-events-none sticky bottom-[-28px] z-10 -mx-[20px] flex h-12 items-end justify-center pb-3 transition-opacity duration-200 ${
         more ? "opacity-100" : "opacity-0"
       }`}
-      style={{ background: "linear-gradient(to top, #FBFBF9 42%, rgba(251,251,249,0))" }}
+      style={{
+        background: "linear-gradient(to top, #FBFBF9 42%, rgba(251,251,249,0))"
+      }}
     >
       <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full border border-ed-hairline bg-ed-paper text-ed-ink/50 shadow-[0_2px_6px_-2px_rgba(0,0,0,0.2)]">
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden>

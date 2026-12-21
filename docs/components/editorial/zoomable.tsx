@@ -14,7 +14,10 @@
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 
-type ViewTransitionLike = { finished?: Promise<unknown>; ready?: Promise<unknown> };
+type ViewTransitionLike = {
+  finished?: Promise<unknown>;
+  ready?: Promise<unknown>;
+};
 type DocWithVT = Document & {
   startViewTransition?: (cb: () => void) => ViewTransitionLike;
 };
@@ -29,7 +32,13 @@ function ignoreAbort(t: ViewTransitionLike | undefined) {
 /* `wide` widens the lightbox for content that is much bigger than the prose column.
  * A screenshot at 1100px is already past its native resolution, but an architecture
  * diagram is drawn far wider than the column it renders in. */
-export function Zoomable({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+export function Zoomable({
+  children,
+  wide = false
+}: {
+  children: ReactNode;
+  wide?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   // True only while a zoom open/close transition is in flight — see `set`.
@@ -43,7 +52,9 @@ export function Zoomable({ children, wide = false }: { children: ReactNode; wide
   // view-transition-name on the thumbnail and the overlay image makes it a morph.
   const set = useCallback((next: boolean) => {
     const doc = document as DocWithVT;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const reduce = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
     if (!reduce && typeof doc.startViewTransition === "function") {
       // Attach the morph name only for the life of this transition. Left on permanently,
       // the thumbnail is promoted into *every* view transition on the page — including the
@@ -79,14 +90,23 @@ export function Zoomable({ children, wide = false }: { children: ReactNode; wide
         onClick={() => set(true)}
         // The morph name is present only mid-transition (and only on the visible one of the
         // pair), so the thumbnail never joins unrelated transitions like the chapter swap.
-        style={{ viewTransitionName: morphing && !open ? name : "none", opacity: open ? 0 : 1 }}
+        style={{
+          viewTransitionName: morphing && !open ? name : "none",
+          opacity: open ? 0 : 1
+        }}
         className="group relative block w-full cursor-zoom-in appearance-none border-0 bg-transparent p-0 text-left"
       >
         {/* Accessible name; prefixing keeps any visible caption in the name (Label in Name). */}
         <span className="sr-only">Enlarge: </span>
         {children}
         <span className="pointer-events-none absolute right-3.5 top-3.5 flex h-7 w-7 items-center justify-center rounded-lg border border-ed-hairline bg-ed-paper/90 opacity-0 shadow-sm backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden
+          >
             <path
               d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4"
               stroke="rgba(38,35,35,0.55)"
@@ -106,7 +126,10 @@ export function Zoomable({ children, wide = false }: { children: ReactNode; wide
             onClick={() => set(false)}
           >
             {/* Backdrop fades in/out via the root view transition (or instantly without VT). */}
-            <div aria-hidden className="absolute inset-0 bg-ed-ink/55 backdrop-blur-[3px]" />
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-ed-ink/55 backdrop-blur-[3px]"
+            />
             <div
               onClick={(e) => e.stopPropagation()}
               style={{ viewTransitionName: name }}
@@ -117,7 +140,7 @@ export function Zoomable({ children, wide = false }: { children: ReactNode; wide
               {children}
             </div>
           </div>,
-          document.body,
+          document.body
         )}
     </>
   );

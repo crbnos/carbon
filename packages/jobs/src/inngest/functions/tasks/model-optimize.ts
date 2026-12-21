@@ -4,9 +4,10 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Json } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { storage, TEMP_STAGING_BUCKET } from "@carbon/files";
 import { modelPathOptimizeFormat } from "@carbon/files/cad";
-import { datetime, round } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
 import { inngest } from "../../client";
 import {
@@ -77,9 +78,9 @@ export const modelOptimizeFunction = inngest.createFunction(
         name: "carbon/model-compact",
         data: { modelUploadId, companyId }
       });
-    }
+    },
+    triggers: { event: "carbon/model-optimize" }
   },
-  { event: "carbon/model-optimize" },
   async ({ event, step, logger }) => {
     const { modelUploadId, companyId } = event.data;
     const force = event.data.force === true;

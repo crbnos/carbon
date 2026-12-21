@@ -48,6 +48,7 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
+  Line,
   ReferenceArea,
   ReferenceDot,
   ReferenceLine,
@@ -88,6 +89,8 @@ interface ChartDataPoint {
   Planned: number;
   Projection: number;
   "Demand Forecast": number;
+  /** Free stock the delivery date check would promise in this week. */
+  "Available to Promise": number;
 }
 
 // Single source of truth for series colors. Theme-aware (CSS vars) so the chart
@@ -105,6 +108,9 @@ const chartColors = {
   // of the warm family so the safety-stock threshold is easy to read and never
   // confused with the orange Demand Forecast bars (--chart-5).
   safety: "hsl(var(--chart-6))",
+  // A step line over the projection: a cool token apart from the green supply
+  // bars and the primary projection area.
+  availableToPromise: "hsl(var(--chart-3))",
   zero: "hsl(var(--muted-foreground))"
 } as const;
 
@@ -114,7 +120,8 @@ type SeriesKey =
   | "supply"
   | "planned"
   | "demand"
-  | "demandForecast";
+  | "demandForecast"
+  | "availableToPromise";
 
 export const ItemPlanningChart = ({
   compact = false,
@@ -193,7 +200,8 @@ export const ItemPlanningChart = ({
           "Production Order": 0,
           Planned: 0,
           Projection: currentQuantity, // Initialize with current quantity
-          "Demand Forecast": 0
+          "Demand Forecast": 0,
+          "Available to Promise": 0
         };
         return acc;
       },
@@ -233,7 +241,6 @@ export const ItemPlanningChart = ({
             ? quantityDelta
             : quantityDelta * conversionFactor;
 
-        // biome-ignore lint/complexity/useLiteralKeys: suppressed due to migration
         groupedData[periodId]["Planned"] += inventoryQuantityDelta;
       }
     });
@@ -277,6 +284,14 @@ export const ItemPlanningChart = ({
         );
       }
     });
+
+    // Available to promise comes computed per week from the loader: it is not
+    // a running sum of the series above, so hiding a series never changes it.
+    for (const row of forecastFetcher.data.availableToPromise ?? []) {
+      if (groupedData[row.periodId]) {
+        groupedData[row.periodId]["Available to Promise"] = row.quantity;
+      }
+    }
 
     // Calculate running projection
     let runningProjection = currentQuantity;
@@ -353,6 +368,9 @@ export const ItemPlanningChart = ({
         domainMax = Math.max(domainMax, period.Projection);
         domainMin = Math.min(domainMin, period.Projection);
       }
+      if (show("availableToPromise")) {
+        domainMax = Math.max(domainMax, period["Available to Promise"]);
+      }
     }
 
     // Snap the axis to round, evenly-spaced ticks (0 always included) so the
@@ -379,7 +397,8 @@ export const ItemPlanningChart = ({
       Math.min(...data.map((d) => d.Projection))
     );
     const weeks = data.length;
-    return t`Supply and demand chart over ${weeks} weeks: projected on hand starts at ${start}, ends at ${end}, lowest ${lowest}.`;
+    const free = numberFormatter.format(data[0]["Available to Promise"]);
+    return t`Supply and demand chart over ${weeks} weeks: projected on hand starts at ${start}, ends at ${end}, lowest ${lowest}; ${free} available to promise this week.`;
   }, [
     chartData.data,
     forecastFetcher.data?.quantityNettable,
@@ -463,10 +482,14 @@ export const ItemPlanningChart = ({
       color: chartColors.demandForecast
     },
     projection: { label: t`Projected on hand`, color: chartColors.projection },
-    safety: { label: t`Safety stock`, color: chartColors.safety }
+    safety: { label: t`Safety stock`, color: chartColors.safety },
+    availableToPromise: {
+      label: t`Available to promise`,
+      color: chartColors.availableToPromise
+    }
   };
 
-  // Always render all 6 labels below the chart. The safety-stock line/band only
+  // Always render every series label below the chart. The safety-stock line/band only
   // draws when a value is set, but the legend entry stays for a consistent key.
   const legendPayload = [
     {
@@ -482,30 +505,55 @@ export const ItemPlanningChart = ({
       color: chartColors.safety
     },
     {
+      value: "availableToPromise",
+      dataKey: "availableToPromise",
+      type: "line" as const,
+      color: chartColors.availableToPromise
+    },
+    {
       value: "supply",
       dataKey: "supply",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.supply
     },
     {
       value: "planned",
       dataKey: "planned",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.planned
     },
     {
       value: "demand",
       dataKey: "demand",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.demand
     },
     {
       value: "demandForecast",
       dataKey: "demandForecast",
-      type: "rect",
+      type: "rect" as const,
       color: chartColors.demandForecast
     }
   ];
+
+  // A failed read is not "no planning data": the loader answered 500 and the
+  // query gave up retrying.
+  if (forecastFetcher.isError) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Trans>Projections</Trans>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="min-h-[360px] flex items-center justify-center">
+          <Empty>
+            <Trans>The planning data could not be loaded</Trans>
+          </Empty>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (
     (forecastFetcher.data?.periods?.length ?? 0) === 0 ||
@@ -708,6 +756,20 @@ export const ItemPlanningChart = ({
                       isAnimationActive={false}
                     />
                   )}
+                  {/* Free stock per week: a step, because a promise holds for
+                      the whole week it is made in. */}
+                  {isShown("availableToPromise") && (
+                    <Line
+                      type="stepAfter"
+                      dataKey="Available to Promise"
+                      xAxisId="full"
+                      stroke={chartColors.availableToPromise}
+                      strokeWidth={1.5}
+                      strokeDasharray="4 4"
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  )}
                   <ReferenceLine
                     y={0}
                     stroke={chartColors.zero}
@@ -784,7 +846,7 @@ export const ItemPlanningChart = ({
                         disabledSeries={hasSafetyStock ? [] : ["safety"]}
                       />
                     }
-                    payload={legendPayload as never}
+                    payload={legendPayload}
                   />
                 </ComposedChart>
               </ChartContainer>
@@ -996,6 +1058,12 @@ function ChartHelpContent() {
       color: chartColors.demandForecast,
       label: t`Demand Forecast`,
       description: t`Projected demand exploded from BOMs and forecasts.`
+    },
+    {
+      color: chartColors.availableToPromise,
+      label: t`Available to promise`,
+      description: t`Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line.`,
+      line: true
     }
   ];
 
@@ -1173,7 +1241,7 @@ function PlanningChartTooltip({
   if (!active || !payload?.length) return null;
 
   const d = payload[0].payload;
-  // Mirror the four series the chart draws — keep Demand Forecast distinct from
+  // Mirror the series the chart draws — keep Demand Forecast distinct from
   // actual Demand, and Planned distinct from confirmed Supply.
   const supply = d["Purchase Order"] + d["Production Order"];
   const planned = d.Planned;
@@ -1203,6 +1271,13 @@ function PlanningChartTooltip({
             value={numberFormatter.format(projection)}
             valueStyle={{ color: projectionColor }}
             bold
+          />
+        )}
+        {!hiddenSeries.has("availableToPromise") && (
+          <TooltipRow
+            color={chartColors.availableToPromise}
+            label={t`Available to promise`}
+            value={numberFormatter.format(d["Available to Promise"])}
           />
         )}
         {supply !== 0 && !hiddenSeries.has("supply") && (

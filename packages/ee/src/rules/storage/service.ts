@@ -14,12 +14,14 @@ import { fetchAllFromTable } from "@carbon/database";
 import {
   type ItemFilter,
   ruleAppliesToItem,
-  type Severity,
-  type StorageRuleRow,
-  type TargetType,
-  type TransactionSurface,
   toItemFilter
-} from "@carbon/utils";
+} from "@carbon/utils/rule-filters";
+import type {
+  Severity,
+  StorageRuleRow,
+  TargetType,
+  TransactionSurface
+} from "@carbon/utils/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { itemPostingGroupIdFromEmbed } from "./context";
 

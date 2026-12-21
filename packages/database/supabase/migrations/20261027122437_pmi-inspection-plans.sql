@@ -1,5 +1,5 @@
 -- Inspection plans made from a STEP model's PMI (spec
--- .ai/specs/2026-10-27-pmi-inspection-plans.md). A model plan holds the model
+-- .ai/specs/implemented/2026-10-27-pmi-inspection-plans.md). A model plan holds the model
 -- it was made from and no PDF; each of its features names the PMI item
 -- (`pmi.json` id, e.g. `d1`, `t3`) it was made from, so the inspection screens
 -- can select that item on the model.

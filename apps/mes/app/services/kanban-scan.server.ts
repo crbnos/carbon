@@ -10,31 +10,41 @@
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
-import { activeJobStatuses } from "@carbon/database";
+import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
+import { abilityBlockMessage } from "@carbon/lib/production/ability";
+import {
+  refusedAsPaused,
+  startMachineProductionEvent,
+  startProductionEvent
+} from "@carbon/lib/production/event-writes";
+import { floorCheck, maintenanceRefusal } from "@carbon/lib/production/floor";
+import { nextJobMessage } from "@carbon/lib/production/next-job";
+import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
+import { loadStartGates } from "@carbon/lib/production/start-gates";
+import {
+  stepOrderRefusal,
+  stepOrderWarning
+} from "@carbon/lib/production/step-order";
 import { getLogger } from "@carbon/logger";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { erpPosting } from "~/services/erp";
-import { getWorkCenterWithBlockingStatus } from "~/services/maintenance.service";
+import type { erpPosting } from "#/services/erp";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall,
-  getTrackedEntitiesForOperation,
   insertProductionQuantity,
-  isSerialEntityIncompleteForOperation,
-  postEndedProductionEvents,
-  startMachineProductionEvent,
-  startProductionEvent
-} from "~/services/operations.service";
-import { autoPrintOperationLabel } from "~/services/printing.server";
-import { checkStrictBackflush } from "~/services/quality.server";
-import { assignSerialNumberOnFirstTouch } from "~/services/serial-number.server";
-import { resolveWorkUnit } from "~/services/work-unit.server";
-import { OUTSIDE_PROCESSING_REFUSAL } from "~/utils/operationView";
-import { path } from "~/utils/path";
+  postEndedProductionEvents
+} from "#/services/operations.service";
+import { autoPrintOperationLabel } from "#/services/printing.server";
+import { checkStrictBackflush } from "#/services/quality.server";
+import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
+import { resolveWorkUnit } from "#/services/work-unit.server";
+import { OUTSIDE_PROCESSING_REFUSAL } from "#/utils/operationView";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "kanban-scan");
 
@@ -45,6 +55,8 @@ export type KanbanScanDeps = {
   post: typeof erpPosting;
   /** Throws unless the caller may write machine time. */
   requireMachinePermission: () => Promise<unknown>;
+  /** Whether the caller holds a gate (the next-job bypass). */
+  permitted: (gate: PageGate) => boolean | Promise<boolean>;
 };
 
 type ScanArgs = {
@@ -79,7 +91,7 @@ export async function startOperationByScan(
 
   if (jobOperation.error || !jobOperation.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobOperation.error, "Failed to fetch job operation")
@@ -91,7 +103,7 @@ export async function startOperationByScan(
   // the floor rule below, this must run BEFORE the timer re-open.
   if (jobOperation.data.operationType === "Outside Processing") {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, OUTSIDE_PROCESSING_REFUSAL))
     );
   }
@@ -100,44 +112,61 @@ export async function startOperationByScan(
   // op needs its batch released (not Planned); an unbatched op needs its job
   // released (Ready/In Progress/Paused). These guards must run BEFORE the
   // productionEvent re-open below so a not-released op never mutates timers.
-  if (jobOperation.data.jobOperationBatchId) {
-    const batch = await serviceRole
-      .from("jobOperationBatch")
-      .select("status")
-      .eq("id", jobOperation.data.jobOperationBatchId)
-      .eq("companyId", companyId)
-      .maybeSingle();
-    if (batch.data?.status === "Planned") {
-      throw redirect(
-        path.to.operations,
-        await flash(
-          request,
-          error(
-            null,
-            "This operation is part of a batch that has not been released to the floor"
-          )
-        )
-      );
-    }
-  } else {
-    const job = await serviceRole
-      .from("job")
-      .select("status")
-      .eq("id", jobOperation.data.jobId)
-      .eq("companyId", companyId)
-      .maybeSingle();
-    if (
-      !job.data?.status ||
-      !(activeJobStatuses as readonly string[]).includes(job.data.status)
-    ) {
-      throw redirect(
-        path.to.operations,
-        await flash(
-          request,
-          error(null, "This operation's job has not been released to the floor")
-        )
-      );
-    }
+  // The Start gates read the job status the floor check read, and are refused
+  // in the order below.
+  const floor = await floorCheck(serviceRole, {
+    companyId,
+    jobId: jobOperation.data.jobId,
+    jobOperationBatchId: jobOperation.data.jobOperationBatchId
+  });
+  if (floor.refusal) {
+    throw redirect(
+      path.to.authenticatedRoot,
+      await flash(request, error(null, floor.refusal))
+    );
+  }
+  const { gates, stepOrderError } = await loadStartGates(serviceRole, {
+    companyId,
+    employeeId: userId,
+    operation: jobOperation.data,
+    jobStatus: floor.jobStatus,
+    permitted: deps.permitted
+  });
+
+  // A paused job is on hold: its page opens, but no new time starts.
+  if (gates.jobPaused) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, error(null, JOB_PAUSED_REFUSAL))
+    );
+  }
+
+  // Workers take their work center's next job (`requireNextJob`); like the
+  // floor rule, before any timer is touched.
+  if (gates.nextJob) {
+    throw redirect(
+      path.to.authenticatedRoot,
+      await flash(request, error(null, nextJobMessage(gates.nextJob)))
+    );
+  }
+
+  // Step order, before any timer is touched. Under Warn the scan has no form
+  // to confirm on, so it starts and flashes the warning.
+  if (stepOrderError) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(
+        request,
+        error(stepOrderError, "Could not check this operation's earlier steps")
+      )
+    );
+  }
+  const outOfOrder = gates.stepOrder;
+  if (outOfOrder?.policy === "Block") {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, error(null, stepOrderRefusal(outOfOrder.steps)))
+    );
   }
 
   // The unit the timer runs on, before any timer is touched. A later
@@ -167,36 +196,23 @@ export async function startOperationByScan(
       updatedBy: userId
     })
     .eq("jobOperationId", operationId)
+    .eq("companyId", companyId)
     .is("endTime", null);
 
   // Check if work center is blocked for maintenance
-  if (jobOperation.data.workCenterId) {
-    const workCenterStatus = await getWorkCenterWithBlockingStatus(
-      serviceRole,
-      jobOperation.data.workCenterId
+  if (gates.maintenance) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(
+        request,
+        error(maintenanceRefusal(gates.maintenance), "Work Center Blocked")
+      )
     );
-
-    if (workCenterStatus.data?.isBlocked) {
-      throw redirect(
-        path.to.operation(operationId),
-        await flash(
-          request,
-          error(
-            `Work center is blocked for maintenance (${workCenterStatus.data.blockingDispatchReadableId})`,
-            "Work Center Blocked"
-          )
-        )
-      );
-    }
   }
 
   // Refuse when the process requires an ability the operator lacks and its
   // policy is Block
-  const abilityRefusal = await abilityBlockRefusal(serviceRole, {
-    operationId,
-    employeeId: userId,
-    companyId
-  });
+  const abilityRefusal = abilityBlockMessage(gates.ability);
   if (abilityRefusal) {
     throw redirect(
       path.to.operation(operationId),
@@ -259,45 +275,67 @@ export async function startOperationByScan(
     await deps.requireMachinePermission();
   }
 
+  // A member of a running batch clocks the batch's shared timer, as the timer Start does.
+  const inRunningBatch =
+    floor.batchStatus === "Active" || floor.batchStatus === "Completing";
   const event = {
     type,
     jobOperationId: operationId,
     workCenterId: jobOperation.data.workCenterId!,
+    jobOperationBatchId: inRunningBatch
+      ? (jobOperation.data.jobOperationBatchId ?? undefined)
+      : undefined,
     startTime: datetime.timestamp(),
     employeeId: userId,
     companyId,
     createdBy: userId
   };
-  const startEvent = machineWorkCenterId
+  const writes = { client: serviceRole, serviceRole, db: deps.db };
+  // Kept apart: a union of the two results drops the Machine one's fields
+  // (subtype reduction), so its own fields are read from `machineStart`.
+  const machineStart = machineWorkCenterId
     ? await startMachineProductionEvent(
-        deps.db(),
-        serviceRole,
+        writes,
         { ...event, workCenterId: machineWorkCenterId },
         trackedEntityId || undefined,
         undefined,
         "mes_qr"
       )
-    : await startProductionEvent(
-        serviceRole,
-        event,
-        trackedEntityId || undefined,
-        undefined,
-        "mes_qr"
-      );
+    : null;
+  const startEvent =
+    machineStart ??
+    (await startProductionEvent(
+      writes,
+      event,
+      trackedEntityId || undefined,
+      undefined,
+      "mes_qr"
+    ));
 
+  // A pause committed after the gates read the job: the job's page opens, as
+  // the gate's refusal above does.
+  if (refusedAsPaused(startEvent.error)) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, error(null, JOB_PAUSED_REFUSAL))
+    );
+  }
   if (startEvent.error) {
     throw redirect(
-      path.to.operations,
-      await flash(request, error(startEvent.error, "Failed to start event"))
+      path.to.authenticatedRoot,
+      await flash(
+        request,
+        // A busy machine is a refusal, not a failure: no cause is logged.
+        machineStart?.busy
+          ? error(null, machineStart.busy)
+          : error(startEvent.error, "Failed to start event")
+      )
     );
   }
 
   // A Machine start ends this operation's Setup and Labor timers, once the
   // Machine time is running. Every event ended here is posted.
-  const ended =
-    startEvent.data && "endedEventIds" in startEvent.data
-      ? [...startEvent.data.endedEventIds]
-      : [];
+  const ended = machineStart?.data ? [...machineStart.data.endedEventIds] : [];
   if (type === "Machine") {
     const endTime = datetime.timestamp();
     const setupAndLabor = await serviceRole
@@ -332,12 +370,18 @@ export async function startOperationByScan(
     });
   }
 
+  if (outOfOrder?.policy === "Warn") {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, success(stepOrderWarning(outOfOrder.steps)))
+    );
+  }
   throw redirect(path.to.operation(operationId));
 }
 
 /** Completes a unit (or the scan's quantity) at the operation (the kanban Complete card). */
 export async function endOperationByScan(
-  deps: Pick<KanbanScanDeps, "client" | "post">,
+  deps: Pick<KanbanScanDeps, "client" | "post" | "db">,
   { request, companyId, userId, operationId }: ScanArgs
 ) {
   const url = new URL(request.url);
@@ -365,7 +409,7 @@ export async function endOperationByScan(
     !jobOperation.data.jobMakeMethodId
   ) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...error(jobOperation.error, "Failed to fetch job operation"),
         flash: "error"
@@ -396,7 +440,7 @@ export async function endOperationByScan(
 
   if (jobMakeMethod.error || !jobMakeMethod.data) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobMakeMethod.error, "Failed to fetch job make method")
@@ -570,7 +614,7 @@ export async function endOperationByScan(
         }
 
         if (willBeFinished) {
-          const finishOperation = await finishJobOperation(serviceRole, {
+          const finishOperation = await finishJobOperation(deps, {
             jobOperationId: jobOperation.data.id,
             userId,
             companyId
@@ -587,7 +631,7 @@ export async function endOperationByScan(
           }
 
           return redirect(
-            path.to.operations,
+            path.to.authenticatedRoot,
             await flash(request, {
               ...success("Operation finished successfully"),
               flash: "success"
@@ -611,22 +655,15 @@ export async function endOperationByScan(
         // units already exist), so advance to the next incomplete serial unit
         // for this operation. When none remain, fall through to the shared
         // "operation complete" redirect below.
-        const remainingTrackedEntities = await getTrackedEntitiesForOperation(
-          serviceRole,
-          {
-            operationId,
-            jobMakeMethodId: jobOperation.data.jobMakeMethodId,
-            companyId
-          }
-        );
-        const nextTrackedEntity = (remainingTrackedEntities.data ?? []).find(
-          (entity) => isSerialEntityIncompleteForOperation(entity, operationId)
-        );
-        if (nextTrackedEntity) {
+        const next = await resolveWorkUnit({
+          client: serviceRole,
+          operationId,
+          companyId,
+          mode: "advance"
+        });
+        if (next.kind === "unit") {
           return redirect(
-            `${path.to.operation(
-              operationId
-            )}?trackedEntityId=${nextTrackedEntity.id}`
+            `${path.to.operation(operationId)}?trackedEntityId=${next.unitId}`
           );
         }
       } else if (jobMakeMethod.data.requiresBatchTracking) {
@@ -700,7 +737,7 @@ export async function endOperationByScan(
       }
 
       const insertProduction = await insertProductionQuantity(
-        serviceRole,
+        deps,
         {
           quantity: quantityToComplete,
           jobOperationId: jobOperation.data.id,
@@ -715,10 +752,12 @@ export async function endOperationByScan(
         return redirect(
           path.to.operation(operationId),
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );
@@ -750,7 +789,7 @@ export async function endOperationByScan(
   }
 
   if (willBeFinished) {
-    const finishOperation = await finishJobOperation(serviceRole, {
+    const finishOperation = await finishJobOperation(deps, {
       jobOperationId: jobOperation.data.id,
       userId,
       companyId
@@ -767,7 +806,7 @@ export async function endOperationByScan(
     }
 
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...success("Operation finished successfully"),
         flash: "success"

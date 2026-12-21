@@ -144,8 +144,14 @@ const Editor = ({
   // The editor reads its extensions only once on mount, so the placeholder
   // reads the current (translated) text through a ref. Phones have no "/" key
   // to press, so the body text differs there.
+  const mentionChar = mentions?.[0]?.char;
   const bodyPlaceholder =
-    placeholder || (isPhone ? t`Write a note…` : t`Press '/' for commands`);
+    placeholder ||
+    (isPhone
+      ? t`Write a note…`
+      : mentionChar
+        ? t`Press '/' for commands or ${mentionChar} to mention a part`
+        : t`Press '/' for commands`);
   const placeholderTextRef = useRef<(node: any) => string>(() => "");
   placeholderTextRef.current = (node) => {
     if (node.type.name === "heading") {
@@ -194,14 +200,13 @@ const Editor = ({
     let cancelled = false;
     import("./slash").then((m) => {
       if (cancelled) return;
-      setSuggestionItems(m.getSuggestionItems(uploadFn));
+      setSuggestionItems(m.getSuggestionItems(uploadFn, mentionChar));
     });
     return () => {
       cancelled = true;
     };
-  }, [uploadFn]);
+  }, [uploadFn, mentionChar]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const mentionExtension = useMemo(() => {
     if (!mentions || mentions.length === 0) return null;
     // Use the first mention config - if multiple are needed with different
@@ -211,17 +216,22 @@ const Editor = ({
       name: "mention",
       char: config.char,
       // Pass a getter function so the extension always gets the latest items
-      items: () => mentionItemsRef.current
+      items: () => mentionItemsRef.current,
+      // Part names have spaces: "@M4 x 8" should keep searching.
+      allowSpaces: true,
+      // A part link starts with the part number, which must never be cut off.
+      chipWidth: "line"
     });
     // Only depend on mentions existence and char, not items content
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [mentions?.[0]?.char]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: key on token list, not identity
   const tokenHighlightExtension = useMemo(
     () =>
       highlightTokens
         ? MergeTokenHighlight.configure({ knownTokens: highlightTokens })
         : null,
+    // oxlint-disable-next-line react/exhaustive-deps -- key on token list, not identity
     [highlightTokens?.join(" ")]
   );
 

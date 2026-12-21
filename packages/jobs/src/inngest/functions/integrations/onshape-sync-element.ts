@@ -17,7 +17,8 @@ import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-i
 import { getAppUrl } from "@carbon/env";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { datetime, getFileSizeLimit } from "@carbon/utils";
+import { getFileSizeLimit } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError } from "inngest";
 import { assemblerEnabled } from "../tasks/assembler-client";
@@ -61,7 +62,7 @@ export {
 type CarbonClient = SupabaseClient<Database>;
 type DocumentSourceType = Database["public"]["Enums"]["documentSourceType"];
 
-export interface SyncOnshapeElementInput {
+export type SyncOnshapeElementInput = {
   companyId: string;
   userId: string; // Onshape integration installer (auth + audit)
   // Omitted: the company's active sync connection.
@@ -81,7 +82,7 @@ export interface SyncOnshapeElementInput {
   configuration?: string | null; // exact released configuration, not the current workspace
   drawingElementIds?: string[]; // optional PDF drawings (untested path — see client.ts)
   assetBaseName?: string; // filename base (e.g. item part number); falls back to Onshape name
-}
+};
 
 // Waiting for a translation. Six quick polls (about 40 s of backoff) cover
 // most exports at the cost they always had. One still running then registers a
@@ -378,8 +379,10 @@ async function onshapeClient(
   return onshape.client;
 }
 
-// Missing selection previously exported the entire studio. Fail closed: a
-// release asset is one part, never an implicit list or whole-studio export.
+/**
+ * Missing selection previously exported the entire studio. Fail closed: a
+ * release asset is one part, never an implicit list or whole-studio export.
+ */
 export function assertSelection(input: SyncOnshapeElementInput) {
   if (
     input.modelElementKind === "partstudio" &&
@@ -775,7 +778,7 @@ async function downloadPdf(
   }
 }
 
-export interface SyncOnshapeDrawingInput {
+export type SyncOnshapeDrawingInput = {
   companyId: string;
   userId: string; // Onshape integration installer (auth + audit)
   integrationId?: OnshapeOAuthIntegrationId;
@@ -788,21 +791,23 @@ export interface SyncOnshapeDrawingInput {
   sourceWvm?: "w" | "v"; // path segment for the drawing translation; default "v"
   /** More items the same PDF attaches to: one translation for all of them. */
   moreItems?: Array<{ itemId: string; assetBaseName: string }>;
-}
+};
 
 export type DrawingSyncResult = AttachOnshapeAssetsResult & {
   /** The PDF is past the document upload limit: a permanent skip. */
   tooLarge?: boolean;
 };
 
-// Export ONE released Onshape DRAWING element as a PDF and attach it as a document
-// on the given Carbon item, as resumable steps like the element sync's:
-// `translate`, the translation wait (holding no function in between), then
-// `attach` (download the PDF and record it). Drawings are released as their own
-// elements (DRW-xxxx, elementType 2) separate from the model, so the caller
-// resolves which item the drawing belongs to (by shared part number) and passes
-// it here. No model is touched — only a PDF document is added/updated
-// (idempotent via the attach helper's replace-not-append rule).
+/**
+ * Export ONE released Onshape DRAWING element as a PDF and attach it as a document
+ * on the given Carbon item, as resumable steps like the element sync's:
+ * `translate`, the translation wait (holding no function in between), then
+ * `attach` (download the PDF and record it). Drawings are released as their own
+ * elements (DRW-xxxx, elementType 2) separate from the model, so the caller
+ * resolves which item the drawing belongs to (by shared part number) and passes
+ * it here. No model is touched — only a PDF document is added/updated
+ * (idempotent via the attach helper's replace-not-append rule).
+ */
 export async function runOnshapeDrawingSync(
   step: Pick<ElementSyncStep, "run" | "sleep" | "waitForEvent">,
   carbon: CarbonClient,

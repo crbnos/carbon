@@ -10,6 +10,7 @@ import {
   MENU_ITEM_SHORTCUTS,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuCheckCheck, LuCreditCard, LuTicketX, LuTrash } from "react-icons/lu";
@@ -110,7 +111,7 @@ const ShipmentHeader = () => {
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.can("delete", "inventory") ||
+                !permissions.has({ "inventory.shipments": "Full" }) ||
                 !permissions.is("employee")
               }
               destructive
@@ -144,7 +145,7 @@ const ShipmentHeader = () => {
               label={<Trans>Packing Slip</Trans>}
             />
             {shipment.sourceDocument === "Sales Order" &&
-              permissions.can("view", "invoicing") && (
+              permissions.has({ "invoicing.salesInvoices": "View" }) && (
                 <InvoiceButton
                   shipment={shipment}
                   relatedItems={routeData?.relatedItems}
@@ -152,6 +153,7 @@ const ShipmentHeader = () => {
               )}
             {!isPosted && !isVoided && (
               <Button
+                data-testid={getTestId("action", "shipment.post")}
                 variant="primary"
                 onClick={postModal.onOpen}
                 isDisabled={!canPost || !permissions.is("employee")}
@@ -234,13 +236,14 @@ function InvoiceButton({
           }
           return (
             <Button
+              data-testid={getTestId("action", "shipment.invoice")}
               leftIcon={<LuCreditCard />}
               variant={isPosted && !isVoided ? "primary" : "secondary"}
               isDisabled={
                 !isPosted ||
                 isVoided ||
                 isInvoicing ||
-                !permissions.can("create", "invoicing")
+                !permissions.has({ "invoicing.salesInvoices": "Create" })
               }
               isLoading={isInvoicing}
               onClick={createInvoice}

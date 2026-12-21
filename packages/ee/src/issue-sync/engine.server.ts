@@ -12,7 +12,7 @@ import {
 } from "@carbon/database/project-plan";
 import { TiptapText } from "@carbon/files/markdown";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJiraClient } from "../jira/lib/client";
 import { adfToTiptap } from "../jira/lib/richtext";
@@ -35,7 +35,8 @@ import {
   changedOutbound,
   firstSyncInbound,
   firstSyncOutbound,
-  nextSync
+  nextSync,
+  snapshotUpdates
 } from "./diff";
 import { isSyncedEntityType, syncedEntities } from "./entities";
 import { type LockContext, lockedFields } from "./locks";
@@ -53,7 +54,6 @@ import {
   type IssueTracker,
   type LinkSync,
   LinkSyncSchema,
-  type SnapshotValue,
   type SyncedEntityType,
   type SyncedField
 } from "./types";
@@ -467,14 +467,6 @@ export async function pushRecords(
         continue;
       }
 
-      const updates: Partial<Record<SyncedField, SnapshotValue>> = {};
-      for (const field of sent) {
-        updates[field] = {
-          carbon: carbon[field] ?? null,
-          remote: fetched.remote[field] ?? null
-        };
-      }
-
       writes.push({
         companyId,
         entityType: type,
@@ -482,7 +474,7 @@ export async function pushRecords(
         integration: link.integration,
         externalId: link.externalId,
         issue: fetched.metadata,
-        sync: nextSync(sync, updates)
+        sync: nextSync(sync, snapshotUpdates(sent, carbon, fetched.remote))
       });
       summary.pushed.push(row.id);
     } catch (error) {
@@ -601,6 +593,24 @@ export type ApplySummary =
   | { failed: string }
   | { applied: SyncedField[]; refused: SyncedField[] };
 
+type Tables = Database["public"]["Tables"];
+/** The columns an issue writes on an action task (both task tables share them). */
+type TaskPatch = Pick<
+  Tables["nonConformanceActionTask"]["Update"],
+  "status" | "assignee" | "dueDate" | "notes"
+>;
+/** The columns an issue writes on a project element. */
+type ElementPatch = Pick<
+  Tables["projectElement"]["Update"],
+  | "stateId"
+  | "completedAt"
+  | "name"
+  | "priority"
+  | "ownerId"
+  | "targetDate"
+  | "description"
+>;
+
 /**
  * Apply an issue's changes to its linked record.
  *
@@ -665,12 +675,14 @@ export async function applyIssue(
     : [];
   const allowed = changed.filter((field) => !refusedFields.includes(field));
 
-  const patch: Record<string, unknown> = {};
+  // One patch per kind of table, each typed by the columns it writes.
+  const taskPatch: TaskPatch = {};
+  const elementPatch: ElementPatch = {};
   for (const field of allowed) {
     switch (field) {
       case "status": {
         if (type !== "projectElement") {
-          patch.status =
+          taskPatch.status =
             fetched.tracker === "linear"
               ? mapLinearStatusToCarbonStatus(fetched.issue.state.type)
               : mapJiraStatusToCarbonStatus(
@@ -690,13 +702,16 @@ export async function applyIssue(
               );
         const stateId = pickStateForGroup(states, group, String(row.stateId));
         if (stateId && stateId !== row.stateId) {
-          patch.stateId = stateId;
-          patch.completedAt = completedAtForGroup(group, datetime.timestamp());
+          elementPatch.stateId = stateId;
+          elementPatch.completedAt = completedAtForGroup(
+            group,
+            datetime.timestamp()
+          );
         }
         break;
       }
       case "title":
-        patch.name =
+        elementPatch.name =
           fetched.tracker === "linear"
             ? fetched.issue.title
             : fetched.issue.fields.summary;
@@ -706,7 +721,7 @@ export async function applyIssue(
           fetched.tracker === "linear"
             ? linearToPriority(fetched.issue.priority)
             : jiraToPriority(fetched.issue.fields.priority?.name);
-        if (priority) patch.priority = priority;
+        if (priority) elementPatch.priority = priority;
         break;
       }
       case "assignee": {
@@ -725,40 +740,50 @@ export async function applyIssue(
           issueHasAssignee: hasAssignee,
           matchedUserId: employees[0]?.userId
         });
-        if (assignee !== undefined) patch[entity.assigneeColumn] = assignee;
+        if (assignee === undefined) break;
+        if (type === "projectElement") elementPatch.ownerId = assignee;
+        else taskPatch.assignee = assignee;
         break;
       }
-      case "dueDate":
-        patch[entity.dueDateColumn] = fetched.remote.dueDate ?? null;
+      case "dueDate": {
+        const dueDate = fetched.remote.dueDate ?? null;
+        if (type === "projectElement") elementPatch.targetDate = dueDate;
+        else taskPatch.dueDate = dueDate;
         break;
-      case "description":
-        patch[entity.textColumn] =
+      }
+      case "description": {
+        const text =
           fetched.tracker === "linear"
             ? TiptapText(fetched.issue.description).toDocument()
             : adfToTiptap(fetched.issue.fields.description);
+        if (type === "projectElement") elementPatch.description = text;
+        else taskPatch.notes = text;
         break;
+      }
       default:
         break;
     }
   }
 
+  const patch = type === "projectElement" ? elementPatch : taskPatch;
   if (Object.keys(patch).length > 0) {
-    const update = await client
-      .from(entity.table)
-      .update(patch as never)
-      .eq("companyId", companyId)
-      .eq("id", row.id);
+    const update =
+      type === "projectElement"
+        ? await client
+            .from(type)
+            .update(elementPatch)
+            .eq("companyId", companyId)
+            .eq("id", row.id)
+        : await client
+            .from(type)
+            .update(taskPatch)
+            .eq("companyId", companyId)
+            .eq("id", row.id);
     if (update.error) return { failed: update.error.message };
   }
 
   const after = carbonValues(type, { ...row, ...patch }, { stateGroupById });
-  const updates: Partial<Record<SyncedField, SnapshotValue>> = {};
-  for (const field of allowed) {
-    updates[field] = {
-      carbon: after[field] ?? null,
-      remote: fetched.remote[field] ?? null
-    };
-  }
+  const updates = snapshotUpdates(allowed, after, fetched.remote);
 
   const refused =
     refusedFields.length > 0 && lock

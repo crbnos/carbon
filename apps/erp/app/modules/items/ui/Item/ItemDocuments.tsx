@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import {
   convertKbToString,
   downloadUrl,
@@ -34,7 +35,8 @@ import {
   toast,
   toastError
 } from "@carbon/react";
-import { MODEL_RAW_KEEP_MAX_BYTES, requireAffected } from "@carbon/utils";
+import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils/const";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FileObject } from "@supabase/storage-js";
 import type { ChangeEvent } from "react";
@@ -155,9 +157,11 @@ const ItemDocuments = ({
                 <Tr>
                   <Td>
                     <HStack>
-                      <LuAxis3D className="text-emerald-500 w-6 h-6" />
+                      <LuAxis3D className="text-emerald-500 w-6 h-6 shrink-0" />
                       <Hyperlink target="_blank" to={getModelPath(modelUpload)}>
-                        {modelUpload.modelName}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {modelUpload.modelName}
+                        </span>
                       </Hyperlink>
                       <ModelOptimizedIndicator
                         modelPath={modelUpload.modelPath}
@@ -337,7 +341,7 @@ const ItemDocumentForm = ({ itemId, type }: ItemDocumentFormProps) => {
 
   return (
     <File
-      isDisabled={!permissions.can("update", "parts")}
+      isDisabled={!permissions.has({ [ITEM_TYPE_PAGES[type]]: "Edit" })}
       leftIcon={<LuUpload />}
       onChange={uploadFiles}
       multiple
@@ -360,7 +364,7 @@ export const useItemDocuments = ({ itemId, type }: Props) => {
   const { company } = useUser();
   const submit = useSubmit();
 
-  const canDelete = permissions.can("delete", "parts");
+  const canDelete = permissions.has({ [ITEM_TYPE_PAGES[type]]: "Full" });
   const getPath = useCallback(
     (file: { name: string }) => {
       return `${company.id}/parts/${itemId}/${stripSpecialCharacters(

@@ -36,11 +36,9 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import {
-  formatDurationMilliseconds,
-  getItemReadableId,
-  groupBy
-} from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { getItemReadableId } from "@carbon/utils/items";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -79,9 +77,9 @@ import type {
   JobOperationBatchEvent
 } from "../../types";
 import JobStatus from "../Jobs/JobStatus";
+import { batchPlanBreakdown } from "./batch-builder-logic";
 import { BatchStatus } from "./BatchesTable";
 import { BatchReleaseModal } from "./BatchReleaseModal";
-import { batchPlanBreakdown } from "./batch-builder-logic";
 import { useBatchRelease } from "./useBatchRelease";
 
 const EVENT_TYPES = ["Setup", "Labor", "Machine"] as const;
@@ -135,7 +133,7 @@ export function BatchDetailDrawer({
   const canRemoveOperations =
     isPreStart &&
     events.length === 0 &&
-    permissions.can("update", "production");
+    permissions.has({ "production.batches": "Edit" });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [removeOpen, setRemoveOpen] = useState(false);
   useEffect(() => {
@@ -281,7 +279,9 @@ export function BatchDetailDrawer({
               </TooltipTrigger>
               <TooltipContent>{t`Copy batch number`}</TooltipContent>
             </Tooltip>
-            <BatchStatus status={batch.status} />
+            <HStack role="group" aria-label={t`Status`}>
+              <BatchStatus status={batch.status} />
+            </HStack>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <IconButton
@@ -522,7 +522,7 @@ export function BatchDetailDrawer({
                 {openEvent && (
                   <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-600 dark:text-emerald-400">
                     <span className="relative flex size-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                      <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-emerald-500 opacity-60" />
                       <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
                     </span>
                     <Trans>Timer running</Trans>
@@ -537,7 +537,10 @@ export function BatchDetailDrawer({
                     label={t`Process`}
                     value={
                       batch.process?.name ? (
-                        <Enumerable value={batch.process.name} />
+                        <Enumerable
+                          value={batch.process.name}
+                          className="max-w-full"
+                        />
                       ) : (
                         "—"
                       )
@@ -549,7 +552,10 @@ export function BatchDetailDrawer({
                     label={t`Location`}
                     value={
                       batch.location?.name ? (
-                        <Enumerable value={batch.location.name} />
+                        <Enumerable
+                          value={batch.location.name}
+                          className="max-w-full"
+                        />
                       ) : (
                         "—"
                       )
@@ -853,7 +859,7 @@ function WorkCenterFact({ batch }: { batch: JobOperationBatchDetail }) {
         label={t`Work center`}
         value={
           batch.workCenterName ? (
-            <Enumerable value={batch.workCenterName} />
+            <Enumerable value={batch.workCenterName} className="max-w-full" />
           ) : (
             "—"
           )
@@ -872,6 +878,7 @@ function WorkCenterFact({ batch }: { batch: JobOperationBatchDetail }) {
         <Combobox
           aria-label={t`Work center`}
           size="sm"
+          className="w-full min-w-0"
           value={batch.workCenterId ?? ""}
           options={options}
           placeholder={t`Auto-assigned on release`}

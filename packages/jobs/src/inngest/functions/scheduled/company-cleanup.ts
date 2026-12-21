@@ -6,7 +6,8 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { fetchAllFromTable } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { STRIPE_BYPASS_COMPANY_IDS, STRIPE_BYPASS_USER_IDS } from "@carbon/env";
-import { chunkArray, isInternalEmail } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
+import { isInternalEmail } from "@carbon/utils/const";
 import type { Kysely } from "kysely";
 import { getJobDatabaseClient } from "../../../db";
 import {

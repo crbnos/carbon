@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   cn,
   ModalCard,
@@ -15,10 +16,10 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
 import type { z } from "zod";
 import {
   CustomFormFields,
@@ -52,20 +53,17 @@ const ServiceForm = ({
   open = true,
   onClose
 }: ServiceFormProps) => {
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
   const { t } = useLingui();
-
-  useEffect(() => {
-    // Stays mounted while it animates closed: close and toast once.
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save shows the route's flash, so there is no onError.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(t`Created service`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(t`Failed to create service: ${fetcher.data.error.message}`);
     }
-  }, [fetcher.data, fetcher.state, onClose, open, type, t]);
+  });
 
   const permissions = usePermissions();
   const isEditing = !!initialValues.id;
@@ -95,6 +93,7 @@ const ServiceForm = ({
       <ModalCard open={open} onClose={onClose}>
         <ModalCardContent size="large">
           <ValidatedForm
+            data-testid={getTestId("form", "service")}
             action={isEditing ? undefined : path.to.newService}
             method="post"
             validator={serviceValidator}
@@ -167,8 +166,8 @@ const ServiceForm = ({
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={
                   isEditing
-                    ? !permissions.can("update", "parts")
-                    : !permissions.can("create", "parts")
+                    ? !permissions.has({ "parts.services": "Edit" })
+                    : !permissions.has({ "parts.services": "Create" })
                 }
               >
                 <Trans>Save</Trans>

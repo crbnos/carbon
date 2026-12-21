@@ -3,25 +3,30 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { getUserClaims } from "@carbon/auth/users.server";
-import { fkDisplayRegistry } from "@carbon/database/audit.config";
+import {
+  fkDisplayRegistry,
+  isFkDisplayTable
+} from "@carbon/database/audit.config";
 import { requireFeature } from "@carbon/ee/plan.server";
 import {
   CURRENT_DEFINITION_FORMAT_VERSION,
   createWorkflowCatalog,
+  eventGate,
   REGISTRY_ENTRIES,
   type RunTrigger,
   validateDefinition,
+  WORKFLOW_ENTITY_REGISTRY,
   type WorkflowIssue,
   workflowDefinitionSchema
 } from "@carbon/ee/workflows";
 import { validator } from "@carbon/form";
-import { executeManualWorkflowRun, noAccess } from "@carbon/jobs/inngest";
-import { datetime } from "@carbon/utils";
+import { executeManualWorkflowRun, ownerRefusal } from "@carbon/jobs/inngest";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { z } from "zod";
 import {
   workflowTestRunInputSchema,
   workflowTestRunValidator
@@ -37,6 +42,17 @@ import { path } from "~/utils/path";
 // The picker filters this page locally, so it has to be big enough to be useful.
 const RECORD_LIMIT = 50;
 
+type EntityTable =
+  (typeof WORKFLOW_ENTITY_REGISTRY)[keyof typeof WORKFLOW_ENTITY_REGISTRY]["table"];
+
+const ENTITY_TABLES: ReadonlySet<string> = new Set(
+  Object.values(WORKFLOW_ENTITY_REGISTRY).map((entry) => entry.table)
+);
+
+function isEntityTable(table: string): table is EntityTable {
+  return ENTITY_TABLES.has(table);
+}
+
 /** Every refusal, in one shape. The builder has a single field to read, so a reason can
  * never be dropped by landing under a key the client does not look at. */
 function refuse(error: string, status = 400, issues: WorkflowIssue[] = []) {
@@ -46,8 +62,8 @@ function refuse(error: string, status = 400, issues: WorkflowIssue[] = []) {
 /** The run acts as the owner, so anyone else firing it would be borrowing the owner's
  * permissions. This is the authorization boundary, not a UI nicety. */
 async function requireOwnedWorkflow(request: Request, id: string | undefined) {
-  const { client, companyId, companyGroupId, userId } =
-    await requirePermissions(request, { update: "workflows" });
+  const { client, companyId, companyGroupId, userId, permissions } =
+    await authorize(request, { "workflows.workflows": "Edit" });
   await requireFeature({
     request,
     client,
@@ -70,7 +86,14 @@ async function requireOwnedWorkflow(request: Request, id: string | undefined) {
     };
   }
 
-  return { client, companyId, companyGroupId, userId, workflow: workflow.data };
+  return {
+    client,
+    companyId,
+    companyGroupId,
+    userId,
+    permissions,
+    workflow: workflow.data
+  };
 }
 
 /** Options for the test-run record picker. Reads through the request's own client, so
@@ -86,16 +109,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return refuse("Unknown record type");
   }
 
-  const columns = fkDisplayRegistry[
-    entry.table as keyof typeof fkDisplayRegistry
-  ] as readonly string[] | undefined;
-  if (columns === undefined || columns.length === 0) {
+  const { table } = entry;
+  if (!isEntityTable(table) || !isFkDisplayTable(table)) {
+    return data({ ok: true as const, options: [] });
+  }
+  // A user has no `companyId` and no events to test.
+  if (table === "user") {
+    return refuse("Unknown record type");
+  }
+  const columns: readonly string[] = fkDisplayRegistry[table];
+  if (columns.length === 0) {
     return data({ ok: true as const, options: [] });
   }
 
-  // The table name comes only from REGISTRY_ENTRIES, never from the query string.
   const result = await gate.client
-    .from(entry.table as never)
+    .from(table)
     .select(["id", ...columns].join(", "))
     .eq("companyId", gate.companyId)
     .order("createdAt", { ascending: false })
@@ -104,16 +132,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return refuse(result.error.message, 500);
   }
 
-  const options = (result.data as unknown as Record<string, unknown>[]).map(
-    (row) => {
+  const options = z
+    .array(z.record(z.string(), z.unknown()))
+    .parse(result.data)
+    .map((row) => {
       const id = String(row.id);
       const label = columns
         .map((column) => row[column])
         .filter(Boolean)
         .join(" ");
       return { value: id, label: label || id };
-    }
-  );
+    });
 
   return data({ ok: true as const, options });
 }
@@ -191,14 +220,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // The gate comes before the read, not only inside the walk: `buildTrigger` fetches
   // the record with service role, and an ordering that only happens to be safe is one
   // an edit can quietly break. The walk re-checks against live claims.
-  const module = event?.permission;
-  if (module !== undefined) {
-    const claims = await getUserClaims(gate.userId, gate.companyId);
-    const granted = claims.permissions[module]?.view ?? [];
-    if (!granted.includes(gate.companyId)) {
-      return refuse(noAccess(module), 403);
-    }
-  }
+  const refused = ownerRefusal(
+    event?.permission === undefined ? undefined : eventGate(event.permission),
+    gate.permissions,
+    gate.companyId
+  );
+  if (refused) return refuse(refused, 403);
 
   let input: unknown;
   try {
@@ -299,10 +326,15 @@ async function buildTrigger(
   const recordId = (input as { recordId: string }).recordId;
 
   // Service role bypasses RLS so the lookup works regardless of whether the caller
-  // authenticated via session or API key. requirePermissions already verified the
+  // authenticated via session or API key. authorize already verified the
   // company scope; the companyId filter here ensures cross-tenant safety.
+  // Events are on registry entities; a user has no `companyId` and no events.
+  const table = match.table;
+  if (!isEntityTable(table) || table === "user") {
+    return { error: "That record could not be found" };
+  }
   const row = await getCarbonServiceRole()
-    .from(match.table as never)
+    .from(table)
     .select("*")
     .eq("id", recordId)
     .eq("companyId", companyId)
@@ -311,7 +343,7 @@ async function buildTrigger(
   if (row.error || !row.data) {
     return { error: "That record could not be found" };
   }
-  const record = row.data as unknown as Record<string, unknown>;
+  const record: Record<string, unknown> = row.data;
 
   if (match.operation !== "UPDATE") {
     return {

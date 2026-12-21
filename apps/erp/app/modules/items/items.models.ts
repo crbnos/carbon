@@ -7,7 +7,6 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { nonConformancePriority } from "../quality/quality.models";
-import type { DiffEntry, DiffStatus } from "../shared/diff";
 import {
   deliveryDateControlTypes,
   methodItemType,
@@ -17,6 +16,7 @@ import {
   sourcingType,
   standardFactorType
 } from "../shared/shared.models";
+import type { DiffEntry, DiffStatus } from "../shared/shared.utils";
 
 export const batchPropertyDataTypes = [
   "text",
@@ -60,6 +60,16 @@ export const itemReorderingPolicies = [
   "Demand-Based Reorder",
   "Fixed Reorder Quantity",
   "Maximum Quantity"
+] as const;
+
+/**
+ * What MRP does with an item's Make suggestions at a location: nothing (they
+ * stay suggestions), make Planned jobs, or make them and release them.
+ */
+export const itemAutoCreateJobsTypes = [
+  "Off",
+  "Create",
+  "Create and release"
 ] as const;
 
 export const itemReplenishmentSystems = [
@@ -106,13 +116,15 @@ export const itemBulkUpdateValidator = z.discriminatedUnion("field", [
 
 export type ItemBulkUpdate = z.infer<typeof itemBulkUpdateValidator>;
 
-// Maps an edit of ONE of the three interlocked item-level fields
-// (replenishmentSystem, defaultMethodType, sourcingType) to the columns that must
-// change together on the item, plus the values to mirror down to method materials.
-// Pure — no DB access — so the interlock rule lives in ONE place, shared by the
-// inline item-update route (x+/items+/update.tsx) and the change-order attributes
-// editor. Keeping them in sync via a hand-copied mapping is exactly the drift this
-// avoids.
+/**
+ * Maps an edit of ONE of the three interlocked item-level fields
+ * (replenishmentSystem, defaultMethodType, sourcingType) to the columns that must
+ * change together on the item, plus the values to mirror down to method materials.
+ * Pure — no DB access — so the interlock rule lives in ONE place, shared by the
+ * inline item-update route (x+/items+/update.tsx) and the change-order attributes
+ * editor. Keeping them in sync via a hand-copied mapping is exactly the drift this
+ * avoids.
+ */
 export function deriveItemMethodUpdate(
   field: "replenishmentSystem" | "defaultMethodType" | "sourcingType",
   value: string
@@ -204,8 +216,10 @@ export const partManufacturingPolicies = [
   "Make to Order"
 ] as const;
 
-// Services are Buy or Make only — never "Buy and Make", and never stocked
-// ("Pull from Inventory" is not a valid method for a Non-Inventory item).
+/**
+ * Services are Buy or Make only — never "Buy and Make", and never stocked
+ * ("Pull from Inventory" is not a valid method for a Non-Inventory item).
+ */
 export const serviceReplenishmentSystems = ["Buy", "Make"] as const;
 
 export const supplierPartPriceSourceTypes = [
@@ -269,9 +283,11 @@ export const itemValidator = z.object({
   shelfLifeCalculateFromBom: zfd.checkbox()
 });
 
-// Common storage / shelf-life refines. Shared across all item-type
-// validators. Default Storage Unit is optional for every type - users can
-// set it later via the pickMethod UI once they know where the item lives.
+/**
+ * Common storage / shelf-life refines. Shared across all item-type
+ * validators. Default Storage Unit is optional for every type - users can
+ * set it later via the pickMethod UI once they know where the item lives.
+ */
 export const applyStorageAndShelfLifeRefines = <T extends z.ZodObject>(
   schema: T
 ) => {
@@ -740,20 +756,35 @@ export const itemPlanningValidator = z
     minimumOrderQuantity: zfd.numeric(z.number().min(0)).optional(),
     maximumOrderQuantity: zfd.numeric(z.number().min(0)).optional(),
     orderMultiple: zfd.numeric(z.number().min(1)).optional(),
-    // The planning horizon (time fence) in days from today: the planning grids
+    // The planning horizon in days from today: the planning grids
     // surface only the actions and suggested orders that fall inside it. Empty
     // = inherit the company default, else no fence; 0 = no fence for this item
     // even when the company has a default.
     planningHorizonDays: zfd.numeric(z.number().int().min(0).optional()),
-    // The delivery date check level of this item at this location. Empty =
-    // the company's level (Settings → Sales).
-    deliveryDateControl: zfd.text(z.enum(deliveryDateControlTypes).optional()),
+    // The planning time fence in calendar days from today: MRP holds planned
+    // orders inside it still. null = inherit the location's fence; 0 = no
+    // fence for this item even when the location has one; left out = keep
+    // the stored value. A form posts an empty field as left out, so the
+    // planning routes send it as null.
+    planningTimeFenceDays: zfd.numeric(
+      z.number().int().min(0).nullable().optional()
+    ),
+    // The delivery date check level of this item at this location. null =
+    // the company's level (Settings → Sales); left out = keep the stored
+    // value. A form posts an empty field as left out, so the planning routes
+    // send it as null.
+    deliveryDateControl: zfd.text(
+      z.enum(deliveryDateControlTypes).nullable().optional()
+    ),
     // the ownership ladder's leaf override (spec §P1.3): this item at this
     // location; empty = inherit item group → location → company default
     responsibleEmployee: zfd.text(z.string().optional()),
     // Projects Phase 2b: whether a project segment may draw this item's
     // common true surplus at this location (MRP emits a Transfer action).
-    allowCommonSupplyForProjects: zfd.checkbox()
+    allowCommonSupplyForProjects: zfd.checkbox(),
+    // Whether MRP makes this item's Make suggestions into jobs here. Left out
+    // = keep the stored value; a form posts an empty field as left out.
+    autoCreateJobs: zfd.text(z.enum(itemAutoCreateJobsTypes).optional())
     // critical: zfd.checkbox(),
   })
   .refine(
@@ -794,10 +825,12 @@ export const supersessionModes = [
 
 export type SupersessionMode = (typeof supersessionModes)[number];
 
-// Single source of truth for how each supersession mode is presented — the same
-// color + description is reused everywhere the mode shows up (the item
-// supersession picker, the item lifecycle badge, and the change-order cutover),
-// so they never drift.
+/**
+ * Single source of truth for how each supersession mode is presented — the same
+ * color + description is reused everywhere the mode shows up (the item
+ * supersession picker, the item lifecycle badge, and the change-order cutover),
+ * so they never drift.
+ */
 export const supersessionModeMeta: Record<
   SupersessionMode,
   { color: "green" | "blue" | "orange" | "red"; description: string }
@@ -981,15 +1014,24 @@ export const partFields = itemValidator.merge(
     id: z.string().min(1, { message: "Part ID is required" }).max(255),
     revision: z.string().min(1, { message: "Revision is required" }),
     modelUploadId: zfd.text(z.string().optional()),
-    lotSize: zfd.numeric(z.number().min(0).optional())
+    lotSize: zfd.numeric(z.number().min(0).optional()),
+    // Not a Make to Order kit line (`jobMaterial.kit`).
+    looseKit: zfd
+      .checkbox()
+      .optional()
+      .describe(
+        "A kit: a container of loose parts, such as a tote. The line feed shows it as a kit, and Scrap parts lists the parts inside it, wherever it is stored."
+      )
   })
 );
 
 export const partValidator = applyStorageAndShelfLifeRefines(partFields);
 
-// Tracked-entity pick order surfaced on the item's per-location Inventory
-// card. 'Default' = the picker's smart order (expiring soonest, then oldest).
-// Mirrors "pickMethodSortMethod" Postgres enum.
+/**
+ * Tracked-entity pick order surfaced on the item's per-location Inventory
+ * card. 'Default' = the picker's smart order (expiring soonest, then oldest).
+ * Mirrors "pickMethodSortMethod" Postgres enum.
+ */
 export const pickMethodSortMethods = [
   "Default",
   "FEFO",
@@ -1004,20 +1046,22 @@ export const pickMethodValidator = z.object({
   sortMethod: z.enum(pickMethodSortMethods).optional()
 });
 
-// pickMethod form + shelf-life policy in one submit. Shelf-life itself is
-// item-level (stored on itemShelfLife keyed by itemId), not per-location,
-// but we surface the controls on the per-location "Inventory" card so
-// users editing the item's stocking defaults can also manage its shelf-
-// life policy without navigating elsewhere. The server-side action is
-// responsible for routing each subset of fields to its own upsert helper.
-//
-// Note: this validator does NOT reference itemTrackingType (pickMethod
-// doesn't carry it). The UI gates visibility of the shelf-life fields on
-// tracking type via a prop, and the itemValidator chain already enforces
-// the Serial-or-Batch prerequisite at item creation. If a caller somehow
-// posts shelfLifeMode on an item without Serial/Batch tracking, the
-// itemShelfLife table's CHECK constraints still stand - but it's easier
-// UX to not render the fields at all in that case.
+/**
+ * pickMethod form + shelf-life policy in one submit. Shelf-life itself is
+ * item-level (stored on itemShelfLife keyed by itemId), not per-location,
+ * but we surface the controls on the per-location "Inventory" card so
+ * users editing the item's stocking defaults can also manage its shelf-
+ * life policy without navigating elsewhere. The server-side action is
+ * responsible for routing each subset of fields to its own upsert helper.
+ *
+ * Note: this validator does NOT reference itemTrackingType (pickMethod
+ * doesn't carry it). The UI gates visibility of the shelf-life fields on
+ * tracking type via a prop, and the itemValidator chain already enforces
+ * the Serial-or-Batch prerequisite at item creation. If a caller somehow
+ * posts shelfLifeMode on an item without Serial/Batch tracking, the
+ * itemShelfLife table's CHECK constraints still stand - but it's easier
+ * UX to not render the fields at all in that case.
+ */
 export const pickMethodWithShelfLifeValidator = pickMethodValidator
   .merge(
     z.object({
@@ -1192,12 +1236,14 @@ export const itemRevisionStatus = [
   "Obsolete"
 ] as const;
 
-// companySettings.plmReleaseControl
+/** The values of `companySettings.plmReleaseControl`. */
 export const plmReleaseControl = ["off", "warn", "enforce"] as const;
 
-// Error shape returned by the change notice service functions: either a real
-// Supabase PostgrestError or a hand-built message (sequence/lookup failures that
-// don't originate from a query). One alias so callers get a consistent contract.
+/**
+ * Error shape returned by the change notice service functions: either a real
+ * Supabase PostgrestError or a hand-built message (sequence/lookup failures that
+ * don't originate from a query). One alias so callers get a consistent contract.
+ */
 export type ChangeNoticeError = PostgrestError | { message: string };
 
 // =============================================================================
@@ -1210,19 +1256,23 @@ export type ChangeNoticeError = PostgrestError | { message: string };
 // change type, cutover, manual supersession, and freeform actions.
 // =============================================================================
 
-// changeOrder.type — the legacy category enum on the header. Retained (the
-// column still exists); the primary "Category" is `changeOrderTypeId` (a row in
-// the changeNoticeType lookup, reseeded to Design improvement / Obsolescence /
-// Cost reduction).
+/**
+ * changeOrder.type — the legacy category enum on the header. Retained (the
+ * column still exists); the primary "Category" is `changeOrderTypeId` (a row in
+ * the changeNoticeType lookup, reseeded to Design improvement / Obsolescence /
+ * Cost reduction).
+ */
 export const changeNoticeType = [
   "Engineering",
   "Manufacturing",
   "Documentation"
 ] as const;
 
-// V1 stage flow (forward, one step at a time). Notifies on Start /
-// Implementation / Done; silent on Draft / Engineering Complete. "Cancelled" is
-// the off-ramp: a CO can be closed from any open stage and reopened to Draft.
+/**
+ * V1 stage flow (forward, one step at a time). Notifies on Start /
+ * Implementation / Done; silent on Draft / Engineering Complete. "Cancelled" is
+ * the off-ramp: a CO can be closed from any open stage and reopened to Draft.
+ */
 export const changeNoticeStatus = [
   "Draft",
   "Start",
@@ -1232,9 +1282,11 @@ export const changeNoticeStatus = [
   "Cancelled"
 ] as const;
 
-// The forward progress stages only (excludes the "Cancelled" off-ramp). Drives
-// the read-only status-flow progress bar so a cancelled CO doesn't render as a
-// sixth step.
+/**
+ * The forward progress stages only (excludes the "Cancelled" off-ramp). Drives
+ * the read-only status-flow progress bar so a cancelled CO doesn't render as a
+ * sixth step.
+ */
 export const changeNoticeStageFlow: (typeof changeNoticeStatus)[number][] = [
   "Draft",
   "Start",
@@ -1250,20 +1302,22 @@ export const changeNoticeTaskStatus = [
   "Skipped"
 ] as const;
 
-// v2 per-affected-item change type. Drives the release action + which editing
-// surface is shown. Two axes — is there a predecessor, and same part number?
-//   Version          = new method version on the SAME item (BoM/BoP, no supersession)
-//   Revision         = new revision item, same #, new rev (BoM/BoP + attrs, auto
-//                      old-rev→new-rev supersession)
-//   Replacement Part = new P/N derived from + auto-superseding the affected part
-//                      (BoM/BoP + attrs) — the 1:1 replacement, renamed from the old
-//                      "New Part"
-//   New Part         = net-new part, NO predecessor, NO supersession — introduced by
-//                      the CO (Make or Buy). Used to introduce a part under change
-//                      control, incl. the consolidated "1" in an N→1 assembly BOM
-//                      change.
-// BoM/BoP is editable on ANY change type for a manufactured (non-Buy) draft; only
-// Version's extra editing scope differs (no attributes/docs/cutover surface).
+/**
+ * v2 per-affected-item change type. Drives the release action + which editing
+ * surface is shown. Two axes — is there a predecessor, and same part number?
+ *   Version          = new method version on the SAME item (BoM/BoP, no supersession)
+ *   Revision         = new revision item, same #, new rev (BoM/BoP + attrs, auto
+ *                      old-rev→new-rev supersession)
+ *   Replacement Part = new P/N derived from + auto-superseding the affected part
+ *                      (BoM/BoP + attrs) — the 1:1 replacement, renamed from the old
+ *                      "New Part"
+ *   New Part         = net-new part, NO predecessor, NO supersession — introduced by
+ *                      the CO (Make or Buy). Used to introduce a part under change
+ *                      control, incl. the consolidated "1" in an N→1 assembly BOM
+ *                      change.
+ * BoM/BoP is editable on ANY change type for a manufactured (non-Buy) draft; only
+ * Version's extra editing scope differs (no attributes/docs/cutover surface).
+ */
 export const changeNoticeChangeTypes = [
   "Version",
   "Revision",
@@ -1272,7 +1326,7 @@ export const changeNoticeChangeTypes = [
 ] as const;
 export type ChangeNoticeChangeType = (typeof changeNoticeChangeTypes)[number];
 
-// changeOrder.priority reuses quality's nonConformancePriority DB enum.
+/** changeOrder.priority reuses quality's nonConformancePriority DB enum. */
 export const changeNoticePriority = nonConformancePriority;
 
 // -----------------------------------------------------------------------------
@@ -1295,26 +1349,10 @@ export const changeNoticeStatusTransitions: Record<
   Cancelled: ["Draft"]
 };
 
-export function isAllowedChangeNoticeTransition(
-  from: string | null | undefined,
-  to: string | null | undefined
-): boolean {
-  if (!from || !to || from === to) return false;
-  const allowed =
-    changeNoticeStatusTransitions[from as (typeof changeNoticeStatus)[number]];
-  if (!allowed) return false;
-  return (allowed as readonly string[]).includes(to);
-}
-
-// The stages that notify the CO assignee + action-task assignees on entry.
-export const changeNoticeNotifyStages: (typeof changeNoticeStatus)[number][] = [
-  "Start",
-  "Implementation",
-  "Done"
-];
-
-// "Open" = every stage before the record is closed at Done. Used by the item
-// open-CO alert and the single-open-CO guard.
+/**
+ * "Open" = every stage before the record is closed at Done. Used by the item
+ * open-CO alert and the single-open-CO guard.
+ */
 export const changeNoticeOpenStatuses: (typeof changeNoticeStatus)[number][] = [
   "Draft",
   "Start",
@@ -1329,29 +1367,37 @@ export function isChangeNoticeOpen(status: string | null | undefined): boolean {
 // isChangeNoticeLocked lives in @carbon/database so the issue sync can share it.
 export { isChangeNoticeLocked };
 
-// Engineering content — affected items, BOM/BOP drafts, cutover, reason/description.
-// Frozen from Implementation onward: what is being implemented must not shift underneath.
+/**
+ * Engineering content — affected items, BOM/BOP drafts, cutover, reason/description.
+ * Frozen from Implementation onward: what is being implemented must not shift underneath.
+ */
 export function canEditChangeNoticeEngineering(
   status: string | null | undefined
 ): boolean {
   return !isChangeNoticeLocked(status) && status !== "Implementation";
 }
 
-// Why a change notice is locked, for whichever surface is asking: server guards
-// flash it, the affected-item UI shows it in the read-only tooltip. One wording,
-// so the two never drift.
+/**
+ * Why a change notice is locked, for whichever surface is asking: server guards
+ * flash it, the affected-item UI shows it in the read-only tooltip. One wording,
+ * so the two never drift.
+ */
 export function changeNoticeLockedMessage(status: string | null | undefined) {
   return status === "Implementation"
     ? "This change notice is being implemented, so its changes are locked. Reopen it to make changes."
     : "This change notice is closed, so its changes are read-only.";
 }
 
-// Engineering content is also frozen while an approval request is pending: the
-// approver signs off on exactly what they reviewed.
+/**
+ * Engineering content is also frozen while an approval request is pending: the
+ * approver signs off on exactly what they reviewed.
+ */
 export const changeNoticeAwaitingApprovalMessage =
   "This change notice is waiting for approval. Engineering changes are locked until it is approved or rejected.";
 
-// Workflow content — action tasks, assignee, dates, priority. Editable until closed.
+/**
+ * Workflow content — action tasks, assignee, dates, priority. Editable until closed.
+ */
 export function canEditChangeNoticeWorkflow(
   status: string | null | undefined
 ): boolean {
@@ -1380,8 +1426,10 @@ export const changeNoticeValidator = z.object({
   affectedItemIds: zfd.repeatableOfType(z.string()).optional()
 });
 
-// Status transition (used by the $id.status route). fromStatus drives a
-// compare-and-swap so a stale/concurrent transition is rejected.
+/**
+ * Status transition (used by the $id.status route). fromStatus drives a
+ * compare-and-swap so a stale/concurrent transition is rejected.
+ */
 export const changeNoticeStatusValidator = z.object({
   id: z.string().min(1, { message: "Id is required" }),
   fromStatus: z.enum(changeNoticeStatus),
@@ -1398,8 +1446,10 @@ export const changeNoticeStatusValidator = z.object({
 // stay clear of TS2589 when threaded through @carbon/form's `validator()`.
 // =============================================================================
 
-// Affected item — the part the user selects to change. Adding one creates a
-// CO-owned Draft make method per the change type (service side).
+/**
+ * Affected item — the part the user selects to change. Adding one creates a
+ * CO-owned Draft make method per the change type (service side).
+ */
 export const changeNoticeAffectedItemValidator = z.object({
   id: zfd.text(z.string().optional()),
   changeOrderId: z.string().min(1, { message: "Change notice is required" }),
@@ -1410,9 +1460,11 @@ export const changeNoticeAffectedItemValidator = z.object({
   revision: zfd.text(z.string().optional())
 });
 
-// Add-affected-item path for a net-new "New Part" (no existing itemId): the CO
-// mints a brand-new inactive Part and adds it as a New Part affected item. Always
-// a Part (no Part/Tool choice in the modal).
+/**
+ * Add-affected-item path for a net-new "New Part" (no existing itemId): the CO
+ * mints a brand-new inactive Part and adds it as a New Part affected item. Always
+ * a Part (no Part/Tool choice in the modal).
+ */
 export const changeNoticeNewPartValidator = z.object({
   changeOrderId: z.string().min(1, { message: "Change notice is required" }),
   // The route branches on this raw FormData value; also seeds the change-type
@@ -1424,15 +1476,19 @@ export const changeNoticeNewPartValidator = z.object({
   itemTrackingType: z.enum(itemTrackingTypes).default("Inventory")
 });
 
-// Switch the change type on an existing affected item (rebuilds its CO-owned
-// Draft make method for the new type — see updateChangeNoticeAffectedItemChangeType).
+/**
+ * Switch the change type on an existing affected item (rebuilds its CO-owned
+ * Draft make method for the new type — see updateChangeNoticeAffectedItemChangeType).
+ */
 export const changeNoticeAffectedItemChangeTypeValidator = z.object({
   id: z.string().min(1, { message: "Id is required" }),
   changeType: z.enum(changeNoticeChangeTypes)
 });
 
-// Per-item revision cutover config (Q3): existence of the oldRev→newRev
-// supersession is automatic at release; the user only tunes mode + dates here.
+/**
+ * Per-item revision cutover config (Q3): existence of the oldRev→newRev
+ * supersession is automatic at release; the user only tunes mode + dates here.
+ */
 export const changeNoticeAffectedItemCutoverValidator = z.object({
   id: z.string().min(1, { message: "Id is required" }),
   supersessionMode: z.enum(supersessionModes),
@@ -1440,16 +1496,20 @@ export const changeNoticeAffectedItemCutoverValidator = z.object({
   successorEffectivityDate: zfd.text(z.string().optional())
 });
 
-// Action task status transition (Start / Complete / Reopen). Actions are
-// instantiated from templates (see changeOrderRequiredAction); there's no
-// freeform-create validator.
+/**
+ * Action task status transition (Start / Complete / Reopen). Actions are
+ * instantiated from templates (see changeOrderRequiredAction); there's no
+ * freeform-create validator.
+ */
 export const changeNoticeActionStatusValidator = z.object({
   id: z.string().min(1, { message: "Id is required" }),
   status: z.enum(changeNoticeTaskStatus)
 });
 
-// Configurable default actions (changeOrderRequiredAction templates) — the
-// per-company set a new change notice is seeded from. Configured like Issue Types.
+/**
+ * Configurable default actions (changeOrderRequiredAction templates) — the
+ * per-company set a new change notice is seeded from. Configured like Issue Types.
+ */
 export const changeNoticeRequiredActionValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
@@ -1460,25 +1520,29 @@ export const changeNoticeRequiredActionValidator = z.object({
 // Diff types (Q5 git-style) — one shape reused for the pre-release "tips"
 // (staged-vs-live) and the post-release revision redline (oldRev-vs-newRev).
 // -----------------------------------------------------------------------------
-// The generic engine lives in `../shared/diff`; these names stay for the
+// The generic engine lives in `../shared/shared.utils`; these names stay for the
 // change-notice callers.
 export type MethodDiffStatus = DiffStatus;
 
 export type MethodDiffEntry<T> = DiffEntry<T>;
 
-// One operation's child-level diff (steps / parameters / tools), each bucket
-// classified added/removed/modified/unchanged. Defined here (not in
-// items.service.ts) so ChangeNoticeItemDiff can carry the operation tree
-// without a circular import; items.service.ts re-exports these for its own
-// callers.
+/**
+ * One operation's child-level diff (steps / parameters / tools), each bucket
+ * classified added/removed/modified/unchanged. Defined here (not in
+ * items.service.ts) so ChangeNoticeItemDiff can carry the operation tree
+ * without a circular import; items.service.ts re-exports these for its own
+ * callers.
+ */
 export type OperationChildrenDiff = {
   steps: MethodDiffEntry<Record<string, unknown>>[];
   parameters: MethodDiffEntry<Record<string, unknown>>[];
   tools: MethodDiffEntry<Record<string, unknown>>[];
 };
 
-// An operation diff entry, optionally carrying its child-level diff. A superset
-// of MethodDiffEntry, so consumers typed against the base entry keep working.
+/**
+ * An operation diff entry, optionally carrying its child-level diff. A superset
+ * of MethodDiffEntry, so consumers typed against the base entry keep working.
+ */
 export type OperationDiffEntry = MethodDiffEntry<Record<string, unknown>> & {
   children?: OperationChildrenDiff;
 };

@@ -3,7 +3,9 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
-import { datetime, round } from "@carbon/utils";
+import { salesInvoiceStatus } from "@carbon/database/lifecycle";
+import { round } from "@carbon/database/precision";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import { loadAccountCodesById } from "../../../core/account-mapping";
 import { createMappingService } from "../../../core/external-mapping";
@@ -30,6 +32,7 @@ import {
   type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
+  type RemoteUpsertOutcome,
   type ShouldSyncContext,
   type SyncResult
 } from "../../../core/types";
@@ -52,7 +55,9 @@ const CARBON_TO_XERO_STATUS: Record<
   Pending: "SUBMITTED",
   Submitted: "AUTHORISED",
   "Partially Paid": "AUTHORISED",
-  Paid: "PAID",
+  // Xero refuses PAID on a write; it marks the invoice paid itself once the
+  // payment push applies the payments.
+  Paid: "AUTHORISED",
   Overdue: "AUTHORISED",
   Voided: "VOIDED",
   "Credit Note Issued": "AUTHORISED",
@@ -163,7 +168,7 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
   }
 
   // A synced invoice voided in Carbon is voided in Xero, not pushed again.
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (this.config.enabled) {
       const voids = await this.pushVoids([entityId]);
       if (voids.results[0]) return voids.results[0];
@@ -171,7 +176,9 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
     return super.pushToAccounting(entityId);
   }
 
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
     const voids = await this.pushVoids(entityIds);
     const rest =
@@ -272,11 +279,12 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
   // The entityType "invoice" maps to the salesInvoice table
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
-    remoteUpdatedAt?: Date
+    remoteUpdatedAt?: Date,
+    lastSyncedAt?: string
   ): Promise<void> {
     // Use the mapping service to link invoice -> salesInvoice
     const txMappingService = createMappingService(tx, this.companyId);
@@ -285,19 +293,8 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
       localId,
       this.provider.id,
       remoteId,
-      {
-        remoteUpdatedAt
-      }
+      { remoteUpdatedAt, lastSyncedAt }
     );
-
-    // Also update updatedAt on salesInvoice
-    await tx
-      .updateTable("salesInvoice")
-      .set({
-        updatedAt: datetime.timestamp()
-      })
-      .where("id", "=", localId)
-      .execute();
   }
 
   // =================================================================
@@ -513,7 +510,7 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
     }
 
     // Update invoice header (mapping is handled by linkEntities in base class)
-    await tx
+    const mirrored = await tx
       .updateTable("salesInvoice")
       .set({
         status: data.status,
@@ -528,7 +525,19 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
         updatedAt: datetime.timestamp()
       })
       .where("id", "=", existingLocalId)
-      .execute();
+      .where("companyId", "=", this.companyId)
+      .where(
+        "status",
+        "in",
+        data.status
+          ? salesInvoiceStatus.from(data.status)
+          : salesInvoiceStatus.states
+      )
+      .returning("id")
+      .executeTakeFirst();
+    // The remote moved it where Carbon's lifecycle refuses (reopened a
+    // document Carbon voided or closed): Carbon's state stands.
+    if (!mirrored) return existingLocalId;
 
     // Note: We don't update line items from Xero to preserve Carbon's line structure
     // Lines are only updated from Carbon -> Xero direction
@@ -544,80 +553,49 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
     data: Omit<Xero.Invoice, "UpdatedDateUTC">,
     localId: string
   ): Promise<string> {
-    const existingRemoteId = await this.getRemoteId(localId);
-    const invoices = existingRemoteId
-      ? [{ ...data, InvoiceID: existingRemoteId }]
-      : [data];
-
-    const result = await this.xeroProvider.request<{
-      Invoices: Xero.Invoice[];
-    }>("POST", "/Invoices?unitdp=4", {
-      body: JSON.stringify({ Invoices: invoices })
+    return this.xeroProvider.upsertInvoiceDocument({
+      type: "ACCREC",
+      data,
+      existingRemoteId: await this.getRemoteId(localId),
+      mayExist: this.mayExistRemotely(localId),
+      key: this.createKey(localId)
     });
-
-    if (result.error) {
-      throwXeroApiError(
-        existingRemoteId ? "update invoice" : "create invoice",
-        result
-      );
-    }
-
-    if (!result.data?.Invoices?.[0]?.InvoiceID) {
-      throw new Error(
-        "Xero API returned success but no InvoiceID was returned"
-      );
-    }
-
-    return result.data.Invoices[0].InvoiceID;
   }
 
+  /**
+   * One request for the invoices that need no lookup, and one each for an
+   * unmapped invoice an earlier attempt may have created
+   * (`XeroProvider.upsertInvoiceDocuments`).
+   */
   protected async upsertRemoteBatch(
     data: Array<{
       localId: string;
       payload: Omit<Xero.Invoice, "UpdatedDateUTC">;
     }>
-  ): Promise<Map<string, string>> {
-    const result = new Map<string, string>();
-    if (data.length === 0) return result;
-
-    const invoices: Xero.Invoice[] = [];
-    const localIdOrder: string[] = [];
-
-    for (const { localId, payload } of data) {
-      const existingRemoteId = await this.getRemoteId(localId);
-      invoices.push(
-        existingRemoteId
-          ? ({ ...payload, InvoiceID: existingRemoteId } as Xero.Invoice)
-          : (payload as Xero.Invoice)
-      );
-      localIdOrder.push(localId);
-    }
-
-    const response = await this.xeroProvider.request<{
-      Invoices: Xero.Invoice[];
-    }>("POST", "/Invoices?unitdp=4", {
-      body: JSON.stringify({ Invoices: invoices })
+  ): Promise<Map<string, RemoteUpsertOutcome>> {
+    const mappings = await this.mappingService.getByEntities(
+      this.entityType,
+      data.map(({ localId }) => localId),
+      this.provider.id
+    );
+    const documents = data.map(({ localId, payload }) => ({
+      localId,
+      data: payload,
+      existingRemoteId: mappings.get(localId)?.externalId ?? null,
+      mayExist: this.mayExistRemotely(localId),
+      key: this.createKey(localId)
+    }));
+    return this.xeroProvider.upsertInvoiceDocuments({
+      type: "ACCREC",
+      documents,
+      batchKey: this.createKey(
+        data
+          .map(({ localId }) => localId)
+          .sort()
+          .join(","),
+        "invoiceBatch"
+      )
     });
-
-    if (response.error) {
-      throwXeroApiError("batch upsert invoices", response);
-    }
-
-    if (!response.data?.Invoices) {
-      throw new Error(
-        "Xero API returned success but no Invoices array was returned"
-      );
-    }
-
-    for (let i = 0; i < response.data.Invoices.length; i++) {
-      const returnedInvoice = response.data.Invoices[i];
-      const localId = localIdOrder[i];
-      if (returnedInvoice?.InvoiceID && localId) {
-        result.set(localId, returnedInvoice.InvoiceID);
-      }
-    }
-
-    return result;
   }
 
   // =================================================================
@@ -628,7 +606,7 @@ export class SalesInvoiceSyncer extends BaseEntitySyncer<
    * Determine if an invoice should be synced based on its status.
    * Only invoices with syncable statuses (not Draft or Cancelled) are synced.
    */
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.SalesInvoice, Xero.Invoice>
   ): boolean | string {
     // For push operations, check the local entity status

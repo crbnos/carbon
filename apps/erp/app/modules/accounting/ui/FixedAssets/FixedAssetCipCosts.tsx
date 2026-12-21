@@ -7,8 +7,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Link } from "react-router";
 import { DateTime } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import { useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { path } from "~/utils/path";
 import type { getFixedAssetCipCosts } from "../../accounting.service";
 
@@ -30,10 +30,6 @@ const FixedAssetCipCosts = ({
 }: FixedAssetCipCostsProps) => {
   const { t } = useLingui();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
-
   const total = costs.reduce((sum, cost) => sum + Number(cost.amount), 0);
 
   const documentLink = (cost: FixedAssetCipCost) => {
@@ -128,7 +124,10 @@ const FixedAssetCipCosts = ({
                       )}
                     </td>
                     <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                      {currencyFormatter.format(Number(cost.amount))}
+                      <Money
+                        value={Number(cost.amount)}
+                        currency={company.baseCurrencyCode}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -142,7 +141,7 @@ const FixedAssetCipCosts = ({
                     <Trans>Total</Trans>
                   </td>
                   <td className="py-3 sm:py-2.5 text-right font-medium tabular-nums">
-                    {currencyFormatter.format(total)}
+                    <Money value={total} currency={company.baseCurrencyCode} />
                   </td>
                 </tr>
               </tfoot>
