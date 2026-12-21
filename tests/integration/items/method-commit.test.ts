@@ -203,7 +203,9 @@ test("a method document labels each record its rows name, and carries no audit c
   const item = (readableId: string) => ({
     readableIdWithRevision: readableId,
     name: readableId,
-    unitOfMeasureCode: "EA"
+    unitOfMeasureCode: "EA",
+    itemTrackingType: "Inventory",
+    looseKit: false
   });
   expect(doc?.labels).toEqual({
     items: {

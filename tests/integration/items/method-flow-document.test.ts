@@ -424,6 +424,76 @@ test("a job's document maps a Make part to its child method", async ({
   expect(doc?.childMethods).toEqual({ [materialId]: child.id });
 });
 
+test("a job's document names the lots and serials still consumed into each line", async ({
+  company
+}) => {
+  const { db, companyId, prefix } = company;
+  const { jobId, materialId } = await createJob(company);
+  const jobMakeMethodId = await jobLevelOf(company, jobId);
+  const id = (name: string) => `${prefix}-${name}`;
+  const base = { companyId, createdBy: USER };
+  const attributes = { Job: jobId, "Job Material": materialId };
+  const move = (activity: string, entity: string, quantity: number) => ({
+    ...base,
+    trackedActivityId: id(activity),
+    trackedEntityId: id(entity),
+    quantity
+  });
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("trackedEntity")
+      .values(
+        (
+          [
+            ["unit", "Reserved"],
+            ["lot", "Consumed"],
+            ["serial", "Scrapped"]
+          ] as const
+        ).map(([name, status]) => ({
+          ...base,
+          id: id(name),
+          readableId: `${name.toUpperCase()}-1`,
+          quantity: name === "lot" ? 10 : 1,
+          status,
+          sourceDocument: "Item",
+          sourceDocumentId: company.partId
+        }))
+      )
+      .execute();
+    await trx
+      .insertInto("trackedActivity")
+      .values([
+        { ...base, id: id("consume"), type: "Consume", attributes },
+        { ...base, id: id("unconsume"), type: "Unconsume", attributes }
+      ])
+      .execute();
+    // Three of the lot and the serial go in; one of the lot comes back out.
+    await trx
+      .insertInto("trackedActivityInput")
+      .values([
+        move("consume", "lot", 3),
+        move("consume", "serial", 1),
+        move("unconsume", "unit", 1)
+      ])
+      .execute();
+    await trx
+      .insertInto("trackedActivityOutput")
+      .values([move("consume", "unit", 1), move("unconsume", "lot", 1)])
+      .execute();
+  });
+
+  const doc = await readMethodDocument(
+    db,
+    { type: "job", id: jobMakeMethodId },
+    companyId
+  );
+
+  // The scrapped serial is no longer in the unit.
+  expect(doc?.recorded?.trackedIssued).toEqual(
+    new Map([[materialId, [{ readableId: "LOT-1", quantity: 2 }]]])
+  );
+});
+
 test("a quote's document holds no corrections and no rework", async ({
   company
 }) => {

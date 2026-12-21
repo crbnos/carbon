@@ -97,12 +97,16 @@ const doc = (): MethodDocument => ({
       bolt: {
         readableIdWithRevision: "M4X8",
         name: "Bolt",
-        unitOfMeasureCode: "EA"
+        unitOfMeasureCode: "EA",
+        itemTrackingType: "Inventory",
+        looseKit: false
       },
       "tool-probe": {
         readableIdWithRevision: "TL-PROBE",
         name: "Probe",
-        unitOfMeasureCode: null
+        unitOfMeasureCode: null,
+        itemTrackingType: "Inventory",
+        looseKit: false
       }
     },
     processes: {},

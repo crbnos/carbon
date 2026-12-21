@@ -409,6 +409,11 @@ export type MethodRecorded = {
   operationIdsWithEvents: Set<string>;
   stepIdsWithRecords: Set<string>;
   materialIssued: Map<string, number>;
+  /**
+   * The lots and serials still consumed into each job material, by job
+   * material id: what was scanned in, less what was given back or scrapped.
+   */
+  trackedIssued: Map<string, { readableId: string; quantity: number }[]>;
 };
 
 /** A correction as the flow draws it: a make method's own, or a job's snapshot. */
@@ -516,6 +521,8 @@ export type MethodLabels = {
       readableIdWithRevision: string;
       name: string;
       unitOfMeasureCode: string | null;
+      itemTrackingType: string | null;
+      looseKit: boolean;
     }
   >;
   processes: Record<string, string>;
@@ -566,6 +573,7 @@ export type MethodDocumentJson = Omit<
     operationIdsWithEvents: string[];
     stepIdsWithRecords: string[];
     materialIssued: Record<string, number>;
+    trackedIssued: Record<string, { readableId: string; quantity: number }[]>;
   };
   kitContents: Record<string, Record<string, number>>;
 };
@@ -581,7 +589,8 @@ export function methodDocumentFromJson(
       recorded: {
         operationIdsWithEvents: new Set(recorded.operationIdsWithEvents),
         stepIdsWithRecords: new Set(recorded.stepIdsWithRecords),
-        materialIssued: new Map(Object.entries(recorded.materialIssued))
+        materialIssued: new Map(Object.entries(recorded.materialIssued)),
+        trackedIssued: new Map(Object.entries(recorded.trackedIssued))
       }
     }),
     kitContents: new Map(
@@ -602,7 +611,8 @@ export function methodDocumentJson(doc: MethodDocument): MethodDocumentJson {
       recorded: {
         operationIdsWithEvents: [...recorded.operationIdsWithEvents],
         stepIdsWithRecords: [...recorded.stepIdsWithRecords],
-        materialIssued: Object.fromEntries(recorded.materialIssued)
+        materialIssued: Object.fromEntries(recorded.materialIssued),
+        trackedIssued: Object.fromEntries(recorded.trackedIssued)
       }
     }),
     kitContents: Object.fromEntries(

@@ -2553,7 +2553,9 @@ export async function searchItems(
 ) {
   let query = client
     .from("item")
-    .select("id, readableIdWithRevision, name, type, unitOfMeasureCode")
+    .select(
+      "id, readableIdWithRevision, name, type, unitOfMeasureCode, itemTrackingType, looseKit"
+    )
     .eq("companyId", companyId)
     .eq("active", true);
   if (args.q) query = query.or(searchFilter(["readableId", "name"], args.q));
@@ -13017,7 +13019,7 @@ function labelOf(
   companyId: RawBuilder<unknown>
 ) {
   if (kind === "items") {
-    return sql`(SELECT jsonb_build_object('readableIdWithRevision', lbl."readableIdWithRevision", 'name', lbl.name, 'unitOfMeasureCode', lbl."unitOfMeasureCode")
+    return sql`(SELECT jsonb_build_object('readableIdWithRevision', lbl."readableIdWithRevision", 'name', lbl.name, 'unitOfMeasureCode', lbl."unitOfMeasureCode", 'itemTrackingType', lbl."itemTrackingType", 'looseKit', lbl."looseKit")
       FROM item lbl WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
   }
   if (kind === "supplierProcesses") {
@@ -13553,7 +13555,14 @@ async function readJobCorrections(
       ? []
       : db
           .selectFrom("item")
-          .select(["id", "readableIdWithRevision", "name", "unitOfMeasureCode"])
+          .select([
+            "id",
+            "readableIdWithRevision",
+            "name",
+            "unitOfMeasureCode",
+            "itemTrackingType",
+            "looseKit"
+          ])
           .where("id", "in", [...itemIds])
           .where("companyId", "=", companyId)
           .execute()
@@ -13566,7 +13575,9 @@ async function readJobCorrections(
     labels.items[row.id] = {
       readableIdWithRevision: row.readableIdWithRevision,
       name: row.name,
-      unitOfMeasureCode: row.unitOfMeasureCode
+      unitOfMeasureCode: row.unitOfMeasureCode,
+      itemTrackingType: row.itemTrackingType,
+      looseKit: row.looseKit
     };
   }
   return byLevel;
@@ -13726,6 +13737,12 @@ async function readKitContents(
   return contents;
 }
 
+type TrackedIssuedRow = {
+  materialId: string;
+  readableId: string;
+  quantity: number;
+};
+
 async function readJobRecorded(
   db: Kysely<KyselyDatabase>,
   operationIds: string[],
@@ -13733,7 +13750,8 @@ async function readJobRecorded(
   materials: MethodRow[],
   companyId: string
 ): Promise<MethodRecorded> {
-  const [events, records] = await Promise.all([
+  const materialIds = materials.map((m) => m.id);
+  const [events, records, tracked] = await Promise.all([
     operationIds.length === 0
       ? { rows: [] as { id: string }[] }
       : sql<{ id: string }>`
@@ -13750,8 +13768,45 @@ async function readJobRecorded(
           SELECT DISTINCT "jobOperationStepId" AS id FROM "jobOperationStepRecord"
           WHERE "jobOperationStepId" = ANY(${stepIds}::text[]) AND "companyId" = ${companyId}`.execute(
           db
-        )
+        ),
+    // What a Consume scanned into each line, less what an Unconsume gave
+    // back; a scrapped lot or serial is no longer in the unit. Each activity
+    // names its line in the "Job Material" attribute (GIN-indexed).
+    materialIds.length === 0
+      ? { rows: [] as TrackedIssuedRow[] }
+      : sql<TrackedIssuedRow>`
+          WITH line AS (SELECT unnest(${materialIds}::text[]) AS id),
+          moved AS (
+            SELECT line.id AS "materialId", i."trackedEntityId", i.quantity
+            FROM line
+            JOIN "trackedActivity" ta ON ta."companyId" = ${companyId} AND ta.type = 'Consume'
+              AND ta.attributes @> jsonb_build_object('Job Material', line.id)
+            JOIN "trackedActivityInput" i ON i."trackedActivityId" = ta.id AND i."companyId" = ta."companyId"
+            UNION ALL
+            SELECT line.id, o."trackedEntityId", -o.quantity
+            FROM line
+            JOIN "trackedActivity" ta ON ta."companyId" = ${companyId} AND ta.type = 'Unconsume'
+              AND ta.attributes @> jsonb_build_object('Job Material', line.id)
+            JOIN "trackedActivityOutput" o ON o."trackedActivityId" = ta.id AND o."companyId" = ta."companyId"
+          )
+          SELECT m."materialId", COALESCE(te."readableId", te.id) AS "readableId",
+            SUM(m.quantity)::float8 AS quantity
+          FROM moved m
+          JOIN "trackedEntity" te ON te.id = m."trackedEntityId" AND te."companyId" = ${companyId}
+          WHERE te.status <> 'Scrapped'
+          GROUP BY m."materialId", te.id, te."readableId"
+          HAVING SUM(m.quantity) > 0
+          ORDER BY m."materialId", 2, te.id`.execute(db)
   ]);
+  const trackedIssued = new Map(
+    [...groupBy(tracked.rows, (row) => row.materialId)].map(([id, rows]) => [
+      id,
+      rows.map((row) => ({
+        readableId: row.readableId,
+        quantity: Number(row.quantity)
+      }))
+    ])
+  );
   return {
     operationIdsWithEvents: new Set(events.rows.map((row) => row.id)),
     stepIdsWithRecords: new Set(records.rows.map((row) => row.id)),
@@ -13759,7 +13814,8 @@ async function readJobRecorded(
       materials
         .filter((m) => Number(m.quantityIssued ?? 0) > 0)
         .map((m) => [m.id, Number(m.quantityIssued)])
-    )
+    ),
+    trackedIssued
   };
 }
 

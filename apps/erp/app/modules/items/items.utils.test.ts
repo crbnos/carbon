@@ -925,6 +925,7 @@ describe("planMethodChange", () => {
           operationIdsWithEvents: new Set(),
           stepIdsWithRecords: new Set(),
           materialIssued: new Map(),
+          trackedIssued: new Map(),
           ...recorded
         }
       });
@@ -1223,7 +1224,8 @@ describe("mergeMethodUpgrade", () => {
         recorded: {
           operationIdsWithEvents: new Set(),
           stepIdsWithRecords: new Set(["s3"]),
-          materialIssued: new Map()
+          materialIssued: new Map(),
+          trackedIssued: new Map()
         }
       })
     );

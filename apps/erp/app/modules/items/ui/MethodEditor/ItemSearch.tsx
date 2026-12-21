@@ -30,6 +30,8 @@ export type SearchedItem = {
   name: string;
   type: string;
   unitOfMeasureCode: string | null;
+  itemTrackingType: string | null;
+  looseKit: boolean;
 };
 
 export const PART_TYPES = ["Part", "Material", "Consumable"] as const;
@@ -92,7 +94,9 @@ export function ItemResults({
         [item.id]: {
           readableIdWithRevision: item.readableIdWithRevision ?? item.name,
           name: item.name,
-          unitOfMeasureCode: item.unitOfMeasureCode
+          unitOfMeasureCode: item.unitOfMeasureCode,
+          itemTrackingType: item.itemTrackingType,
+          looseKit: item.looseKit
         }
       }
     });
