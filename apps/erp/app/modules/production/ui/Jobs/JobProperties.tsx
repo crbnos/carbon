@@ -33,9 +33,15 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense, useCallback, useState } from "react";
-import { LuCopy, LuKeySquare, LuLink, LuUnlink2 } from "react-icons/lu";
+import {
+  LuCopy,
+  LuGitPullRequestArrow,
+  LuKeySquare,
+  LuLink,
+  LuUnlink2
+} from "react-icons/lu";
 import { RiProgress8Line } from "react-icons/ri";
-import { Await, useParams } from "react-router";
+import { Await, Link, useParams } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -369,29 +375,52 @@ const JobProperties = () => {
                         : `${trackingType} Number`;
 
                     return (
-                      <ValidatedForm
-                        key={entity.id}
-                        defaultValues={{
-                          trackingNumber
-                        }}
-                        validator={z.object({
-                          trackingNumber: zfd.text(z.string().optional())
-                        })}
-                        className="w-full"
-                      >
-                        <InputControlled
-                          name="trackingNumber"
-                          label={label}
-                          value={trackingNumber}
-                          size="sm"
-                          inline
-                          onBlur={(e) => {
-                            const next = e.target.value.trim();
-                            if (next === (trackingNumber ?? "").trim()) return;
-                            onUpdateBatchNumber(entity.id, next);
+                      <HStack key={entity.id} className="w-full" spacing={1}>
+                        <ValidatedForm
+                          defaultValues={{
+                            trackingNumber
                           }}
-                        />
-                      </ValidatedForm>
+                          validator={z.object({
+                            trackingNumber: zfd.text(z.string().optional())
+                          })}
+                          className="min-w-0 flex-1"
+                        >
+                          <InputControlled
+                            name="trackingNumber"
+                            label={label}
+                            value={trackingNumber}
+                            size="sm"
+                            inline
+                            onBlur={(e) => {
+                              const next = e.target.value.trim();
+                              if (next === (trackingNumber ?? "").trim())
+                                return;
+                              onUpdateBatchNumber(entity.id, next);
+                            }}
+                          />
+                        </ValidatedForm>
+                        {trackingType === "Serial" &&
+                          permissions.has({
+                            "production.traceabilityCorrections": "View"
+                          }) && (
+                            <Button
+                              asChild
+                              isIcon
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t`Correct traceability of ${trackingNumber}`}
+                            >
+                              <Link
+                                to={path.to.jobUnitTraceability(
+                                  jobId,
+                                  entity.id
+                                )}
+                              >
+                                <LuGitPullRequestArrow />
+                              </Link>
+                            </Button>
+                          )}
+                      </HStack>
                     );
                   })}
                   {total > shown && (

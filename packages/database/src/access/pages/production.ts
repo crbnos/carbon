@@ -47,6 +47,16 @@ export const PAGES = [
     tables: ["jobOperationBatch"],
     paths: ["/x/production/batches"]
   },
+  // Rewrites what a finished unit's history says: its own page, so Edit on Jobs
+  // does not carry it.
+  {
+    id: "production.traceabilityCorrections",
+    label: "Traceability Corrections",
+    maxLevel: "Edit",
+    tables: [],
+    paths: ["/x/job/$jobId/unit"],
+    alsoNeeds: ["production.jobs"]
+  },
   {
     id: "production.unattributedTime",
     label: "Unattributed Time",

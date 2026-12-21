@@ -2395,3 +2395,27 @@ export const productionRecordActionValidator = z
 export const floorOperatorInput = {
   employeeId: z.string().min(1).optional()
 };
+
+const correctionReason = z
+  .string()
+  .trim()
+  .min(1, { message: "Reason is required" })
+  .max(500);
+
+/** The two forms of a unit's traceability page. */
+export const traceabilityCorrectionValidator = z.discriminatedUnion("intent", [
+  z.object({
+    intent: z.literal("link"),
+    materialId: z.string().min(1, { message: "Material is required" }),
+    part: z.string().min(1, { message: "Lot or serial number is required" }),
+    quantity: zfd.numeric(z.number().positive()),
+    reason: correctionReason
+  }),
+  z.object({
+    intent: z.literal("reassign"),
+    trackedActivityId: z.string().min(1),
+    trackedEntityId: z.string().min(1),
+    materialId: z.string().min(1, { message: "Material is required" }),
+    reason: correctionReason
+  })
+]);

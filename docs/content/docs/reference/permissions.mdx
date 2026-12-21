@@ -68,6 +68,14 @@ Adding or removing stock from the MES (**Add Inventory**, **Remove Inventory**, 
 
 Employee types that existed before the MES module was added hold View on every MES page, so nobody lost a screen. A new employee type starts with **MES** checked at View, which you can uncheck before saving. The Console Operator type gets View on every MES page when console mode creates it; edit that type under **Users → Employee Types** to hide screens from every console operator.
 
+## Traceability Corrections
+
+**Production → Traceability Corrections** lets a person change which parts are recorded in a finished serial unit. It is separate from Jobs, so Full on Jobs does not include it. View shows a unit's part history, and Edit corrects it. Only Admins had it when it was added: every employee type, person and API key with access to the whole Production module got None on this page. See [correct a unit's parts](/docs/reference/traceability#correct-a-units-parts).
+
+<Callout type="warning" title="Checking all of Production includes it">
+The checkbox on the Production row gives every page of the module, this one included. Uncheck **Traceability Corrections** afterwards for a role that should not have it.
+</Callout>
+
 ## Personal overrides and bulk edits
 
 A person's **Access** tab, under **Users → Accounts**, shows the same grid. A row you have not changed follows the person's employee type: its checkboxes are lighter, and the **From** column names the type. Click a checkbox to override that page, or check the module's own box to override all its pages. The override wins over the type, so it can add access or remove it. The row then says **Override**, and its **Role default** button removes it again.
