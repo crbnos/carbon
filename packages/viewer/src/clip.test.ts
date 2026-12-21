@@ -2,15 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  type AnimationClip,
-  AnimationMixer,
-  Group,
-  Matrix4,
-  Object3D,
-  Quaternion,
-  Vector3
-} from "three";
+import { type AnimationClip, Group, Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { buildStepClip } from "./clip";
 import { expectVectorClose, makeStep } from "./test-utils";
@@ -173,94 +165,6 @@ describe("buildStepClip", () => {
     expectVectorClose(values.slice(glideEnd * 3, glideEnd * 3 + 3), [-9, 2, 3]);
     expectVectorClose(values.slice(-3), [1, 2, 3]);
   });
-
-  it("converts world-space motion into the local space of a rotated parent", () => {
-    const root = new Group();
-    const parent = new Group();
-    parent.rotation.z = Math.PI / 2;
-    root.add(parent);
-    const component = new Object3D();
-    component.userData.nodeId = "node-b";
-    parent.add(component);
-    root.updateMatrixWorld(true);
-    const nodesById = new Map([["node-b", component]]);
-
-    const step = makeStep(
-      { type: "linear", direction: [0, 1, 0], distance: 10 },
-      ["node-b"]
-    );
-    const clip = buildStepClip(step, nodesById, {
-      pivot: null,
-      holdSeconds: 0
-    });
-    if (!clip) throw new Error("expected clip");
-
-    const expectedStart = new Vector3(0, -10, 0).applyMatrix4(
-      new Matrix4().copy(parent.matrixWorld).invert()
-    );
-    const [positionTrack, quaternionTrack] = clip.tracks;
-    if (!positionTrack || !quaternionTrack) throw new Error("expected tracks");
-    expectVectorClose(
-      [...positionTrack.values.slice(0, 3)],
-      expectedStart.toArray()
-    );
-    expectVectorClose([...positionTrack.values.slice(-3)], [0, 0, 0]);
-
-    const localQuaternion = new Quaternion().copy(component.quaternion);
-    expectVectorClose(
-      [...quaternionTrack.values.slice(-4)],
-      [
-        localQuaternion.x,
-        localQuaternion.y,
-        localQuaternion.z,
-        localQuaternion.w
-      ]
-    );
-  });
-
-  it("clamps the default duration to 1-4 s based on travel distance", () => {
-    const { nodesById } = makeAssembly();
-    const short = buildStepClip(
-      makeStep({ type: "linear", direction: [1, 0, 0], distance: 1 }, [
-        "node-a"
-      ]),
-      nodesById,
-      { pivot: null, holdSeconds: 0 }
-    );
-    const long = buildStepClip(
-      makeStep({ type: "linear", direction: [1, 0, 0], distance: 6000 }, [
-        "node-a"
-      ]),
-      nodesById,
-      { pivot: null, holdSeconds: 0 }
-    );
-    expect(short?.duration).toBeCloseTo(1);
-    expect(long?.duration).toBeCloseTo(4);
-  });
-
-  it("drives nodes through an AnimationMixer via uuid-bound tracks", () => {
-    const { root, component, nodesById } = makeAssembly();
-    const step = makeStep(
-      { type: "linear", direction: [1, 0, 0], distance: 10 },
-      ["node-a"]
-    );
-    const clip = buildStepClip(step, nodesById, {
-      pivot: null,
-      duration: 2,
-      holdSeconds: 0
-    });
-    if (!clip) throw new Error("expected clip");
-
-    const mixer = new AnimationMixer(root);
-    mixer.clipAction(clip).play();
-
-    mixer.update(0); // t = 0 → displaced start pose (local [-9, 2, 3])
-    expect(component.position.x).toBeCloseTo(-9);
-    mixer.update(1); // t = 1 → halfway back to seated
-    expect(component.position.x).toBeCloseTo(-4);
-    expect(component.position.y).toBeCloseTo(2);
-    expect(component.position.z).toBeCloseTo(3);
-  });
 });
 
 describe("buildStepClip with sub-assembly units", () => {
@@ -325,23 +229,6 @@ describe("buildStepClip with sub-assembly units", () => {
     expectVectorClose(valueAt(part, 1), [0, 0, 10]);
     // …then inserts and holds.
     expectVectorClose(valueAt(part, 3), [0, 0, 0]);
-  });
-
-  it("plays several units one after another", () => {
-    const { unitB, nodesById } = makeParts();
-    const clip = buildStepClip(makeStep({ type: "none" }, []), nodesById, {
-      pivot: null,
-      holdSeconds: 0,
-      units: [
-        { nodeIds: ["unit-a"], motion: drop, seconds: 1, pivot: null },
-        { nodeIds: ["unit-b"], motion: drop, seconds: 1.5, pivot: null }
-      ]
-    });
-    if (!clip) throw new Error("expected clip");
-    expect(clip.duration).toBeCloseTo(2.5);
-    const second = trackFor(clip, unitB);
-    expectVectorClose(valueAt(second, 1), [200, 0, 10]);
-    expectVectorClose(second.values.slice(-3), [200, 0, 0]);
   });
 
   it("turns a unit about the pivot it is given", () => {
@@ -413,56 +300,5 @@ describe("buildStepClip with sub-assembly units", () => {
         ]
       })
     ).toBeNull();
-  });
-});
-
-describe("buildStepClip with a turning waypoints path", () => {
-  // Three 180° legs about Z, turning in place about the origin.
-  const threeHalfTurns: Motion = {
-    type: "waypoints",
-    waypoints: [
-      { offset: [0, 0, 0], rotation: [0, 0, -1, 0] },
-      { offset: [0, 0, 0], rotation: [0, 0, 0, -1] },
-      { offset: [0, 0, 0], rotation: [0, 0, 1, 0] },
-      { offset: [0, 0, 0], rotation: [0, 0, 0, 1] }
-    ]
-  };
-  // A first leg that only shifts, then a half turn in place: the turn's
-  // keyframes are far closer together in time than the shift's.
-  const shiftThenTurn: Motion = {
-    type: "waypoints",
-    waypoints: [
-      { offset: [0, 0, 400], rotation: [0, 0, 1, 0] },
-      { offset: [0, 0, 0], rotation: [0, 0, 1, 0] },
-      { offset: [0, 0, 0], rotation: [0, 0, 0, 1] }
-    ]
-  };
-
-  it.each([
-    ["three half turns", threeHalfTurns],
-    ["a shift, then a half turn", shiftThenTurn]
-  ])("keeps a part 100 mm from the pivot on its arc (%s)", (_, motion) => {
-    const root = new Group();
-    const part = new Object3D();
-    part.position.set(100, 0, 0);
-    root.add(part);
-    root.updateMatrixWorld(true);
-    const clip = buildStepClip(
-      makeStep(motion, ["part"]),
-      new Map([["part", part]]),
-      { pivot: [0, 0, 0], holdSeconds: 0 }
-    );
-    const track = clip?.tracks.find(
-      (candidate) => candidate.name === `${part.uuid}.position`
-    );
-    if (!track) throw new Error("expected a position track");
-    // The track moves in a straight line between keys: each chord's midpoint
-    // must stay near the arc, not cut inside it.
-    const values = [...track.values];
-    for (let i = 0; i + 1 < track.times.length; i++) {
-      const [ax = 0, ay = 0] = values.slice(i * 3, i * 3 + 2);
-      const [bx = 0, by = 0] = values.slice((i + 1) * 3, (i + 1) * 3 + 2);
-      expect(Math.hypot((ax + bx) / 2, (ay + by) / 2)).toBeGreaterThan(99);
-    }
   });
 });

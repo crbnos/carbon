@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import { getWorkerConcurrency } from "@carbon/config/machine";
 import { keyOf, loadBaseline } from "./baseline";
 import type { Check, Repo, Violation } from "./check";
 import { CHECKS } from "./checks";
@@ -22,7 +22,7 @@ export function runChecks(checks: Check[], repo: Repo): Finding[] {
 // Each worker reads its own inputs and parses the SQL itself, so a worker costs
 // memory (about 0.4 GB) and repeats work. Measured on a busy 14-core machine,
 // 4 workers were faster than 2, and 6 were slower than 4.
-const MAX_WORKERS = 4;
+const WORKER_COST = { cores: 1, memoryGB: 0.4, max: 4 };
 
 const WORKER = fileURLToPath(new URL("./run.worker.ts", import.meta.url));
 // The package runs its TypeScript source directly, in a worker thread too.
@@ -140,7 +140,7 @@ export function collectFindings(root: string = repoRoot()): Promise<Finding[]> {
   return findOnWorkers(
     CHECKS.map((check) => check.id),
     root,
-    Math.min(availableParallelism(), MAX_WORKERS)
+    getWorkerConcurrency("checks", WORKER_COST, { log: () => undefined })
   );
 }
 

@@ -7,7 +7,7 @@
 
 import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { updateBatchPropertyOrder } from "~/modules/inventory/inventory.server";
@@ -138,14 +138,15 @@ describe("updateBatchPropertyOrder", () => {
     await properties(company);
     const { assemblyId } = company;
 
-    const result = await updateBatchPropertyOrder(as.system(), {
-      itemId: assemblyId,
-      updates: [
-        { id: await idOf(company, assemblyId, "Second"), sortOrder: 1 },
-        { id: await idOf(company, assemblyId, "First"), sortOrder: 2 }
-      ]
-    });
-    expect(result.error).toBeNull();
+    unwrap(
+      await updateBatchPropertyOrder(as.system(), {
+        itemId: assemblyId,
+        updates: [
+          { id: await idOf(company, assemblyId, "Second"), sortOrder: 1 },
+          { id: await idOf(company, assemblyId, "First"), sortOrder: 2 }
+        ]
+      })
+    );
 
     expect(await labels(client, company, assemblyId)).toEqual([
       "Second",
@@ -170,7 +171,7 @@ describe("updateBatchPropertyOrder", () => {
         { id: await idOf(company, partId, "Heat number"), sortOrder: 3 }
       ]
     });
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
 
     expect(await labels(client, company, assemblyId)).toEqual([
       "First",
@@ -191,7 +192,7 @@ describe("updateBatchPropertyOrder", () => {
         { id: first, sortOrder: 3 }
       ]
     });
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
 
     expect(await labels(client, company, assemblyId)).toEqual([
       "First",

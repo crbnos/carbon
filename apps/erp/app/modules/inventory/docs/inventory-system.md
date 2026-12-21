@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/shared/shared.cost-layer-order 
 cd packages/api && pnpm exec vitest list src/stock-stripes
 ```
 
-- SQL alone: `tests/integration/sql/non-nettable-storage.test.sql`, `tests/integration/sql/backflush-split-across-bins.test.sql` (run by hand with psql).
+- SQL alone: `tests/integration/sql/non-nettable-storage.test.sql`, `tests/integration/sql/backflush-split-across-bins.test.sql` (they run in CI with the integration tests, `crbn test --integration`).
 - Project Issue, maintenance and service draws: `tests/integration/projects/post-project-issue/`, `tests/integration/resources/maintenance-issue-bins.test.ts`, `tests/integration/inventory/issue/service-job.test.ts`.
 
 ## Rules no test proves yet
@@ -58,7 +58,7 @@ An empty bin field never means "no storage unit". Each writer of a negative untr
 ## Never
 
 - Leave a bin empty on a stock-out and let it post to no storage unit.
-- Read on-hand from `trackedEntity`, or from the dead `itemInventory` table. Use the ledger reads.
+- Read on-hand from `trackedEntity`. Use the ledger reads.
 - Change the `itemStockQuantities` key without the `apply_item_stock_quantities` ON CONFLICT in the same release; between the two every ledger insert fails.
 - Write `storageUnit.effectiveNettable`, or walk the tree per row for a planning read.
 - Move stock an open inspection lot holds outside a release (`withInspectionRelease`); see `apps/erp/app/modules/quality/docs/inspection-system.md`.
@@ -83,9 +83,9 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
-- Scrap and unscrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
+- Scrap and unscrap: `.ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md`
 - Projects: `.ai/specs/2026-10-03-projects.md` (Project stock)
-- Inspection hold: `.ai/specs/2026-11-03-goods-in-inspection-hold.md`, `apps/erp/app/modules/quality/docs/inspection-system.md`
+- Inspection hold: `.ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md`, `apps/erp/app/modules/quality/docs/inspection-system.md`
 
 ## Code outside this folder
 

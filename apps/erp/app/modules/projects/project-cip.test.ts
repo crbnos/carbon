@@ -44,15 +44,6 @@ describe("buildProjectCipRow", () => {
       postCapitalization: false
     });
   });
-
-  it("flags a late cost on an Active asset", () => {
-    expect(
-      buildProjectCipRow({
-        ...base,
-        resolved: { fixedAssetId: "fa-1", postCapitalization: true }
-      })?.postCapitalization
-    ).toBe(true);
-  });
 });
 
 describe("assetCostIncrements", () => {

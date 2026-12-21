@@ -44,8 +44,7 @@ const chunkArray = <T>(items: T[], size: number): T[][] => {
  * with nothing stale cost nothing.
  */
 export const nightlyReplanFunction = inngest.createFunction(
-  { id: "nightly-replan", retries: 2 },
-  { cron: "0 1 * * *" },
+  { id: "nightly-replan", retries: 2, triggers: { cron: "0 1 * * *" } },
   async ({ step }) => {
     const serviceRole = getCarbonServiceRole();
 

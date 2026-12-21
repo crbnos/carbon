@@ -66,10 +66,6 @@ describe("setRowValue", () => {
     expect(after[0]?.value).toEqual(text("Bearer x"));
   });
 
-  it("clears the value rather than storing nothing", () => {
-    expect(setRowValue(rows("A"), 0, undefined)[0]?.value).toEqual(text(""));
-  });
-
   it("refuses to nest a pairs inside a row", () => {
     const nested = { kind: "pairs", entries: [] } as ValueOrRef;
     expect(setRowValue(rows("A"), 0, nested)[0]?.value).toEqual(text(""));

@@ -21,7 +21,6 @@ export async function renderPackingSlip({
   serviceRole,
   companyId,
   shipmentId,
-  locale,
   edit,
   valueCollector
 }: {
@@ -29,7 +28,6 @@ export async function renderPackingSlip({
   serviceRole: SupabaseClient<Database>;
   companyId: string;
   shipmentId: string;
-  locale: string;
   /** Draft edits to preview; omitted, the saved ones are read. */
   edit?: DocumentEdit | null;
   valueCollector?: ValueCollector;
@@ -39,7 +37,6 @@ export async function renderPackingSlip({
     serviceRole,
     companyId,
     shipmentId,
-    locale,
     edit
   }).catch((error: unknown) => {
     if (error instanceof DocumentNotFoundError) {

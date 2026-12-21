@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -28,7 +33,7 @@ async function kitIssue(
   lots: [id: string, quantity: number][]
 ) {
   const kit = `${company.prefix}-kit`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -76,7 +81,7 @@ async function kitIssue(
     .returning("id")
     .executeTakeFirstOrThrow();
 
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("trackedEntity")
       .values([

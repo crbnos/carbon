@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/database/precision";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -35,7 +35,7 @@ async function addTransfer(
   line: { itemId: string; quantity: number }
 ) {
   const id = `${f.prefix}-pst-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("projectStockTransfer")
       .values({

@@ -89,7 +89,7 @@ export type SearchLine = {
  */
 export function withSearchLines<Columns extends string>(
   columns: Columns,
-  args: { forScreen?: boolean; search: string | null }
+  args: { forScreen?: boolean; search?: string | null }
 ): Columns {
   return (
     args.forScreen && searchTerms(args.search).length > 0

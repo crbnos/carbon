@@ -15,8 +15,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -66,7 +66,7 @@ test.beforeAll(async ({ db }) => {
   ).processId;
 
   madeItemId = `${f.prefix}-assembly-2`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -201,7 +201,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
 
   test("a procedure applied to a job operation", async () => {
     const target = await createJob(f, "procedure");
-    const procedure = await seed(f, async (trx) => {
+    const procedure = await seedBatch(f, async (trx) => {
       const row = await trx
         .insertInto("procedure")
         .values({
@@ -238,7 +238,7 @@ describe("copying an Inspection step keeps its photo captures", () => {
 
   test("an assembly instruction synced to a job operation", async () => {
     const target = await createJob(f, "assembly");
-    const instruction = await seed(f, async (trx) => {
+    const instruction = await seedBatch(f, async (trx) => {
       const model = await trx
         .insertInto("modelUpload")
         .values({

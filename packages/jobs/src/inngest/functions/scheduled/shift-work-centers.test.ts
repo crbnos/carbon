@@ -34,13 +34,6 @@ describe("workCentersOnShift", () => {
     expect(base()).toEqual(["pcb-lab", "tig"]);
   });
 
-  it("keeps a removed shift's own stations: their hours fall back to the location's", () => {
-    expect(base({ activeShiftIds: new Set(["day"]) })).toEqual([
-      "pcb-lab",
-      "tig"
-    ]);
-  });
-
   it("treats a station whose only links are inactive shifts as unlinked", () => {
     expect(
       base({

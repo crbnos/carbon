@@ -3,7 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sql } from "kysely";
+import {
+  AliasNode,
+  type KyselyPlugin,
+  type OperationNode,
+  type QueryId,
+  RawNode,
+  type RootOperationNode,
+  SelectQueryNode,
+  sql,
+  TableNode
+} from "kysely";
 import { vi } from "vitest";
 import type { Connect } from "./database";
 
@@ -41,6 +51,30 @@ export async function waitUntilBlocked(
   );
 }
 
+/** Waits until any connection waits on a lock `blocker` holds, or until
+ *  `finished()`. For a write whose connection the test cannot name: a pool's,
+ *  or PostgREST's. `monitor` is a connection of its own: the worker's may be
+ *  the one that waits. */
+export async function waitUntilAnyBlockedBy(
+  monitor: Db,
+  blocker: number,
+  finished: () => boolean
+) {
+  await vi.waitUntil(
+    async () => {
+      if (finished()) return true;
+      const { rows } = await sql<{ blocked: boolean }>`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_stat_activity
+        WHERE ${blocker} = ANY(pg_blocking_pids(pid))
+      ) AS blocked
+    `.execute(monitor);
+      return rows[0]?.blocked;
+    },
+    { timeout: 15_000, interval: 20 }
+  );
+}
+
 /** Runs every post at once, each on its own connection, while another
  *  connection holds `FOR UPDATE` on one row. The row is released only when
  *  every post waits on a lock, so they all read before any of them writes:
@@ -48,7 +82,10 @@ export async function waitUntilBlocked(
  *  Returns the posts' results in order. */
 export async function raceBehindRowLock<T>(
   connect: Connect,
-  row: { table: "trackedEntity"; id: string },
+  row: {
+    table: "trackedEntity" | "materialRequest" | "jobOperation" | "serviceJob";
+    id: string;
+  },
   posts: Array<(db: Db) => Promise<T>>
 ): Promise<T[]> {
   const holder = await connect();
@@ -74,5 +111,75 @@ export async function raceBehindRowLock<T>(
     return await Promise.all(started);
   } finally {
     await Promise.allSettled(started);
+  }
+}
+
+/** The first table a raw query names (`sql.table` nests it in a raw node). */
+function rawTable(node: OperationNode): string | undefined {
+  if (TableNode.is(node)) return node.table.identifier.name;
+  if (!RawNode.is(node)) return undefined;
+  for (const parameter of node.parameters) {
+    const table = rawTable(parameter);
+    if (table) return table;
+  }
+  return undefined;
+}
+
+/** The table a select reads first, through any alias: the builder's first
+ *  `from`, or the first `sql.table` of a raw query that starts as a select
+ *  (`many`, `single`). */
+function firstTable(node: RootOperationNode): string | undefined {
+  if (RawNode.is(node)) {
+    if (!/^\s*select\b/i.test(node.sqlFragments[0] ?? "")) return undefined;
+    return rawTable(node);
+  }
+  if (!SelectQueryNode.is(node)) return undefined;
+  const from = node.from?.froms[0];
+  const table = from && AliasNode.is(from) ? from.node : from;
+  return table && TableNode.is(table) ? table.table.identifier.name : undefined;
+}
+
+/** `db`, but `between` runs once: after the `nth` select from `table` has
+ *  returned its rows and before the code that ran it reads them. Work that
+ *  lands between an operation's read and what it does with it. */
+export function pausingAfterSelect(
+  db: Db,
+  table: string,
+  between: () => Promise<void>,
+  nth = 1
+): Db {
+  const matching = new WeakSet<QueryId>();
+  let seen = 0;
+  const plugin: KyselyPlugin = {
+    transformQuery({ node, queryId }) {
+      if (firstTable(node) === table) matching.add(queryId);
+      return node;
+    },
+    async transformResult({ result, queryId }) {
+      if (matching.has(queryId) && ++seen === nth) await between();
+      return result;
+    }
+  };
+  return db.withPlugin(plugin);
+}
+
+/** `work`, or a failure naming `what` after `ms`: a write paused inside
+ *  another's lock would otherwise wait for it forever. */
+export async function within<T>(
+  work: Promise<T>,
+  ms: number,
+  what: string
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${what} did not finish within ${ms} ms`)),
+      ms
+    );
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
   }
 }

@@ -11,8 +11,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -41,7 +41,7 @@ test.beforeAll(async ({ db }) => {
   checkboxPath = `${f.companyId}/job/${operationId}/step/def/scan.png`;
   portalId = crypto.randomUUID();
 
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const steps = await trx
       .insertInto("jobOperationStep")
       .values([

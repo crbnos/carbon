@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { MaterialRequestDelivery } from "@carbon/database/material-request";
 import { round } from "@carbon/database/precision";
 
 type LineFeedShortage =
@@ -16,8 +17,8 @@ type StockTransferLineRow =
 
 export type LineFeedRequestInput = Pick<
   MaterialRequestRow,
-  "id" | "workCenterId" | "itemId" | "createdAt" | "note"
->;
+  "id" | "workCenterId" | "itemId" | "createdAt" | "note" | "quantity"
+> & { delivery: MaterialRequestDelivery };
 
 export type LineFeedTransferInput = Pick<
   StockTransferLineRow,
@@ -44,6 +45,13 @@ export type LineFeedRow = {
   stockStatus?: "out" | "low";
   createdAt: string | null;
   materialRequestId?: string;
+  /**
+   * How much a request asks for. Not `quantity`, which the board sums as
+   * stock to bring: a request is fed by delivering it, not by those counts.
+   */
+  asked?: number | null;
+  /** What delivering a request does to its job. */
+  delivery?: MaterialRequestDelivery;
   stockTransferId?: string;
   note?: string | null;
   /** Where to grab a part the station is short of. Set by `buildLaneBoard`. */
@@ -113,6 +121,8 @@ export function buildLineFeedRows({
       quantity: null,
       createdAt: request.createdAt,
       materialRequestId: request.id,
+      asked: request.quantity,
+      delivery: request.delivery,
       note: request.note
     }));
 

@@ -20,10 +20,10 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
   TIME_ZONE,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -86,7 +86,7 @@ async function drawn(company: Company) {
 
 /** A serial assembly with a sequence (SN-001, SN-002, ...) and the timing set. */
 async function serialSetup(company: Company, timing: SerialNumberTiming) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Serial" })
@@ -126,7 +126,7 @@ async function untouchedSerialJob(
     .where("jobId", "=", job.jobId)
     .where("parentMaterialId", "is", null)
     .executeTakeFirstOrThrow();
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: "Ready", quantity })
@@ -168,7 +168,7 @@ async function untouchedSerialJob(
 
 /** The item's own timing, overriding the company's (null follows it). */
 async function itemTiming(company: Company, timing: SerialNumberTiming | null) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("itemSerialSequence")
       .set({ serialNumberTiming: timing })
@@ -431,7 +431,7 @@ describe("serial number timing", () => {
   }) => {
     const f = await createCompany(db);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("item")
         .set({ itemTrackingType: "Batch" })
@@ -465,7 +465,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 2
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-001", quantity: 1 },
@@ -484,7 +484,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "jobCreation");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -497,7 +497,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 2
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     // Received against the seed, which stays one unnumbered entity.
     expect(await units(f, job.makeMethodId)).toEqual([
@@ -545,7 +545,7 @@ describe("serial number timing", () => {
       quantityComplete: 3
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await units(f, job.makeMethodId)).toEqual([
       expect.objectContaining({ readableId: null, quantity: 2 })
     ]);
@@ -569,7 +569,7 @@ describe("serial number timing", () => {
       locationId: f.locationId
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await units(f, job.makeMethodId)).toEqual([
       expect.objectContaining({ readableId: null, quantity: 3 })
     ]);
@@ -664,12 +664,9 @@ describe("serial number timing", () => {
       { jobId: job.jobId, quantityComplete: 2 }
     );
 
-    expect(result).toEqual({
-      data: {
-        jobId: job.jobId,
-        warning: expect.any(String)
-      },
-      error: null
+    expect(result).toBeOk({
+      jobId: job.jobId,
+      warning: expect.any(String)
     });
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-001", quantity: 1 },
@@ -706,7 +703,7 @@ describe("serial number timing", () => {
       expect.objectContaining({ readableId: null, quantity: 2 })
     ]);
     // A fourth unit added to the job afterwards is held by no row.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("job")
         .set({ quantity: 4 })
@@ -718,7 +715,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 4
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-001", quantity: 1 },
@@ -775,7 +772,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 3
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: "SN-002", quantity: 1 },
@@ -790,7 +787,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -824,7 +821,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 3
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     // Received against the seed the replacement carries on.
     expect(await receivedUnits(f, job.jobId)).toEqual([
@@ -838,7 +835,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -866,7 +863,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 3
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
 
     // The finished unit on its own, the other two against the seed.
     const received = await receivedUnits(f, job.jobId);
@@ -882,7 +879,7 @@ describe("serial number timing", () => {
     const f = await createCompany(db);
     await stockPart(f, 20);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .deleteFrom("itemSerialSequence")
         .where("itemId", "=", f.assemblyId)
@@ -891,7 +888,7 @@ describe("serial number timing", () => {
     });
     const job = await untouchedSerialJob(f, "7e", 3);
     // The job quantity is raised after its seed of three was made.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("job")
         .set({ quantity: 4 })
@@ -903,14 +900,14 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 5
     });
-    expect(beyond.error?.category).toBe("rule");
+    expect(beyond).toBeRefused({ category: "rule" });
     expect(await receivedUnits(f, job.jobId)).toEqual([]);
 
     const result = await completeJob(contextFor(f), {
       jobId: job.jobId,
       quantityComplete: 4
     });
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await receivedUnits(f, job.jobId)).toEqual([
       { readableId: null, quantity: 4 }
     ]);
@@ -928,7 +925,7 @@ describe("serial number timing", () => {
       jobId: job.jobId,
       quantityComplete: 1
     });
-    expect(completed.error).toBeNull();
+    expect(completed).toBeOk();
     const received = (await units(f, job.makeMethodId)).find(
       (unit) => unit.readableId === "SN-001"
     );
@@ -1067,7 +1064,7 @@ describe("serial number timing", () => {
     await stockPart(f, 20);
     await serialSetup(f, "jobRelease");
     const job = await untouchedSerialJob(f, "8", 3);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("job")
         .set({ status: "Planned" })
@@ -1091,8 +1088,8 @@ describe("serial number timing", () => {
       jobIds: [job.jobId],
       purchaseOrdersBySupplierId: {}
     });
-    expect(released.error).toBeNull();
-    expect(released.data?.failure).toBeNull();
+    expect(released).toBeOk();
+    expect(released.unwrap().failure).toBeNull();
 
     expect(
       (await units(f, job.makeMethodId)).map((unit) => [
@@ -1167,9 +1164,9 @@ describe("serial number timing", () => {
       jobIds: releaseIds,
       purchaseOrdersBySupplierId: {}
     });
-    expect(released.error).toBeNull();
-    expect(released.data?.failure).toBeNull();
-    expect(released.data?.releasedJobIds).toEqual(releaseIds);
+    expect(released).toBeOk();
+    expect(released.unwrap().failure).toBeNull();
+    expect(released.unwrap().releasedJobIds).toEqual(releaseIds);
     expect(await rows(heldJob.jobId)).toEqual(before);
     expect((await rows(peerJob.jobId)).map((row) => row.readableId)).toEqual([
       "SN-001",
@@ -1314,7 +1311,7 @@ describe("serial number timing", () => {
 
     // The company numbers at production; this item at creation, so the
     // job's units are numbered when it is created.
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("companySettings")
         .set({ serialNumberTiming: "production" })
@@ -1345,7 +1342,7 @@ describe("serial number timing", () => {
   }) => {
     const f = await createCompany(db);
     await serialSetup(f, "production");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("itemSerialSequence")
         .set({ prefix: "%{location}-%{yyyy}-", suffix: "-X", next: 41 })

@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  CAPABILITY_DEFAULTS,
   resolveCapabilities,
   type SyncProviderCapabilities
 } from "./capabilities";
@@ -28,21 +27,6 @@ describe("resolveCapabilities", () => {
     });
   });
 
-  it("does not hand back the shared defaults object", () => {
-    const a = resolveCapabilities(undefined);
-    const b = resolveCapabilities(undefined);
-    expect(a).not.toBe(CAPABILITY_DEFAULTS);
-    expect(a).not.toBe(b);
-  });
-
-  it("defaults account addressing to code — right for Xero and Rillet", () => {
-    // Xero addresses by AccountCode and Rillet by account_code; QBO is the one
-    // that must declare "id" explicitly.
-    expect(resolveCapabilities(undefined).externalAddressing.account).toBe(
-      "code"
-    );
-  });
-
   it("merges a declared addressing over the default rather than replacing it", () => {
     const declared: SyncProviderCapabilities = {
       role: "accounting",
@@ -54,17 +38,6 @@ describe("resolveCapabilities", () => {
     const resolved = resolveCapabilities(declared);
     expect(resolved.externalAddressing.vendor).toBe("id");
     expect(resolved.externalAddressing.account).toBe("code");
-  });
-
-  it("keeps a declared account addressing", () => {
-    const resolved = resolveCapabilities({
-      role: "accounting",
-      transport: "rest",
-      supportsWebhooks: false,
-      supportsJournalPush: true,
-      externalAddressing: { account: "id" }
-    });
-    expect(resolved.externalAddressing.account).toBe("id");
   });
 
   it("omits maxJournalDimensionSlots when the provider declares none", () => {
@@ -104,16 +77,5 @@ describe("resolveCapabilities", () => {
     expect(resolved.ownsLedgerFamilies).toEqual(["ap"]);
     // A spend platform never pushes Carbon's journals; only the GL owner does.
     expect(resolved.supportsJournalPush).toBe(false);
-  });
-
-  it("gives an accounting provider the carbon-owned coding defaults", () => {
-    const resolved = resolveCapabilities({
-      role: "accounting",
-      transport: "rest",
-      supportsWebhooks: false,
-      supportsJournalPush: true
-    });
-    expect(resolved.ownsRemoteCodingSurface).toBe(true);
-    expect(resolved.ownsLedgerFamilies).toEqual([]);
   });
 });

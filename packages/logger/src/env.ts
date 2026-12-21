@@ -10,7 +10,7 @@
  * logger un-importable in bare contexts (tests, scripts, edge). Logging must be
  * a true leaf. We read the two non-secret vars we need directly.
  */
-type EnvName = "LOG_LEVEL" | "NODE_ENV";
+type EnvName = "LOG_LEVEL" | "NODE_ENV" | "VITEST";
 
 export function readEnv(name: EnvName): string | undefined {
   if (typeof document !== "undefined") {

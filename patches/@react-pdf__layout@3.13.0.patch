@@ -1,0 +1,58 @@
+diff --git a/lib/index.cjs b/lib/index.cjs
+index 5cac161674c0a70a05d5fd6fa9d9c83cc86112b8..f2f6a99439d233853c0de64c0ac9dc684a6112d2 100644
+--- a/lib/index.cjs
++++ b/lib/index.cjs
+@@ -635,12 +635,21 @@ const loadYoga = async () => {
+   if (!instance) {
+     // Yoga WASM binaries must be asynchronously compiled and loaded
+     // to prevent Event emitter memory leak warnings, Yoga must be loaded only once
+-    instance = await Yoga__namespace.loadYoga();
++    // Patched: keep the load's promise, not its result. Renders that started
++    // before the first load finished each loaded their own Yoga, and one
++    // made a node from one Yoga with the other's Config ("Expected null or
++    // instance of Config, got an instance of Config"). A failed load is
++    // retried by the next render.
++    instance = Yoga__namespace.loadYoga().catch(error => {
++      instance = undefined;
++      throw error;
++    });
+   }
+-  const config = instance.Config.create();
++  const yoga = await instance;
++  const config = yoga.Config.create();
+   config.setPointScaleFactor(0);
+   const node = {
+-    create: () => instance.Node.createWithConfig(config)
++    create: () => yoga.Node.createWithConfig(config)
+   };
+   return {
+     node
+diff --git a/lib/index.js b/lib/index.js
+index 273eee1ebe179d5614f63720556e2edbcff53b6d..04bd89c184be43085445b1fa6d8c2e2c33027fe2 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -605,12 +605,21 @@ const loadYoga = async () => {
+   if (!instance) {
+     // Yoga WASM binaries must be asynchronously compiled and loaded
+     // to prevent Event emitter memory leak warnings, Yoga must be loaded only once
+-    instance = await Yoga.loadYoga();
++    // Patched: keep the load's promise, not its result. Renders that started
++    // before the first load finished each loaded their own Yoga, and one
++    // made a node from one Yoga with the other's Config ("Expected null or
++    // instance of Config, got an instance of Config"). A failed load is
++    // retried by the next render.
++    instance = Yoga.loadYoga().catch(error => {
++      instance = undefined;
++      throw error;
++    });
+   }
+-  const config = instance.Config.create();
++  const yoga = await instance;
++  const config = yoga.Config.create();
+   config.setPointScaleFactor(0);
+   const node = {
+-    create: () => instance.Node.createWithConfig(config)
++    create: () => yoga.Node.createWithConfig(config)
+   };
+   return {
+     node

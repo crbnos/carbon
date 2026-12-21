@@ -23,19 +23,13 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { BoardContainer, ColumnCard } from "./components/ColumnCard";
-import type { Column, DisplaySettings, Item } from "./types";
+import type { Column, DisplaySettings, Item, Progress } from "./types";
 import { coordinateGetter, hasDraggableData } from "./utils";
 
 // Module constants: a new options object makes a new sensor, and with it new
 // listeners for every draggable on every render.
 const KEYBOARD_SENSOR_OPTIONS = { coordinateGetter };
-
-interface Progress {
-  totalDuration: number;
-  progress: number;
-  active: boolean;
-  employees?: Set<string>;
-}
+const NO_ITEMS: Item[] = [];
 
 type KanbanProps = {
   columns: Column[];
@@ -73,6 +67,18 @@ const Kanban = ({
   }, [storedOrder]);
 
   const [activeColumn, setActiveColumn] = useState<Column | null>(null);
+
+  // One pass over the items, so a column's list keeps its identity between
+  // renders that do not change the items (the progress tick).
+  const itemsByColumn = useMemo(() => {
+    const byColumn = new Map<string, Item[]>();
+    for (const item of items) {
+      const list = byColumn.get(item.columnId);
+      if (list) list.push(item);
+      else byColumn.set(item.columnId, [item]);
+    }
+    return byColumn;
+  }, [items]);
 
   const sensors = useSensors(
     useSensor(MouseSensor),
@@ -146,7 +152,7 @@ const Kanban = ({
               <ColumnCard
                 key={col.id}
                 column={col}
-                items={items.filter((item) => item.columnId === col.id)}
+                items={itemsByColumn.get(col.id) ?? NO_ITEMS}
                 progressByItemId={progressByItemId}
                 {...displaySettings}
               />
@@ -163,9 +169,7 @@ const Kanban = ({
                 <ColumnCard
                   isOverlay
                   column={activeColumn}
-                  items={items.filter(
-                    (item) => item.columnId === activeColumn.id
-                  )}
+                  items={itemsByColumn.get(activeColumn.id) ?? NO_ITEMS}
                   progressByItemId={progressByItemId}
                   {...displaySettings}
                 />

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { sql } from "kysely";
-import { type Company, createJob, seed, USER } from "./company";
+import { type Company, createJob, seedBatch, USER } from "./company";
 
 /**
  * A job of serial units SN-001…, each its own row and Available, as after an
@@ -17,7 +17,7 @@ export async function serialJob(f: Company, quantity: number) {
     .where("jobId", "=", job.jobId)
     .where("parentMaterialId", "is", null)
     .executeTakeFirstOrThrow();
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Serial" })
@@ -61,7 +61,7 @@ export async function serialJob(f: Company, quantity: number) {
 }
 
 export async function holdUnits(f: Company, on: boolean) {
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("companySettings")
       .set({ holdUnitsWithOpenIssues: on })
@@ -85,7 +85,7 @@ export async function raiseIssueOnUnit(
   issueNumber: number
 ) {
   const issueId = `${f.prefix}-issue-${issueNumber}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("nonConformanceType")
       .values({

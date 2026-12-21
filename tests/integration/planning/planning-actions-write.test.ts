@@ -12,8 +12,8 @@ import { writePlanningActions } from "@packages/planning/src/mrp/planning-action
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import {
@@ -117,7 +117,7 @@ async function actionsOf(companyId: string) {
 
 async function purchaseOrderLine(of: Company, key: string): Promise<string> {
   const id = `${of.prefix}-pol-${key}`;
-  await seed(of, async (trx) => {
+  await seedBatch(of, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: of.supplierId, companyId: of.companyId })
@@ -210,6 +210,34 @@ describe("writePlanningActions", () => {
       ["Order", 7, null]
     ]);
     expect(await actionsOf(other.companyId)).toEqual([]);
+  });
+
+  test("writes an Overdue on a purchase order line with its flags", async () => {
+    const purchaseOrderLineId = await purchaseOrderLine(f, "overdue");
+    await write([
+      candidate({
+        purchaseOrderLineId,
+        type: "Overdue",
+        isASAP: true,
+        requiresManualAction: true
+      })
+    ]);
+
+    const stored = await f.db
+      .selectFrom("planningAction")
+      .select(["type", "isASAP", "requiresManualAction"])
+      .where("companyId", "=", f.companyId)
+      .where("purchaseOrderLineId", "=", purchaseOrderLineId)
+      .execute();
+    expect(stored).toEqual([
+      { type: "Overdue", isASAP: true, requiresManualAction: true }
+    ]);
+  });
+
+  // A change action names exactly one order (planningAction_change_target_chk).
+  test("refuses an Overdue that names no order", async () => {
+    await expect(write([candidate({ type: "Overdue" })])).rejects.toThrow();
+    expect(await actionsOf(f.companyId)).toEqual([]);
   });
 
   // Its insert would fail on the foreign key and the whole run with it.

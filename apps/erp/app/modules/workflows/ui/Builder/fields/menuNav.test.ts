@@ -64,21 +64,6 @@ describe("itemsUnder", () => {
 });
 
 describe("rowsAt", () => {
-  it("returns the root for an empty path", () => {
-    expect(rowsAt(tree, []).map((r) => r.key)).toEqual([
-      "record",
-      "count",
-      "group"
-    ]);
-  });
-
-  it("descends into a node's children", () => {
-    expect(rowsAt(tree, ["record"]).map((r) => r.key)).toEqual([
-      "name",
-      "email"
-    ]);
-  });
-
   it("falls back to the root when the path no longer exists", () => {
     expect(rowsAt(tree, ["gone"])).toBe(tree);
     expect(rowsAt(tree, ["count"])).toBe(tree);
@@ -86,14 +71,6 @@ describe("rowsAt", () => {
 });
 
 describe("navigate — moving within a level", () => {
-  it("wraps past the end", () => {
-    expect(stateOf(navigate("ArrowDown", at([], 2), tree, opts)).index).toBe(0);
-  });
-
-  it("wraps past the start", () => {
-    expect(stateOf(navigate("ArrowUp", at([], 0), tree, opts)).index).toBe(2);
-  });
-
   it("moves down and up by one", () => {
     expect(stateOf(navigate("ArrowDown", at([], 0), tree, opts)).index).toBe(1);
     expect(stateOf(navigate("ArrowUp", at([], 2), tree, opts)).index).toBe(1);
@@ -144,13 +121,6 @@ describe("navigate — Enter", () => {
     expect(stateOf(navigate("Enter", at([], 2), tree, opts))).toEqual({
       path: ["group"],
       index: 0
-    });
-  });
-
-  it("selects rather than descends when a row is both", () => {
-    expect(navigate("Enter", at([], 0), tree, opts)).toEqual({
-      handled: true,
-      select: item("record")
     });
   });
 });

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import {
   Hidden,
   ValidatedForm,
@@ -159,7 +160,7 @@ export async function action({ request }: ActionFunctionArgs) {
       if (result.error) {
         return refuse(
           result.error,
-          result.error.code === "23505"
+          classify(result.error)?.kind === "duplicate"
             ? "A state with this name already exists"
             : "Failed to save the state"
         );
@@ -212,7 +213,7 @@ export async function action({ request }: ActionFunctionArgs) {
       if (result.error) {
         return refuse(
           result.error,
-          result.error.code === "23505"
+          classify(result.error)?.kind === "duplicate"
             ? "A label with this name already exists"
             : "Failed to save the label"
         );
@@ -339,6 +340,7 @@ export default function ProjectsSettingsRoute() {
                 <Trans>Require approval of timesheets</Trans>
               </span>
               <Switch
+                aria-label={t`Require approval of timesheets`}
                 checked={companySettings.timesheetApprovalRequired ?? false}
                 onCheckedChange={(checked) =>
                   toggle("timesheetApproval", checked)
@@ -367,6 +369,7 @@ export default function ProjectsSettingsRoute() {
                 <Trans>Require an element on every project charge</Trans>
               </span>
               <Switch
+                aria-label={t`Require an element on every project charge`}
                 checked={companySettings.requireProjectElement ?? false}
                 onCheckedChange={(checked) => toggle("requireElement", checked)}
                 disabled={isToggling}
@@ -394,6 +397,7 @@ export default function ProjectsSettingsRoute() {
                 <Trans>Use DCAA controls</Trans>
               </span>
               <Switch
+                aria-label={t`Use DCAA controls`}
                 checked={isDcaa}
                 onCheckedChange={toggleGovernmentContracting}
                 disabled={isToggling}

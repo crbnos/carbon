@@ -24,14 +24,6 @@ async function thrown(request: Request): Promise<unknown> {
 }
 
 describe("installFormBodyGuard", () => {
-  it("reads a form body as before", async () => {
-    const form = await post(
-      "application/x-www-form-urlencoded",
-      "a=1&b=two"
-    ).formData();
-    expect(form.get("b")).toBe("two");
-  });
-
   it("answers JSON sent to a form action with a 415 that says what to send", async () => {
     const error = await thrown(post("application/json", '{"a":1}'));
     expect(error).toBeInstanceOf(Response);

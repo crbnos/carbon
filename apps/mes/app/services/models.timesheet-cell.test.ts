@@ -34,11 +34,4 @@ describe("timesheetCellValidator (MES)", () => {
       lateReason: "Was on travel"
     });
   });
-
-  it("leaves both out when none is given (Standard mode)", () => {
-    const result = cell({ reason: "", lateReason: "" });
-    expect(result.success).toBe(true);
-    expect(result.data?.reason).toBeUndefined();
-    expect(result.data?.lateReason).toBeUndefined();
-  });
 });

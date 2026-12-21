@@ -42,12 +42,15 @@ export function companiesToPropose(db: Kysely<KyselyDatabase>) {
 }
 
 export const revenueRecognitionProposalFunction = inngest.createFunction(
-  { id: "revenue-recognition-proposal", retries: 2 },
-  // Noon UTC on the 1st: every inhabited zone (UTC-11 … UTC+14) is already on
-  // the 1st or 2nd, so priorMonthEnd() names the month that just closed. At
-  // 06:00 UTC a Pacific-time company would still be on the last day of the
-  // prior month and be proposed a run for the month before that.
-  { cron: "0 12 1 * *" },
+  {
+    id: "revenue-recognition-proposal",
+    retries: 2,
+    // Noon UTC on the 1st: every inhabited zone (UTC-11 … UTC+14) is already on
+    // the 1st or 2nd, so priorMonthEnd() names the month that just closed. At
+    // 06:00 UTC a Pacific-time company would still be on the last day of the
+    // prior month and be proposed a run for the month before that.
+    triggers: { cron: "0 12 1 * *" }
+  },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
     const scheduled = await step.run("find-companies", async () => {

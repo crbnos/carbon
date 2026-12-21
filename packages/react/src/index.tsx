@@ -174,7 +174,7 @@ import {
   EnumerableAsText,
   useEnumerableAsText
 } from "./Enumerable";
-import { ErrorReason, errorDescription, toastError } from "./ErrorReason";
+import { errorDescription, toastError } from "./ErrorReason";
 import { File } from "./File";
 import {
   FormControl,
@@ -328,6 +328,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup
 } from "./Resizable";
+import { type MentionAttrs, RichText } from "./RichText";
 import { ScrollArea, ScrollBar } from "./ScrollArea";
 import {
   Select,
@@ -424,6 +425,7 @@ import {
   optionLabelText,
   reactNodeToString
 } from "./utils/react";
+import { openedByShortcut } from "./utils/shortcutOpen";
 import { useViewport, ViewportProvider } from "./Viewport";
 import { VStack } from "./VStack";
 
@@ -603,7 +605,6 @@ export {
   dockMenuRowClassName,
   Enumerable,
   EnumerableAsText,
-  ErrorReason,
   errorDescription,
   File,
   FormControl,
@@ -620,6 +621,8 @@ export {
   HoverCardTrigger,
   HStack,
   HTML,
+  type MentionAttrs,
+  RichText,
   hasOpenDialog,
   hasWorkInstruction,
   IconButton,
@@ -711,6 +714,7 @@ export {
   NumberInputStepper,
   navRailItemClasses,
   OperatingSystemContextProvider,
+  openedByShortcut,
   optionLabelText,
   Paragraph,
   Popover,

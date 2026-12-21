@@ -11,8 +11,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -31,7 +31,7 @@ describe("NCR scrap source bins", () => {
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
     quarantine = `${f.prefix}-q`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values([
@@ -70,7 +70,7 @@ describe("NCR scrap source bins", () => {
     stock: { storageUnitId: string | null; quantity: number }[]
   ) {
     const itemId = `${f.prefix}-item-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -117,7 +117,7 @@ describe("NCR scrap source bins", () => {
     rows: { itemId: string; disposition: Disposition; quantity: number }[]
   ) {
     const issueId = `${f.prefix}-ncr-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const type = await trx
         .selectFrom("nonConformanceType")
         .select("id")
@@ -258,7 +258,7 @@ describe("NCR scrap source bins", () => {
       { storageUnitId: quarantine, quantity: 2 },
       { storageUnitId: binA, quantity: 10 }
     ]);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("inspection")
         .values({
@@ -296,7 +296,7 @@ describe("NCR scrap source bins", () => {
     const itemId = await itemWithStock("lot-short", [
       { storageUnitId: quarantine, quantity: 4 }
     ]);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("inspection")
         .values({

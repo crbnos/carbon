@@ -1,4 +1,4 @@
--- Goods-in inspection hold (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md).
+-- Goods-in inspection hold (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md).
 -- A received part with a receipt inspection plan goes to the location's
 -- inspection storage unit and stays held there until quality decides its lot.
 -- The guard that enforces the hold is a statement handler on itemLedger

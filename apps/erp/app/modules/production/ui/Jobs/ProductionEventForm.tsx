@@ -32,6 +32,7 @@ import {
   Submit,
   WorkCenter
 } from "~/components/Form";
+import PauseReason from "~/components/Form/PauseReasonPicker";
 import { usePermissions } from "~/hooks";
 import { productionEventValidator } from "../../production.models";
 
@@ -142,6 +143,7 @@ const ProductionEventForm = ({
                 minValue={startTime}
                 onChange={setEndTime}
               />
+              <PauseReason name="pauseReasonId" label={t`Pause Reason`} />
               <TextArea name="notes" label={t`Notes`} />
             </VStack>
           </DrawerBody>

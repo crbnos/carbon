@@ -48,7 +48,6 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { distinctItemText } from "@carbon/utils/items";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
@@ -98,6 +97,7 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
 import { useIsDefaultOperationDescription } from "~/components/Form/Process";
@@ -122,6 +122,7 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
   AddStepActions,
@@ -152,7 +153,7 @@ import type { action as editQuoteOperationStepAction } from "~/routes/x+/quote+/
 import type { action as newQuoteOperationStepAction } from "~/routes/x+/quote+/methods+/operation.step.new";
 import type { action as editQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.$id";
 import type { action as newQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.new";
-import { useItems, useTools } from "~/stores";
+import { useTools } from "~/stores";
 import { path } from "~/utils/path";
 import { quoteOperationValidator } from "../../sales.models";
 import type { Quotation } from "../../types";
@@ -297,26 +298,7 @@ const QuoteBillOfProcess = ({
   const permissions = usePermissions();
   const { id: userId } = useUser();
 
-  const [allItems] = useItems();
-
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name
-            ? distinctItemText(item.name, item.readableIdWithRevision)
-            : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const addOperationButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -1070,12 +1052,19 @@ function AttributesForm({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={null}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
 
             <AddStepActions
@@ -1331,12 +1320,19 @@ function AttributesListItem({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={attribute.photoCaptures}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <HStack className="w-full justify-end" spacing={2}>
               <Button variant="secondary" onClick={disclosure.onClose}>
@@ -1734,7 +1730,8 @@ function OperationForm({
         return rest;
       });
       toast.success(isNew ? t`Operation created` : t`Operation updated`);
-      onSubmit();
+      // A new operation stays open: its other tabs unlock only once it is saved.
+      if (!isNew) onSubmit();
     }
   });
   const { carbon } = useCarbon();

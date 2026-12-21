@@ -6,7 +6,7 @@
 // outside-processing line stocks nothing (the job it serves is the supply),
 // so counting it too made planning see a job's quantity twice.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 
 async function openPurchaseOrder(
@@ -15,7 +15,7 @@ async function openPurchaseOrder(
   purchaseOrderType: "Purchase" | "Outside Processing"
 ) {
   const purchaseOrderId = `${company.prefix}-po-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })

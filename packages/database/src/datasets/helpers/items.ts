@@ -214,6 +214,8 @@ export async function addBopOperation(
     operationUnitCost?: number;
     procedureId?: string;
     inspectionDocumentId?: string;
+    /** A TipTap document (`RICH`, `richWithMentions`). */
+    workInstruction?: string;
   } = {}
 ): Promise<string> {
   return insertId(ctx, "methodOperation", {
@@ -231,6 +233,7 @@ export async function addBopOperation(
     operationLeadTime: opts.operationLeadTime ?? 0,
     operationUnitCost: opts.operationUnitCost ?? 0,
     procedureId: opts.procedureId ?? null,
-    inspectionDocumentId: opts.inspectionDocumentId ?? null
+    inspectionDocumentId: opts.inspectionDocumentId ?? null,
+    ...(opts.workInstruction ? { workInstruction: opts.workInstruction } : {})
   });
 }

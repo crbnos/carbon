@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import {
   DEFAULT_CURRENCY_DECIMALS,
   formatPercent,
@@ -10,6 +9,12 @@ import {
 } from "@carbon/utils/format";
 import { pluralize } from "@carbon/utils/string";
 import type { MergeToken, RowVars } from "../../../template";
+import {
+  type DocumentFormats,
+  formatDocumentDate,
+  formatDocumentQuantity,
+  numberLocale
+} from "../../../utils/formats";
 import {
   getLineDescription,
   getLineDescriptionDetails,
@@ -42,7 +47,7 @@ export function buildQuoteVars(
     | "quoteCustomerDetails"
     | "company"
     | "currencyCode"
-    | "locale"
+    | "formats"
     | "payment"
     | "paymentTerms"
     | "shipment"
@@ -56,7 +61,7 @@ export function buildQuoteVars(
   const shipment = data.shipment;
   const money = (v: number) => data.numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   return {
     "quote.number": q ? getQuoteDisplayId(q) : "",
@@ -177,10 +182,11 @@ export function getQuotePriceAmounts(
 // Index the few distinct precisions once instead of constructing one per row.
 const unitPriceFormatters = new Map<string, Intl.NumberFormat>();
 const unitPriceFormatter = (
-  locale: string,
+  formats: DocumentFormats,
   precision: number | null | undefined
 ) => {
   const digits = precision ?? DEFAULT_CURRENCY_DECIMALS;
+  const locale = numberLocale(formats);
   const key = `${locale}:${digits}`;
   let formatter = unitPriceFormatters.get(key);
   if (!formatter) {
@@ -195,16 +201,16 @@ export function buildQuotePriceVars(
   line: QuoteLine,
   quantity: number,
   data: PriceAmountsData &
-    Pick<QuoteData, "hasSinglePricePerLine" | "numberFormatter" | "locale">
+    Pick<QuoteData, "hasSinglePricePerLine" | "numberFormatter" | "formats">
 ): RowVars<"quote", "price"> {
   const money = (v: number) => data.numberFormatter.format(v);
   const positive = (v: number) => (v > 0 ? money(v) : "-");
   const amounts = getQuotePriceAmounts(line, quantity, data);
 
   return {
-    "price.quantity": String(quantity),
+    "price.quantity": formatDocumentQuantity(quantity, data.formats),
     "price.unitPrice": amounts.unitPrice
-      ? unitPriceFormatter(data.locale, line.unitPricePrecision).format(
+      ? unitPriceFormatter(data.formats, line.unitPricePrecision).format(
           amounts.unitPrice
         )
       : "-",
@@ -217,7 +223,7 @@ export function buildQuotePriceVars(
       amounts.shippingCost > 0 ? money(amounts.shippingCost) : "",
     "price.taxPercent":
       amounts.taxPercent > 0
-        ? formatPercent(amounts.taxPercent, data.locale)
+        ? formatPercent(amounts.taxPercent, numberLocale(data.formats))
         : "",
     "price.tax": amounts.taxPercent > 0 ? money(amounts.taxAmount) : ""
   };

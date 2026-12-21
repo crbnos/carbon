@@ -1,6 +1,6 @@
 ---
 title: Financial statement reports
-description: "The Balance Sheet, Income Statement, and Trial Balance built from posted journals by account class."
+description: "The Balance Sheet, Income Statement and Trial Balance, and the ledger, sales, production and tax reports for a close."
 ---
 
 Three reports read the posted [general ledger](/docs/reference/accounting). The **Balance Sheet** shows cumulative assets, liabilities, and equity at each selected period end. The **Income Statement** shows revenue and expense activity by period. The **Trial Balance** shows each account's beginning and ending balances plus its debits and credits for one date range. All three use the same balance engine.
@@ -75,6 +75,45 @@ The **General Ledger** report lists every posted journal line in a date range, o
 - Filter the table by account, source or document type, search by journal entry number or description, and sort by date, journal entry, account, description, source or document type. Lines sort by posting date, then journal entry, by default.
 - **Download** exports every line in the range with the current filters, not only the page on screen.
 
+## Sales Detail
+
+The **Sales Detail** report lists every sales invoice line and customer memo posted in a date range. Open it from **Accounting → Reporting → Sales Detail**. The range goes by posting date and includes both ends.
+
+- Amounts are in the company's base currency, as the posting booked them. **Document Total** is in the document's own currency.
+- A credit memo is negative. A void is its own row with the opposite sign, on the day the void posted, so a month that is already reported does not change.
+- **Ship Date** is the invoice's own shipment when it has one. Otherwise it is the latest posted shipment of that order line on or before the invoice's posting date. The download lists every shipment behind it.
+- The totals above the table follow the search and the filters. Filter by type, customer, sales order, ship date, item, location or currency.
+
+**By Customer** adds up the whole range per customer. Click an amount to open the lines behind it.
+
+**Tie-Out** compares the report with the ledger: net sales with add-ons and freight, tax, and Accounts Receivable, then each revenue account against the Trial Balance. **Other Sources** shows what else posted to an account, such as a manual journal. A document that does not agree is named with its difference. So is an invoice force deleted in a later month: the ledger still has it, the report does not. An invoice or memo whose journal entry was reversed by hand differs too, because the document still stands: void the document instead.
+
+<Screenshot label="Sales Detail report with invoice, credit memo and void rows, the totals above the table and the Ties to Trial Balance status" ratio="wide" />
+
+## Production
+
+The **Production** report rolls work in progress from its opening to its closing balance for a date range. Open it from **Accounting → Reporting → Production**.
+
+<FieldTable>
+  <Field name="Summary">Opening WIP, what moved it, and Closing WIP. Each movement opens the lines behind it; Opening and Closing WIP open By Job. **Not on a Job** is what posted to the WIP account without a job, such as a manual journal or a project that uses that account.</Field>
+  <Field name="By Job">The same movements for each job, with the quantity received and scrapped and the days since its last activity. The jobs and the **Not on a Job** row add up to the WIP account.</Field>
+  <Field name="By Item">What jobs consumed and produced, by item and stock account, in quantity and cost.</Field>
+  <Field name="Lines">Every line on the WIP account, with its journal entry, job, item and operation. **Posting Date** is the day the cost posted and **Work Date** is the day the time was worked. The **Employee** column needs View on People's Employees page.</Field>
+  <Field name="Exceptions">What production left out of the ledger: material, receipts and time with no cost, finished time that has not posted, and scrapped units whose material cost has not posted. A closed job that still holds work in progress is listed too, with the amount: closing writes it off, so either the write-off failed or something posted after it.</Field>
+  <Field name="Tie-Out">Opening and Closing WIP, and labor and overhead absorption, against the Trial Balance. The By Item costs come from the cost ledger and are checked against what jobs posted to the stock accounts.</Field>
+</FieldTable>
+
+Job cost starts on the [accounting](/docs/reference/accounting#setting-up-accounting) cutover date. Before a company sets up accounting, Production shows no cost and Sales Detail works without its tie-out.
+
+## Downloads and saved views
+
+Sales Detail and Production both have **Export** and saved views:
+
+- **Export** gives a CSV or an Excel file of every row that matches, with the columns on screen. Excel has a totals row. A download holds up to 100,000 rows; past that it is refused, not cut short.
+- **Save view** keeps the tab, filters, sort order and columns, for you (**Private**) or for everyone (**Company**). It does not keep the dates.
+
+Both need View on the Reporting page.
+
 ## Tax Liability
 
 The **Tax Liability** report shows what each tax authority is owed for a date range. Open it from the Reports page, or from **Accounting → Tax → Tax Liability**. It needs `accounting` view permission and opens on the current quarter to date. Filter it by dates and by authority.
@@ -125,6 +164,12 @@ There isn't one. The core statements aggregate every posting on an account regar
 
 ### "Why does the Balance Sheet show multiple columns"
 Each column is an as-of snapshot that is cumulative through that period's end. The report uses the selected start and end dates to choose which monthly, quarterly, or yearly period ends to display.
+
+### "Why does Sales Detail or Production say Does not tie"
+Open the report's Tie-Out tab. It shows each figure beside the ledger's and, for Sales Detail, names the documents that differ. *Tie-Out unavailable* means the check could not be read; the rows of the report still stand.
+
+### "Why is a job missing from Production"
+By Job lists a job when it has a WIP balance at either end of the range, or when cost moved or units were received or scrapped in it. Cost posted before the accounting cutover is not counted. Time and scrap that never posted are on the Exceptions tab.
 
 ### Preconditions to check first
 - Accounting must be set up (the company has a cutover date), or every balance is zero.

@@ -77,20 +77,6 @@ export class DependencyGraphImpl implements DependencyGraph {
   }
 
   /**
-   * Check if an operation has any dependencies
-   */
-  hasDependencies(operationId: string): boolean {
-    return this.getDependencies(operationId).length > 0;
-  }
-
-  /**
-   * Check if an operation has any dependents
-   */
-  hasDependents(operationId: string): boolean {
-    return this.getDependents(operationId).length > 0;
-  }
-
-  /**
    * Perform topological sort on the operations
    * @param direction "forward" starts with operations that have no dependencies (roots)
    *                  "reverse" starts with operations that have no dependents (leaves)
@@ -131,32 +117,6 @@ export class DependencyGraphImpl implements DependencyGraph {
     }
 
     return result;
-  }
-
-  /**
-   * Get all leaf operations (operations with no dependents)
-   */
-  getLeafOperations(): string[] {
-    const leaves: string[] = [];
-    for (const [opId, node] of this.nodes) {
-      if (node.requiredBy.length === 0) {
-        leaves.push(opId);
-      }
-    }
-    return leaves;
-  }
-
-  /**
-   * Get all root operations (operations with no dependencies)
-   */
-  getRootOperations(): string[] {
-    const roots: string[] = [];
-    for (const [opId, node] of this.nodes) {
-      if (node.dependsOn.length === 0) {
-        roots.push(opId);
-      }
-    }
-    return roots;
   }
 }
 

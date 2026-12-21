@@ -46,7 +46,7 @@ Frontmatter, then a lead, then one `##` per feature. The failure mode to avoid i
 - `description` — **15–20 words**. It is the whole feed row.
 - Lead with why, then what, in one or two sentences before the first `##`.
 - One `##` per feature, 1–3 sentences, under ~60 words.
-- **Link each feature to its reference page on first mention.** There are ~94 pages under `docs/content/docs/reference/`; check for one before writing a bare noun.
+- **Link each feature to its reference page on first mention.** There are ~87 pages under `docs/content/docs/reference/`; check for one before writing a bare noun.
 - Say where it lives (`Automate → Workflows`) only if you have verified the path.
 - `<Accordion title="Improvements">` / `"Fixes"` last, one line per bullet.
 - No em dashes.

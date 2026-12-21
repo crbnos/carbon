@@ -6,9 +6,9 @@
  * Manifest entries for the service functions (`defineServiceFn`) that the ERP
  * router publishes. The router (`apps/erp/app/modules/router.server.ts`) is the
  * source: a leaf is published when its TSDoc carries `@mcp`. The summary line
- * is the title, `@remarks` the description, `@mcp destructive` the
- * classification override. Input and response schemas come from the leaf's
- * TYPE, through the same reflection the legacy tools use.
+ * is the title, `@remarks` the description, and `@mcp read`, `@mcp write` or
+ * `@mcp destructive` overrides the classification. Input and response schemas
+ * come from the leaf's TYPE, through the same reflection the legacy tools use.
  */
 
 import type {
@@ -244,9 +244,11 @@ export interface LeafDocs {
   destructive: boolean;
   /** `@mcp read`: changes nothing, whatever its permission names. */
   read: boolean;
+  /** `@mcp write`: changes something although its permission is View alone. */
+  write: boolean;
 }
 
-/** The leaf's TSDoc: the summary, `@remarks`, and `@mcp [destructive]`. */
+/** The leaf's TSDoc: the summary, `@remarks`, and `@mcp [read|write|destructive]`. */
 export function leafDocs(leaf: ServiceFnLeaf): LeafDocs {
   const where = `router.${leaf.path.join(".")}`;
   const doc = leaf.declaration.parent.parent.jsDoc?.filter(isJSDoc).at(-1);
@@ -273,9 +275,9 @@ export function leafDocs(leaf: ServiceFnLeaf): LeafDocs {
   const mcp = tags.filter((tag) => tag.tagName.text === "mcp");
   if (mcp.length > 1) throw new Error(`${where}: more than one @mcp tag`);
   const modifier = getTextOfJSDocComment(mcp[0]?.comment)?.trim() ?? "";
-  if (modifier !== "" && modifier !== "destructive" && modifier !== "read") {
+  if (!["", "read", "write", "destructive"].includes(modifier)) {
     throw new Error(
-      `${where}: @mcp takes nothing, "read" or "destructive", not "${modifier}"`
+      `${where}: @mcp takes nothing, "read", "write" or "destructive", not "${modifier}"`
     );
   }
   if (mcp.length > 0 && !title) {
@@ -297,7 +299,8 @@ export function leafDocs(leaf: ServiceFnLeaf): LeafDocs {
     params,
     published: mcp.length > 0,
     destructive: modifier === "destructive",
-    read: modifier === "read"
+    read: modifier === "read",
+    write: modifier === "write"
   };
 }
 
@@ -644,14 +647,26 @@ function alternativesOf(gate: AnyGate): [string, string][][] {
   );
 }
 
+/**
+ * A READ operation runs through call_read_tool, which clients may allow
+ * unasked, so READ is inferred only when the gate is View alone AND the name
+ * says it reads. A View gate alone does not: anyone who sees a record may
+ * comment on it. Any other name is WRITE unless tagged `@mcp read`, so a
+ * write never becomes READ by its name; at worst a read asks first.
+ */
+const READ_VERB = /^(get|list|search|check|preview|suggest|expand)[A-Z]/;
+
 function classify(
+  name: string,
   actions: PermissionAction[],
-  destructive: boolean,
-  read = false
+  docs: Pick<LeafDocs, "read" | "write" | "destructive">
 ): Classification {
-  if (read) return "READ";
-  if (destructive || actions.includes("delete")) return "DESTRUCTIVE";
-  return actions.length > 0 && actions.every((a) => a === "view")
+  if (docs.read) return "READ";
+  if (docs.destructive || actions.includes("delete")) return "DESTRUCTIVE";
+  if (docs.write) return "WRITE";
+  return actions.length > 0 &&
+    actions.every((a) => a === "view") &&
+    READ_VERB.test(name)
     ? "READ"
     : "WRITE";
 }
@@ -759,6 +774,7 @@ export function buildServiceFnTools(
         `${where}: @mcp read on a function whose permission names ${writes.join(", ")}; drop "read" or gate it on view`
       );
     }
+    const classification = classify(leaf.path.at(-1)!, actions, docs);
     const { input, response: returned } = schemasOf(program, leaf);
     const rows = pagedRows(returned);
     if (rows && ![rows.type].flat().includes("array")) {
@@ -795,7 +811,7 @@ export function buildServiceFnTools(
       {
         name: leaf.path.join("_"),
         module: leaf.path[0]!,
-        classification: classify(actions, docs.destructive, docs.read),
+        classification,
         title: docs.title,
         description: docs.description,
         permission,

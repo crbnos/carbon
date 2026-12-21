@@ -17,7 +17,7 @@ cd packages/documents && pnpm exec vitest list src/zpl/kanbanLabelZPL
 cd apps/mes && pnpm exec vitest list app/utils/kanban
 ```
 
-- The projected quantity, the breach set and the two CHECK constraints are proven in `tests/integration/sql/kanban-replenishment-level.test.sql` (run by hand with psql, as its header says).
+- The projected quantity, the breach set and the two CHECK constraints are proven in `tests/integration/sql/kanban-replenishment-level.test.sql` (it runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone).
 - MES Start and Complete scans: `tests/integration/mes/operation-writes.test.ts` (titles start "a kanban").
 
 ## Rules no test proves yet
@@ -78,7 +78,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Level signal: `.ai/specs/2026-10-06-kanban-internal-replenishment-level.md`
+- Level signal: `.ai/specs/implemented/2026-10-06-kanban-internal-replenishment-level.md`
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 

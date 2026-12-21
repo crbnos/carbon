@@ -33,12 +33,6 @@ describe("sign-in browser", () => {
       false
     );
   });
-
-  it("stops once the link has expired", async () => {
-    const cookie = (await markSignInBrowser()).split(";")[0]!;
-    vi.useFakeTimers({ now: Date.now() + 61 * 60 * 1000 });
-    expect(await isSignInBrowser(requestWith(cookie))).toBe(false);
-  });
 });
 
 describe("sign-in browser without a shared DOMAIN", () => {

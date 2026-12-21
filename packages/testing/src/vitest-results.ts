@@ -24,28 +24,13 @@ export interface VitestJson {
   }[];
 }
 
-/** One SQL test file's run: psql's exit, its time, and what it printed. */
-export interface SqlResult {
-  file: string;
-  passed: boolean;
-  ms: number;
-  output: string;
-}
-
-const lastLine = (text: string) =>
-  text
-    .trim()
-    .split("\n")
-    .findLast((line) => line.trim() !== "") ?? "";
-
 /**
  * An integration run as the report `renderResultsTable` lays out: Vitest's
- * tests by their file under `tests/`, then each SQL file as a file with one
- * test. A failure's place is the first line of its stack inside its own file.
+ * tests by their file under `tests/`. A failure's place is the first line of
+ * its stack inside its own file.
  */
 export function integrationReport(
   vitest: VitestJson | undefined,
-  sql: readonly SqlResult[],
   testsRoot: string
 ): TableReport {
   const root = testsRoot.endsWith("/") ? testsRoot : `${testsRoot}/`;
@@ -107,24 +92,9 @@ export function integrationReport(
       });
     }
   }
-  for (const file of sql) {
-    results.push({
-      status: file.passed ? "passed" : "failed",
-      file: `integration/sql/${file.file}`,
-      titlePath: [file.file],
-      attempts: [
-        {
-          durationMs: file.ms,
-          ...(file.passed ? {} : { error: { message: lastLine(file.output) } })
-        }
-      ]
-    });
-  }
   return {
     run: {
-      durationMs:
-        Math.max(0, ended - (vitest?.startTime ?? ended)) +
-        sql.reduce((total, file) => total + file.ms, 0),
+      durationMs: Math.max(0, ended - (vitest?.startTime ?? ended)),
       summary: {
         passed: results.filter((result) => result.status === "passed").length
       },

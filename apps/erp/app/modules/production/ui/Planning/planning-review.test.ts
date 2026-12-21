@@ -190,6 +190,19 @@ describe("planningActionDot", () => {
       planningActionDot([{ type: "Order", status: "Dismissed", isASAP: true }])
     ).toBeNull();
   });
+
+  // Supply the row counts on is late: as urgent as an ASAP order.
+  it("is red for an open Overdue, whatever sits beside it", () => {
+    expect(planningActionDot([open("Overdue", true)])).toBe("red");
+    expect(
+      planningActionDot([open("Order", false), open("Overdue", true)])
+    ).toBe("red");
+    expect(
+      planningActionDot([
+        { type: "Overdue", status: "Dismissed", isASAP: true }
+      ])
+    ).toBeNull();
+  });
 });
 
 describe("isPlanningActionLate", () => {
@@ -224,6 +237,20 @@ describe("isPlanningActionLate", () => {
     expect(
       isPlanningActionLate(
         { ...action("Order", "2026-10-01"), status: "Dismissed" },
+        today
+      )
+    ).toBe(false);
+  });
+
+  // Its order's date has passed and the order is still needed: late by
+  // definition, whatever date the action carries.
+  it("marks an open Overdue late, and a dismissed one not", () => {
+    expect(isPlanningActionLate(action("Overdue", "2026-10-07"), today)).toBe(
+      true
+    );
+    expect(
+      isPlanningActionLate(
+        { ...action("Overdue", "2026-10-01"), status: "Dismissed" },
         today
       )
     ).toBe(false);

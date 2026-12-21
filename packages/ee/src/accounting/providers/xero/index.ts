@@ -4,6 +4,10 @@
 
 import { ProviderID } from "../../core/models";
 import { type SyncerRegistry, SyncFactory } from "../../core/sync";
+import {
+  XeroBillAttachmentSyncer,
+  XeroInvoiceAttachmentSyncer
+} from "./entities/attachments";
 import { BillSyncer } from "./entities/bill";
 import { XeroChargeSyncer } from "./entities/charge";
 import { ContactSyncer } from "./entities/contact";
@@ -18,6 +22,7 @@ import { XeroReimbursementSyncer } from "./entities/reimbursement";
 import { SalesOrderSyncer } from "./entities/sales-order";
 import { VendorCreditSyncer } from "./entities/vendor-credit";
 
+export * from "./entities/attachments";
 export * from "./entities/bill";
 export * from "./entities/bill-lines";
 export * from "./entities/charge";
@@ -80,7 +85,10 @@ export const xeroSyncerRegistry: SyncerRegistry = {
 
   // Pull-only: Xero payments (ACCREC → AR, ACCPAY → AP) settle Carbon
   // sales/purchase invoices. Forced pull-only/enabled by buildXeroSyncConfig.
-  payment: XeroPaymentSyncer
+  payment: XeroPaymentSyncer,
+
+  invoiceAttachments: XeroInvoiceAttachmentSyncer,
+  billAttachments: XeroBillAttachmentSyncer
 
   // Not yet implemented:
   // - employee: Xero no longer supports the Employees API

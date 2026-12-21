@@ -31,7 +31,7 @@ import { consolidateIntegration } from "@packages/jobs/src/inngest/functions/int
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
 import { createClient } from "@supabase/supabase-js";
-import { insertCompany, newCompany, seed } from "@tests/helpers/company";
+import { insertCompany, newCompany, seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -88,6 +88,9 @@ class FakeXero {
   private held: Array<(status: number) => void> = [];
   private heldWaiters: Array<() => void> = [];
   private sequence = 0;
+  /** Writes Xero takes before it answers 429; `Infinity` lifts the limit. */
+  writesBeforeLimit = Number.POSITIVE_INFINITY;
+  private writes = 0;
 
   /** The fate of the next create; later creates are delivered. */
   next(...fates: Fate[]) {
@@ -112,6 +115,12 @@ class FakeXero {
     const path = url.pathname.replace("/api.xro/2.0", "");
     const where = url.searchParams.get("where");
     this.requests.push(`${method} ${path}`);
+    if (method !== "GET" && this.writes++ >= this.writesBeforeLimit) {
+      return new Response(JSON.stringify({ Title: "Rate limit exceeded" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "Retry-After": "60" }
+      });
+    }
     if (method === "GET" && path === "/Organisation") {
       return json({ Organisations: [{ Name: "Fake" }] });
     }
@@ -329,7 +338,7 @@ describe("accounting sync retries (Postgres)", () => {
       },
       ...(postingSync ? { settings: { postingSync } } : {})
     };
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await insertCompany(trx, ids, {
         accounts: { Asset: "Asset", Liability: "Liability" }
       });
@@ -379,7 +388,7 @@ describe("accounting sync retries (Postgres)", () => {
         providerMetadata: { realmId: "fake-realm" }
       }
     };
-    await seed({ db }, async (trx) => {
+    await seedBatch({ db }, async (trx) => {
       await insertCompany(trx, ids);
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
@@ -523,6 +532,51 @@ describe("accounting sync retries (Postgres)", () => {
       status: "Completed",
       externalId: "ManualJournals-1"
     });
+  });
+
+  // A rate limit is not the operations' failure: what was pushed before it
+  // closes, and the rest of the claim goes back to Pending for the retry
+  // after Retry-After, with the claim kept off the attempt cap.
+  test("a rate limit closes what was pushed and hands the rest of the claim back", async () => {
+    const scope = await company();
+    const pushed = await enqueue(
+      scope.companyId,
+      "journalEntry",
+      await postedJournal(scope, "before-limit")
+    );
+    const limited = await enqueue(
+      scope.companyId,
+      "journalEntry",
+      await postedJournal(scope, "limited")
+    );
+    const customerId = `${scope.prefix}-customer`;
+    await db
+      .insertInto("customer")
+      .values({ id: customerId, name: "Later", companyId: scope.companyId })
+      .execute();
+    const later = await enqueue(scope.companyId, "customer", customerId);
+
+    fake.writesBeforeLimit = 1;
+    await expect(drain(scope)).rejects.toThrow(/retrying after 60s/);
+
+    expect(await operation(scope.companyId, pushed.id)).toMatchObject({
+      status: "Completed",
+      externalId: "ManualJournals-1"
+    });
+    for (const id of [limited.id, later.id]) {
+      expect(await operation(scope.companyId, id)).toMatchObject({
+        status: "Pending",
+        attemptCount: 1,
+        metadata: { rateLimitedClaims: 1 }
+      });
+    }
+
+    fake.writesBeforeLimit = Number.POSITIVE_INFINITY;
+    await drain(scope);
+    for (const id of [limited.id, later.id]) {
+      expect((await operation(scope.companyId, id)).status).toBe("Completed");
+    }
+    expect(fake.journals).toHaveLength(2);
   });
 
   test("a journal's first push makes one call to Xero", async () => {

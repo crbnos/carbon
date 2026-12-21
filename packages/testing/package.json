@@ -3,13 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/vitest.ts"
+  ],
   "exports": {
     ".": "./src/registry.ts",
     "./app-image": "./src/app-image.ts",
     "./areas": "./src/areas.ts",
     "./helpers": "./src/helpers.ts",
-    "./results-table": "./src/results-table.ts"
+    "./vitest": "./src/vitest.ts",
+    "./results-table": "./src/results-table.ts",
+    "./vitest-reporter": "./src/vitest-reporter.ts"
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules",

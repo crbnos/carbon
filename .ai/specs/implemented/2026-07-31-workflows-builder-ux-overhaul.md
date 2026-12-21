@@ -1,9 +1,8 @@
 # Workflows Builder UX Overhaul
 
-**Status:** Draft — awaiting approval
+**Status:** Implemented (on main)
 **Date:** 2026-07-31
 **Slug:** `workflows-builder-ux-overhaul`
-**Rough notes this came from:** `.ai/plans/automation/pending-changes.md`
 
 ---
 
@@ -158,7 +157,7 @@ per `keep-sources-in-sync.md`:
   separate, but the stated reason is removed.
 
 Removing an output is a definition-level question: the action's declared outputs
-in `packages/workflows/src/catalog/actions.ts` are `{ status: t.number }` and are
+in `packages/ee/src/workflows/catalog/actions.ts` are `{ status: t.number }` and are
 **unchanged** — the secret was never an output. No catalog regeneration is needed.
 
 ### 2. Breadcrumb on the workflow detail page
@@ -261,7 +260,7 @@ the same `canDelete = node.type !== "trigger"`. A menu item that silently did
 nothing would be worse than no menu item.
 
 Batch mode is **not a new capability** — `data.batch` already exists on action
-nodes in `packages/workflows/src/definition/schema.ts`, the engine already reads
+nodes in `packages/ee/src/workflows/definition/schema.ts`, the engine already reads
 it (`batchTargetFor` / `planBatch` in `packages/jobs/src/workflows/engine/execute.ts`),
 and `ActionForm.tsx` already renders a switch for it at line ~491. That switch is
 removed from the form and the flag is driven from the menu instead, so the
@@ -278,7 +277,7 @@ version), matching how the palette and handles already behave.
 
 #### Minimize state: a per-node flag in the definition
 
-`nodeBase` in `packages/workflows/src/definition/schema.ts` gains one field, next
+`nodeBase` in `packages/ee/src/workflows/definition/schema.ts` gains one field, next
 to `position` — node layout already lives in the definition, so this is the same
 kind of data in the same place:
 

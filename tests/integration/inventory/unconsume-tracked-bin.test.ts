@@ -10,8 +10,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -28,7 +28,7 @@ describe("unconsume tracked bin", () => {
     f = await createCompany(db);
     binA = `${f.prefix}-a`;
     binB = `${f.prefix}-b`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values(
@@ -50,7 +50,7 @@ describe("unconsume tracked bin", () => {
     const entityId = `${f.prefix}-entity-${key}`;
     const unitId = `${f.prefix}-unit-${key}`;
     const quantity = tracking === "Serial" ? 1 : 4;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -92,7 +92,7 @@ describe("unconsume tracked bin", () => {
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values([
@@ -142,7 +142,7 @@ describe("unconsume tracked bin", () => {
     from: string,
     to: string
   ) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values(
