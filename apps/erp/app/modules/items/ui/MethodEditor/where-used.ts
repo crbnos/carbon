@@ -56,11 +56,12 @@ const newCell = (): WhereUsedCell => ({ quantity: 0, steps: [], sources: [] });
  * PURE. Each part and tool of the method against its operations, as the
  * editor holds them now: a row per item, a cell per operation that holds it,
  * with the quantity and the steps linked to it. A kit's parts show at their
- * saved points of use (`head.materialUses`), which the editor does not change.
+ * points of use as the editor holds them (`model.uses`), totalled at the
+ * quantity per kit of the saved kit line (`head.kitContents`).
  */
 export function buildWhereUsed(
   model: MethodModel,
-  head: Pick<MethodDocument, "materialUses" | "kitContents">
+  head: Pick<MethodDocument, "kitContents">
 ): WhereUsed {
   const values = (key: RowKey) =>
     rowValues(model.rows.get(key)!, model.edits.get(key));
@@ -126,40 +127,35 @@ export function buildWhereUsed(
       EMPTY_KEYS)
       addLine("material", key, op);
 
-  // Saved ids to rows still on the method, for the points of use.
-  const live = new Map<string, RowKey>();
-  for (const row of model.rows.values())
-    if (
-      row.id &&
-      (row.entity === "material" || row.entity === "step") &&
-      !isGone(model, row.key)
-    )
-      live.set(row.id, row.key);
-
   const kitParts = new Map<string, WhereUsedRow>();
-  for (const use of head.materialUses) {
-    const kit = live.get(use.kitMaterialId);
-    const step = live.get(use.stepId);
-    if (!kit || !step) continue;
-    const id = `kit:${kit}:${use.itemId}`;
-    let row = kitParts.get(id);
-    if (!row) {
-      row = {
-        key: id,
-        entity: "material",
-        itemId: use.itemId,
-        unitOfMeasureCode: null,
-        via: { kit, kitItemId: text(values(kit).itemId) },
-        cells: new Map(),
-        total: head.kitContents.get(use.kitMaterialId)?.get(use.itemId) ?? null
-      };
-      kitParts.set(id, row);
+  for (const [step, uses] of model.uses) {
+    if (!model.rows.has(step) || isGone(model, step)) continue;
+    for (const use of uses) {
+      const { kit } = use;
+      if (isGone(model, kit)) continue;
+      const id = `kit:${kit}:${use.itemId}`;
+      let row = kitParts.get(id);
+      if (!row) {
+        const kitId = model.rows.get(kit)!.id;
+        row = {
+          key: id,
+          entity: "material",
+          itemId: use.itemId,
+          unitOfMeasureCode: null,
+          via: { kit, kitItemId: text(values(kit).itemId) },
+          cells: new Map(),
+          total: kitId
+            ? (head.kitContents.get(kitId)?.get(use.itemId) ?? null)
+            : null
+        };
+        kitParts.set(id, row);
+      }
+      const column = model.parent.get(step) ?? null;
+      let cell = row.cells.get(column);
+      if (!cell) row.cells.set(column, (cell = newCell()));
+      cell.quantity += use.quantity;
+      cell.steps.push(text(values(step).name));
     }
-    const column = model.parent.get(step) ?? null;
-    let cell = row.cells.get(column);
-    if (!cell) row.cells.set(column, (cell = newCell()));
-    cell.quantity += Number(use.quantity);
-    cell.steps.push(text(values(step).name));
   }
   // A kit's parts follow the kit's own row.
   const partsOfKit = new Map<string, WhereUsedRow[]>();

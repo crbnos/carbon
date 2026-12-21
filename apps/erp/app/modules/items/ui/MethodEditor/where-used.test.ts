@@ -4,7 +4,14 @@
 
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
-import { buildModel, deleteRows, linkStep, setFields } from "./state/model";
+import {
+  addKitUse,
+  buildModel,
+  deleteRows,
+  linkStep,
+  setFields,
+  setKitUseQuantity
+} from "./state/model";
 import { buildWhereUsed, cellDropKeys } from "./where-used";
 
 const row = (id: string, values: Record<string, unknown>) => ({
@@ -155,6 +162,34 @@ describe("buildWhereUsed", () => {
       sources: ["tool:L-t30"]
     });
     expect(wrench.total).toBe(4);
+  });
+
+  it("follows the editor's unsaved points of use", () => {
+    const parts = whereUsed((m) => {
+      setKitUseQuantity(m, "step:L-s30", "material:L-kit", "BOLT", 2);
+      addKitUse(m, "step:L-s20", {
+        kit: "material:L-kit",
+        itemId: "NUT",
+        quantity: 1
+      });
+    }).rows.filter((r) => r.via);
+    expect(
+      parts.map((r) => [
+        r.itemId,
+        r.total,
+        [...r.cells].map(([k, c]) => [k, c.quantity])
+      ])
+    ).toEqual([
+      [
+        "BOLT",
+        8,
+        [
+          [OP20, 4],
+          [OP30, 2]
+        ]
+      ],
+      ["NUT", null, [[OP20, 1]]]
+    ]);
   });
 
   it("leaves deleted rows out", () => {

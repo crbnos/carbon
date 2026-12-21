@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../../items.utils";
 import {
+  addKitUse,
   afterForDrop,
   buildModel,
   countChanges,
@@ -13,6 +14,7 @@ import {
   duplicateRow,
   groupKey,
   isOff,
+  kitUseRefusals,
   listedOrderAt,
   listedRows,
   loadModel,
@@ -23,12 +25,14 @@ import {
   operationSequences,
   placeRow,
   redoCommand,
+  removeKitUse,
   rowChange,
   rowsListedUnder,
   savedOperationLabel,
   savedOperationNumber,
   linkStep,
   setFields,
+  setKitUseQuantity,
   toChangeset,
   undoCommand,
   unlinkStep
@@ -473,7 +477,11 @@ describe("loadModel", () => {
       entity: "materialUse",
       ref: "u",
       parent: { lineageId: "s1" },
-      fields: { kitMaterial: { lineageId: "m1" }, itemId: "BOLT" }
+      fields: {
+        kitMaterial: { lineageId: "not-on-method" },
+        itemId: "BOLT",
+        quantity: 1
+      }
     } as const;
     const gone = {
       op: "update",
@@ -625,6 +633,146 @@ describe("step links", () => {
     );
     const saved = toChangeset(m);
     expect(toChangeset(loadModel(doc(), saved, lineage))).toEqual(saved);
+  });
+});
+
+describe("kit points of use", () => {
+  // m1 is a kit of 4 BOLT and 2 NUT; s1 uses 2 of its BOLT.
+  const kitDoc = (): MethodDocument => ({
+    ...doc(),
+    materialUses: [
+      {
+        id: "u1",
+        kitMaterialId: "m1",
+        itemId: "BOLT",
+        stepId: "s1",
+        quantity: 2
+      }
+    ],
+    kitContents: new Map([
+      [
+        "m1",
+        new Map([
+          ["BOLT", 4],
+          ["NUT", 2]
+        ])
+      ]
+    ])
+  });
+  const kitModel = () => {
+    n = 0;
+    return buildModel(kitDoc());
+  };
+
+  it("adds, re-quantifies and removes uses as changes, each one undo step", () => {
+    const m = kitModel();
+    const add = run(
+      addKitUse(m, "step:s2", {
+        kit: "material:m1",
+        itemId: "NUT",
+        quantity: 1
+      })
+    );
+    const set = run(setKitUseQuantity(m, "step:s1", "material:m1", "BOLT", 3));
+    expect(toChangeset(m)).toEqual({
+      changes: [
+        {
+          op: "update",
+          entity: "materialUse",
+          lineageId: "m1:BOLT:s1",
+          fields: { quantity: 3 }
+        },
+        {
+          op: "create",
+          entity: "materialUse",
+          ref: "m1:NUT:s2",
+          parent: { lineageId: "s2" },
+          fields: {
+            kitMaterial: { lineageId: "m1" },
+            itemId: "NUT",
+            quantity: 1
+          }
+        }
+      ],
+      baseValues: { "materialUse:m1:BOLT:s1:quantity": 2 }
+    });
+    expect(countChanges(m).edited).toBe(2);
+    expect(rowChange(m, "step:s2").edited).toBe(true);
+
+    const remove = run(removeKitUse(m, "step:s1", "material:m1", "BOLT"));
+    expect(changes(m)).toEqual([
+      expect.objectContaining({ op: "create", ref: "m1:NUT:s2" }),
+      { op: "delete", entity: "materialUse", lineageId: "m1:BOLT:s1" }
+    ]);
+    for (const command of [remove, set, add]) undoCommand(command);
+    expect(changes(m)).toEqual([]);
+    expect(countChanges(m).edited).toBe(0);
+  });
+
+  it("refuses a use already there, of no quantity, or of a row that is not a kit line", () => {
+    const m = kitModel();
+    const use = { kit: "material:m1", itemId: "BOLT", quantity: 1 } as const;
+    expect(addKitUse(m, "step:s1", use)).toBeNull();
+    expect(addKitUse(m, "step:s2", { ...use, quantity: 0 })).toBeNull();
+    expect(addKitUse(m, "step:s2", { ...use, kit: "tool:t1" })).toBeNull();
+    expect(
+      setKitUseQuantity(m, "step:s1", "material:m1", "BOLT", Number.NaN)
+    ).toBeNull();
+  });
+
+  it("a use of a deleted step or kit line is not named: the server deletes it with them", () => {
+    const m = kitModel();
+    run(
+      addKitUse(m, "step:s2", {
+        kit: "material:m1",
+        itemId: "NUT",
+        quantity: 1
+      })
+    );
+    run(deleteRows(m, ["material:m1"]));
+    expect(changes(m)).toEqual([
+      { op: "delete", entity: "material", lineageId: "m1" }
+    ]);
+    expect(countChanges(m)).toMatchObject({ edited: 0, deleted: 1 });
+  });
+
+  it("a saved draft's uses restore to the same changeset", () => {
+    const m = kitModel();
+    run(
+      createRow(m, { entity: "step", parent: "operation:o10", fields: {} }, "x")
+    );
+    run(
+      addKitUse(m, "step:x", { kit: "material:m1", itemId: "NUT", quantity: 2 })
+    );
+    run(setKitUseQuantity(m, "step:s1", "material:m1", "BOLT", 1));
+    const saved = toChangeset(m);
+    const restored = loadModel(kitDoc(), saved, lineage);
+    expect(toChangeset(restored)).toEqual(saved);
+    expect(countChanges(restored)).toEqual(countChanges(m));
+    run(removeKitUse(m, "step:s1", "material:m1", "BOLT"));
+    expect(toChangeset(loadModel(kitDoc(), toChangeset(m), lineage))).toEqual(
+      toChangeset(m)
+    );
+  });
+
+  it("refuses a part not in the kit, a use before the kit's operation and uses past the quantity per kit", () => {
+    const m = kitModel();
+    const { kitContents } = kitDoc();
+    for (const [itemId, quantity] of [
+      ["BOLT", 3],
+      ["WASHER", 1]
+    ] as const)
+      run(addKitUse(m, "step:s2", { kit: "material:m1", itemId, quantity }));
+    run(moveRows(m, ["material:m1"], { to: "operation:o20" }));
+    expect(kitUseRefusals(m, "step:s1", kitContents)).toEqual([
+      { code: "use_upstream", kit: "material:m1", itemId: "BOLT" },
+      { code: "use_over_quantity", kit: "material:m1", itemId: "BOLT" }
+    ]);
+    expect(kitUseRefusals(m, "step:s2", kitContents)).toEqual([
+      { code: "use_upstream", kit: "material:m1", itemId: "BOLT" },
+      { code: "use_over_quantity", kit: "material:m1", itemId: "BOLT" },
+      { code: "use_not_in_kit", kit: "material:m1", itemId: "WASHER" }
+    ]);
   });
 });
 

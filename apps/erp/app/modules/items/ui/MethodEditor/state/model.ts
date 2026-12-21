@@ -52,6 +52,17 @@ export type StepLink = {
   readonly quantity: number | null;
 };
 
+/**
+ * A part inside a kit line, used at a step: a kit's parts are used where their
+ * steps are, not where the kit is issued. One per kit line and item at a step.
+ */
+export type KitUse = {
+  /** The kit line's `material:` row. */
+  readonly kit: RowKey;
+  readonly itemId: string;
+  readonly quantity: number;
+};
+
 /** The rows of one entity under one parent (`null`: the method itself). */
 type Group = `${RowKey | ""}>${MethodRowEntity}`;
 export const groupKey = (
@@ -72,12 +83,16 @@ export type MethodModel = {
   links: Map<RowKey, readonly StepLink[]>;
   /** The links as saved: a copy of the first map. */
   baseLinks: ReadonlyMap<RowKey, readonly StepLink[]>;
+  /** Each step's kit points of use. A list is replaced, never mutated; a step with none has no entry. */
+  uses: Map<RowKey, readonly KitUse[]>;
+  /** The points of use as saved: a copy of the first map. */
+  baseUses: ReadonlyMap<RowKey, readonly KitUse[]>;
   /** Only fields whose value differs from `row.data`. */
   edits: Map<RowKey, ReadonlyMap<string, unknown>>;
   created: Set<RowKey>;
   moved: Set<RowKey>;
   deleted: Set<RowKey>;
-  /** A restored draft's changes the model does not hold (links, points of use, rows gone from the method): sent as they are, for the server to judge. */
+  /** A restored draft's changes the model does not hold (a link, point of use or row gone from the method): sent as they are, for the server to judge. */
   extra: readonly MethodChange[];
   /** A restored draft's `baseValues`: they win over the document's, so a resumed draft keeps the base it was made on. */
   baseValues: Readonly<Record<string, unknown>>;
@@ -85,6 +100,7 @@ export type MethodModel = {
 
 export const EMPTY_KEYS: readonly RowKey[] = Object.freeze([]);
 export const EMPTY_LINKS: readonly StepLink[] = Object.freeze([]);
+export const EMPTY_USES: readonly KitUse[] = Object.freeze([]);
 
 const PARENT_ENTITY: Record<MethodRowEntity, "operation" | "step" | null> = {
   operation: null,
@@ -197,6 +213,18 @@ export function buildModel(doc: MethodDocument): MethodModel {
     );
   const stepLinks = new Map<RowKey, readonly StepLink[]>(links);
 
+  const uses = new Map<RowKey, KitUse[]>();
+  for (const u of doc.materialUses) {
+    const step = keyOfId.step.get(u.stepId);
+    const kit = keyOfId.material.get(u.kitMaterialId);
+    if (!step || !kit) continue;
+    const use = { kit, itemId: u.itemId, quantity: Number(u.quantity) };
+    const list = uses.get(step);
+    if (list) list.push(use);
+    else uses.set(step, [use]);
+  }
+  const stepUses = new Map<RowKey, readonly KitUse[]>(uses);
+
   return {
     root: doc.root,
     rows,
@@ -205,6 +233,8 @@ export function buildModel(doc: MethodDocument): MethodModel {
     baseChildren: new Map(children),
     links: stepLinks,
     baseLinks: new Map(stepLinks),
+    uses: stepUses,
+    baseUses: new Map(stepUses),
     edits: new Map(),
     created: new Set(),
     moved: new Set(),
@@ -885,6 +915,111 @@ export function unlinkStep(
   return tx.patches;
 }
 
+const sameUse = (u: KitUse, kit: RowKey, itemId: string) =>
+  u.kit === kit && u.itemId === itemId;
+/** The server takes any number; a point of use of none, or of no number, is no use. */
+const usableQuantity = (quantity: number) =>
+  Number.isFinite(quantity) && quantity > 0;
+const liveRow = (m: MethodModel, key: RowKey, entity: MethodRowEntity) =>
+  key.startsWith(`${entity}:`) && m.rows.has(key) && !isGone(m, key);
+
+/** Uses a part of a kit line at a step. Null when that part of that kit is already used there. The server checks it against the kit. */
+export function addKitUse(
+  m: MethodModel,
+  step: RowKey,
+  { kit, itemId, quantity }: KitUse
+): Command | null {
+  if (!liveRow(m, step, "step") || !liveRow(m, kit, "material")) return null;
+  if (!itemId || !usableQuantity(quantity)) return null;
+  const list = m.uses.get(step) ?? EMPTY_USES;
+  if (list.some((u) => sameUse(u, kit, itemId))) return null;
+  const tx = new Recorder();
+  tx.set(m.uses, step, [...list, { kit, itemId, quantity }]);
+  return tx.patches;
+}
+
+export function removeKitUse(
+  m: MethodModel,
+  step: RowKey,
+  kit: RowKey,
+  itemId: string
+): Command | null {
+  const list = m.uses.get(step) ?? EMPTY_USES;
+  const next = list.filter((u) => !sameUse(u, kit, itemId));
+  if (next.length === list.length) return null;
+  const tx = new Recorder();
+  tx.set(m.uses, step, next.length > 0 ? next : ABSENT);
+  return tx.patches;
+}
+
+export function setKitUseQuantity(
+  m: MethodModel,
+  step: RowKey,
+  kit: RowKey,
+  itemId: string,
+  quantity: number
+): Command | null {
+  if (!usableQuantity(quantity)) return null;
+  const list = m.uses.get(step) ?? EMPTY_USES;
+  const i = list.findIndex((u) => sameUse(u, kit, itemId));
+  if (i < 0 || list[i]!.quantity === quantity) return null;
+  const tx = new Recorder();
+  tx.set(
+    m.uses,
+    step,
+    list.map((u, j) => (j === i ? { kit, itemId, quantity } : u))
+  );
+  return tx.patches;
+}
+
+export type KitUseRefusal = {
+  code: "use_not_in_kit" | "use_upstream" | "use_over_quantity";
+  kit: RowKey;
+  itemId: string;
+};
+
+/**
+ * PURE. What the server refuses of a step's points of use (`checkUses` in
+ * `items.utils.ts`): a part not in the kit, a use on an operation before the
+ * one that supplies the kit, and uses of a part that add up to more than the
+ * quantity per kit. `kitContents` is the document's, keyed by the saved kit
+ * line's id, so a new kit line holds nothing yet. A use of a deleted kit goes
+ * with it and is not judged.
+ */
+export function kitUseRefusals(
+  m: MethodModel,
+  step: RowKey,
+  kitContents: ReadonlyMap<string, ReadonlyMap<string, number>>
+): KitUseRefusal[] {
+  if (!m.rows.has(step) || isGone(m, step)) return [];
+  const operations = m.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  const place = (key: RowKey | null) => (key ? operations.indexOf(key) : -1);
+  const at = place(m.parent.get(step) ?? null);
+  const refusals: KitUseRefusal[] = [];
+  for (const { kit, itemId } of m.uses.get(step) ?? EMPTY_USES) {
+    if (isGone(m, kit)) continue;
+    const refuse = (code: KitUseRefusal["code"]) =>
+      refusals.push({ code, kit, itemId });
+    const kitId = m.rows.get(kit)!.id;
+    const perKit = kitId ? kitContents.get(kitId)?.get(itemId) : undefined;
+    if (perKit === undefined) {
+      refuse("use_not_in_kit");
+      continue;
+    }
+    // A kit on no operation is issued before the first: any step may use it.
+    const supply = place(m.parent.get(kit) ?? null);
+    if (supply >= 0 && at >= 0 && at < supply) refuse("use_upstream");
+    // Unlike the server, which refuses the uses past the limit in the order
+    // it reads them, every use of an overdrawn part is refused here.
+    let total = 0;
+    for (const [s, list] of m.uses)
+      if (!isGone(m, s))
+        for (const u of list) if (sameUse(u, kit, itemId)) total += u.quantity;
+    if (total > perKit) refuse("use_over_quantity");
+  }
+  return refusals;
+}
+
 // -----------------------------------------------------------------------------
 // Reads, derived on demand.
 // -----------------------------------------------------------------------------
@@ -933,12 +1068,37 @@ function linksChanged(m: MethodModel, step: RowKey): boolean {
   );
 }
 
+/** The live points of use: one of a deleted kit goes with the kit, so it is no change of the step's. */
+const liveUses = (m: MethodModel, list: readonly KitUse[]) =>
+  list.filter((u) => !isGone(m, u.kit));
+
+/** A step whose points of use differ from the saved ones, in any order. */
+function usesChanged(m: MethodModel, step: RowKey): boolean {
+  const all = m.uses.get(step) ?? EMPTY_USES;
+  if (all === (m.baseUses.get(step) ?? EMPTY_USES)) return false;
+  const now = liveUses(m, all);
+  const was = liveUses(m, m.baseUses.get(step) ?? EMPTY_USES);
+  return (
+    now.length !== was.length ||
+    now.some(
+      (u) =>
+        !was.some(
+          (w) => sameUse(w, u.kit, u.itemId) && w.quantity === u.quantity
+        )
+    )
+  );
+}
+
+/** A step whose links or points of use are its only change shows as edited. */
+const stepChanged = (m: MethodModel, step: RowKey) =>
+  linksChanged(m, step) || usesChanged(m, step);
+
 export function rowChange(m: MethodModel, key: RowKey): RowChange {
   const isNew = m.created.has(key);
   // A part or tool given a new place in its list is Moved, not edited.
   const reordered = onlyReordered(m, key);
   const edited =
-    !isNew && ((m.edits.has(key) && !reordered) || linksChanged(m, key));
+    !isNew && ((m.edits.has(key) && !reordered) || stepChanged(m, key));
   const moved =
     !isNew &&
     ((reordered && placeChanged(m, key)) ||
@@ -984,13 +1144,18 @@ export function countChanges(m: MethodModel): ChangeCounts {
         if ((!m.moved.has(key) || inPlace(m, key)) && placeChanged(m, key))
           counts.moved++;
       } else counts.edited++;
-  // A step whose only change is its links is edited too.
-  for (const step of new Set([...m.links.keys(), ...m.baseLinks.keys()]))
+  // A step whose only change is its links or points of use is edited too.
+  for (const step of new Set([
+    ...m.links.keys(),
+    ...m.baseLinks.keys(),
+    ...m.uses.keys(),
+    ...m.baseUses.keys()
+  ]))
     if (
       !m.edits.has(step) &&
       !m.created.has(step) &&
       !isGone(m, step) &&
-      linksChanged(m, step)
+      stepChanged(m, step)
     )
       counts.edited++;
   for (const key of m.moved)
@@ -1133,6 +1298,45 @@ export function toChangeset(m: MethodModel): {
     }
   }
 
+  // Points of use after the kit lines and steps they name exist. One of a
+  // deleted step or kit line goes with it on the server, so it is not named.
+  for (const step of new Set([...m.uses.keys(), ...m.baseUses.keys()])) {
+    if (isGone(m, step) || !usesChanged(m, step)) continue;
+    const now = liveUses(m, m.uses.get(step) ?? EMPTY_USES);
+    const was = liveUses(m, m.baseUses.get(step) ?? EMPTY_USES);
+    // As the server names a use: `{kitLineage}:{itemId}:{stepLineage}`.
+    const id = (u: KitUse) =>
+      `${m.rows.get(u.kit)!.lineageId}:${u.itemId}:${m.rows.get(step)!.lineageId}`;
+    for (const w of was)
+      if (!now.some((u) => sameUse(u, w.kit, w.itemId)))
+        changes.push({ op: "delete", entity: "materialUse", lineageId: id(w) });
+    for (const u of now) {
+      const saved = was.find((w) => sameUse(w, u.kit, u.itemId));
+      if (!saved)
+        changes.push({
+          op: "create",
+          entity: "materialUse",
+          ref: id(u),
+          parent: ref(step),
+          fields: {
+            kitMaterial: ref(u.kit),
+            itemId: u.itemId,
+            quantity: u.quantity
+          }
+        });
+      else if (saved.quantity !== u.quantity) {
+        changes.push({
+          op: "update",
+          entity: "materialUse",
+          lineageId: id(u),
+          fields: { quantity: u.quantity }
+        });
+        const k = `materialUse:${id(u)}:quantity`;
+        baseValues[k] = k in m.baseValues ? m.baseValues[k] : saved.quantity;
+      }
+    }
+  }
+
   // A saved row the server deletes with its saved parent (a move of a deleted
   // row is not sent). An item method's parts outlive their operation.
   for (const row of m.rows.values()) {
@@ -1195,6 +1399,8 @@ export function loadModel(
     let applied = false;
     if (change.entity === "toolStep" || change.entity === "materialStep") {
       applied = loadLink(m, change, find);
+    } else if (change.entity === "materialUse") {
+      applied = loadUse(m, change, find);
     } else if (change.op === "create" && isRowEntity(change.entity)) {
       const entity = change.entity;
       const parentEntity = PARENT_ENTITY[entity];
@@ -1283,6 +1489,42 @@ function loadLink(
     target,
     quantity: quantity == null ? null : Number(quantity)
   });
+  return true;
+}
+
+/** A draft's point-of-use change laid over the model; false when the model cannot hold it. */
+function loadUse(
+  m: MethodModel,
+  change: MethodChange,
+  find: (entity: MethodRowEntity, ref: EntityRef) => RowKey | undefined
+): boolean {
+  if (change.op === "create") {
+    const ref = change.fields.kitMaterial as EntityRef | undefined;
+    const step = change.parent && find("step", change.parent);
+    const kit = ref && find("material", ref);
+    const itemId = change.fields.itemId;
+    if (!step || !kit || typeof itemId !== "string") return false;
+    const quantity = Number(change.fields.quantity);
+    return !!addKitUse(m, step, { kit, itemId, quantity });
+  }
+  if (change.op !== "update" && change.op !== "delete") return false;
+  const [kitLineage, itemId, stepLineage, ...rest] =
+    change.lineageId.split(":");
+  if (!kitLineage || !itemId || !stepLineage || rest.length > 0) return false;
+  const step = rowKey("step", stepLineage);
+  const kit = rowKey("material", kitLineage);
+  if (change.op === "delete") return !!removeKitUse(m, step, kit, itemId);
+  const used = (m.uses.get(step) ?? EMPTY_USES).some((u) =>
+    sameUse(u, kit, itemId)
+  );
+  const quantity = Number(change.fields.quantity);
+  if (
+    !used ||
+    !usableQuantity(quantity) ||
+    Object.keys(change.fields).some((k) => k !== "quantity")
+  )
+    return false;
+  setKitUseQuantity(m, step, kit, itemId, quantity);
   return true;
 }
 
