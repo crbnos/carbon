@@ -132,14 +132,17 @@ jobs:
       - name: Wait for the database snapshot
         wait: snapshot
       # While the workspace installs. The file goes once loaded: one there at
-      # the end is images crbn test built, to save.
+      # the end is images crbn test built, to save. One that does not load is a
+      # cache miss: crbn test builds the images it lacks.
       - name: Load the database snapshot
         id: load
         background: true
         run: |
+          set -o pipefail
           tar="$RUNNER_TEMP/crbn-test-db.tar.zst"
           [ -f "$tar" ] || exit 0
-          zstd -dc "$tar" | docker load -q
+          zstd -dc "$tar" | docker load -q ||
+            echo "::warning::The saved database snapshot did not load, so its images are built again."
           rm "$tar"
       - run: pnpm install --frozen-lockfile
 

@@ -126,7 +126,8 @@ jobs:
         run: >-
           .github/scripts/nightly-changed.sh browser-tests.yml
           apps/erp/ apps/mes/ packages/ tests/e2e/ patches/ package.json pnpm-lock.yaml
-          pnpm-workspace.yaml turbo.json lingui.config.js .nvmrc .github/workflows/browser-tests.yml
+          pnpm-workspace.yaml turbo.json lingui.config.js .nvmrc scripts/ docs/content/
+          .github/workflows/browser-tests.yml
           >> "$GITHUB_OUTPUT"
       - name: Choose the commit and the folders
         id: target
@@ -188,7 +189,7 @@ jobs:
                 --jq '[.[] | select(.context == "E2E: browser")][0] // empty | "\(.description)|\(.target_url)"')
               description="${status%%|*}"
               run="${status##*/runs/}"
-              case "$description" in Passed | Failed) ;; *) continue ;; esac
+              case "${description%: tests the change reaches}" in Passed | Failed) ;; *) continue ;; esac
               [[ "$run" =~ ^[0-9]+$ ]] || continue
               ahead=$(gh api "repos/$GH_REPO/compare/$commit...$sha" --jq .status)
               case "$ahead" in ahead | identical) ;; *) continue ;; esac
@@ -208,7 +209,7 @@ jobs:
           fi
           # A pull request that changes this workflow or the suite's settings
           # runs every test for that change, not for each push after it: a push
-          # that changed neither since this pull request's last finished run
+          # that changed neither since this pull request's last run of every test
           # starts no machine. That run is found by its commit status.
           run=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
@@ -592,6 +593,7 @@ jobs:
       SHA: ${{ needs.start.outputs.sha }}
       PR: ${{ needs.start.outputs.pr }}
       FOLDERS: ${{ needs.start.outputs.folders }}
+      SINCE: ${{ needs.start.outputs.since }}
       SCOPE: ${{ needs.start.outputs.scope }}
       RESULT: ${{ needs.test.result }}
       COMMENT: ${{ needs.start.outputs.comment }}
@@ -609,11 +611,14 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
           case "$RESULT" in
             success) state=success; description="Passed" ;;
+            skipped) state=failure; description="Did not run" ;;
             *) state=failure; description="Failed" ;;
           esac
-          # A run of some folders proves nothing of the rest: a later run must
-          # not start from it (`Choose the commit and the folders`).
+          # What a later run may count on (`Choose the commit and the folders`):
+          # a run of some folders proves nothing of the rest, and one of the
+          # change's tests does not prove this workflow or the suite's settings.
           [ -n "$FOLDERS" ] && description="$description: some folders"
+          [ -n "$SINCE" ] && description="$description: tests the change reaches"
           gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
             -f state="$state" -f context="E2E: browser" \
             -f description="$description" -f target_url="$run_url" > /dev/null

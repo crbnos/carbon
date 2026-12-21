@@ -6,7 +6,8 @@
 # Whether a workflow's scheduled run has anything to test, as a step output:
 # `run=false` when main is still at the commit the workflow's last scheduled
 # run tested, or changed since only outside the given path prefixes; else
-# `run=true`. A failure there was already reported on that commit.
+# `run=true`. A failure there was already reported on that commit. A cancelled
+# run tested nothing, so it is passed over.
 #
 #   nightly-changed.sh <workflow file> [path prefix...] >> "$GITHUB_OUTPUT"
 #
@@ -17,8 +18,9 @@ workflow="$1"
 shift
 
 last=$(gh run list --repo "$GH_REPO" --workflow "$workflow" --event schedule \
-  --branch main --limit 5 --json databaseId,headSha \
-  --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID)][0].headSha // \"\"")
+  --branch main --limit 20 --json databaseId,headSha,conclusion \
+  --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID)
+    | select(.conclusion == \"success\" or .conclusion == \"failure\")][0].headSha // \"\"")
 
 if [ -z "$last" ]; then
   echo "run=true"
