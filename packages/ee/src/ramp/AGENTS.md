@@ -8,13 +8,13 @@ Carbon is Ramp's accounting provider. Ramp's card spend, bills, bill payments, r
 # Unit tests beside the code
 cd packages/ee && pnpm exec vitest list src/ramp src/spend
 cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/ramp
-# Integration tests: run on every pull request
+# Integration tests
 cd tests && pnpm exec vitest list integration/integrations/ramp integration/accounting/post-charge
 cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-charge
 ```
 
 - The webhook route: the Ramp block of `tests/integration/integrations/webhooks.test.ts`.
-- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. It runs in CI with the integration tests (`crbn test --integration`); its header has the command to run it alone.
+- Charge integrity in SQL: `tests/integration/sql/ramp-charge-integrity.test.sql`. CI runs it; its header runs it alone.
 - A charge void before the cutover: `tests/integration/accounting/activate-accounting/pre-cutover-voids.test.ts`.
 
 ## Rules no test proves yet
@@ -26,22 +26,24 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 - In push-only, a draft bill is coded with the seat holder's option ids, not Carbon's account ids (`codingIdentityIntegrationId`).
 - Recording a failure never fails the family (`recordRampSyncFailures`).
 - The supplier contact and location setting is turned on by a Ramp install and never turned off by an uninstall (`applyPartyContactRequirements`).
+- A drain that creates a Ramp order starts its file push (`afterCreate`).
 
 ## Where to start reading
 
 - Install and every settings save: `convergeRamp` (`hooks.server.ts`).
 - The sync coordinator and its step order: `rampSyncFunction` (`packages/jobs/src/inngest/functions/integrations/ramp-sync.ts`).
-- Coding and amounts off the wire: `codeSelections` (`packages/ee/src/ramp/lib/coding.ts`), `normalizeRampTransactionAmount` (`packages/ee/src/ramp/lib/money.ts`).
-- The outbound push: `RampPurchaseOrderSyncer` (`packages/ee/src/ramp/entities/purchase-order.ts`), `RampBillSyncer` (`packages/ee/src/ramp/entities/bill.ts`); the Carbon half is in `packages/ee/src/spend/`.
-- Payment requests to bills: the `ramp-payment-requests` step (`packages/ee/src/ramp/lib/payment-requests.ts`).
+- Coding and amounts off the wire: `codeSelections` (`lib/coding.ts`), `normalizeRampTransactionAmount` (`lib/money.ts`).
+- The outbound push: `RampPurchaseOrderSyncer` (`entities/purchase-order.ts`), `RampBillSyncer` (`entities/bill.ts`); the Carbon half is in `../spend/`.
+- Payment requests to bills: the `ramp-payment-requests` step (`lib/payment-requests.ts`).
+- Invoice files to bills, order files to orders: `pushRampAttachments` (`lib/attachments.ts`).
 - Card posting: `postCharge`, `buildChargeJournal` (`apps/erp/app/modules/accounting/accounting.service.ts`).
 
 ## Domain terms
 
-- Coding lives in Ramp — a person codes a transaction in Ramp against the accounts Carbon pushed. With Xero, QuickBooks and Rillet, Carbon codes.
-- Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves the seat to another system: `packages/ee/src/ramp/docs/push-only.md`. The mode decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
+- Coding lives in Ramp — a person codes a transaction there against the accounts Carbon pushed. With Xero, QuickBooks and Rillet, Carbon codes.
+- Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves it to another system (`packages/ee/src/ramp/docs/push-only.md`). It decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
 - `rampOwnsCodingSurface` — the gate on every `accounting:write` call. Ramp has no token revocation endpoint, so a push-only install may still hold that scope from an earlier grant.
-- Request bill — since 2026-11-23 every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left only for invoices already mapped. A paid amount unlike the request's is recorded, with a Sync Activity Warning.
+- Request bill — every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left for invoices already mapped. A paid amount unlike the request's is recorded, with a Sync Activity Warning.
 - Spend vendor — the `vendor_id` on a pushed order or bill is a Ramp spend vendor (`POST /vendors`), not an accounting vendor.
 - Latency and correctness — a webhook only nudges `ramp-sync`; the hourly `ramp-sweep` is the guarantee.
 
@@ -53,22 +55,23 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 - `POST /accounting/connection` returns the incumbent when the seat is taken. `DELETE` leaves an `unlinked` row that keeps the provider's name (`isConnectionLinked`). Ramp does not rotate the refresh token.
 - `POST /accounting/field-options` is all-or-nothing and refuses an existing option. So options converge by diff and are hidden, never deleted.
 - A GL account item that carries `visible` fails the whole batch (422).
-- A spend vendor needs `business_vendor_contacts` (one object) with an email, a `country`, and a `state` when the country is US.
+- A spend vendor needs `business_vendor_contacts` (an object) with an email, a `country`, and a US `state`.
 - Ramp rewrites `purchase_order_number` (`PO000004` becomes `4`), so `external_id` is the identity and `toRampPurchaseOrderNumber` appends `-1`. `vendor_id` is create-only. Archiving deletes the order from every read and frees its number.
 - Carbon pushes a draft bill and never submits it: submit needs Ramp bill-pay setup (400 `BILL_PAY_7145`). `remote_id` is the invoice id; adding `enable_accounting_sync: false` beside it is a 422. A second create with that `remote_id` is a 409 (`DEVELOPER_7153`). A draft has no delete endpoint, so Ramp owns the bill after handoff.
 - The confirm (`POST /accounting/syncs`) refuses an empty list: omit it. A failure item is `{ id, error: { message } }`.
+- An order's files go on its request (`/unified-requests`), found only by creation time. No attachment can be removed.
 - The webhook signing encoding is undocumented; the verifier takes base64 or hex. A challenge is answered only from a signed body.
 
 ### Sync Activity
 
-Each inbound family records a `Warning` row on the `accountingSyncOperation` ledger per failed or skipped item. The row goes when the item syncs (`clearResolvedSyncOperations`), or, in push-only, when a run no longer raises it (`clearSettledRampRows`). The inbound families do not use the ledger's enqueue and drain.
+Each inbound family, and the file push, records a `Warning` row per failed or skipped item on `accountingSyncOperation`. It goes when the item syncs (`clearResolvedSyncOperations`) or, in push-only, when a run no longer raises it (`clearSettledRampRows`). Neither uses the ledger's enqueue and drain.
 
-- Retried rows, family failures, bill dates: the doc comments in `ramp-sync-shared.ts`.
+- Retried rows, family failures, bill dates: doc comments in `ramp-sync-shared.ts`.
 
 ## Never
 
 - Delete a bill mapping to force a re-push. The draft survives, the create 409s, and the invoice can never sync again. An imported bill's Draft takes it along.
-- Import `@carbon/env` in `packages/ee/src/ramp/lib/connection.ts`. It validates unrelated variables and breaks server-only tests.
+- Import `@carbon/env` in `lib/connection.ts`. It validates unrelated variables and breaks server-only tests.
 
 ## How it connects
 
@@ -77,13 +80,12 @@ Each inbound family records a `Warning` row on the `accountingSyncOperation` led
 - purchasing — a supplier needs an emailable contact and an addressed location before release (`requireSupplierContactAndLocation`).
 - @carbon/jobs — the inbound families and the sweep. The push runs on the shared event engine (`resolveSyncProvider`).
 - settings — the Sync Activity tab (`producesSyncOperations`); mode-gated settings (`availableWhen`).
+- documents — a new purchase invoice or order file starts the file push (`rampTakesFilesOf`).
 
 ## Typecheck
 
 ```bash
-pnpm exec turbo run typecheck --filter=@carbon/ee
-pnpm exec turbo run typecheck --filter=@carbon/jobs
-pnpm exec turbo run typecheck --filter=erp
+pnpm exec turbo run typecheck --filter=@carbon/ee --filter=@carbon/jobs --filter=erp
 ```
 
 ## Design records

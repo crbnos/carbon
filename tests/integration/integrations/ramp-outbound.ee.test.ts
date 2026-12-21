@@ -332,6 +332,22 @@ describe("pushing a purchase order to Ramp", () => {
       }
     }));
 
+  // What waits for an order to exist at Ramp, its files, starts on "created".
+  test("tells an order new to Ramp from one it had, in a drain's batch", ({
+    db
+  }) =>
+    withRamp(db, async (f) => {
+      const id = await order(f);
+      const push = async () =>
+        (await f.pushOrders([id])).results.map(
+          (r) => `${r.action} ${r.remoteId}`
+        );
+      expect(await push()).toEqual(["created ramp-1"]);
+      expect(await push()).toEqual(["updated ramp-1"]);
+      f.ramp.orders[0]!.archived = true;
+      expect(await push()).toEqual(["created ramp-2"]);
+    }));
+
   test("does not recreate one Ramp refuses to update", ({ db }) =>
     withRamp(db, async (f) => {
       const id = await order(f);

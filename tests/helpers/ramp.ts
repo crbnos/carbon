@@ -69,13 +69,31 @@ type SyncConfirmation = {
   failed_syncs?: { id: string; error: { message: string } }[];
 };
 
+/** A file Ramp took on a bill or a draft, by the bill's id. */
+type UploadedAttachment = { billId: string; type: string; name: string };
+
+/** The request behind a Ramp purchase order, as the request list returns it. */
+type OrderRequest = {
+  id: string;
+  created_at: string;
+  purchase_order: { id: string };
+  existing_spend_request?: { id: string } | null;
+};
+
 /** Ramp's API: lists what it holds and records every request. */
 export function rampApi() {
   const requests: RampRequest[] = [];
+  const usedKeys = new Set<string>();
   const api = {
     bills: [] as RampBill[],
     /** Draft bills, as Carbon created them (`POST /bills/drafts`) or a test put them. */
-    drafts: [] as { id: string; remote_id?: string }[],
+    drafts: [] as {
+      id: string;
+      remote_id?: string;
+      invoice_urls?: string[];
+    }[],
+    /** The files Carbon attached, in order. */
+    attachments: [] as UploadedAttachment[],
     transactions: [] as RampTransaction[],
     vendors: [] as RampVendorProfile[],
     /** What Ramp calls its account field; it names it on every account. */
@@ -94,6 +112,10 @@ export function rampApi() {
     ignoresReceiptFilter: false,
     /** Where Carbon stored files: the tests' stack has no file storage. */
     uploads: [] as string[],
+    /** The requests behind the orders, newest first. */
+    orderRequests: [] as OrderRequest[],
+    /** The files Carbon attached to those requests, in order. */
+    orderFiles: [] as { requestId: string; type: string; name: string }[],
     requests,
     /** The outcomes Carbon reported, in order. */
     confirmations: () =>
@@ -116,11 +138,85 @@ export function rampApi() {
       if (url.pathname === "/developer/v1/token") {
         return Response.json({ access_token: "test", expires_in: 3600 });
       }
+      const form = init?.body instanceof FormData ? init.body : null;
       requests.push({
         method: init?.method ?? "GET",
         path: url.pathname,
-        body: init?.body ? JSON.parse(String(init.body)) : undefined
+        body: form ?? (init?.body ? JSON.parse(String(init.body)) : undefined)
       });
+      const attachedBillId = url.pathname.match(
+        /\/bills\/(?:drafts\/)?([^/]+)\/attachments$/
+      )?.[1];
+      if (form && attachedBillId) {
+        const type = String(form.get("attachment_type"));
+        const taken = api.attachments.some(
+          (file) => file.billId === attachedBillId && file.type === "INVOICE"
+        );
+        if (type === "INVOICE" && taken) {
+          return Response.json(
+            { error_v2: { message: "The bill already has an invoice" } },
+            { status: 400 }
+          );
+        }
+        const draft = api.drafts.find((row) => row.id === attachedBillId);
+        if (draft) {
+          // Every file of a draft, supporting ones too, with no type.
+          draft.invoice_urls = [
+            ...(draft.invoice_urls ?? []),
+            `https://ramp.test/${attachedBillId}/${api.attachments.length}`
+          ];
+        }
+        // A submitted bill says each file's type.
+        const bill = api.bills.find((row) => row.id === attachedBillId);
+        if (bill) {
+          Object.assign(bill, {
+            attachments: [
+              ...((bill as { attachments?: object[] }).attachments ?? []),
+              { attachment_type: type }
+            ]
+          });
+        }
+        api.attachments.push({
+          billId: attachedBillId,
+          type,
+          name: (form.get("file") as File).name
+        });
+        return Response.json(
+          { id: `${attachedBillId}-file-${api.attachments.length}` },
+          { status: 201 }
+        );
+      }
+      const requestId = url.pathname.match(
+        /\/unified-requests\/([^/]+)\/attachments$/
+      )?.[1];
+      if (requestId) {
+        if (!form) {
+          return Response.json(
+            api.orderFiles.flatMap((file, i) =>
+              file.requestId === requestId
+                ? [{ id: `order-file-${i + 1}`, filename: file.name }]
+                : []
+            )
+          );
+        }
+        const key = new Headers(init?.headers).get("X-Idempotency-Key");
+        if (!key || usedKeys.has(key)) {
+          return Response.json(
+            { error_v2: { message: "Idempotency key missing or used" } },
+            { status: 400 }
+          );
+        }
+        usedKeys.add(key);
+        api.orderFiles.push({
+          requestId,
+          type: String(form.get("attachment_type")),
+          name: (form.get("file") as File).name
+        });
+        return Response.json(
+          { id: `order-file-${api.orderFiles.length}` },
+          { status: 201 }
+        );
+      }
       const purchaseOrder = api.purchaseOrders.get(
         url.pathname.split("/").at(-1)!
       );
@@ -200,6 +296,15 @@ export function rampApi() {
           return Response.json({
             data: api.drafts.filter((draft) => draft.remote_id === remoteId)
           });
+        }
+        case "/developer/v1/unified-requests": {
+          const from = url.searchParams.get("from_created_at")!;
+          const to = url.searchParams.get("to_created_at")!;
+          return Response.json(
+            api.orderRequests.filter(
+              (row) => row.created_at >= from && row.created_at <= to
+            )
+          );
         }
         case "/developer/v1/transactions":
           return Response.json({ data: api.transactions });
@@ -308,8 +413,11 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
       pushBillAdjustments: false,
       pullPaidBills: false,
       pullVendors: false,
-      pullOrderCardReceipts: false
-    }
+      pullOrderCardReceipts: false,
+      pushInvoiceFiles: true,
+      pushPurchaseOrderFiles: true
+    },
+    grantedScopes: ["unified_requests:read", "unified_requests:write"]
   } as RampIntegrationMetadata;
 
   return {

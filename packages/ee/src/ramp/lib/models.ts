@@ -506,7 +506,9 @@ export const RampSyncFlagsSchema = z
     pushBillAdjustments: z.boolean().default(false),
     pullPaidBills: z.boolean().default(false),
     pullVendors: z.boolean().default(false),
-    pullOrderCardReceipts: z.boolean().default(false)
+    pullOrderCardReceipts: z.boolean().default(false),
+    pushInvoiceFiles: z.boolean().default(false),
+    pushPurchaseOrderFiles: z.boolean().default(false)
   })
   .prefault({});
 
@@ -526,13 +528,17 @@ export const RampCursorsSchema = z
 export type RampCursors = z.infer<typeof RampCursorsSchema>;
 
 /**
- * The settings form persists the five sync toggles as FLAT string flags at the
+ * The settings form persists the sync toggles as FLAT string flags at the
  * metadata root (`pullTransactions: "true" | "false"`, …), but the runtime reads
  * them as the nested boolean `sync` object above. This is the single place that
  * bridges the two: an explicit `"false"`/`false` disables a family; anything else
  * — including an absent flag on a fresh OAuth install — leaves it ON, matching
  * the schema default. Applied on every read, so all runtime `metadata.sync.*`
  * gates stay correct without the form and the sync engine agreeing on a shape.
+ *
+ * Toggles added after companies had installed Ramp are the exception
+ * (`flatSyncFlagTurnedOn`): they are OFF until someone turns them on, or the
+ * release changes what those companies sync.
  */
 function flatSyncFlagEnabled(
   raw: Record<string, unknown>,
@@ -561,7 +567,9 @@ const flatSyncFlags = (raw: Record<string, unknown>) => ({
   pushBillAdjustments: flatSyncFlagTurnedOn(raw, "pushBillAdjustments"),
   pullPaidBills: flatSyncFlagTurnedOn(raw, "pullPaidBills"),
   pullVendors: flatSyncFlagTurnedOn(raw, "pullVendors"),
-  pullOrderCardReceipts: flatSyncFlagTurnedOn(raw, "pullOrderCardReceipts")
+  pullOrderCardReceipts: flatSyncFlagTurnedOn(raw, "pullOrderCardReceipts"),
+  pushInvoiceFiles: flatSyncFlagTurnedOn(raw, "pushInvoiceFiles"),
+  pushPurchaseOrderFiles: flatSyncFlagTurnedOn(raw, "pushPurchaseOrderFiles")
 });
 
 /**

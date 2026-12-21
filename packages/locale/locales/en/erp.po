@@ -16429,6 +16429,9 @@ msgstr "If ordered, no stockout projected in the next 48 weeks"
 msgid "If something is off track"
 msgstr "If something is off track"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 
@@ -34273,6 +34276,9 @@ msgstr "The quote has been created"
 
 msgid "The quote will be copied with a revision suffix"
 msgstr "The quote will be copied with a revision suffix"
+
+msgid "The Ramp app is missing a scope"
+msgstr "The Ramp app is missing a scope"
 
 msgid "The Ramp connection expired"
 msgstr "The Ramp connection expired"

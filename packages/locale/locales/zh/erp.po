@@ -16429,6 +16429,9 @@ msgstr "如果已订购，未来48周内无缺货预测"
 msgid "If something is off track"
 msgstr "如果有什么偏离轨道"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "如果您希望更改零件号，请点击\"取消\"并在转换前为每个行项目手动分配零件。"
 
@@ -34273,6 +34276,9 @@ msgstr "报价已创建"
 
 msgid "The quote will be copied with a revision suffix"
 msgstr "报价单将使用修订版后缀进行复制"
+
+msgid "The Ramp app is missing a scope"
+msgstr ""
 
 msgid "The Ramp connection expired"
 msgstr "Ramp 连接已过期"

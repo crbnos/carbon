@@ -48,7 +48,9 @@ const RAMP_SETTINGS_PATHS = [
   "pushBillAdjustments",
   "pullPaidBills",
   "pullVendors",
-  "pullOrderCardReceipts"
+  "pullOrderCardReceipts",
+  "pushInvoiceFiles",
+  "pushPurchaseOrderFiles"
 ] as const;
 
 type RampSettingsPath = (typeof RAMP_SETTINGS_PATHS)[number];

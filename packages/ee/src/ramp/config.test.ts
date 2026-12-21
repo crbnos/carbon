@@ -72,7 +72,9 @@ describe("Ramp settings by install mode", () => {
       "pullBills",
       "pullReimbursements",
       "pushPurchaseOrders",
-      "pushInvoices"
+      "pushInvoices",
+      "pushInvoiceFiles",
+      "pushPurchaseOrderFiles"
     ]);
   });
 
@@ -83,6 +85,8 @@ describe("Ramp settings by install mode", () => {
       "billPaymentCardAccountId",
       "pushPurchaseOrders",
       "pushInvoices",
+      "pushInvoiceFiles",
+      "pushPurchaseOrderFiles",
       "pullOrderBills",
       "pushBillAdjustments",
       "pullBills",
@@ -98,6 +102,8 @@ describe("Ramp settings by install mode", () => {
     expect(offeredSwitches("push-only")).toEqual({
       pushPurchaseOrders: "true",
       pushInvoices: "true",
+      pushInvoiceFiles: "false",
+      pushPurchaseOrderFiles: "false",
       pullOrderBills: "false",
       pushBillAdjustments: "false",
       pullBills: "true",
@@ -106,6 +112,16 @@ describe("Ramp settings by install mode", () => {
       pullVendors: "false"
     });
   });
+
+  it.each(["pushInvoiceFiles", "pushPurchaseOrderFiles"])(
+    "shows %s as off to an install that never chose",
+    (name) => {
+      const setting = (Ramp.settings as IntegrationSetting[]).find(
+        (candidate) => candidate.name === name
+      );
+      expect(setting?.value).toBe("false");
+    }
+  );
 
   it("keeps the card liability account optional in the schema", () => {
     // It is required for a provider install, but push-only never renders the

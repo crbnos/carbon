@@ -55,7 +55,7 @@ export const RAMP_PROVIDER_SCOPES = [
  * family's scope is dropped except bills and vendors: push-only pulls bill
  * payments, which is how a Carbon invoice learns it was paid, and, when their
  * switches are on, bills for Carbon's orders and vendors as suppliers. A switch
- * that needs a scope of its own lists it in `RAMP_PUSH_ONLY_SWITCH_SCOPES`.
+ * that needs a scope of its own lists it in `RAMP_SWITCH_SCOPES`.
  *
  * NOT requested: `item_receipts:write`. Pushing item receipts was designed and then
  * dropped (2026-09-25) — see `.ai/specs/implemented/2026-09-23-spend-management-push-only-mode.md`
@@ -80,6 +80,15 @@ export const RAMP_PUSH_ONLY_SCOPES = [
   "purchase_orders:write",
   "entities:read",
   "business:read"
+] as const;
+
+/**
+ * For the files of purchase orders. Ramp takes a file on the request behind an
+ * order, not on the order itself.
+ */
+const RAMP_ORDER_FILE_SCOPES = [
+  "unified_requests:read",
+  "unified_requests:write"
 ] as const;
 
 /**
@@ -108,42 +117,57 @@ export const RAMP_PUSH_ONLY_OAUTH_SCOPES = [
   "offline_access"
 ] as const;
 
-/**
- * The scopes a push-only switch needs, by its stored name. A connect asks for
- * them only while the switch is stored on (the mode's `settingScopes`), and a
- * grant needs them only then. An install connected with the switch off is
- * unchanged, also when its own Ramp app was set up without the scope; turning
- * the switch on takes a reconnect.
- */
-export const RAMP_PUSH_ONLY_SWITCH_SCOPES = {
-  pullOrderCardReceipts: ["receipts:read"]
-} as const;
+type RampMode = "provider" | "push-only";
 
-type RampPushOnlySwitch = keyof typeof RAMP_PUSH_ONLY_SWITCH_SCOPES;
+/**
+ * The scopes a switch needs, by mode and by the switch's stored name. A connect
+ * asks for them only while the switch is stored on (the mode's
+ * `settingScopes`), and a grant needs them only then. An install connected with
+ * the switch off is unchanged, also when its own Ramp app was set up without
+ * the scope; turning the switch on takes a reconnect.
+ */
+export const RAMP_SWITCH_SCOPES = {
+  provider: {
+    pushPurchaseOrderFiles: RAMP_ORDER_FILE_SCOPES
+  },
+  "push-only": {
+    pullOrderCardReceipts: ["receipts:read"],
+    pushPurchaseOrderFiles: RAMP_ORDER_FILE_SCOPES
+  }
+} as const satisfies Record<RampMode, Record<string, readonly string[]>>;
 
 /**
  * The scopes a mode needs that the grant lacks. A grant with no scopes
- * recorded (an install older than `grantedScopes`) is not judged.
+ * recorded (an install older than `grantedScopes`) is judged only on the
+ * switches turned on: it holds none of their scopes, and nothing else would say
+ * why the switch sends nothing.
  *
- * @param switches - The install's sync switches. A push-only switch's scopes
- * count only while it is on.
+ * @param switches - The install's sync switches. A switch's scopes count only
+ * while it is on.
  */
 export function missingRampScopes(
-  mode: "provider" | "push-only",
+  mode: RampMode,
   granted: readonly string[] | undefined,
-  switches: Partial<Record<RampPushOnlySwitch, boolean>> = {}
+  switches: Partial<Record<string, boolean>> = {}
 ): string[] {
-  if (!granted?.length) return [];
+  const forSwitches = Object.entries(RAMP_SWITCH_SCOPES[mode]).flatMap(
+    ([name, scopes]) => (switches[name] ? scopes : [])
+  );
+  if (!granted?.length) return [...new Set(forSwitches)];
   const have = new Set(granted);
-  const required: readonly string[] =
-    mode === "push-only"
-      ? [
-          ...RAMP_PUSH_ONLY_SCOPES,
-          ...Object.entries(RAMP_PUSH_ONLY_SWITCH_SCOPES).flatMap(
-            ([name, scopes]) =>
-              switches[name as RampPushOnlySwitch] ? scopes : []
-          )
-        ]
-      : RAMP_PROVIDER_SCOPES;
-  return required.filter((scope) => !have.has(scope));
+  const required = new Set<string>([
+    ...(mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES),
+    ...forSwitches
+  ]);
+  return [...required].filter((scope) => !have.has(scope));
+}
+
+/**
+ * Whether the grant lets Carbon send the files of purchase orders. A grant with
+ * no scopes recorded is older than these, so it does not.
+ */
+export function canSendRampOrderFiles(
+  granted: readonly string[] | undefined
+): boolean {
+  return RAMP_ORDER_FILE_SCOPES.every((scope) => granted?.includes(scope));
 }

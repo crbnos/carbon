@@ -5,10 +5,8 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils/redirect";
-import type { ActionFunctionArgs } from "react-router";
+import { type ActionFunctionArgs, data } from "react-router";
 import { upsertDocument } from "~/modules/documents/documents.service";
-import { path } from "~/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
@@ -44,8 +42,9 @@ export async function action({ request }: ActionFunctionArgs) {
     companyId
   });
   if (createDocument.error) {
-    throw redirect(
-      path.to.documents,
+    // Every caller adds a file from inside another page or dialog: stay there.
+    return data(
+      { document: null },
       await flash(
         request,
         error(createDocument.error, "Failed to create document")
