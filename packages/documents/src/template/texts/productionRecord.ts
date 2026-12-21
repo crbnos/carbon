@@ -7,85 +7,85 @@ import type { DocumentTextCatalog } from "./types";
 
 export const productionRecordTexts = {
   document: [
-    { key: "title", kind: "heading", default: "Production Record" },
+    { key: "title", role: "heading", default: "Production Record" },
     ...FOOTER_TEXTS
   ],
   recordIdentification: [
-    { key: "company", kind: "text", default: "Company" },
-    { key: "address", kind: "text", default: "Address" },
-    { key: "taxId", kind: "text", default: "Tax ID" },
-    { key: "vatNumber", kind: "text", default: "VAT Number" },
-    { key: "job", kind: "text", default: "Job" },
-    { key: "item", kind: "text", default: "Item" },
-    { key: "quantity", kind: "text", default: "Quantity" },
-    { key: "location", kind: "text", default: "Location" },
-    { key: "startDate", kind: "text", default: "Start Date" },
-    { key: "endDate", kind: "text", default: "End Date" },
-    { key: "duration", kind: "text", default: "Duration" },
+    { key: "company", role: "text", default: "Company" },
+    { key: "address", role: "text", default: "Address" },
+    { key: "taxId", role: "text", default: "Tax ID" },
+    { key: "vatNumber", role: "text", default: "VAT Number" },
+    { key: "job", role: "text", default: "Job" },
+    { key: "item", role: "text", default: "Item" },
+    { key: "quantity", role: "text", default: "Quantity" },
+    { key: "location", role: "text", default: "Location" },
+    { key: "startDate", role: "text", default: "Start Date" },
+    { key: "endDate", role: "text", default: "End Date" },
+    { key: "duration", role: "text", default: "Duration" },
     // The unit after the duration's number, which prints from the record.
-    { key: "day", kind: "text", default: "day" },
-    { key: "days", kind: "text", default: "days" },
-    { key: "correctionReason", kind: "heading", default: "Correction reason" },
+    { key: "day", role: "text", default: "day" },
+    { key: "days", role: "text", default: "days" },
+    { key: "correctionReason", role: "heading", default: "Correction reason" },
     // The words around the replacing version's number and date, which print
     // from the record. A blank one prints its default: the notice always shows.
-    { key: "supersededBy", kind: "text", default: "Superseded by version" },
-    { key: "supersededOn", kind: "text", default: "on" },
+    { key: "supersededBy", role: "text", default: "Superseded by version" },
+    { key: "supersededOn", role: "text", default: "on" },
     // A Superseded version whose replacement is not known.
-    { key: "supersededNoticeUndated", kind: "text", default: "Superseded" }
+    { key: "supersededNoticeUndated", role: "text", default: "Superseded" }
   ],
   recordMaterials: [
-    { key: "heading", kind: "heading", default: "Materials" },
-    { key: "item", kind: "text", default: "Item" },
-    { key: "description", kind: "column", default: "Description" },
-    { key: "batch", kind: "column", default: "Batch or Serial" },
-    { key: "quantity", kind: "column", default: "Quantity" },
-    { key: "unit", kind: "column", default: "Unit" },
-    { key: "step", kind: "column", default: "Step" },
-    { key: "nothing", kind: "text", default: "Nothing recorded." }
+    { key: "heading", role: "heading", default: "Materials" },
+    { key: "item", role: "text", default: "Item" },
+    { key: "description", role: "column", default: "Description" },
+    { key: "batch", role: "column", default: "Batch or Serial" },
+    { key: "quantity", role: "column", default: "Quantity" },
+    { key: "unit", role: "column", default: "Unit" },
+    { key: "step", role: "column", default: "Step" },
+    { key: "nothing", role: "text", default: "Nothing recorded." }
   ],
   recordSteps: [
-    { key: "heading", kind: "heading", default: "Steps" },
-    { key: "step", kind: "text", default: "Step" },
-    { key: "date", kind: "column", default: "First Date" },
-    { key: "people", kind: "column", default: "People" },
-    { key: "equipment", kind: "column", default: "Equipment" },
-    { key: "materials", kind: "column", default: "Materials" },
-    { key: "nothing", kind: "text", default: "Nothing recorded." }
+    { key: "heading", role: "heading", default: "Steps" },
+    { key: "step", role: "text", default: "Step" },
+    { key: "date", role: "column", default: "First Date" },
+    { key: "people", role: "column", default: "People" },
+    { key: "equipment", role: "column", default: "Equipment" },
+    { key: "materials", role: "column", default: "Materials" },
+    { key: "nothing", role: "text", default: "Nothing recorded." }
   ],
   recordScrap: [
-    { key: "heading", kind: "heading", default: "Scrap" },
-    { key: "item", kind: "text", default: "Item" },
-    { key: "description", kind: "column", default: "Description" },
-    { key: "batch", kind: "column", default: "Batch or Serial" },
-    { key: "quantity", kind: "column", default: "Quantity" },
-    { key: "unit", kind: "column", default: "Unit" },
-    { key: "reason", kind: "column", default: "Reason" },
-    { key: "step", kind: "column", default: "Step" },
-    { key: "date", kind: "column", default: "Date" },
-    { key: "nothing", kind: "text", default: "Nothing recorded." }
+    { key: "heading", role: "heading", default: "Scrap" },
+    { key: "item", role: "text", default: "Item" },
+    { key: "description", role: "column", default: "Description" },
+    { key: "batch", role: "column", default: "Batch or Serial" },
+    { key: "quantity", role: "column", default: "Quantity" },
+    { key: "unit", role: "column", default: "Unit" },
+    { key: "reason", role: "column", default: "Reason" },
+    { key: "step", role: "column", default: "Step" },
+    { key: "date", role: "column", default: "Date" },
+    { key: "nothing", role: "text", default: "Nothing recorded." }
   ],
   recordOutput: [
-    { key: "heading", kind: "heading", default: "Output" },
-    { key: "item", kind: "text", default: "Item" },
-    { key: "description", kind: "column", default: "Description" },
-    { key: "batch", kind: "column", default: "Batch or Serial" },
-    { key: "quantity", kind: "column", default: "Quantity" },
-    { key: "unit", kind: "column", default: "Unit" },
-    { key: "storageUnit", kind: "column", default: "Storage Unit" },
-    { key: "date", kind: "column", default: "Date" },
-    { key: "nothing", kind: "text", default: "Nothing recorded." }
+    { key: "heading", role: "heading", default: "Output" },
+    { key: "item", role: "text", default: "Item" },
+    { key: "description", role: "column", default: "Description" },
+    { key: "batch", role: "column", default: "Batch or Serial" },
+    { key: "quantity", role: "column", default: "Quantity" },
+    { key: "unit", role: "column", default: "Unit" },
+    { key: "storageUnit", role: "column", default: "Storage Unit" },
+    { key: "date", role: "column", default: "Date" },
+    { key: "nothing", role: "text", default: "Nothing recorded." }
   ],
   recordPurchases: [
-    { key: "heading", kind: "heading", default: "Material Purchases" },
-    { key: "item", kind: "text", default: "Item" },
-    { key: "description", kind: "column", default: "Description" },
-    { key: "batch", kind: "column", default: "Batch or Serial" },
-    { key: "receipt", kind: "column", default: "Receipt" },
-    { key: "purchaseOrder", kind: "column", default: "Purchase Order" },
-    { key: "nothing", kind: "text", default: "Nothing recorded." }
+    { key: "heading", role: "heading", default: "Material Purchases" },
+    { key: "item", role: "text", default: "Item" },
+    { key: "description", role: "column", default: "Description" },
+    { key: "batch", role: "column", default: "Batch or Serial" },
+    { key: "receipt", role: "column", default: "Receipt" },
+    { key: "purchaseOrder", role: "column", default: "Purchase Order" },
+    { key: "nothing", role: "text", default: "Nothing recorded." }
   ],
   recordSignOff: [
-    { key: "reviewedBy", kind: "heading", default: "Reviewed by" },
-    { key: "confirmedBy", kind: "heading", default: "Confirmed by" }
+    { key: "reviewedBy", role: "heading", default: "Reviewed by" },
+    { key: "confirmedBy", role: "heading", default: "Confirmed by" }
   ]
 } as const satisfies DocumentTextCatalog;

@@ -13,6 +13,10 @@ import {
   DEFAULT_THEME
 } from "@packages/documents/src/template";
 import {
+  DATE_FORMATS,
+  NUMBER_FORMATS
+} from "@packages/documents/src/utils/formats";
+import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
@@ -61,6 +65,51 @@ describe("a settings page", () => {
     expect(result).toBeOk();
     expect(await stored(ours)).toEqual({ ...before, kanbanOutput: "label" });
     expect(await stored(otherCompany)).toEqual(theirsBefore);
+  });
+
+  test("changes one document format and leaves the others, and refuses an unknown one", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.employee({ "settings.company": "all" });
+
+    expect(
+      await settings.updateCompanyFormats(ctx, { dateFormat: "dd.MM.yyyy" })
+    ).toBeOk();
+    expect(
+      await company.db
+        .selectFrom("companySettings")
+        .select(["language", "dateFormat", "numberFormat"])
+        .where("id", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({
+      language: "en",
+      dateFormat: "dd.MM.yyyy",
+      numberFormat: "1,234.56"
+    });
+
+    // The columns' CHECKs list the same values as the app.
+    for (const dateFormat of DATE_FORMATS) {
+      expect(await settings.updateCompanyFormats(ctx, { dateFormat })).toBeOk();
+    }
+    for (const numberFormat of NUMBER_FORMATS) {
+      expect(
+        await settings.updateCompanyFormats(ctx, { numberFormat })
+      ).toBeOk();
+    }
+
+    expect(
+      await settings.updateCompanyFormats(ctx, {
+        // @ts-expect-error -- not one of the formats
+        dateFormat: "MM-dd"
+      })
+    ).toBeRefused({ category: "validation" });
+    expect(
+      await settings.updateCompanyFormats(
+        as.employee({ "settings.company": ["view"] }),
+        { language: "de" }
+      )
+    ).toBeRefused({ category: "forbidden" });
   });
 
   test("stores the daily MRP time with its seconds, and clears it for the 3-hourly default", async ({

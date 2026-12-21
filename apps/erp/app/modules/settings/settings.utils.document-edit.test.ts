@@ -22,7 +22,8 @@ describe("documentEditPermissions", () => {
       stockTransfer: { "inventory.stockTransfers": "Edit" },
       jobTraveler: { "production.jobs": "Edit" },
       issue: { "quality.issues": "Edit" },
-      productionRecord: { "production.jobs": "Edit" }
+      productionRecord: { "production.jobs": "Edit" },
+      rentalAgreementInvoice: { "sales.rentalAgreements": "Edit" }
     });
   });
 
@@ -36,5 +37,14 @@ describe("documentEditPermissions", () => {
     for (const status of ["Completed", "Closed", "Cancelled", null]) {
       expect(record.isLocked(status)).toBe(false);
     }
+  });
+
+  // A finished agreement drafts no more invoices, so its edit changes nothing.
+  it("locks a rental agreement's invoice edit once the agreement is Closed or Cancelled", () => {
+    const record = DOCUMENT_EDIT_RECORDS.rentalAgreementInvoice;
+    expect(record.isLocked("Draft")).toBe(false);
+    expect(record.isLocked("Active")).toBe(false);
+    expect(record.isLocked("Closed")).toBe(true);
+    expect(record.isLocked("Cancelled")).toBe(true);
   });
 });

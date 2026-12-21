@@ -14,7 +14,7 @@ import {
   ModalHeader,
   ModalTitle
 } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Crop = NonNullable<LabelLogoBlock["crop"]>;
@@ -54,7 +54,9 @@ export function LogoCropper({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground">Crop</span>
+        <span className="text-xs text-muted-foreground">
+          <Trans>Crop</Trans>
+        </span>
         <div className="flex items-center gap-1">
           {crop && (
             <Button
@@ -63,7 +65,7 @@ export function LogoCropper({
               className="h-6 px-2 text-xs"
               onClick={() => onChange(undefined)}
             >
-              Reset
+              <Trans>Reset</Trans>
             </Button>
           )}
           <Button
@@ -72,7 +74,7 @@ export function LogoCropper({
             className="h-6 px-2 text-xs"
             onClick={() => setOpen(true)}
           >
-            {crop ? "Edit crop" : "Crop"}
+            {crop ? <Trans>Edit crop</Trans> : <Trans>Crop</Trans>}
           </Button>
         </div>
       </div>
@@ -244,11 +246,15 @@ function CropDialog({
     <Modal open={open} onOpenChange={(o) => !o && onClose()}>
       <ModalContent>
         <ModalHeader>
-          <ModalTitle>Crop logo</ModalTitle>
+          <ModalTitle>
+            <Trans>Crop logo</Trans>
+          </ModalTitle>
         </ModalHeader>
         <ModalBody>
           <p className="mb-3 text-sm text-muted-foreground">
-            Drag the box to move it, drag the bottom-right handle to resize.
+            <Trans>
+              Drag the box to move it, drag the bottom-right handle to resize.
+            </Trans>
             {` ${t`Or focus the box or the handle and use the arrow keys (Shift for bigger steps).`}`}
           </p>
           <div className="flex justify-center">
@@ -309,9 +315,11 @@ function CropDialog({
               onChange(undefined);
             }}
           >
-            Reset
+            <Trans>Reset</Trans>
           </Button>
-          <Button onClick={onClose}>Done</Button>
+          <Button onClick={onClose}>
+            <Trans>Done</Trans>
+          </Button>
         </ModalFooter>
       </ModalContent>
     </Modal>

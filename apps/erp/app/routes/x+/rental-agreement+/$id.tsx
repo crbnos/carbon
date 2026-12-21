@@ -11,6 +11,7 @@ import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useMatches, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
+import { SALES_INVOICE_STATE_COLUMNS } from "~/modules/invoicing/invoicing.utils";
 import { getRentalAgreementContacts } from "~/modules/sales/sales.service";
 import type {
   RentalInvoiceLinks,
@@ -120,7 +121,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? await client
           .from("salesInvoiceLine")
           .select(
-            "id, salesInvoice!salesInvoiceLine_invoiceId_fkey(id, invoiceId, status, automationHoldReason)"
+            `id, salesInvoices!salesInvoiceLine_invoiceId_fkey(id, invoiceId, dateIssued, totalAmount, ${SALES_INVOICE_STATE_COLUMNS})`
           )
           .eq("companyId", companyId)
           .in("id", invoiceLineIds)
@@ -173,14 +174,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const invoiceLinks: RentalInvoiceLinks = {};
   for (const line of invoiceLines?.data ?? []) {
-    if (line.salesInvoice?.id) {
-      invoiceLinks[line.id] = {
-        id: line.salesInvoice.id,
-        invoiceId: line.salesInvoice.invoiceId,
-        status: line.salesInvoice.status,
-        automationHoldReason: line.salesInvoice.automationHoldReason
-      };
-    }
+    if (line.salesInvoices) invoiceLinks[line.id] = line.salesInvoices;
   }
 
   return {

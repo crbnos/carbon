@@ -893,7 +893,7 @@ pnpm exec turbo run typecheck --filter=erp --filter=mes
    - **Entry window (days)** and **Timecard check** (Off, Warn, Block);
    - **Certification text, exempt staff** and **Certification text, non-exempt staff** (text areas);
    - **Standard weekly hours**.
-2. The action runs `requirePermissions(request, { update: "settings" })` and validates with `timekeepingSettingsValidator`.
+2. The action runs `authorize(request, { update: "settings" })` and validates with `timekeepingSettingsValidator`.
 3. Before it turns on DCAA, the action counts the company's Released projects with no `costObjective`. If the count is above 0, it refuses with "Set a cost objective on N projects first".
 4. Then it calls `updateTimekeepingSettings`.
 
@@ -1053,7 +1053,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Modify: `apps/erp/app/utils/path.ts` — `employeeTimesheet(employeeId)`
 
 **Steps:**
-1. The loader runs `requirePermissions(request, { view: "projects" })`. It allows the page when either:
+1. The loader runs `authorize(request, { view: "projects" })`. It allows the page when either:
    - the user is the employee's manager (`employeeJob.managerId`); or
    - the user has `update: "projects"`.
 

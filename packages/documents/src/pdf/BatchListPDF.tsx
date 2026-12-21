@@ -2,10 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import { Image, Text, View } from "@react-pdf/renderer";
 import { DEFAULT_THEME } from "../template";
 import type { Company } from "../types";
+import {
+  type DocumentFormats,
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../utils/formats";
 import { tw } from "./blocks/jobTraveler/tw";
 import { Header, Template } from "./components";
 import { breakLongNotesWord } from "./notesText";
@@ -48,7 +52,7 @@ interface BatchListPDFProps {
   members: BatchListMember[];
   // The planner's plain-text notes from the batch builder.
   notes?: string | null;
-  locale?: string;
+  formats: DocumentFormats;
 }
 
 /**
@@ -64,7 +68,7 @@ export const BatchListPDF = ({
   workCenterName,
   members,
   notes,
-  locale
+  formats
 }: BatchListPDFProps) => {
   const totalQuantity = members.reduce((sum, m) => sum + (m.quantity ?? 0), 0);
 
@@ -120,9 +124,7 @@ export const BatchListPDF = ({
             <Text style={tw("font-bold text-gray-500 uppercase text-[8px]")}>
               Created
             </Text>
-            <Text>
-              {formatDate(batch.createdAt.slice(0, 10), undefined, locale)}
-            </Text>
+            <Text>{formatDocumentDate(batch.createdAt, formats)}</Text>
           </View>
         ) : null}
         <View style={tw("flex flex-col")}>
@@ -157,7 +159,9 @@ export const BatchListPDF = ({
               <Text style={tw(COL_DESCRIPTION)}>
                 {member.itemDescription ?? member.operationDescription ?? ""}
               </Text>
-              <Text style={tw(COL_QUANTITY)}>{member.quantity ?? 0}</Text>
+              <Text style={tw(COL_QUANTITY)}>
+                {formatDocumentQuantity(member.quantity ?? 0, formats)}
+              </Text>
             </View>
           );
 
@@ -184,7 +188,9 @@ export const BatchListPDF = ({
           <Text style={tw(COL_THUMBNAIL)} />
           <Text style={tw(COL_ITEM)} />
           <Text style={tw(COL_DESCRIPTION)}>Total</Text>
-          <Text style={tw(COL_QUANTITY)}>{totalQuantity}</Text>
+          <Text style={tw(COL_QUANTITY)}>
+            {formatDocumentQuantity(totalQuantity, formats)}
+          </Text>
         </View>
       </View>
 
