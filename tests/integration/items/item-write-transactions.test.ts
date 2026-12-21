@@ -18,6 +18,7 @@ import { sql } from "kysely";
 import { describe, vi } from "vitest";
 import * as items from "~/modules/items/items.server";
 import * as itemsService from "~/modules/items/items.service";
+import { setCustomFields } from "~/utils/form";
 
 const client = getTestServiceRoleClient();
 
@@ -595,21 +596,97 @@ describe("creating a material", () => {
     expect(await materialRowExists(readableId)).toBe(true);
   });
 
-  test("takes over the material row its deleted items left behind", async () => {
+  test("reusing a material number replaces the deleted item's custom fields", async () => {
     const readableId = `${prefix}-MAT-REUSED`;
     await db
       .insertInto("material")
-      .values({ id: readableId, companyId: ids.company, createdBy: "system" })
+      .values({
+        id: readableId,
+        companyId: ids.company,
+        createdBy: "system",
+        customFields: JSON.stringify({ discontinued: "yes" })
+      })
       .execute();
 
+    const form = new FormData();
+    form.set("original-custom-grade", "A");
+    form.set("custom-grade", "A");
     const result = await items.createMaterial(ctx(), {
-      ...material(readableId)
+      ...material(readableId),
+      customFields: setCustomFields(form, { isCreate: true })
     });
 
     expect(result).toBeOk();
     expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
       "0"
     ]);
+    expect(
+      await db
+        .selectFrom("material")
+        .select("customFields")
+        .where("companyId", "=", ids.company)
+        .where("id", "=", readableId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ customFields: { grade: "A" } });
+  });
+
+  test("opening inventory preserves a pick method saved after the initial lookup", async () => {
+    const created = await items.createMaterial(
+      ctx(),
+      material(`${prefix}-PICK-RACE`)
+    );
+    const itemId = created.unwrap()!.id;
+    const key = {
+      itemId,
+      companyId: ids.company,
+      locationId: ids.location,
+      createdBy: "system"
+    };
+    const read = () =>
+      itemsService.getPickMethod(client, itemId, ids.company, ids.location);
+    const missing = await read();
+    expect(missing.error).toBeNull();
+    expect(missing.data).toBeNull();
+
+    // Another form creates the row before this loader can initialize it.
+    const saved = await itemsService.upsertPickMethod(client, {
+      ...key,
+      customFields: { bin: "B2" },
+      defaultStorageUnitId: ids.storageUnit
+    });
+    expect(saved.error).toBeNull();
+    const initialized = await itemsService.initializePickMethod(client, key);
+    expect(initialized.error).toBeNull();
+    const stored = await read();
+    expect(stored.error).toBeNull();
+    expect(stored.data?.customFields).toEqual({ bin: "B2" });
+    expect(stored.data?.defaultStorageUnitId).toBe(ids.storageUnit);
+  });
+
+  test("a missing pick method refuses the inventory save before changing shelf life", async () => {
+    const created = await items.createMaterial(ctx(), {
+      ...material(`${prefix}-MISSING-PICK`),
+      itemTrackingType: "Batch",
+      shelfLifeMode: "Set on Receipt"
+    });
+    const itemId = created.unwrap()!.id;
+    await expect(
+      itemsService.upsertPickMethodWithShelfLife(db, {
+        itemId,
+        locationId: ids.location,
+        companyId: ids.company,
+        userId: "system",
+        shelfLife: { mode: "NotManaged" }
+      })
+    ).rejects.toThrow("Pick method not found");
+    expect(
+      await db
+        .selectFrom("itemShelfLife")
+        .select("mode")
+        .where("companyId", "=", ids.company)
+        .where("itemId", "=", itemId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ mode: "Set on Receipt" });
   });
 
   test("writes the pick method and shelf life of every revision with it", async () => {
@@ -690,6 +767,7 @@ describe("creating a material", () => {
     const created = await items.createMaterial(ctx(), {
       ...material(readableId),
       itemTrackingType: "Batch",
+      defaultStorageUnitId: ids.storageUnit,
       shelfLifeMode: "Set on Receipt"
     });
     expect(created).toBeOk();
@@ -1001,6 +1079,39 @@ describe("creating a part, tool or consumable", () => {
       .where("readableId", "=", readableId)
       .where("companyId", "=", ids.company)
       .execute();
+
+  test.each(creates)(
+    "%s clears custom fields when a blank form reuses the number of a deleted item",
+    async (name, create) => {
+      const table = {
+        createPart: "part",
+        createTool: "tool",
+        createConsumable: "consumable"
+      } as const;
+      const id = `${prefix}-${name}-REUSED`;
+      await db
+        .insertInto(table[name])
+        .values({
+          id,
+          companyId: ids.company,
+          createdBy: "system",
+          customFields: JSON.stringify({ discontinued: "yes" })
+        })
+        .execute();
+      const result = await create(id, {
+        customFields: setCustomFields(new FormData(), { isCreate: true })
+      });
+      expect(result).toBeOk();
+      expect(
+        await db
+          .selectFrom(table[name])
+          .select("customFields")
+          .where("companyId", "=", ids.company)
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow()
+      ).toEqual({ customFields: {} });
+    }
+  );
 
   test.each(creates)(
     "%s rolls the whole create back when the shelf life is refused, and the number stays free",
