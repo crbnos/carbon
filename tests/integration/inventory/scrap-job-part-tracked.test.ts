@@ -12,8 +12,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -32,7 +32,7 @@ describe("scrap tracked job parts", () => {
     f = await createCompany(db);
     serialItemId = `${f.prefix}-tube`;
     batchItemId = `${f.prefix}-wire`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values([
@@ -108,7 +108,7 @@ describe("scrap tracked job parts", () => {
       .returning("id")
       .executeTakeFirstOrThrow();
     const unitId = `${f.prefix}-unit-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values([
@@ -174,8 +174,14 @@ describe("scrap tracked job parts", () => {
 
   const scrap = (
     jobOperationId: string,
-    lines: { materialId: string; trackedEntityId: string; quantity: number }[],
-    idempotencyKey: string
+    lines: {
+      materialId: string;
+      trackedEntityId: string;
+      quantity: number;
+      replacementTrackedEntityId?: string;
+    }[],
+    idempotencyKey: string,
+    replacement: "Shelf" | "Water Spider" = "Water Spider"
   ) =>
     invokePosting(
       handlesOf(f.ctx),
@@ -185,7 +191,7 @@ describe("scrap tracked job parts", () => {
         jobOperationId,
         lines,
         scrapReasonId: reasonId,
-        replacement: "Shelf",
+        replacement,
         idempotencyKey
       },
       issue
@@ -266,6 +272,47 @@ describe("scrap tracked job parts", () => {
     expect(again.error?.message).toBe(
       "This serial or batch was not used at this operation"
     );
+  });
+
+  test("refuses the shelf for a used serial, even when its item is flagged", async () => {
+    const serial = `${f.prefix}-tube-shelf`;
+    const job = await jobWithTracked("shelf", serialItemId, [
+      { id: serial, quantity: 1 }
+    ]);
+    expect(
+      (
+        await consume(job.trackedMaterialId, job.unitId, [
+          { trackedEntityId: serial, quantity: 1 }
+        ])
+      ).error
+    ).toBeNull();
+    await f.db
+      .updateTable("item")
+      .set({ operatorPicksScrapReplacement: true })
+      .where("id", "=", serialItemId)
+      .execute();
+
+    const result = await scrap(
+      job.operationId,
+      [
+        {
+          materialId: job.trackedMaterialId,
+          trackedEntityId: serial,
+          quantity: 1
+        }
+      ],
+      `${f.prefix}-shelf`,
+      "Shelf"
+    );
+    expect(result.error?.message).toBe(
+      "Ask the water spider for a serial or a part of a kit: it is scanned in at the station"
+    );
+    const status = await f.db
+      .selectFrom("trackedEntity")
+      .select("status")
+      .where("id", "=", serial)
+      .executeTakeFirstOrThrow();
+    expect(status.status).toBe("Consumed");
   });
 
   test("refuses a used part on a finished job", async () => {
@@ -387,6 +434,201 @@ describe("scrap tracked job parts", () => {
   });
 
   /**
+   * A lot of filler wire used on a unit, and another lot of it on a station
+   * shelf for the operator to take, with the item flagged for the shelf.
+   */
+  async function jobWithShelfLot(key: string) {
+    const used = `${f.prefix}-lot-${key}`;
+    const spare = `${f.prefix}-lot-${key}-spare`;
+    const shelfId = `${f.prefix}-wire-shelf-${key}`;
+    const job = await jobWithTracked(key, batchItemId, [
+      { id: used, quantity: 5 }
+    ]);
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("storageUnit")
+        .values({
+          id: shelfId,
+          name: `Wire shelf ${key}`,
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("trackedEntity")
+        .values({
+          id: spare,
+          readableId: spare,
+          quantity: 4,
+          status: "Available",
+          sourceDocument: "Item",
+          sourceDocumentId: batchItemId,
+          itemId: batchItemId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("itemLedger")
+        .values({
+          itemId: batchItemId,
+          trackedEntityId: spare,
+          quantity: 4,
+          locationId: f.locationId,
+          storageUnitId: shelfId,
+          entryType: "Positive Adjmt.",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .updateTable("item")
+        .set({ operatorPicksScrapReplacement: true })
+        .where("id", "=", batchItemId)
+        .execute();
+    });
+    expect(
+      (
+        await consume(job.trackedMaterialId, job.unitId, [
+          { trackedEntityId: used, quantity: 3 }
+        ])
+      ).error
+    ).toBeNull();
+    const consumed = await f.db
+      .selectFrom("trackedEntity as e")
+      .innerJoin("trackedActivityInput as ai", "ai.trackedEntityId", "e.id")
+      .innerJoin(
+        "trackedActivityOutput as ao",
+        "ao.trackedActivityId",
+        "ai.trackedActivityId"
+      )
+      .select("e.id")
+      .where("ao.trackedEntityId", "=", job.unitId)
+      .where("e.status", "=", "Consumed")
+      .where("e.companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    return { ...job, consumedId: consumed.id, spare, shelfId };
+  }
+
+  test("takes a batch's replacement off the shelf: the lot taken is issued to the unit from its bin", async () => {
+    const job = await jobWithShelfLot("wire-shelf");
+    const line = {
+      materialId: job.trackedMaterialId,
+      trackedEntityId: job.consumedId,
+      quantity: 2,
+      replacementTrackedEntityId: job.spare
+    };
+    const key = `${f.prefix}-wire-shelf`;
+    expect(
+      (await scrap(job.operationId, [line], key, "Shelf")).error
+    ).toBeNull();
+    // A retry books once.
+    expect(
+      (await scrap(job.operationId, [line], key, "Shelf")).error
+    ).toBeNull();
+
+    const scrapRow = await f.db
+      .selectFrom("jobMaterialScrap")
+      .select(["replacement", "quantity"])
+      .where("idempotencyKey", "=", key)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect([scrapRow.replacement, Number(scrapRow.quantity)]).toEqual([
+      "Shelf",
+      2
+    ]);
+    // Scrapped 2, then 2 more issued: the requirement stays filled.
+    expect(await issued(job.trackedMaterialId)).toBe(3);
+    // The lot taken left the shelf it sat on.
+    const fromShelf = await f.db
+      .selectFrom("itemLedger")
+      .select((eb) => eb.fn.sum<string>("quantity").as("quantity"))
+      .where("storageUnitId", "=", job.shelfId)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect(Number(fromShelf.quantity)).toBe(2);
+    // It went into the unit, and nobody was asked to bring one.
+    const intoUnit = await f.db
+      .selectFrom("trackedActivityInput as ai")
+      .innerJoin(
+        "trackedActivityOutput as ao",
+        "ao.trackedActivityId",
+        "ai.trackedActivityId"
+      )
+      .innerJoin("trackedEntity as e", "e.id", "ai.trackedEntityId")
+      .select(["e.id", "e.status"])
+      .where("ao.trackedEntityId", "=", job.unitId)
+      .where("e.status", "=", "Consumed")
+      .where("e.id", "<>", job.consumedId)
+      .where("e.companyId", "=", f.companyId)
+      .execute();
+    expect(intoUnit).toHaveLength(1);
+    const requests = await f.db
+      .selectFrom("materialRequest")
+      .select("id")
+      .where("jobOperationId", "=", job.operationId)
+      .execute();
+    expect(requests).toHaveLength(0);
+  });
+
+  test("refuses a batch off the shelf without the lot taken, or with another part's", async () => {
+    const job = await jobWithShelfLot("wire-unnamed");
+    const line = {
+      materialId: job.trackedMaterialId,
+      trackedEntityId: job.consumedId,
+      quantity: 1
+    };
+    const unnamed = await scrap(
+      job.operationId,
+      [line],
+      `${f.prefix}-wire-unnamed`,
+      "Shelf"
+    );
+    expect(unnamed.error?.message).toBe(
+      `Scan the ${f.prefix}-WIRE batch you took off the shelf`
+    );
+    const tube = `${f.prefix}-tube-not-wire`;
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("trackedEntity")
+        .values({
+          id: tube,
+          readableId: tube,
+          quantity: 1,
+          status: "Available",
+          sourceDocument: "Item",
+          sourceDocumentId: serialItemId,
+          itemId: serialItemId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    const wrong = await scrap(
+      job.operationId,
+      [{ ...line, replacementTrackedEntityId: tube }],
+      `${f.prefix}-wire-wrong`,
+      "Shelf"
+    );
+    expect(wrong.error?.message).toBe(
+      `${tube} is not a ${f.prefix}-WIRE batch`
+    );
+    const named = await scrap(
+      job.operationId,
+      [{ ...line, replacementTrackedEntityId: job.spare }],
+      `${f.prefix}-wire-water`,
+      "Water Spider"
+    );
+    expect(named.error?.message).toBe(
+      "Only a batch taken off the shelf is named as the replacement"
+    );
+    // Nothing was booked, and the lot taken stays on its shelf.
+    expect(await scrapToAccount(job.jobId)).toBe(0);
+    expect(await issued(job.trackedMaterialId)).toBe(3);
+  });
+
+  /**
    * A kit serial with a tube serial inside, pulled into a unit on a job. The
    * kit item is flagged `looseKit` and kept on a kit rack (`rack`) or on an
    * ordinary shelf (`shelf`).
@@ -402,7 +644,7 @@ describe("scrap tracked job parts", () => {
       .select("id")
       .where("jobId", "=", job.jobId)
       .executeTakeFirstOrThrow();
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -455,6 +697,30 @@ describe("scrap tracked job parts", () => {
         )
         .execute();
     });
+    // The kit's method lists the tube it holds.
+    const kitMethod =
+      (await f.db
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("itemId", "=", kitItemId)
+        .executeTakeFirst()) ??
+      (await f.db
+        .insertInto("makeMethod")
+        .values({ itemId: kitItemId, companyId: f.companyId, createdBy: USER })
+        .returning("id")
+        .executeTakeFirstOrThrow());
+    await f.db
+      .insertInto("methodMaterial")
+      .values({
+        makeMethodId: kitMethod.id,
+        itemId: serialItemId,
+        methodType: "Pull from Inventory",
+        quantity: 1,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
     const kitMaterial = await f.db
       .insertInto("jobMaterial")
       .values({
@@ -549,6 +815,8 @@ describe("scrap tracked job parts", () => {
       expect(
         kit?.tracked.map((e) => [e.trackedEntityId, e.kitReadableId])
       ).toEqual([[job.tube, job.kitSerial]]);
+      // The kit recorded its tube, so the tube is not also offered by count.
+      expect(kit?.parts).toEqual([]);
       expect(
         listed?.materials.flatMap((m) =>
           m.tracked.map((e) => e.trackedEntityId)
@@ -586,6 +854,15 @@ describe("scrap tracked job parts", () => {
         .execute();
       expect(tubes.map((t) => Number(t.estimatedQuantity))).toEqual([6]);
       expect(await scrapToAccount(job.jobId)).toBe(10);
+
+      // The scrapped tube leaves the kit: it is not offered again by count.
+      const after = await getScrappableParts(f.db, {
+        companyId: f.companyId,
+        jobOperationId: job.operationId
+      });
+      expect(
+        after?.materials.find((m) => m.id === job.kitMaterialId)?.parts ?? []
+      ).toEqual([]);
     }
   );
 });

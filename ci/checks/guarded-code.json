@@ -13,6 +13,19 @@
       "tests": ["tests/integration/accounting/period-close-concurrency.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/accounting/accounting.service.ts",
+      "functions": ["placeFixedAssetInService"],
+      "tests": ["tests/integration/accounting/depreciation-run.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/shared/shared.service.ts",
+      "functions": ["confirmInvoicePostingPeriod"],
+      "tests": [
+        "tests/integration/invoicing/sales-invoice-posting-date.test.ts",
+        "tests/integration/inventory/post-shipment/sales-order-shipment-date.test.ts"
+      ]
+    },
+    {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["issueJobOperationMaterials"],
       "tests": [
@@ -63,8 +76,8 @@
       ]
     },
     {
-      "file": "packages/database/src/sales-invoice-send.ts",
-      "functions": ["withSalesInvoiceSendLock", "waitForSalesInvoiceSendLock"],
+      "file": "packages/database/src/document-send.ts",
+      "functions": ["withSendLock", "waitForSendLock"],
       "tests": ["tests/integration/invoicing/sales-invoice-send-lock.test.ts"]
     },
     {

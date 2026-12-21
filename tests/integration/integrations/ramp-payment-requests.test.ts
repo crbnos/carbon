@@ -24,7 +24,7 @@ import {
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import { pushRampPaymentRequests } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment-request";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { seed, USER } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { createRamp, rampApi } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
@@ -45,7 +45,7 @@ afterEach(() => vi.restoreAllMocks());
 async function createPayable(db: Db, client: SupabaseClient<Database>) {
   const f = await createRamp(db, client);
   const { companyId, supplierId } = f;
-  const ids = await seed(f, async (trx) => {
+  const ids = await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ companyId, supplierId })
@@ -179,7 +179,7 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
         .executeTakeFirstOrThrow(),
     /** A payment a person entered against the invoice, posted. Returns its id. */
     async pay(amount: number) {
-      const paymentId = await seed(f, async (trx) => {
+      const paymentId = await seedBatch(f, async (trx) => {
         const payment = await trx
           .insertInto("payment")
           .values({
@@ -338,7 +338,7 @@ describe("pushing Ready requests", () => {
     const f = await createPayable(db, client);
     const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
     for (const status of ["Draft", "Voided"] as const) {
-      await seed(f, (trx) =>
+      await seedBatch(f, (trx) =>
         trx
           .updateTable("purchaseInvoice")
           .set({ status })
@@ -443,7 +443,7 @@ describe("an invoice paid another way", () => {
     const f = await createPayable(db, client);
     const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 400);
     await f.pay(700);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("paymentRequest")
         .set({ amount: 400 })

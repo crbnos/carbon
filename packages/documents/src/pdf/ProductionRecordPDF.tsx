@@ -32,7 +32,7 @@ export interface ProductionRecordPDFProps extends PDF, ProductionRecordPrint {
 // The renderer formats every value; the template holds only the words around them.
 const ProductionRecordPDF = ({
   company,
-  locale,
+  formats,
   meta,
   template,
   sections = {},
@@ -61,7 +61,7 @@ const ProductionRecordPDF = ({
     ...print,
     documentTitle: chrome.documentTitle,
     company,
-    locale,
+    formats,
     sectionNumbers,
     theme: resolved.theme,
     sections,

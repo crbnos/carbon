@@ -9,7 +9,12 @@
 // stubbed (CI runs none) and answers every download, so what is refused is
 // refused by the route.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
 import { loader } from "~/routes/share+/customer.$id.$";
@@ -38,7 +43,7 @@ async function recordedFile(
 ) {
   const { jobId, operationId } = await createJob(f, key);
   const path = `${f.companyId}/job/${operationId}/step/abc/${fileName}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("job")
       .set({ customerId })

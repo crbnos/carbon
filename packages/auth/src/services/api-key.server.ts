@@ -68,10 +68,7 @@ export async function getApiKeyRecord(
 
   const record = data ? toApiKeyRecord(data) : null;
 
-  // Only cache a verdict the database actually gave. `.single()` reports "no rows"
-  // as PGRST116; any other error also yields a null row, and caching THAT would
-  // reject a valid key for the full TTL over a momentary outage.
-  if (error && classify(error)?.kind !== "notFound") {
+  if (!isApiKeyVerdict(error)) {
     const legacy = await loadLegacyApiKeyRecord(keyHash);
     if (legacy) return legacy;
     log.error("Failed to read api key record", { error });
@@ -95,6 +92,16 @@ export async function getApiKeyRecord(
 }
 
 /**
+ * Whether a lookup answered with the database's verdict on the key: found, or
+ * "no rows" (PGRST116 from `.single()`). Only a verdict is cached: any other
+ * error also yields a null row, and caching THAT would reject a valid key for
+ * the full TTL over a momentary outage.
+ */
+export function isApiKeyVerdict(error: unknown): boolean {
+  return !error || classify(error)?.kind === "notFound";
+}
+
+/**
  * TRANSITIONAL(#1958): the key's old `scopes` (`<module>_<action>: [companyIds]`)
  * as module grants, for a database the permission migrations have not reached
  * yet (no `permission` table to embed). Never cached: the next read after the
@@ -111,7 +118,14 @@ async function loadLegacyApiKeyRecord(
     .eq("keyHash", keyHash)
     .single();
   if (error || !data) return null;
-  const { scopes, ...key } = data;
+  return legacyApiKeyRecord(data);
+}
+
+/** TRANSITIONAL(#1958): a key row with its old `scopes`, as the record. */
+export function legacyApiKeyRecord({
+  scopes,
+  ...key
+}: ApiKeyRow & { scopes: unknown }): ApiKeyRecord {
   const keys =
     typeof scopes === "object" && scopes !== null && !Array.isArray(scopes)
       ? (scopes as Record<string, unknown>)
@@ -127,7 +141,7 @@ async function loadLegacyApiKeyRecord(
   };
 }
 
-function toApiKeyRecord(row: {
+type ApiKeyRow = {
   id: string;
   companyId: string;
   companyGroupId: string | null;
@@ -135,13 +149,19 @@ function toApiKeyRecord(row: {
   rateLimit: number;
   rateLimitWindow: string;
   expiresAt: string | null;
-  permission: {
-    companyId: string;
-    module: string;
-    page: string | null;
-    level: string;
-  }[];
-}): ApiKeyRecord {
+};
+
+/** A key row with its grants embedded, as the record: only its own company's grants count. */
+export function toApiKeyRecord(
+  row: ApiKeyRow & {
+    permission: {
+      companyId: string;
+      module: string;
+      page: string | null;
+      level: string;
+    }[];
+  }
+): ApiKeyRecord {
   const { permission, ...key } = row;
   const grants = permission
     .filter((grant) => grant.companyId === key.companyId)

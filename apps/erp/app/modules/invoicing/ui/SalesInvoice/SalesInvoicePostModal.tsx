@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { SalesInvoiceSendVia } from "@carbon/database/invoice-automation";
 import { ValidatedForm } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import {
@@ -46,9 +47,8 @@ import { CustomerAvatar, DateTime } from "~/components";
 import {
   CustomerContact,
   DatePicker,
-  EmailRecipients,
   Hidden,
-  SelectControlled
+  Recipients
 } from "~/components/Form";
 import Money from "~/components/Money";
 import {
@@ -80,7 +80,7 @@ import { useSalesInvoiceTotals } from "./useSalesInvoiceTotals";
 /** What the post action answers: the operation's result, or the violations. */
 export type SalesInvoicePostResult = {
   data?: {
-    sentVia: "Email" | "Stripe" | null;
+    sentVia: SalesInvoiceSendVia | null;
     warning: string | null;
   } | null;
   error?: { message: string } | null;
@@ -108,6 +108,7 @@ type SalesInvoicePostModalProps = {
   dateIssued: string | null;
   paymentTerm: typeof DEFAULT_PAYMENT_TERM | null;
   defaultCc?: string[];
+  defaultBcc?: string[];
 };
 
 const SalesInvoicePostModal = ({
@@ -481,6 +482,8 @@ const SalesInvoicePostSummary = ({
   );
 };
 
+type SendVia = SalesInvoiceSendVia | "None";
+
 const SalesInvoicePostBody = ({
   fetcher,
   onClose,
@@ -492,13 +495,17 @@ const SalesInvoicePostBody = ({
   customerContactId,
   dateIssued,
   paymentTerm,
-  defaultCc = []
+  defaultCc = [],
+  defaultBcc = []
 }: Omit<SalesInvoicePostModalProps, "isOpen">) => {
   const { t } = useLingui();
   const hasLinesToShip = linesToShip.length > 0;
   const integrations = useIntegrations();
+  const { company } = useUser();
   const canEmail = integrations.has("email");
-  const canStripe = integrations.has("stripe-connect");
+  // Stripe emails the customer itself, so a sandbox never sends through it
+  // (`refuseStripeSendInSandbox`).
+  const canStripe = integrations.has("stripe-connect") && !company.isSandbox;
 
   const today = useCompanyToday();
   const companyToday = parseDate(today);
@@ -548,9 +555,14 @@ const SalesInvoicePostBody = ({
     parsedDateDue.compare(companyToday) <= 0 ||
     parsedDateDue.compare(maxStripeDueDate) > 0;
 
-  const [notificationType, setNotificationType] = useState<
-    "Email" | "Stripe" | "None"
-  >(canStripe ? "Stripe" : canEmail ? "Email" : "None");
+  const [notificationType, setNotificationType] = useState<SendVia>(
+    canStripe ? "Stripe" : canEmail ? "Email" : "None"
+  );
+  const sendOptions: { value: SendVia; label: string }[] = [
+    ...(canEmail ? [{ value: "Email" as const, label: t`Email` }] : []),
+    ...(canStripe ? [{ value: "Stripe" as const, label: t`Stripe` }] : []),
+    { value: "None", label: t`Don't send` }
+  ];
 
   const [contactId, setContactId] = useState<string | null>(customerContactId);
   const [contactMissingEmail, setContactMissingEmail] = useState(false);
@@ -614,6 +626,7 @@ const SalesInvoicePostBody = ({
         notification: notificationType,
         customerContact: customerContactId ?? undefined,
         cc: defaultCc,
+        bcc: defaultBcc,
         stripeDueDate:
           isStripe && needsStripeDueDate
             ? companyToday.add({ days: 30 }).toString()
@@ -712,52 +725,39 @@ const SalesInvoicePostBody = ({
           )}
 
           {(canEmail || canStripe) && (
-            <SelectControlled
-              label={t`Send Via`}
-              name="notification"
-              options={[
-                {
-                  label: "None",
-                  value: "None"
-                },
-                ...(canEmail
-                  ? [
-                      {
-                        label: "Email",
-                        value: "Email"
-                      }
-                    ]
-                  : []),
-                ...(canStripe
-                  ? [
-                      {
-                        label: "Stripe",
-                        value: "Stripe"
-                      }
-                    ]
-                  : [])
-              ]}
+            <Recipients.Send
+              aria-label={t`Send the invoice`}
               value={notificationType}
-              onChange={(t) => {
-                if (t)
-                  setNotificationType(t.value as "Email" | "Stripe" | "None");
-              }}
-            />
-          )}
-
-          {(notificationType === "Email" || notificationType === "Stripe") && (
-            <CustomerContact
-              name="customerContact"
-              customer={customerId ?? undefined}
-              warnIfNoEmail={notificationType === "Email"}
-              onMissingEmailChange={setContactMissingEmail}
-              onChange={(contact) => {
-                setContactId(contact?.id ?? null);
-                // A different contact may have an email of its own, so
-                // drop anything typed for the previous one.
-                setStripeEmail("");
-                setCommittedEmail(undefined);
-              }}
+              onChange={setNotificationType}
+              options={sendOptions}
+              hasDefaultCc={defaultCc.length > 0}
+              hasDefaultBcc={defaultBcc.length > 0}
+              search={{ customerId: customerId ?? undefined }}
+              note={
+                notificationType === "None" ? (
+                  <Trans>
+                    Posted without sending. You can send it from the invoice
+                    later.
+                  </Trans>
+                ) : undefined
+              }
+              to={
+                <CustomerContact
+                  name="customerContact"
+                  label=""
+                  aria-label={t`To`}
+                  customer={customerId ?? undefined}
+                  warnIfNoEmail={notificationType === "Email"}
+                  onMissingEmailChange={setContactMissingEmail}
+                  onChange={(contact) => {
+                    setContactId(contact?.id ?? null);
+                    // A different contact may have an email of its own, so
+                    // drop anything typed for the previous one.
+                    setStripeEmail("");
+                    setCommittedEmail(undefined);
+                  }}
+                />
+              }
             />
           )}
           {isStripe && contactId && (
@@ -784,14 +784,6 @@ const SalesInvoicePostBody = ({
               minValue={minStripeDueDate}
               maxValue={maxStripeDueDate}
               isRequired
-            />
-          )}
-          {notificationType === "Email" && (
-            <EmailRecipients
-              name="cc"
-              label={t`CC`}
-              type="employee"
-              customerId={customerId ?? undefined}
             />
           )}
         </VStack>

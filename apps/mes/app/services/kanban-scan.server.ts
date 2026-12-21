@@ -15,11 +15,13 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
 import { abilityBlockMessage } from "@carbon/lib/production/ability";
 import {
+  refusedAsPaused,
   startMachineProductionEvent,
   startProductionEvent
 } from "@carbon/lib/production/event-writes";
 import { floorCheck, maintenanceRefusal } from "@carbon/lib/production/floor";
 import { nextJobMessage } from "@carbon/lib/production/next-job";
+import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import {
   stepOrderRefusal,
@@ -89,7 +91,7 @@ export async function startOperationByScan(
 
   if (jobOperation.error || !jobOperation.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobOperation.error, "Failed to fetch job operation")
@@ -101,7 +103,7 @@ export async function startOperationByScan(
   // the floor rule below, this must run BEFORE the timer re-open.
   if (jobOperation.data.operationType === "Outside Processing") {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, OUTSIDE_PROCESSING_REFUSAL))
     );
   }
@@ -110,24 +112,32 @@ export async function startOperationByScan(
   // op needs its batch released (not Planned); an unbatched op needs its job
   // released (Ready/In Progress/Paused). These guards must run BEFORE the
   // productionEvent re-open below so a not-released op never mutates timers.
-  // The Start gates are read alongside, and refused in the order below.
-  const [floor, { gates, stepOrderError }] = await Promise.all([
-    floorCheck(serviceRole, {
-      companyId,
-      jobId: jobOperation.data.jobId,
-      jobOperationBatchId: jobOperation.data.jobOperationBatchId
-    }),
-    loadStartGates(serviceRole, {
-      companyId,
-      employeeId: userId,
-      operation: jobOperation.data,
-      permitted: deps.permitted
-    })
-  ]);
+  // The Start gates read the job status the floor check read, and are refused
+  // in the order below.
+  const floor = await floorCheck(serviceRole, {
+    companyId,
+    jobId: jobOperation.data.jobId,
+    jobOperationBatchId: jobOperation.data.jobOperationBatchId
+  });
   if (floor.refusal) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, floor.refusal))
+    );
+  }
+  const { gates, stepOrderError } = await loadStartGates(serviceRole, {
+    companyId,
+    employeeId: userId,
+    operation: jobOperation.data,
+    jobStatus: floor.jobStatus,
+    permitted: deps.permitted
+  });
+
+  // A paused job is on hold: its page opens, but no new time starts.
+  if (gates.jobPaused) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, error(null, JOB_PAUSED_REFUSAL))
     );
   }
 
@@ -135,7 +145,7 @@ export async function startOperationByScan(
   // floor rule, before any timer is touched.
   if (gates.nextJob) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, nextJobMessage(gates.nextJob)))
     );
   }
@@ -302,9 +312,17 @@ export async function startOperationByScan(
       "mes_qr"
     ));
 
+  // A pause committed after the gates read the job: the job's page opens, as
+  // the gate's refusal above does.
+  if (refusedAsPaused(startEvent.error)) {
+    throw redirect(
+      path.to.operation(operationId),
+      await flash(request, error(null, JOB_PAUSED_REFUSAL))
+    );
+  }
   if (startEvent.error) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         // A busy machine is a refusal, not a failure: no cause is logged.
@@ -363,7 +381,7 @@ export async function startOperationByScan(
 
 /** Completes a unit (or the scan's quantity) at the operation (the kanban Complete card). */
 export async function endOperationByScan(
-  deps: Pick<KanbanScanDeps, "client" | "post">,
+  deps: Pick<KanbanScanDeps, "client" | "post" | "db">,
   { request, companyId, userId, operationId }: ScanArgs
 ) {
   const url = new URL(request.url);
@@ -391,7 +409,7 @@ export async function endOperationByScan(
     !jobOperation.data.jobMakeMethodId
   ) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...error(jobOperation.error, "Failed to fetch job operation"),
         flash: "error"
@@ -422,7 +440,7 @@ export async function endOperationByScan(
 
   if (jobMakeMethod.error || !jobMakeMethod.data) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobMakeMethod.error, "Failed to fetch job make method")
@@ -596,7 +614,7 @@ export async function endOperationByScan(
         }
 
         if (willBeFinished) {
-          const finishOperation = await finishJobOperation(serviceRole, {
+          const finishOperation = await finishJobOperation(deps, {
             jobOperationId: jobOperation.data.id,
             userId,
             companyId
@@ -613,7 +631,7 @@ export async function endOperationByScan(
           }
 
           return redirect(
-            path.to.operations,
+            path.to.authenticatedRoot,
             await flash(request, {
               ...success("Operation finished successfully"),
               flash: "success"
@@ -719,7 +737,7 @@ export async function endOperationByScan(
       }
 
       const insertProduction = await insertProductionQuantity(
-        serviceRole,
+        deps,
         {
           quantity: quantityToComplete,
           jobOperationId: jobOperation.data.id,
@@ -734,10 +752,12 @@ export async function endOperationByScan(
         return redirect(
           path.to.operation(operationId),
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );
@@ -769,7 +789,7 @@ export async function endOperationByScan(
   }
 
   if (willBeFinished) {
-    const finishOperation = await finishJobOperation(serviceRole, {
+    const finishOperation = await finishJobOperation(deps, {
       jobOperationId: jobOperation.data.id,
       userId,
       companyId
@@ -786,7 +806,7 @@ export async function endOperationByScan(
     }
 
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...success("Operation finished successfully"),
         flash: "success"

@@ -4,7 +4,7 @@
 
 // Applying Transfer and Borrow planning actions: each claimed action becomes
 // one Draft project stock transfer, or the whole batch changes nothing.
-import { createCompany, seed, USER } from "@tests/helpers/company";
+import { createCompany, USER, seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { seedPlanningAction, seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
@@ -15,7 +15,7 @@ async function createPlanning(db: Db) {
   const weeks = await seedPlanningWeeks(f, 1, "2094-01-04");
   const projectA = `${f.prefix}-project-a`;
   const projectB = `${f.prefix}-project-b`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("project")
       .values(

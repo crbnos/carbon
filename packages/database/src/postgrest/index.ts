@@ -28,7 +28,17 @@ import type { Fields, RelationName, RowOf } from "./select.ts";
 
 // The Result a query gives, from the one copy of better-result the app has:
 // `instanceof Ok` and `instanceof Err` hold across packages.
-export { Err, Ok, Result } from "better-result";
+export {
+  Err,
+  type InferErr,
+  type InferOk,
+  isTaggedError,
+  Ok,
+  Result,
+  TaggedError,
+  type TaggedErrorClass,
+  type TaggedErrorInstance
+} from "better-result";
 export {
   type Classification,
   classify,
@@ -205,6 +215,37 @@ const MAX_PAGES = 1000;
 
 const WRITE: Shape = { write: true, counted: false, head: false };
 
+/**
+ * Every row `fetchPage` gives, a page of 1000 at a time until a short page:
+ * the paging of `.all()`. The first page that fails fails the read.
+ */
+export async function allPages(
+  fetchPage: (
+    from: number,
+    to: number
+  ) => PromiseLike<Result<unknown[], DatabaseError>>
+): Promise<Result<unknown[], DatabaseError>> {
+  const rows: unknown[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const from = page * PAGE_SIZE;
+    const result = await fetchPage(from, from + PAGE_SIZE - 1);
+    if (result.isErr()) return result;
+    rows.push(...result.value);
+    if (result.value.length < PAGE_SIZE) return Result.ok(rows);
+  }
+  // The server ignored the range: a defect, whose detail is for the log.
+  return Result.err(
+    new DatabaseError({
+      kind: "defect",
+      reason: null,
+      code: "CARBON_TOO_MANY_PAGES",
+      cause: {
+        message: `The read passed ${MAX_PAGES} pages of ${PAGE_SIZE} rows and was stopped.`
+      }
+    })
+  );
+}
+
 function readShape(options: SelectOptions | undefined): Shape {
   return {
     write: false,
@@ -300,29 +341,15 @@ class QueryBuilder {
     return this.chain("select", args);
   }
 
-  async all(): Promise<Result<unknown, DatabaseError>> {
-    const rows: unknown[] = [];
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const from = page * PAGE_SIZE;
+  all(): Promise<Result<unknown[], DatabaseError>> {
+    return allPages(async (from, to) => {
       // `range` replaces the offset, and each await sends the query again.
-      this.chain("range", [from, from + PAGE_SIZE - 1]);
-      const result = this.settle(await this.builder);
-      if (result.isErr()) return result;
-      const batch = result.value as unknown[];
-      rows.push(...batch);
-      if (batch.length < PAGE_SIZE) return Result.ok(rows);
-    }
-    // The server ignored the range: a defect, whose detail is for the log.
-    return Result.err(
-      new DatabaseError({
-        kind: "defect",
-        reason: null,
-        code: "CARBON_TOO_MANY_PAGES",
-        cause: {
-          message: `The read passed ${MAX_PAGES} pages of ${PAGE_SIZE} rows and was stopped.`
-        }
-      })
-    );
+      this.chain("range", [from, to]);
+      return this.settle(await this.builder) as Result<
+        unknown[],
+        DatabaseError
+      >;
+    });
   }
 
   then<A, B>(

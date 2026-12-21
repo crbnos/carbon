@@ -443,9 +443,9 @@ export default function PersonTimecardRoute() {
         <TableBase className="table-fixed w-full max-md:table-auto max-md:min-w-[36rem]">
           <colgroup>
             <col className="w-[16%]" />
-            <col className="w-[28%]" />
-            <col className="w-[28%]" />
-            <col className="w-[12%]" />
+            <col className="w-[27%]" />
+            <col className="w-[27%]" />
+            <col className="w-[14%]" />
             <col className="w-[16%]" />
           </colgroup>
           <Thead>
@@ -654,7 +654,7 @@ export default function PersonTimecardRoute() {
                         </Badge>
                       )}
                     </Td>
-                    <Td className="text-center">
+                    <Td className="text-center whitespace-nowrap">
                       {formatDuration(entry.clockIn, entry.clockOut)}
                     </Td>
                     <Td className="text-right">

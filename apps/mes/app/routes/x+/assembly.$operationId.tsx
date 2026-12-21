@@ -114,7 +114,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: ownedOperation.error
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(ownedOperation.error, "Operation not found"))
     );
   }
@@ -289,6 +289,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           workCenterId: row?.workCenterId ?? null,
           jobOperationBatchId: jobOperationBatchId ?? null
         },
+        jobStatus: row?.jobStatus ?? null,
         hasTime: !!events.error || (events.data ?? []).length > 0,
         settings: settings.data,
         workCenter: workCenter?.data ?? null,
@@ -299,12 +300,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   if (job.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(job.error, "Failed to fetch job"))
     );
   if (operation.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
 
@@ -316,13 +317,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (notOnFloor) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, notOnFloor))
     );
   }
 
   const op = operation.data?.[0];
-  if (!op) throw redirect(path.to.operations);
+  if (!op) throw redirect(path.to.authenticatedRoot);
   // The early redirect used the ownership read's type; check the row this
   // page renders too.
   if (resolveOperationView(op.operationType) !== "assembly") {
@@ -344,10 +345,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const expiredEntityPolicy: ExpiredEntityPolicy =
     inventoryShelfLife?.expiredEntityPolicy ?? "Block";
 
-  // Passive operation timer (opt-in). When on, the assembly view auto-starts the operator's
-  // timer on open (see AutoTimer in AssemblyView). It never auto-ends a timer.
-  const autoStartOperationTimer =
-    companySettings.data?.autoStartOperationTimer ?? false;
   const requireTrackedMaterialsIssued =
     companySettings.data?.requireTrackedMaterialsIssued ?? false;
 
@@ -452,7 +449,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     events: events.data ?? [],
     nonConformanceActions,
     expiredEntityPolicy,
-    autoStartOperationTimer,
     productionQuantities,
     workCenter: workCenterRow ?? null,
     kanban: kanban.data ?? null,

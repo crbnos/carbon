@@ -68,9 +68,9 @@ export type SyncPayload = z.infer<typeof SyncPayloadSchema>;
 export const syncFunction = inngest.createFunction(
   {
     id: "event-handler-sync",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/event-sync" }
   },
-  { event: "carbon/event-sync" },
   async ({ event, step, runId, logger }) => {
     const payload = SyncPayloadSchema.parse(event.data);
 

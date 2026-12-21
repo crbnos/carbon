@@ -134,7 +134,7 @@ Each phase is its own PR from main, except where a phase says otherwise. Never p
    2. Check the required params (throw 400).
    3. Validate the form. Return `{ data, params, formData }` or `{ invalid }` (from `validationError`).
 9. Add `carbon(request)` in `apps/erp/app/modules/carbon.server.ts`:
-   1. Call `requirePermissions(request, {})`. Extend it to return the claims it already reads (`auth.server.ts:348`).
+   1. Call `authorize(request, {})`. Extend it to return the claims it already reads (`auth.server.ts:348`).
    2. Build the context.
    3. Return a lazy proxy over the router. Each leaf returns `toResult(...)`.
 10. Add `apps/erp/app/modules/router.server.ts`. It combines each module's `index.server.ts`.
@@ -235,7 +235,7 @@ Rules that apply to every wave:
 1. Read the module's rows in the inventory (sections 3 and 4). Review the proposed names, because the naming rules have known flaws.
 2. For each route action, write the service function in `{module}.server.ts`:
    - input: the existing `.models.ts` validator
-   - permission: copied from the route's `requirePermissions`
+   - permission: copied from the route's `authorize`
    - TSDoc with a summary line, plus `@remarks` and `@mcp` where it is safe to publish
 3. Move the action's logic into `run`. Keep the behavior the same. List each deliberate difference in the PR.
 4. Rewrite the action to the end-state shape: validator, `carbon`, one call, return.
@@ -254,7 +254,7 @@ Rules that apply to every wave:
 - `apps/erp/app/services/service-fn.server.ts`, `service-context.server.ts` → `apps/erp/app/modules/`
 - `packages/form/src/server.ts`, `packages/form/src/zod.ts` (validator)
 - `packages/query/src/useAction.ts`
-- `packages/auth/src/services/auth.server.ts` (`requirePermissions` returns the claims)
+- `packages/auth/src/services/auth.server.ts` (`authorize` returns the claims)
 - `apps/erp/app/routes/api+/v1+/lib/{base,router,call,dispatch,registry,operations}.server.ts`
 - `apps/erp/app/routes/api+/inngest.ts`, `packages/jobs/src/workflows/engine/owner.ts`
 - `scripts/generate-mcp.ts`, `scripts/lib/{service-metadata,service-ast,response-schema}.ts`

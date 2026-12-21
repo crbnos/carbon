@@ -9,6 +9,8 @@ import type {
 import { describe, expect, it } from "vitest";
 import {
   applyPriceRules,
+  canDeleteRentalAgreement,
+  contractBackBillingRefusal,
   configurationSurcharge,
   configuredQuoteBasePrice,
   contractInvoiceTotals,
@@ -22,6 +24,7 @@ import {
   decideRecalcPricing,
   deliveryCheckRounds,
   getEffectiveDefaultMarkups,
+  holdsDeposit,
   leaseCommencementPreview,
   leaseTermMonths,
   nextDeliveryDateRecord,
@@ -31,7 +34,9 @@ import {
   priceOverrideScopeError,
   readLeaseClassification,
   reconcileQuantityBreaks,
+  type RentalInvoiceEditLine,
   rentalEquipmentStatus,
+  rentalInvoiceValueEdits,
   rentalLineDocuments,
   repricedUnitPrice,
   resolveJobConfiguration,
@@ -513,6 +518,60 @@ describe("repricedUnitPrice", () => {
   it("is today's price at the line's precision when it differs", () => {
     expect(repricedUnitPrice(current(104.5678), 110, 2)).toBe(104.57);
     expect(repricedUnitPrice(current(104.5678), 110, 4)).toBe(104.5678);
+  });
+});
+
+describe("canDeleteRentalAgreement", () => {
+  const activatedAt = "2026-08-07T00:00:00Z";
+
+  it("allows a Draft, and a Cancelled one never activated or with no unit left", () => {
+    expect(
+      canDeleteRentalAgreement({
+        status: "Draft",
+        activatedAt: null,
+        lineCount: 2
+      })
+    ).toBe(true);
+    expect(
+      canDeleteRentalAgreement({
+        status: "Cancelled",
+        activatedAt: null,
+        lineCount: 2
+      })
+    ).toBe(true);
+    expect(
+      canDeleteRentalAgreement({
+        status: "Cancelled",
+        activatedAt,
+        lineCount: 0
+      })
+    ).toBe(true);
+  });
+
+  it("keeps a cancelled agreement that still has a unit, and every live or closed one", () => {
+    expect(
+      canDeleteRentalAgreement({
+        status: "Cancelled",
+        activatedAt,
+        lineCount: 1
+      })
+    ).toBe(false);
+    for (const status of ["Active", "Closed"] as const) {
+      expect(
+        canDeleteRentalAgreement({ status, activatedAt, lineCount: 0 })
+      ).toBe(false);
+    }
+  });
+});
+
+describe("holdsDeposit", () => {
+  it("counts every payment but a voided one", () => {
+    expect(holdsDeposit([])).toBe(false);
+    expect(holdsDeposit([{ status: "Voided" }])).toBe(false);
+    expect(holdsDeposit([{ status: "Voided" }, { status: "Draft" }])).toBe(
+      true
+    );
+    expect(holdsDeposit([{ status: "Posted" }])).toBe(true);
   });
 });
 
@@ -1126,5 +1185,148 @@ describe("untaxedContractInvoices", () => {
         ]
       })
     ).toEqual([{ invoiceDate: "2026-02-01", net: 100.1 }]);
+  });
+});
+
+describe("rentalInvoiceValueEdits", () => {
+  const WORDING = { "line.description": "Monthly rental, includes servicing" };
+  const NOV_PERIOD = "Nov 1, 2026 – Nov 30, 2026 · 30 days · Month rate";
+  const DEC_PERIOD = "Dec 1, 2026 – Dec 31, 2026 · 31 days · Month rate";
+
+  const line = (
+    overrides: Partial<RentalInvoiceEditLine> = {}
+  ): RentalInvoiceEditLine => ({
+    id: "inv-line-1",
+    rentalAgreementLineId: "unitA",
+    rentalLineType: "Rent",
+    periodText: NOV_PERIOD,
+    ...overrides
+  });
+
+  // The agreement keys its wording by unit; each invoice prints it on every rent line of that unit.
+  it("puts Unit A's wording on each of its rent lines, with each line's own period below and the unit not repeated", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ id: "inv-line-1", periodText: NOV_PERIOD }),
+        line({ id: "inv-line-2", periodText: DEC_PERIOD })
+      ])
+    ).toEqual({
+      rows: {
+        "line:inv-line-1": { ...WORDING, "line.details": NOV_PERIOD },
+        "line:inv-line-2": { ...WORDING, "line.details": DEC_PERIOD }
+      }
+    });
+  });
+
+  // The editor offers every row value; the invoice must print each one it saved.
+  it("copies every value saved on Unit A's row, not only its wording", () => {
+    const saved = { ...WORDING, "line.customerPartId": "CUST-01" };
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": saved } }, [line()])
+    ).toEqual({
+      rows: { "line:inv-line-1": { ...saved, "line.details": NOV_PERIOD } }
+    });
+  });
+
+  it("copies a row with no changed wording as saved, without the period", () => {
+    const saved = { "line.customerPartId": "CUST-01" };
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": saved } }, [line()])
+    ).toEqual({ rows: { "line:inv-line-1": saved } });
+  });
+
+  it("keeps the Line Details the user set in place of the period", () => {
+    const saved = { ...WORDING, "line.details": "Site 4" };
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": saved } }, [line()])
+    ).toEqual({ rows: { "line:inv-line-1": saved } });
+  });
+
+  it("prints no details under a line with no period, such as a unit's name alone", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ periodText: null })
+      ])
+    ).toEqual({ rows: { "line:inv-line-1": WORDING } });
+  });
+
+  it("gives a unit with no saved row nothing", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ rentalAgreementLineId: "unitB" })
+      ])
+    ).toEqual({ rows: {} });
+  });
+
+  it("gives a charge line nothing, even on a unit with a saved row", () => {
+    expect(
+      rentalInvoiceValueEdits({ rows: { "line:unitA": WORDING } }, [
+        line({ rentalLineType: "Charge" })
+      ])
+    ).toEqual({ rows: {} });
+  });
+
+  // Each drafted invoice has its own dates; a saved date would print on every one.
+  it("drops the Issue Date and Due Date, keeping the document's other values", () => {
+    expect(
+      rentalInvoiceValueEdits(
+        {
+          document: {
+            "invoice.dateIssued": "Nov 1, 2026",
+            "invoice.dateDue": "On receipt",
+            "invoice.customerReference": "PO 77"
+          }
+        },
+        [line()]
+      )
+    ).toEqual({
+      document: { "invoice.customerReference": "PO 77" },
+      rows: {}
+    });
+  });
+
+  it("writes no rows when the agreement has no value edits", () => {
+    expect(rentalInvoiceValueEdits(undefined, [line()])).toEqual({ rows: {} });
+  });
+});
+
+describe("contractBackBillingRefusal", () => {
+  const today = "2026-12-17";
+
+  it("refuses a start two years back that would invoice every month since", () => {
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2024-01-01",
+        billedThrough: null,
+        today
+      })
+    ).toContain("from 2024-01-01");
+  });
+
+  it("allows a start exactly a year back, and refuses one day earlier", () => {
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2025-12-17",
+        billedThrough: null,
+        today
+      })
+    ).toBeNull();
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2025-12-16",
+        billedThrough: null,
+        today
+      })
+    ).toContain("from 2025-12-16");
+  });
+
+  it("counts from the day after Billed Through for a contract invoiced elsewhere", () => {
+    expect(
+      contractBackBillingRefusal({
+        startDate: "2024-01-01",
+        billedThrough: "2026-11-30",
+        today
+      })
+    ).toBeNull();
   });
 });

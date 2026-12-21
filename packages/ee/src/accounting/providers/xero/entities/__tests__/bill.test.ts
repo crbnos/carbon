@@ -7,6 +7,7 @@ import {
   type BillTaxLine,
   planBillTaxLines
 } from "../../../../core/bill-tax-plan";
+import { remoteCreateKey } from "../../../../core/create-key";
 import type {
   BillTaxLedgerRow,
   CostingLine
@@ -17,12 +18,12 @@ import {
   NO_TAX_CODE_MAPPING_ID
 } from "../../../../core/tax-mapping";
 import type { Accounting } from "../../../../core/types";
+import { jsonResponse, xeroProvider } from "../../../provider-test-fixture";
 import type { Xero } from "../../models";
 import { toXeroTaxRateOptions } from "../../provider";
 import type { XeroTaxContext } from "../../tax";
-import { BillSyncer, buildXeroBill } from "../bill";
+import { buildXeroBill } from "../bill";
 import { buildXeroBillLineItems } from "../bill-lines";
-import { xeroPush } from "./xero-push-test-fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -213,7 +214,6 @@ describe("buildXeroBillLineItems (account-costed journal replay)", () => {
   });
 });
 
-// Table-dispatching Kysely fake for the mapToRemote drive.
 describe("buildXeroBill", () => {
   const payload = (
     costing: Partial<Parameters<typeof buildXeroBill>[0]["costing"]> = {},
@@ -265,25 +265,35 @@ describe("buildXeroBill", () => {
   });
 });
 
-describe("BillSyncer", () => {
-  const billPush = (options: Parameters<typeof xeroPush>[2] = {}) =>
-    xeroPush<Accounting.Bill, Xero.Invoice>(BillSyncer, "bill", options);
-
-  // The batch request's precision is XeroProvider.upsertInvoiceDocuments' (provider.test.ts).
-  it("opts into supported unit precision at the actual bill transport", async () => {
-    const { syncer, requests } = billPush({
-      request: () => ({ Invoices: [{ InvoiceID: "remote" }] })
-    });
-    const payload = {
-      Type: "ACCPAY",
-      InvoiceNumber: "AP000001",
-      LineItems: [{ LineAmount: 10, AccountCode: "2125", TaxType: "NONE" }]
-    };
-    await syncer.upsertRemote(payload, "pi_1");
-    expect(
-      requests.filter(({ method }) => method === "POST").map(({ path }) => path)
-    ).toEqual(["/Invoices?unitdp=4"]);
+// BillSyncer.upsertRemote sends each bill through upsertInvoiceDocument.
+it("opts into supported unit precision at the bill transport", async () => {
+  const paths: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") paths.push(new URL(url).search);
+    return jsonResponse({ Invoices: [{ InvoiceID: "remote" }] });
   });
+  await xeroProvider().upsertInvoiceDocument({
+    type: "ACCPAY",
+    data: buildXeroBill({
+      local: bill(),
+      costing: {
+        currencyCode: "USD",
+        exchangeRate: 1,
+        baseCurrencyCode: "USD"
+      },
+      existingRemoteId: null,
+      contactId: "contact-1",
+      lineItems: [{ LineAmount: 10, AccountCode: "2125", TaxType: "NONE" }]
+    }),
+    existingRemoteId: null,
+    mayExist: false,
+    key: remoteCreateKey({
+      companyId: "company-1",
+      operation: "bill",
+      localId: "pi_1"
+    })
+  });
+  expect(paths).toEqual(["?unitdp=4"]);
 });
 
 it("refuses unsupported Xero bill monetary precision without changing principal", () => {

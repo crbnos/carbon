@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261212142833",
+  "schemaVersion": "20261221142833",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-11T21:17:24.632Z",
+  "exportedAt": "2026-12-19T00:39:26.035Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -533,7 +533,11 @@
         "planningWeekStartDay",
         "stepOrderPolicy",
         "requirePauseReason",
-        "requireNextJob"
+        "requireNextJob",
+        "language",
+        "dateFormat",
+        "numberFormat",
+        "defaultInvoiceBcc"
       ]
     },
     {
@@ -2579,7 +2583,9 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -2771,7 +2777,9 @@
         "usedInStepId",
         "isSubAssembly",
         "orientation",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -2942,7 +2950,8 @@
         "revisionStatus",
         "changeOrderId",
         "taxable",
-        "looseKit"
+        "looseKit",
+        "operatorPicksScrapReplacement"
       ]
     },
     {
@@ -4203,6 +4212,26 @@
       ]
     },
     {
+      "name": "jobOperationStepResultFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "resultId",
+        "captureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "size",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "jobOperationStepSlide",
       "rows": 0,
       "columns": [
@@ -4251,6 +4280,18 @@
         "createdBy",
         "createdAt",
         "updatedBy"
+      ]
+    },
+    {
+      "name": "jobPause",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "pausedAt",
+        "resumedAt",
+        "createdAt"
       ]
     },
     {
@@ -4682,7 +4723,8 @@
         "updatedAt",
         "customFields",
         "invoiceAutomation",
-        "taxCodeId"
+        "taxCodeId",
+        "customerReference"
       ]
     },
     {
@@ -6132,7 +6174,9 @@
         "updatedBy",
         "description",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6234,7 +6278,9 @@
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6257,6 +6303,34 @@
       "name": "jobMaterialStep",
       "rows": 0,
       "columns": ["jobMaterialId", "jobOperationStepId", "quantity"]
+    },
+    {
+      "name": "jobOperationStepResult",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobOperationStepId",
+        "unitIndex",
+        "jobId",
+        "stepKey",
+        "trackedEntityId",
+        "position",
+        "attempt",
+        "verdict",
+        "verdictSource",
+        "metrics",
+        "data",
+        "failureReason",
+        "source",
+        "idempotencyKey",
+        "requestHash",
+        "occurredAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "nonConformancePurchaseReturnOrderLine",
@@ -8143,7 +8217,9 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -8329,7 +8405,10 @@
         "sentAt",
         "sentTo",
         "sendError",
-        "customerContractId"
+        "customerContractId",
+        "sendQueuedAt",
+        "sendVia",
+        "automateOn"
       ]
     },
     {
@@ -8566,7 +8645,8 @@
         "updatedBy",
         "updatedAt",
         "customFields",
-        "laborBillRate"
+        "laborBillRate",
+        "rentalAgreementLineId"
       ]
     },
     {

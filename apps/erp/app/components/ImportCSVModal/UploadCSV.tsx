@@ -10,6 +10,8 @@ import {
   parseCsvFile
 } from "@carbon/files/csv";
 import {
+  Alert,
+  AlertDescription,
   Button,
   cn,
   ModalBody,
@@ -21,10 +23,16 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 import { flushSync } from "react-dom";
-import { useDropzone } from "react-dropzone";
-import { LuDownload, LuFileSpreadsheet } from "react-icons/lu";
+import { type FileRejection, useDropzone } from "react-dropzone";
+import { LuCircleAlert, LuDownload, LuFileSpreadsheet } from "react-icons/lu";
 import { useUser } from "~/hooks/useUser";
 import {
   fieldMappings,
@@ -44,10 +52,22 @@ export type CsvTemplate = { fileName: string; headers: string[] };
 export const UploadCSV = ({
   table,
   template,
+  title,
+  instructions,
+  renderFooter,
+  onUploaded,
+  validateColumns,
   minRows = 2
 }: {
   table?: keyof typeof importSchemas;
   template?: CsvTemplate;
+  title?: string;
+  instructions?: ReactNode;
+  /** Place the download action in the caller's footer instead of the template card. */
+  renderFooter?: (downloadButton: ReactNode) => ReactNode;
+  /** Called once for the current file after both upload and parsing succeed. */
+  onUploaded?: (path: string, headers: string[]) => void;
+  validateColumns?: (fields: string[]) => string | null;
   /** Fewest data rows a file needs. */
   minRows?: number;
 }) => {
@@ -122,8 +142,10 @@ export const UploadCSV = ({
     let parsed: Awaited<ReturnType<typeof parseCsvFile>>;
     try {
       parsed = await parseCsvFile(file);
-    } catch (error) {
-      return { error: error instanceof Error ? error.message : String(error) };
+    } catch {
+      return {
+        error: t`Could not read this file. Save it as a CSV and try again.`
+      };
     }
     const { rows: data, fields } = parsed;
 
@@ -131,7 +153,7 @@ export const UploadCSV = ({
       return {
         error:
           minRows === 1
-            ? t`The CSV file has no rows.`
+            ? t`Add at least one row below the column headings and try again.`
             : t`CSV file must have at least 2 rows.`
       };
     }
@@ -143,6 +165,8 @@ export const UploadCSV = ({
     // reasons and storage types have exactly one (`name`), so a correct CSV
     // for them is one column wide. The mapping step is what tells the user
     // whether the parse was sane; a bad file simply maps to nothing there.
+    const error = validateColumns?.(fields);
+    if (error) return { error };
     if (fields.length < 1) {
       return { error: t`Failed to retrieve CSV column data.` };
     }
@@ -153,7 +177,7 @@ export const UploadCSV = ({
     file: File
   ): Promise<{ path: string } | { error: string }> => {
     if (!carbon) return { error: t`Carbon client not available` };
-    toast.info(t`Uploading ${file.name}`);
+    if (table) toast.info(t`Uploading ${file.name}`);
     const fileName = `${company.id}/imports/${nanoid()}.csv`;
     const { data, error } = await storage(carbon)
       .company(company.id)
@@ -162,13 +186,23 @@ export const UploadCSV = ({
     return { path: data.path };
   };
 
-  const onDrop = async (acceptedFiles: File[]) => {
+  const onDrop = async (acceptedFiles: File[], rejected: FileRejection[]) => {
+    const file = acceptedFiles[0];
+    if (!file || rejected.length > 0) {
+      const tooLarge = rejected.some(({ errors }) =>
+        errors.some(({ code }) => code === "file-too-large")
+      );
+      setError(
+        tooLarge
+          ? t`Choose a CSV file of 5 MB or less.`
+          : t`Choose one CSV file. Save spreadsheets as .csv before uploading.`
+      );
+      return;
+    }
     if (!carbon) {
       toast.error(t`Carbon client not available`);
       return;
     }
-    const file = acceptedFiles[0];
-    if (!file) return;
 
     const chosen = ++selection.current;
     flushSync(() => {
@@ -198,6 +232,7 @@ export const UploadCSV = ({
       setFilePath(stored.path);
       setFirstRows(read.rows);
       setFileColumns(read.columns);
+      onUploaded?.(stored.path, read.columns);
     });
   };
 
@@ -210,48 +245,62 @@ export const UploadCSV = ({
       disabled: uploading
     });
 
+  const downloadButton = (
+    <Button
+      variant="secondary"
+      size="md"
+      leftIcon={<LuDownload />}
+      onClick={downloadTemplate}
+    >
+      <Trans>Download template</Trans>
+    </Button>
+  );
+
   return (
     <>
       <ModalHeader>
-        <ModalTitle>
-          <Trans>Upload CSV</Trans>
+        <ModalTitle className="max-md:whitespace-normal">
+          {title ?? <Trans>Upload CSV</Trans>}
         </ModalTitle>
 
-        <ModalDescription>
-          <Trans>Please upload a CSV file of your data</Trans>
-        </ModalDescription>
+        {!instructions && (
+          <ModalDescription>
+            <Trans>Please upload a CSV file of your data</Trans>
+          </ModalDescription>
+        )}
       </ModalHeader>
       <ModalBody>
-        <div className="mt-1 mb-4 flex items-center justify-between gap-4 rounded-md border bg-muted/40 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border bg-background">
-              <LuFileSpreadsheet className="h-4 w-4 text-muted-foreground" />
+        {instructions}
+        {!renderFooter && (
+          <div className="mt-1 mb-4 flex flex-wrap items-center justify-between gap-4 rounded-md border bg-muted/40 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border bg-background">
+                <LuFileSpreadsheet className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium">
+                  <Trans>Need the right columns?</Trans>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {template ? (
+                    <Trans>Column headings only</Trans>
+                  ) : (
+                    <Trans>Hints in the first row</Trans>
+                  )}
+                </span>
+              </div>
             </div>
-            <div className="flex min-w-0 flex-col">
-              <span className="text-sm font-medium">
-                <Trans>Need the right columns?</Trans>
-              </span>
-              <span className="text-xs text-muted-foreground">
-                <Trans>Hints in the first row</Trans>
-              </span>
-            </div>
+            {downloadButton}
           </div>
-          <Button
-            variant="secondary"
-            size="md"
-            leftIcon={<LuDownload />}
-            onClick={downloadTemplate}
-          >
-            <Trans>Download template</Trans>
-          </Button>
-        </div>
+        )}
         <div
           {...getRootProps({
             role: "button",
             "aria-label": t`Choose a CSV file`
           })}
           className={cn(
-            "w-full border-2 border-dashed h-[200px] rounded-md mb-8 flex items-center justify-center text-muted-foreground hover:border-primary hover:text-foreground cursor-pointer focus-visible:border-primary focus-visible:text-foreground hover:bg-primary/5 focus-visible:outline-none",
+            "w-full border-2 border-dashed rounded-md flex items-center justify-center text-muted-foreground hover:border-primary hover:text-foreground cursor-pointer focus-visible:border-primary focus-visible:text-foreground hover:bg-primary/5 focus-visible:outline-none",
+            instructions ? "min-h-28" : "h-[200px] mb-8",
             isDragActive
               ? "border-primary text-foreground bg-primary/5"
               : "border-muted",
@@ -270,21 +319,30 @@ export const UploadCSV = ({
               </div>
             ) : (
               <div>
-                <p>
-                  <Trans>Drop your file here, or click to browse.</Trans>
-                </p>
+                {instructions ? (
+                  <p className="text-sm font-medium text-foreground">
+                    <Trans>Drop a CSV here or click to browse</Trans>
+                  </p>
+                ) : (
+                  <p>
+                    <Trans>Drop your file here, or click to browse.</Trans>
+                  </p>
+                )}
                 <span>
                   <Trans>5MB file limit</Trans>
                 </span>
               </div>
             )}
-
-            {error && (
-              <p className="text-center text-sm text-red-600 mt-4">{error}</p>
-            )}
           </div>
         </div>
+        {error && (
+          <Alert variant="destructive" className="mt-3">
+            <LuCircleAlert />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
       </ModalBody>
+      {renderFooter?.(downloadButton)}
     </>
   );
 };

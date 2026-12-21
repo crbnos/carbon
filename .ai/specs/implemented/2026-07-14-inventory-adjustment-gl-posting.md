@@ -106,7 +106,7 @@ registered in `config.toml` (`verify_jwt = true`), authored per
   `readableId?`, `originalStorageUnitId?`, `expirationDate?`, `comment?` — plus
   `companyId`, `userId`, and optional `documentType`/`documentId`/
   `correctionOfItemLedgerId` (used by the count path).
-- **Auth**: `requirePermissions(req, companyId, userId, { update: "inventory" })`.
+- **Auth**: `authorize(req, companyId, userId, { update: "inventory" })`.
 - **Body**, one `db.transaction()`:
   1. **Resolve intent** — the logic currently in the ERP service moves here
      verbatim: `Set Quantity` → signed delta (no-op when unchanged);
@@ -204,7 +204,7 @@ tie-out (the check); **Reconcile** is the action; the artifact is a draft
 pattern.
 
 - New route action `x+/inventory+/valuation.reconcile.tsx`
-  (`requirePermissions { create: "accounting" }`) calls a new
+  (`authorize { create: "accounting" }`) calls a new
   `createInventoryReconciliationJournal` service function that reuses the
   existing manual-journal machinery (`upsertJournalEntry` /
   `upsertJournalEntryLine`, `sourceType 'Manual'`): one **Draft** journal, one
@@ -230,7 +230,7 @@ pattern.
 |---|----------|--------|-----------|
 | 1 | Multi-tenancy (heuristic 1) | No new tables. Every write carries `companyId` + audit fields; payload `userId` is required (zod) so `createdBy` is never NULL | House convention; "never feed a nullable user id into a NOT NULL audit column" lesson |
 | 2 | Service shape (heuristic 2) | Wrappers keep `client`-first `{data,error}` signatures; posting math in the edge function + `shared/post-adjustment.ts` | Brad's unification decision; matches the `post-*` family |
-| 3 | RLS (heuristic 3) | N/A — no new tables; edge function runs service-role behind `requirePermissions` | Same guard model as `post-receipt`/`post-inventory-count` |
+| 3 | RLS (heuristic 3) | N/A — no new tables; edge function runs service-role behind `authorize` | Same guard model as `post-receipt`/`post-inventory-count` |
 | 4 | Permissions (heuristic 4) | Edge fn: `update: "inventory"` (same as today's adjustment routes). Reconcile: `create: "accounting"` | Adjusting stock is an inventory action; creating journals is an accounting action |
 | 5 | Forms (heuristic 5) | Adjustment form unchanged (no cost input — resolved Q2); Reconcile reuses the existing journal-entry surface | Minimal UI delta; revaluation doc is the price tool |
 | 6 | Module layout (heuristic 6) | No new modules; service additions stay in `inventory.service.ts`; workbench edit in `ui/Valuation/` | One service/models file per module |

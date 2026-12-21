@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
+import { isServiceError, type ServiceError } from "@carbon/api/refusal";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -211,7 +211,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // members' summed value, signed by one approver.
   const scrapped = members.filter((m) => m.scrapQuantity > 0);
   // The posting's own error, or the reason the approval check refused.
-  let completeError: ServerFnError | null = null;
+  let completeError: ServiceError | null = null;
   let approvalRefusal: string | null = null;
   if (scrapped.length > 0) {
     const statusBefore = planned.data.status;
@@ -263,7 +263,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       return { scrapApproval: outcome.prompt };
     }
     if (outcome.status === "refused") {
-      if (outcome.error instanceof ServerFnError) completeError = outcome.error;
+      if (isServiceError(outcome.error)) completeError = outcome.error;
       else approvalRefusal = outcome.message;
     }
   } else {
@@ -280,7 +280,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // then, so it finds no groups — and report success. Reporting this as
   // an error told the operator the completion failed when it had just
   // succeeded, with the lots and the merged lot already written.
-  const alreadyCompleted = completeError?.body.alreadyCompleted === true;
+  const alreadyCompleted =
+    !!completeError &&
+    "alreadyCompleted" in completeError &&
+    completeError.alreadyCompleted === true;
   if (completeError && !alreadyCompleted) {
     return data(
       {},

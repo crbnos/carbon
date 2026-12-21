@@ -63,6 +63,25 @@ export function bindServiceFns<T extends object>(
   }) as Api<T>;
 }
 
+type Refusal = { message: string; title?: string; reason?: FailureReason };
+type RedirectOptions = {
+  message?: string;
+  description?: string;
+  onError?: string;
+};
+/** What a refused POST that stays on its form returns instead of redirecting. */
+type FormErrorData = Awaited<
+  ReturnType<typeof flashData<{ formError: FormError }>>
+>;
+type Responder<Stay> = {
+  /** With `onError`, a refusal redirects there: nothing stays on the form. */
+  redirect(
+    to: string,
+    options: RedirectOptions & { onError: string }
+  ): Promise<never>;
+  redirect(to: string, options?: RedirectOptions): Promise<Stay>;
+};
+
 /**
  * The response to a form that NAVIGATES (no fetcher, so no `useAction` to
  * toast the result): `respond(request, result).redirect(to, { message })`
@@ -75,44 +94,52 @@ export function bindServiceFns<T extends object>(
  */
 export function respond(
   request: Request,
-  result: {
-    error: { message: string; title?: string; reason?: FailureReason } | null;
-  }
-) {
-  return {
-    async redirect(
-      to: string,
-      {
-        message,
-        description,
-        onError
-      }: { message?: string; description?: string; onError?: string } = {}
-    ): Promise<never> {
-      if (result.error) {
-        const failure = {
-          ...error(null, result.error.title ?? result.error.message),
-          ...(result.error.reason && { reason: result.error.reason })
-        };
-        if (onError || !staysOnForm(request)) {
-          throw redirect(onError ?? to, await flash(request, failure));
-        }
-        const formError: FormError = {
-          message: failure.message ?? result.error.message,
-          reason: result.error.reason ?? null
-        };
-        // Typed `never` like the redirects: only the form reads `formError`, never the route.
-        return flashData(request, failure, { formError }) as unknown as never;
+  result: { error: null }
+): Responder<never>;
+export function respond(
+  request: Request,
+  result: { error: Refusal | null }
+): Responder<FormErrorData>;
+export function respond(
+  request: Request,
+  result: { error: Refusal | null }
+): Responder<FormErrorData> {
+  function redirectTo(
+    to: string,
+    options: RedirectOptions & { onError: string }
+  ): Promise<never>;
+  function redirectTo(
+    to: string,
+    options?: RedirectOptions
+  ): Promise<FormErrorData>;
+  async function redirectTo(
+    to: string,
+    { message, description, onError }: RedirectOptions = {}
+  ) {
+    if (result.error) {
+      const failure = {
+        ...error(null, result.error.title ?? result.error.message),
+        ...(result.error.reason && { reason: result.error.reason })
+      };
+      if (onError || !staysOnForm(request)) {
+        throw redirect(onError ?? to, await flash(request, failure));
       }
-      if (message) {
-        throw redirect(
-          to,
-          await flash(request, {
-            ...success(message),
-            ...(description && { description })
-          })
-        );
-      }
-      throw redirect(to);
+      const formError: FormError = {
+        message: failure.message ?? result.error.message,
+        reason: result.error.reason ?? null
+      };
+      return flashData(request, failure, { formError });
     }
-  };
+    if (message) {
+      throw redirect(
+        to,
+        await flash(request, {
+          ...success(message),
+          ...(description && { description })
+        })
+      );
+    }
+    throw redirect(to);
+  }
+  return { redirect: redirectTo };
 }

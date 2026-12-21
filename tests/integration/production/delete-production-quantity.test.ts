@@ -6,7 +6,7 @@
 // target, the operations its Done released wait again, and a serial unit it
 // completed is no longer done at the operation, so MES can complete it again.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { serialJob } from "@tests/helpers/job-unit-hold";
@@ -22,7 +22,7 @@ async function completedFirstOperation(company: Company) {
   const job = await serialJob(company, 1);
   const unit = `${company.prefix}-unit-1`;
   const next = `${company.prefix}-op-2`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("jobOperation")
       .set({ targetQuantity: 1, operationQuantity: 1, status: "In Progress" })
@@ -133,7 +133,7 @@ test("deleting a serial unit's good quantity reopens the operation, re-waits the
     productionQuantityId: job.productionQuantityId
   });
 
-  expect(deleted.error).toBeNull();
+  expect(deleted).toBeOk();
   expect(await operations(company, [job.operationId, job.next])).toEqual(
     expect.arrayContaining([
       {
@@ -154,7 +154,7 @@ test("a locked job refuses the delete and keeps the quantity and the unit's comp
   company
 }) => {
   const job = await completedFirstOperation(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("job")
       .set({ status: "Completed" })
@@ -166,7 +166,9 @@ test("a locked job refuses the delete and keeps the quantity and the unit's comp
     productionQuantityId: job.productionQuantityId
   });
 
-  expect(deleted.error?.message).toMatch(/locked job/i);
+  expect(deleted).toBeRefused({
+    message: expect.stringMatching(/locked job/i)
+  });
   const kept = await company.db
     .selectFrom("productionQuantity")
     .select("id")
@@ -182,7 +184,7 @@ test("a unit already received to inventory refuses the delete", async ({
   company
 }) => {
   const job = await completedFirstOperation(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ quantityReceivedToInventory: 1 })
@@ -208,7 +210,9 @@ test("a unit already received to inventory refuses the delete", async ({
     productionQuantityId: job.productionQuantityId
   });
 
-  expect(deleted.error?.message).toMatch(/already received/i);
+  expect(deleted).toBeRefused({
+    message: expect.stringMatching(/already received/i)
+  });
   expect(await completionsOf(company, job.unit, job.operationId)).toHaveLength(
     1
   );
@@ -219,5 +223,7 @@ test("an unknown production quantity is not found", async ({ company }) => {
     productionQuantityId: "no-such-quantity"
   });
 
-  expect(deleted.error?.message).toMatch(/could not be found/i);
+  expect(deleted).toBeRefused({
+    message: expect.stringMatching(/could not be found/i)
+  });
 });

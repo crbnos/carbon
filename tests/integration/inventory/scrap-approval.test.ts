@@ -10,8 +10,10 @@
 // entry, which only an approver may use. Approval rules are a commercial
 // feature, off in the community edition.
 
+import type { ServiceError } from "@carbon/api/refusal";
 import type { Actor } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
+import type { Result } from "@carbon/database/postgrest";
 import * as scrapApproval from "@carbon/ee/approvals/scrap.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
@@ -87,6 +89,10 @@ function contextFor(actor: Actor, caller: SupabaseClient<Database> = client) {
     pg: f.db
   });
 }
+
+/** What an operation refused with, null when it did not. */
+const errorOf = (outcome: Result<unknown, ServiceError>) =>
+  outcome.isErr() ? outcome.error : null;
 
 /** Replaces the company's scrap rules with tiers from these floors. */
 async function scrapRules(...floors: number[]) {
@@ -473,7 +479,7 @@ describe("scrap approval", () => {
     );
     // The operator is on the rule too: at a desk an approver signs their
     // own, so take them off it to see a refusal.
-    expect(refused.error).toBeNull();
+    expect(errorOf(refused)).toBeNull();
 
     await f.db
       .updateTable("approvalRule")
@@ -485,13 +491,13 @@ describe("scrap approval", () => {
       contextFor(userActor(people.operator)),
       input
     );
-    expect(outsider.error?.category).toBe("forbidden");
+    expect(errorOf(outsider)?.category).toBe("forbidden");
 
     const approved = await createProductionQuantity(
       contextFor(userActor(people.approver)),
       input
     );
-    expect(approved.error).toBeNull();
+    expect(errorOf(approved)).toBeNull();
 
     const records = await f.db
       .selectFrom("scrapRequest")
@@ -618,16 +624,16 @@ describe("scrap approval", () => {
 
     await scrapRules(1000);
     const before = await scrappedOnOperation();
-    expect((await createProductionQuantity(context, input)).error).toBeNull();
+    expect(errorOf(await createProductionQuantity(context, input))).toBeNull();
     expect(await scrappedOnOperation()).toBe(before + 1);
 
     await scrapRules(0);
     const refused = await createProductionQuantity(context, input);
-    expect(refused.error?.category).toBe("forbidden");
+    expect(errorOf(refused)?.category).toBe("forbidden");
     expect(await scrappedOnOperation()).toBe(before + 1);
 
     await scrapRules();
-    expect((await createProductionQuantity(context, input)).error).toBeNull();
+    expect(errorOf(await createProductionQuantity(context, input))).toBeNull();
     expect(await scrappedOnOperation()).toBe(before + 2);
   });
 
@@ -646,15 +652,15 @@ describe("scrap approval", () => {
       contextFor(userActor(people.operator)),
       input
     );
-    expect(operator.error?.category).toBe("forbidden");
+    expect(errorOf(operator)?.category).toBe("forbidden");
     const apiKey = await adjustInventory(contextFor(apiKeyActor()), input);
-    expect(apiKey.error?.category).toBe("forbidden");
+    expect(errorOf(apiKey)?.category).toBe("forbidden");
 
     const approved = await adjustInventory(
       contextFor(userActor(people.approver)),
       input
     );
-    expect(approved.error).toBeNull();
+    expect(errorOf(approved)).toBeNull();
 
     const ledger = await f.db
       .selectFrom("itemLedger")
@@ -713,8 +719,8 @@ describe("scrap approval", () => {
         }
       );
       // The posting refused the quantity; the approval check passed.
-      expect(refused.error).not.toBeNull();
-      expect(refused.error?.category).not.toBe("forbidden");
+      expect(errorOf(refused)).not.toBeNull();
+      expect(errorOf(refused)?.category).not.toBe("forbidden");
 
       const recorded = (
         await sql<{ id: string }>`SELECT "id" FROM ${sql.table(seen)}`.execute(
@@ -895,8 +901,8 @@ describe("scrap approval", () => {
         createNcr: true
       })
     );
-    expect(partial.error).toBeNull();
-    const issueId = partial.data!.issueId!;
+    expect(errorOf(partial)).toBeNull();
+    const issueId = partial.unwrap()!.issueId!;
     await seed(f, (trx) =>
       trx
         .updateTable("nonConformanceItem")
@@ -919,18 +925,18 @@ describe("scrap approval", () => {
     const operator = await withTriggers(() =>
       completeIssue(contextFor(userActor(people.operator)), { id: issueId })
     );
-    expect(operator.error?.category).toBe("forbidden");
+    expect(errorOf(operator)?.category).toBe("forbidden");
     const apiKey = await withTriggers(() =>
       completeIssue(contextFor(apiKeyActor()), { id: issueId })
     );
-    expect(apiKey.error?.category).toBe("forbidden");
+    expect(errorOf(apiKey)?.category).toBe("forbidden");
     expect(await inHeldUnit()).toBe(10);
     expect(await status()).not.toBe("Closed");
 
     const approved = await withTriggers(() =>
       completeIssue(contextFor(userActor(people.approver)), { id: issueId })
     );
-    expect(approved.error).toBeNull();
+    expect(errorOf(approved)).toBeNull();
     expect(await status()).toBe("Closed");
     expect(await inHeldUnit()).toBe(6);
 
@@ -975,15 +981,15 @@ describe("scrap approval", () => {
         })
       );
 
-    expect((await reject(userActor(people.operator))).error?.category).toBe(
+    expect(errorOf(await reject(userActor(people.operator)))?.category).toBe(
       "forbidden"
     );
-    expect((await reject(apiKeyActor())).error?.category).toBe("forbidden");
+    expect(errorOf(await reject(apiKeyActor()))?.category).toBe("forbidden");
     expect(await status()).toBe("Pending");
     expect(await inHeldUnit()).toBe(before);
 
     const approved = await reject(userActor(people.approver));
-    expect(approved.error).toBeNull();
+    expect(errorOf(approved)).toBeNull();
     expect(await status()).toBe("Failed");
     expect(await inHeldUnit()).toBe(before - 10);
 
@@ -1026,7 +1032,7 @@ describe("scrap approval", () => {
         createNcr: false
       })
     );
-    expect(again.error).toBeNull();
+    expect(errorOf(again)).toBeNull();
     expect(await inHeldUnit()).toBe(before);
   }, 60_000);
 
@@ -1058,7 +1064,7 @@ describe("scrap approval", () => {
         quantity: 1
       }
     );
-    expect(created.error?.category).toBe("notFound");
+    expect(errorOf(created)?.category).toBe("notFound");
 
     const own = await createProductionQuantity(
       contextFor(userActor(people.approver)),
@@ -1069,20 +1075,20 @@ describe("scrap approval", () => {
         quantity: 1
       }
     );
-    expect(own.error).toBeNull();
+    expect(errorOf(own)).toBeNull();
     // A correction that only swaps the reason values no new scrap, and
     // would still write the row as the system.
     const corrected = await updateProductionQuantity(
       contextFor(userActor(people.approver)),
       {
-        id: own.data!.id,
+        id: own.unwrap()!.id,
         jobOperationId: job.operationId,
         type: "Scrap",
         scrapReasonId: foreign.id,
         quantity: 1
       }
     );
-    expect(corrected.error?.category).toBe("notFound");
+    expect(errorOf(corrected)?.category).toBe("notFound");
     expect(await scrapRows()).toEqual([]);
   }, 60_000);
 
@@ -1191,8 +1197,8 @@ describe("scrap approval", () => {
         quantity: 1
       }
     );
-    expect(created.error).toBeNull();
-    const rowId = created.data!.id;
+    expect(errorOf(created)).toBeNull();
+    const rowId = created.unwrap()!.id;
     const quantityOf = async () =>
       Number(
         (
@@ -1230,7 +1236,7 @@ describe("scrap approval", () => {
           quantity: 3
         }
       );
-      expect(corrected.error?.category).toBe("conflict");
+      expect(errorOf(corrected)?.category).toBe("conflict");
       expect(await quantityOf()).toBe(5);
     } finally {
       await sql

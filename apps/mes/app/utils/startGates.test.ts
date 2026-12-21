@@ -16,6 +16,7 @@ const open: StartGates = {
   stepOrder: null,
   nextJob: null,
   machineBusy: null,
+  jobPaused: false,
   requirePauseReason: false
 };
 const occupant = {
@@ -44,6 +45,15 @@ describe("startBlocked", () => {
       }
     };
     expect(startBlocked(gates, "Setup")).toBe(true);
+    expect(autoStartAllowed(gates)).toBe(false);
+  });
+
+  // A paused job is on hold: the operator sees it, but starts no time on it.
+  it("blocks every Start on a paused job, and its auto-start", () => {
+    const gates = { ...open, jobPaused: true };
+    expect(startBlocked(gates, "Setup")).toBe(true);
+    expect(startBlocked(gates, "Labor")).toBe(true);
+    expect(startBlocked(gates, "Machine")).toBe(true);
     expect(autoStartAllowed(gates)).toBe(false);
   });
 

@@ -6,7 +6,7 @@
 // the invoice's currency, less any early-payment discount, and the same in
 // base at the invoice's own rate.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import {
   createInvoicedCompany,
@@ -41,9 +41,10 @@ async function payInvoices(
     bankAccount: f.account("bank"),
     seedInvoiceIds: invoiceIds
   });
-  expect(result).toEqual({
-    data: { id: expect.any(String), paymentId: "PAY-1", warning: null },
-    error: null
+  expect(result).toBeOk({
+    id: expect.any(String),
+    paymentId: "PAY-1",
+    warning: null
   });
   return {
     payment: await f.db
@@ -98,7 +99,7 @@ async function discountedInvoice(
   const f = await createInvoicedCompany(db);
   const invoiceId = await f.invoice(invoice);
   const paymentTermId = `${f.companyId}-term`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("paymentTerm")
       .values({
@@ -164,7 +165,7 @@ test("another customer's invoice, and one in another currency, are left out", as
   const invoiceId = await f.invoice({ amount: 151, rate: 0.8 });
   const anotherCustomers = await f.invoice();
   const inDollars = await f.invoice();
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const customerId = `${f.companyId}-customer-2`;
     await trx
       .insertInto("customer")

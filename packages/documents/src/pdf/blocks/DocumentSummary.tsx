@@ -11,6 +11,7 @@ import {
   type SummaryBlock,
   type TextEntry
 } from "../../template";
+import { type DocumentFormats, numberLocale } from "../../utils/formats";
 import type { TaxSummaryEntry } from "../../utils/tax-summary";
 import { useTw } from "./tw";
 
@@ -33,7 +34,7 @@ export function summaryTaxRows({
   taxSummary,
   taxLabel,
   currencyCode,
-  locale,
+  formats,
   numberFormatter,
   componentText,
   taxValue,
@@ -43,7 +44,7 @@ export function summaryTaxRows({
   taxSummary: TaxSummaryEntry[];
   taxLabel: string;
   currencyCode: string | null | undefined;
-  locale: string;
+  formats: DocumentFormats;
   numberFormatter: Intl.NumberFormat | undefined;
   /** The `taxComponent` text filled with one component's `tax.*` variables. */
   componentText: (key: string, rowVars: Record<string, string>) => string;
@@ -62,7 +63,7 @@ export function summaryTaxRows({
         key,
         label: componentText(key, {
           "tax.name": entry.name ?? taxLabel,
-          "tax.rate": formatPercent(entry.rate, locale),
+          "tax.rate": formatPercent(entry.rate, numberLocale(formats)),
           "tax.base": numberFormatter.format(entry.base)
         }),
         amount: numberFormatter.format(entry.tax)
@@ -91,7 +92,7 @@ export function DocumentSummary<K extends string>({
   rows,
   taxAlways = false,
   taxSummary = [],
-  locale = "en-US",
+  formats,
   numberFormatter,
   invoiceMessages = [],
   values,
@@ -108,7 +109,7 @@ export function DocumentSummary<K extends string>({
   taxAlways?: boolean;
   /** Tax per component and rate; two or more replace the single tax row. */
   taxSummary?: TaxSummaryEntry[];
-  locale?: string;
+  formats: DocumentFormats;
   /** Formats the component rows' bases and amounts. */
   numberFormatter?: Intl.NumberFormat;
   /** The tax codes' invoice messages, printed under the total. */
@@ -145,7 +146,7 @@ export function DocumentSummary<K extends string>({
         taxSummary,
         taxLabel,
         currencyCode,
-        locale,
+        formats,
         numberFormatter,
         componentText: (key, rowVars) =>
           t("taxComponent", values ? values.row("tax", key, rowVars) : rowVars),

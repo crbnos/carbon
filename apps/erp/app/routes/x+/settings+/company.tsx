@@ -5,6 +5,10 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { asWeekNumbering } from "@carbon/database/sequence-tokens";
+import {
+  documentFormatsSchema,
+  toCompanyFormats
+} from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
 import {
   Button,
@@ -18,6 +22,7 @@ import {
   HStack,
   ScrollArea
 } from "@carbon/react";
+import { isInternalEmail } from "@carbon/utils/const";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuKeySquare, LuRocket } from "react-icons/lu";
@@ -30,10 +35,13 @@ import { useCompanySettings, useRouteData } from "~/hooks";
 import { useImplementationReopenItem } from "~/hooks/useImplementationNavItem";
 import {
   companyDetailsValidator,
+  sandboxRecipientsValidator,
   sequenceWeekNumberingValidator
 } from "~/modules/settings/settings.models";
 import type { Company as CompanyType } from "~/modules/settings/types";
 import { CompanyForm } from "~/modules/settings/ui";
+import { DocumentFormatsCard } from "~/modules/settings/ui/Company/DocumentFormatsCard";
+import { SandboxCards } from "~/modules/settings/ui/Company/SandboxCard";
 import { WeekNumberingCard } from "~/modules/settings/ui/Company/WeekNumberingCard";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -44,24 +52,49 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "settings.company": "View" });
+  const { api, email } = await authorize(request, {
+    "settings.company": "View"
+  });
   const change = await api.settings.getBaseCurrencyChange({});
   // Unknown blockers keep the base currency read-only.
-  return { baseCurrencyChange: change.error ? null : change.data };
+  return {
+    baseCurrencyChange: change.error ? null : change.data,
+    // Shows the sandbox switch; `updateCompanySandbox` checks it again.
+    isCarbonStaff: isInternalEmail(email)
+  };
 }
 
 const companySettingsForm = z.discriminatedUnion("intent", [
   companyDetailsValidator.extend({ intent: z.literal("about") }),
-  sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") })
+  documentFormatsSchema.extend({ intent: z.literal("formats") }),
+  sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") }),
+  z.object({ intent: z.literal("sandbox"), enabled: z.string().optional() }),
+  sandboxRecipientsValidator.extend({
+    intent: z.literal("sandboxRecipients")
+  })
 ]);
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(companySettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
+  if (input.data.intent === "formats") {
+    const { intent: _intent, ...formats } = input.data;
+    return api.settings.updateCompanyFormats(formats);
+  }
   if (input.data.intent === "weekNumbering") {
     return api.settings.updateSequenceSettings({
       sequenceWeekNumbering: input.data.sequenceWeekNumbering
+    });
+  }
+  if (input.data.intent === "sandbox") {
+    return api.settings.updateCompanySandbox({
+      isSandbox: input.data.enabled === "true"
+    });
+  }
+  if (input.data.intent === "sandboxRecipients") {
+    return api.settings.updateSandboxRecipients({
+      sandboxRecipients: input.data.sandboxRecipients ?? []
     });
   }
   const { intent: _intent, ...company } = input.data;
@@ -73,15 +106,14 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function Company() {
   const { t } = useLingui();
-  const { baseCurrencyChange } = useLoaderData<typeof loader>();
+  const { baseCurrencyChange, isCarbonStaff } = useLoaderData<typeof loader>();
   const routeData = useRouteData<{ company: CompanyType }>(
     path.to.authenticatedRoot
   );
 
   const company = routeData?.company;
-  const weekNumbering = asWeekNumbering(
-    useCompanySettings()?.sequenceWeekNumbering
-  );
+  const companySettings = useCompanySettings();
+  const weekNumbering = asWeekNumbering(companySettings?.sequenceWeekNumbering);
   if (!company) throw new Error("Company not found");
 
   // Buried reopen entry for a finished implementation hub — only present once the
@@ -170,7 +202,15 @@ export default function Company() {
             />
           </CardContent>
         </Card>
+        <DocumentFormatsCard
+          formats={toCompanyFormats(companySettings ?? null)}
+        />
         <WeekNumberingCard weekNumbering={weekNumbering} />
+        <SandboxCards
+          isSandbox={company.isSandbox}
+          sandboxRecipients={company.sandboxRecipients}
+          isCarbonStaff={isCarbonStaff}
+        />
       </SettingsPage>
     </ScrollArea>
   );

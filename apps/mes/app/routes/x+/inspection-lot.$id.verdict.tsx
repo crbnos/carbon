@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
+import { isServiceError } from "@carbon/api/refusal";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -25,6 +25,7 @@ import {
 import { postScrapWithApproval } from "#/services/scrap-approval.server";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 const logger = getLogger("mes", "inspection-verdict");
 
@@ -37,12 +38,11 @@ const logger = getLogger("mes", "inspection-verdict");
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, sessionUserId } = await authorize(
-    request,
-    {
+  const { client, companyId, permissions, userId, sessionUserId } =
+    await authorize(request, {
       "quality.inspections": "Edit"
-    }
-  );
+    });
+  const inspections = queueOrHome("inspections", permissions, companyId);
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -78,7 +78,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       );
     }
     throw redirect(
-      origin ?? path.to.inspections,
+      origin ?? inspections,
       await flash(request, success("Inspection accepted"))
     );
   }
@@ -144,16 +144,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (outcome.status === "approval-required") {
       return { scrapApproval: outcome.prompt };
     }
-    if (
-      outcome.status === "refused" &&
-      !(outcome.error instanceof ServerFnError)
-    ) {
+    if (outcome.status === "posted") {
+      rejected = { data: outcome.data!, error: null };
+    } else if (isServiceError(outcome.error)) {
+      rejected = { data: null, error: outcome.error };
+    } else {
       throw redirect(back, await flash(request, error(null, outcome.message)));
     }
-    rejected =
-      outcome.status === "posted"
-        ? { data: outcome.data!, error: null }
-        : { data: null, error: outcome.error as ServerFnError };
   } else {
     rejected = await reject();
   }
@@ -179,7 +176,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   throw redirect(
-    origin ?? path.to.inspections,
+    origin ?? inspections,
     await flash(
       request,
       success(

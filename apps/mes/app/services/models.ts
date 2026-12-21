@@ -117,11 +117,7 @@ export const convertEntityValidator = z.object({
   quantity: z.coerce.number().positive().default(1)
 });
 
-/**
- * The trigger `listValue` that maps a failed Inspection step; the ERP writes it
- * (`inspectionFailedResult` in the items module's models).
- */
-export const inspectionFailedResult = "Failed";
+export { inspectionFailedResult } from "@carbon/lib/production/shop-floor";
 
 // The photos of an Inspection step, already uploaded under the step's folder.
 // Whether each one exists, is an image and is enough is the server's decision
@@ -445,16 +441,23 @@ export const serviceCoverages = [
 
 /**
  * A job a technician opens on the floor or on site: the unit (a customer
- * asset) or only its customer, the problem, where the work happens, and who
- * pays. It opens In Progress with the technician's clock running.
+ * asset or a unit On Rent, never both) or only its customer, the problem,
+ * where the work happens, and who pays. It opens In Progress with the
+ * technician's clock running.
  */
-export const serviceJobNewValidator = z.object({
-  customerAssetId: zfd.text(z.string().optional()),
-  customerId: z.string().min(1, { message: "Customer is required" }),
-  problem: z.string().trim().min(1, { message: "Problem is required" }),
-  workSite: z.enum(serviceWorkSites, { error: "Work site is required" }),
-  coverage: z.enum(serviceCoverages, { error: "Coverage is required" })
-});
+export const serviceJobNewValidator = z
+  .object({
+    customerAssetId: zfd.text(z.string().optional()),
+    rentalAgreementLineId: zfd.text(z.string().optional()),
+    customerId: z.string().min(1, { message: "Customer is required" }),
+    problem: z.string().trim().min(1, { message: "Problem is required" }),
+    workSite: z.enum(serviceWorkSites, { error: "Work site is required" }),
+    coverage: z.enum(serviceCoverages, { error: "Coverage is required" })
+  })
+  .refine((job) => !(job.customerAssetId && job.rentalAgreementLineId), {
+    message: "A job is on a sold unit or a rented one, not both",
+    path: ["rentalAgreementLineId"]
+  });
 
 /**
  * My Time: a service job's total hours for one day. The job takes the
@@ -501,7 +504,8 @@ export const scrapPartsValidator = z.object({
           z.object({
             materialId: z.string().min(1),
             trackedEntityId: z.string().min(1),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            replacementTrackedEntityId: z.string().min(1).optional()
           }),
           z.object({
             materialId: z.string().min(1),
@@ -513,9 +517,8 @@ export const scrapPartsValidator = z.object({
       .min(1, { message: "Pick a part" })
   ),
   scrapReasonId: z.string().min(1, { message: "Pick a reason" }),
-  // The posting also takes "Shelf", but an operator stays at the station: the
-  // water spider brings every replacement.
-  replacement: z.literal("Water Spider"),
+  // The scrapJobPart posting decides which parts may come off the shelf.
+  replacement: z.enum(["Shelf", "Water Spider"]),
   notes: zfd.text(z.string().optional()),
   idempotencyKey: z.string().min(1)
 });

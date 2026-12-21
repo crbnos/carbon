@@ -12,14 +12,25 @@ import { IconButton } from "../../IconButton";
 
 export const CalendarButton = (props: AriaButtonProps & IconButtonProps) => {
   const ref = useRef<HTMLButtonElement>(null);
-  let { buttonProps } = useButton(props, ref);
+  const { buttonProps } = useButton(props, ref);
+  // useButton turns these into DOM handlers in buttonProps; spread raw, React
+  // warns about an unknown onPress prop on the <button>.
+  const {
+    onPress: _onPress,
+    onPressStart: _onPressStart,
+    onPressEnd: _onPressEnd,
+    onPressChange: _onPressChange,
+    onPressUp: _onPressUp,
+    onFocusChange: _onFocusChange,
+    ...iconButtonProps
+  } = props;
   return (
     <IconButton
       {...buttonProps}
       ref={ref}
       variant="solid"
       className="rounded-full"
-      {...props}
+      {...iconButtonProps}
     />
   );
 };

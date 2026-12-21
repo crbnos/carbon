@@ -173,6 +173,32 @@ describe("matchReceiptSerialImportHeaders", () => {
     });
   });
 
+  it("recognizes a manufacturer part column, serial and use-by date in any order", () => {
+    expect(
+      matchReceiptSerialImportHeaders(["S/N", "Use By", "Mfr Part"])
+    ).toEqual({
+      mapping: {
+        partNumber: "Mfr Part",
+        serialNumber: "S/N",
+        expirationDate: "Use By"
+      },
+      ambiguous: []
+    });
+  });
+
+  it("asks which part to use when the supplier also includes the PO part", () => {
+    expect(
+      matchReceiptSerialImportHeaders([
+        "Part Number",
+        "Manufacturer Part No.",
+        "Serial"
+      ])
+    ).toEqual({
+      mapping: { serialNumber: "Serial" },
+      ambiguous: ["partNumber"]
+    });
+  });
+
   it("leaves a field two headers fit, and never uses a repeated header", () => {
     expect(
       matchReceiptSerialImportHeaders(["Part", "Item", "Serial", "Serial"])

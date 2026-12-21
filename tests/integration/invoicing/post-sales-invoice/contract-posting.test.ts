@@ -10,7 +10,7 @@
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { EMPTY_POSITION } from "@carbon/database/contract-position";
 import type { SalesPostingAccount } from "@carbon/database/sales-posting-amounts";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   type InvoicedCompany,
@@ -139,7 +139,7 @@ async function contractFixture(
   const contractId = `${f.companyId}-contract`;
   const lineId = `${f.companyId}-contract-line`;
   const itemId = `${f.companyId}-service`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("account")
       .values(
@@ -248,7 +248,7 @@ async function contractFixture(
     async postInvoice(amount: number, rate = 1) {
       invoices += 1;
       const invoiceId = `${f.companyId}-contract-invoice-${invoices}`;
-      await seed(f, async (trx) => {
+      await seedBatch(f, async (trx) => {
         await trx
           .insertInto("salesInvoice")
           .values({

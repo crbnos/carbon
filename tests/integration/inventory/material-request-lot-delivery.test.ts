@@ -12,8 +12,8 @@ import {
   type Company,
   createCompany,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
@@ -30,7 +30,7 @@ describe("material request lot delivery", () => {
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
     shelfId = `${f.prefix}-shelf`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("item")
         .set({ itemTrackingType: "Batch" })
@@ -71,7 +71,7 @@ describe("material request lot delivery", () => {
       .where("id", "=", job.materialId)
       .execute();
     const unitId = testId();
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values({

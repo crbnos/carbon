@@ -3,6 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_DOCUMENT_FORMATS,
+  type DocumentFormats,
+  type FormatOverrides,
+  withFormatOverrides
+} from "../utils/formats";
 import { BLOCK_META } from "./blockMeta";
 import { resolveTemplate } from "./defaults";
 import {
@@ -10,6 +16,9 @@ import {
   DOCUMENT_EDIT_TYPES,
   type DocumentEdit,
   diffDocumentEdit,
+  documentEditSchema,
+  documentEditTemplateType,
+  editLockedTokens,
   editToPrint,
   isEmptyDocumentEdit,
   isFigureProblem,
@@ -83,10 +92,14 @@ describe("applyDocumentEdit", () => {
 
   // Edits saved before sections could be added or moved carry no order, no
   // added blocks and no header parts: they must print as they always did.
-  it.each(DOCUMENT_EDIT_TYPES.filter((type) => type !== "productionRecord"))(
+  it.each(
+    DOCUMENT_EDIT_TYPES.filter(
+      (type) => type !== "productionRecord" && type !== "rentalAgreementInvoice"
+    )
+  )(
     "prints a %s edit saved without a layout in the template's order, changing only what it hid",
     (type) => {
-      const template = resolveTemplate(type, null);
+      const template = resolveTemplate(documentEditTemplateType(type), null);
       const hidden = template.blocks.find(
         (b) => b.type !== "header" && BLOCK_META[b.type].hideable && b.visible
       )!;
@@ -106,6 +119,72 @@ describe("applyDocumentEdit", () => {
       expect(printed.settings.headerOptions).toBeUndefined();
     }
   );
+});
+
+describe("documentEditTemplateType", () => {
+  it("prints a rental agreement's invoice edit with the sales invoice template", () => {
+    expect(documentEditTemplateType("rentalAgreementInvoice")).toBe(
+      "salesInvoice"
+    );
+  });
+
+  it.each(
+    DOCUMENT_EDIT_TYPES.filter((type) => type !== "rentalAgreementInvoice")
+  )("prints a %s edit with its own template", (type) => {
+    expect(documentEditTemplateType(type)).toBe(type);
+  });
+});
+
+// Each invoice an agreement drafts has its own dates: a saved one would print on every invoice.
+describe("an agreement's invoice edit", () => {
+  const dates = {
+    blocks: {},
+    settings: {
+      valueEdits: {
+        document: {
+          "invoice.dateIssued": "Nov 1, 2026",
+          "invoice.dateDue": "On receipt",
+          "invoice.customerReference": "PO 77"
+        }
+      }
+    }
+  };
+
+  it("cannot change the Issue Date or Due Date, which one invoice's edit can", () => {
+    const fixed = ["invoice.dateIssued", "invoice.dateDue"];
+    expect(
+      fixed.map((t) => editLockedTokens("rentalAgreementInvoice").has(t))
+    ).toEqual([true, true]);
+    expect(fixed.map((t) => editLockedTokens("salesInvoice").has(t))).toEqual([
+      false,
+      false
+    ]);
+    expect(
+      editLockedTokens("rentalAgreementInvoice").has("invoice.total")
+    ).toBe(true);
+  });
+
+  it("refuses a saved Issue Date or Due Date", () => {
+    const template = resolveTemplate("salesInvoice", null);
+    expect(
+      validateDocumentEdit("rentalAgreementInvoice", template, dates).map(
+        (p) => [p.code, p.field]
+      )
+    ).toEqual([
+      ["valueLocked", "invoice.dateIssued"],
+      ["valueLocked", "invoice.dateDue"]
+    ]);
+    expect(validateDocumentEdit("salesInvoice", template, dates)).toEqual([]);
+  });
+
+  it("drops a stored Issue Date or Due Date when read", () => {
+    expect(
+      withoutLockedValues("rentalAgreementInvoice", dates).settings.valueEdits
+    ).toEqual({
+      document: { "invoice.customerReference": "PO 77" },
+      rows: {}
+    });
+  });
 });
 
 const addedBlock: DocumentBlock = {
@@ -292,6 +371,85 @@ describe("diffDocumentEdit", () => {
       blocks
     });
     expect(ids(applyDocumentEdit(base, edit).blocks)).toEqual(ids(blocks));
+  });
+});
+
+describe("the language and formats of one document", () => {
+  const company = DEFAULT_DOCUMENT_FORMATS;
+  const base = companyTemplate();
+  const template: DocumentTemplate = {
+    ...base,
+    settings: { ...base.settings, formats: { dateFormat: "dd/MM/yyyy" } }
+  };
+  const withFormats = (formats: FormatOverrides): DocumentTemplate => ({
+    ...template,
+    settings: { ...template.settings, formats }
+  });
+  const printedFormats = (
+    edited: DocumentTemplate,
+    from: DocumentFormats = company
+  ) => {
+    const edit = diffDocumentEdit("purchaseOrder", template, edited);
+    const printed = applyDocumentEdit(template, edit);
+    return withFormatOverrides(from, printed.settings.formats);
+  };
+
+  it("prints the document's, else the template's, else the company's", () => {
+    expect(
+      printedFormats(
+        withFormats({ dateFormat: "dd/MM/yyyy", numberFormat: "1 234,56" })
+      )
+    ).toEqual({
+      language: "en",
+      dateFormat: "dd/MM/yyyy",
+      numberFormat: "1 234,56"
+    });
+  });
+
+  it("keeps only what differs from the template, so the rest follows later changes", () => {
+    const edited = withFormats({ dateFormat: "dd/MM/yyyy", language: "de" });
+    const edit = diffDocumentEdit("purchaseOrder", template, edited);
+    expect(edit.settings.formats).toEqual({ language: "de" });
+
+    const later = withFormats({ dateFormat: "yyyy-MM-dd" });
+    const printed = applyDocumentEdit(later, edit).settings.formats;
+    expect(
+      withFormatOverrides({ ...company, numberFormat: "1.234,56" }, printed)
+    ).toEqual({
+      language: "de",
+      dateFormat: "yyyy-MM-dd",
+      numberFormat: "1.234,56"
+    });
+  });
+
+  it("keeps a choice equal to the company's, so a company change leaves it", () => {
+    const edited = withFormats({
+      dateFormat: "dd/MM/yyyy",
+      numberFormat: company.numberFormat
+    });
+    expect(
+      printedFormats(edited, { ...company, numberFormat: "1.234,56" })
+        .numberFormat
+    ).toBe("1,234.56");
+  });
+
+  it("saves nothing when the document follows its template", () => {
+    const edited = withFormats({
+      dateFormat: "dd/MM/yyyy",
+      language: undefined
+    });
+    expect(
+      isEmptyDocumentEdit(diffDocumentEdit("purchaseOrder", template, edited))
+    ).toBe(true);
+  });
+
+  it("refuses a format that does not exist", () => {
+    expect(
+      documentEditSchema.safeParse({
+        blocks: {},
+        settings: { formats: { dateFormat: "MM-dd" } }
+      }).success
+    ).toBe(false);
   });
 });
 
@@ -595,6 +753,16 @@ describe("a custom block's own content on one document", () => {
         label: "Project"
       }
     ]);
+  });
+
+  it("leaves a format it does not know out of a stored template, so it follows the company", () => {
+    const formatsOf = (formats: unknown) =>
+      toDocumentTemplate({ blocks: [], settings: { formats } }, "purchaseOrder")
+        ?.settings.formats;
+    expect(formatsOf({ dateFormat: "d/M/yy", language: "de" })).toEqual({
+      language: "de"
+    });
+    expect(formatsOf({ numberFormat: "1.234" })).toBeUndefined();
   });
 
   it("reports an unknown variable in an edited row, not the template's", () => {

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { DEFAULT_DOCUMENT_FORMATS } from "../../utils/formats";
 import {
   buildPackingSlipEntityVars,
   buildPackingSlipLineVars
@@ -19,7 +20,7 @@ const formatter = new Intl.NumberFormat("en-US", {
 const formats = {
   numberFormatter: formatter,
   rateFormatter: formatter,
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 };
 
 describe("table row variables", () => {
@@ -101,7 +102,8 @@ describe("table row variables", () => {
     const transfer = buildStockTransferLineVars(
       { quantity: null, unitOfMeasure: null } as never,
       1,
-      "Any"
+      "Any",
+      formats
     );
     expect(transfer["line.quantity"]).toBe("");
     expect(transfer["line.unit"]).toBe("");
@@ -135,7 +137,7 @@ describe("sales line part numbers", () => {
     const row = buildPackingSlipLineVars(
       { ...customerPart, partNumberDisplay: null } as never,
       [],
-      {}
+      formats
     );
     expect(row["line.item"]).toBe("P000123.B");
   });
@@ -148,7 +150,7 @@ describe("sales line part numbers", () => {
     const row = buildPackingSlipLineVars(
       { ...customerPart, partNumberDisplay: null } as never,
       entities,
-      {}
+      formats
     );
     expect(row["line.serialBatch"]).toBe("41013, 41014");
     expect(row["line.trackedEntityId"]).toBe(

@@ -11,9 +11,9 @@
 import {
   createCompany,
   type Company,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -37,7 +37,7 @@ describe("tracked entity source bin", () => {
     batchItemId = `${f.prefix}-batch`;
     aftersales = `${f.prefix}-aftersales`;
     readyToSell = `${f.prefix}-ready`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values([
@@ -101,7 +101,7 @@ describe("tracked entity source bin", () => {
     }
   ) {
     const id = `${f.prefix}-te-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values({
@@ -157,7 +157,7 @@ describe("tracked entity source bin", () => {
     }
   ) {
     const salesOrderId = `${f.prefix}-so-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("salesOrder")
         .values({
@@ -205,7 +205,7 @@ describe("tracked entity source bin", () => {
       .select(["id", "storageUnitId"])
       .executeTakeFirstOrThrow();
     expect(shipmentLine.storageUnitId).toBe(readyToSell);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("trackedEntity")
         .set({
@@ -259,7 +259,7 @@ describe("tracked entity source bin", () => {
       .select(["id", "shippedQuantity"])
       .executeTakeFirstOrThrow();
     expect(Number(line.shippedQuantity)).toBe(2);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("trackedEntity")
         .set({
@@ -349,7 +349,7 @@ describe("tracked entity source bin", () => {
     const lot = { itemId: batchItemId, quantity: 6 };
     const batch = await stockIn("ship-batch-spread", aftersales, lot);
     // The same batch also holds 4 in another bin, so 10 in total.
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({
@@ -364,7 +364,7 @@ describe("tracked entity source bin", () => {
         })
         .execute()
     );
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("trackedEntity")
         .set({ quantity: 10 })
@@ -409,7 +409,7 @@ describe("tracked entity source bin", () => {
   async function transferLine(key: string, from: string | null) {
     const stockTransferId = `${f.prefix}-st-${key}`;
     const lineId = `${f.prefix}-stl-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("stockTransfer")
         .values({

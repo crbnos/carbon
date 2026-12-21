@@ -14,7 +14,7 @@ cd tests && pnpm exec vitest list integration/integrations
 ```
 
 - More database tests of this package sit with the module they serve, as `*.ee.test.ts`: `tests/integration/accounting/indirect-rates/`, `tests/integration/projects/`, `tests/integration/users/`, `tests/integration/settings/`, `tests/integration/workflows/`.
-- Nested guides: `packages/ee/src/contract-financing/AGENTS.md`, `packages/ee/src/indirect-rates/AGENTS.md`, `packages/ee/src/issue-sync/AGENTS.md`, `packages/ee/src/jira/AGENTS.md`, `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/oee/AGENTS.md`, `packages/ee/src/onshape/AGENTS.md`, `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/ramp/AGENTS.md`, `packages/ee/src/stripe-connect/AGENTS.md` and `packages/ee/src/workflows/AGENTS.md`.
+- Nested guides: `packages/ee/src/contract-financing/AGENTS.md`, `packages/ee/src/indirect-rates/AGENTS.md`, `packages/ee/src/issue-sync/AGENTS.md`, `packages/ee/src/jira/AGENTS.md`, `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/mount/AGENTS.md`, `packages/ee/src/oee/AGENTS.md`, `packages/ee/src/onshape/AGENTS.md`, `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/ramp/AGENTS.md`, `packages/ee/src/stripe-connect/AGENTS.md` and `packages/ee/src/workflows/AGENTS.md`.
 
 ## Rules no test proves yet
 
@@ -35,7 +35,7 @@ cd tests && pnpm exec vitest list integration/integrations
 - What posts to the provider's ledger: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
 - An integration's server hooks: `getIntegrationServerHooks` (`packages/ee/src/hooks.server.ts`).
 - Ramp state: `packages/ee/src/ramp/lib/state.ts`.
-- Scrap approval (the `scrap` approval type, tiered by estimated material value, signed by an approver's console PIN): `hasScrapApprovalRules`, `describeScrap`, `authorizeScrapApprover`, `recordScrapApprovals` (`packages/ee/src/approvals/scrap.server.ts`), called by the ERP's `approveErpScrap` (`apps/erp/app/modules/production/production.service.ts`) and the MES's `postScrapWithApproval` (`apps/mes/app/services/scrap-approval.server.ts`); a check that must fail closed uses `companyHasFeatureOrThrow` (`plan.server.ts`).
+- Scrap approval, signed with a console PIN: `packages/ee/src/approvals/scrap.server.ts`, called by `approveErpScrap` (ERP `production.service.ts`) and `postScrapWithApproval` (MES `scrap-approval.server.ts`).
 
 ## Domain terms
 
@@ -49,6 +49,8 @@ cd tests && pnpm exec vitest list integration/integrations
 - Root barrel — `@carbon/ee` reaches `@carbon/auth`, which reads the whole server environment on import. A test, a job or browser code that needs sync rules imports `@carbon/ee/sync`, which takes the registry as an argument.
 - Client-safe pair — `@carbon/ee/<feature>` is safe in the browser; `@carbon/ee/<feature>.server` is not. A type the client half exports must not come from the server half.
 - Integration connection — a named account for a workflow piece (`integrationConnection`). It is not `companyIntegration`, which holds one row per integration per company.
+- Pending app — a company's own OAuth app from a connect step (`connectStep`), staged by `stagePendingOAuthApp` until the callback reads it (`readPendingOAuthApp`) or a failed connect discards it. Only its secret is in the vault. The daily cleanup removes one whose state has expired (`discardAbandonedPendingOAuthApps`).
+- Locked patch — `patchIntegrationStateIn` (`integrations/state-transaction.ts`) applies the integration-state patch inside a Kysely transaction, under the lock `lockIntegrationState` takes, so other rows commit with it.
 
 ## Never
 
@@ -79,6 +81,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - Ramp: `packages/ee/src/ramp/AGENTS.md`
 - SSO: `.claude/rules/authentication-system.md`, `.ai/specs/implemented/2026-08-29-saml-sso-account-linking.md`
 - Machine monitoring: `packages/ee/src/oee/AGENTS.md`
+- Mount: `packages/ee/src/mount/AGENTS.md`
 - Jira and Linear: `packages/ee/src/issue-sync/AGENTS.md`
 - Onshape panel: `packages/ee/src/onshape/AGENTS.md`
 - Government contracting: `packages/ee/src/indirect-rates/AGENTS.md`, `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/contract-financing/AGENTS.md`

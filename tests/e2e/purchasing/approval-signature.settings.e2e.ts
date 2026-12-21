@@ -75,13 +75,13 @@ test.describe("purchasing.approval-signature", () => {
     const app = createApp(page, baseURL ?? "");
     await app.goto("/x/settings/purchasing");
     const required = page.getByRole("switch", {
-      name: "Require a Signature to Approve Purchase Orders"
+      name: "Require a signature to approve"
     });
     const wasRequired = await required.isChecked();
     let ruleMade = false;
     try {
       if (!wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders", {
+        await ui.press("Require a signature to approve", {
           saves: true
         });
         await expect(required).toBeChecked();
@@ -130,7 +130,7 @@ test.describe("purchasing.approval-signature", () => {
       if (ruleMade) await deleteApprovalRule({ app, ui }, RULE);
       await app.goto("/x/settings/purchasing");
       if ((await required.isChecked()) !== wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders", {
+        await ui.press("Require a signature to approve", {
           saves: true
         });
         await expect(required).toBeChecked({ checked: wasRequired });

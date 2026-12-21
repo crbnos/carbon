@@ -2,14 +2,15 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { randomInt } from "node:crypto";
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
+import { randomDigits } from "@carbon/utils/random";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { CONSOLE_OPERATOR_GRANTS, consoleOperatorWork } from "./console-grants";
+import { CONSOLE_PIN_LENGTH, isEasyPin } from "./console-pin";
 import { SUBJECT_RULES } from "./permission-grants";
 import {
   type AccessWriteError,
@@ -73,11 +74,16 @@ export async function isConsoleModeEnabledForCompany(
  * `20260926141957_employee-pin`). That table has RLS on with no policies and no
  * API-role privileges, so it is reachable only over the server's direct Kysely
  * connection — never through a Supabase client, which is why these take `db`.
- * The plaintext PIN exists only in the request that creates it: it is
- * generated here, on the server, and shown to the admin once.
+ * The plaintext PIN exists only in the request that sets it: the admin chooses
+ * it (`consolePinSchema`) or it is generated here, and it is shown to the admin
+ * once. A generated PIN is never an easy one (`isEasyPin`). Two people may
+ * have the same PIN: at a console the operator picks their name first.
  */
 export function generateConsolePin(): string {
-  return randomInt(0, 10000).toString().padStart(4, "0");
+  for (;;) {
+    const pin = randomDigits(CONSOLE_PIN_LENGTH);
+    if (!isEasyPin(pin)) return pin;
+  }
 }
 
 export async function setEmployeePin(

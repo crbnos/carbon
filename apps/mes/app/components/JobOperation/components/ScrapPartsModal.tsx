@@ -2,11 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ScrappableGroup } from "@carbon/database/scrappable-parts";
+import {
+  type ScrappableGroup,
+  shelfReplacementAllowed
+} from "@carbon/database/scrappable-parts";
 import { Hidden, ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
+  Combobox,
   cn,
   IconButton,
   Input,
@@ -23,7 +27,9 @@ import { type ReactNode, useMemo, useState } from "react";
 import {
   LuChevronLeft,
   LuChevronRight,
+  LuHand,
   LuMinus,
+  LuPersonStanding,
   LuPlus,
   LuSearch,
   LuX
@@ -41,6 +47,7 @@ import {
 import { useScrapReasons } from "./ScrapReason";
 
 type Reason = { value: string; label: string };
+type Replacement = "Shelf" | "Water Spider";
 
 // The station's last few reasons, newest first: the reason list's shortcut
 // and its default. Browser storage can be missing or throw: the dialog works
@@ -117,6 +124,11 @@ const toUnits = (parts: ScrappableGroup[]): Unit[] =>
     ];
   });
 
+/** Whether a tile is the material's: its own stock, or a serial or batch used for it. */
+const isOf = (unit: Unit, materialId: string) =>
+  unit.part.materialIds.includes(materialId) ||
+  unit.entity?.materialId === materialId;
+
 /**
  * Opens the Scrap parts dialog for an operation, from any MES view: `open()`
  * from a menu, `open(materialId)` from a part's row to start on that part.
@@ -165,19 +177,18 @@ function useScrapTicket(
     const all = toUnits(parts ?? []);
     if (!focusMaterialId) return all;
     // The part it was opened from comes first.
-    const focused = (u: Unit) =>
-      u.part.materialIds.includes(focusMaterialId) ||
-      u.entity?.materialId === focusMaterialId;
+    const focused = (u: Unit) => isOf(u, focusMaterialId);
     return [...all.filter(focused), ...all.filter((u) => !focused(u))];
   }, [parts, focusMaterialId]);
-  // Opened from an untracked part's row, that part starts at 1.
-  const startKey =
-    focusMaterialId &&
-    units[0]?.kind === "count" &&
-    units[0].part.materialIds.includes(focusMaterialId)
-      ? units[0].key
-      : null;
-  const countOf = (key: string) => counts[key] ?? (key === startKey ? 1 : 0);
+  // Opened from a part's row, that part starts at 1: its untracked stock, or
+  // its only serial or batch. With several, the operator picks the ruined one.
+  const own = focusMaterialId
+    ? units.filter((u) => isOf(u, focusMaterialId))
+    : [];
+  const start =
+    own.find((u) => u.kind === "count") ?? (own.length === 1 ? own[0] : null);
+  const countOf = (key: string) =>
+    counts[key] ?? (key === start?.key ? Math.min(1, start.max ?? 1) : 0);
   const setCount = (unit: Unit, value: number) => {
     onCountChange();
     setCounts((prev) => ({
@@ -214,10 +225,25 @@ function useScrapTicket(
           quantity: countOf(u.key)
         }
   );
-  const anyTracked = counted.some((u) => u.entity);
+  // A tracked part scrapped by count also needs its replacement scanned in.
+  const anyTracked = counted.some((u) => u.entity || u.part.trackingType);
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
+  // A hint only: the posting refuses the shelf for any other part.
+  const canPickShelf =
+    counted.length > 0 &&
+    counted.every((u) => shelfReplacementAllowed(u.entity ?? u.part));
 
-  return { units, countOf, setCount, tap, counted, lines, anyTracked, total };
+  return {
+    units,
+    countOf,
+    setCount,
+    tap,
+    counted,
+    lines,
+    anyTracked,
+    total,
+    canPickShelf
+  };
 }
 
 /**
@@ -268,8 +294,10 @@ function useScrapReasonChoice() {
 
 /**
  * Scrap the parts one mistake ruined at an operation (loose parts, or parts
- * inside a kit), with the water spider bringing replacements, laid out as a
- * till: the parts on the left, tapped onto the ticket on the right. The dialog mounts
+ * inside a kit), laid out as a
+ * till: the parts on the left, tapped onto the ticket on the right. The water
+ * spider brings the replacements, unless every part allows the shelf and the
+ * operator picks it. The dialog mounts
  * its content per open, so each open loads afresh and is one idempotency key.
  */
 function ScrapPartsForm({
@@ -293,8 +321,23 @@ function ScrapPartsForm({
   // dialog stays open for the approver's PIN and sends the same form again.
   const approval = useScrapApproval();
   // The approver signs the value shown: new counts are valued again.
-  const { units, countOf, setCount, tap, counted, lines, anyTracked, total } =
-    useScrapTicket(loaded.data?.parts, focusMaterialId, approval.reset);
+  const {
+    units,
+    countOf,
+    setCount,
+    tap,
+    counted,
+    lines,
+    anyTracked,
+    total,
+    canPickShelf
+  } = useScrapTicket(loaded.data?.parts, focusMaterialId, approval.reset);
+  // Never preselected: the operator says who gets the replacement.
+  const [pickedReplacement, setPickedReplacement] =
+    useState<Replacement | null>(null);
+  const replacement: Replacement | null = canPickShelf
+    ? pickedReplacement
+    : "Water Spider";
   const {
     reasons,
     reasonId,
@@ -304,9 +347,33 @@ function ScrapPartsForm({
     ticketReasons
   } = useScrapReasonChoice();
 
-  const missing = useMissingStep(total, reasonId);
+  // The batch taken off the shelf for each scrapped batch, by tile.
+  const [taken, setTaken] = useState<Record<string, string>>({});
+  const shelfBatches =
+    replacement === "Shelf" ? counted.filter((u) => u.entity) : [];
+  const postedLines =
+    replacement === "Shelf"
+      ? lines.map((line, i) =>
+          counted[i].entity
+            ? { ...line, replacementTrackedEntityId: taken[counted[i].key] }
+            : line
+        )
+      : lines;
 
-  const action = useScrapAction({ reasonId, anyTracked, approval, onClose });
+  const missing = useMissingStep(
+    total,
+    reasonId,
+    replacement,
+    shelfBatches.some((u) => !taken[u.key])
+  );
+
+  const action = useScrapAction({
+    reasonId,
+    replacement,
+    anyTracked,
+    approval,
+    onClose
+  });
 
   return (
     <ValidatedForm
@@ -318,18 +385,15 @@ function ScrapPartsForm({
     >
       <Hidden name="jobOperationId" value={operationId} />
       <Hidden name="idempotencyKey" value={idempotencyKey} />
-      <Hidden name="lines" value={JSON.stringify(lines)} />
+      <Hidden name="lines" value={JSON.stringify(postedLines)} />
       <Hidden name="scrapReasonId" value={reasonId ?? ""} />
-      <Hidden name="replacement" value="Water Spider" />
+      <Hidden name="replacement" value={replacement ?? ""} />
       <ModalHeader className="mb-3">
         <ModalTitle className="text-xl">
           <Trans>Scrap parts</Trans>
         </ModalTitle>
         <ModalDescription>
-          <Trans>
-            Tap what is ruined and say why. The water spider brings the
-            replacement.
-          </Trans>
+          <Trans>Tap what is ruined and say why.</Trans>
         </ModalDescription>
       </ModalHeader>
 
@@ -381,6 +445,22 @@ function ScrapPartsForm({
                 onPick={setPickedReasonId}
                 onShowAll={() => setView("reasons")}
               />
+              {canPickShelf && (
+                <TicketReplacement
+                  picked={pickedReplacement}
+                  onPick={setPickedReplacement}
+                />
+              )}
+              {shelfBatches.length > 0 && (
+                <TicketTakenBatches
+                  units={shelfBatches}
+                  operationId={operationId}
+                  taken={taken}
+                  onTake={(key, id) =>
+                    setTaken((prev) => ({ ...prev, [key]: id }))
+                  }
+                />
+              )}
               <ScrapApprovalStep
                 approval={approval}
                 isSubmitting={action.isPending}
@@ -420,11 +500,13 @@ function ScrapPartsForm({
 /** Posts the scrap; on success remembers the reason and tells the operator. */
 function useScrapAction({
   reasonId,
+  replacement,
   anyTracked,
   approval,
   onClose
 }: {
   reasonId: string | null;
+  replacement: Replacement | null;
   anyTracked: boolean;
   approval: ScrapApprovalState;
   onClose: () => void;
@@ -436,7 +518,9 @@ function useScrapAction({
       if (reasonId) rememberReason(reasonId);
       toast.success(
         [
-          t`Scrapped. The water spider is bringing replacements.`,
+          replacement === "Shelf"
+            ? t`Scrapped. Grab replacements from the shelf.`
+            : t`Scrapped. The water spider is bringing replacements.`,
           anyTracked ? t`Scan the replacement serials and batches in.` : ""
         ]
           .filter(Boolean)
@@ -452,10 +536,17 @@ function useScrapAction({
 }
 
 /** What is still needed before the scrap can post, or null when nothing is. */
-function useMissingStep(total: number, reasonId: string | null) {
+function useMissingStep(
+  total: number,
+  reasonId: string | null,
+  replacement: Replacement | null,
+  batchToScan: boolean
+) {
   const { t } = useLingui();
   if (total === 0) return t`Tap the ruined parts`;
   if (!reasonId) return t`Say why`;
+  if (!replacement) return t`Say who gets the replacement`;
+  if (batchToScan) return t`Scan the batch you took`;
   return null;
 }
 
@@ -574,6 +665,119 @@ function TicketReasons({
         </Button>
       )}
     </Section>
+  );
+}
+
+/** Who gets the replacement, offered only when every part allows the shelf. */
+function TicketReplacement({
+  picked,
+  onPick
+}: {
+  picked: Replacement | null;
+  onPick: (replacement: Replacement) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Section title={t`Replacement`}>
+      <div className="grid grid-cols-2 gap-2">
+        <Tile selected={picked === "Shelf"} onClick={() => onPick("Shelf")}>
+          <LuHand className="size-6 shrink-0" aria-hidden />
+          <Trans>I'll grab it from the shelf</Trans>
+        </Tile>
+        <Tile
+          selected={picked === "Water Spider"}
+          onClick={() => onPick("Water Spider")}
+        >
+          <LuPersonStanding className="size-6 shrink-0" aria-hidden />
+          <Trans>Water spider brings it</Trans>
+        </Tile>
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * The batch the operator took off the shelf for each scrapped batch: scanned
+ * or picked from the item's lots here, each shown with its bin. The posting
+ * issues it to the unit from that bin.
+ */
+function TicketTakenBatches({
+  units,
+  operationId,
+  taken,
+  onTake
+}: {
+  units: Unit[];
+  operationId: string;
+  taken: Record<string, string>;
+  onTake: (key: string, trackedEntityId: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Section title={t`Batch you took`}>
+      {units.map((unit) => (
+        <TakenBatch
+          key={unit.key}
+          unit={unit}
+          operationId={operationId}
+          value={taken[unit.key] ?? ""}
+          onChange={(id) => onTake(unit.key, id)}
+        />
+      ))}
+    </Section>
+  );
+}
+
+function TakenBatch({
+  unit,
+  operationId,
+  value,
+  onChange
+}: {
+  unit: Unit;
+  operationId: string;
+  value: string;
+  onChange: (trackedEntityId: string) => void;
+}) {
+  const { t } = useLingui();
+  const lots = useLoaderQuery<{
+    data: {
+      id: string;
+      readableId: string | null;
+      status: string | null;
+      quantity: number;
+      storageUnitName: string | null;
+    }[];
+  }>(path.to.api.batchNumbers(unit.part.itemId, operationId));
+  const replaced = unit.entity!.readableId;
+  const options = (lots.data?.data ?? [])
+    .filter(
+      (lot) =>
+        lot.status === "Available" && lot.id !== unit.entity!.trackedEntityId
+    )
+    .map((lot) => ({
+      value: lot.id,
+      label: lot.readableId ?? lot.id,
+      helper: [
+        lot.storageUnitName ?? t`Location not known`,
+        t`${lot.quantity} available`
+      ].join(" · ")
+    }));
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">
+        <Trans>
+          {unit.part.readableId} for {replaced}
+        </Trans>
+      </span>
+      <Combobox
+        aria-label={t`Batch taken for ${replaced}`}
+        placeholder={t`Scan or pick the batch`}
+        value={value}
+        onChange={onChange}
+        options={options}
+      />
+    </div>
   );
 }
 

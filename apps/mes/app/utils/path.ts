@@ -60,6 +60,8 @@ export const path = {
       modelReoptimize: `${api}/model/reoptimize`,
       pickedAllocation: (jobMaterialId: string) =>
         generatePath(`${api}/picked-allocation?jobMaterialId=${jobMaterialId}`),
+      inspectionResults: (stepId: string, unitIndex: number) =>
+        `${api}/inspection-results?${new URLSearchParams({ stepId, unitIndex: String(unitIndex) })}`,
       qualityIssueTypes: `${api}/quality-issue-types`,
       serialNumbers: (itemId: string, operationId: string) =>
         generatePath(
@@ -75,7 +77,9 @@ export const path = {
         generatePath(
           `${api}/suggested-allocation?itemId=${itemId}&locationId=${locationId}&quantity=${quantity}${operationId ? `&operationId=${operationId}` : ""}`
         ),
-      systemStatus: `${api}/system-status`
+      systemStatus: `${api}/system-status`,
+      unitStepRecords: (operationId: string, trackedEntityId: string) =>
+        `${api}/unit-step-records?${new URLSearchParams({ operationId, trackedEntityId })}`
     },
     assembly: (id: string) => generatePath(`${x}/assembly/${id}`),
     assigned: `${x}/assigned`,
@@ -278,6 +282,9 @@ export const path = {
     pickingLineQuantity: (id: string) =>
       generatePath(`${x}/picking/${id}/line/quantity`),
     pickingStatus: (id: string) => generatePath(`${x}/picking/${id}/status`),
+    pickingScan: (id: string, code?: string) =>
+      generatePath(`${x}/picking/${id}/scan`) +
+      (code === undefined ? "" : `?code=${encodeURIComponent(code)}`),
     pickingTracked: (id: string, lineId: string) =>
       generatePath(`${x}/picking/${id}/tracked/${lineId}`),
     printingSettings: `${ERP_URL}/x/settings/printing`,
@@ -285,6 +292,7 @@ export const path = {
     qualityIssueNew: `${x}/quality-issue/new`,
     recent: `${x}/recent`,
     record: `${x}/record`,
+    inspectionResult: `${x}/inspection-result`,
     recordDelete: (id: string) => generatePath(`${x}/record/${id}/delete`),
     refreshSession: "/refresh-session",
     requestAccess: "/request-access",
@@ -315,6 +323,8 @@ export const path = {
     serviceJobDetail: (id: string) => `${getAppUrl()}${x}/service-job/${id}`,
     serviceSettings: `${ERP_URL}/x/settings/service`,
     serviceTime: `${x}/service-time`,
+    serviceUnits: (serial: string) =>
+      `${api}/service-units?${new URLSearchParams({ serial })}`,
     setupRequired: "/setup-required",
     startOperation: (id: string) => generatePath(`${x}/start/${id}`),
     suggestion: `${x}/suggestion`,

@@ -4,6 +4,7 @@
 
 // Pure decisions behind `scrap.server.ts`, testable without a database.
 
+import { classify } from "@carbon/database/database-error";
 import { equals, round } from "@carbon/database/precision";
 import type { ScrapPartLine } from "./types";
 
@@ -300,25 +301,19 @@ export function failedScrapPostingSettlement(args: {
 
 /**
  * Whether a failed scrap write is known not to have happened. A refusal is:
- * a 4xx answer, or a database error (a SQLSTATE), which aborts the write. A lost answer is not (no status or a 5xx, a dropped
- * connection): the write may have committed, so its approval stays, not
- * confirmed.
+ * a 4xx answer, or a database error, which aborts the write. A lost answer is
+ * not (no status or a 5xx, a dropped connection): the write may have
+ * committed, so its approval stays, not confirmed.
  */
 export function scrapWriteFailure(error: unknown): "refused" | "unknown" {
   if (!error || typeof error !== "object") return "unknown";
-  const { status, code } = error as { status?: unknown; code?: unknown };
+  const { status } = error as { status?: unknown };
   if (typeof status === "number") {
     return status >= 400 && status < 500 ? "refused" : "unknown";
   }
-  if (typeof code === "string" && code !== "") {
-    // SQLSTATE classes of a lost connection or a failing server, and the
-    // driver's own socket errors.
-    return /^(08|53|57|58)/.test(code) || /^E[A-Z]/.test(code)
-      ? "unknown"
-      : "refused";
-  }
-  // An untyped error (a dropped socket, a timeout, a failed commit) says
+  // An error the database did not raise (a dropped socket, a timeout) says
   // nothing of the outcome; a caller that knows its transaction rolled back
   // says "refused" itself.
-  return "unknown";
+  const kind = classify(error)?.kind;
+  return kind === undefined || kind === "unavailable" ? "unknown" : "refused";
 }

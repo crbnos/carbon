@@ -24,7 +24,6 @@ test("a delayed supplier serial import stays open until a retry reads the draft,
   await receipt.chooseSerialFile(
     `Part Number,Serial Number\n${part.readableId},${serial}`
   );
-  await carbon.ui.in("dialog").press("Preview", { saves: true });
   await carbon.ui.in("dialog").sees("1 to receive", "1 will stay open");
   await expect(box).toHaveValue("");
 
@@ -46,7 +45,12 @@ test("a delayed supplier serial import stays open until a retry reads the draft,
   const readAgain = Promise.withResolvers<void>();
   const deliverRead = Promise.withResolvers<void>();
   let applies = 0;
-  let retrying = false;
+  // A realtime change can reload the receipt at any moment. Only a read that
+  // starts after the button is pressed is the retry: an earlier one, held
+  // open, keeps the button disabled and the press never lands.
+  const retryLabel = "Read the receipt again";
+  const retrying = () =>
+    page.evaluate(() => document.documentElement.dataset.retry === "pressed");
   const navigations: string[] = [];
   page.on("request", (request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame())
@@ -63,7 +67,7 @@ test("a delayed supplier serial import stays open until a retry reads the draft,
   });
   await page.route(isReceiptRead, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
-    if (!retrying) return route.fulfill({ response: beforeApply });
+    if (!(await retrying())) return route.fulfill({ response: beforeApply });
     const response = await route.fetch();
     expect(response.ok()).toBe(true);
     readAgain.resolve();
@@ -90,7 +94,7 @@ test("a delayed supplier serial import stays open until a retry reads the draft,
     const warning = dialog.getByText("The serial numbers were applied", {
       exact: true
     });
-    await expect(button("Read the receipt again")).toBeVisible();
+    await expect(button(retryLabel)).toBeVisible();
     await expect(warning).toBeHidden();
     await page.clock.fastForward(15_000);
     await expect(warning).toBeVisible();
@@ -98,8 +102,18 @@ test("a delayed supplier serial import stays open until a retry reads the draft,
     await expect(warning).toBeVisible();
     await expect(box).toHaveValue("");
 
-    retrying = true;
-    await button("Read the receipt again").click();
+    await page.evaluate((label) => {
+      document.addEventListener(
+        "click",
+        (event) => {
+          const pressed = (event.target as Element).closest("button");
+          if (pressed?.textContent?.trim() === label)
+            document.documentElement.dataset.retry = "pressed";
+        },
+        true
+      );
+    }, retryLabel);
+    await button(retryLabel).click();
     await readAgain.promise;
     await expect(dialog).toBeVisible();
     deliverRead.resolve();

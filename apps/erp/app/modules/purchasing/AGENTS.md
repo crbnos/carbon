@@ -27,11 +27,13 @@ cd apps/erp && pnpm exec vitest list app/modules/purchasing
 - Release and approval: `finalizePurchaseOrderAndNotify`, `decidePurchaseOrderApproval` (`purchasing.server.ts`).
 - Planning's writes: `applyPurchasingPlanningActions` (`purchasing.service.ts`).
 - Every lease lifecycle change: `postLeaseAction` (`purchasing.service.ts`).
+- Outside processing prices: `priceOutsideProcessingLines` (`purchasing.utils.ts`), used by job release and by Reprice. One minimum for each process on an order: `repriceOutsideProcessingLines`; lines from one order to another: `movePurchaseOrderLines` (`purchasing.service.ts`). Where release and a move may put the lines: `outsideProcessingTargetRefusal` (`purchasing.models.ts`).
 
 ## Domain terms
 
 - Purchase order (PO) — Draft → Planned → Needs Approval → To Review → To Receive → To Receive and Invoice → To Invoice → Completed, plus Rejected and Closed (`purchaseOrderStatusType`). "Partially Received" is a display chip, not a status.
 - Released — To Receive, To Receive and Invoice, To Invoice or Completed (`PURCHASE_ORDER_RELEASED_STATUSES`). Only a released order takes receipts and invoices.
+- Staging — Draft or Planned (`purchaseOrderStatus.sets.staging`): the supplier has not seen the order, so its outside processing lines may be repriced or moved.
 - Planned, not Draft, is supply. MRP counts a Planned order's lines. A Draft order's lines are suggested again as a new order.
 - Revision — an amendment of a released order, in place: the same row, with `revisionId` + 1. Receipts and invoices stay attached.
 - Purchase requisition — a request for a part that waits in the buyers' queue: Open, then Dismissed by a buyer or Cancelled by its requester (`purchaseRequisitionStatus`). Ordered is not a status: an Open requisition is ordered while it points at a PO line.

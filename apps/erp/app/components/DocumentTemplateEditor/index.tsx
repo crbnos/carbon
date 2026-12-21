@@ -8,9 +8,12 @@ import type {
   DocumentTemplateType,
   DocumentTheme
 } from "@carbon/documents/template";
-import { getDocumentLabel } from "@carbon/documents/template";
+import { documentDefinition } from "@carbon/documents/template";
+import type { DocumentFormats } from "@carbon/documents/utils";
 import type { JSONContent } from "@carbon/react";
 import {
+  Alert,
+  AlertDescription,
   Button,
   cn,
   IconButton,
@@ -28,7 +31,7 @@ import {
 } from "@carbon/react";
 import { labelSizes } from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { LuArrowLeft, LuRefreshCw } from "react-icons/lu";
 import { Link } from "react-router";
 import { CompactTabRow } from "~/components/Layout/CompactTabRow";
@@ -43,16 +46,23 @@ import {
   PageTopRows,
   useHiddenBlockCount
 } from "./BlockList";
-import type { CustomFieldRef, PreviewEntity, SectionRef } from "./context";
+import type {
+  CustomFieldRef,
+  PreviewEntity,
+  SectionRef,
+  TextFocus
+} from "./context";
 import {
   DocumentTemplateProvider,
   PickBlockProvider,
-  useDocumentTemplate,
+  useEditorData,
+  useEditorSave,
   useEditorStore,
-  useIsDirty,
-  useLoadPrintedValues
+  useIsDirty
 } from "./context";
+import { useDocumentName } from "./documentNames";
 import { FontConfig } from "./FontConfig";
+import { FormatsConfig } from "./FormatsConfig";
 import { RememberedSection } from "./PanelSection";
 import { TemplatePreview } from "./TemplatePreview";
 import { hasThemeColors, ThemeConfig } from "./ThemeConfig";
@@ -71,6 +81,7 @@ export function DocumentTemplateEditor({
   previewEntities,
   termsSeed,
   hasWatermark,
+  companyFormats,
   initialLabelSizeId,
   canEdit
 }: {
@@ -86,13 +97,16 @@ export function DocumentTemplateEditor({
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
+  companyFormats: DocumentFormats;
   initialLabelSizeId?: string;
   canEdit: boolean;
 }) {
+  const documentName = useDocumentName();
   return (
     <DocumentTemplateProvider
       documentType={documentType}
       actionPath={actionPath}
+      valuesPath={`${actionPath}/values`}
       initialBlocks={initialBlocks}
       initialTheme={initialTheme}
       initialSettings={initialSettings}
@@ -103,28 +117,16 @@ export function DocumentTemplateEditor({
       previewEntities={previewEntities}
       termsSeed={termsSeed}
       hasWatermark={hasWatermark}
+      companyFormats={companyFormats}
       initialLabelSizeId={initialLabelSizeId}
     >
       <div className="flex h-full w-full min-w-0 flex-col bg-background max-md:h-[calc(100dvh-var(--topbar-height)-var(--content-inset,0px))]">
-        <EditorToolbar
-          title={getDocumentLabel(documentType)}
-          canEdit={canEdit}
-        />
+        <EditorToolbar title={documentName(documentType)} canEdit={canEdit} />
         <ConflictBanner documentType={documentType} />
-        <TemplateValuesLoader actionPath={actionPath} />
         <EditorPanes actionPath={actionPath} />
       </div>
     </DocumentTemplateProvider>
   );
-}
-
-/** The values of the sample or the picked record, for a click on the preview. */
-function TemplateValuesLoader({ actionPath }: { actionPath: string }) {
-  const previewId = useEditorStore((s) => s.previewId);
-  useLoadPrintedValues(
-    `${actionPath}/values${previewId ? `?previewId=${encodeURIComponent(previewId)}` : ""}`
-  );
-  return null;
 }
 
 /**
@@ -189,21 +191,30 @@ type CompactPane = "canvas" | "rail" | "config";
 function CompactEditorPanes({ actionPath }: { actionPath: string }) {
   const { t } = useLingui();
   const selectedId = useEditorStore((s) => s.selectedId);
-  const select = useEditorStore((s) => s.select);
-  const [pane, setPane] = useState<CompactPane>("canvas");
-
   const textFocus = useEditorStore((s) => s.textFocus);
+  const select = useEditorStore((s) => s.select);
+  // The tab the user picked, and the selection it was picked over.
+  const [picked, setPicked] = useState<{
+    pane: CompactPane;
+    selectedId: string | null;
+    textFocus: TextFocus | null;
+  }>({ pane: "canvas", selectedId: null, textFocus: null });
   // A newly added block, or a word clicked in the preview, opens its
   // settings, as the desktop config rail does.
-  useEffect(() => {
-    if (selectedId) setPane("config");
-  }, [selectedId, textFocus]);
+  const pane: CompactPane =
+    selectedId !== null &&
+    (selectedId !== picked.selectedId || textFocus !== picked.textFocus)
+      ? "config"
+      : picked.pane;
+  const pickPane = (next: CompactPane) =>
+    setPicked({ pane: next, selectedId, textFocus });
   // Tapping a row always opens its settings: the config sits on another tab,
   // so a second tap must not deselect it.
   const pickBlock = useCallback(
     (id: string) => {
       select(id);
-      setPane("config");
+      // `select` clears the text focus.
+      setPicked({ pane: "config", selectedId: id, textFocus: null });
     },
     [select]
   );
@@ -220,7 +231,7 @@ function CompactEditorPanes({ actionPath }: { actionPath: string }) {
         items={tabs.map((tab) => ({
           ...tab,
           active: pane === tab.id,
-          onClick: () => setPane(tab.id)
+          onClick: () => pickPane(tab.id)
         }))}
       />
       {/* Panes stay mounted (hidden) so the preview keeps its state. */}
@@ -255,8 +266,8 @@ const SAMPLE_DATA_VALUE = "__sample__";
 
 /**
  * Left rail: where blocks sit on the page (top, body, bottom), the blocks
- * switched off, then the document's font and colors. Every section folds, and
- * stays as the user left it.
+ * switched off, then the document's formats, font and colors. Every section
+ * folds, and stays as the user left it.
  */
 function ControlRail() {
   const { t } = useLingui();
@@ -266,7 +277,7 @@ function ControlRail() {
   const isDocument = useEditorStore((s) => s.document !== null);
   const locked = useEditorStore((s) => s.document?.locked ?? false);
   // Labels print on thermal stock with fixed printer fonts and no page chrome.
-  const isLabel = documentType === "trackingLabel";
+  const isLabel = !!documentDefinition(documentType).printsOnLabelStock;
   // Only show Colors when the document actually uses theme colors.
   const showColors = hasThemeColors(documentType);
 
@@ -298,6 +309,15 @@ function ControlRail() {
             count={hiddenCount}
           >
             <HiddenBlockList />
+          </RememberedSection>
+        )}
+        {!isLabel && (
+          <RememberedSection
+            id="rail:formats"
+            defaultOpen={false}
+            title={t`Language and formats`}
+          >
+            <FormatsConfig />
           </RememberedSection>
         )}
         {!isLabel && !isDocument && (
@@ -333,22 +353,27 @@ function ConflictBanner({
   if (!conflict) return null;
 
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 py-2">
-      <p className="text-sm text-amber-700 dark:text-amber-400">
-        <Trans>
-          Someone else just saved this template. Refresh to load their version,
-          or keep editing to overwrite it when you save.
-        </Trans>
-      </p>
-      <div className="flex shrink-0 items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={dismiss}>
-          <Trans>Keep mine</Trans>
-        </Button>
-        <Button size="sm" onClick={() => window.location.reload()}>
-          <Trans>Refresh</Trans>
-        </Button>
-      </div>
-    </div>
+    <Alert
+      variant="warning"
+      className="items-center rounded-none border-x-0 border-t-0 px-4 py-2"
+    >
+      <AlertDescription className="flex items-center justify-between gap-3 text-sm">
+        <p>
+          <Trans>
+            Someone else just saved this template. Refresh to load their
+            version, or keep editing to overwrite it when you save.
+          </Trans>
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={dismiss}>
+            <Trans>Keep mine</Trans>
+          </Button>
+          <Button size="sm" onClick={() => window.location.reload()}>
+            <Trans>Refresh</Trans>
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -365,8 +390,11 @@ function EditorToolbar({
   });
   const { t } = useLingui();
   const isDirty = useIsDirty();
-  const { isSaving, reset, save, previewEntities, previewId, setPreviewId } =
-    useDocumentTemplate();
+  const reset = useEditorStore((s) => s.reset);
+  const previewId = useEditorStore((s) => s.previewId);
+  const setPreviewId = useEditorStore((s) => s.setPreviewId);
+  const { previewEntities } = useEditorData();
+  const { isSaving, save } = useEditorSave();
   const refreshPreview = useEditorStore((s) => s.refreshPreview);
 
   return (
@@ -442,7 +470,7 @@ function EditorToolbar({
 }
 
 /**
- * Label stock picker (tracking-label only). Preview-only — the layout scales to
+ * Label stock picker, for a document that prints on label stock. Preview-only — the layout scales to
  * any size, so this just drives which stock the preview renders against;
  * seeded from the company's configured label size.
  */
@@ -451,7 +479,7 @@ function LabelSizePicker() {
   const documentType = useEditorStore((s) => s.documentType);
   const labelSizeId = useEditorStore((s) => s.labelSizeId);
   const setLabelSizeId = useEditorStore((s) => s.setLabelSizeId);
-  if (documentType !== "trackingLabel") return null;
+  if (!documentDefinition(documentType).printsOnLabelStock) return null;
 
   return (
     <Select value={labelSizeId} onValueChange={setLabelSizeId}>

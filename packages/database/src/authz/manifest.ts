@@ -145,6 +145,12 @@ const documentEditReader = or(
   and(
     where<"documentEdit">((eb) => eb("documentType", "=", "productionRecord")),
     inCompany("companyId", anyPageOf("production"))
+  ),
+  and(
+    where<"documentEdit">((eb) =>
+      eb("documentType", "=", "rentalAgreementInvoice")
+    ),
+    inCompany("companyId", "sales.rentalAgreements_view")
   )
 );
 
@@ -906,6 +912,13 @@ export const manifest = {
   jobOperationStep: company({ read: "employee" }),
   jobOperationStepRecord: company({ read: "employee", create: "employee" }),
   jobOperationStepRecordFile: company({ read: "employee", create: "employee" }),
+  // Written by the inspection result service only (system connection).
+  jobOperationStepResult: policies({
+    select: inCompany("companyId", "employee")
+  }),
+  jobOperationStepResultFile: policies({
+    select: inCompany("companyId", "employee")
+  }),
   jobOperationStepSlide: company({ read: "employee" }),
   jobOperationTool: company({ read: "employee" }),
   // Written by the trigger-rework posting only (system connection).
@@ -918,6 +931,8 @@ export const manifest = {
     update: exists("jobOperationTool", "jobOperationToolId", "update"),
     delete: exists("jobOperationTool", "jobOperationToolId", "delete")
   }),
+  // Written only by the job pause interceptor: read-only through the API.
+  jobPause: policies({ select: inCompany("companyId", "employee") }),
   // Provisional and Superseded are the accounting cutover's automatic statuses
   // (.ai/specs/implemented/2026-10-08-accounting-cutover.md): only the posting
   // server functions and the enable write them, as the service connection. A

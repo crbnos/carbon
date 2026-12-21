@@ -6,16 +6,27 @@
 // regressions (payments, memos, charges, reimbursements).
 // Loaded for its side effect too: it registers the numeric and date parsers
 // the app's client reads with, in node-postgres' process-wide registry.
+import { createRequire } from "node:module";
 import {
   getPostgresClient,
   type KyselyDatabase
 } from "@carbon/database/client";
 import {
-  type Kysely,
-  PostgresDriver,
+  CompiledQuery,
+  type DatabaseConnection,
+  DeleteQueryNode,
+  type Driver,
+  InsertQueryNode,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+  type QueryResult,
   type RawBuilder,
+  type RootOperationNode,
   sql,
-  type Transaction
+  type Transaction,
+  UpdateQueryNode
 } from "kysely";
 import { type Client, Pool } from "pg";
 import { expect, inject } from "vitest";
@@ -48,12 +59,12 @@ export async function connectLocalTestDatabase({
 }: { maxConnections?: number } = {}): Promise<Db> {
   // The client production builds, so a failed query throws the same
   // DatabaseError.
-  return getPostgresClient(openPool(maxConnections), PostgresDriver);
+  return getPostgresClient(openPool(maxConnections));
 }
 
 /** The worker's connection, as the environment opened it. */
 export const workerDatabase = (): Db =>
-  getPostgresClient(globalThis.databaseConnection, PostgresDriver);
+  getPostgresClient(globalThis.databaseConnection);
 
 function openPool(max: number): Pool {
   const pool = new Pool({
@@ -84,6 +95,128 @@ export const withoutTriggers = <T>(
     return fn(trx);
   });
 
+// node-postgres' own text for a parameter's value, which its package exports
+// (`pg/lib/*`) and its types do not declare.
+const { prepareValue, escapeLiteral } = createRequire(import.meta.url)(
+  "pg/lib/utils"
+) as {
+  prepareValue(value: unknown): unknown;
+  escapeLiteral(text: string): string;
+};
+
+const literal = (value: unknown): string => {
+  const text = prepareValue(value);
+  if (text === null || text === undefined) return "NULL";
+  return escapeLiteral(
+    Buffer.isBuffer(text) ? `\\x${text.toString("hex")}` : String(text)
+  );
+};
+
+/** `query` with each `$n` outside quotes and comments replaced by its value,
+ *  as node-postgres would send it: a statement a simple query can carry with
+ *  others. The values keep no type, as a parameter's has none, so Postgres
+ *  reads them as it reads parameters. */
+function inlined({ sql, parameters }: CompiledQuery): string {
+  return sql.replace(
+    /'(?:[^']|'')*'|"(?:[^"]|"")*"|--.*|\/\*[\s\S]*?\*\/|(\$(?:[A-Za-z_]\w*)?\$)[\s\S]*?\1|\$(\d+)/g,
+    (match, _quote, index: string | undefined) =>
+      index === undefined ? match : literal(parameters[Number(index) - 1])
+  );
+}
+
+/** An insert, update or delete without RETURNING: nothing reads its result. */
+const returnsNothing = (node: RootOperationNode) =>
+  (InsertQueryNode.is(node) ||
+    UpdateQueryNode.is(node) ||
+    DeleteQueryNode.is(node)) &&
+  !node.returning;
+
+/**
+ * One transaction on `connection` whose writes that return nothing wait, and
+ * go with the next statement that returns rows, or with COMMIT, in one round
+ * trip. BEGIN and `setup` go with the first. A failed write is reported there,
+ * not where it was called.
+ */
+class BatchingDriver implements Driver {
+  #pending: string[] = [];
+  #sent = false;
+
+  constructor(
+    private readonly connection: Kysely<KyselyDatabase>,
+    private readonly setup: string[]
+  ) {}
+
+  // The connection is the caller's: nothing to open, give back or close.
+  init = async () => undefined;
+  releaseConnection = async () => undefined;
+  destroy = async () => undefined;
+
+  async acquireConnection(): Promise<DatabaseConnection> {
+    return {
+      executeQuery: (query) => this.#execute(query),
+      streamQuery: () => {
+        throw new Error("a batched transaction does not stream");
+      }
+    };
+  }
+  async beginTransaction() {
+    this.#pending.push("BEGIN", ...this.setup);
+  }
+  async commitTransaction() {
+    await this.#send("COMMIT");
+  }
+  async rollbackTransaction() {
+    this.#pending = [];
+    if (this.#sent) {
+      await this.connection.executeQuery(CompiledQuery.raw("ROLLBACK"));
+    }
+  }
+
+  async #execute<R>(query: CompiledQuery): Promise<QueryResult<R>> {
+    if (returnsNothing(query.query)) {
+      this.#pending.push(inlined(query));
+      return { rows: [] };
+    }
+    await this.#send();
+    return this.connection.executeQuery<R>(query);
+  }
+
+  async #send(last?: string) {
+    const statements = [...this.#pending.splice(0), ...(last ? [last] : [])];
+    if (statements.length === 0) return;
+    this.#sent = true;
+    await this.connection.executeQuery(
+      CompiledQuery.raw(statements.join(";\n"))
+    );
+  }
+}
+
+/**
+ * Runs `fn` in a transaction on one of `db`'s connections, after `setup`, in
+ * which a write that returns nothing is sent with the next statement that
+ * returns rows, or with COMMIT: one round trip for rows that only need
+ * writing, where each statement was one. A write has not run when its promise
+ * resolves, so nothing may wait on its locks or its error there.
+ */
+export function batchedTransaction<T>(
+  db: Db,
+  setup: string[],
+  fn: (trx: Transaction<KyselyDatabase>) => Promise<T>
+): Promise<T> {
+  return db.connection().execute((connection) =>
+    new Kysely<KyselyDatabase>({
+      dialect: {
+        createAdapter: () => new PostgresAdapter(),
+        createDriver: () => new BatchingDriver(connection, setup),
+        createIntrospector: (kysely) => new PostgresIntrospector(kysely),
+        createQueryCompiler: () => new PostgresQueryCompiler()
+      }
+    })
+      .transaction()
+      .execute(fn)
+  );
+}
+
 /** A connection of the test's own with foreign keys and triggers off for its
  *  whole life, for rows that need nothing behind them while the code under test
  *  writes to them. */
@@ -95,14 +228,11 @@ export async function connectWithoutTriggers(connect: Connect): Promise<Db> {
 
 /** Kysely over a `pg` client, for what must share its session. */
 export const databaseOver = (client: Client): Db =>
-  getPostgresClient(
-    {
-      // The client is the test's: Kysely gives it back to nobody.
-      connect: async () => Object.assign(client, { release() {} }),
-      end: async () => undefined
-    },
-    PostgresDriver
-  );
+  getPostgresClient({
+    // The client is the test's: Kysely gives it back to nobody.
+    connect: async () => Object.assign(client, { release() {} }),
+    end: async () => undefined
+  });
 
 /**
  * Runs `fn` with `db`'s writes to `table` refused where `refused` holds, so a

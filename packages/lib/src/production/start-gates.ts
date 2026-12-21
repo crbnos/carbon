@@ -37,6 +37,8 @@ export type StartGates = {
   nextJob: NextJobBlock | null;
   /** Another job's machine time on a one-job work center; refuses a Machine Start. */
   machineBusy: MachineOccupant | null;
+  /** The job is Paused: on hold, so no Start. A batched operation follows its batch. */
+  jobPaused: boolean;
   /** A Pause asks for a reason first (`pauseReasonRequiredFor`). */
   requirePauseReason: boolean;
 };
@@ -61,6 +63,8 @@ export type StartGatesInput = {
   };
   /** The work center the timer runs on, for maintenance and machine time; defaults to the planned one. */
   workCenterId?: string | null;
+  /** The operation's job status, as the caller read it; null when it could not be read. */
+  jobStatus: string | null;
   /** The operation has a production event; pass true when that read failed, so neither time gate applies. Read here when omitted. */
   hasTime?: boolean;
   /** The same for its batch; read here only when the next-job gate needs it. */
@@ -174,6 +178,7 @@ export async function loadStartGates(
       stepOrder: stepOrder.shortfall,
       nextJob,
       machineBusy: occupant,
+      jobPaused: !operation.jobOperationBatchId && input.jobStatus === "Paused",
       requirePauseReason: pauseReason.data
     },
     oneJobAtATime: (await startRead)?.oneJobAtATime ?? false,

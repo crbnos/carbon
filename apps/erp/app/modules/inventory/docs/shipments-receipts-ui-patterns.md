@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Each serial keeps its own expiration date. The serial editor sends a date only as that unit's own (`expiryDateScope: "unit"`); a save without a date keeps the saved one. A date sent without the scope came from a page that showed one date for the line, and is refused for a unit whose own date differs while the line's units carry different dates (`planSerialExpiryWrite`).
 - The receipt's tracking is read whole, in id order past the API's row cap (`getReceiptTracking`). A failed read stops the page and the post dialog; it is never shown as a receipt without units.
 - The lines' editor shows the server's units with the person's unconfirmed edits on top (`serialBoxesOf`), and counts its saves in flight and their failures (`createReceiptSaveTracker`, `useReceiptSaves`), so a whole-draft action waits for them.
-- A Draft purchase order receipt imports supplier serials from a CSV (`ReceiptSerialImportModal`, behind the `receipt-serial-import` flag, which its route `$receiptId.import-serials.tsx` checks before either intent). Columns are matched in the browser (`matchReceiptSerialImportHeaders`); the header-mapping AI is never called. Preview first waits for the editor's saves and stops on any failure; Apply reports success only once the receipt's own data shows the written quantities, serials and dates, and the wizard cannot be closed before that.
+- A Draft purchase order receipt imports supplier serials from a CSV (`ReceiptSerialImportModal`, `$receiptId.import-serials.tsx`). Preview and Apply require View and Create on receipts. Apply also requires Edit when the received quantity changes. The browser matches columns locally (`matchReceiptSerialImportHeaders`). Preview waits for the editor's saves and stops on any failure. The wizard stays open until the receipt shows the applied quantities, serials and dates.
 
 ## Rules no test proves yet
 
@@ -61,6 +61,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Tag — a tracked unit's `Shipment` and `Shipment Line` attributes. A tag must name a live line of its shipment; every delete or rebuild of lines clears them (`clearShipmentTags`).
 - Serial box — a receipt serial is keyed by its line and index, not by the number. The server, not the page, decides a duplicate; the page saves on blur only.
 - Tracked source bin — a serial or batch ships from the bin it holds stock in, not the line's bin. An untracked return line takes held units first (see `apps/erp/app/modules/inventory/docs/inventory-system.md`).
+- Shipped on — the day a sales order shipment left, chosen in the post modal (today by default). Its stock, cost of goods, journal and packing slip take it; a past day must be in an open period on or after the accounting cutover (`pastShipmentDate`). A rental or contract shipment asks the day it was delivered instead.
 - Contract delivery — a `Customer Contract` shipment of part CLINs. It moves no stock and writes no journal; a Fixed Price delivery moves billing. Its packing slip prints as a Receiving Report.
 - Only some sources post — the source enums list more values than the postings handle; others post nothing.
 
@@ -70,7 +71,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Evaluate item or storage rules on a line edit; rules run at post.
 - Let the post modals, the line inputs and `lines.tracking` disagree on a unit's status. All three read `shippableEntityStatuses`.
 - Hardcode a document URL; use `path.to`.
-- Show a posting refusal as a plain `Error`; throw `InvalidInputError` so the dialog shows its words.
+- Show a posting refusal as a plain `Error`; throw a refusal from `@carbon/api/refusal` (`ValidationRefusal`) so the dialog shows its words.
 
 ## How it connects
 

@@ -11,10 +11,10 @@ import {
   type Company,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -45,7 +45,7 @@ async function taxCode(
   calculationType: "Normal" | "Reverse Charge" = "Normal"
 ): Promise<string> {
   const id = `${company.prefix}-tax-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({
@@ -92,7 +92,7 @@ async function draftTaxedSalesInvoice(
   args: { code: string; taxPercent: number; dateIssued?: string }
 ): Promise<string> {
   const invoiceId = `${company.prefix}-sales-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -170,7 +170,7 @@ test("a sales invoice with a two-component code posts a tax leg and a ledger row
     { name: "City of Austin", taxPercent: 0.02 }
   ]);
   const invoiceId = `${company.prefix}-sales-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -256,7 +256,7 @@ async function draftVatInvoice(company: Company, dateIssued?: string) {
     { name: "VAT", taxPercent: 0.2, recoverablePercent: 1 }
   ]);
   const invoiceId = `${company.prefix}-purchase-invoice-vat`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -395,7 +395,7 @@ test("a reverse-charge purchase invoice records its rows as self-assessed, and t
     "Reverse Charge"
   );
   const invoiceId = `${company.prefix}-purchase-invoice-rc`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
