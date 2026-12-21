@@ -35,6 +35,7 @@ import {
   procedureStepType,
   type SlideAnnotation
 } from "~/modules/shared/shared.models";
+import { StepResultMap } from "./InspectorCorrection";
 import {
   Field,
   options,
@@ -131,6 +132,10 @@ export function StepFields({ operation }: { operation: RowKey | null }) {
       </Section>
 
       {type === "Inspection" && <InspectionFields />}
+
+      {(type === "List" || type === "Inspection" || type === "Measurement") && (
+        <StepResultMap step={row.key} />
+      )}
 
       <Section title={t`Instruction`} grid={false}>
         <RichTextField

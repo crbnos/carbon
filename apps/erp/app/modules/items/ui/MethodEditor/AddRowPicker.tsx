@@ -29,6 +29,8 @@ import type { OperationOrder, RowKey } from "./state/model";
 export type AddRowTarget =
   | {
       entity: "operation";
+      /** A correction, for one of its own operations; else `after`'s level, else the routing. */
+      parent?: RowKey | null;
       after?: RowKey | null;
       /** "With Previous" adds one that runs with the operation before it. */
       operationOrder?: OperationOrder;
@@ -88,9 +90,13 @@ function ProcessResults({
   const add = (processId: string, name: string) => {
     const state = store.getState();
     state.addLabels({ processes: { [processId]: name } });
+    // An operation goes on the level of the one it follows: the routing or a correction.
+    const parent =
+      target.parent ??
+      (target.after ? (state.model.parent.get(target.after) ?? null) : null);
     const key = state.create({
       entity: "operation",
-      parent: null,
+      parent,
       after: target.after,
       fields: {
         processId,

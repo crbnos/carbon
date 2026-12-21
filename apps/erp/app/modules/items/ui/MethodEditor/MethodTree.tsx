@@ -56,6 +56,7 @@ import {
   LuHammer,
   LuPackage,
   LuPlus,
+  LuWrench,
   LuTrash,
   LuTriangleAlert,
   LuEye,
@@ -68,6 +69,8 @@ import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
 import { canWriteField } from "../../items.utils";
 import { BomView } from "./BomView";
+import { correctionTriggers, uniqueCorrectionName } from "./corrections";
+import { RETURN_ICON, ReturnText, useResultText } from "./InspectorCorrection";
 import {
   IssuedQuantity,
   MaterialFactsProvider,
@@ -81,7 +84,9 @@ import { MethodWarningsButton, RowWarningMark } from "./MethodWarnings";
 import { nextSelection, useSelection } from "./selection";
 import {
   useChildren,
+  useCorrectionNumber,
   useLabels,
+  useLevel,
   useLinkQuantity,
   useListedAll,
   useMethodEditor,
@@ -98,8 +103,12 @@ import {
   type DropAt,
   EMPTY_KEYS,
   groupKey,
+  type CorrectionValues,
+  isCorrectionKey,
+  isLevelRoot,
   type MethodModel,
   type MovableEntity,
+  nextCorrectionOrder,
   type RowKey,
   type RowPlace,
   listedRows,
@@ -122,10 +131,7 @@ const ROW = "col-span-full grid grid-cols-subgrid items-center";
 const NAME = "col-span-2 min-w-0";
 /** The unsaved change keeps its column whatever the row shows before it. */
 const CHANGE = "col-start-3 pl-3";
-/**
- * A part's or tool's place and quantity: dropped on a narrow pane. It steps
- * left from the row's Copy and Delete while they show, so they never cover it.
- */
+/** A part's or tool's place and quantity: dropped on a narrow pane. It steps left from the row's Copy and Delete while they show, so they never cover it. */
 const META =
   "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-16 group-focus-within/row:pr-16";
 /** Each row's left: the drag grip's own space, clear of the selection bar and the rails. */
@@ -222,6 +228,21 @@ type RowHandlers = {
 const entityOf = (key: RowKey) =>
   key.slice(0, key.indexOf(":")) as MovableEntity;
 
+/**
+ * The level a row is on, from its key: "" for the routing, the correction's
+ * id for a correction's own row (`operation:{correction}/{lineage}`). A row
+ * drops only on its own level.
+ */
+const levelTag = (key: RowKey | null): string => {
+  if (!key) return "";
+  const rest = key.slice(key.indexOf(":") + 1);
+  if (isCorrectionKey(key)) return rest;
+  const slash = rest.indexOf("/");
+  return slash < 0 ? "" : rest.slice(0, slash);
+};
+const targetLevel = (target: DropTarget) =>
+  levelTag(target.kind === "into" ? target.parent : target.key);
+
 type DragData = {
   entity: MovableEntity;
   label: string;
@@ -273,15 +294,20 @@ const accepts = (target: DropTarget, entity: MovableEntity) =>
     ? target.takes.includes(entity)
     : target.at[entity] !== undefined;
 
-/** Only places that take the dragged kind, and only under the pointer: a gap is no drop. */
+/** Only places on the dragged row's level that take its kind, and only under the pointer: a gap is no drop. */
 const collide: CollisionDetection = (args) => {
   const entity = (args.active.data.current as DragData | undefined)?.entity;
   if (!entity) return [];
+  const level = levelTag(args.active.id as RowKey);
   return pointerWithin({
     ...args,
     droppableContainers: args.droppableContainers.filter((container) => {
       const target = container.data.current as DropTarget | undefined;
-      return target !== undefined && accepts(target, entity);
+      return (
+        target !== undefined &&
+        accepts(target, entity) &&
+        targetLevel(target) === level
+      );
     })
   });
 };
@@ -332,14 +358,14 @@ function lineOf(
   };
   if (target.kind === "into") {
     const parent = target.parent;
-    if (parent === null) {
+    if (isLevelRoot(parent)) {
       const last = lastOther(
-        model.children.get(groupKey(null, "material")) ?? EMPTY_KEYS,
+        model.children.get(groupKey(parent, "material")) ?? EMPTY_KEYS,
         key
       );
       return last
         ? { anchor: row(last), side: "after", level: "method" }
-        : { anchor: "materials", side: "after", level: "method" };
+        : { anchor: materialsAnchor(parent), side: "after", level: "method" };
     }
     if (entity === "step") {
       const steps = (model.children.get(groupKey(parent, "step")) ?? []).filter(
@@ -350,7 +376,7 @@ function lineOf(
         ? { anchor: row(first), side: "before", level: "step" }
         : { anchor: `end:${parent}`, side: "before", level: "step" };
     }
-    return listEnd(parent, null, "step");
+    return listEnd(parent!, null, "step");
   }
   const of = target.key;
   const ofEntity = entityOf(of);
@@ -385,6 +411,10 @@ function lineOf(
     level
   };
 }
+
+/** The heading of a level's parts on no operation: the method's, or a correction's. */
+const materialsAnchor = (level: RowKey | null) =>
+  level ? `materials:${level}` : "materials";
 
 const DropContext = createContext<DropState>(null);
 /** False while the method is read only. */
@@ -464,7 +494,7 @@ function placeOf(
       : entityOf(target.key) === "step"
         ? target.key
         : target.step;
-  if (entityOf(key) !== "material" || to === null)
+  if (entityOf(key) !== "material" || isLevelRoot(to))
     return { to, step, from, after: false };
   // Beside a part: that side of it. Onto a list: last among its parts, where
   // the drop line showed it.
@@ -474,7 +504,7 @@ function placeOf(
     side !== "into";
   const of = beside
     ? (target as { key: RowKey }).key
-    : lastOther(rowsListedUnder(model, to, step, "material"), key);
+    : lastOther(rowsListedUnder(model, to!, step, "material"), key);
   if (!of) return { to, step, from, after: false };
   return {
     to,
@@ -548,8 +578,8 @@ function TreeDnd({
     if (entity === "material" || entity === "tool") {
       const from = (event.active.data.current as DragData).step;
       const { to, step } = destinationOf(model, target);
-      // The parts issued to the whole method keep the method's part order.
-      if (to === null) {
+      // The parts issued to the whole method (or correction) keep its part order.
+      if (isLevelRoot(to)) {
         store
           .getState()
           .place(key, placeOf(model, key, from, target, side.side));
@@ -566,7 +596,7 @@ function TreeDnd({
         .getState()
         .arrange(
           key,
-          { operation: to, step },
+          { operation: to!, step },
           at,
           stays ? null : { to, step, from, after: false }
         );
@@ -662,8 +692,10 @@ export function MethodTree({
   toolbar
 }: {
   isDisabled: boolean;
-  onAddOperation: () => void;
-  onAddMaterial: () => void;
+  /** Opens the picker for an operation of the routing, or of a correction (`parent`). */
+  onAddOperation: (parent?: RowKey) => void;
+  /** Opens the picker for a part: of the selected row's operation, or of `parent` (null: the whole method). */
+  onAddMaterial: (parent?: RowKey | null) => void;
   toolbar: ReactNode;
 }) {
   const store = useMethodEditorStore();
@@ -703,7 +735,7 @@ export function MethodTree({
       const { model } = store.getState();
       const parent = model.parent.get(key) ?? null;
       // A part or tool moves in the list it is in, among parts and tools.
-      if (isListed(key) && parent) {
+      if (isListed(key) && parent && !isCorrectionKey(parent)) {
         const step =
           [null, ...(model.children.get(groupKey(parent, "step")) ?? [])].find(
             (s) => listedRows(model, parent, s).includes(key)
@@ -759,7 +791,8 @@ export function MethodTree({
         row.focus();
         select([row.dataset.treeRow as RowKey]);
       };
-      const isOperation = key.startsWith("operation:");
+      const isOperation =
+        key.startsWith("operation:") || key.startsWith("correction:");
       switch (event.key) {
         case "ArrowDown":
           if (event.altKey) nudge(key, 1);
@@ -861,7 +894,7 @@ export function MethodTree({
         <button
           type="button"
           disabled={isDisabled}
-          onClick={onAddOperation}
+          onClick={() => onAddOperation()}
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50"
         >
           <LuPlus className="size-4" />
@@ -890,11 +923,21 @@ export function MethodTree({
                 />
               ))}
               <WholeMethod
+                level={null}
                 selected={selected}
                 tabStop={tabStop}
                 isDisabled={isDisabled}
-                onAdd={onAddMaterial}
+                onAdd={() => onAddMaterial(null)}
                 onSelect={handlers.onSelect}
+              />
+              <Corrections
+                closed={closed}
+                selected={selected}
+                tabStop={tabStop}
+                isDisabled={isDisabled}
+                handlers={handlers}
+                onAddOperation={onAddOperation}
+                onAddMaterial={onAddMaterial}
               />
             </div>
           </div>
@@ -932,6 +975,8 @@ const Operation = memo(function Operation({
   const create = useMethodEditor((s) => s.create);
   const number = useOperationNumber(opKey);
   const sequence = useOperationSequence(opKey);
+  // A correction's own operation says which correction it is on.
+  const correction = useCorrectionNumber(useLevel(opKey));
   // The operations this one runs alongside, by their labels ("3b").
   const runsWith =
     sequence?.groupLabels
@@ -1024,7 +1069,13 @@ const Operation = memo(function Operation({
                     : "border-border bg-card text-muted-foreground"
                 )}
               >
-                <Trans>Op {number}</Trans>
+                {correction ? (
+                  <Trans>
+                    C{correction} · Op {number}
+                  </Trans>
+                ) : (
+                  <Trans>Op {number}</Trans>
+                )}
               </span>
               <span
                 className={cn("truncate font-semibold", off && "line-through")}
@@ -1387,30 +1438,37 @@ function Listed({
   );
 }
 
-/** The parts issued to the whole method, on no operation, and where new parts are added. */
+/**
+ * The parts issued to the whole method (or, with `level`, to a correction),
+ * on no operation, and where new parts are added.
+ */
 function WholeMethod({
+  level,
   selected,
   tabStop,
   isDisabled,
   onAdd,
   onSelect
 }: {
+  level: RowKey | null;
   selected: ReadonlySet<RowKey>;
   tabStop: RowKey | null;
   isDisabled: boolean;
   onAdd: () => void;
   onSelect: RowHandlers["onSelect"];
 }) {
-  const unplaced = useChildren(null, "material");
+  const unplaced = useChildren(level, "material");
   const heading = useDropPlace(
-    "drop:materials",
+    `drop:${materialsAnchor(level)}`,
     useMemo<DropTarget>(
-      () => ({ kind: "into", parent: null, at: { material: "last" } }),
-      []
+      () => ({ kind: "into", parent: level, at: { material: "last" } }),
+      [level]
     )
   );
   return (
-    <section className={cn(ROW, "mt-4 border-t border-border pt-2")}>
+    <section
+      className={cn(ROW, level ? "pt-1" : "mt-4 border-t border-border pt-2")}
+    >
       <div
         ref={heading.ref}
         className={cn(
@@ -1418,9 +1476,18 @@ function WholeMethod({
           "relative col-span-full flex items-center gap-2 pb-1"
         )}
       >
-        <DropLine anchor="materials" />
-        <h3 className="text-sm font-semibold">
-          <Trans>Whole method</Trans>
+        <DropLine anchor={materialsAnchor(level)} />
+        <h3
+          className={cn(
+            "text-sm font-semibold",
+            level && "font-normal text-muted-foreground"
+          )}
+        >
+          {level ? (
+            <Trans>Parts on no operation</Trans>
+          ) : (
+            <Trans>Whole method</Trans>
+          )}
         </h3>
         <span className="flex-1" />
         <button
@@ -1448,6 +1515,286 @@ function WholeMethod({
   );
 }
 
+/**
+ * An item method's corrections, under the routing: each the rework a step
+ * result sends a unit through. A correction opens to its own operations,
+ * steps and parts, edited, dragged and copied like the routing's, on their
+ * own level. Only an item's method has them.
+ */
+function Corrections({
+  closed,
+  selected,
+  tabStop,
+  isDisabled,
+  handlers,
+  onAddOperation,
+  onAddMaterial
+}: BranchProps & {
+  closed: ReadonlySet<RowKey>;
+  onAddOperation: (parent?: RowKey) => void;
+  onAddMaterial: (parent?: RowKey | null) => void;
+}) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const rootType = useMethodEditor((s) => s.root.type);
+  const corrections = useChildren(null, "correction");
+  if (rootType !== "make") return null;
+  const add = () => {
+    const state = store.getState();
+    const key = state.create({
+      entity: "correction",
+      parent: null,
+      fields: {
+        name: uniqueCorrectionName(state.model, t`New correction`),
+        description: null,
+        returnTo: "Re-inspect",
+        targetOperation: null,
+        maxAttempts: null,
+        order: nextCorrectionOrder(state.model)
+      }
+    });
+    if (key) handlers.select([key]);
+  };
+  return (
+    <section
+      aria-label={t`Corrections`}
+      className={cn(ROW, "mt-4 border-t border-border pt-2")}
+    >
+      <div className={cn(GUTTER, "col-span-full flex items-center gap-2 pb-1")}>
+        <h3 className="text-sm font-semibold">
+          <Trans>Corrections</Trans>
+        </h3>
+        {corrections.length > 0 && (
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {corrections.length}
+          </span>
+        )}
+        <span className="flex-1" />
+        <button
+          type="button"
+          disabled={isDisabled}
+          onClick={add}
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-accent disabled:opacity-50"
+        >
+          <LuPlus className="size-4" />
+          <Trans>Add correction</Trans>
+        </button>
+      </div>
+      {corrections.length === 0 && (
+        <p
+          className={cn(
+            GUTTER,
+            "col-span-full pb-2 text-sm text-muted-foreground text-pretty"
+          )}
+        >
+          <Trans>
+            A correction is the rework a step result sends a unit through: a
+            failed inspection, an option of a list, a measurement out of range.
+          </Trans>
+        </p>
+      )}
+      {corrections.map((key) => (
+        <Correction
+          key={key}
+          correctionKey={key}
+          open={!closed.has(key)}
+          closed={closed}
+          selected={selected}
+          tabStop={tabStop}
+          isDisabled={isDisabled}
+          handlers={handlers}
+          onAddOperation={onAddOperation}
+          onAddMaterial={onAddMaterial}
+        />
+      ))}
+    </section>
+  );
+}
+
+const Correction = memo(function Correction({
+  correctionKey,
+  open,
+  closed,
+  selected,
+  tabStop,
+  isDisabled,
+  handlers,
+  onAddOperation,
+  onAddMaterial
+}: BranchProps & {
+  correctionKey: RowKey;
+  open: boolean;
+  closed: ReadonlySet<RowKey>;
+  onAddOperation: (parent?: RowKey) => void;
+  onAddMaterial: (parent?: RowKey | null) => void;
+}) {
+  const { t } = useLingui();
+  const row = useRow(correctionKey);
+  const number = useCorrectionNumber(correctionKey);
+  const operations = useChildren(correctionKey, "operation");
+  if (!row) return null;
+  const v = row.values as unknown as CorrectionValues;
+  const name = text(v.name) || t`Untitled correction`;
+  const isSelected = selected.has(correctionKey);
+  return (
+    <div role="group" className={cn(ROW, "relative")}>
+      <TreeRow
+        rowKey={correctionKey}
+        label={name}
+        selected={isSelected}
+        tabStop={tabStop === correctionKey}
+        onSelect={handlers.onSelect}
+        className="min-h-14 border-t border-border bg-amber-500/[0.04] py-2"
+        expanded={open}
+        takes={NO_TAKES}
+        draggable={false}
+      >
+        {open && operations.length > 0 && (
+          <span
+            aria-hidden
+            className={cn(RAIL, "top-[calc(50%+0.625rem)] bottom-0")}
+          />
+        )}
+        <span className={cn(NAME, "flex items-center gap-3.5")}>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? t`Hide its operations` : t`Show its operations`}
+            onClick={() => handlers.onToggle(correctionKey)}
+            className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted"
+          >
+            <LuChevronRight
+              className={cn(
+                "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                open && "rotate-90"
+              )}
+            />
+          </button>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex min-w-0 items-center gap-2 leading-6">
+              <span
+                className={cn(
+                  "flex shrink-0 items-center gap-1 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
+                  isSelected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-amber-500/40 bg-card text-amber-700 dark:text-amber-500"
+                )}
+              >
+                <LuWrench aria-hidden className="size-3" />
+                <Trans>C{number}</Trans>
+              </span>
+              <span className="truncate font-semibold" title={name}>
+                {name}
+              </span>
+              <RowWarningMark rowKey={correctionKey} />
+            </span>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="flex shrink-0 items-center gap-1 text-foreground">
+                {RETURN_ICON[v.returnTo] ?? RETURN_ICON["Re-inspect"]}
+                <ReturnText returnTo={v.returnTo} target={v.targetOperation} />
+              </span>
+              {v.maxAttempts != null && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="shrink-0 tabular-nums">
+                    <Trans>Max {v.maxAttempts} per unit</Trans>
+                  </span>
+                </>
+              )}
+              <span aria-hidden>·</span>
+              <CorrectionStarts correction={correctionKey} />
+            </span>
+          </span>
+        </span>
+        <ChangeMark rowKey={correctionKey} />
+      </TreeRow>
+      <StepsReveal open={open}>
+        {operations.map((opKey) => (
+          <Operation
+            key={opKey}
+            opKey={opKey}
+            open={!closed.has(opKey)}
+            selected={selected}
+            tabStop={tabStop}
+            isDisabled={isDisabled}
+            handlers={handlers}
+          />
+        ))}
+        <WholeMethod
+          level={correctionKey}
+          selected={selected}
+          tabStop={tabStop}
+          isDisabled={isDisabled}
+          onAdd={() => onAddMaterial(correctionKey)}
+          onSelect={handlers.onSelect}
+        />
+        <button
+          type="button"
+          disabled={isDisabled}
+          onClick={() => onAddOperation(correctionKey)}
+          className={cn(
+            GUTTER,
+            "col-span-full flex h-8 w-full items-center gap-2 text-left text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+          )}
+        >
+          <LuPlus className="size-4" />
+          <Trans>Add operation to C{number}</Trans>
+        </button>
+      </StepsReveal>
+    </div>
+  );
+});
+
+/** A correction's row takes nothing dropped beside it. */
+const NO_TAKES: readonly MovableEntity[] = [];
+
+/** The step results that start a correction, as chips; a warning when none does. */
+function CorrectionStarts({ correction }: { correction: RowKey }) {
+  const resultText = useResultText();
+  const starts = useMethodEditor(
+    useShallow((s) =>
+      correctionTriggers(s.model, correction)
+        .filter((t) => !t.gone)
+        .map((t) => {
+          const step = s.model.rows.get(t.step)!;
+          return `${text(
+            rowValues(step, s.model.edits.get(t.step)).name
+          )}\u0000${resultText(t.trigger, rowValues(step, s.model.edits.get(t.step)))}`;
+        })
+    )
+  );
+  if (starts.length === 0)
+    return (
+      <span className="shrink-0 text-amber-600">
+        <Trans>Nothing starts it yet</Trans>
+      </span>
+    );
+  const shown = starts.slice(0, 2);
+  const more = starts.length - shown.length;
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      {shown.map((start) => {
+        const [step, result] = start.split("\u0000");
+        return (
+          <span
+            key={start}
+            className="min-w-0 truncate rounded border border-border bg-card px-1.5 leading-5"
+            title={`${step} → ${result}`}
+          >
+            {step} →{" "}
+            <span className="font-medium text-foreground">{result}</span>
+          </span>
+        );
+      })}
+      {more > 0 && (
+        <span className="shrink-0">
+          <Trans>+{more} more</Trans>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** A part's or tool's mark and name, indented for where it is listed. */
 function LineName({
   rowKey,
@@ -1455,7 +1802,8 @@ function LineName({
   icon,
   id,
   name,
-  selected
+  selected,
+  toggle
 }: {
   rowKey: RowKey;
   place: LinePlace;
@@ -1463,6 +1811,8 @@ function LineName({
   id: string;
   name: string | undefined;
   selected: boolean;
+  /** A kit's open or close, first on the row like an operation's chevron. */
+  toggle?: ReactNode;
 }) {
   return (
     <>
@@ -1489,6 +1839,7 @@ function LineName({
           place !== "method" && "pl-[34px]"
         )}
       >
+        {toggle}
         {place !== "operation" && (
           // A box the size of the step's number, its margin keeping the text
           // where the bare icon puts it; filled when the row is selected.
@@ -1564,29 +1915,36 @@ const Material = memo(function Material({
           id={id}
           name={item?.name}
           selected={selected}
+          toggle={
+            kitParts && (
+              <button
+                type="button"
+                aria-expanded={kitOpen}
+                aria-label={kitOpen ? t`Hide kit parts` : t`Show kit parts`}
+                onClick={() => setKitOpen((open) => !open)}
+                className="-my-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <LuChevronRight
+                  aria-hidden
+                  className={cn(
+                    "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                    kitOpen && "rotate-90"
+                  )}
+                />
+              </button>
+            )
+          }
         />
         <span className={META}>
           <OffOperationFix materialKey={materialKey} />
           {kitParts && (
-            <button
-              type="button"
-              aria-expanded={kitOpen}
-              onClick={() => setKitOpen((open) => !open)}
-              className="flex shrink-0 items-center gap-0.5 rounded px-1 text-xs hover:bg-muted hover:text-foreground"
-            >
+            <span className="shrink-0 text-xs">
               <Plural
                 value={kitParts.length}
                 one="Kit of # part"
                 other="Kit of # parts"
               />
-              <LuChevronRight
-                aria-hidden
-                className={cn(
-                  "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none",
-                  kitOpen && "rotate-90"
-                )}
-              />
-            </button>
+            </span>
           )}
           {material && <MaterialMarks row={material} />}
           <span className="min-w-12 text-right tabular-nums text-foreground">
@@ -1778,10 +2136,13 @@ function TreeRow({
   expanded,
   takes,
   listedUnder = null,
+  draggable = true,
   className,
   children
 }: {
   rowKey: RowKey;
+  /** False for a row that keeps its place by a field (a correction's order). */
+  draggable?: boolean;
   /** The row's name alone, so it can be found by name: the cells around it say more. */
   label: string;
   selected: boolean;
@@ -1795,7 +2156,8 @@ function TreeRow({
   className?: string;
   children: ReactNode;
 }) {
-  const canDrag = useContext(DragContext);
+  const canEdit = useContext(DragContext);
+  const canDrag = canEdit && draggable;
   const data = useMemo<DragData>(
     () => ({ entity: entityOf(rowKey), label, step: listedUnder }),
     [rowKey, label, listedUnder]
@@ -1870,7 +2232,7 @@ function TreeRow({
       )}
       <DropLine anchor={`row:${rowKey}`} />
       {children}
-      {canDrag && (
+      {canEdit && (
         <RowActions
           rowKey={rowKey}
           listedUnder={listedUnder}
@@ -1931,6 +2293,7 @@ function RowActions({
 }) {
   const { t } = useLingui();
   const duplicate = useMethodEditor((s) => s.duplicate);
+  const store = useMethodEditorStore();
   const remove = useMethodEditor((s) => s.remove);
   const setFields = useMethodEditor((s) => s.setFields);
   const rootType = useMethodEditor((s) => s.root.type);
@@ -1959,7 +2322,10 @@ function RowActions({
         variant="ghost"
         size="sm"
         onClick={() => {
-          const copy = duplicate(rowKey, listedUnder);
+          // A correction's copy needs a name of its own: the server refuses a second one.
+          const copy = duplicate(rowKey, listedUnder, (name) =>
+            uniqueCorrectionName(store.getState().model, t`${name} (copy)`)
+          );
           if (copy) select([copy]);
         }}
       />

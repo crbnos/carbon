@@ -13,11 +13,16 @@ import {
   type RevisionChange
 } from "../../items.utils";
 import {
+  correctionNumbers,
   EMPTY_KEYS,
+  EMPTY_TRIGGERS,
   groupKey,
+  isCorrectionKey,
   issueKey,
+  levelLineage,
   listedRows,
   type MethodModel,
+  operationLabel,
   operationLabels,
   operationNumbers,
   type RowKey,
@@ -90,10 +95,20 @@ export type ReviewRow = {
 };
 
 export type ReviewGroup = {
-  /** null: rows on no operation (parts for the whole method). */
+  /**
+   * null: rows on no operation (parts for the whole method). A correction's
+   * own group (the correction, its triggers, its parts on no operation) is
+   * keyed by the correction.
+   */
   operation: RowKey | null;
   order: string | null;
   name: string | null;
+  /** The correction the group's rows belong to: its number ("C1") and name. Null on the routing. */
+  correction: {
+    key: RowKey;
+    number: number | null;
+    name: string | null;
+  } | null;
   rows: ReviewRow[];
 };
 
@@ -110,6 +125,8 @@ type Show =
   | "richText"
   | "list"
   | "operation"
+  | "target"
+  | "correction"
   | "sequence";
 
 type FieldSpec = { label: MessageDescriptor; show: Show; unit?: string };
@@ -202,6 +219,18 @@ const FIELDS: Record<string, FieldSpec> = {
 
 /** Where one entity's field means something else than the same name elsewhere. */
 const ENTITY_FIELDS: Record<string, FieldSpec> = {
+  "correction.returnTo": { label: msg`Then`, show: "text" },
+  "correction.targetOperation": { label: msg`Goes back to`, show: "target" },
+  "correction.maxAttempts": { label: msg`Max per unit`, show: "number" },
+  "correctionTrigger.correction": {
+    label: msg`Correction`,
+    show: "correction"
+  },
+  "correctionTrigger.listValue": { label: msg`Result`, show: "text" },
+  "correctionTrigger.measurementCondition": {
+    label: msg`Result`,
+    show: "text"
+  },
   "step.description": { label: msg`Instructions`, show: "richText" },
   "step.key": { label: msg`Step key`, show: "text" },
   "material.quantity": {
@@ -292,6 +321,8 @@ export function rowNameOf(
       return text(values.key);
     case "slide":
       return text(values.caption);
+    case "correction":
+      return text(values.name);
     default:
       return null;
   }
@@ -377,7 +408,7 @@ export function reviewContext(
         operationLabels(model).get(rowKey("operation", lineageId)) ?? null,
       labelOf: (key) => ({
         before: savedOperationLabel(model, key),
-        after: operationLabels(model).get(key) ?? null
+        after: operationLabel(model, key) || null
       })
     };
   const planned = new Map<string, unknown>();
@@ -415,6 +446,11 @@ export function reviewValue(
       type: "operation",
       order: typeof value === "string" ? ctx.opOrder(value) : null
     };
+  // A correction's operation to go back to: a routing operation, by lineage.
+  if (spec?.show === "target")
+    return typeof value === "string"
+      ? { type: "operation", order: ctx.opOrder(value) }
+      : { type: "empty" };
   if (spec?.show === "sequence")
     return value === "With Previous" || value === "After Previous"
       ? { type: "sequence", together: value === "With Previous" }
@@ -441,6 +477,15 @@ export function reviewValue(
       return named(ctx.labels.procedures);
     case "supplierProcess":
       return named(ctx.labels.supplierProcesses);
+    case "correction": {
+      const row =
+        typeof value === "string"
+          ? ctx.model.rows.get(rowKey("correction", value))
+          : undefined;
+      const name =
+        row && text(rowValues(row, ctx.model.edits.get(row.key)).name);
+      return name ? { type: "text", text: name } : { type: "attached" };
+    }
     case "document":
       return { type: "attached" };
     case "richText": {
@@ -510,8 +555,9 @@ const ENTITY_RANK: Record<ReviewRow["entity"], number> = {
   tool: 4,
   parameter: 5,
   material: 6,
-  correction: 7,
-  correctionTrigger: 8
+  // A correction's own group tells the correction, then its triggers.
+  correction: -2,
+  correctionTrigger: -1
 };
 
 const ROW_ENTITIES = new Set([
@@ -520,7 +566,8 @@ const ROW_ENTITIES = new Set([
   "slide",
   "parameter",
   "tool",
-  "material"
+  "material",
+  "correction"
 ]);
 const isRowKey = (key: string): key is RowKey =>
   ROW_ENTITIES.has(key.slice(0, key.indexOf(":")));
@@ -542,6 +589,60 @@ export function reviewGroups(
   const keyOfId = new Map<string, RowKey>();
   for (const row of model.rows.values())
     if (row.id) keyOfId.set(row.id, row.key);
+
+  // A correction by the id the server names it by. A correction this save
+  // makes takes its id on the server: it is found by its name, unique on
+  // the method.
+  const correctionOf = new Map<string, RowKey>();
+  for (const key of model.rows.keys())
+    if (isCorrectionKey(key)) correctionOf.set(levelLineage(key), key);
+  for (const entry of diff) {
+    if (
+      entry.entity !== "correction" ||
+      entry.op !== "create" ||
+      correctionOf.has(entry.lineageId)
+    )
+      continue;
+    const name = entry.fields?.name?.after;
+    const match = [...model.created].find(
+      (key) =>
+        isCorrectionKey(key) &&
+        rowValues(model.rows.get(key)!, model.edits.get(key)).name === name
+    );
+    if (match) correctionOf.set(entry.lineageId, match);
+  }
+  const correctionKey = (id: string): RowKey =>
+    correctionOf.get(id) ?? rowKey("correction", id);
+  /** The level a diff entry or refusal is on: null for the routing, else its correction. */
+  const levelOf = (
+    correctionId: string | undefined,
+    ref?: { lineageId: string } | { ref: string }
+  ): RowKey | null => {
+    if (correctionId) return correctionKey(correctionId);
+    if (!ref) return null;
+    return "lineageId" in ref
+      ? correctionKey(ref.lineageId)
+      : rowKey("correction", ref.ref);
+  };
+  /** A row's key as the editor and its refusals name it, on its level. */
+  const keyOf = (
+    entity: ReviewRow["entity"],
+    lineageId: string,
+    level: RowKey | null
+  ): string => {
+    if (entity === "correction") return correctionKey(lineageId);
+    if (!level) return issueKey(entity, lineageId);
+    return `${entity}:${levelLineage(level)}/${lineageId}`;
+  };
+  /** A trigger as the model holds it now, or as saved. */
+  const triggerOf = (id: string) => {
+    for (const map of [model.triggers, model.baseTriggers])
+      for (const [step, list] of map) {
+        const trigger = (list ?? EMPTY_TRIGGERS).find((t) => t.id === id);
+        if (trigger) return { step, trigger };
+      }
+    return null;
+  };
 
   const valuesOf = (key: string) => {
     if (!isRowKey(key)) return undefined;
@@ -569,13 +670,17 @@ export function reviewGroups(
     values: Record<string, unknown>
   ) => rowNameOf(labels, entity, values);
   /** A link's lineage is `"{tool or part lineage}:…:{step lineage}"`. */
-  const linkParts = (entity: MethodEntity, lineageId: string) => {
+  const linkParts = (
+    entity: MethodEntity,
+    lineageId: string,
+    level: RowKey | null = null
+  ) => {
     const parts = lineageId.split(":");
-    const step = rowKey("step", parts.at(-1) ?? "");
+    const step = rowKey("step", parts.at(-1) ?? "", level);
     const target =
       entity === "toolStep"
-        ? rowKey("tool", parts[0] ?? "")
-        : rowKey("material", parts[0] ?? "");
+        ? rowKey("tool", parts[0] ?? "", level)
+        : rowKey("material", parts[0] ?? "", level);
     const name =
       entity === "materialUse"
         ? itemName(parts[1])
@@ -586,28 +691,62 @@ export function reviewGroups(
     return { step, name, target };
   };
 
+  /** The group a row goes in: its operation, or on a correction, its operation there or the correction. */
   const operationOf = (
     entity: ReviewRow["entity"],
     lineageId: string,
-    fields: RevisionChange["fields"]
+    fields: RevisionChange["fields"],
+    level: RowKey | null
   ): RowKey | null => {
-    if (entity === "operation") return rowKey(entity, lineageId);
+    if (entity === "correction") return correctionKey(lineageId);
+    if (entity === "correctionTrigger") {
+      const named = fields?.correction?.after ?? fields?.correction?.before;
+      if (typeof named === "string") return correctionKey(named);
+      return triggerOf(lineageId)?.trigger.correction ?? null;
+    }
+    if (entity === "operation") return rowKey(entity, lineageId, level);
     if (
       entity === "toolStep" ||
       entity === "materialStep" ||
       entity === "materialUse"
     )
-      return operationAbove(linkParts(entity, lineageId).step);
-    // Corrections are not rows of the routing tree yet.
-    if (entity === "correction" || entity === "correctionTrigger") return null;
-    const key = rowKey(entity, lineageId);
-    if (model.rows.has(key)) return operationAbove(model.parent.get(key));
+      return operationAbove(linkParts(entity, lineageId, level).step) ?? level;
+    const key = rowKey(entity, lineageId, level);
+    if (model.rows.has(key))
+      return operationAbove(model.parent.get(key)) ?? level;
     // A row the server made (a tool that follows its step) names its parent by id.
     const parentId =
       fields?.operationId?.after ?? fields?.[materialColumn]?.after;
     return typeof parentId === "string"
-      ? operationAbove(keyOfId.get(parentId))
-      : null;
+      ? (operationAbove(keyOfId.get(parentId)) ?? level)
+      : level;
+  };
+
+  /** A trigger's name: its step and result, and the correction it starts. */
+  const triggerName = (
+    lineageId: string,
+    fields: RevisionChange["fields"]
+  ): string | null => {
+    const found = triggerOf(lineageId);
+    const value = (field: string) =>
+      fields?.[field]?.after ?? fields?.[field]?.before;
+    const stepLineage = value("step");
+    const step =
+      found?.step ??
+      (typeof stepLineage === "string" ? rowKey("step", stepLineage) : null);
+    const result =
+      found?.trigger.listValue ??
+      found?.trigger.measurementCondition ??
+      text(value("listValue")) ??
+      text(value("measurementCondition"));
+    const correctionId = value("correction");
+    const correction =
+      found?.trigger.correction ??
+      (typeof correctionId === "string" ? correctionKey(correctionId) : null);
+    const stepName = step ? text(valuesOf(step)?.name) : null;
+    const correctionName = correction ? text(valuesOf(correction)?.name) : null;
+    const parts = [stepName, result].filter(Boolean).join(" · ");
+    return correctionName ? `${parts} → ${correctionName}` : parts || null;
   };
 
   /** Where a row the editor moved now sits; null when it did not move here (a commit in History). */
@@ -642,9 +781,10 @@ export function reviewGroups(
     entity: ReviewRow["entity"],
     lineageId: string,
     fields: RevisionChange["fields"],
-    auto: boolean
+    auto: boolean,
+    level: RowKey | null = null
   ) => {
-    const key = issueKey(entity, lineageId);
+    const key = keyOf(entity, lineageId, level);
     const found = rows.get(key);
     if (found) {
       found.auto &&= auto;
@@ -654,7 +794,7 @@ export function reviewGroups(
       entity === "toolStep" ||
       entity === "materialStep" ||
       entity === "materialUse";
-    const link = isLink ? linkParts(entity, lineageId) : null;
+    const link = isLink ? linkParts(entity, lineageId, level) : null;
     const values =
       valuesOf(key) ??
       Object.fromEntries(
@@ -664,11 +804,15 @@ export function reviewGroups(
       key,
       entity,
       op: "update",
-      name: link ? link.name : rowName(entity, values),
+      name: link
+        ? link.name
+        : entity === "correctionTrigger"
+          ? triggerName(lineageId, fields)
+          : rowName(entity, values),
       step: link
         ? stepNumber(link.step)
         : entity === "step"
-          ? stepNumber(rowKey("step", lineageId))
+          ? stepNumber(rowKey("step", lineageId, level))
           : null,
       stepName: link ? text(valuesOf(link.step)?.name) : null,
       move: null,
@@ -681,7 +825,7 @@ export function reviewGroups(
     };
     rows.set(key, row);
     places.set(key, { entity, lineageId });
-    const group = operationOf(entity, lineageId, fields);
+    const group = operationOf(entity, lineageId, fields, level);
     const list = groups.get(group);
     if (list) list.push(row);
     else groups.set(group, [row]);
@@ -744,11 +888,34 @@ export function reviewGroups(
     order: typeof lineageId === "string" ? opOrder(lineageId) : null
   });
 
-  for (const entry of diff) {
+  for (let entry of diff) {
     if (entry.auto && entry.op === "delete") continue;
     const entity =
       entry.entity === "workInstruction" ? "operation" : entry.entity;
-    const row = rowAt(entity, entry.lineageId, entry.fields, !!entry.auto);
+    const level = levelOf(entry.correctionId);
+    // A trigger names its correction by the server's id: the editor's, here.
+    const correction = entry.fields?.correction;
+    if (entity === "correctionTrigger" && correction) {
+      const local = (id: unknown) =>
+        typeof id === "string" ? levelLineage(correctionKey(id)) : id;
+      entry = {
+        ...entry,
+        fields: {
+          ...entry.fields,
+          correction: {
+            before: local(correction.before),
+            after: local(correction.after)
+          }
+        }
+      };
+    }
+    const row = rowAt(
+      entity,
+      entry.lineageId,
+      entry.fields,
+      !!entry.auto,
+      level
+    );
     if (entry.op === "create") {
       row.op = "create";
       addFields(row, entry.fields, true);
@@ -759,7 +926,11 @@ export function reviewGroups(
     } else {
       const fields = entry.fields ?? {};
       const parent = fields[parentColumn(entity)];
-      if (entity === "operation" && fields.order) {
+      if (entity === "operation" && fields.order && level) {
+        // A correction's operations count on their own: told as a reorder.
+        row.reordered = true;
+        row.position = positionOf(rowKey("operation", entry.lineageId, level));
+      } else if (entity === "operation" && fields.order) {
         const label = ctx.labelOf?.(rowKey("operation", entry.lineageId));
         const from = label ? label.before : text(fields.order.before);
         const to = label ? label.after : text(fields.order.after);
@@ -774,7 +945,7 @@ export function reviewGroups(
       } else {
         row.reordered = true;
         row.position = positionOf(
-          rowKey(entity as MethodRowEntity, entry.lineageId)
+          rowKey(entity as MethodRowEntity, entry.lineageId, level)
         );
       }
     }
@@ -819,12 +990,13 @@ export function reviewGroups(
   }
 
   for (const refusal of refusals) {
-    const key = issueKey(refusal.entity, refusal.key);
+    const entity =
+      refusal.entity === "workInstruction" ? "operation" : refusal.entity;
+    const level = levelOf(undefined, refusal.level);
+    const key = keyOf(entity, refusal.key, level);
     let row = rows.get(key);
     if (!row) {
-      const entity =
-        refusal.entity === "workInstruction" ? "operation" : refusal.entity;
-      row = rowAt(entity, refusal.key, undefined, false);
+      row = rowAt(entity, refusal.key, undefined, false, level);
       const saved = isRowKey(key) ? model.rows.get(key) : undefined;
       if (saved && model.created.has(saved.key)) {
         row.op = "create";
@@ -862,22 +1034,51 @@ export function reviewGroups(
     row.refusals.push(refusal);
   }
 
-  const order = new Set<RowKey | null>([
-    ...(model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS),
-    ...(model.baseChildren.get(groupKey(null, "operation")) ?? EMPTY_KEYS),
-    ...groups.keys()
-  ]);
-  order.delete(null);
-  order.add(null);
+  // The routing's operations, the whole method, then each correction with
+  // its own operations, each in its order now and as saved.
+  const both = (parent: RowKey | null, entity: "operation" | "correction") => [
+    ...(model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS),
+    ...(model.baseChildren.get(groupKey(parent, entity)) ?? EMPTY_KEYS)
+  ];
+  const order = new Set<RowKey | null>([...both(null, "operation"), null]);
+  for (const correction of both(null, "correction")) {
+    order.add(correction);
+    for (const operation of both(correction, "operation")) order.add(operation);
+  }
+  for (const key of groups.keys()) order.add(key);
+  const numbers = correctionNumbers(model);
   return [...order].flatMap((operation) => {
     const list = groups.get(operation);
     if (!list) return [];
+    const level = operation
+      ? isCorrectionKey(operation)
+        ? operation
+        : (model.rows.get(operation)?.level ?? null)
+      : null;
+    const own = level !== null && level === operation;
     const lineageId = operation?.slice("operation:".length);
     return [
       {
         operation,
-        order: lineageId ? opOrder(lineageId) : null,
-        name: operation ? text(valuesOf(operation)?.description) : null,
+        order: own
+          ? null
+          : level && operation
+            ? operationLabel(model, operation) || null
+            : lineageId
+              ? opOrder(lineageId)
+              : null,
+        name: operation
+          ? text(
+              own ? valuesOf(operation)?.name : valuesOf(operation)?.description
+            )
+          : null,
+        correction: level
+          ? {
+              key: level,
+              number: numbers.get(level) ?? null,
+              name: text(valuesOf(level)?.name)
+            }
+          : null,
         rows: list
           .filter((row) => !isEmptyRow(row))
           .toSorted((a, b) => ENTITY_RANK[a.entity] - ENTITY_RANK[b.entity])

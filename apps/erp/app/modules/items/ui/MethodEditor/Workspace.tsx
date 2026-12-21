@@ -138,6 +138,7 @@ export function Workspace({
     (at) =>
       setAdding({
         entity: "operation",
+        parent: at?.parent,
         after: at?.after,
         operationOrder: at?.operationOrder
       }),
@@ -145,8 +146,14 @@ export function Workspace({
   );
   const materialParent = (): RowKey | null => {
     if (primary === null) return null;
-    if (primary.startsWith("operation:")) return primary;
-    return store.getState().model.parent.get(primary) ?? null;
+    // A correction, or one of its operations: the part is the correction's.
+    if (primary.startsWith("operation:") || primary.startsWith("correction:"))
+      return primary;
+    const { model } = store.getState();
+    const parent = model.parent.get(primary) ?? null;
+    return parent && !parent.startsWith("step:")
+      ? parent
+      : (model.parent.get(parent ?? primary) ?? null);
   };
 
   return (
@@ -230,11 +237,11 @@ export function Workspace({
                 ) : (
                   <MethodTree
                     isDisabled={isDisabled}
-                    onAddOperation={() => addOperation()}
-                    onAddMaterial={() =>
+                    onAddOperation={(parent) => addOperation({ parent })}
+                    onAddMaterial={(parent) =>
                       setAdding({
                         entity: "material",
-                        parent: materialParent()
+                        parent: parent === undefined ? materialParent() : parent
                       })
                     }
                     toolbar={<CollapsePaneButton pane="list" />}

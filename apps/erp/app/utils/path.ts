@@ -339,6 +339,13 @@ export const path = {
       methodChangeRequestsApprove: `${api}/methods/requests/approve`,
       methodDocument: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/document`),
+      methodCorrectionDocuments: (
+        makeMethodId: string,
+        correctionIds: readonly string[]
+      ) =>
+        `${generatePath(`${api}/methods/make/${makeMethodId}/corrections`)}?${new URLSearchParams(
+          correctionIds.map((id) => ["id", id])
+        )}`,
       methodVersions: (makeMethodId: string) =>
         generatePath(`${api}/methods/make/${makeMethodId}/versions`),
       methodApproval: (rootType: string, rootId: string) =>

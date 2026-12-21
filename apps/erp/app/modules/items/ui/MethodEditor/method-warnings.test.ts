@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
 import { flowInputOf } from "./flow-input";
 import { mentionedItemIds, methodWarnings } from "./method-warnings";
-import { buildModel } from "./state/model";
+import { buildModel, rowKey, setTrigger } from "./state/model";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -222,6 +222,51 @@ describe("methodWarnings", () => {
     expect(codes(d).map(([code]) => code)).not.toContain(
       "inspection-no-result"
     );
+  });
+});
+
+describe("correction warnings", () => {
+  const withCorrection = () =>
+    withRows(
+      {
+        step: [
+          step("s1", "op1"),
+          step("s2", "op2", { type: "List", listValues: ["Good", "Burr"] })
+        ]
+      },
+      {
+        correctionRows: {
+          correction: [
+            {
+              id: "mcor_a",
+              name: "Rework",
+              description: null,
+              returnTo: "Continue",
+              targetMethodOperationId: null,
+              maxAttempts: null,
+              order: 1
+            }
+          ],
+          correctionTrigger: []
+        }
+      }
+    );
+
+  it("names a correction no step result leads to on its row, until a result does", () => {
+    const d = withCorrection();
+    const model = buildModel(d);
+    const warn = () =>
+      methodWarnings(model, d, flowInputOf(model, d))
+        .filter((w) => w.code === "unreachable-correction")
+        .map((w) => [w.target, w.operation]);
+    expect(warn()).toEqual([["correction:mcor_a", null]]);
+    setTrigger(
+      model,
+      rowKey("step", "L-s2"),
+      { listValue: "Burr", measurementCondition: null },
+      rowKey("correction", "mcor_a")
+    );
+    expect(warn()).toEqual([]);
   });
 });
 

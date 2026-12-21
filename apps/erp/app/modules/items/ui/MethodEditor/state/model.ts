@@ -4,6 +4,7 @@
 
 import { valuesEqual } from "~/modules/shared/shared.utils";
 import type {
+  correctionMeasurementConditions,
   EntityRef,
   MethodChange,
   MethodEntity
@@ -25,14 +26,45 @@ import {
 // replaced, never mutated, so a selector of one key keeps its identity when
 // another key changes.
 
-/** `"{entity}:{lineageId}"`: a row's identity across revisions. */
-export type RowKey = `${MethodRowEntity}:${string}`;
-export const rowKey = (entity: MethodRowEntity, lineageId: string): RowKey =>
-  `${entity}:${lineageId}`;
+/**
+ * What the model holds: the method's rows and, on an item method's routing,
+ * its corrections. A correction is a row whose children are its own
+ * operations and parts: a level of their own.
+ */
+export type ModelEntity = MethodRowEntity | "correction";
+
+/**
+ * `"{entity}:{lineageId}"`: a row's identity across revisions. A row of a
+ * correction's own level is `"{entity}:{correction}/{lineageId}"`: a
+ * correction's lineages may equal the routing's. A correction is
+ * `"correction:{id}"`.
+ */
+export type RowKey = `${ModelEntity}:${string}`;
+export const rowKey = (
+  entity: ModelEntity,
+  lineageId: string,
+  level: RowKey | null = null
+): RowKey =>
+  level
+    ? `${entity}:${levelLineage(level)}/${lineageId}`
+    : `${entity}:${lineageId}`;
+
+/** A correction's own id (or, for a new one, the ref its create carries). */
+export const levelLineage = (level: RowKey) =>
+  level.slice("correction:".length);
+
+export const isCorrectionKey = (key: RowKey | null | undefined): boolean =>
+  !!key && key.startsWith("correction:");
+
+/** The method itself or a correction: what an operation, or a part on no operation, sits under. */
+export const isLevelRoot = (key: RowKey | null | undefined): boolean =>
+  !key || isCorrectionKey(key);
 
 export type Row = {
   key: RowKey;
-  entity: MethodRowEntity;
+  entity: ModelEntity;
+  /** The correction whose own rows hold it; null for the routing and for a correction. */
+  level: RowKey | null;
   lineageId: string;
   /** null for a row the editor created. */
   id: string | null;
@@ -52,6 +84,23 @@ export type StepLink = {
   readonly quantity: number | null;
 };
 
+/** A result a step can record that may start a correction. */
+export type StepResult = {
+  /** A List option, or the Inspection fail; null for a Measurement. */
+  readonly listValue: string | null;
+  readonly measurementCondition:
+    | (typeof correctionMeasurementConditions)[number]
+    | null;
+};
+
+/** A routing step's result that starts a correction. */
+export type Trigger = StepResult & {
+  /** The saved trigger's id; null for one the editor made. */
+  readonly id: string | null;
+  /** The `correction:` row. */
+  readonly correction: RowKey;
+};
+
 /**
  * A part inside a kit line, used at a step: a kit's parts are used where their
  * steps are, not where the kit is issued. One per kit line and item at a step.
@@ -63,12 +112,10 @@ export type KitUse = {
   readonly quantity: number;
 };
 
-/** The rows of one entity under one parent (`null`: the method itself). */
-type Group = `${RowKey | ""}>${MethodRowEntity}`;
-export const groupKey = (
-  parent: RowKey | null,
-  entity: MethodRowEntity
-): Group => `${parent ?? ""}>${entity}`;
+/** The rows of one entity under one parent (`null`: the method itself; a correction: its own level). */
+type Group = `${RowKey | ""}>${ModelEntity}`;
+export const groupKey = (parent: RowKey | null, entity: ModelEntity): Group =>
+  `${parent ?? ""}>${entity}`;
 
 export type MethodModel = {
   root: MethodDocument["root"];
@@ -87,6 +134,10 @@ export type MethodModel = {
   uses: Map<RowKey, readonly KitUse[]>;
   /** The points of use as saved: a copy of the first map. */
   baseUses: ReadonlyMap<RowKey, readonly KitUse[]>;
+  /** Each routing step's results that start a correction. A list is replaced, never mutated; a step with none has no entry. */
+  triggers: Map<RowKey, readonly Trigger[]>;
+  /** The triggers as saved: a copy of the first map. */
+  baseTriggers: ReadonlyMap<RowKey, readonly Trigger[]>;
   /** Only fields whose value differs from `row.data`. */
   edits: Map<RowKey, ReadonlyMap<string, unknown>>;
   created: Set<RowKey>;
@@ -101,6 +152,7 @@ export type MethodModel = {
 export const EMPTY_KEYS: readonly RowKey[] = Object.freeze([]);
 export const EMPTY_LINKS: readonly StepLink[] = Object.freeze([]);
 export const EMPTY_USES: readonly KitUse[] = Object.freeze([]);
+export const EMPTY_TRIGGERS: readonly Trigger[] = Object.freeze([]);
 
 const PARENT_ENTITY: Record<MethodRowEntity, "operation" | "step" | null> = {
   operation: null,
@@ -112,11 +164,12 @@ const PARENT_ENTITY: Record<MethodRowEntity, "operation" | "step" | null> = {
 };
 
 /** The server computes these from a position; tools and parameters have no order. */
-const ORDER_COLUMN: Partial<Record<MethodRowEntity, string>> = {
+const ORDER_COLUMN: Partial<Record<ModelEntity, string>> = {
   operation: "order",
   material: "order",
   step: "sortOrder",
-  slide: "sortOrder"
+  slide: "sortOrder",
+  correction: "order"
 };
 
 export const MOVABLE_ENTITIES = [
@@ -126,17 +179,36 @@ export const MOVABLE_ENTITIES = [
   "tool"
 ] as const;
 export type MovableEntity = (typeof MOVABLE_ENTITIES)[number];
-const isMovable = (entity: MethodRowEntity): entity is MovableEntity =>
+const isMovable = (entity: ModelEntity): entity is MovableEntity =>
   (MOVABLE_ENTITIES as readonly string[]).includes(entity);
 
 const isRowEntity = (entity: MethodEntity): entity is MethodRowEntity =>
   (METHOD_ROW_ENTITIES as readonly string[]).includes(entity);
 
-/** PURE. The model of a saved method with no changes. */
-export function buildModel(doc: MethodDocument): MethodModel {
+/** A correction's values as the model holds them: the operation it goes back to by its `operation:` key. */
+export type CorrectionValues = {
+  name: string;
+  description: string | null;
+  returnTo: "Re-inspect" | "Continue" | "Earlier Operation";
+  /** A routing `operation:` key; null unless it goes back to an earlier operation. */
+  targetOperation: RowKey | null;
+  maxAttempts: number | null;
+  order: number;
+};
+
+/**
+ * PURE. The model of a saved method with no changes. `levels` holds each
+ * correction's own document by correction id (an item method's routing only):
+ * its rows are the correction's children, keyed apart from the routing's.
+ */
+export function buildModel(
+  doc: MethodDocument,
+  levels?: ReadonlyMap<string, MethodDocument>
+): MethodModel {
   const rows = new Map<RowKey, Row>();
   const parent = new Map<RowKey, RowKey | null>();
   const lists = new Map<Group, RowKey[]>();
+  // Row ids are unique across levels: one map serves them all.
   const keyOfId = {
     operation: new Map<string, RowKey>(),
     step: new Map<string, RowKey>(),
@@ -144,38 +216,113 @@ export function buildModel(doc: MethodDocument): MethodModel {
     material: new Map<string, RowKey>()
   };
   const materialParent = METHOD_ROOT_TABLES[doc.root.type].materialOperation;
+  const add = (row: Row, up: RowKey | null) => {
+    rows.set(row.key, row);
+    parent.set(row.key, up);
+    const group = groupKey(up, row.entity);
+    const list = lists.get(group);
+    if (list) list.push(row.key);
+    else lists.set(group, [row.key]);
+  };
+  const links = new Map<RowKey, StepLink[]>();
+  const uses = new Map<RowKey, KitUse[]>();
 
-  // METHOD_ROW_ENTITIES lists operations and steps before their children.
-  for (const entity of METHOD_ROW_ENTITIES) {
-    const parentEntity = PARENT_ENTITY[entity];
-    const parentField =
-      entity === "material"
-        ? materialParent
-        : entity === "slide"
-          ? "stepId"
-          : "operationId";
-    for (const data of doc.rows[entity]) {
-      const key = rowKey(entity, data.lineageId);
-      const up = parentEntity
-        ? (keyOfId[parentEntity].get(data[parentField] as string) ?? null)
-        : null;
-      if (entity in keyOfId)
-        keyOfId[entity as keyof typeof keyOfId].set(data.id, key);
-      rows.set(key, {
-        key,
-        entity,
-        lineageId: data.lineageId,
-        id: data.id,
-        data,
-        baseParent: up
-      });
-      parent.set(key, up);
-      const group = groupKey(up, entity);
-      const list = lists.get(group);
-      if (list) list.push(key);
-      else lists.set(group, [key]);
+  const addLevel = (level: MethodDocument, root: RowKey | null) => {
+    // METHOD_ROW_ENTITIES lists operations and steps before their children.
+    for (const entity of METHOD_ROW_ENTITIES) {
+      const parentEntity = PARENT_ENTITY[entity];
+      const parentField =
+        entity === "material"
+          ? materialParent
+          : entity === "slide"
+            ? "stepId"
+            : "operationId";
+      for (const data of level.rows[entity]) {
+        const key = rowKey(entity, data.lineageId, root);
+        const up = parentEntity
+          ? (keyOfId[parentEntity].get(data[parentField] as string) ?? root)
+          : root;
+        if (entity in keyOfId)
+          keyOfId[entity as keyof typeof keyOfId].set(data.id, key);
+        add(
+          {
+            key,
+            entity,
+            level: root,
+            lineageId: data.lineageId,
+            id: data.id,
+            data,
+            baseParent: up
+          },
+          up
+        );
+      }
     }
+
+    const addLink = (
+      stepId: string,
+      entity: LinkEntity,
+      target: RowKey | undefined,
+      quantity: number | null
+    ) => {
+      const step = keyOfId.step.get(stepId);
+      if (!step || !target) return;
+      const link = { entity, target, quantity };
+      const list = links.get(step);
+      if (list) list.push(link);
+      else links.set(step, [link]);
+    };
+    for (const l of level.toolSteps)
+      addLink(l.stepId, "toolStep", keyOfId.tool.get(l.toolId), null);
+    for (const l of level.materialSteps)
+      addLink(
+        l.stepId,
+        "materialStep",
+        keyOfId.material.get(l.materialId),
+        l.quantity
+      );
+    for (const u of level.materialUses) {
+      const step = keyOfId.step.get(u.stepId);
+      const kit = keyOfId.material.get(u.kitMaterialId);
+      if (!step || !kit) continue;
+      const use = { kit, itemId: u.itemId, quantity: Number(u.quantity) };
+      const list = uses.get(step);
+      if (list) list.push(use);
+      else uses.set(step, [use]);
+    }
+  };
+
+  addLevel(doc, null);
+  const corrections = doc.correctionRows?.correction ?? [];
+  for (const c of corrections) {
+    const key = rowKey("correction", c.id);
+    const data: CorrectionValues & { id: string } = {
+      id: c.id,
+      name: c.name,
+      description: c.description,
+      returnTo: c.returnTo,
+      targetOperation: c.targetMethodOperationId
+        ? (keyOfId.operation.get(c.targetMethodOperationId) ?? null)
+        : null,
+      maxAttempts: c.maxAttempts,
+      order: Number(c.order)
+    };
+    add(
+      {
+        key,
+        entity: "correction",
+        level: null,
+        lineageId: c.id,
+        id: c.id,
+        data,
+        baseParent: null
+      },
+      null
+    );
+    const own = levels?.get(c.id);
+    if (own) addLevel(own, key);
   }
+
   for (const list of lists.values()) {
     const column = ORDER_COLUMN[rows.get(list[0]!)!.entity];
     if (!column) continue;
@@ -187,43 +334,24 @@ export function buildModel(doc: MethodDocument): MethodModel {
     );
   }
   const children = new Map<Group, readonly RowKey[]>(lists);
-
-  const links = new Map<RowKey, StepLink[]>();
-  const addLink = (
-    stepId: string,
-    entity: LinkEntity,
-    target: RowKey | undefined,
-    quantity: number | null
-  ) => {
-    const step = keyOfId.step.get(stepId);
-    if (!step || !target) return;
-    const link = { entity, target, quantity };
-    const list = links.get(step);
-    if (list) list.push(link);
-    else links.set(step, [link]);
-  };
-  for (const l of doc.toolSteps)
-    addLink(l.stepId, "toolStep", keyOfId.tool.get(l.toolId), null);
-  for (const l of doc.materialSteps)
-    addLink(
-      l.stepId,
-      "materialStep",
-      keyOfId.material.get(l.materialId),
-      l.quantity
-    );
   const stepLinks = new Map<RowKey, readonly StepLink[]>(links);
-
-  const uses = new Map<RowKey, KitUse[]>();
-  for (const u of doc.materialUses) {
-    const step = keyOfId.step.get(u.stepId);
-    const kit = keyOfId.material.get(u.kitMaterialId);
-    if (!step || !kit) continue;
-    const use = { kit, itemId: u.itemId, quantity: Number(u.quantity) };
-    const list = uses.get(step);
-    if (list) list.push(use);
-    else uses.set(step, [use]);
-  }
   const stepUses = new Map<RowKey, readonly KitUse[]>(uses);
+
+  const triggers = new Map<RowKey, Trigger[]>();
+  for (const t of doc.correctionRows?.correctionTrigger ?? []) {
+    const step = keyOfId.step.get(t.methodOperationStepId);
+    if (!step) continue;
+    const trigger: Trigger = {
+      id: t.id,
+      listValue: t.listValue,
+      measurementCondition: t.measurementCondition,
+      correction: rowKey("correction", t.methodCorrectionId)
+    };
+    const list = triggers.get(step);
+    if (list) list.push(trigger);
+    else triggers.set(step, [trigger]);
+  }
+  const stepTriggers = new Map<RowKey, readonly Trigger[]>(triggers);
 
   return {
     root: doc.root,
@@ -235,6 +363,8 @@ export function buildModel(doc: MethodDocument): MethodModel {
     baseLinks: new Map(stepLinks),
     uses: stepUses,
     baseUses: new Map(stepUses),
+    triggers: stepTriggers,
+    baseTriggers: new Map(stepTriggers),
     edits: new Map(),
     created: new Set(),
     moved: new Set(),
@@ -299,7 +429,7 @@ function place(
   tx: Recorder,
   m: MethodModel,
   key: RowKey,
-  entity: MethodRowEntity,
+  entity: ModelEntity,
   parent: RowKey | null,
   after: After
 ) {
@@ -326,11 +456,32 @@ function unplace(tx: Recorder, m: MethodModel, key: RowKey) {
   );
 }
 
-const parentFits = (entity: MethodRowEntity, parent: RowKey | null) => {
+const parentFits = (entity: ModelEntity, parent: RowKey | null) => {
+  if (entity === "correction") return parent === null;
   const want = PARENT_ENTITY[entity];
-  if (parent === null) return want === null || entity === "material";
-  return want !== null && parent.startsWith(`${want}:`);
+  if (isLevelRoot(parent)) return want === null || entity === "material";
+  return want !== null && parent!.startsWith(`${want}:`);
 };
+
+/** The level a row under `parent` belongs to: the routing (null) or a correction. */
+export function levelOf(m: MethodModel, parent: RowKey | null): RowKey | null {
+  if (!parent) return null;
+  if (isCorrectionKey(parent)) return parent;
+  return m.rows.get(parent)?.level ?? null;
+}
+
+/** A row's key once created under `parent`. */
+export const newRowKey = (
+  m: MethodModel,
+  entity: ModelEntity,
+  parent: RowKey | null,
+  lineageId: string
+): RowKey =>
+  rowKey(
+    entity,
+    lineageId,
+    entity === "correction" ? null : levelOf(m, parent)
+  );
 
 /** One command for one or more fields of one row. A value equal to the saved one drops the edit. */
 export function setFields(
@@ -358,7 +509,7 @@ export function setFields(
 }
 
 export type CreateInput = {
-  entity: MethodRowEntity;
+  entity: ModelEntity;
   parent: RowKey | null;
   after?: After;
   fields: Readonly<Record<string, unknown>>;
@@ -369,7 +520,7 @@ export function createRow(
   { entity, parent, after, fields }: CreateInput,
   lineageId: string
 ): Command | null {
-  const key = rowKey(entity, lineageId);
+  const key = newRowKey(m, entity, parent, lineageId);
   if (m.rows.has(key) || !parentFits(entity, parent)) return null;
   if (parent && (!m.rows.has(parent) || isGone(m, parent))) return null;
   const tx = new Recorder();
@@ -383,10 +534,11 @@ function insertRow(
   { entity, parent, after, fields }: CreateInput,
   lineageId: string
 ): RowKey {
-  const key = rowKey(entity, lineageId);
+  const key = newRowKey(m, entity, parent, lineageId);
   tx.set(m.rows, key, {
     key,
     entity,
+    level: entity === "correction" ? null : levelOf(m, parent),
     lineageId,
     id: null,
     data: fields,
@@ -446,8 +598,13 @@ export function moveRows(
     const row = m.rows.get(key);
     if (!row || !isMovable(row.entity) || isGone(m, key)) continue;
     const from = m.parent.get(key) ?? null;
-    const parent = to === undefined || row.entity === "operation" ? from : to;
+    // `null` is off every operation: the row's own level.
+    const target = to === null ? row.level : to;
+    const parent =
+      target === undefined || row.entity === "operation" ? from : target;
     if (!parentFits(row.entity, parent)) continue;
+    // A row stays on its level: the routing's or its correction's.
+    if (levelOf(m, parent) !== row.level) continue;
     if (parent && (!m.rows.has(parent) || isGone(m, parent))) continue;
     const anchor = cursor.has(row.entity)
       ? cursor.get(row.entity)
@@ -597,11 +754,15 @@ export type RowPlace = {
 export function placeRow(
   m: MethodModel,
   key: RowKey,
-  { to, step, from, after }: RowPlace
+  { to: toPlace, step, from, after }: RowPlace
 ): Command | null {
+  let to = toPlace;
   const row = m.rows.get(key);
   if (!row || (row.entity !== "material" && row.entity !== "tool")) return null;
+  // No operation, on a correction: that correction's own parts.
+  to = to === null ? row.level : to;
   if (isGone(m, key) || !parentFits(row.entity, to)) return null;
+  if (levelOf(m, to) !== row.level) return null;
   if (to && (!m.rows.has(to) || isGone(m, to))) return null;
   if (step && (isGone(m, step) || m.parent.get(step) !== to)) return null;
   // Read before the move takes the part off its old steps.
@@ -810,10 +971,11 @@ export function deleteRows(
   for (const key of keys) {
     if (!m.rows.has(key) || isGone(m, key)) continue;
     if (m.root.type === "make" && key.startsWith("operation:")) {
+      const level = m.rows.get(key)!.level;
       for (const material of m.children.get(groupKey(key, "material")) ??
         EMPTY_KEYS) {
         unplace(tx, m, material);
-        place(tx, m, material, "material", null, undefined);
+        place(tx, m, material, "material", level, undefined);
         if (!m.created.has(material)) tx.flag(m.moved, material, true);
       }
     }
@@ -823,9 +985,10 @@ export function deleteRows(
   return done(tx);
 }
 
-/** A step's key names it in inspection results: a copy starts without one. */
-const NOT_COPIED: Partial<Record<MethodRowEntity, readonly string[]>> = {
-  step: ["key"]
+/** A step's key names it in inspection results: a copy starts without one. A correction's order is set apart. */
+const NOT_COPIED: Partial<Record<ModelEntity, readonly string[]>> = {
+  step: ["key"],
+  correction: ["id", "order"]
 };
 
 /**
@@ -834,13 +997,16 @@ const NOT_COPIED: Partial<Record<MethodRowEntity, readonly string[]>> = {
  * step's, of its slides. Each copied step keeps its links, pointed at the
  * copies when the parts and tools were copied with it. A part or tool copied
  * where it is listed under a step (`listedUnder`) is linked to that step, so
- * the copy is listed right under it.
+ * the copy is listed right under it. A correction's copy takes its own
+ * operations and parts, not its triggers (a result starts one correction), and
+ * the name `copyName` gives it.
  */
 export function duplicateRow(
   m: MethodModel,
   key: RowKey,
   newLineageId: () => string,
-  listedUnder: RowKey | null = null
+  listedUnder: RowKey | null = null,
+  copyName: (name: string) => string = (name) => name
 ): Command | null {
   if (!m.rows.has(key) || isGone(m, key)) return null;
   const tx = new Recorder();
@@ -849,14 +1015,19 @@ export function duplicateRow(
   const copyOne = (from: RowKey, parent: RowKey | null, after: After) => {
     const row = m.rows.get(from)!;
     const skip = NOT_COPIED[row.entity] ?? [];
-    const fields = Object.fromEntries(
+    const fields: Record<string, unknown> = Object.fromEntries(
       Object.entries(rowValues(row, m.edits.get(from))).filter(
         ([field, value]) =>
           value !== undefined &&
           !skip.includes(field) &&
-          canWriteField(m.root.type, row.entity, field)
+          (row.entity === "correction" ||
+            canWriteField(m.root.type, row.entity, field))
       )
     );
+    if (row.entity === "correction") {
+      fields.name = copyName(String(fields.name ?? ""));
+      fields.order = nextCorrectionOrder(m);
+    }
     const copy = insertRow(
       tx,
       m,
@@ -865,11 +1036,13 @@ export function duplicateRow(
     );
     copies.set(from, copy);
     const childEntities =
-      row.entity === "operation"
-        ? (["material", "tool", "parameter", "step"] as const)
-        : row.entity === "step"
-          ? (["slide"] as const)
-          : [];
+      row.entity === "correction"
+        ? (["operation", "material"] as const)
+        : row.entity === "operation"
+          ? (["material", "tool", "parameter", "step"] as const)
+          : row.entity === "step"
+            ? (["slide"] as const)
+            : [];
     for (const entity of childEntities)
       for (const child of m.children.get(groupKey(from, entity)) ?? EMPTY_KEYS)
         if (!isGone(m, child)) copyOne(child, copy, undefined);
@@ -901,6 +1074,17 @@ const LINK_TARGET: Record<LinkEntity, "tool" | "material"> = {
 };
 const sameLink = (a: StepLink, b: Pick<StepLink, "entity" | "target">) =>
   a.entity === b.entity && a.target === b.target;
+
+/** The order a new correction takes: after every correction, as the server gives it. */
+export function nextCorrectionOrder(m: MethodModel): number {
+  let high = 0;
+  for (const key of m.children.get(groupKey(null, "correction")) ?? EMPTY_KEYS)
+    high = Math.max(
+      high,
+      Number(rowValues(m.rows.get(key)!, m.edits.get(key)).order) || 0
+    );
+  return high + 1;
+}
 
 /** Links a step to a tool or a part, or sets a part link's quantity. The server checks that both are on one operation. */
 export function linkStep(
@@ -943,7 +1127,7 @@ const sameUse = (u: KitUse, kit: RowKey, itemId: string) =>
 /** The server takes any number; a point of use of none, or of no number, is no use. */
 const usableQuantity = (quantity: number) =>
   Number.isFinite(quantity) && quantity > 0;
-const liveRow = (m: MethodModel, key: RowKey, entity: MethodRowEntity) =>
+const liveRow = (m: MethodModel, key: RowKey, entity: ModelEntity) =>
   key.startsWith(`${entity}:`) && m.rows.has(key) && !isGone(m, key);
 
 /** Uses a part of a kit line at a step. Null when that part of that kit is already used there. The server checks it against the kit. */
@@ -1015,7 +1199,9 @@ export function kitUseRefusals(
   kitContents: ReadonlyMap<string, ReadonlyMap<string, number>>
 ): KitUseRefusal[] {
   if (!m.rows.has(step) || isGone(m, step)) return [];
-  const operations = m.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  const operations =
+    m.children.get(groupKey(m.rows.get(step)!.level, "operation")) ??
+    EMPTY_KEYS;
   const place = (key: RowKey | null) => (key ? operations.indexOf(key) : -1);
   const at = place(m.parent.get(step) ?? null);
   const refusals: KitUseRefusal[] = [];
@@ -1043,11 +1229,82 @@ export function kitUseRefusals(
   return refusals;
 }
 
+const sameResult = (a: StepResult, b: StepResult) =>
+  a.listValue === b.listValue &&
+  a.measurementCondition === b.measurementCondition;
+
+/**
+ * One command that sends a routing step's result to a correction, or to none
+ * (`null`). A result leads to one correction. A result mapped again keeps its
+ * saved trigger, so mapping it back is no change.
+ */
+export function setTrigger(
+  m: MethodModel,
+  step: RowKey,
+  result: StepResult,
+  correction: RowKey | null
+): Command | null {
+  if (!liveRow(m, step, "step") || m.rows.get(step)!.level !== null)
+    return null;
+  if (correction && !liveRow(m, correction, "correction")) return null;
+  const list = m.triggers.get(step) ?? EMPTY_TRIGGERS;
+  const i = list.findIndex((t) => sameResult(t, result));
+  const at = i < 0 ? undefined : list[i]!;
+  let next: readonly Trigger[];
+  if (!correction) {
+    if (!at) return null;
+    next = list.filter((_, j) => j !== i);
+  } else {
+    if (at?.correction === correction) return null;
+    const id =
+      at?.id ??
+      (m.baseTriggers.get(step) ?? EMPTY_TRIGGERS).find((t) =>
+        sameResult(t, result)
+      )?.id ??
+      null;
+    const trigger: Trigger = {
+      id,
+      listValue: result.listValue,
+      measurementCondition: result.measurementCondition,
+      correction
+    };
+    next = at
+      ? list.map((t, j) => (j === i ? trigger : t))
+      : [...list, trigger];
+  }
+  const tx = new Recorder();
+  tx.set(m.triggers, step, next.length > 0 ? next : ABSENT);
+  return tx.patches;
+}
+
+/** A step's triggers whose correction is on the method: one of a deleted correction goes with it. */
+export function liveTriggers(m: MethodModel, step: RowKey): readonly Trigger[] {
+  const list = m.triggers.get(step) ?? EMPTY_TRIGGERS;
+  return list.some((t) => isGone(m, t.correction))
+    ? list.filter((t) => !isGone(m, t.correction))
+    : list;
+}
+
+/** PURE. The routing steps whose results start `correction`, each with its result, in routing order. */
+export function triggersOf(
+  m: MethodModel,
+  correction: RowKey
+): { step: RowKey; trigger: Trigger }[] {
+  const out: { step: RowKey; trigger: Trigger }[] = [];
+  for (const operation of m.children.get(groupKey(null, "operation")) ??
+    EMPTY_KEYS)
+    for (const step of m.children.get(groupKey(operation, "step")) ??
+      EMPTY_KEYS)
+      for (const trigger of m.triggers.get(step) ?? EMPTY_TRIGGERS)
+        if (trigger.correction === correction) out.push({ step, trigger });
+  return out;
+}
+
 // -----------------------------------------------------------------------------
 // Reads, derived on demand.
 // -----------------------------------------------------------------------------
 
-/** Deleted itself or under a deleted row. Depth is at most 3. */
+/** Deleted itself or under a deleted row. Depth is at most 4: a correction's slide. */
 export function isGone(m: MethodModel, key: RowKey): boolean {
   for (let k: RowKey | null = key; k; k = m.parent.get(k) ?? null)
     if (m.deleted.has(k)) return true;
@@ -1112,9 +1369,34 @@ function usesChanged(m: MethodModel, step: RowKey): boolean {
   );
 }
 
-/** A step whose links or points of use are its only change shows as edited. */
+/** The saved triggers of a step whose correction stays: one of a deleted correction goes with it. */
+const baseLiveTriggers = (m: MethodModel, step: RowKey) =>
+  (m.baseTriggers.get(step) ?? EMPTY_TRIGGERS).filter(
+    (t) => !isGone(m, t.correction)
+  );
+
+/** A routing step whose results lead to other corrections than saved. */
+function triggersChanged(m: MethodModel, step: RowKey): boolean {
+  const all = m.triggers.get(step) ?? EMPTY_TRIGGERS;
+  const base = m.baseTriggers.get(step) ?? EMPTY_TRIGGERS;
+  if (all === base) return false;
+  const now = liveTriggers(m, step);
+  const was = baseLiveTriggers(m, step);
+  return (
+    now.length !== was.length ||
+    now.some(
+      (t) =>
+        !was.some(
+          (w) =>
+            w.id === t.id && w.correction === t.correction && sameResult(w, t)
+        )
+    )
+  );
+}
+
+/** A step whose links, points of use or triggers are its only change shows as edited. */
 const stepChanged = (m: MethodModel, step: RowKey) =>
-  linksChanged(m, step) || usesChanged(m, step);
+  linksChanged(m, step) || usesChanged(m, step) || triggersChanged(m, step);
 
 export function rowChange(m: MethodModel, key: RowKey): RowChange {
   const isNew = m.created.has(key);
@@ -1167,12 +1449,14 @@ export function countChanges(m: MethodModel): ChangeCounts {
         if ((!m.moved.has(key) || inPlace(m, key)) && placeChanged(m, key))
           counts.moved++;
       } else counts.edited++;
-  // A step whose only change is its links or points of use is edited too.
+  // A step whose only change is its links, points of use or triggers is edited too.
   for (const step of new Set([
     ...m.links.keys(),
     ...m.baseLinks.keys(),
     ...m.uses.keys(),
-    ...m.baseUses.keys()
+    ...m.baseUses.keys(),
+    ...m.triggers.keys(),
+    ...m.baseTriggers.keys()
   ]))
     if (
       !m.edits.has(step) &&
@@ -1189,14 +1473,41 @@ export function countChanges(m: MethodModel): ChangeCounts {
 
 const CHILD_ENTITIES = ["step", "tool", "parameter", "material"] as const;
 
+/** How a change names the level it edits: a saved correction by its id, a new one by its create's ref. */
+const levelRef = (m: MethodModel, level: RowKey): EntityRef =>
+  m.created.has(level)
+    ? { ref: levelLineage(level) }
+    : { lineageId: levelLineage(level) };
+
+/** A correction's values as a change carries them: the operation it goes back to by lineage. */
+function correctionFields(
+  m: MethodModel,
+  fields: Readonly<Record<string, unknown>>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(fields)) {
+    if (field === "id") continue;
+    if (field === "targetOperation") {
+      const row =
+        typeof value === "string" ? m.rows.get(value as RowKey) : undefined;
+      out.targetOperation = row ? { lineageId: row.lineageId } : null;
+    } else out[field] = value ?? null;
+  }
+  return out;
+}
+
 /**
  * PURE. The changeset the server's `methodChangeValidator` takes, and the
  * saved value of each field it updates (`baseValues`, keyed
  * `"{entity}:{lineageId}:{field}"`).
  *
  * Creates and moves walk the tree parents first, each row placed after its
- * sibling before it, so the server ends with the same order. Updates follow,
- * then deletes; a row the server deletes with its saved parent is not named.
+ * sibling before it, so the server ends with the same order: the routing,
+ * then each correction's own rows, each change naming its correction
+ * (`level`). Corrections are made after the rows they go back to, and
+ * triggers after the corrections they name. Updates follow, then deletes; a
+ * row the server deletes with its saved parent (or its correction) is not
+ * named.
  */
 export function toChangeset(m: MethodModel): {
   changes: MethodChange[];
@@ -1204,6 +1515,12 @@ export function toChangeset(m: MethodModel): {
 } {
   const changes: MethodChange[] = [];
   const ref = (key: RowKey) => ({ lineageId: m.rows.get(key)!.lineageId });
+  /** The change on the row's level: a correction's own row names it. */
+  const at = (level: RowKey | null, change: MethodChange): MethodChange =>
+    level ? { ...change, level: levelRef(m, level) } : change;
+  const corrections = (
+    m.children.get(groupKey(null, "correction")) ?? EMPTY_KEYS
+  ).filter((key) => !isGone(m, key));
 
   const placeGroup = (parent: RowKey | null, entity: MethodRowEntity) => {
     const list = m.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
@@ -1213,48 +1530,70 @@ export function toChangeset(m: MethodModel): {
       const position = ordered
         ? { position: { after: i === 0 ? null : ref(list[i - 1]!) } }
         : {};
+      const onRow = !isLevelRoot(parent);
       if (m.created.has(key)) {
-        changes.push({
-          op: "create",
-          entity,
-          ref: row.lineageId,
-          lineageId: row.lineageId,
-          ...(parent ? { parent: ref(parent) } : {}),
-          ...position,
-          fields: rowValues(row, m.edits.get(key)) as Record<string, unknown>
-        });
+        changes.push(
+          at(row.level, {
+            op: "create",
+            entity,
+            ref: row.lineageId,
+            lineageId: row.lineageId,
+            ...(onRow ? { parent: ref(parent!) } : {}),
+            ...position,
+            fields: rowValues(row, m.edits.get(key)) as Record<string, unknown>
+          })
+        );
       } else if (isMovable(entity) && m.moved.has(key) && !inPlace(m, key)) {
-        changes.push({
-          op: "move",
-          entity,
-          lineageId: row.lineageId,
-          to:
-            entity === "operation" || parent === row.baseParent
-              ? {}
-              : { operation: parent ? ref(parent) : null },
-          ...position
-        });
+        changes.push(
+          at(row.level, {
+            op: "move",
+            entity,
+            lineageId: row.lineageId,
+            to:
+              entity === "operation" || parent === row.baseParent
+                ? {}
+                : { operation: onRow ? ref(parent!) : null },
+            ...position
+          })
+        );
       }
     });
   };
+  const placeLevel = (root: RowKey | null) => {
+    placeGroup(root, "operation");
+    placeGroup(root, "material");
+    for (const operation of m.children.get(groupKey(root, "operation")) ??
+      EMPTY_KEYS) {
+      for (const entity of CHILD_ENTITIES) placeGroup(operation, entity);
+      for (const step of m.children.get(groupKey(operation, "step")) ??
+        EMPTY_KEYS)
+        placeGroup(step, "slide");
+    }
+  };
 
-  placeGroup(null, "operation");
-  placeGroup(null, "material");
-  for (const operation of m.children.get(groupKey(null, "operation")) ??
-    EMPTY_KEYS) {
-    for (const entity of CHILD_ENTITIES) placeGroup(operation, entity);
-    for (const step of m.children.get(groupKey(operation, "step")) ??
-      EMPTY_KEYS)
-      placeGroup(step, "slide");
+  placeLevel(null);
+  // New corrections after the operations they may go back to.
+  for (const key of corrections) {
+    if (!m.created.has(key)) continue;
+    const row = m.rows.get(key)!;
+    changes.push({
+      op: "create",
+      entity: "correction",
+      ref: row.lineageId,
+      fields: correctionFields(m, rowValues(row, m.edits.get(key)))
+    });
   }
+  for (const key of corrections) placeLevel(key);
 
   const baseValues: Record<string, unknown> = {};
   // Where each moved row sat at the base, so an approval can see a newer
   // move of it: its operation's lineage and its order.
   for (const change of changes) {
-    if (change.op !== "move") continue;
-    const key = rowKey(change.entity as MethodRowEntity, change.lineageId);
-    const row = m.rows.get(key);
+    // An approval reads the base of a job's rows: a correction's need none.
+    if (change.op !== "move" || change.level) continue;
+    const row = m.rows.get(
+      rowKey(change.entity as MethodRowEntity, change.lineageId)
+    );
     const column = ORDER_COLUMN[change.entity as MethodRowEntity];
     if (!row || !column) continue;
     const k = `${change.entity}:${change.lineageId}:position`;
@@ -1270,12 +1609,31 @@ export function toChangeset(m: MethodModel): {
   for (const [key, fields] of m.edits) {
     if (m.created.has(key) || isGone(m, key)) continue;
     const row = m.rows.get(key)!;
-    changes.push({
-      op: "update",
-      entity: row.entity,
-      lineageId: row.lineageId,
-      fields: Object.fromEntries(fields)
-    });
+    if (row.entity === "correction") {
+      const after = correctionFields(m, Object.fromEntries(fields));
+      const before = correctionFields(m, row.data);
+      changes.push({
+        op: "update",
+        entity: "correction",
+        lineageId: row.lineageId,
+        fields: after
+      });
+      for (const field of Object.keys(after)) {
+        const k = `correction:${row.lineageId}:${field}`;
+        baseValues[k] = k in m.baseValues ? m.baseValues[k] : before[field];
+      }
+      continue;
+    }
+    changes.push(
+      at(row.level, {
+        op: "update",
+        entity: row.entity,
+        lineageId: row.lineageId,
+        fields: Object.fromEntries(fields)
+      })
+    );
+    // Base values name routing rows: a correction's row needs none to commit.
+    if (row.level) continue;
     for (const field of fields.keys()) {
       const k = `${row.entity}:${row.lineageId}:${field}`;
       baseValues[k] =
@@ -1287,34 +1645,42 @@ export function toChangeset(m: MethodModel): {
   // part goes with it on the server, so it is not named.
   for (const step of new Set([...m.links.keys(), ...m.baseLinks.keys()])) {
     if (isGone(m, step) || !linksChanged(m, step)) continue;
+    const level = m.rows.get(step)!.level;
     const now = m.links.get(step) ?? EMPTY_LINKS;
     const was = m.baseLinks.get(step) ?? EMPTY_LINKS;
     const id = (l: StepLink) =>
       `${m.rows.get(l.target)!.lineageId}:${m.rows.get(step)!.lineageId}`;
     for (const w of was)
       if (!isGone(m, w.target) && !now.some((l) => sameLink(l, w)))
-        changes.push({ op: "delete", entity: w.entity, lineageId: id(w) });
+        changes.push(
+          at(level, { op: "delete", entity: w.entity, lineageId: id(w) })
+        );
     for (const l of now) {
       if (isGone(m, l.target)) continue;
       const saved = was.find((w) => sameLink(w, l));
       if (!saved)
-        changes.push({
-          op: "create",
-          entity: l.entity,
-          ref: id(l),
-          parent: ref(step),
-          fields:
-            l.entity === "toolStep"
-              ? { tool: ref(l.target) }
-              : { material: ref(l.target), quantity: l.quantity }
-        });
+        changes.push(
+          at(level, {
+            op: "create",
+            entity: l.entity,
+            ref: id(l),
+            parent: ref(step),
+            fields:
+              l.entity === "toolStep"
+                ? { tool: ref(l.target) }
+                : { material: ref(l.target), quantity: l.quantity }
+          })
+        );
       else if (saved.quantity !== l.quantity) {
-        changes.push({
-          op: "update",
-          entity: l.entity,
-          lineageId: id(l),
-          fields: { quantity: l.quantity }
-        });
+        changes.push(
+          at(level, {
+            op: "update",
+            entity: l.entity,
+            lineageId: id(l),
+            fields: { quantity: l.quantity }
+          })
+        );
+        if (level) continue;
         const k = `${l.entity}:${id(l)}:quantity`;
         baseValues[k] = k in m.baseValues ? m.baseValues[k] : saved.quantity;
       }
@@ -1325,6 +1691,7 @@ export function toChangeset(m: MethodModel): {
   // deleted step or kit line goes with it on the server, so it is not named.
   for (const step of new Set([...m.uses.keys(), ...m.baseUses.keys()])) {
     if (isGone(m, step) || !usesChanged(m, step)) continue;
+    const level = m.rows.get(step)!.level;
     const now = liveUses(m, m.uses.get(step) ?? EMPTY_USES);
     const was = liveUses(m, m.baseUses.get(step) ?? EMPTY_USES);
     // As the server names a use: `{kitLineage}:{itemId}:{stepLineage}`.
@@ -1332,50 +1699,111 @@ export function toChangeset(m: MethodModel): {
       `${m.rows.get(u.kit)!.lineageId}:${u.itemId}:${m.rows.get(step)!.lineageId}`;
     for (const w of was)
       if (!now.some((u) => sameUse(u, w.kit, w.itemId)))
-        changes.push({ op: "delete", entity: "materialUse", lineageId: id(w) });
+        changes.push(
+          at(level, { op: "delete", entity: "materialUse", lineageId: id(w) })
+        );
     for (const u of now) {
       const saved = was.find((w) => sameUse(w, u.kit, u.itemId));
       if (!saved)
-        changes.push({
-          op: "create",
-          entity: "materialUse",
-          ref: id(u),
-          parent: ref(step),
-          fields: {
-            kitMaterial: ref(u.kit),
-            itemId: u.itemId,
-            quantity: u.quantity
-          }
-        });
+        changes.push(
+          at(level, {
+            op: "create",
+            entity: "materialUse",
+            ref: id(u),
+            parent: ref(step),
+            fields: {
+              kitMaterial: ref(u.kit),
+              itemId: u.itemId,
+              quantity: u.quantity
+            }
+          })
+        );
       else if (saved.quantity !== u.quantity) {
-        changes.push({
-          op: "update",
-          entity: "materialUse",
-          lineageId: id(u),
-          fields: { quantity: u.quantity }
-        });
+        changes.push(
+          at(level, {
+            op: "update",
+            entity: "materialUse",
+            lineageId: id(u),
+            fields: { quantity: u.quantity }
+          })
+        );
+        if (level) continue;
         const k = `materialUse:${id(u)}:quantity`;
         baseValues[k] = k in m.baseValues ? m.baseValues[k] : saved.quantity;
       }
     }
   }
 
+  // Triggers after the corrections and steps they name. One of a deleted
+  // step or correction goes with it on the server, so it is not named.
+  const correctionRef = (key: RowKey): EntityRef =>
+    m.created.has(key)
+      ? { ref: m.rows.get(key)!.lineageId }
+      : { lineageId: m.rows.get(key)!.lineageId };
+  for (const step of new Set([
+    ...m.triggers.keys(),
+    ...m.baseTriggers.keys()
+  ])) {
+    if (isGone(m, step) || !triggersChanged(m, step)) continue;
+    const now = liveTriggers(m, step);
+    const base = m.baseTriggers.get(step) ?? EMPTY_TRIGGERS;
+    for (const w of base)
+      if (!isGone(m, w.correction) && !now.some((t) => t.id === w.id))
+        changes.push({
+          op: "delete",
+          entity: "correctionTrigger",
+          lineageId: w.id!
+        });
+    for (const t of now) {
+      const saved = t.id ? base.find((w) => w.id === t.id) : undefined;
+      if (!saved) {
+        const stepLineage = m.rows.get(step)!.lineageId;
+        changes.push({
+          op: "create",
+          entity: "correctionTrigger",
+          ref: `${stepLineage}|${t.listValue ?? t.measurementCondition}`,
+          parent: { lineageId: stepLineage },
+          fields: {
+            correction: correctionRef(t.correction),
+            listValue: t.listValue,
+            measurementCondition: t.measurementCondition
+          }
+        });
+      } else if (saved.correction !== t.correction) {
+        changes.push({
+          op: "update",
+          entity: "correctionTrigger",
+          lineageId: t.id!,
+          fields: { correction: correctionRef(t.correction) }
+        });
+        const k = `correctionTrigger:${t.id}:correction`;
+        baseValues[k] =
+          k in m.baseValues ? m.baseValues[k] : correctionRef(saved.correction);
+      }
+    }
+  }
+
   // A saved row the server deletes with its saved parent (a move of a deleted
-  // row is not sent). An item method's parts outlive their operation.
+  // row is not sent). An item method's parts outlive their operation; a
+  // deleted correction takes its own rows.
   for (const row of m.rows.values()) {
     if (m.created.has(row.key) || !isGone(m, row.key)) continue;
+    if (row.level && m.deleted.has(row.level)) continue;
     const up = row.baseParent;
     const cascades =
       up !== null &&
+      !isLevelRoot(up) &&
       !m.created.has(up) &&
       isGone(m, up) &&
       !(m.root.type === "make" && row.entity === "material");
     if (!cascades)
-      changes.push({
-        op: "delete",
-        entity: row.entity,
-        lineageId: row.lineageId
-      });
+      changes.push(
+        at(row.level, {
+          op: "delete",
+          entity: row.entity,
+          lineageId: row.lineageId
+        })
+      );
   }
 
   changes.push(...m.extra);
@@ -1392,52 +1820,79 @@ export function loadModel(
     changes: readonly MethodChange[];
     baseValues: Record<string, unknown>;
   } | null,
-  newLineageId: () => string
+  newLineageId: () => string,
+  levels?: ReadonlyMap<string, MethodDocument>
 ): MethodModel {
-  const m = buildModel(doc);
+  const m = buildModel(doc, levels);
   if (!draft) return m;
   const refs = new Map<string, RowKey>();
-  const find = (
-    entity: MethodRowEntity,
-    ref: EntityRef
-  ): RowKey | undefined => {
+  // undefined: the level is not on the method.
+  const levelFor = (
+    level: EntityRef | undefined
+  ): RowKey | null | undefined => {
+    if (!level) return null;
     const key =
-      "lineageId" in ref ? rowKey(entity, ref.lineageId) : refs.get(ref.ref);
-    return key && m.rows.has(key) && key.startsWith(`${entity}:`)
-      ? key
-      : undefined;
-  };
-  // undefined: the reference is not on the method.
-  const afterOf = (
-    entity: MethodRowEntity,
-    position: { after: EntityRef | null } | undefined
-  ): After | false => {
-    if (!position) return undefined;
-    if (position.after === null) return null;
-    return find(entity, position.after) ?? false;
+      "lineageId" in level
+        ? rowKey("correction", level.lineageId)
+        : refs.get(level.ref);
+    return key && m.rows.has(key) && isCorrectionKey(key) ? key : undefined;
   };
   const extra: MethodChange[] = [];
 
   for (const change of draft.changes) {
+    const level = levelFor(change.level);
+    if (level === undefined) {
+      extra.push(change);
+      continue;
+    }
+    const find = (entity: ModelEntity, ref: EntityRef): RowKey | undefined => {
+      const key =
+        "lineageId" in ref
+          ? rowKey(
+              entity,
+              ref.lineageId,
+              entity === "correction" ? null : level
+            )
+          : refs.get(ref.ref);
+      return key && m.rows.has(key) && key.startsWith(`${entity}:`)
+        ? key
+        : undefined;
+    };
+    // undefined: the reference is not on the method.
+    const afterOf = (
+      entity: ModelEntity,
+      position: { after: EntityRef | null } | undefined
+    ): After | false => {
+      if (!position) return undefined;
+      if (position.after === null) return null;
+      return find(entity, position.after) ?? false;
+    };
     let applied = false;
-    if (change.entity === "toolStep" || change.entity === "materialStep") {
-      applied = loadLink(m, change, find);
+    if (change.entity === "correction") {
+      applied = loadCorrection(m, change, find, refs, newLineageId);
+    } else if (change.entity === "correctionTrigger") {
+      applied = loadTrigger(m, change, find);
+    } else if (
+      change.entity === "toolStep" ||
+      change.entity === "materialStep"
+    ) {
+      applied = loadLink(m, change, find, level);
     } else if (change.entity === "materialUse") {
-      applied = loadUse(m, change, find);
+      applied = loadUse(m, change, find, level);
     } else if (change.op === "create" && isRowEntity(change.entity)) {
       const entity = change.entity;
       const parentEntity = PARENT_ENTITY[entity];
       const parent =
         change.parent && parentEntity
           ? find(parentEntity, change.parent)
-          : null;
+          : level;
       const after = afterOf(entity, change.position);
       const column = ORDER_COLUMN[entity];
       const { [column ?? ""]: _order, ...fields } = change.fields;
       const lineageId = change.lineageId ?? newLineageId();
       if (parent !== undefined && after !== false) {
         applied = !!createRow(m, { entity, parent, after, fields }, lineageId);
-        if (applied) refs.set(change.ref, rowKey(entity, lineageId));
+        if (applied) refs.set(change.ref, rowKey(entity, lineageId, level));
       }
     } else if (change.op === "update") {
       const entity =
@@ -1470,11 +1925,111 @@ export function loadModel(
   return m;
 }
 
+type Find = (entity: ModelEntity, ref: EntityRef) => RowKey | undefined;
+
+/** A draft's correction change laid over the model; false when the model cannot hold it. */
+function loadCorrection(
+  m: MethodModel,
+  change: MethodChange,
+  find: Find,
+  refs: Map<string, RowKey>,
+  newLineageId: () => string
+): boolean {
+  if (change.op === "move") return false;
+  const values = (fields: Record<string, unknown>) => {
+    const out: Record<string, unknown> = { ...fields };
+    if ("targetOperation" in fields) {
+      const target = fields.targetOperation as EntityRef | null | undefined;
+      out.targetOperation = target ? (find("operation", target) ?? null) : null;
+    }
+    return out;
+  };
+  if (change.op === "create") {
+    // The ref is the new correction's lineage, so its own rows' level stays one key.
+    const lineageId = change.ref || newLineageId();
+    const fields = {
+      name: "",
+      description: null,
+      returnTo: "Re-inspect",
+      targetOperation: null,
+      maxAttempts: null,
+      order: nextCorrectionOrder(m),
+      ...values(change.fields)
+    };
+    if (
+      !createRow(m, { entity: "correction", parent: null, fields }, lineageId)
+    )
+      return false;
+    refs.set(change.ref, rowKey("correction", lineageId));
+    return true;
+  }
+  const key = find("correction", change);
+  if (!key) return false;
+  if (change.op === "delete") {
+    deleteRows(m, [key]);
+    return true;
+  }
+  setFields(m, key, values(change.fields));
+  return true;
+}
+
+/** The step and trigger a saved trigger id names now. */
+function triggerById(m: MethodModel, id: string) {
+  for (const [step, list] of m.triggers) {
+    const trigger = list.find((t) => t.id === id);
+    if (trigger) return { step, trigger };
+  }
+  return null;
+}
+
+/** A draft's trigger change laid over the model; false when the model cannot hold it. */
+function loadTrigger(
+  m: MethodModel,
+  change: MethodChange,
+  find: Find
+): boolean {
+  const correctionOf = (value: unknown) =>
+    value && typeof value === "object"
+      ? find("correction", value as EntityRef)
+      : undefined;
+  if (change.op === "create") {
+    const step = change.parent && find("step", change.parent);
+    const correction = correctionOf(change.fields.correction);
+    if (!step || !correction) return false;
+    const listValue = change.fields.listValue;
+    const condition = change.fields.measurementCondition;
+    return !!setTrigger(
+      m,
+      step,
+      {
+        listValue: typeof listValue === "string" ? listValue : null,
+        measurementCondition:
+          condition === "Below Minimum" || condition === "Above Maximum"
+            ? condition
+            : null
+      },
+      correction
+    );
+  }
+  if (change.op !== "update" && change.op !== "delete") return false;
+  const found = triggerById(m, change.lineageId);
+  if (!found) return false;
+  if (change.op === "delete")
+    return !!setTrigger(m, found.step, found.trigger, null);
+  const fields = Object.keys(change.fields);
+  if (fields.length !== 1 || fields[0] !== "correction") return false;
+  const correction = correctionOf(change.fields.correction);
+  if (!correction) return false;
+  setTrigger(m, found.step, found.trigger, correction);
+  return true;
+}
+
 /** A draft's link change laid over the model; false when the model cannot hold it. */
 function loadLink(
   m: MethodModel,
   change: MethodChange,
-  find: (entity: MethodRowEntity, ref: EntityRef) => RowKey | undefined
+  find: Find,
+  level: RowKey | null
 ): boolean {
   const entity = change.entity as LinkEntity;
   const targetEntity = LINK_TARGET[entity];
@@ -1493,8 +2048,8 @@ function loadLink(
   if (change.op !== "update" && change.op !== "delete") return false;
   const [targetLineage, stepLineage, ...rest] = change.lineageId.split(":");
   if (!targetLineage || !stepLineage || rest.length > 0) return false;
-  const step = rowKey("step", stepLineage);
-  const target = rowKey(targetEntity, targetLineage);
+  const step = rowKey("step", stepLineage, level);
+  const target = rowKey(targetEntity, targetLineage, level);
   if (!m.rows.has(step) || !m.rows.has(target)) return false;
   if (change.op === "delete") return !!unlinkStep(m, step, { entity, target });
   const linked = (m.links.get(step) ?? EMPTY_LINKS).some((l) =>
@@ -1519,7 +2074,8 @@ function loadLink(
 function loadUse(
   m: MethodModel,
   change: MethodChange,
-  find: (entity: MethodRowEntity, ref: EntityRef) => RowKey | undefined
+  find: Find,
+  level: RowKey | null
 ): boolean {
   if (change.op === "create") {
     const ref = change.fields.kitMaterial as EntityRef | undefined;
@@ -1534,8 +2090,8 @@ function loadUse(
   const [kitLineage, itemId, stepLineage, ...rest] =
     change.lineageId.split(":");
   if (!kitLineage || !itemId || !stepLineage || rest.length > 0) return false;
-  const step = rowKey("step", stepLineage);
-  const kit = rowKey("material", kitLineage);
+  const step = rowKey("step", stepLineage, level);
+  const kit = rowKey("material", kitLineage, level);
   if (change.op === "delete") return !!removeKitUse(m, step, kit, itemId);
   const used = (m.uses.get(step) ?? EMPTY_USES).some((u) =>
     sameUse(u, kit, itemId)
@@ -1554,6 +2110,30 @@ function loadUse(
 /** A refusal or conflict's row: `"{entity}:{key}"`, a work instruction its operation's. Link entities keep their own entity. */
 export const issueKey = (entity: MethodEntity, key: string) =>
   `${entity === "workInstruction" ? "operation" : entity}:${key}`;
+
+/**
+ * PURE. The row a refusal is shown on: `issueKey`, on its correction's level
+ * when it names one. A trigger's refusal is its step's: by the saved
+ * trigger's id, or the ref `toChangeset` gives a new one.
+ */
+export function refusalRowKey(
+  m: MethodModel,
+  refusal: { entity: MethodEntity; key: string; level?: EntityRef }
+): string {
+  if (refusal.entity === "correctionTrigger") {
+    const [stepLineage, result] = refusal.key.split("|");
+    if (result !== undefined && stepLineage) return rowKey("step", stepLineage);
+    return (
+      triggerById(m, refusal.key)?.step ?? `correctionTrigger:${refusal.key}`
+    );
+  }
+  if (!refusal.level) return issueKey(refusal.entity, refusal.key);
+  const lineage =
+    "lineageId" in refusal.level ? refusal.level.lineageId : refusal.level.ref;
+  const entity =
+    refusal.entity === "workInstruction" ? "operation" : refusal.entity;
+  return `${entity}:${lineage}/${refusal.key}`;
+}
 
 const operationNumberCache = new WeakMap<
   readonly RowKey[],
@@ -1586,7 +2166,12 @@ export function savedOperationNumber(
   if (m.created.has(key) || !m.rows.has(key)) return null;
   const order = (k: RowKey) => Number(m.rows.get(k)!.data.order);
   const saved = [...m.rows.keys()]
-    .filter((k) => k.startsWith("operation:") && !m.created.has(k))
+    .filter(
+      (k) =>
+        k.startsWith("operation:") &&
+        !m.created.has(k) &&
+        m.rows.get(k)!.level === m.rows.get(key)!.level
+    )
     .sort((a, b) => order(a) - order(b));
   const index = saved.indexOf(key);
   return index === -1 ? null : index + 1;
@@ -1684,8 +2269,8 @@ function currentOrder(m: MethodModel, key: RowKey): OperationOrder {
   );
 }
 
-function sequenceEntry(m: MethodModel) {
-  const list = m.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+function sequenceEntry(m: MethodModel, level: RowKey | null = null) {
+  const list = m.children.get(groupKey(level, "operation")) ?? EMPTY_KEYS;
   const orders = list.map((key) => currentOrder(m, key));
   const cached = sequenceCache.get(list);
   // The list is replaced by a create, move or delete; an order edit is not,
@@ -1719,6 +2304,43 @@ export function operationSequences(
   return sequenceEntry(m).sequences;
 }
 
+/**
+ * PURE. An operation's place on its own level: the routing's (`operationSequences`)
+ * or, for a correction's operation, among that correction's operations, numbered
+ * from 1. Null for no operation.
+ */
+export function operationSequence(
+  m: MethodModel,
+  key: RowKey
+): OperationSequence | null {
+  return (
+    sequenceEntry(m, m.rows.get(key)?.level ?? null).sequences.get(key) ?? null
+  );
+}
+
+/**
+ * PURE. The label an operation shows on its level ("8", "8a"); a
+ * correction's operations count from 1 apart from the routing's. "" for none.
+ */
+export function operationLabel(m: MethodModel, key: RowKey): string {
+  return sequenceEntry(m, m.rows.get(key)?.level ?? null).labels.get(key) ?? "";
+}
+
+const correctionNumberCache = new WeakMap<
+  readonly RowKey[],
+  ReadonlyMap<RowKey, number>
+>();
+
+/** PURE. Each correction's number ("C2"): 1, 2, 3… by its place. Cached by the list. */
+export function correctionNumbers(m: MethodModel): ReadonlyMap<RowKey, number> {
+  const list = m.children.get(groupKey(null, "correction")) ?? EMPTY_KEYS;
+  const cached = correctionNumberCache.get(list);
+  if (cached) return cached;
+  const numbers = new Map(list.map((key, i) => [key, i + 1] as const));
+  correctionNumberCache.set(list, numbers);
+  return numbers;
+}
+
 /** PURE. The label a saved operation had before the draft, by its saved order and grouping; null for a new one. */
 export function savedOperationLabel(
   m: MethodModel,
@@ -1727,7 +2349,12 @@ export function savedOperationLabel(
   if (m.created.has(key) || !m.rows.has(key)) return null;
   const order = (k: RowKey) => Number(m.rows.get(k)!.data.order);
   const saved = [...m.rows.keys()]
-    .filter((k) => k.startsWith("operation:") && !m.created.has(k))
+    .filter(
+      (k) =>
+        k.startsWith("operation:") &&
+        !m.created.has(k) &&
+        m.rows.get(k)!.level === m.rows.get(key)!.level
+    )
     .sort((a, b) => order(a) - order(b));
   return (
     sequencesOf(

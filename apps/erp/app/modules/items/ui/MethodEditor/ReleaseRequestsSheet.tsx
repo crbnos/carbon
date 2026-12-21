@@ -75,6 +75,7 @@ export function ReleaseRequestStatusPill({
  * count of those waiting on an approver.
  */
 export function ReleaseRequestsButton({ itemId }: { itemId: string }) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const releases = useMethodReleases(itemId);
   const pending = (releases.data ?? []).filter(
@@ -83,11 +84,14 @@ export function ReleaseRequestsButton({ itemId }: { itemId: string }) {
   return (
     <>
       <Button
+        aria-label={t`Requests`}
         variant="secondary"
         leftIcon={<LuInbox />}
         onClick={() => setOpen(true)}
       >
-        <Trans>Requests</Trans>
+        <span className="hidden @min-[72rem]:inline">
+          <Trans>Requests</Trans>
+        </span>
         {pending > 0 && (
           <Badge variant="secondary" className="ml-1 tabular-nums">
             {pending}

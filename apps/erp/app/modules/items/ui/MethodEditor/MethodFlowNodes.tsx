@@ -39,7 +39,7 @@ import { ConsumptionMark } from "./MaterialFacts";
 import { useFlowEdgeLabel } from "./MethodFlowEdges";
 import { useWarningText } from "./MethodWarnings";
 import { useSelection } from "./selection";
-import { useLabels } from "./state/hooks";
+import { useLabels, useMethodEditor } from "./state/hooks";
 import type { RowKey } from "./state/model";
 
 /** A box's width; `MethodFlow` spaces the columns by it. */
@@ -527,8 +527,13 @@ function OperationNodeImpl(props: NodeProps) {
 
 /** A correction: its operations in order, under the operation it fixes. */
 function CorrectionNodeImpl(props: NodeProps) {
-  const { node, warnings } = nodeData<"correction">(props);
+  const { node, warnings, onSelect } = nodeData<"correction">(props);
   const { t } = useLingui();
+  const { selected } = useSelection();
+  // An item method's correction is a row of the editor: a click opens it.
+  // A job's is the document's alone.
+  const rowKey = `correction:${node.correction.id}` as RowKey;
+  const editable = useMethodEditor((s) => s.model.rows.has(rowKey));
   const labels = useLabels();
   const labelOf = useFlowEdgeLabel();
   const correction = node.correction;
@@ -620,6 +625,11 @@ function CorrectionNodeImpl(props: NodeProps) {
           <Trans>On to the next operation, without a second check.</Trans>
         )}
       </Fact>
+      {editable && (
+        <div className="text-muted-foreground">
+          <Trans>Click to edit the correction.</Trans>
+        </div>
+      )}
     </>
   );
   return (
@@ -649,9 +659,30 @@ function CorrectionNodeImpl(props: NodeProps) {
         className={hidden}
       />
       <Hover content={details}>
+        {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a button when it opens the correction */}
         <div
+          role={editable ? "button" : undefined}
+          tabIndex={editable ? 0 : undefined}
+          aria-label={editable ? correction.name : undefined}
+          onClick={editable ? () => onSelect(rowKey) : undefined}
+          onKeyDown={
+            editable
+              ? (event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onSelect(rowKey);
+                  }
+                }
+              : undefined
+          }
           style={{ width: CORRECTION_WIDTH }}
-          className="cursor-default rounded-lg border border-dashed border-muted-foreground/60 bg-card px-3 py-2 shadow-sm"
+          className={cn(
+            "rounded-lg border border-dashed border-muted-foreground/60 bg-card px-3 py-2 shadow-sm",
+            editable
+              ? "nodrag cursor-pointer hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              : "cursor-default",
+            selected.has(rowKey) && "ring-2 ring-primary"
+          )}
         >
           <div className="flex h-5 items-center gap-1.5 text-xs font-semibold">
             <LuRotateCcw className="size-3.5 shrink-0 text-muted-foreground" />

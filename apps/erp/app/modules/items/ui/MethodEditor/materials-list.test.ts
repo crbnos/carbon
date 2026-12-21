@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { MethodDocument, MethodRecorded } from "../../items.utils";
-import { buildMaterialsList } from "./materials-list";
-import { buildModel } from "./state/model";
+import { buildCorrectionMaterials, buildMaterialsList } from "./materials-list";
+import { buildModel, createRow, rowKey } from "./state/model";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -263,5 +263,59 @@ describe("buildMaterialsList", () => {
       required: 9,
       tracked: []
     });
+  });
+});
+
+describe("buildCorrectionMaterials", () => {
+  it("lists each correction's own parts under its number and name, drafts included, and none of the routing's", () => {
+    const d: MethodDocument = {
+      ...head,
+      correctionRows: { correction: [], correctionTrigger: [] }
+    };
+    const model = buildModel(d);
+    createRow(
+      model,
+      {
+        entity: "correction",
+        parent: null,
+        fields: { name: "Regrind", returnTo: "Re-inspect", order: 1 }
+      },
+      "c1"
+    );
+    const correction = rowKey("correction", "c1");
+    createRow(
+      model,
+      {
+        entity: "operation",
+        parent: correction,
+        fields: { description: "Grind" }
+      },
+      "o1"
+    );
+    createRow(
+      model,
+      {
+        entity: "material",
+        parent: rowKey("operation", "o1", correction),
+        fields: { itemId: "FS-9009", quantity: 2 }
+      },
+      "m1"
+    );
+    const corrections = buildCorrectionMaterials(model, d);
+    expect(
+      corrections.map((c) => [
+        c.correction,
+        c.number,
+        c.name,
+        c.groups.map((g) => [g.operation, g.label, g.rows.map((r) => r.itemId)])
+      ])
+    ).toEqual([
+      [correction, 1, "Regrind", [["operation:c1/o1", "1", ["FS-9009"]]]]
+    ]);
+    expect(
+      buildMaterialsList(model, d)
+        .flatMap((g) => g.rows)
+        .map((r) => r.itemId)
+    ).not.toContain("FS-9009");
   });
 });

@@ -12,6 +12,7 @@ import {
   isGone,
   isOff,
   type MethodModel,
+  liveTriggers,
   partsOffOperation,
   type RowKey,
   rowValues
@@ -73,7 +74,28 @@ export function methodWarnings(
       blocks: BLOCKING.has(code)
     });
 
-  for (const w of methodFlowWarnings(flow)) push(w.code, w.target);
+  // The model's corrections, drafts included: one no step result leads to.
+  const corrections = (
+    model.children.get(groupKey(null, "correction")) ?? EMPTY_KEYS
+  ).filter((key) => !isGone(model, key));
+  const reached = new Set<RowKey>();
+  for (const op of model.children.get(groupKey(null, "operation")) ??
+    EMPTY_KEYS)
+    for (const step of model.children.get(groupKey(op, "step")) ?? EMPTY_KEYS)
+      for (const trigger of liveTriggers(model, step))
+        reached.add(trigger.correction);
+
+  for (const w of methodFlowWarnings(flow)) {
+    // The model says which of its corrections are reached, edits included.
+    if (
+      w.code === "unreachable-correction" &&
+      model.rows.has(w.target as RowKey)
+    )
+      continue;
+    push(w.code, w.target);
+  }
+  for (const correction of corrections)
+    if (!reached.has(correction)) push("unreachable-correction", correction);
 
   for (const [material] of partsOffOperation(model))
     push("part-off-operation", material);

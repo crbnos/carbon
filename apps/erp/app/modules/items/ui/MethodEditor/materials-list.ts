@@ -9,12 +9,13 @@ import {
 } from "@carbon/lib/production/consumption";
 import type { MethodDocument, MethodRecorded } from "../../items.utils";
 import {
+  correctionNumbers,
   EMPTY_KEYS,
   groupKey,
   isGone,
   isOff,
   type MethodModel,
-  operationLabels,
+  operationLabel,
   type RowKey,
   rowValues
 } from "./state/model";
@@ -103,17 +104,18 @@ export function storageUnitIdsOf(
  * because the floor consumes it there (`consumption.at.byDefault`). A group
  * is listed only when it holds a line or a kit part's point of use: an
  * operation that consumes nothing has nothing to show. Deleted rows are left
- * out; lines under an operation that is off stay, marked `off`.
+ * out; lines under an operation that is off stay, marked `off`. `level` is
+ * a correction whose own parts to list instead of the routing's.
  */
 export function buildMaterialsList(
   model: MethodModel,
   head: Pick<MethodDocument, "kitContents" | "labels" | "childMethods">,
-  recorded?: MethodRecorded
+  recorded?: MethodRecorded,
+  level: RowKey | null = null
 ): MaterialGroup[] {
   const values = (key: RowKey) =>
     rowValues(model.rows.get(key)!, model.edits.get(key));
-  const opKeys = model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
-  const labels = operationLabels(model);
+  const opKeys = model.children.get(groupKey(level, "operation")) ?? EMPTY_KEYS;
   const firstOperation =
     opKeys.find((key) => !isOff(model, key)) ?? opKeys[0] ?? null;
 
@@ -221,7 +223,7 @@ export function buildMaterialsList(
     };
   };
 
-  const loose = (model.children.get(groupKey(null, "material")) ?? EMPTY_KEYS)
+  const loose = (model.children.get(groupKey(level, "material")) ?? EMPTY_KEYS)
     .filter((key) => !isGone(model, key))
     .map((key) => toRow(key, null));
 
@@ -239,10 +241,45 @@ export function buildMaterialsList(
     return [
       {
         operation: op,
-        label: labels.get(op) ?? null,
+        label: operationLabel(model, op) || null,
         name: text(values(op).description) || null,
         rows
       }
     ];
   });
+}
+
+/** A correction's own parts: its number ("C1"), its name and its part groups. */
+export type CorrectionMaterials = {
+  correction: RowKey;
+  number: number;
+  name: string;
+  groups: MaterialGroup[];
+};
+
+/**
+ * PURE. Each correction's own parts, as `buildMaterialsList` groups the
+ * routing's, in the corrections' order, drafts included. A correction with
+ * no parts is left out.
+ */
+export function buildCorrectionMaterials(
+  model: MethodModel,
+  head: Pick<MethodDocument, "kitContents" | "labels" | "childMethods">
+): CorrectionMaterials[] {
+  const numbers = correctionNumbers(model);
+  return (model.children.get(groupKey(null, "correction")) ?? EMPTY_KEYS)
+    .filter((key) => !isGone(model, key))
+    .flatMap((correction) => {
+      const groups = buildMaterialsList(model, head, undefined, correction);
+      if (groups.length === 0) return [];
+      const row = model.rows.get(correction)!;
+      return [
+        {
+          correction,
+          number: numbers.get(correction) ?? 0,
+          name: text(rowValues(row, model.edits.get(correction)).name),
+          groups
+        }
+      ];
+    });
 }

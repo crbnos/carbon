@@ -23,6 +23,8 @@ import {
 import { useSelection } from "./selection";
 import { useLabels, useMethodEditor } from "./state/hooks";
 import {
+  correctionNumbers,
+  operationLabel,
   operationLabels,
   partsOffOperation,
   type RowKey,
@@ -154,35 +156,60 @@ export function MethodWarningsButton() {
   if (warnings.length === 0) return null;
 
   const opLabels = operationLabels(model);
+  const numbers = correctionNumbers(model);
   const blocks = warnings.some((w) => w.blocks);
-  const groups = new Map<RowKey | null, MethodWarning[]>();
+  /** A correction's warnings, and its own rows', go under "Corrections". */
+  const CORRECTIONS = "corrections";
+  const groupOf = (w: MethodWarning): RowKey | typeof CORRECTIONS | null =>
+    w.target.startsWith("correction:") ||
+    (w.operation && model.rows.get(w.operation)?.level)
+      ? CORRECTIONS
+      : w.operation;
+  const groups = new Map<RowKey | typeof CORRECTIONS | null, MethodWarning[]>();
   for (const w of warnings) {
-    const list = groups.get(w.operation) ?? [];
+    const group = groupOf(w);
+    const list = groups.get(group) ?? [];
     list.push(w);
-    groups.set(w.operation, list);
+    groups.set(group, list);
   }
   const ordered = [...groups.entries()].sort(([a], [b]) => {
     const order = [...opLabels.keys()];
-    const rank = (k: RowKey | null) => (k ? order.indexOf(k) : Infinity);
+    const rank = (k: RowKey | typeof CORRECTIONS | null) =>
+      k === CORRECTIONS
+        ? Number.MAX_SAFE_INTEGER
+        : k
+          ? order.indexOf(k)
+          : Infinity;
     return rank(a) - rank(b);
   });
   const off = partsOffOperation(model);
 
+  /** "C1 · " before a row of a correction's own. */
+  const levelPrefix = (key: RowKey) => {
+    const level = model.rows.get(key)?.level;
+    return level ? `C${numbers.get(level) ?? ""} · ` : "";
+  };
   const nameOf = (target: string): string => {
-    if (target.startsWith("correction:")) return t`Correction`;
     const key = target as RowKey;
     const row = model.rows.get(key);
-    if (!row) return "";
+    if (!row) return target.startsWith("correction:") ? t`Correction` : "";
     const v = rowValues(row, model.edits.get(key));
     switch (row.entity) {
+      case "correction": {
+        const number = numbers.get(key) ?? "";
+        const name = String(v.name ?? "");
+        return t`C${number} · ${name}`;
+      }
       case "material":
         return (
           labels.items[String(v.itemId)]?.readableIdWithRevision ?? t`Part`
         );
       case "step":
-        return String(v.name ?? "");
-      case "operation":
-        return t`Op ${opLabels.get(key) ?? ""}`;
+        return `${levelPrefix(key)}${String(v.name ?? "")}`;
+      case "operation": {
+        const label = operationLabel(model, key);
+        return `${levelPrefix(key)}${t`Op ${label}`}`;
+      }
       default:
         return "";
     }
@@ -214,7 +241,9 @@ export function MethodWarningsButton() {
             className="border-b border-border last:border-b-0"
           >
             <h3 className="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
-              {operation ? (
+              {operation === CORRECTIONS ? (
+                <Trans>Corrections</Trans>
+              ) : operation ? (
                 <Trans>Op {opLabels.get(operation) ?? ""}</Trans>
               ) : (
                 <Trans>Whole method</Trans>
@@ -223,7 +252,7 @@ export function MethodWarningsButton() {
             <ul className="pb-1.5">
               {list.map((w) => {
                 const move = off.get(w.target as RowKey);
-                const canSelect = !w.target.startsWith("correction:");
+                const canSelect = model.rows.has(w.target as RowKey);
                 return (
                   <li
                     key={`${w.code}:${w.target}`}

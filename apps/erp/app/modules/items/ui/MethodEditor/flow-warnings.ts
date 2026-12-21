@@ -54,8 +54,11 @@ export function methodFlowWarnings(input: FlowInput): FlowWarning[] {
     // normal case. Warn only when no value is left to continue the routing.
     // An Inspection step maps one result, its fail, so its pass continues.
     for (const step of op.steps) {
-      if (step.type !== "List" || !step.id) continue;
-      const mapped = mappedValues.get(step.id);
+      if (step.type !== "List") continue;
+      // An item method's triggers name a step by key; a job's, by id.
+      const mapped =
+        mappedValues.get(step.key) ??
+        (step.id ? mappedValues.get(step.id) : undefined);
       if (!mapped || step.listValues.length === 0) continue;
       if (step.listValues.every((value) => mapped.has(value)))
         warnings.push({ code: "no-continuing-result", target: step.key });
@@ -90,9 +93,10 @@ export function methodFlowWarnings(input: FlowInput): FlowWarning[] {
   );
   const numberOfStep = new Map(
     input.operations.flatMap((op) =>
-      op.steps.flatMap((step) =>
-        step.id ? [[step.id, op.number] as const] : []
-      )
+      op.steps.flatMap((step) => [
+        [step.key as string, op.number] as const,
+        ...(step.id ? [[step.id, op.number] as const] : [])
+      ])
     )
   );
 

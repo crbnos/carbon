@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { LuChevronRight, LuNetwork } from "react-icons/lu";
 import { useQuantityFormatter } from "~/hooks";
 import {
+  buildCorrectionMaterials,
   buildMaterialsList,
   type KitPart,
   type MaterialGroup,
@@ -18,6 +19,7 @@ import { useSelection } from "./selection";
 import { useLabels, useMethodEditor } from "./state/hooks";
 import {
   type MethodModel,
+  operationLabel,
   operationLabels,
   type RowKey,
   rowValues
@@ -37,7 +39,8 @@ const OP_CHIP =
 /**
  * The BOM tab: each part under the operation that consumes it, with where it
  * comes from, how it is tracked and consumed, and the steps that use it. A kit
- * opens to its parts and the steps they go to.
+ * opens to its parts and the steps they go to. Each correction's own parts
+ * follow, under its number and name.
  */
 export function BomView({
   header,
@@ -63,10 +66,21 @@ function BomList({
 }) {
   const model = useMethodEditor((s) => s.model);
   const head = useMethodEditor((s) => s.head);
+  // A correction's own parts are named in its own document's labels.
+  const itemLabels = useMethodEditor((s) => s.labels);
   // The model changes in place: `version` renders the list again when it does.
   useMethodEditor((s) => s.version);
   const groups = buildMaterialsList(model, head, head.recorded);
-  const labels = operationLabels(model);
+  const corrections = buildCorrectionMaterials(model, {
+    ...head,
+    labels: itemLabels
+  });
+  // The routing's operations, then each correction's: their own numbers.
+  const labels = new Map(operationLabels(model));
+  for (const correction of corrections)
+    for (const group of correction.groups)
+      if (group.operation)
+        labels.set(group.operation, operationLabel(model, group.operation));
   const isJob = !!head.recorded;
   const { primary, select } = useSelection();
   const [open, setOpen] = useState<ReadonlySet<RowKey>>(() => new Set());
@@ -80,7 +94,7 @@ function BomList({
     []
   );
 
-  if (groups.length === 0) {
+  if (groups.length === 0 && corrections.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-muted-foreground">
         <Trans>No parts on this method.</Trans>
@@ -133,6 +147,40 @@ function BomList({
             onSelect={(key) => select([key])}
             onOpenChild={onOpenChild}
           />
+        ))}
+        {corrections.length > 0 && (
+          <h3 className="col-span-full mt-6 border-t border-border px-3.5 pt-3 text-sm font-semibold">
+            <Trans>Corrections</Trans>
+          </h3>
+        )}
+        {corrections.map((correction) => (
+          <section key={correction.correction} className="contents">
+            <button
+              type="button"
+              onClick={() => select([correction.correction])}
+              className="col-span-full flex min-w-0 items-center gap-2 px-3.5 pt-3 text-left text-sm leading-6 hover:underline"
+            >
+              <span className={OP_CHIP}>
+                <Trans>C{correction.number}</Trans>
+              </span>
+              <span className="truncate font-semibold" title={correction.name}>
+                {correction.name}
+              </span>
+            </button>
+            {correction.groups.map((group) => (
+              <Group
+                key={group.operation ?? correction.correction}
+                group={group}
+                model={model}
+                labels={labels}
+                primary={primary}
+                open={open}
+                onToggle={toggle}
+                onSelect={(key) => select([key])}
+                onOpenChild={onOpenChild}
+              />
+            ))}
+          </section>
         ))}
       </div>
     </div>

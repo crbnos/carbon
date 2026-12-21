@@ -17,10 +17,7 @@ import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import { useRouteData } from "~/hooks";
 import { usePermissions } from "~/hooks/usePermissions";
-import {
-  getMethodCorrectionsData,
-  getRevisionLock
-} from "~/modules/items/items.service";
+import { getRevisionLock } from "~/modules/items/items.service";
 import { getConfigurationParameters } from "~/modules/items/items.utils";
 import type { PartSummary } from "~/modules/items/types";
 import {
@@ -32,10 +29,8 @@ import {
   BillOfProcess,
   ItemDocuments,
   MakeMethodTools,
-  MethodCorrections,
   ReleaseLockAlert
 } from "~/modules/items/ui/Item";
-import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
 import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
 import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import type {
@@ -123,13 +118,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // A subcomponent opens on its top-level item's route, so its type can differ
   // from the route's: the Files card checks permissions and records uploads by it.
-  const [methodCorrections, subItem] = await Promise.all([
-    getMethodCorrectionsData(client, makeMethodId, companyId),
-    api.items.getItem({ id: makeMethod.data.itemId }).then(dataOrThrow)
-  ]);
+  const subItem = await api.items
+    .getItem({ id: makeMethod.data.itemId })
+    .then(dataOrThrow);
 
   return {
-    corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
     methodSummary: methodSummary.data,
@@ -273,15 +266,6 @@ export default function PartMakeMethodPage() {
           />
         </>
       )}
-      <MethodCorrections
-        key={`corrections:${makeMethod.id}`}
-        makeMethod={makeMethod}
-        {...loaderData.corrections}
-        routingOperations={methodOperations}
-        tags={tags}
-        revisionStatus={revisionStatus}
-        releaseControl={releaseControl}
-      />
       {permissions.is("employee") && (
         <DeferredFiles resolve={loaderData.files}>
           {(files) => (

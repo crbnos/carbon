@@ -11,15 +11,39 @@ import {
   methodDocumentFromJson
 } from "../../../items.utils";
 import { countChanges } from "./model";
-import type { MethodEditorState } from "./store";
+import type { MethodEditorState, MethodHead } from "./store";
 
-/** The saved method as the server has it now, or null when it cannot be read. */
-export async function fetchHead(
-  root: MethodRoot
-): Promise<MethodDocument | null> {
+/**
+ * The saved method as the server has it now, with each correction's own
+ * rows on an item method, or null when it cannot be read.
+ */
+export async function fetchHead(root: MethodRoot): Promise<MethodHead | null> {
   const response = await fetch(path.to.api.methodDocument(root.type, root.id));
   if (!response.ok) return null;
-  return methodDocumentFromJson((await response.json()) as MethodDocumentJson);
+  const head = methodDocumentFromJson(
+    (await response.json()) as MethodDocumentJson
+  );
+  const ids = (head.correctionRows?.correction ?? []).map((c) => c.id);
+  if (root.type !== "make" || ids.length === 0) return head;
+  const levels = await fetch(
+    path.to.api.methodCorrectionDocuments(root.id, ids)
+  );
+  if (!levels.ok) return null;
+  return {
+    ...head,
+    levels: correctionLevels(
+      (await levels.json()) as Record<string, MethodDocumentJson>
+    )
+  };
+}
+
+/** Each correction's own document, read back from its JSON. */
+export function correctionLevels(
+  json: Record<string, MethodDocumentJson>
+): ReadonlyMap<string, MethodDocument> {
+  return new Map(
+    Object.entries(json).map(([id, doc]) => [id, methodDocumentFromJson(doc)])
+  );
 }
 
 /**
@@ -28,7 +52,7 @@ export async function fetchHead(
  */
 export async function reloadHead(
   store: StoreApi<MethodEditorState>
-): Promise<MethodDocument | null> {
+): Promise<MethodHead | null> {
   const head = await fetchHead(store.getState().root);
   if (!head) return null;
   const state = store.getState();

@@ -6,7 +6,6 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import type { JSONContent } from "@carbon/react";
 import { Alert, AlertDescription, Menubar, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -16,10 +15,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import { usePermissions } from "~/hooks/usePermissions";
-import {
-  getMethodCorrectionsData,
-  getRevisionLock
-} from "~/modules/items/items.service";
+import { getRevisionLock } from "~/modules/items/items.service";
 import {
   ChangeNoticeDraftLockReason,
   getChangeNoticeDraftLock
@@ -27,10 +23,8 @@ import {
 import {
   ItemDocuments,
   MakeMethodTools,
-  MethodCorrections,
   ReleaseLockAlert
 } from "~/modules/items/ui/Item";
-import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
 import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
 import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import type { ItemType } from "~/modules/shared/types";
@@ -45,14 +39,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
 
-  const [makeMethod, methodOperations, tags, methodSummary, revisionLock] =
-    await Promise.all([
-      api.items.getMakeMethodById({ makeMethodId }),
-      api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
-      api.shared.getTagsList({ table: "operation" }),
-      api.items.getMethodSummary({ root: { type: "make", id: makeMethodId } }),
-      getRevisionLock(client, { itemId, companyId })
-    ]);
+  const [makeMethod, methodSummary, revisionLock] = await Promise.all([
+    api.items.getMakeMethodById({ makeMethodId }),
+    api.items.getMethodSummary({ root: { type: "make", id: makeMethodId } }),
+    getRevisionLock(client, { itemId, companyId })
+  ]);
 
   if (makeMethod.error) {
     throw redirect(
@@ -64,15 +55,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  if (methodOperations.error) {
-    throw redirect(
-      path.to.toolDetails(itemId),
-      await flash(
-        request,
-        error(methodOperations.error, "Failed to load method operations")
-      )
-    );
-  }
   if (methodSummary.error) {
     throw redirect(
       path.to.toolDetails(itemId),
@@ -82,32 +64,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // A subcomponent opens on its top-level item's route, so its type can differ
   // from the route's: the Files card checks permissions and records uploads by it.
-  const [methodCorrections, subItem] = await Promise.all([
-    getMethodCorrectionsData(client, makeMethodId, companyId),
-    api.items.getItem({ id: makeMethod.data.itemId }).then(dataOrThrow)
-  ]);
+  const subItem = await api.items
+    .getItem({ id: makeMethod.data.itemId })
+    .then(dataOrThrow);
 
   return {
-    corrections: toMethodCorrectionsProps(methodCorrections.data),
     itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
     methodSummary: methodSummary.data,
-    methodOperations:
-      methodOperations.data?.map((operation) => ({
-        ...operation,
-        description: operation.description ?? "",
-        procedureId: operation.procedureId ?? undefined,
-        assemblyInstructionId: operation.assemblyInstructionId ?? undefined,
-        inspectionDocumentId: operation.inspectionDocumentId ?? undefined,
-        operationSupplierProcessId:
-          operation.operationSupplierProcessId ?? undefined,
-        operationMinimumCost: operation.operationMinimumCost ?? 0,
-        operationLeadTime: operation.operationLeadTime ?? 0,
-        operationUnitCost: operation.operationUnitCost ?? 0,
-        tags: operation.tags ?? [],
-        workCenterId: operation.workCenterId ?? undefined,
-        workInstruction: operation.workInstruction as JSONContent | null
-      })) ?? [],
     model: api.shared
       .getModelByItemId({ itemId: makeMethod.data.itemId })
       .then(dataOrThrow),
@@ -115,7 +79,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .getItemFiles({ itemId: makeMethod.data.itemId })
       .then(dataOrThrow),
     makeMethods: api.items.getMakeMethods({ itemId: makeMethod.data.itemId }),
-    tags: tags.data ?? [],
     revisionStatus: revisionLock.revisionStatus,
     releaseControl: revisionLock.releaseControl
   };
@@ -125,14 +88,8 @@ export default function ToolMakeMethodPage() {
   const { t } = useLingui();
   const loaderData = useLoaderData<typeof loader>();
   const permissions = usePermissions();
-  const {
-    makeMethod,
-    makeMethods,
-    methodOperations,
-    tags,
-    revisionStatus,
-    releaseControl
-  } = loaderData;
+  const { makeMethod, makeMethods, revisionStatus, releaseControl } =
+    loaderData;
 
   const { itemId, makeMethodId } = useParams();
   if (!itemId) throw new Error("Could not find itemId");
@@ -178,15 +135,6 @@ export default function ToolMakeMethodPage() {
           isReleaseLocked ||
           !!draftLock
         }
-      />
-      <MethodCorrections
-        key={`corrections:${makeMethod.id}`}
-        makeMethod={makeMethod}
-        {...loaderData.corrections}
-        routingOperations={methodOperations}
-        tags={tags}
-        revisionStatus={revisionStatus}
-        releaseControl={releaseControl}
       />
       {permissions.is("employee") && (
         <DeferredFiles resolve={loaderData.files}>

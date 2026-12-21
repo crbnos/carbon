@@ -32,6 +32,7 @@ const group = (
   operation: operation as ReviewGroup["operation"],
   order,
   name: null,
+  correction: null,
   rows
 });
 

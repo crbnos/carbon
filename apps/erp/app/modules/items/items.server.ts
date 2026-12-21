@@ -8904,6 +8904,43 @@ export const getMethodDocument = defineServiceFn({
 });
 
 /**
+ * Get the own rows of an item method's corrections
+ *
+ * @remarks
+ * Each correction's own operations, steps, slides, parameters, tools and
+ * parts, as one document per correction, keyed by correction id. A change
+ * with `level` edits these. A correction of another method is left out.
+ *
+ * @param makeMethodId - The item method
+ * @param correctionIds - Its corrections, from the routing's `correctionRows`
+ *
+ * @mcp read
+ */
+export const getMethodCorrectionDocuments = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    correctionIds: z.array(z.string().min(1)).max(200)
+  }),
+  permission: "employee",
+  async run(ctx, { makeMethodId, correctionIds }) {
+    const refused = await ctx.check(service.methodRootRule("View", "make"), {
+      type: "make",
+      id: makeMethodId
+    });
+    if (refused) return refused;
+    const docs = await service.readCorrectionDocuments(
+      ctx.asSystem.pg,
+      makeMethodId,
+      correctionIds,
+      ctx.company.id
+    );
+    return Object.fromEntries(
+      [...docs].map(([id, doc]) => [id, utils.methodDocumentJson(doc)])
+    );
+  }
+});
+
+/**
  * Preview a commit to a method
  *
  * @remarks

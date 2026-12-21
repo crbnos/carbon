@@ -45,6 +45,7 @@ import {
   ReleaseRequestsButton
 } from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
+import { correctionLevels } from "~/modules/items/ui/MethodEditor/state/reload";
 import {
   VersionActions,
   VersionPicker
@@ -173,7 +174,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
-  const makeMethods = await versions;
+  // Each correction's own rows: edited in the same editor, saved in the same commit.
+  const correctionIds = (document.data.correctionRows?.correction ?? []).map(
+    (c) => c.id
+  );
+  const [makeMethods, correctionDocuments] = await Promise.all([
+    versions,
+    root.type === "make" && correctionIds.length > 0
+      ? api.items.getMethodCorrectionDocuments({
+          makeMethodId: root.id,
+          correctionIds
+        })
+      : null
+  ]);
+  if (correctionDocuments?.error) {
+    throw redirect(
+      path.to.authenticatedRoot,
+      await flash(
+        request,
+        error(correctionDocuments.error, "Failed to load the corrections")
+      )
+    );
+  }
   if (makeMethods?.error) {
     throw redirect(
       path.to.authenticatedRoot,
@@ -197,6 +219,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     root,
     document: document.data,
+    correctionDocuments: correctionDocuments?.data ?? null,
     draft:
       returned && requestChanges
         ? {
@@ -236,6 +259,7 @@ export default function MethodRoute() {
   const {
     root,
     document,
+    correctionDocuments,
     draft,
     lockReason,
     changeNoticeLock,
@@ -288,7 +312,12 @@ export default function MethodRoute() {
     <MethodEditorStoreProvider
       key={`${root.type}:${root.id}:${approval.resubmit?.requestId ?? ""}`}
       root={root}
-      head={methodDocumentFromJson(document)}
+      head={{
+        ...methodDocumentFromJson(document),
+        ...(correctionDocuments && {
+          levels: correctionLevels(correctionDocuments)
+        })
+      }}
       draft={draft}
       // A returned request is edited apart from the user's own draft.
       persist={!approval.resubmit}

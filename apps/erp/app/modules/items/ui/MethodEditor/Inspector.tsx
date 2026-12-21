@@ -42,6 +42,7 @@ import {
 } from "react-icons/lu";
 import { useShallow } from "zustand/react/shallow";
 import { canWriteField } from "../../items.utils";
+import { CorrectionFields } from "./InspectorCorrection";
 import { RowForm, text } from "./InspectorForm";
 import {
   OperationFields,
@@ -54,8 +55,10 @@ import { useSelection, useShopFloorView } from "./selection";
 import {
   type RowView,
   useChildren,
+  useCorrectionNumber,
   useIsOff,
   useLabels,
+  useLevel,
   useMethodEditor,
   useMethodEditorStore,
   useOperationNumber,
@@ -305,12 +308,14 @@ function RowPanel({
       actions={
         <>
           {!gone && <VisibleToggle row={row} isDisabled={isDisabled} />}
-          {!gone && (row.entity === "operation" || row.entity === "step") && (
-            <PreviewButton
-              operation={row.entity === "operation" ? row.key : parent}
-              onPreview={onPreview}
-            />
-          )}
+          {!gone &&
+            row.level === null &&
+            (row.entity === "operation" || row.entity === "step") && (
+              <PreviewButton
+                operation={row.entity === "operation" ? row.key : parent}
+                onPreview={onPreview}
+              />
+            )}
           <RowMenu row={row} parent={parent} isDisabled={isDisabled || gone} />
         </>
       }
@@ -329,7 +334,9 @@ function RowPanel({
           )}
           <Issues rowKey={rowKey} />
           <RowForm row={row} isDisabled={isDisabled}>
-            {row.entity === "operation" ? (
+            {row.entity === "correction" ? (
+              <CorrectionFields />
+            ) : row.entity === "operation" ? (
               <OperationFields />
             ) : row.entity === "step" ? (
               <StepFields operation={parent} />
@@ -366,6 +373,9 @@ function Header({
   const labels = useLabels();
   const v = row.values;
   const op = useOperationNumber(row.entity === "operation" ? row.key : parent);
+  const correction = useCorrectionNumber(
+    row.entity === "correction" ? row.key : row.level
+  );
   const stepNumber = useMethodEditor((s) =>
     row.entity === "step" && parent
       ? (s.model.children.get(groupKey(parent, "step")) ?? []).indexOf(
@@ -377,34 +387,46 @@ function Header({
     row.entity === "operation" || row.entity === "step" ? row.key : null
   );
   const item = labels.items[text(row.entity === "tool" ? v.toolId : v.itemId)];
-  const titled = row.entity === "operation" || row.entity === "step";
-  const [place, kind, name] =
-    row.entity === "operation"
+  const titled =
+    row.entity === "operation" ||
+    row.entity === "step" ||
+    row.entity === "correction";
+  const [own, kind, name] =
+    row.entity === "correction"
       ? [
-          t`Op ${op}`,
-          text(v.operationType),
-          text(v.description) || t`Untitled operation`
+          t`C${correction}`,
+          t`Correction`,
+          text(v.name) || t`Untitled correction`
         ]
-      : row.entity === "step"
+      : row.entity === "operation"
         ? [
-            t`Step ${stepNumber} · Op ${op}`,
-            text(v.type),
-            text(v.name) || t`Untitled step`
+            t`Op ${op}`,
+            text(v.operationType),
+            text(v.description) || t`Untitled operation`
           ]
-        : row.entity === "material"
+        : row.entity === "step"
           ? [
-              t`Part`,
-              item?.name ?? "",
-              item?.readableIdWithRevision ??
-                (text(v.description) || t`New part`)
+              t`Step ${stepNumber} · Op ${op}`,
+              text(v.type),
+              text(v.name) || t`Untitled step`
             ]
-          : row.entity === "tool"
+          : row.entity === "material"
             ? [
-                t`Tool`,
+                t`Part`,
                 item?.name ?? "",
-                item?.readableIdWithRevision ?? t`New tool`
+                item?.readableIdWithRevision ??
+                  (text(v.description) || t`New part`)
               ]
-            : [t`Parameter`, "", text(v.key) || t`New parameter`];
+            : row.entity === "tool"
+              ? [
+                  t`Tool`,
+                  item?.name ?? "",
+                  item?.readableIdWithRevision ?? t`New tool`
+                ]
+              : [t`Parameter`, "", text(v.key) || t`New parameter`];
+  // A correction's own row says which correction it is on.
+  const place =
+    row.level && row.entity !== "correction" ? t`C${correction} · ${own}` : own;
   const showName = !titled || scrolled;
   return (
     <>
@@ -588,7 +610,9 @@ function RowMenu({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
-  const operations = useChildren(null, "operation");
+  // A row moves on its own level: the routing's operations or its correction's.
+  const level = useLevel(row.key);
+  const operations = useChildren(level, "operation");
   const { select } = useSelection();
   const rootType = useMethodEditor((s) => s.root.type);
   const movable =
@@ -627,10 +651,14 @@ function RowMenu({
                 ))}
                 {row.entity === "material" && (
                   <DropdownMenuItem
-                    disabled={parent === null}
+                    disabled={parent === null || parent === level}
                     onClick={() => move(null)}
                   >
-                    <Trans>Whole method</Trans>
+                    {level ? (
+                      <Trans>No operation</Trans>
+                    ) : (
+                      <Trans>Whole method</Trans>
+                    )}
                   </DropdownMenuItem>
                 )}
               </DropdownMenuSubContent>

@@ -7,18 +7,23 @@ import { createContext, useContext, useMemo, useRef } from "react";
 import type { StoreApi } from "zustand";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import type { MethodLabels, MethodRowEntity } from "../../../items.utils";
+import type { MethodLabels } from "../../../items.utils";
 import {
   type ChangeCounts,
+  correctionNumbers,
   countChanges,
   EMPTY_KEYS,
   EMPTY_LINKS,
   groupKey,
   isOff,
-  operationLabels,
+  liveTriggers,
+  type ModelEntity,
+  operationLabel,
   type OperationOrder,
   type OperationSequence,
-  operationSequences,
+  operationSequence,
+  type Trigger,
+  triggersOf,
   type Row,
   type RowChange,
   type RowKey,
@@ -71,30 +76,68 @@ export type RowView = Row & { values: Readonly<Record<string, unknown>> };
 
 /**
  * The label an operation shows ("Op 20", "Op 8a" for one that runs with
- * others), by its place and grouping now; "" for no operation.
+ * others), by its place and grouping now; "" for no operation. A
+ * correction's operations count on their own, from 1.
  */
 export function useOperationNumber(key: RowKey | null): string {
-  return useMethodEditor((s) =>
-    key ? (operationLabels(s.model).get(key) ?? "") : ""
-  );
+  return useMethodEditor((s) => (key ? operationLabel(s.model, key) : ""));
 }
 
-/** An operation's place in the routing: its label, order and group. Null for no operation. */
+/** An operation's place on its level: its label, order and group. Null for no operation. */
 export function useOperationSequence(
   key: RowKey | null
 ): OperationSequence | null {
+  return useMethodEditor((s) => (key ? operationSequence(s.model, key) : null));
+}
+
+/** A correction's number ("C2"), by its place now; 0 for none. */
+export function useCorrectionNumber(key: RowKey | null): number {
   return useMethodEditor((s) =>
-    key ? (operationSequences(s.model).get(key) ?? null) : null
+    key ? (correctionNumbers(s.model).get(key) ?? 0) : 0
   );
 }
 
-/** Opens the add-operation picker; the workspace provides it. */
+/** The correction whose own rows hold a row; null on the routing. */
+export function useLevel(key: RowKey | null): RowKey | null {
+  return useMethodEditor((s) =>
+    key ? (s.model.rows.get(key)?.level ?? null) : null
+  );
+}
+
+/** A routing step's results that start a correction, without those of a deleted correction. */
+export function useTriggers(step: RowKey): readonly Trigger[] {
+  // Shallow: with a deleted correction the list is filtered, a new array each time.
+  return useMethodEditor(useShallow((s) => liveTriggers(s.model, step)));
+}
+
+/** The routing steps whose results start a correction, in routing order. */
+export function useCorrectionTriggers(
+  correction: RowKey
+): { step: RowKey; trigger: Trigger }[] {
+  return useMethodEditor(
+    useShallow((s) =>
+      // Flattened, so a shallow compare sees a change in any of them.
+      triggersOf(s.model, correction).flatMap((t) => [t.step, t.trigger])
+    )
+  ).reduce<{ step: RowKey; trigger: Trigger }[]>((out, value, i, all) => {
+    if (i % 2 === 0)
+      out.push({ step: value as RowKey, trigger: all[i + 1] as Trigger });
+    return out;
+  }, []);
+}
+
+/**
+ * Opens the add-operation picker; the workspace provides it. `parent` is a
+ * correction for one of its own operations; otherwise the operation `after`
+ * is on decides, else the routing.
+ */
 export type AddOperation = (at?: {
-  after: RowKey;
-  operationOrder: OperationOrder;
+  after?: RowKey;
+  operationOrder?: OperationOrder;
+  parent?: RowKey | null;
 }) => void;
 
-const AddOperationContext = createContext<AddOperation | null>(null);
+export const AddOperationContext = createContext<AddOperation | null>(null);
 export const AddOperationProvider = AddOperationContext.Provider;
 
 /**
@@ -111,7 +154,7 @@ export function useOperationSequenceActions(key: RowKey | null): {
   const store = useMethodEditorStore();
   const add = useContext(AddOperationContext);
   const isFirst = useMethodEditor((s) =>
-    key ? (operationSequences(s.model).get(key)?.isFirst ?? true) : true
+    key ? (operationSequence(s.model, key)?.isFirst ?? true) : true
   );
   return useMemo(
     () => ({
@@ -147,7 +190,7 @@ export function useRow(key: RowKey): RowView | undefined {
 /** The keys of one entity under a parent (`null`: the method), in order, without deleted rows. */
 export function useChildren(
   parent: RowKey | null,
-  entity: MethodRowEntity
+  entity: ModelEntity
 ): readonly RowKey[] {
   return useMethodEditor(
     (s) => s.model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS

@@ -22,26 +22,36 @@ import {
   createRow,
   deleteRows,
   duplicateRow,
-  issueKey,
   type KitUse,
   linkStep,
   listedOrderAt,
   loadModel,
   type MethodModel,
   moveRows,
+  newRowKey,
   placeRow,
+  refusalRowKey,
   type RowKey,
   type RowPlace,
   redoCommand,
   removeKitUse,
-  rowKey,
   type StepLink,
+  type StepResult,
   setFields,
   setKitUseQuantity,
+  setTrigger,
   toChangeset,
   undoCommand,
   unlinkStep
 } from "./model";
+
+/**
+ * The saved method, and on an item method's routing each correction's own
+ * document by correction id: what the editor's model is built from.
+ */
+export type MethodHead = MethodDocument & {
+  levels?: ReadonlyMap<string, MethodDocument>;
+};
 
 /** `pending`: changes wait for the draft save; `saved`: the server holds them. */
 export type DraftState = "idle" | "pending" | "saving" | "saved" | "error";
@@ -67,7 +77,7 @@ export type MethodChangeset = {
 export type MethodEditorState = {
   root: MethodRoot;
   /** The saved method the changes apply to. */
-  head: MethodDocument;
+  head: MethodHead;
   /**
    * Display names by id: the head's, plus those of values picked in the
    * editor. Kept apart from the model, so a label is not a change.
@@ -126,8 +136,16 @@ export type MethodEditorState = {
   ) => void;
   /** One undo step for all `keys`. */
   remove: (keys: readonly RowKey[]) => void;
-  /** One undo step: a copy of the row right after it, with its children, and under the step it is listed under. Returns the copy's key. */
-  duplicate: (key: RowKey, listedUnder?: RowKey | null) => RowKey | null;
+  /**
+   * One undo step: a copy of the row right after it, with its children, and
+   * under the step it is listed under. A correction's copy is named by
+   * `copyName`. Returns the copy's key.
+   */
+  duplicate: (
+    key: RowKey,
+    listedUnder?: RowKey | null,
+    copyName?: (name: string) => string
+  ) => RowKey | null;
   /** One undo step: links a step to a tool or part of its operation, or sets a part link's quantity. */
   link: (step: RowKey, link: StepLink) => void;
   /** One undo step: takes a link off a step. */
@@ -136,6 +154,12 @@ export type MethodEditorState = {
   addKitUse: (step: RowKey, use: KitUse) => void;
   /** One undo step: takes a point of use off a step. */
   removeKitUse: (step: RowKey, kit: RowKey, itemId: string) => void;
+  /** One undo step: a routing step's result starts `correction`, or none (`null`). */
+  setTrigger: (
+    step: RowKey,
+    result: StepResult,
+    correction: RowKey | null
+  ) => void;
   /** One undo step: sets a point of use's quantity. */
   setKitUseQuantity: (
     step: RowKey,
@@ -160,11 +184,11 @@ export type MethodEditorState = {
    * the newer method keeps: this draft's move of each is dropped.
    */
   rebase: (
-    head: MethodDocument,
+    head: MethodHead,
     keepTheirs?: readonly { entity: string; lineageId: string }[]
   ) => void;
   /** A commit saved the changes: they are now the head. */
-  committed: (head: MethodDocument) => void;
+  committed: (head: MethodHead) => void;
   /** Saves a waiting draft now, before the page is left. */
   flush: () => Promise<void>;
   /** Stops the waiting draft save and waits out the one under way, so no save lands after a commit removes the draft. */
@@ -192,9 +216,16 @@ const mergeLabels = (
   storageUnits: { ...older.storageUnits, ...newer.storageUnits }
 });
 
+/** The names a head's rows name: the routing's and each correction's own. */
+const headLabels = (head: MethodHead): MethodLabels =>
+  [...(head.levels?.values() ?? [])].reduce(
+    (labels, level) => mergeLabels(level.labels, labels),
+    head.labels
+  );
+
 const newLineage = () => `lin_${crypto.randomUUID().replaceAll("-", "")}`;
 
-function issuesOf(preview: MethodPreview | null) {
+function issuesOf(model: MethodModel, preview: MethodPreview | null) {
   if (!preview) return NO_ISSUES;
   const issues = new Map<
     string,
@@ -206,9 +237,11 @@ function issuesOf(preview: MethodPreview | null) {
     return entry;
   };
   for (const r of preview.refusals)
-    at(issueKey(r.entity, r.key)).refusals.push(r);
+    at(refusalRowKey(model, r)).refusals.push(r);
   for (const c of preview.conflicts)
-    at(issueKey(c.entity, c.lineageId)).conflicts.push(c);
+    at(
+      refusalRowKey(model, { entity: c.entity, key: c.lineageId })
+    ).conflicts.push(c);
   return issues;
 }
 
@@ -226,7 +259,7 @@ export function createMethodEditorStore({
   persist = true
 }: {
   root: MethodRoot;
-  head: MethodDocument;
+  head: MethodHead;
   draft: {
     baseRevision: number;
     changes: MethodChange[];
@@ -329,8 +362,8 @@ export function createMethodEditorStore({
     return {
       root,
       head,
-      labels: head.labels,
-      model: loadModel(head, draft, newLineageId),
+      labels: headLabels(head),
+      model: loadModel(head, draft, newLineageId, head.levels),
       version: 0,
       resetKey: 0,
       baseRevision: draft?.baseRevision ?? head.root.revision,
@@ -346,8 +379,13 @@ export function createMethodEditorStore({
       },
       create: (input) => {
         const lineageId = newLineageId();
+        const key = newRowKey(
+          get().model,
+          input.entity,
+          input.parent,
+          lineageId
+        );
         if (!run(createRow(get().model, input, lineageId))) return null;
-        const key = rowKey(input.entity, lineageId);
         land([key]);
         return key;
       },
@@ -368,16 +406,18 @@ export function createMethodEditorStore({
       remove: (keys) => {
         run(deleteRows(get().model, keys));
       },
-      duplicate: (key, listedUnder) => {
-        let first: string | null = null;
+      duplicate: (key, listedUnder, copyName) => {
+        const m = get().model;
+        let first: RowKey | null = null;
         const lineage = () => {
           const id = newLineageId();
-          first ??= id;
+          const row = m.rows.get(key)!;
+          first ??= newRowKey(m, row.entity, m.parent.get(key) ?? null, id);
           return id;
         };
         const copy =
-          run(duplicateRow(get().model, key, lineage, listedUnder)) && first
-            ? rowKey(get().model.rows.get(key)!.entity, first)
+          run(duplicateRow(m, key, lineage, listedUnder, copyName)) && first
+            ? first
             : null;
         land([copy]);
         return copy;
@@ -393,6 +433,9 @@ export function createMethodEditorStore({
       },
       removeKitUse: (step, kit, itemId) => {
         run(removeKitUse(get().model, step, kit, itemId));
+      },
+      setTrigger: (step, result, correction) => {
+        run(setTrigger(get().model, step, result, correction));
       },
       setKitUseQuantity: (step, kit, itemId, quantity) => {
         run(setKitUseQuantity(get().model, step, kit, itemId, quantity));
@@ -412,7 +455,7 @@ export function createMethodEditorStore({
         schedule(bumped());
       },
       discard: () => {
-        reset(buildModel(get().head), {
+        reset(buildModel(get().head, get().head.levels), {
           baseRevision: get().head.root.revision
         });
         // Discarding is deliberate: drop the server draft before the user leaves.
@@ -444,7 +487,8 @@ export function createMethodEditorStore({
         }
         if (next) set({ labels: next });
       },
-      setPreview: (preview) => set({ preview, issues: issuesOf(preview) }),
+      setPreview: (preview) =>
+        set({ preview, issues: issuesOf(get().model, preview) }),
       rebase: (head, keepTheirs = []) => {
         const theirs = new Set(
           keepTheirs.map((row) => `${row.entity}:${row.lineageId}`)
@@ -470,20 +514,28 @@ export function createMethodEditorStore({
           }
         );
         // The user has seen the newer method, so its values are the new base.
-        reset(loadModel(head, { changes, baseValues: {} }, newLineageId), {
-          head,
-          // Picked values may still be on the rows: keep their names.
-          labels: mergeLabels(get().labels, head.labels),
-          baseRevision: head.root.revision
-        });
+        reset(
+          loadModel(
+            head,
+            { changes, baseValues: {} },
+            newLineageId,
+            head.levels
+          ),
+          {
+            head,
+            // Picked values may still be on the rows: keep their names.
+            labels: mergeLabels(get().labels, headLabels(head)),
+            baseRevision: head.root.revision
+          }
+        );
         schedule();
       },
       committed: (head) => {
         // The commit removed the draft on the server.
         clearTimeout(timer);
-        reset(buildModel(head), {
+        reset(buildModel(head, head.levels), {
           head,
-          labels: head.labels,
+          labels: headLabels(head),
           baseRevision: head.root.revision,
           draftState: "idle"
         });

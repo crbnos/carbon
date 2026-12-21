@@ -44,6 +44,7 @@ const PAGE_LIMIT = 100;
  * link or notification) opens one review in its own drawer.
  */
 export function RequestsButton({ approval }: { approval: MethodApproval }) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestId = searchParams.get("request");
@@ -61,11 +62,14 @@ export function RequestsButton({ approval }: { approval: MethodApproval }) {
   return (
     <>
       <Button
+        aria-label={t`Requests`}
         variant="secondary"
         leftIcon={<LuInbox />}
         onClick={() => setOpen(true)}
       >
-        <Trans>Requests</Trans>
+        <span className="hidden @min-[72rem]:inline">
+          <Trans>Requests</Trans>
+        </span>
         {approval.openCount > 0 && (
           <Badge variant="secondary" className="ml-1 tabular-nums">
             {approval.openCount}

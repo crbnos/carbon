@@ -46,15 +46,19 @@ type CommitDetail = MethodCommitEntry & { changes: RevisionChange[] };
 
 /** The header button that opens the method's history. */
 export function HistoryButton() {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
+        aria-label={t`History`}
         variant="secondary"
         leftIcon={<LuHistory />}
         onClick={() => setOpen(true)}
       >
-        <Trans>History</Trans>
+        <span className="hidden @min-[72rem]:inline">
+          <Trans>History</Trans>
+        </span>
       </Button>
       <HistorySheet open={open} onOpenChange={setOpen} />
     </>

@@ -405,11 +405,28 @@ function GroupSection({
   rootType: MethodRoot["type"];
   selection?: RowSelection;
 }) {
-  const { order, name, was } = group;
+  const { order, name, was, correction } = group;
+  const number = correction?.number ?? "";
   return (
     <section className="flex flex-col gap-2">
       <h3 className="flex min-w-0 items-center gap-2 text-sm font-medium">
-        {order !== null ? (
+        {correction ? (
+          // A correction's own group, or one of its operations.
+          <>
+            <span className="inline-flex h-5 shrink-0 items-center rounded border border-border bg-background px-1.5 font-mono text-xs whitespace-nowrap">
+              {order === null ? (
+                <Trans>C{number}</Trans>
+              ) : (
+                <Trans>
+                  C{number} · Op {order}
+                </Trans>
+              )}
+            </span>
+            <span className="min-w-0 truncate">
+              {order === null ? name : (name ?? correction.name)}
+            </span>
+          </>
+        ) : order !== null ? (
           <>
             <OpChip order={order} />
             <span className="min-w-0 truncate">{name}</span>
@@ -531,6 +548,10 @@ function RowTitle({ row }: { row: ReviewRow }) {
       return <Trans>Part {name}</Trans>;
     case "materialUse":
       return <Trans>Point of use {name}</Trans>;
+    case "correction":
+      return <Trans>Correction · {name}</Trans>;
+    case "correctionTrigger":
+      return <Trans>Result · {name}</Trans>;
   }
 }
 

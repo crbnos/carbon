@@ -7,16 +7,21 @@ import {
   type MaterialConsumption,
   materialConsumption
 } from "@carbon/lib/production/consumption";
-import type {
-  MethodDocument,
-  MethodFlowCorrection,
-  MethodReworkRun
+import {
+  type MethodDocument,
+  type MethodFlowCorrection,
+  type MethodReworkRun,
+  triggerMisfit
 } from "../../items.utils";
 import { storageUnitIdsOf } from "./materials-list";
 import {
   EMPTY_KEYS,
   groupKey,
+  isGone,
+  levelLineage,
+  liveTriggers,
   type MethodModel,
+  type ModelEntity,
   operationLabels,
   operationNumbers,
   savedOperationLabel,
@@ -99,8 +104,10 @@ const idOrNull = (value: unknown) =>
 /** A make method holds a bin per location; a job or quote line holds one. */
 /**
  * PURE. The method as the flow draws it, from the editor's model: the
- * operations in order with the user's edits laid over the saved values, and
- * the document's corrections and rework, which the editor does not change.
+ * operations in order with the user's edits laid over the saved values. An
+ * item method's corrections are the model's (`modelCorrections`), drafts
+ * included; a job's are the document's, with its rework, which the editor
+ * does not change.
  */
 export function flowInputOf(
   model: MethodModel,
@@ -227,7 +234,12 @@ export function flowInputOf(
 
   // A deleted row leaves its list, but its own children stay.
   const deleted = [...model.deleted]
-    .filter((key) => key.startsWith("operation:") && model.rows.get(key)?.id)
+    .filter(
+      (key) =>
+        key.startsWith("operation:") &&
+        model.rows.get(key)?.id &&
+        model.rows.get(key)?.level === null
+    )
     .map((key) =>
       operationOf(
         key,
@@ -249,14 +261,25 @@ export function flowInputOf(
       return id ? [[id, key] as const] : [];
     })
   ]);
-  const corrections = head.corrections.map((correction) =>
-    correction.targetOperationKey === null
-      ? correction
-      : {
-          ...correction,
-          targetOperationKey: keyOfId.get(correction.targetOperationKey) ?? null
-        }
-  );
+  if (model.root.type === "make") {
+    // A trigger names its step by key, so the keys of steps that are off are listed too.
+    for (const opKey of allOperations)
+      for (const stepKey of childrenOf(opKey, "step"))
+        if (offOperationKeys.has(opKey) || !isOn(stepKey))
+          offStepIds.add(stepKey);
+  }
+  const corrections =
+    model.root.type === "make"
+      ? modelCorrections(model)
+      : head.corrections.map((correction) =>
+          correction.targetOperationKey === null
+            ? correction
+            : {
+                ...correction,
+                targetOperationKey:
+                  keyOfId.get(correction.targetOperationKey) ?? null
+              }
+        );
 
   return {
     operations,
@@ -267,4 +290,89 @@ export function flowInputOf(
     offOperationKeys,
     offStepIds
   };
+}
+
+/**
+ * PURE. An item method's corrections as the flow draws them, from the model:
+ * new ones included, deleted ones left out, the user's edits laid over. Each
+ * is named by its key's id (`correction:{id}` is its row), its operations and
+ * a trigger's step by their keys, and the operation it goes back to by the
+ * routing operation's key. A trigger its step can no longer produce is left
+ * out: the save drops it.
+ */
+export function modelCorrections(model: MethodModel): MethodFlowCorrection[] {
+  const values = (key: RowKey) =>
+    rowValues(model.rows.get(key)!, model.edits.get(key));
+  const childrenOf = (parent: RowKey | null, entity: ModelEntity) =>
+    model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
+  const corrections = childrenOf(null, "correction").filter(
+    (key) => !isGone(model, key)
+  );
+  const triggers = new Map<RowKey, MethodFlowCorrection["triggers"]>();
+  for (const opKey of childrenOf(null, "operation"))
+    for (const stepKey of childrenOf(opKey, "step")) {
+      const step = values(stepKey);
+      for (const trigger of liveTriggers(model, stepKey)) {
+        if (triggerMisfit(trigger, step)) continue;
+        const list = triggers.get(trigger.correction) ?? [];
+        list.push({
+          stepId: stepKey,
+          listValue: trigger.listValue,
+          measurementCondition: trigger.measurementCondition
+        });
+        triggers.set(trigger.correction, list);
+      }
+    }
+  return corrections.map((key) => {
+    const v = values(key);
+    const target = idOrNull(v.targetOperation) as RowKey | null;
+    const operations = childrenOf(key, "operation");
+    return {
+      id: levelLineage(key),
+      name: text(v.name),
+      returnTo: (v.returnTo ??
+        "Re-inspect") as MethodFlowCorrection["returnTo"],
+      targetOperationKey: target,
+      maxAttempts: numberOrNull(v.maxAttempts),
+      operations: operations.map((opKey, i) => {
+        const o = values(opKey);
+        return {
+          key: opKey,
+          order: i + 1,
+          operationOrder:
+            o.operationOrder === "With Previous"
+              ? "With Previous"
+              : "After Previous",
+          operationType: (o.operationType ??
+            "Process") as FlowOperation["operationType"],
+          description: idOrNull(o.description),
+          processId: idOrNull(o.processId),
+          workCenterId: idOrNull(o.workCenterId),
+          operationSupplierProcessId: idOrNull(o.operationSupplierProcessId),
+          steps: childrenOf(opKey, "step").map((stepKey) => {
+            const st = values(stepKey);
+            return {
+              name: text(st.name),
+              type: (st.type ?? "Task") as FlowStep["type"]
+            };
+          }),
+          toolCount: childrenOf(opKey, "tool").length
+        };
+      }),
+      materials: [
+        ...childrenOf(key, "material").map((m) => ({ m, op: null })),
+        ...operations.flatMap((opKey) =>
+          childrenOf(opKey, "material").map((m) => ({ m, op: opKey }))
+        )
+      ].map(({ m, op }) => {
+        const mv = values(m);
+        return {
+          itemId: text(mv.itemId),
+          quantity: Number(mv.quantity ?? 0),
+          operationKey: op
+        };
+      }),
+      triggers: triggers.get(key) ?? []
+    };
+  });
 }

@@ -490,3 +490,127 @@ describe("placeOfRow", () => {
     });
   });
 });
+
+describe("reviewGroups: corrections", () => {
+  /** The routing with one correction, mapped from Inspect's "Burr", with its own operation whose lineage is a routing one's. */
+  const withCorrection = () => {
+    const d: MethodDocument = {
+      ...doc(),
+      correctionRows: {
+        correction: [
+          {
+            id: "mcor_a",
+            name: "Rework",
+            description: null,
+            returnTo: "Re-inspect",
+            targetMethodOperationId: null,
+            maxAttempts: null,
+            order: 1
+          }
+        ],
+        correctionTrigger: [
+          {
+            id: "mctr_1",
+            methodCorrectionId: "mcor_a",
+            methodOperationStepId: "s2",
+            listValue: "Burr",
+            measurementCondition: null
+          }
+        ]
+      }
+    };
+    const own: MethodDocument = {
+      ...doc(),
+      rows: {
+        operation: [
+          { id: "cop", lineageId: "o10", order: 1, description: "Grind" }
+        ],
+        step: [],
+        slide: [],
+        parameter: [],
+        tool: [],
+        material: []
+      }
+    };
+    const model = buildModel(d, new Map([["mcor_a", own]]));
+    return { model, labels: d.labels };
+  };
+
+  it("groups a correction's own rows under it, apart from the routing row of the same lineage", () => {
+    const { model, labels } = withCorrection();
+    const diff: RevisionChange[] = [
+      {
+        entity: "operation",
+        lineageId: "o10",
+        op: "update",
+        correctionId: "mcor_a",
+        fields: { description: { before: "Grind", after: "Grind smooth" } }
+      },
+      {
+        entity: "correction",
+        lineageId: "mcor_a",
+        op: "update",
+        fields: {
+          returnTo: { before: "Re-inspect", after: "Earlier Operation" },
+          targetOperation: { before: null, after: "o10" }
+        }
+      }
+    ];
+    const groups = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(
+      groups.map((g) => [g.operation, g.order, g.name, g.correction?.number])
+    ).toEqual([
+      ["correction:mcor_a", null, "Rework", 1],
+      ["operation:mcor_a/o10", "1", "Grind", 1]
+    ]);
+    expect(groups[0]!.rows[0]).toMatchObject({
+      key: "correction:mcor_a",
+      name: "Rework"
+    });
+    expect(groups[0]!.rows[0]!.fields.map((f) => f.after)).toEqual([
+      { type: "text", text: "Earlier Operation" },
+      { type: "operation", order: "1" }
+    ]);
+    expect(groups[1]!.rows[0]).toMatchObject({
+      key: "operation:mcor_a/o10",
+      name: "Grind"
+    });
+  });
+
+  it("names a trigger by its step, result and correction, and its new correction by name", () => {
+    const { model, labels } = withCorrection();
+    createRow(
+      model,
+      {
+        entity: "correction",
+        parent: null,
+        fields: { name: "Scrap", returnTo: "Continue", order: 2 }
+      },
+      "c2"
+    );
+    const diff: RevisionChange[] = [
+      {
+        entity: "correction",
+        lineageId: "mcor_new",
+        op: "create",
+        fields: { name: { before: null, after: "Scrap" } }
+      },
+      {
+        entity: "correctionTrigger",
+        lineageId: "mctr_1",
+        op: "update",
+        fields: { correction: { before: "mcor_a", after: "mcor_new" } }
+      }
+    ];
+    const groups = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(groups.map((g) => g.operation)).toEqual(["correction:c2"]);
+    expect(groups[0]!.rows.map((r) => [r.entity, r.name])).toEqual([
+      ["correction", "Scrap"],
+      ["correctionTrigger", "Inspect · Burr → Rework"]
+    ]);
+    expect(groups[0]!.rows[1]!.fields[0]).toMatchObject({
+      before: { type: "text", text: "Rework" },
+      after: { type: "text", text: "Scrap" }
+    });
+  });
+});

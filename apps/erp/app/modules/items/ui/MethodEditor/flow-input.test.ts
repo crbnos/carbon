@@ -5,7 +5,16 @@
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
 import { flowInputOf } from "./flow-input";
-import { buildModel, deleteRows, type RowKey, setFields } from "./state/model";
+import { layoutMethodFlow } from "./flow-layout";
+import {
+  buildModel,
+  createRow,
+  deleteRows,
+  type RowKey,
+  rowKey,
+  setFields,
+  setTrigger
+} from "./state/model";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -267,5 +276,132 @@ describe("flowInputOf", () => {
     expect(keys((model) => setFields(model, OP10, { active: false }))[0]).toBe(
       OP10
     );
+  });
+});
+
+/** An item method: the same routing, one saved correction with its own operation, mapped from "Loose". */
+const make: MethodDocument = {
+  ...head,
+  root: { ...head.root, type: "make", id: "mm", scope: {} },
+  correctionRows: {
+    correction: [
+      {
+        id: "mcor_a",
+        name: "Re-torque",
+        description: null,
+        returnTo: "Earlier Operation",
+        targetMethodOperationId: "op10",
+        maxAttempts: 2,
+        order: 1
+      }
+    ],
+    correctionTrigger: [
+      {
+        id: "mctr_1",
+        methodCorrectionId: "mcor_a",
+        methodOperationStepId: "s20",
+        listValue: "Loose",
+        measurementCondition: null
+      }
+    ]
+  }
+};
+const levels = new Map<string, MethodDocument>([
+  [
+    "mcor_a",
+    {
+      ...make,
+      correctionRows: undefined,
+      rows: {
+        operation: [
+          row("cop", {
+            order: 1,
+            description: "Tighten",
+            operationType: "Process"
+          })
+        ],
+        step: [],
+        slide: [],
+        parameter: [],
+        tool: [],
+        material: [
+          row("cm", { itemId: "GLUE", quantity: 1, methodOperationId: null })
+        ]
+      }
+    }
+  ]
+]);
+const CORRECTION = "correction:mcor_a" as RowKey;
+const STEP = "step:L-s20" as RowKey;
+
+describe("flowInputOf on an item method", () => {
+  const makeInput = (edit?: (model: ReturnType<typeof buildModel>) => void) => {
+    const model = buildModel(make, levels);
+    edit?.(model);
+    return flowInputOf(model, make);
+  };
+
+  it("draws the model's corrections: their own operations and parts, the step results that lead to them", () => {
+    const [correction] = makeInput().corrections;
+    expect(correction).toMatchObject({
+      id: "mcor_a",
+      name: "Re-torque",
+      returnTo: "Earlier Operation",
+      targetOperationKey: OP10,
+      maxAttempts: 2,
+      materials: [{ itemId: "GLUE", quantity: 1, operationKey: null }],
+      triggers: [
+        { stepId: STEP, listValue: "Loose", measurementCondition: null }
+      ]
+    });
+    expect(correction!.operations.map((op) => op.key)).toEqual([
+      rowKey("operation", "L-cop", CORRECTION)
+    ]);
+  });
+
+  it("draws an unsaved correction and edits, and leaves a deleted one out", () => {
+    const corrections = makeInput((model) => {
+      setFields(model, CORRECTION, { name: "Re-torque twice" });
+      createRow(
+        model,
+        {
+          entity: "correction",
+          parent: null,
+          fields: { name: "Scrap", returnTo: "Continue", order: 2 }
+        },
+        "c2"
+      );
+      setTrigger(
+        model,
+        STEP,
+        { listValue: "OK", measurementCondition: null },
+        rowKey("correction", "c2")
+      );
+    }).corrections;
+    expect(corrections.map((c) => [c.id, c.name])).toEqual([
+      ["mcor_a", "Re-torque twice"],
+      ["c2", "Scrap"]
+    ]);
+    expect(corrections[1]!.triggers).toEqual([
+      { stepId: STEP, listValue: "OK", measurementCondition: null }
+    ]);
+    expect(
+      makeInput((model) => deleteRows(model, [CORRECTION])).corrections
+    ).toEqual([]);
+  });
+
+  it("leaves out a trigger its step can no longer produce", () => {
+    const [correction] = makeInput((model) =>
+      setFields(model, STEP, { listValues: ["OK"] })
+    ).corrections;
+    expect(correction!.triggers).toEqual([]);
+  });
+
+  it("puts a decision after the step whose result leads to a correction, by the step's key", () => {
+    const layout = layoutMethodFlow(makeInput());
+    expect(
+      layout.nodes.filter((n) => n.kind === "decision").map((n) => n.id)
+    ).toEqual([`decision:${STEP}`]);
+    expect(layout.nodes.some((n) => n.id === CORRECTION)).toBe(true);
   });
 });

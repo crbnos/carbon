@@ -180,7 +180,7 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
     slot: 0
   });
 
-  // Which corrections each saved step's results lead to.
+  // Which corrections each step's results lead to, by the step's key or saved id.
   const triggersOf = new Map<
     string,
     {
@@ -206,7 +206,10 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
   for (const op of main) {
     let exit = { id: opId(op.key), decision: false };
     for (const step of op.steps) {
-      const triggers = step.id ? triggersOf.get(step.id) : undefined;
+      // An item method's triggers name a step by key; a job's, by id.
+      const triggers =
+        triggersOf.get(step.key) ??
+        (step.id ? triggersOf.get(step.id) : undefined);
       if (!triggers) continue;
       const id = `decision:${step.key}`;
       nodes.push({
