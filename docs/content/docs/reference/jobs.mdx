@@ -73,9 +73,9 @@ The dialog offers only what the final operation has finished:
 
 Enter only the new units in **"Quantity to Receive"**. At **"Complete"**, **"Quantity Completed"** includes earlier receipts. Carbon receives only the difference, even if you have already shipped some units.
 
-An open manual inspection holds its serial even when issue holds are off. **"Units excluded from this receipt"** shows the inspection number. A passing sample alone leaves the hold in place. Once Quality accepts the lot and clears any separate issue, open **"Receive finished units"** again. A serial already finished at the last operation needs no second report.
+An open manual inspection holds its serial even when issue holds are off. **"Units excluded from this receipt"** shows the inspection number. A passing sample alone leaves the hold in place. Once Quality accepts the lot and clears any separate issue, open **"Receive finished units"** again. A serial already finished at the last operation needs no second report. Accepting an inspection cannot release a serial that Quality scrapped or returned to the supplier.
 
-Once you record production, you cannot change the finished item. You can correct eight good units down to six if you received six. You cannot reduce the good quantity below six or substitute another serial for one you already received.
+Once you record production, you cannot change the finished item. For untracked output, if you report eight good units and receive six, you can correct the count down to six. For serials, you can correct the employee on the report. To correct the result for a serial you have yet to receive, delete its production report and record the correct result at the operation. You cannot delete the report for a serial you already received or substitute another serial.
 
 By default, each early receipt moves all positive WIP to inventory. In **Settings → Production → Line Flow**, turn on **"Allocate job costs proportionally"** to move only the share for the units received. Receiving 15 of 20 units moves 75% of the balance. Changing the setting affects future early receipts across the company. Earlier postings keep their original amounts.
 

@@ -2297,53 +2297,22 @@ export const setJobItem = defineServiceFn({
       if (itemError) return new RuleRefusal({ message: itemError });
     }
 
-    // A receipt can commit after the picker opened. Check under its job
-    // lock, and change the job and root method together or neither.
-    const target = item.data;
-    const updatedAt = datetime.timestamp();
-    const written = await ctx.transaction(async (tx) => {
-      const db = tx.asSystem.pg;
-      const current = await db
-        .selectFrom("job")
-        .select(["id", "status", "quantityReceivedToInventory"])
-        .where("id", "in", jobIds)
-        .where("companyId", "=", companyId)
-        .orderBy("id")
-        .forUpdate()
-        .execute();
-      if (
-        current.length !== jobIds.length ||
-        current.some((job) => isJobLocked(job.status))
-      )
-        return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
-      const refused = await service.jobItemChangeRefusal(tx, current);
-      if (refused) return refused;
-      await db
-        .updateTable("job")
-        .set({
-          itemId: target.id,
-          unitOfMeasureCode: target.unitOfMeasureCode ?? "EA",
-          quantity: lotSize === 0 ? undefined : lotSize,
-          modelUploadId: target.modelUploadId ?? null,
-          scrapQuantity: scrapAllowance(
-            lotSize,
-            manufacturing.data?.scrapPercentage ?? 0
-          ),
-          updatedBy: userId,
-          updatedAt
-        })
-        .where("id", "in", jobIds)
-        .where("companyId", "=", companyId)
-        .execute();
-      await db
-        .updateTable("jobMakeMethod")
-        .set({ itemId: target.id, updatedBy: userId, updatedAt })
-        .where("jobId", "in", jobIds)
-        .where("parentMaterialId", "is", null)
-        .where("companyId", "=", companyId)
-        .execute();
-    });
-    if (written.isErr()) return written.error;
+    const refused = await service.updateJob(
+      ctx,
+      jobIds,
+      {
+        itemId: item.data.id,
+        unitOfMeasureCode: item.data.unitOfMeasureCode ?? "EA",
+        quantity: lotSize === 0 ? undefined : lotSize,
+        modelUploadId: item.data.modelUploadId ?? null,
+        scrapQuantity: scrapAllowance(
+          lotSize,
+          manufacturing.data?.scrapPercentage ?? 0
+        )
+      },
+      { replaceMethod: true }
+    );
+    if (refused) return refused;
 
     for (const id of jobIds) {
       const method = await service.upsertJobMethod(
@@ -2707,7 +2676,8 @@ export const setJobChargeNumber = defineServiceFn({
  * @remarks
  * Refused when any job is locked. A field left out is unchanged; null clears
  * the customer, storage unit or start date. The job number, location and
- * unit of measure cannot be cleared. Nothing is recalculated or rescheduled.
+ * unit of measure cannot be cleared. A move clears the old storage unit unless
+ * a new one at the destination is supplied. Nothing is recalculated or rescheduled.
  *
  * @mcp
  */
@@ -2727,30 +2697,18 @@ export const setJobFields = defineServiceFn({
     const jobs = await service.readUnlockedJobs(ctx, ids);
     if (isServiceError(jobs)) return jobs;
 
-    // An empty value clears a column; a field left out stays out of the
-    // JSON body, so its column keeps its value.
+    if (jobs.length !== new Set(ids).size)
+      return new NotFoundRefusal({ message: "Job not found" });
+    // An empty value clears a column. An omitted field stays unchanged.
     const cleared = (value: string | null | undefined) =>
       value === undefined ? undefined : value || null;
-    const update = await ctx.asCaller.supabase
-      .from("job")
-      .update({
-        customerId: cleared(fields.customerId),
-        jobId: fields.jobId,
-        locationId: fields.locationId,
-        storageUnitId: cleared(fields.storageUnitId),
-        startDate: cleared(fields.startDate),
-        unitOfMeasureCode: fields.unitOfMeasureCode,
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-      .in("id", ids)
-      .eq("companyId", ctx.company.id);
-    if (update.error) {
-      return new InternalFailure({
-        message: update.error.message,
-        cause: update.error
-      });
-    }
+    const refused = await service.updateJob(ctx, ids, {
+      ...fields,
+      customerId: cleared(fields.customerId),
+      storageUnitId: cleared(fields.storageUnitId),
+      startDate: cleared(fields.startDate)
+    });
+    if (refused) return refused;
     return { ids };
   }
 });
@@ -2793,12 +2751,8 @@ export const updateJobDetails = defineServiceFn({
     if (jobs.length === 0)
       return new NotFoundRefusal({ message: "Job not found" });
 
-    if (job.itemId !== jobs[0]!.itemId) {
-      const refused = await service.jobItemChangeRefusal(ctx, jobs);
-      if (refused) return refused;
-    }
-
     const owned = await service.requireOwnRecords(ctx, [
+      ["item", job.itemId, "item"],
       ["fixedAssetClass", job.fixedAssetClassId, "fixed asset class"],
       ["fixedAsset", job.fixedAssetId, "fixed asset"]
     ]);
@@ -2828,9 +2782,7 @@ export const updateJobDetails = defineServiceFn({
     const budget = await service.jobBudgetCheck(ctx, { ...job, jobId: id });
     if (budget.refusal) return budget.refusal;
 
-    const result = await service.updateJob(ctx.asCaller.supabase, {
-      id,
-      companyId,
+    const refused = await service.updateJob(ctx, [id], {
       quantity: job.quantity,
       scrapQuantity: job.scrapQuantity,
       itemId: job.itemId,
@@ -2847,15 +2799,9 @@ export const updateJobDetails = defineServiceFn({
       projectElementId: job.projectElementId || null,
       consumeToProject: job.consumeToProject,
       receiveToProjectStock: job.receiveToProjectStock,
-      ...(customFields && { customFields }),
-      updatedBy: userId
+      ...(customFields && { customFields })
     });
-    if (result.error) {
-      return new InternalFailure({
-        message: "Failed to update job",
-        cause: result.error
-      });
-    }
+    if (refused) return refused;
 
     const recalculate = await service.recalculateJobRequirements(
       ctx.asSystem.supabase,

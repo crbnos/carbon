@@ -50,7 +50,9 @@ Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project
 
 ## Make-to-order still goes through stock
 
-A make-to-order job links to a <Term>sales order</Term> line and follows the same costing flow as a stock job. If you receive 15 of 20 and ship those 15, the open job still covers the remaining five. Voiding the shipment restores the 15 units and their cost to inventory. The job still has five to make.
+A make-to-order job links to a <Term>sales order</Term> line and follows the same costing flow as a stock job. If you receive 15 of 20 and ship those 15, the open job still covers the remaining five. Voiding the shipment restores the 15 units and their cost to inventory. The job still has five units to receive.
+
+Suppose a customer orders 25 units. You have five in stock and start a job for 20. When you report 15 good units and receive ten, you can ship 15 from inventory. The job still covers the last ten units on the order. If you had no starting stock, you could ship only the ten you received. Acknowledging a stock warning cannot release the other five.
 
 <Callout tone="amber" badge="MTO = MTS, FOR COSTING" title="A make-to-order job receives to stock, then ships from stock.">
 Finished goods never ship directly from a job. Stock and make-to-order jobs both receive units into inventory before shipment.
