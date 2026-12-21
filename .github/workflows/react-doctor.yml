@@ -17,11 +17,6 @@ concurrency:
 jobs:
   react-doctor:
     runs-on: ubuntu-latest
-    # The scan of a large pull request (about 2,000 changed files) outgrows
-    # Node's default heap of about 4 GB and aborts, which fails the job with
-    # no finding. The runner has 16 GB.
-    env:
-      NODE_OPTIONS: --max-old-space-size=12288
     steps:
       # React Doctor compares against the event's base commit
       # (`pull_request.base.sha`). GitHub's merge commit is built on main as it
