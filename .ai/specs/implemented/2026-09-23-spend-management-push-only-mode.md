@@ -237,7 +237,7 @@ Today `IntegrationCard.handleInstall` builds that URL in the browser from
 Replace that, for integrations declaring `modes`, with a server resource route
 `GET /api/integrations/:id/connect?mode=…` that:
 
-1. runs `requirePermissions(request, { update: "settings" })`,
+1. runs `authorize(request, { update: "settings" })`,
 2. rejects the connect when the role already has an active member (§1),
 3. issues the OAuth state with `mode` in the **signed cookie payload**
    (`OAuthStatePayload` gains `mode?: string`),
@@ -674,7 +674,7 @@ live-verified two-way integration too. PO push and draft-bill push were verified
 | **H1 Multi-tenancy** | No new tenant tables; `integration.providerRole` is registry-global, `companyIntegration` keeps its `("id","companyId")` PK | Nothing new is per-tenant. |
 | **H2 Service shape** | New service functions take `client` first and return `{data, error}`; ee entitlement helpers keep their throw contract | Matches `conventions-services.md` and the existing ee split. |
 | **H3 RLS** | No new tables ⇒ no new policies. `integration` is a global registry with existing policies | Verified: the change is one nullable column. |
-| **H4 Permission scoping** | Connect route uses `requirePermissions(request, { update: "settings" })`, matching the existing callback | Same scope the OAuth callback already requires. |
+| **H4 Permission scoping** | Connect route uses `authorize(request, { update: "settings" })`, matching the existing callback | Same scope the OAuth callback already requires. |
 | **H5 Form pattern** | The mode picker is a dialog that navigates to a resource route, not a `ValidatedForm` mutation; the posting/AP settings keep their existing `ValidatedForm` + zod validator | The mode is not persisted state at that point — it is a parameter of a redirect. |
 | **H6 Module layout** | `packages/ee/src/spend/` mirrors `accounting/`; no ERP module gains a second service/models file | Ramp UI stays in `apps/erp/app/modules/invoicing/ui/Charge/`. |
 | **H7 Backward compatibility** | `providerRole`, `externalAddressing`, `modes` and `supportsMasterDataImport` are all **optional** with documented defaults | Xero declares no `capabilities` at all; an integration with no `providerRole` is unconstrained. Existing installs read as `mode: "provider"` when unset. |
