@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {아래 문제를 수정한 후 전체 파일�
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 변경} other {# 변경}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {이 보관 유형을 사용하는 품목이 #개 있습니다. 삭제하면 해당 품목의 보관 유형이 지워집니다.} other {이 보관 유형을 사용하는 품목이 #개 있습니다. 삭제하면 해당 품목들의 보관 유형이 지워집니다.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: 라인의 속성을 저장하려면 시리얼 번호를 입력하거나, 속성을 지우십시오."
 
@@ -4173,6 +4176,9 @@ msgstr "원가 요소별 배분 기준"
 msgid "Allow lowercase item IDs"
 msgstr "소문자 품목 ID 허용"
 
+msgid "Allow with a reason"
+msgstr "사유를 입력하고 허용"
+
 msgid "Allowability"
 msgstr "허용가능성"
 
@@ -4671,6 +4677,9 @@ msgstr "적용 대상"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "적용된 금액, 할인 금액 및 대손 처리 금액은 회사 기본 통화({baseCurrency})로 표시됩니다."
+
+msgid "Applies at every location."
+msgstr "모든 사업장에 적용됩니다."
 
 msgid "Applies to"
 msgstr "적용 대상"
@@ -5221,6 +5230,10 @@ msgstr "교대조를 삭제하시겠습니까: {name} (사업장: {locationName}
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "배송 방법 {0}을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "보관 유형 {0}을(를) 삭제하시겠습니까? {itemsNote} 이 작업은 되돌릴 수 없습니다."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6440,9 +6453,6 @@ msgstr "차단"
 msgid "Block with an error"
 msgstr "오류로 차단"
 
-msgid "Block, allow override"
-msgstr "차단, 재정의 허용"
-
 msgid "Blocked"
 msgstr "차단됨"
 
@@ -7577,6 +7587,9 @@ msgstr "왼쪽의 공정을 확인하여 배치를 빌드합니다."
 msgid "Check Quantity"
 msgstr "수량 확인"
 
+msgid "Check that the month is still open in your books."
+msgstr "장부에서 해당 월이 아직 마감되지 않았는지 확인하세요."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "아래 세부 정보를 확인하세요. 전기된 송장은 수정할 수 없습니다."
 
@@ -8278,6 +8291,9 @@ msgstr "공급업체 견적 비교"
 
 msgid "Compare with current"
 msgstr "현재와 비교"
+
+msgid "Compare with field"
+msgstr "필드와 비교"
 
 msgid "Compare with…"
 msgstr "…와 비교"
@@ -14116,6 +14132,9 @@ msgstr "유통기한은 선택된 공법이 완료될 때 시작됩니다."
 msgid "Expiry begins when the selected process starts."
 msgstr "유통기한은 선택된 공법이 시작될 때 시작됩니다."
 
+msgid "Expiry Date"
+msgstr "유통기한 날짜"
+
 msgid "Expiry trace"
 msgstr "유통기한 추적"
 
@@ -17341,6 +17360,9 @@ msgstr "이슈 설명"
 msgid "Issue Details"
 msgstr "부적합 상세"
 
+msgid "Issue ID"
+msgstr "불출 ID"
+
 msgid "Issue material"
 msgstr "불출 자재"
 
@@ -17349,6 +17371,9 @@ msgstr "불출 자재"
 
 msgid "Issue material (the open element)"
 msgstr "불출 자재(열린 요소)"
+
+msgid "Issue material to job"
+msgstr "작업 지시에 자재 불출"
 
 msgid "Issue Name"
 msgstr "이슈 이름"
@@ -17496,6 +17521,9 @@ msgstr "품목"
 
 msgid "Item / Location"
 msgstr "항목 / 위치"
+
+msgid "Item custom fields"
+msgstr "품목 사용자 정의 필드"
 
 msgid "Item filters"
 msgstr "품목 필터"
@@ -17702,9 +17730,6 @@ msgstr "작업 지시 일시 중지됨"
 msgid "Job Priority"
 msgstr "작업 우선순위"
 
-msgid "Job readable"
-msgstr "작업 가독성"
-
 msgid "Job released"
 msgstr "작업 지시 릴리스됨"
 
@@ -17792,6 +17817,9 @@ msgstr "칸반 카드"
 
 msgid "Kanban for {kanbanName}"
 msgstr "{kanbanName}의 칸반"
+
+msgid "Kanban ID"
+msgstr "칸반 ID"
 
 msgid "Kanban IDs"
 msgstr "칸반 ID"
@@ -19235,6 +19263,9 @@ msgstr "소유권 관리"
 
 msgid "Manage shared sections"
 msgstr "공유 섹션 관리"
+
+msgid "Manage storage types"
+msgstr "보관 유형 관리"
 
 msgid "Manage Subscription"
 msgstr "구독 관리"
@@ -21931,9 +21962,6 @@ msgstr "매출채권이 없습니다"
 msgid "No received quantity remains creditable"
 msgstr "받은 수량 중 신용권을 받을 수 있는 수량이 없습니다"
 
-msgid "No records found"
-msgstr "기록을 찾을 수 없습니다"
-
 msgid "No reference image"
 msgstr "참조 이미지 없음"
 
@@ -22252,9 +22280,6 @@ msgstr "명목"
 
 msgid "Nominal Cost"
 msgstr "명목원가"
-
-msgid "Non conformance"
-msgstr "부적합"
 
 msgid "Non Conformance Type"
 msgstr "부적합 유형"
@@ -23505,6 +23530,9 @@ msgstr "작업자는 모든 단계를 시작할 수 있습니다."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "작업자는 타이머를 일시 중지할 때 생산 → 일시 중지 사유에서 사유를 선택합니다."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "작업자는 사유를 입력해야 합니다. 사유는 배치 이력에 저장됩니다."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "작업자는 단계를 기록하기 전에 필수 사진을 모두 촬영해야 합니다."
 
@@ -23790,9 +23818,6 @@ msgstr "{0}의 분류 재정의"
 
 msgid "Override line {line}"
 msgstr "라인 {line} 재정의"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "재정의는 inventory:update 권한과 사유가 필요합니다."
 
 msgid "Override Peg"
 msgstr "재정의 고정"
@@ -25873,6 +25898,9 @@ msgstr "{supplierName} 발주서"
 msgid "Purchase Order Force Delete"
 msgstr "발주서 강제 삭제"
 
+msgid "Purchase order ID"
+msgstr "발주서 ID"
+
 msgid "Purchase Order ID"
 msgstr "발주서 ID"
 
@@ -26508,9 +26536,6 @@ msgstr "Carbon이 귀사의 설정에서 무엇을 하고 무엇을 하지 않�
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "내용을 확인하세요. 맞다면 하단에서 서명하세요. 이 문서는 상업 계약에서 참조하는 진술서이며, 여기에는 가격이나 법률 조건이 포함되어 있지 않습니다."
-
-msgid "Readable"
-msgstr "읽을 수 있음"
 
 msgid "Readable ID"
 msgstr "표시 ID"
@@ -28955,6 +28980,9 @@ msgstr "수주"
 msgid "Sales Order"
 msgstr "수주"
 
+msgid "Sales order ID"
+msgstr "수주 ID"
+
 msgid "Sales Order ID"
 msgstr "수주 ID"
 
@@ -30643,6 +30671,9 @@ msgstr "보존 기간 및 유통기한 설정 업데이트됨"
 msgid "Shelf Life Start Process"
 msgstr "보존 기간 시작 공법"
 
+msgid "Shelf Life Type"
+msgstr "보존 기간 유형"
+
 msgid "Shelf-Life"
 msgstr "유통기한"
 
@@ -30771,6 +30802,9 @@ msgstr "출하일"
 
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "이 고객의 배송 라인 중 반품할 수량이 남아 있는 라인"
+
+msgid "Shipped on"
+msgstr "출하일"
 
 msgid "Shipped Qty"
 msgstr "출하 수량"
@@ -31420,14 +31454,14 @@ msgstr "원본 문서"
 msgid "Source Document"
 msgstr "원본 문서"
 
+msgid "Source document ID"
+msgstr "원본 문서 ID"
+
 msgid "Source Document ID"
 msgstr "원본 문서 ID"
 
 msgid "Source Document Number"
 msgstr "원본 문서 번호"
-
-msgid "Source document readable"
-msgstr "원본 문서 읽기 가능"
 
 msgid "Source Document Type"
 msgstr "원본 문서 유형"
@@ -31833,6 +31867,9 @@ msgstr "재고 이송"
 
 msgid "Stock Transfer"
 msgstr "재고 이송"
+
+msgid "Stock transfer ID"
+msgstr "재고 이송 ID"
 
 msgid "Stock Transfer ID"
 msgstr "재고 이동 ID"
@@ -33898,6 +33935,9 @@ msgstr "작업 지시의 재공 잔액은 현재 이 자산으로 이동하고, 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "이 규칙이 적용하는 조정 유형입니다 — 할인, 추가요금, 또는 고정 재정의 — 금액 유형과 결합되어 각 라인의 실제 증감액을 계산합니다."
 
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "이 품목에 필요한 보관 종류입니다(예: 냉장, 위험물). 보관 규칙은 이 값을 기준으로 품목을 담을 수 있는 보관 단위를 정합니다."
+
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "이 속성이 수락하는 값의 종류(텍스트, 숫자, 날짜, 부울, 목록)이며, 속성에 기록된 값이 있으면 잠김입니다."
 
@@ -35290,6 +35330,9 @@ msgstr "이 일련번호"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "이 공유 섹션은 더 이상 존재하지 않습니다. 블록을 제거하거나 섹션을 다시 만드세요."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "이 출하는 {postingMonth}에 전기됩니다"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "이 작업장은 역량 게이트 작업을 실행합니다 — 자격 있는 작업자가 교대조에 있을 때만 실행됩니다; 인력 배치표에 할당된 작업자는 가용 노무를 더욱 형성합니다."

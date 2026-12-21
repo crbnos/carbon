@@ -65,6 +65,13 @@ export const packingSlipTexts = {
     ),
     { key: "serialBatch", role: "column", default: "Serial/Batch" },
     cell("serialBatchCell", "{line.serialBatch}", "serialBatch", "line"),
+    // Printed under each batch that has an expiry date.
+    cell(
+      "serialBatchExpiryCell",
+      "Exp. {line.expirationDate}",
+      "serialBatch",
+      "line"
+    ),
     // A rental shipment lists its units in a table of its own.
     {
       key: "rentalDescription",
