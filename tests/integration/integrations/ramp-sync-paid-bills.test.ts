@@ -8,11 +8,13 @@
 
 import type { Database } from "@carbon/database";
 import type { RampBill } from "@carbon/ee/ramp.server";
+import { datetime } from "@carbon/utils/datetime";
 import { syncRampBillPayments } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { stampCutover, unwrap } from "@tests/helpers/company";
+import { stampCutover, TIME_ZONE, unwrap } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import {
+  draftSuppliesInvoice,
   paySupplierInvoice,
   postSuppliesInvoice
 } from "@tests/helpers/documents";
@@ -20,8 +22,13 @@ import { handlesOf } from "@tests/helpers/handles";
 import { createRamp, rampApi, storeRampSettings } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
 import { afterEach, beforeEach, describe, vi } from "vitest";
-import { postPayment } from "~/modules/invoicing/invoicing.service";
+import {
+  postPayment,
+  postPurchaseInvoice
+} from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+
+const cutoverIsToday = datetime.today(TIME_ZONE).day === 1;
 
 let api: ReturnType<typeof rampApi>;
 beforeEach(() => {
@@ -35,15 +42,39 @@ const usd = (amount: number) => ({
   currency_code: "USD"
 });
 
-/** Two posted invoices of 60 that Ramp knows as bills, for one supplier. */
-async function createBilledInvoices(db: Db, client: SupabaseClient<Database>) {
+/**
+ * Two posted invoices of 60 that Ramp knows as bills, for one supplier,
+ * posted today or, with `postedOn`, on the accounting cutover.
+ */
+async function createBilledInvoices(
+  db: Db,
+  client: SupabaseClient<Database>,
+  { postedOn = "today" }: { postedOn?: "today" | "cutover" } = {}
+) {
   const f = await createRamp(db, client);
   await stampCutover(f);
   await storeRampSettings(f, { syncMode: "push-only" });
-  const invoiceIds = [
-    await postSuppliesInvoice(f, "1"),
-    await postSuppliesInvoice(f, "2")
-  ];
+  const postOnCutover = async (key: string) => {
+    const invoiceId = await draftSuppliesInvoice(
+      f,
+      { dateIssued: f.cutoverDate },
+      key
+    );
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-purchase-invoice",
+        { type: "post", invoiceId, postingDate: f.cutoverDate },
+        postPurchaseInvoice
+      )
+    );
+    return invoiceId;
+  };
+  const post =
+    postedOn === "cutover"
+      ? postOnCutover
+      : (key: string) => postSuppliesInvoice(f, key);
+  const invoiceIds = [await post("1"), await post("2")];
   const billIds = invoiceIds.map((id) => `bill-${id}`);
   for (const [index, id] of invoiceIds.entries()) {
     await f.mapping.link("bill", id, "ramp", billIds[index]!);
@@ -97,7 +128,14 @@ async function createBilledInvoices(db: Db, client: SupabaseClient<Database>) {
     payments: () =>
       f.db
         .selectFrom("payment")
-        .select(["id", "paymentId", "status", "totalAmount", "bankAccount"])
+        .select([
+          "id",
+          "paymentId",
+          "status",
+          "totalAmount",
+          "bankAccount",
+          "paymentDate"
+        ])
         .where("companyId", "=", f.companyId)
         .orderBy("paymentId")
         .execute(),
@@ -269,16 +307,70 @@ describe("A bill paid in Ramp and already synced by the other system", () => {
     expect(await t.activity()).toEqual([]);
   });
 
-  test("one payment for two bills settles both", async ({ db, client }) => {
+  test("one payment for two bills settles both, and is created once", async ({
+    db,
+    client
+  }) => {
     const t = await createBilledInvoices(db, client);
     const batch = { id: `payment-${t.prefix}-batch`, amount: usd(120) };
     api.bills = [t.paid(0, batch), t.paid(1, batch)];
 
-    expect(await t.sync()).toMatchObject({ failed: 0 });
+    expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+    expect(await t.sync()).toMatchObject({
+      created: 0,
+      reconfirmed: 1,
+      failed: 0
+    });
 
     expect(await t.payments()).toHaveLength(1);
     expect(await t.balances()).toEqual([0, 0]);
   });
+
+  // Ramp posts the payment to the other system's ledger on the day it
+  // completed; dated by its start, Carbon's payables and bank would differ
+  // from that ledger whenever a payment runs over a month end. On the first
+  // of a month the cutover is today, so the two days cannot differ.
+  describe.skipIf(cutoverIsToday)(
+    "is booked on the day Ramp completed it, not the day it started",
+    () => {
+      const dates = (t: { cutoverDate: string; today: string }) => ({
+        started: { effective_date: `${t.cutoverDate}T00:00:00+00:00` },
+        // 15:00 UTC is the same day in New York, the company's time zone.
+        completed: { paid_at: `${t.today}T15:00:00+00:00` }
+      });
+
+      test("for one bill", async ({ db, client }) => {
+        const t = await createBilledInvoices(db, client, {
+          postedOn: "cutover"
+        });
+        const { started, completed } = dates(t);
+        api.bills = [t.paid(0, started, completed)];
+
+        expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+        expect((await t.payments()).map((row) => row.paymentDate)).toEqual([
+          t.today
+        ]);
+      });
+
+      test("for two bills paid together", async ({ db, client }) => {
+        const t = await createBilledInvoices(db, client, {
+          postedOn: "cutover"
+        });
+        const { started, completed } = dates(t);
+        const batch = {
+          id: `payment-${t.prefix}-batch`,
+          amount: usd(120),
+          ...started
+        };
+        api.bills = [t.paid(0, batch, completed), t.paid(1, batch, completed)];
+
+        expect(await t.sync()).toMatchObject({ created: 1, failed: 0 });
+        expect((await t.payments()).map((row) => row.paymentDate)).toEqual([
+          t.today
+        ]);
+      });
+    }
+  );
 });
 
 describe("A payment Ramp took back", () => {

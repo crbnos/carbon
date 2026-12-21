@@ -222,6 +222,8 @@ export const RampBillSchema = z
     deep_link_url: z.string().nullish(),
     issued_at: z.string().nullish(),
     due_at: z.string().nullish(),
+    // When the bill's payment completed: an instant, not a date.
+    paid_at: z.string().nullish(),
     // The period the bill belongs to in Ramp, when its user set one.
     // TODO: field name not yet confirmed against a live bill.
     accounting_date: z.string().nullish(),

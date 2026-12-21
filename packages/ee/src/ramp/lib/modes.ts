@@ -189,6 +189,22 @@ export function rampOwnsCodingSurface(
 }
 
 /**
+ * Whether a Ramp bank payment is booked on the day it completed rather than
+ * the day Ramp started it (`rampBillPaymentDay`; a card-paid bill keeps the
+ * start day). Where another system books Ramp's payables, Ramp posts each
+ * payment there on its completion day, and Carbon's ledger must agree with
+ * that one at month end. An install with no stored mode keeps the start day
+ * it always used.
+ */
+export function rampBooksPaymentsOnCompletion(
+  metadata: Pick<RampIntegrationMetadata, "syncMode">
+): boolean {
+  return resolveRampModeProfile(
+    metadata
+  ).capabilities.ownsLedgerFamilies.includes("ap");
+}
+
+/**
  * Each push-only bill payment account, and the seat holder's account it falls
  * back to while it is not set. Installs that predate the push-only pair read the
  * seat holder's, and one that changed mode still stores them.
