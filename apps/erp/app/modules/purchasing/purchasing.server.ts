@@ -7200,7 +7200,7 @@ export const updateSupplierTax = defineServiceFn({
       .optional(),
     taxExemptionCertificateNumber: z.string().nullable().optional(),
     taxExemptionCertificatePath: z.string().nullable().optional(),
-    taxCodeId: z.string().optional()
+    taxCodeId: z.string().nullable().optional()
   }),
   permission: { "purchasing.suppliers": "Edit" },
   async run(ctx, input) {

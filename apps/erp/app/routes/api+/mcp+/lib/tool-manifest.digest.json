@@ -1269,7 +1269,7 @@
     {"name":"purchasing_updateSupplierQuoteStatus","classification":"WRITE","schema":"65b5fb7a3fd2","response":"8394fbabd845","permission":"purchasing.supplierQuotes:create+update+view","paginates":false},
     {"name":"purchasing_updateSupplierShipping","classification":"WRITE","schema":"923e4cdaacb4","response":"bcde375ebd4c","permission":"purchasing.suppliers:create+update+view","paginates":false},
     {"name":"purchasing_updateSupplierStage","classification":"WRITE","schema":"d1533fccb193","response":"8394fbabd845","permission":"purchasing.supplierStages:create+update+view","paginates":false},
-    {"name":"purchasing_updateSupplierTax","classification":"WRITE","schema":"727e83256379","response":"bcde375ebd4c","permission":"purchasing.suppliers:create+update+view","paginates":false},
+    {"name":"purchasing_updateSupplierTax","classification":"WRITE","schema":"216a9a53056a","response":"bcde375ebd4c","permission":"purchasing.suppliers:create+update+view","paginates":false},
     {"name":"purchasing_updateSupplierType","classification":"WRITE","schema":"1a0238283297","response":"25d99bd6253f","permission":"purchasing.types:create+update+view","paginates":false},
     {"name":"purchasing_upsertLeasePayment","classification":"WRITE","schema":"954fd6e10abc","response":"3797626bd17e","permission":"purchasing.leases:create+update+view","paginates":false},
     {"name":"purchasing_upsertPurchaseOrderDelivery","classification":"WRITE","schema":"67e62b56d811","response":"3797626bd17e","permission":"purchasing.purchaseOrders:create+update+view","paginates":false},

@@ -119,7 +119,10 @@ const CLEARS: [string, Record<string, unknown>][] = [
       )
     }
   ],
-  ["purchasing_updateSupplierTax", { supplierId: "sup_1", ...TAX }],
+  [
+    "purchasing_updateSupplierTax",
+    { supplierId: "sup_1", ...TAX, ...cleared("taxCodeId") }
+  ],
   [
     "sales_updateCustomer",
     {
