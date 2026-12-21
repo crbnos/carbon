@@ -185,6 +185,7 @@ import {
   leasePaymentTerms,
   salesTypeRequirementError
 } from "@carbon/utils/lessor-lease";
+import { pick } from "@carbon/utils/object";
 import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import {
   BILLABLE_REASON_FUNDING_LIMIT,
@@ -300,7 +301,10 @@ import {
 } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import {
+  type Clearable,
+  CONTACT_NAME_OR_EMAIL_REQUIRED,
   contactNameOrEmailMessage,
+  hasContactEmail,
   hasContactNameOrEmail
 } from "~/types/validators";
 import { path } from "~/utils/path";
@@ -3419,7 +3423,10 @@ export async function upsertCustomer(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay"> & {
+    | (Clearable<
+        Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay">,
+        "readableId"
+      > & {
         partNumberDisplay?: PartNumberDisplay | null;
         id: string;
         updatedBy: string;
@@ -3761,137 +3768,135 @@ export async function getCustomerItemPriceOverridesList(
   return query;
 }
 
-/** A contact's person fields: left out keeps the stored value, null clears it. */
+/** A contact's person fields: left out keeps the stored value, blank or null
+ *  clears it. */
 type ContactPerson = {
-  firstName?: string;
-  lastName?: string;
-  title?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  title?: string | null;
   email?: string | null;
-  mobilePhone?: string;
-  homePhone?: string;
-  workPhone?: string;
-  notes?: string;
+  mobilePhone?: string | null;
+  homePhone?: string | null;
+  workPhone?: string | null;
+  notes?: string | null;
 };
 
 /**
- * Why a customer contact's details cannot be saved, or null when they can: it
- * would have neither a name nor an email, or no email while the company
- * requires one. Read-only; `updateCustomerContact` writes.
- */
-export async function customerContactRefusal(
-  client: SupabaseClient<Database>,
-  customerContact: {
-    contactId: string;
-    companyId: string;
-    contact: ContactPerson;
-  }
-) {
-  if (customerContact.contact.email?.trim()) return null;
-  const [owner, settings] = await Promise.all([
-    client
-      .from("customerContact")
-      .select("contact(firstName, lastName, email)")
-      .eq("contactId", customerContact.contactId)
-      .eq("companyId", customerContact.companyId)
-      .maybeSingle(),
-    client
-      .from("companySettings")
-      .select("requireCustomerContactEmail")
-      .eq("id", customerContact.companyId)
-      .maybeSingle()
-  ]);
-  if (owner.error) return owner.error;
-  if (settings.error) return settings.error;
-  // A field left out of the update keeps the stored value; a blank one
-  // clears it.
-  const stored = owner.data?.contact;
-  const { contact } = customerContact;
-  const merged = {
-    firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
-    lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
-    email: "email" in contact ? contact.email : stored?.email
-  };
-  if (
-    !hasContactNameOrEmail({
-      firstName: merged.firstName ?? undefined,
-      lastName: merged.lastName ?? undefined,
-      email: merged.email ?? undefined
-    })
-  ) {
-    return ruleError(contactNameOrEmailMessage.message);
-  }
-  if (settings.data?.requireCustomerContactEmail && !merged.email?.trim()) {
-    return ruleError(CUSTOMER_CONTACT_EMAIL_REQUIRED);
-  }
-  return null;
-}
-
-/**
- * Saves a customer contact: its link's location and custom fields, then the
- * person. Only a contact linked to a customer of `companyId` is written; any
- * other contact id returns null and writes nothing. Run it in a transaction:
- * the writes go together.
+ * Saves a customer contact: the person, then its link's location and custom
+ * fields. Only a contact linked to a customer of `companyId` is written; any
+ * other contact id returns null and writes nothing. Refuses a contact left
+ * with neither a name nor an email, or with no email while the company requires
+ * one, and a location that is not the customer's. Run it in a transaction: the
+ * lock and the writes go together.
  */
 export async function updateCustomerContact(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   customerContact: {
     contactId: string;
+    /** The link to write, for a contact with several. Left out, a location
+     *  picks the link of its own customer, and custom fields alone go to all. */
+    customerContactId?: string;
     contact: ContactPerson;
     customerLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
-  const { contactId, customerLocationId, customFields } = customerContact;
+  const {
+    contactId,
+    customerContactId,
+    contact,
+    customerLocationId,
+    customFields
+  } = customerContact;
+  // Locked, so an update that clears another field at the same time is seen
+  // by the name and email check.
+  const stored = await db
+    .selectFrom("contact")
+    .select(["firstName", "lastName", "email"])
+    .where("id", "=", contactId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  let links = await db
+    .selectFrom("customerContact")
+    .select(["id", "customerId", "customerLocationId"])
+    .where("contactId", "=", contactId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (!stored || links.length === 0) return null;
+  if (customerContactId !== undefined) {
+    links = links.filter((link) => link.id === customerContactId);
+    if (links.length === 0) {
+      throw new NotFoundError({ message: "Customer contact not found" });
+    }
+  }
+
+  // Only the person's own columns. A form sends a blank field as undefined.
+  const person = sanitize(
+    pick(contact, [
+      "firstName",
+      "lastName",
+      "title",
+      "email",
+      "mobilePhone",
+      "homePhone",
+      "workPhone",
+      "notes"
+    ])
+  );
+  const merged = { ...stored, ...person };
+  if (!hasContactNameOrEmail(merged)) {
+    throw new RuleError({ message: CONTACT_NAME_OR_EMAIL_REQUIRED });
+  }
+  if (
+    !hasContactEmail(merged) &&
+    (await isContactEmailRequired(db, companyId, "customer"))
+  ) {
+    throw new RuleError({ message: CUSTOMER_CONTACT_EMAIL_REQUIRED });
+  }
+
+  // The link named can already hold another customer's location, which the edit
+  // form sends back with the rest: kept, so the edit still saves.
+  const keepsLocation =
+    customerContactId !== undefined &&
+    links[0]?.customerLocationId === customerLocationId;
+  if (customerLocationId !== undefined && !keepsLocation) {
+    const location = await db
+      .selectFrom("customerLocation")
+      .select("customerId")
+      .where("id", "=", customerLocationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    // One of the customer's own locations, as on insert.
+    links = links.filter((link) => link.customerId === location?.customerId);
+    if (links.length === 0) {
+      throw new RuleError({ message: "Location not found" });
+    }
+  }
+
+  if (Object.keys(person).length > 0) {
+    await db
+      .updateTable("contact")
+      .set(person)
+      .where("id", "=", contactId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   // Left out, the location and custom fields keep their values.
   const linkFields = {
     ...(customFields ? { customFields } : {}),
     ...(customerLocationId !== undefined ? { customerLocationId } : {})
   };
-  const link =
-    Object.keys(linkFields).length > 0
-      ? await db
-          .updateTable("customerContact")
-          .set(linkFields)
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .returning("id")
-          .executeTakeFirst()
-      : await db
-          .selectFrom("customerContact")
-          .select("id")
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .executeTakeFirst();
-  if (!link) return null;
-
-  // Only the person's own columns: a field left out (undefined) keeps its
-  // value, a null clears it.
-  const {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  } = customerContact.contact;
-  const person = {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  };
-  if (Object.values(person).some((value) => value !== undefined)) {
+  if (Object.keys(linkFields).length > 0) {
     await db
-      .updateTable("contact")
-      .set(person)
-      .where("id", "=", contactId)
+      .updateTable("customerContact")
+      .set(linkFields)
+      .where(
+        "id",
+        "in",
+        links.map((link) => link.id)
+      )
       .where("companyId", "=", companyId)
       .execute();
   }
@@ -3911,12 +3916,12 @@ export async function updateCustomerLocation(
     addressId: string;
     name: string;
     address: {
-      addressLine1?: string;
-      addressLine2?: string;
-      city?: string;
-      stateProvince?: string;
-      countryCode?: string;
-      postalCode?: string;
+      addressLine1?: string | null;
+      addressLine2?: string | null;
+      city?: string | null;
+      stateProvince?: string | null;
+      countryCode?: string | null;
+      postalCode?: string | null;
     };
     /** Omit to leave the location's tax code as it is; null clears it. */
     taxCodeId?: string | null;
@@ -3938,18 +3943,30 @@ export async function updateCustomerLocation(
     .executeTakeFirst();
   if (!location) return null;
 
-  await db
-    .updateTable("address")
-    .set(sanitize(address))
-    .where("id", "=", addressId)
-    .where("companyId", "=", companyId)
-    .execute();
+  const fields = sanitize(
+    pick(address, [
+      "addressLine1",
+      "addressLine2",
+      "city",
+      "stateProvince",
+      "countryCode",
+      "postalCode"
+    ])
+  );
+  if (Object.keys(fields).length > 0) {
+    await db
+      .updateTable("address")
+      .set(fields)
+      .where("id", "=", addressId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   return { id: addressId };
 }
 
 export async function updateCustomerPayment(
   client: SupabaseClient<Database>,
-  customerPayment: z.infer<typeof customerPaymentValidator> & {
+  customerPayment: Clearable<z.infer<typeof customerPaymentValidator>> & {
     updatedBy: string;
   }
 ) {
@@ -3961,7 +3978,7 @@ export async function updateCustomerPayment(
 
 export async function updateCustomerShipping(
   client: SupabaseClient<Database>,
-  customerShipping: z.infer<typeof customerShippingValidator> & {
+  customerShipping: Clearable<z.infer<typeof customerShippingValidator>> & {
     updatedBy: string;
   }
 ) {
@@ -3973,7 +3990,9 @@ export async function updateCustomerShipping(
 
 export async function updateCustomerTax(
   client: SupabaseClient<Database>,
-  customerTax: Omit<z.infer<typeof customerTaxValidator>, "taxExempt"> & {
+  customerTax: Clearable<
+    Omit<z.infer<typeof customerTaxValidator>, "taxExempt">
+  > & {
     taxExempt?: boolean;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;

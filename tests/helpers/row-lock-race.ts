@@ -89,7 +89,8 @@ export async function raceBehindRowLock<T>(
       | "jobOperation"
       | "jobMaterial"
       | "serviceJob"
-      | "employee";
+      | "employee"
+      | "contact";
     id: string;
   },
   posts: Array<(db: Db) => Promise<T>>

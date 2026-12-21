@@ -76,6 +76,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const update = await api.sales.updateCustomerContact({
     contactId,
+    customerContactId,
     contact,
     customerLocationId,
     customFields: setCustomFields(formData)

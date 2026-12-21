@@ -84,6 +84,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const update = await api.purchasing.updateSupplierContact({
     contactId,
+    supplierContactId,
     contact,
     supplierLocationId,
     customFields: setCustomFields(formData)
