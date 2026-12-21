@@ -187,6 +187,65 @@ test("a method document holds the level's rows and links, without its correction
   ]);
 });
 
+// A kit line picked from stock has no method of its own (P-0000055's K-300-ENG).
+test("a kit line picked from stock holds its loose kit item's Active parts", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const kitMethodId = await m.methodOf("SUB");
+  const base = { companyId: m.companyId, createdBy: USER };
+  await db
+    .updateTable("item")
+    .set({ looseKit: true })
+    .where("id", "=", m.itemId("SUB"))
+    .where("companyId", "=", m.companyId)
+    .execute();
+  await db
+    .updateTable("makeMethod")
+    .set({ status: "Active" })
+    .where("id", "=", kitMethodId)
+    .where("companyId", "=", m.companyId)
+    .execute();
+  await db
+    .insertInto("methodMaterial")
+    .values([
+      {
+        ...base,
+        id: id("kit-part"),
+        makeMethodId: kitMethodId,
+        itemId: m.itemId("COMP-2"),
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        quantity: 3,
+        unitOfMeasureCode: "EA"
+      },
+      {
+        ...base,
+        id: id("kit"),
+        makeMethodId,
+        methodOperationId: id("op-a"),
+        itemId: m.itemId("SUB"),
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        kit: true,
+        quantity: 1,
+        unitOfMeasureCode: "EA"
+      }
+    ])
+    .execute();
+
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    m.companyId
+  );
+
+  expect(doc?.kitContents.get(id("kit"))).toEqual(
+    new Map([[m.itemId("COMP-2"), 3]])
+  );
+});
+
 // The editor labels its rows from the document alone, so it never loads every item.
 test("a method document labels each record its rows name, and carries no audit column", async ({
   db
@@ -218,7 +277,8 @@ test("a method document labels each record its rows name, and carries no audit c
     },
     workCenters: {},
     procedures: {},
-    supplierProcesses: {}
+    supplierProcesses: {},
+    storageUnits: {}
   });
   const columns = new Set(
     Object.values(doc?.rows ?? {}).flatMap((rows) =>

@@ -13719,9 +13719,9 @@ async function readKitContents(
     contents.set(row.kitId, parts);
   };
   const kitIds = materials.filter((m) => m.kit === true).map((m) => m.id);
-  const others = materials
-    .filter((m) => m.kit !== true)
-    .map((m) => ({ id: m.id, itemId: m.itemId }));
+  // Every line, kit lines too: a kit line picked from stock has no method of
+  // its own, so a loose kit item's parts are its only contents.
+  const others = materials.map((m) => ({ id: m.id, itemId: m.itemId }));
   const t = METHOD_ROOT_TABLES[type];
   const label = labelOf("items", sql.ref("c.itemId"), sql.ref("c.companyId"));
 
@@ -13763,7 +13763,8 @@ async function readKitContents(
         )
   ]);
   for (const row of bom.rows) add(row);
-  for (const row of loose.rows) add(row);
+  const fromBom = new Set(contents.keys());
+  for (const row of loose.rows) if (!fromBom.has(row.kitId)) add(row);
   return contents;
 }
 
