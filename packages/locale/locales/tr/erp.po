@@ -1813,6 +1813,9 @@ msgstr "{unmappedRequiredCount, plural, one {Önce kalan # gerekli hesabı eşle
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Önce # kalan vergi kodunu eşleştirin.} other {Önce # kalan vergi kodlarını eşleştirin.}}"
 
+msgid "{unplaced} not placed: issued with the kit, used at no step"
+msgstr "{unplaced} yerleştirilmedi: set ile çıkış yapıldı, hiçbir adımda kullanılmıyor"
+
 msgid "{unread} unread"
 msgstr "{unread} okunmamış"
 
@@ -1861,6 +1864,9 @@ msgstr "Toplamın %"
 
 msgid "% of Total"
 msgstr "% Toplam"
+
+msgid "→ Op {label} · {name}"
+msgstr "→ Op {label} · {name}"
 
 msgid "→ Op {op} · {name}"
 msgstr "→ Op {op} · {name}"
@@ -16560,6 +16566,9 @@ msgstr "Teknik resmi gizle"
 msgid "Hide instructions"
 msgstr "Talimatları gizle"
 
+msgid "Hide kit parts"
+msgstr "Set parçalarını gizle"
+
 msgid "Hide lines"
 msgstr "Satırları Gizle"
 
@@ -22640,6 +22649,9 @@ msgstr "Parça yok"
 msgid "No parts changed."
 msgstr "Hiçbir parça değiştirilmedi."
 
+msgid "No parts on this method."
+msgstr "Bu yöntemde parça yok."
+
 msgid "No parts or charges"
 msgstr "Hiç parça değiştirilmedi."
 
@@ -24061,6 +24073,9 @@ msgstr "Operasyon {aFrom} ile Operasyon {bFrom} numaralarını takas eder"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "Operasyon {from}, Operasyon {to} olur"
+
+msgid "Op {label}"
+msgstr "Op {label}"
 
 msgid "Op {number}"
 msgstr "Op {number}"
@@ -32169,6 +32184,9 @@ msgstr "BoM Gezgini satırlarında stok kartı kimliklerini göster"
 msgid "Show keyboard shortcuts"
 msgstr "Klavye kısayollarını göster"
 
+msgid "Show kit parts"
+msgstr "Set parçalarını göster"
+
 msgid "Show legend"
 msgstr "Açıklamayı göster"
 
@@ -32913,6 +32931,10 @@ msgstr "Adım {0} şurada bırakıldı: {1}"
 
 msgid "Step {number}"
 msgstr "Adım {number}"
+
+#. placeholder {0}: formatQuantity(share)
+msgid "Step {number} ×{0}"
+msgstr "Adım {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Adım {step} · {name}"
@@ -38487,6 +38509,9 @@ msgstr "Talebin değerini kullan"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Fatura Carbon'da girilmişse ve aynı fatura Ramp'te de bulunuyorsa bunu kullanın. Bir sonraki senkronizasyonda Carbon, Ramp'teki faturayı bu faturayla karşılaştırır ve hiçbir şeyi muhasebeleştirmeden Ramp'te senkronize olarak işaretler. Bundan sonra Ramp'teki ödeme bu faturayı öder."
+
+msgid "Used at"
+msgstr "Kullanıldığı yer"
 
 msgid "Used by"
 msgstr "Tarafından kullanılan"

@@ -1813,6 +1813,9 @@ msgstr "{unmappedRequiredCount, plural, one {Сначала сопоставьт
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Сначала отобразите # оставшийся код налога.} other {Сначала отобразите # оставшихся кодов налога.}}"
 
+msgid "{unplaced} not placed: issued with the kit, used at no step"
+msgstr "{unplaced} не размещено: выдано с комплектом, не используется ни на одном шаге"
+
 msgid "{unread} unread"
 msgstr "{unread} непрочитанных"
 
@@ -1861,6 +1864,9 @@ msgstr "% от общего"
 
 msgid "% of Total"
 msgstr "% от всего"
+
+msgid "→ Op {label} · {name}"
+msgstr "→ Опер. {label} · {name}"
 
 msgid "→ Op {op} · {name}"
 msgstr "→ Опер. {op} · {name}"
@@ -16560,6 +16566,9 @@ msgstr "Скрыть чертёж"
 msgid "Hide instructions"
 msgstr "Скрыть инструкции"
 
+msgid "Hide kit parts"
+msgstr "Скрыть детали комплекта"
+
 msgid "Hide lines"
 msgstr "Скрыть строки"
 
@@ -22640,6 +22649,9 @@ msgstr "Нет деталей"
 msgid "No parts changed."
 msgstr "Детали не изменились."
 
+msgid "No parts on this method."
+msgstr "В этом методе нет деталей."
+
 msgid "No parts or charges"
 msgstr "Никакие детали не изменены."
 
@@ -24061,6 +24073,9 @@ msgstr "Опер. {aFrom} и Опер. {bFrom} меняются номерами
 
 msgid "Op {from} becomes Op {to}"
 msgstr "Опер. {from} становится Опер. {to}"
+
+msgid "Op {label}"
+msgstr "Опер. {label}"
 
 msgid "Op {number}"
 msgstr "Оп. {number}"
@@ -32169,6 +32184,9 @@ msgstr "Показывать ID номенклатуры в строках об�
 msgid "Show keyboard shortcuts"
 msgstr "Показать сочетания клавиш"
 
+msgid "Show kit parts"
+msgstr "Показать детали комплекта"
+
 msgid "Show legend"
 msgstr "Показать легенду"
 
@@ -32913,6 +32931,10 @@ msgstr "Шаг {0} был размещен на {1}"
 
 msgid "Step {number}"
 msgstr "Шаг {number}"
+
+#. placeholder {0}: formatQuantity(share)
+msgid "Step {number} ×{0}"
+msgstr "Шаг {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Шаг {step} · {name}"
@@ -38487,6 +38509,9 @@ msgstr "Использовать значение из запроса"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Используйте, когда счет-фактура внесена в Carbon, а тот же счет есть в Ramp. При следующей синхронизации Carbon сверит счет в Ramp с этой счет-фактурой и отметит его как синхронизированный в Ramp, ничего не проводя. Платеж в Ramp затем оплатит эту счет-фактуру."
+
+msgid "Used at"
+msgstr "Используется в"
 
 msgid "Used by"
 msgstr "Используется"

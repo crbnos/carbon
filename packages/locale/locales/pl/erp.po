@@ -1813,6 +1813,9 @@ msgstr "{unmappedRequiredCount, plural, one {Najpierw zmapuj # pozostałe wymaga
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Najpierw zmapuj # pozostały kod podatku.} other {Najpierw zmapuj # pozostałe kody podatku.}}"
 
+msgid "{unplaced} not placed: issued with the kit, used at no step"
+msgstr "{unplaced} nieprzypisane: wydane z zestawem, nieużyte w żadnym kroku"
+
 msgid "{unread} unread"
 msgstr "{unread} nieprzeczytane"
 
@@ -1861,6 +1864,9 @@ msgstr "% całości"
 
 msgid "% of Total"
 msgstr "% całości"
+
+msgid "→ Op {label} · {name}"
+msgstr "→ Op {label} · {name}"
 
 msgid "→ Op {op} · {name}"
 msgstr "→ Op {op} · {name}"
@@ -16560,6 +16566,9 @@ msgstr "Ukryj rysunek"
 msgid "Hide instructions"
 msgstr "Ukryj instrukcje"
 
+msgid "Hide kit parts"
+msgstr "Ukryj części zestawu"
+
 msgid "Hide lines"
 msgstr "Ukryj pozycje"
 
@@ -22640,6 +22649,9 @@ msgstr "Brak części"
 msgid "No parts changed."
 msgstr "Żadne części nie zostały zmienione."
 
+msgid "No parts on this method."
+msgstr "Brak części w tej metodzie."
+
 msgid "No parts or charges"
 msgstr "Brak zmian w częściach."
 
@@ -24061,6 +24073,9 @@ msgstr "Op. {aFrom} i Op. {bFrom} zamieniają się numerami"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "Op. {from} zmienia się na Op. {to}"
+
+msgid "Op {label}"
+msgstr "Op {label}"
 
 msgid "Op {number}"
 msgstr "Op. {number}"
@@ -32169,6 +32184,9 @@ msgstr "Pokaż identyfikatory artykułów w wierszach eksploratora BOM"
 msgid "Show keyboard shortcuts"
 msgstr "Pokaż skróty klawiszowe"
 
+msgid "Show kit parts"
+msgstr "Pokaż części zestawu"
+
 msgid "Show legend"
 msgstr "Pokaż legendę"
 
@@ -32913,6 +32931,10 @@ msgstr "Krok {0} został upuszczony w {1}"
 
 msgid "Step {number}"
 msgstr "Krok {number}"
+
+#. placeholder {0}: formatQuantity(share)
+msgid "Step {number} ×{0}"
+msgstr "Krok {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Krok {step} · {name}"
@@ -38487,6 +38509,9 @@ msgstr "Użyj wartości z żądania"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Użyj tego, gdy faktura została wprowadzona w Carbon, a ten sam rachunek znajduje się w Ramp. Przy następnej synchronizacji Carbon sprawdza rachunek względem tej faktury i oznacza go jako zsynchronizowany w Ramp, bez księgowania czegokolwiek. Płatność z Ramp opłaci wtedy tę fakturę."
+
+msgid "Used at"
+msgstr "Używane w"
 
 msgid "Used by"
 msgstr "Używane przez"

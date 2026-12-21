@@ -67,6 +67,7 @@ import { useQuantityFormatter } from "~/hooks";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
 import { canWriteField } from "../../items.utils";
+import { BomView } from "./BomView";
 import {
   IssuedQuantity,
   MaterialFactsProvider,
@@ -138,11 +139,12 @@ const VIEW = "view";
 const MATERIALS = "materials";
 /** The Materials tab's old name, which old links still carry. */
 const WHERE_USED = "where-used";
+const BOM = "bom";
 const FLOW = "flow";
-type ListView = "operations" | typeof MATERIALS | typeof FLOW;
-const LIST_VIEWS: readonly string[] = [MATERIALS, FLOW];
+type ListView = "operations" | typeof MATERIALS | typeof BOM | typeof FLOW;
+const LIST_VIEWS: readonly string[] = [MATERIALS, BOM, FLOW];
 
-/** The list pane's view lives in the URL (`?view=materials`, `?view=flow`), beside the selection. */
+/** The list pane's view lives in the URL (`?view=materials`, `?view=bom`, `?view=flow`), beside the selection. */
 function useListView() {
   const [params, setParams] = useSearchParams();
   const raw = params.get(VIEW);
@@ -191,6 +193,9 @@ function ViewSwitch({
       </ToggleGroupItem>
       <ToggleGroupItem value={MATERIALS}>
         <Trans>Materials</Trans>
+      </ToggleGroupItem>
+      <ToggleGroupItem value={BOM}>
+        <Trans>BOM</Trans>
       </ToggleGroupItem>
       <ToggleGroupItem value={FLOW}>
         <Trans>Flow</Trans>
@@ -814,6 +819,20 @@ export function MethodTree({
         </div>
         <MethodFlow onSelect={selectOne} onOpenChild={openChild} />
       </div>
+    );
+  }
+
+  if (view === BOM) {
+    return (
+      <BomView
+        header={
+          <>
+            {toolbar}
+            <ViewSwitch view={view} onChange={setView} />
+          </>
+        }
+        onOpenChild={openChild}
+      />
     );
   }
 

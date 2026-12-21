@@ -1813,6 +1813,9 @@ msgstr "{unmappedRequiredCount, plural, one {Map the # remaining required accoun
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 
+msgid "{unplaced} not placed: issued with the kit, used at no step"
+msgstr "{unplaced} not placed: issued with the kit, used at no step"
+
 msgid "{unread} unread"
 msgstr "{unread} unread"
 
@@ -1861,6 +1864,9 @@ msgstr "% of total"
 
 msgid "% of Total"
 msgstr "% of Total"
+
+msgid "→ Op {label} · {name}"
+msgstr "→ Op {label} · {name}"
 
 msgid "→ Op {op} · {name}"
 msgstr "→ Op {op} · {name}"
@@ -16560,6 +16566,9 @@ msgstr "Hide drawing"
 msgid "Hide instructions"
 msgstr "Hide instructions"
 
+msgid "Hide kit parts"
+msgstr "Hide kit parts"
+
 msgid "Hide lines"
 msgstr "Hide lines"
 
@@ -22640,6 +22649,9 @@ msgstr "No parts"
 msgid "No parts changed."
 msgstr "No parts changed."
 
+msgid "No parts on this method."
+msgstr "No parts on this method."
+
 msgid "No parts or charges"
 msgstr "No parts or charges"
 
@@ -24061,6 +24073,9 @@ msgstr "Op {aFrom} and Op {bFrom} trade numbers"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "Op {from} becomes Op {to}"
+
+msgid "Op {label}"
+msgstr "Op {label}"
 
 msgid "Op {number}"
 msgstr "Op {number}"
@@ -32169,6 +32184,9 @@ msgstr "Show item IDs on BoM Explorer lines"
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
 
+msgid "Show kit parts"
+msgstr "Show kit parts"
+
 msgid "Show legend"
 msgstr "Show legend"
 
@@ -32913,6 +32931,10 @@ msgstr "Step {0} was dropped at {1}"
 
 msgid "Step {number}"
 msgstr "Step {number}"
+
+#. placeholder {0}: formatQuantity(share)
+msgid "Step {number} ×{0}"
+msgstr "Step {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Step {step} · {name}"
@@ -38487,6 +38509,9 @@ msgstr "Use the request's value"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+
+msgid "Used at"
+msgstr "Used at"
 
 msgid "Used by"
 msgstr "Used by"
