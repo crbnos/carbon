@@ -14,6 +14,7 @@ import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { updateSupplierContact } from "~/modules/purchasing/purchasing.server";
 import { updateCustomerContact } from "~/modules/sales/sales.server";
+import { customFieldsPlugin } from "~/services/custom-fields.server";
 
 type Party = "customer" | "supplier";
 
@@ -72,7 +73,8 @@ async function contact(
     const link = {
       id: id("link"),
       contactId: id("person"),
-      companyId: company.companyId
+      companyId: company.companyId,
+      customFields: JSON.stringify({ grade: "A", region: "North" })
     };
     if (party === "customer") {
       await trx
@@ -112,17 +114,17 @@ async function stored(company: Company, party: Party, contactId: string) {
     party === "customer"
       ? await company.db
           .selectFrom("customerContact")
-          .select("customerLocationId as locationId")
+          .select(["customerLocationId as locationId", "customFields"])
           .where("contactId", "=", contactId)
           .where("companyId", "=", company.companyId)
           .executeTakeFirstOrThrow()
       : await company.db
           .selectFrom("supplierContact")
-          .select("supplierLocationId as locationId")
+          .select(["supplierLocationId as locationId", "customFields"])
           .where("contactId", "=", contactId)
           .where("companyId", "=", company.companyId)
           .executeTakeFirstOrThrow();
-  return { ...person, locationId: link.locationId };
+  return { ...person, ...link };
 }
 
 type Ctx = Parameters<typeof updateCustomerContact>[0];
@@ -133,23 +135,27 @@ const updates = {
     ctx: Ctx,
     contactId: string,
     fields: Record<string, string | null | undefined>,
-    locationId?: string
+    locationId?: string,
+    customFields?: Record<string, string>
   ) =>
     updateCustomerContact(ctx, {
       contactId,
       contact: fields,
-      ...(locationId ? { customerLocationId: locationId } : {})
+      ...(locationId ? { customerLocationId: locationId } : {}),
+      ...(customFields ? { customFields } : {})
     }),
   supplier: (
     ctx: Ctx,
     contactId: string,
     fields: Record<string, string | null | undefined>,
-    locationId?: string
+    locationId?: string,
+    customFields?: Record<string, string>
   ) =>
     updateSupplierContact(ctx, {
       contactId,
       contact: fields,
-      ...(locationId ? { supplierLocationId: locationId } : {})
+      ...(locationId ? { supplierLocationId: locationId } : {}),
+      ...(customFields ? { customFields } : {})
     })
 };
 
@@ -157,7 +163,8 @@ const ADA = {
   firstName: "Ada",
   lastName: "Lovelace",
   title: "Buyer",
-  email: null
+  email: null,
+  customFields: { grade: "A", region: "North" }
 };
 
 describe.each(["customer", "supplier"] as const)(
@@ -182,6 +189,38 @@ describe.each(["customer", "supplier"] as const)(
           ...ADA,
           title: null,
           locationId: first
+        });
+      }
+    );
+
+    // The edit form sends only the custom fields the person changed.
+    test.for([
+      ["merges the custom field changed", { grade: "B" }, "B"],
+      ["keeps every custom field when none changed", {}, "A"]
+    ] as const)(
+      "from an edit form, %s and clears a blank field",
+      async ([, changed, grade], { as, company }) => {
+        const { contactId, first } = await contact(company, party);
+        const request = new Request(`http://localhost/x/${party}/contacts`, {
+          method: "POST",
+          body: new FormData()
+        });
+        const pg = company.db.withPlugin(customFieldsPlugin(() => request));
+
+        const result = await updates[party](
+          as.system({ pg }),
+          contactId,
+          { title: undefined },
+          undefined,
+          changed
+        );
+
+        expect(result).toBeOk({ id: contactId });
+        expect(await stored(company, party, contactId)).toEqual({
+          ...ADA,
+          title: null,
+          locationId: first,
+          customFields: { grade, region: "North" }
         });
       }
     );
