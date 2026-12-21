@@ -27,9 +27,6 @@ import {
   ValidatedForm
 } from "@carbon/form";
 import {
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
   Badge,
   Button,
   cn,
@@ -78,6 +75,8 @@ export type IntegrationActionState = {
   /** Button text while running. */
   runningLabel?: ReactNode;
   detail?: ReactNode;
+  /** Shown beside the Run button, such as a switch that runs it on its own. */
+  control?: ReactNode;
 };
 
 function IntegrationActionButton({
@@ -135,17 +134,12 @@ function IntegrationActionButton({
   const running = state?.running === true;
 
   return (
-    <div className="flex flex-col gap-2 p-3 border rounded-lg w-full">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex flex-col flex-1 min-w-0">
-          <p className="text-sm font-medium">{action.label}</p>
-          {action.description && (
-            <p className="text-xs text-muted-foreground">
-              {action.description}
-            </p>
-          )}
-        </div>
-        <div className="shrink-0">
+    <IntegrationActionCard
+      label={action.label}
+      description={action.description}
+      controls={
+        <>
+          {state?.control}
           <Button
             variant="secondary"
             size="sm"
@@ -159,9 +153,41 @@ function IntegrationActionButton({
                 ? "Started"
                 : "Run"}
           </Button>
+        </>
+      }
+      detail={state?.detail}
+    />
+  );
+}
+
+/**
+ * The card an integration action sits in: its label and description, its
+ * controls on the right, and its last outcome below. An action an integration
+ * renders itself uses it too, so it looks like the descriptor's actions.
+ */
+export function IntegrationActionCard({
+  label,
+  description,
+  controls,
+  detail
+}: {
+  label: ReactNode;
+  description?: ReactNode;
+  controls: ReactNode;
+  detail?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2 p-3 border rounded-lg w-full">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col flex-1 min-w-0">
+          <p className="text-sm font-medium">{label}</p>
+          {description && (
+            <p className="text-xs text-muted-foreground">{description}</p>
+          )}
         </div>
+        <div className="flex shrink-0 items-center gap-3">{controls}</div>
       </div>
-      {state?.detail}
+      {detail}
     </div>
   );
 }
@@ -615,8 +641,6 @@ export type IntegrationFormTab = {
 interface IntegrationFormProps {
   metadata: Record<string, unknown>;
   installed: boolean;
-  collapseSettings?: boolean;
-  settingsLabel?: ReactNode;
   open?: boolean;
   onClose: () => void;
   /** Dynamic options to merge into settings (e.g., fetched from external APIs) */
@@ -635,6 +659,11 @@ interface IntegrationFormProps {
   /** Live state per action id; an action without an entry keeps the plain
    * Run → Started button. */
   actionStates?: Record<string, IntegrationActionState>;
+  /**
+   * Shows an installed integration's actions in an Actions tab, first and open
+   * by default, with the Settings tab last. `extra` renders after the actions.
+   */
+  actionsTab?: { extra?: ReactNode };
   /** Called with the action route's response when an action with a state
    * entry has started. */
   onActionStarted?: (
@@ -646,8 +675,6 @@ interface IntegrationFormProps {
 export function IntegrationForm({
   installed,
   metadata,
-  collapseSettings = false,
-  settingsLabel,
   open = true,
   onClose,
   dynamicOptions = {},
@@ -655,6 +682,7 @@ export function IntegrationForm({
   defaultTab,
   headerExtra,
   actionStates,
+  actionsTab,
   onActionStarted
 }: IntegrationFormProps) {
   const { t, i18n } = useLingui();
@@ -672,8 +700,10 @@ export function IntegrationForm({
   // links inside tab content (e.g. the QBD checklist's "Open Account
   // Mapping") update the search param, and this effect switches the tab
   // without a remount. Manual tab clicks don't write the URL.
-  const [activeTab, setActiveTab] = useState(defaultTab ?? "settings");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const showActionsTab = installed && actionsTab !== undefined;
+  const [activeTab, setActiveTab] = useState(
+    defaultTab ?? (showActionsTab ? "actions" : "settings")
+  );
   useEffect(() => {
     if (defaultTab) setActiveTab(defaultTab);
   }, [defaultTab]);
@@ -865,15 +895,11 @@ export function IntegrationForm({
     return null;
   }
 
-  const hasTabs = tabs.length > 0;
+  const hasTabs = tabs.length > 0 || showActionsTab;
   // Named, so the catalog ids read `{integrationName}`, not `{0}`.
   const integrationName = integration.name;
   const ownClientId = connectTarget?.clientId;
 
-  // Rendered above the settings. When the settings are collapsed they move
-  // inside with them: the instructions exist to help fill those fields in, so
-  // they belong behind the same disclosure rather than above a section the
-  // reader has not opened.
   const setupInstructions = SetupInstructions ? (
     <div className="flex flex-col gap-2">
       <Subheading variant="light" className="block">
@@ -911,35 +937,27 @@ export function IntegrationForm({
     </>
   );
 
-  // Collapsed by default. The accordion only draws the trigger: its content
-  // unmounts when closed, which would drop these fields from the submitted
-  // form. So they sit outside it, always mounted, and are only hidden.
-  const settingsBody = collapseSettings ? (
-    <div className="flex w-full flex-col">
-      <Accordion
-        type="single"
-        collapsible
-        value={settingsOpen ? "settings" : ""}
-        onValueChange={(value) => setSettingsOpen(value === "settings")}
-        className="w-full"
-      >
-        <AccordionItem value="settings" className="border-none">
-          <AccordionTrigger className="py-2 text-sm font-medium hover:no-underline">
-            {settingsLabel ?? <Trans>Settings</Trans>}
-          </AccordionTrigger>
-        </AccordionItem>
-      </Accordion>
-      <VStack
-        spacing={4}
-        className={cn("w-full pt-2", !settingsOpen && "hidden")}
-      >
-        {setupInstructions}
-        {settingsFields}
-      </VStack>
-    </div>
-  ) : (
-    settingsFields
-  );
+  // In the settings form a gated action follows its switch as it is flipped;
+  // in the Actions tab, outside the form, only the saved value can be read.
+  const actionButtons = (gate: "form" | "saved") =>
+    integrationActions.map((action) => {
+      const props = {
+        action,
+        isDisabled,
+        state: actionStates?.[action.id],
+        onStarted: onActionStarted
+      };
+      if (!action.enabledWhenSetting) {
+        return <IntegrationActionButton key={action.id} {...props} />;
+      }
+      if (gate === "form") {
+        return <GatedIntegrationActionButton key={action.id} {...props} />;
+      }
+      const saved = metadata[action.enabledWhenSetting];
+      return saved === true || saved === "true" ? (
+        <IntegrationActionButton key={action.id} {...props} />
+      ) : null;
+    });
 
   const actionsSection = installed && integrationActions.length > 0 && (
     // `has-[button]` collapses the whole section (header included)
@@ -950,25 +968,7 @@ export function IntegrationForm({
         <Trans>Actions</Trans>
       </Subheading>
       <VStack spacing={2} className="w-full">
-        {integrationActions.map((action) =>
-          action.enabledWhenSetting ? (
-            <GatedIntegrationActionButton
-              key={action.id}
-              action={action}
-              isDisabled={isDisabled}
-              state={actionStates?.[action.id]}
-              onStarted={onActionStarted}
-            />
-          ) : (
-            <IntegrationActionButton
-              key={action.id}
-              action={action}
-              isDisabled={isDisabled}
-              state={actionStates?.[action.id]}
-              onStarted={onActionStarted}
-            />
-          )
-        )}
+        {actionButtons("form")}
       </VStack>
     </div>
   );
@@ -1072,16 +1072,26 @@ export function IntegrationForm({
 
   // Shared tab bar, rendered at the top of each tab's body card (the white
   // section) rather than in the gray header. Null when there are no tabs.
+  const settingsTrigger = (
+    <TabsTrigger value="settings">
+      <Trans>Settings</Trans>
+    </TabsTrigger>
+  );
   const tabBar = hasTabs ? (
     <TabsList className="mb-3 self-start">
-      <TabsTrigger value="settings">
-        <Trans>Settings</Trans>
-      </TabsTrigger>
+      {showActionsTab ? (
+        <TabsTrigger value="actions">
+          <Trans>Actions</Trans>
+        </TabsTrigger>
+      ) : (
+        settingsTrigger
+      )}
       {tabs.map((tab) => (
         <TabsTrigger key={tab.value} value={tab.value}>
           {tab.label}
         </TabsTrigger>
       ))}
+      {showActionsTab && settingsTrigger}
     </TabsList>
   ) : null;
 
@@ -1127,13 +1137,11 @@ export function IntegrationForm({
               </p>
             )}
 
-            {!collapseSettings && setupInstructions}
+            {setupInstructions}
 
-            {collapseSettings && actionsSection}
+            {settingsFields}
 
-            {settingsBody}
-
-            {!collapseSettings && actionsSection}
+            {!showActionsTab && actionsSection}
           </VStack>
         </ScrollArea>
         <div className="mt-2">
@@ -1198,6 +1206,21 @@ export function IntegrationForm({
             <DrawerHeader>{headerContent}</DrawerHeader>
             {/* Tab bar now lives inside each tab's body card (rendered by the
                 content via `tabBar`), so it sits on the white section. */}
+            {showActionsTab && (
+              <TabsContent
+                forceMount
+                value="actions"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none data-[state=inactive]:hidden"
+              >
+                <DrawerBody className="gap-4">
+                  {tabBar}
+                  <VStack spacing={2} className="w-full">
+                    {actionButtons("saved")}
+                  </VStack>
+                  {actionsTab?.extra}
+                </DrawerBody>
+              </TabsContent>
+            )}
             <TabsContent
               forceMount
               value="settings"

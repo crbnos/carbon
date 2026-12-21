@@ -13,7 +13,6 @@ import {
   DEFAULT_FOOTER_OPTIONS,
   DEFAULT_HEADER_OPTIONS,
   footerOptionsSchema,
-  getDocumentLabel,
   headerOptionsSchema,
   mergeToken,
   REGISTRATION_LINE_DOCUMENT_TYPES
@@ -45,8 +44,10 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
+import { SECTION_PLACEMENT_NAMES, useDocumentName } from "./documentNames";
+import { useMergeFieldName } from "./mergeFieldNames";
 
 export type SectionFormValue = {
   id: string;
@@ -55,12 +56,6 @@ export type SectionFormValue = {
   content: JSONContent;
   config?: SectionConfig;
   builtIn?: boolean;
-};
-
-const PLACEMENT_LABELS: Record<DocumentSectionPlacement, string> = {
-  body: "Body section",
-  header: "Page header",
-  footer: "Page footer"
 };
 
 /**
@@ -97,7 +92,9 @@ function SectionFormBody({
   onClose: () => void;
   action?: string;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
+  const documentName = useDocumentName();
+  const fieldName = useMergeFieldName();
   const fetcher = useAction({
     onSuccess: () => {
       toast.success(t`Section saved`);
@@ -119,6 +116,8 @@ function SectionFormBody({
   const lockPlacement = Boolean(section);
   const isHeader = placement === "header";
   const isFooter = placement === "footer";
+  const registrationDocuments =
+    REGISTRATION_LINE_DOCUMENT_TYPES.map(documentName).join(", ");
 
   const isSaving = fetcher.state !== "idle";
 
@@ -152,13 +151,15 @@ function SectionFormBody({
       {section && <input type="hidden" name="id" value={section.id} />}
       <ModalHeader>
         <ModalTitle>
-          {section ? "Edit section" : "New shared section"}
+          {section ? t`Edit section` : t`New shared section`}
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
         <VStack spacing={4}>
           <div className="flex w-full flex-col gap-1.5">
-            <Label htmlFor="name">Name</Label>
+            <Label htmlFor="name">
+              <Trans>Name</Trans>
+            </Label>
             <Input
               id="name"
               name="name"
@@ -168,10 +169,12 @@ function SectionFormBody({
             />
           </div>
           <div className="flex w-full flex-col gap-1.5">
-            <Label>Placement</Label>
+            <Label>
+              <Trans>Placement</Trans>
+            </Label>
             {lockPlacement ? (
               <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-                {PLACEMENT_LABELS[placement]}
+                {i18n._(SECTION_PLACEMENT_NAMES[placement])}
               </div>
             ) : (
               <Select
@@ -184,9 +187,15 @@ function SectionFormBody({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="body">Body section</SelectItem>
-                  <SelectItem value="header">Page header</SelectItem>
-                  <SelectItem value="footer">Page footer</SelectItem>
+                  <SelectItem value="body">
+                    {i18n._(SECTION_PLACEMENT_NAMES.body)}
+                  </SelectItem>
+                  <SelectItem value="header">
+                    {i18n._(SECTION_PLACEMENT_NAMES.header)}
+                  </SelectItem>
+                  <SelectItem value="footer">
+                    {i18n._(SECTION_PLACEMENT_NAMES.footer)}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             )}
@@ -195,23 +204,23 @@ function SectionFormBody({
           {isHeader && (
             <div className="flex w-full flex-col gap-3 rounded-md border bg-muted/30 p-3">
               <Subheading variant="heavy" className="block">
-                Header layout
+                <Trans>Header layout</Trans>
               </Subheading>
               <p className="text-xs text-muted-foreground">
-                Set the logo from the Logo item under Header.
+                <Trans>Set the logo from the Logo item under Header.</Trans>
               </p>
               <ConfigSwitch
-                label="Show company address"
+                label={t`Show company address`}
                 checked={config.showCompanyDetails}
                 onChange={(v) => setConfigKey("showCompanyDetails", v)}
               />
               <ConfigSwitch
-                label="Show document title"
+                label={t`Show document title`}
                 checked={config.showDocumentTitle}
                 onChange={(v) => setConfigKey("showDocumentTitle", v)}
               />
               <ConfigSwitch
-                label="Show document number"
+                label={t`Show document number`}
                 checked={config.showDocumentId}
                 onChange={(v) => setConfigKey("showDocumentId", v)}
               />
@@ -221,7 +230,7 @@ function SectionFormBody({
           {isFooter && (
             <div className="flex w-full flex-col gap-3 rounded-md border p-3">
               <ConfigSwitch
-                label="Registration line"
+                label={t`Registration line`}
                 checked={config.showRegistrationLine}
                 onChange={(v) => setConfigKey("showRegistrationLine", v)}
               />
@@ -229,7 +238,7 @@ function SectionFormBody({
                 <div className="flex w-full flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="registrationNumber">
-                      Registration number
+                      <Trans>Registration number</Trans>
                     </Label>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -238,7 +247,7 @@ function SectionFormBody({
                           size="sm"
                           className="shrink-0"
                         >
-                          Insert field
+                          <Trans>Insert field</Trans>
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
@@ -253,7 +262,7 @@ function SectionFormBody({
                               )
                             }
                           >
-                            {field.label}
+                            {fieldName(field.label)}
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuContent>
@@ -267,11 +276,7 @@ function SectionFormBody({
                     }
                   />
                   <p className="text-xs text-muted-foreground">
-                    Shown on{" "}
-                    {REGISTRATION_LINE_DOCUMENT_TYPES.map(
-                      getDocumentLabel
-                    ).join(", ")}{" "}
-                    documents.
+                    <Trans>Shown on {registrationDocuments} documents.</Trans>
                   </p>
                 </div>
               )}
@@ -279,7 +284,9 @@ function SectionFormBody({
           )}
 
           <div className="flex w-full flex-col gap-1.5">
-            <Label>{isHeader ? "Banner content (optional)" : "Content"}</Label>
+            <Label>
+              {isHeader ? t`Banner content (optional)` : t`Content`}
+            </Label>
             <Editor
               label={isHeader ? t`Banner content (optional)` : t`Content`}
               className="min-h-[160px] w-full rounded-md border bg-background p-3"
@@ -292,10 +299,10 @@ function SectionFormBody({
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" type="button" onClick={onClose}>
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
         <Button type="submit" isLoading={isSaving} isDisabled={isSaving}>
-          Save
+          <Trans>Save</Trans>
         </Button>
       </ModalFooter>
     </fetcher.Form>

@@ -123,7 +123,7 @@ describe("clicking a real PDF", () => {
           target === `${text.scope}:${text.key}`;
         // A record's value also prints where no text holds it (the letterhead).
         const opens =
-          text.kind === "value" || text.onlyValue
+          text.role === "value" || text.onlyValue
             ? targets.some(opensOwn)
             : targets.every(opensOwn);
         if (!opens) wrong.push({ text, targets });

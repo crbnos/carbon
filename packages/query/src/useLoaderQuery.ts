@@ -36,6 +36,8 @@ type Unwrapped<R> = R extends {
  * `refetchOnMount: "always"` reads again on every mount even when the cached
  * answer is still fresh: for a component that acts on what it reads (passes
  * it up, builds a submission from it) rather than only showing it.
+ * `retry: false` reads once, for a read whose every attempt costs the server
+ * a lot (a PDF render): otherwise a server error is tried 3 times.
  */
 export function useLoaderQuery<T>(
   url: string | null,
@@ -45,6 +47,7 @@ export function useLoaderQuery<T>(
     refetchInterval?: number;
     keepPreviousData?: boolean;
     refetchOnMount?: "always";
+    retry?: false;
   }
 ) {
   return useQuery<LoaderData<T>>({
@@ -56,6 +59,6 @@ export function useLoaderQuery<T>(
       : {}),
     placeholderData: options?.keepPreviousData ? keepPreviousData : undefined,
     enabled: url !== null,
-    retry: loaderRetry
+    retry: options?.retry ?? loaderRetry
   });
 }

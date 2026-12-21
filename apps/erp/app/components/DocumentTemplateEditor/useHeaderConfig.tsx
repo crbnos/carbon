@@ -7,7 +7,7 @@ import {
   type HeaderOptions
 } from "@carbon/documents/template";
 import { useCallback } from "react";
-import { useEditorStore } from "./context";
+import { useEditorData, useEditorStore } from "./context";
 
 /** Synthetic selection id for the header's Logo child node in the block tree. */
 export const HEADER_LOGO_ID = "__header_logo__";
@@ -20,11 +20,11 @@ export const HEADER_LOGO_ID = "__header_logo__";
  * (for its name / existence check).
  */
 export function useHeaderConfig() {
-  const section = useEditorStore((s) =>
-    s.sections.find(
-      (x) => x.id === (s.headerSectionId ?? BUILT_IN_SECTION_IDS.header)
-    )
+  const { sections } = useEditorData();
+  const headerSectionId = useEditorStore(
+    (s) => s.headerSectionId ?? BUILT_IN_SECTION_IDS.header
   );
+  const section = sections.find((x) => x.id === headerSectionId);
   const config = useEditorStore((s) => s.headerConfig);
   const setHeaderConfig = useEditorStore((s) => s.setHeaderConfig);
 

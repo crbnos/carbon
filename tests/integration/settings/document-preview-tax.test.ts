@@ -11,7 +11,7 @@ import {
 } from "@tests/helpers/payment";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
-import { buildPreviewProps } from "~/modules/settings/settings.service";
+import { buildPreviewProps } from "~/modules/settings/document-edit.pdf";
 
 /** The company's own code (4% + 2%) and tax registration. */
 async function taxSetup(f: InvoicedCompany, clause: string) {
@@ -159,7 +159,7 @@ test("a previewed document shows its own company's tax, clauses and seller tax I
       )
       .execute();
   });
-  const preview = (type: string, id: string) =>
+  const preview = (type: Parameters<typeof buildPreviewProps>[2], id: string) =>
     buildPreviewProps(client, company.companyId, type, id);
 
   const invoice = await preview("salesInvoice", company.invoiceId);

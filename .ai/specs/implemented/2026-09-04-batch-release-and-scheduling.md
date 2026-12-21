@@ -374,7 +374,7 @@ Behavioural (not new tables) — the predicate changes are the heart of this spe
 ### `batch-operations` edge function (new intents)
 
 Add to the discriminated union (`.claude/rules/workflow-edge-function.md`
-shape; `requirePermissions(..., { update: "production" })` unchanged):
+shape; `authorize(..., { update: "production" })` unchanged):
 
 - `{ type: "release", batchId, companyId, userId }` — re-read the batch under
   `companyId`; assert `status = 'Planned'`, `workCenterId IS NOT NULL`, ≥1

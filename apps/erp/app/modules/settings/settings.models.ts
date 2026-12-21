@@ -8,6 +8,7 @@ import { serialNumberTimings } from "@carbon/database/serial-number-timing";
 import { stepOrderPolicies } from "@carbon/database/step-order-policy";
 import {
   blockSchema,
+  DEFAULT_DOCUMENT_SETTINGS,
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
@@ -15,6 +16,7 @@ import {
   themeSchema
 } from "@carbon/documents/template";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import { MOUNT_ENTITY_TYPES } from "@carbon/ee/mount";
 import { isValidTimeZone } from "@carbon/utils/geo";
 import { labelSizes } from "@carbon/utils/labels";
 import type { ThemeName } from "@carbon/utils/themes";
@@ -903,6 +905,22 @@ export const syncEnabledValidator = z.object({
   syncEnabled: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
+/** Turns Send NCs to Mount on or off; the switch saves as soon as it flips. */
+export const mountNcSyncValidator = z.object({
+  intent: z.literal("update-mount-nc-sync"),
+  ncSync: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+/**
+ * Turns Mount push on change on or off for one entity type (the switch beside
+ * its Push action in the integration drawer).
+ */
+export const mountPushOnChangeValidator = z.object({
+  intent: z.literal("update-mount-push-on-change"),
+  entityType: z.enum(MOUNT_ENTITY_TYPES),
+  pushOnChange: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
 /**
  * Saves the dimension-slot configuration (Dimensions tab): which Carbon
  * dimensions ride along on pushed journals and which provider analytics
@@ -1120,6 +1138,28 @@ export const documentTemplateValidator = zfd.formData({
     sectionConfigSchema,
     "Invalid header config"
   ).optional()
+});
+
+/**
+ * The draft a template preview prints. Settings or a header config that do not
+ * match their schema print the defaults: the preview must keep drawing while
+ * the editor's draft is mid-change. Text that is not JSON is refused.
+ */
+export const documentTemplatePreviewValidator = zfd.formData({
+  blocks: jsonField(z.array(blockSchema), "Invalid document template blocks"),
+  theme: jsonField(themeSchema, "Invalid document theme"),
+  settings: jsonField(
+    documentSettingsSchema.catch(() => ({ ...DEFAULT_DOCUMENT_SETTINGS })),
+    "Invalid document settings"
+  ),
+  headerSectionId: zfd.text(z.string().optional()),
+  footerSectionId: zfd.text(z.string().optional()),
+  headerConfig: jsonField(
+    sectionConfigSchema.catch(() => ({})),
+    "Invalid header config"
+  ).optional(),
+  previewId: zfd.text(z.string().optional()),
+  labelSizeId: zfd.text(z.string().optional())
 });
 
 /** One document's draft as the editor holds it; the server keeps only what differs. */

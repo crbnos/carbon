@@ -19,7 +19,8 @@ const HandlerTypeSchema = z.enum([
   "SEARCH",
   "AUDIT",
   "EMBEDDING",
-  "ISSUE_SYNC"
+  "ISSUE_SYNC",
+  "MOUNT_PUBLISH"
 ]);
 
 export const EventSchema = z.discriminatedUnion("operation", [

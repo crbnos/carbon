@@ -78,7 +78,7 @@ Quotes table "Bulk Import" dropdown  (importCSV prop on <Table>)
                          at `${companyId}/imports/${nanoid()}.csv`; template download
       FieldMappings.tsx — map CSV columns → Carbon fields (+ enum value mapping)
   → POST /x/shared/import/$tableId    (import.$tableId.tsx — action only)
-      requirePermissions({ update: importPermissions[table] })
+      authorize({ update: importPermissions[table] })
       validate importSchemas[table].extend({ filePath, enumMappings })
       importCsv(getCarbonServiceRole(), { table, filePath, columnMappings, enumMappings, companyId, userId })
   → edge fn `import-csv/index.ts`  (Deno): download CSV, apply mappings, switch(table)

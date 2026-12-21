@@ -39,7 +39,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 
 ## Domain terms
 
-- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING or ISSUE_SYNC. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
+- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING, ISSUE_SYNC or MOUNT_PUBLISH. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
 - Posting — an ERP operation a job calls in-process through `posting` or `postingOrThrow`. The ERP registers each one at start with `registerPostings`. No HTTP call is made. A posting with a `client` runs as that caller, else as the system.
 - Seam — this package cannot import `~/modules`. The ERP fills `setTableJobHandlers` and `setWorkflowDispatch` in `apps/erp/app/routes/api+/inngest.ts`.
 - Owner-scoped client — a workflow reads and writes business data as its owner, tagged with the run id (`getOwnerClient`). The privileged database is for the run and step ledger only.

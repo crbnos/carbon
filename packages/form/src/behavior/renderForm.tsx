@@ -10,7 +10,7 @@ import {
 import { setupI18n } from "@lingui/core";
 import { I18nProvider as LinguiProvider } from "@lingui/react";
 import { I18nProvider } from "@react-aria/i18n";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import {
   type ActionFunction,
@@ -64,6 +64,13 @@ if (typeof window !== "undefined" && !window.ResizeObserver) {
 export function answerLater<T>(result: T): ActionFunction {
   return () => new Promise((resolve) => setTimeout(() => resolve(result), 50));
 }
+
+/**
+ * Waits out a submit: longer than `answerLater`'s 50 ms and the render after
+ * the answer, so what a test reads next is what the user sees once it is over.
+ */
+export const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
 /**
  * Renders a form as the page of one React Router route, so `ValidatedForm`

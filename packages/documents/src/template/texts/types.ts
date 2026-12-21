@@ -12,7 +12,7 @@ import type { DocumentBlockType, DocumentTemplateType } from "../schema";
  * operation) is a `text`: it holds the row's details and takes the width of the
  * hidden columns, so it can never be hidden.
  */
-export type TextKind = "heading" | "field" | "column" | "text" | "value";
+export type TextRole = "heading" | "field" | "column" | "text" | "value";
 
 /**
  * Which part of a block a text belongs to, for the editor only: it tells
@@ -29,7 +29,7 @@ export type TextSection =
 
 export interface TextEntry {
   key: string;
-  kind: TextKind;
+  role: TextRole;
   /** The English text printed when the user changed nothing. */
   default: string;
   section?: TextSection;
@@ -49,4 +49,4 @@ export type DocumentTextCatalog = Partial<
 
 export type TextCatalog = Record<DocumentTemplateType, DocumentTextCatalog>;
 
-export const HIDEABLE_KINDS: readonly TextKind[] = ["field", "column"];
+export const HIDEABLE_ROLES: readonly TextRole[] = ["field", "column"];

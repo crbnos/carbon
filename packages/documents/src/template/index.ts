@@ -4,6 +4,7 @@
 
 export * from "./blockMeta";
 export * from "./defaults";
+export * from "./documents";
 export * from "./edit";
 export * from "./merge";
 export * from "./mergeFields";

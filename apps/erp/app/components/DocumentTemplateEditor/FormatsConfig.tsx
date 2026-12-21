@@ -22,7 +22,7 @@ import {
   documentFormatOptions,
   type FormatOption
 } from "~/utils/document-formats";
-import { useEditorStore } from "./context";
+import { useEditorData, useEditorStore } from "./context";
 import { ReadOnlyWhenLocked } from "./ReadOnlyWhenLocked";
 
 /**
@@ -31,7 +31,7 @@ import { ReadOnlyWhenLocked } from "./ReadOnlyWhenLocked";
  */
 export function FormatsConfig() {
   const { t } = useLingui();
-  const company = useEditorStore((s) => s.companyFormats);
+  const { companyFormats: company } = useEditorData();
   const own = useEditorStore((s) => s.settings.formats);
   const document = useEditorStore((s) => s.document);
   const setSetting = useEditorStore((s) => s.setSetting);

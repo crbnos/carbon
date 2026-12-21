@@ -502,11 +502,11 @@ pnpm exec turbo run typecheck --filter=@carbon/ee --filter=@carbon/jobs
   the `integration.id === "ramp"` special case; route through the new endpoint
 - Modify: `apps/erp/app/routes/x+/settings+/integrations.tsx` — remove `oauthStates`
 - Copy from (precedent): `apps/erp/app/routes/api+/integrations.ramp.oauth.ts` (the
-  `requirePermissions` + `getAppUrl()` + redirect shape)
+  `authorize` + `getAppUrl()` + redirect shape)
 
 **Steps:**
 1. The route is a `loader` with `config = { runtime: "nodejs" }`. It:
-   `requirePermissions(request, { update: "settings" })` → rejects when the
+   `authorize(request, { update: "settings" })` → rejects when the
    integration's `providerRole` already has a different active member (slice 2's
    topology) → validates `mode` against the descriptor's declared modes →
    `issueOAuthState({ integrationId, userId, companyId, mode })` → 302 to the authorize

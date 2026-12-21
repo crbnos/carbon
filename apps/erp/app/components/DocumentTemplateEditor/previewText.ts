@@ -16,7 +16,7 @@ import {
   HEADER_TEXT_KEYS,
   interpolateString,
   type TextEntry,
-  type TextKind,
+  type TextRole,
   TOKEN_RE
 } from "@carbon/documents/template";
 import type { JSONContent } from "@carbon/react";
@@ -33,7 +33,7 @@ export interface PrintedText {
   key: string;
   /** The text as stored, `{tokens}` included. */
   text: string;
-  kind: TextKind;
+  role: TextRole;
   /** The column or label this value belongs to. */
   of?: string;
   /** The prefix of the table row it prints once per row. */
@@ -130,14 +130,14 @@ function ownTexts(block: DocumentBlock): PrintedText[] {
     scope: block.id,
     key: "value",
     text,
-    kind: "value",
+    role: "value",
     of
   });
   const name = (text: string): PrintedText => ({
     scope: block.id,
     key: "label",
     text,
-    kind: "field"
+    role: "field"
   });
   const named = (names: string[], text: string): PrintedText[] => [
     ...names.map(name),
@@ -148,7 +148,7 @@ function ownTexts(block: DocumentBlock): PrintedText[] {
       scope: block.id,
       key: "content",
       text,
-      kind: "text"
+      role: "text"
     }));
 
   switch (block.type) {
@@ -207,7 +207,7 @@ function sectionTexts(
     scope,
     key,
     text,
-    kind: "text",
+    role: "text",
     isSection: true
   }));
 }
@@ -225,7 +225,7 @@ export function printedTexts(
         scope,
         key: entry.key,
         text: stored.text?.[entry.key] ?? entry.default,
-        kind: entry.kind,
+        role: entry.role,
         of: entry.of,
         row: entry.row
       };
@@ -237,7 +237,7 @@ export function printedTexts(
       const label =
         block.options?.taxLabel?.trim() || DEFAULT_SUMMARY_OPTIONS.taxLabel;
       return [
-        { ...text, kind: "text" as const, text: `${label} ({currency})` },
+        { ...text, role: "text" as const, text: `${label} ({currency})` },
         text
       ];
     }
@@ -363,8 +363,8 @@ export function groupTexts(
   for (const entry of entries) {
     const inColumn = groups.at(-1)?.entries.some((e) => e.row) ?? false;
     const starts =
-      entry.kind === "heading" ||
-      entry.kind === "column" ||
+      entry.role === "heading" ||
+      entry.role === "column" ||
       entries.some((e) => e.row && e.of === entry.key) ||
       // A table's total prints under the table, not in its last column.
       (inColumn && !entry.row);

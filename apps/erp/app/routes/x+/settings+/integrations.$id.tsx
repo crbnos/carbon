@@ -126,6 +126,8 @@ import {
   dimensionSlotsUpdateValidator,
   dimensionValueMappingBulkUpsertValidator,
   dimensionValueMappingUpsertValidator,
+  mountNcSyncValidator,
+  mountPushOnChangeValidator,
   postingSyncSettingsValidator,
   syncEnabledValidator,
   syncOperationTransitionValidator,
@@ -151,6 +153,10 @@ import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMappin
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
+import {
+  MountNcSyncAction,
+  MountNonConformances
+} from "~/modules/settings/ui/Integrations/MountNonConformances";
 import { useMountActionStates } from "~/modules/settings/ui/Integrations/MountPublishStatus";
 import { OeeDevices } from "~/modules/settings/ui/Integrations/OeeDevices.ee";
 import { PostingSyncSettings } from "~/modules/settings/ui/Integrations/PostingSyncSettings";
@@ -1311,6 +1317,30 @@ export async function action(args: ActionFunctionArgs) {
         syncEnabled: input.data.syncEnabled
       });
     }
+    case "update-mount-nc-sync": {
+      const input = await validator(mountNcSyncValidator).request(args, params);
+      if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
+      const { api } = await authorize(args.request);
+      return api.settings.setMountNcSync({ ncSync: input.data.ncSync });
+    }
+    case "update-mount-push-on-change": {
+      const input = await validator(mountPushOnChangeValidator).request(
+        args,
+        params
+      );
+      if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
+      const { api } = await authorize(args.request);
+      return api.settings.setMountPushOnChange({
+        entityType: input.data.entityType,
+        pushOnChange: input.data.pushOnChange
+      });
+    }
     case "update-posting-settings": {
       const input = await validator(postingSyncSettingsValidator).request(
         args,
@@ -1792,7 +1822,7 @@ export default function IntegrationRoute() {
   const [searchParams] = useSearchParams();
   const { id: integrationId } = useParams();
 
-  const collapseSettings = integrationId === "mount" && installed;
+  const isMountInstalled = integrationId === "mount" && installed;
   const mountActions = useMountActionStates(metadata);
 
   // Accounting-category integrations get Account Mapping, Posting, Dimensions,
@@ -1925,6 +1955,16 @@ export default function IntegrationRoute() {
     });
   }
 
+  if (isMountInstalled) {
+    tabs.push({
+      value: "non-conformances",
+      label: <Trans>Non-conformances</Trans>,
+      content: (tabBar) => (
+        <MountNonConformances tabs={tabBar} metadata={metadata} />
+      )
+    });
+  }
+
   const tabParam = searchParams.get("tab");
   const defaultTab = tabs.some((tab) => tab.value === tabParam)
     ? (tabParam ?? undefined)
@@ -1934,9 +1974,10 @@ export default function IntegrationRoute() {
     <IntegrationForm
       installed={installed}
       metadata={metadata}
-      collapseSettings={collapseSettings}
-      settingsLabel={
-        collapseSettings ? <Trans>Integration credentials</Trans> : undefined
+      actionsTab={
+        isMountInstalled
+          ? { extra: <MountNcSyncAction metadata={metadata} /> }
+          : undefined
       }
       dynamicOptions={dynamicOptions}
       tabs={tabs.length > 0 ? tabs : undefined}

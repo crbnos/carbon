@@ -331,7 +331,7 @@ already, so this is acceptable.
 
 | Need | Pattern |
 |------|---------|
-| A flag decides if a page or its data exists | Check `flags.bool` in the route loader, after `requirePermissions`. Throw `notFound()` when the flag is off. |
+| A flag decides if a page or its data exists | Check `flags.bool` in the route loader, after `authorize`. Throw `notFound()` when the flag is off. |
 | A flag swaps a UI | One ternary at the highest component that changes: `feature("x") ? <BuilderV2 /> : <Builder />`. Do not pass the flag down as a boolean prop. |
 | The new UI is large | Load the new variant with `lazy(() => import(…))` inside `Suspense`, as `InspectionView` does for its drawing pane. A company without the flag never downloads it. |
 | A flag hides an unreleased paid feature | Check the flag first. When the flag is on, the plan gate applies as before: `usePlanGate` shows the upgrade overlay. |

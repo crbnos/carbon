@@ -71,7 +71,7 @@ Node); it is simply not yet a declared dependency of `packages/database`.
    `@carbon/database/scheduling`.
 
 4. **Edge function becomes a thin wrapper** — `schedule/index.ts` keeps its
-   `serve` + `requirePermissions` + CORS, and delegates to
+   `serve` + `authorize` + CORS, and delegates to
    `runLocationSchedule`. One orchestration, zero drift. The function stays
    deployed (config.toml unchanged) so nothing external breaks and self-hosted
    deploys are unaffected — but the app/jobs no longer call it.
@@ -116,8 +116,8 @@ Node); it is simply not yet a declared dependency of `packages/database`.
   adding it to that package's dependencies (catalog-pinned).
 - **Behavioral drift between edge and Node paths.** Mitigated by extracting ONE
   `runLocationSchedule` both call.
-- **Auth.** The edge function's `requirePermissions` is preserved for the edge
-  path; the Node path is gated by the route's own `requirePermissions` (ERP) or
+- **Auth.** The edge function's `authorize` is preserved for the edge
+  path; the Node path is gated by the route's own `authorize` (ERP) or
   runs as `system` (jobs) — identical to how MRP's manual trigger already works.
 
 ## Verification

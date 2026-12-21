@@ -843,7 +843,7 @@ export function buildReturnToInventoryLines(args: { cost: number; accumulatedDep
 **Files:**
 - Create: `packages/database/supabase/functions/post-asset-transfer/index.ts` via `pnpm db:function:new post-asset-transfer`; `post-asset-transfer/validators.ts` + `validators.test.ts`
 - Modify: `packages/database/supabase/config.toml` — `[functions.post-asset-transfer] enabled = true, verify_jwt = true, entrypoint = "./functions/post-asset-transfer/index.ts"` (copy L202–205)
-- Copy from (precedent): `post-inventory-adjustment/index.ts` (`requirePermissions`, pool at module scope, period resolution before the transaction, `bookAdjustment` + `createAdjustmentJournal`), `post-receipt/index.ts:1690-1793` (asset activation + dimension tagging)
+- Copy from (precedent): `post-inventory-adjustment/index.ts` (`authorize`, pool at module scope, period resolution before the transaction, `bookAdjustment` + `createAdjustmentJournal`), `post-receipt/index.ts:1690-1793` (asset activation + dimension tagging)
 
 **Steps:**
 1. Payload: `z.discriminatedUnion("type", [...])` with `companyId`, `userId` on every variant:
@@ -851,7 +851,7 @@ export function buildReturnToInventoryLines(args: { cost: number; accumulatedDep
    - `return`: `{ fixedAssetId, locationId, storageUnitId?, transferDate }`
    - `attachJob`: `{ fixedAssetId, jobId }`
    - `capitalizeCip`: `{ fixedAssetId, toClassId, inServiceDate }`
-   `requirePermissions(req, companyId, userId, { create: "accounting" })`. Re-read every referenced record under `companyId` and 404 on a miss (edge-function rule). Resolve the accounting period BEFORE the transaction with `getAccountingPeriodForDate(client, companyId, db, transferDate)` (`shared/get-accounting-period.ts`), guarded on `companySettings.accountingEnabled`.
+   `authorize(req, companyId, userId, { create: "accounting" })`. Re-read every referenced record under `companyId` and 404 on a miss (edge-function rule). Resolve the accounting period BEFORE the transaction with `getAccountingPeriodForDate(client, companyId, db, transferDate)` (`shared/get-accounting-period.ts`), guarded on `companySettings.accountingEnabled`.
 2. `capitalize`: unit must be `Available` with net on-hand 1 at `locationId` (query `itemLedger` sum by `trackedEntityId`, resolve the bin by highest positive net — lesson); not already on a live asset (partial unique index will also refuse). In one Kysely transaction: `transferId = getNextSequence(trx, "fixedAssetTransfer", companyId)`; `const { cost, itemLedgerId } = await bookAdjustment(trx, { ledger: { postingDate: transferDate, itemId, quantity: -1, locationId, storageUnitId, trackedEntityId, entryType: "Negative Adjmt.", documentType: "Asset Transfer", documentId: <transfer row id>, companyId, createdBy: userId }, item, itemCost, accounting: null })` (accounting null → no variance journal; `cost` is the carrying cost for any costing method); when accounting is enabled: `journalId = createAdjustmentJournal(trx, { sourceType: "Asset Transfer", description: \`Capitalize ${item.readableId} ${serial} → ${fixedAssetId}\`, … })`, journal lines from `buildCapitalizationLines({ cost, assetAccountId: class.assetAccountId, creditAccountId: resolveInventoryAccount(item.replenishmentSystem, accountDefaults).account, creditDescription })` with `documentType 'Asset Transfer'`, `documentId = transfer id`, dimensions Location / FixedAssetClass / Item (copy post-receipt L1751–1758 for the ids); create/fill `fixedAsset` (`fixedAssetId = getNextSequence(trx, "fixedAsset", companyId)` when creating; `itemId`, `trackedEntityId`, `serialNumber = te.readableId`, `name = name ?? \`${item.name} ${te.readableId}\``, `acquisitionCost = cost`, `acquisitionDate = depreciationStartDate = transferDate`, `locationId`, class defaults for method/life/residual, `status 'Active'` — for a CIP class `'Under Construction'`); insert `fixedAssetTransfer` (`type 'Capitalization'`, `sourceType 'Inventory'`, `amount = cost`, `journalId`, `status 'Posted'`, `postedAt/By`); `UPDATE trackedEntity SET status = 'Consumed', attributes = attributes || jsonb_build_object('Fixed Asset', <asset id>)`; insert `trackedActivity` `{ type: "Capitalize", sourceDocument: "Fixed Asset", sourceDocumentId: <asset id>, sourceDocumentReadableId: <fixedAssetId>, attributes: { "Fixed Asset": <asset id> } }` + `trackedActivityInput` `{ trackedEntityId, quantity: 1, entityType: "Serial" }` (copy `post-shipment/index.ts:861-879`).
 3. `return`: asset `Active | Fully Depreciated`, `trackedEntityId` set, not `outOfService`; **after Task 33 also** not on a live `rentalAgreementLine` (add that check in Task 38). NBV `N = acquisitionCost − accumulatedDepreciation`; `bookAdjustment` with `quantity: +1`, `fixedUnitCost: N`, `entryType "Positive Adjmt."`, `documentType "Asset Transfer"`, `accounting: null`; journal from `buildReturnToInventoryLines` (Dr inventory N / Dr class accumulated depreciation / Cr class asset at cost); `fixedAsset` → `status 'Disposed'`, `disposalMethod 'Transfer to Inventory'`, `disposalDate = transferDate`; insert `fixedAssetDisposal` (`netBookValueAtDisposal N`, `saleProceeds 0`, `gainLoss 0`, `journalId`); `fixedAssetTransfer` (`type 'Return to Inventory'`, `sourceType 'Inventory'`, `amount N`, `accumulatedDepreciation`); entity → `status 'Available'`, `attributes - 'Fixed Asset'`, activity `'Return to Inventory'` with the entity as OUTPUT (`trackedActivityOutput`).
 4. `attachJob`: asset class `isConstructionInProgress`, asset status `Draft | Under Construction`; job `companyId` matches, `status NOT IN ('Completed','Cancelled','Closed')`, `salesOrderLineId IS NULL`, `fixedAssetClassId IS NULL`, `fixedAssetId IS NULL`. Balance `B = SUM(jl.amount) FROM journalLine jl JOIN journal j … WHERE jl.accountId = accountDefaults.workInProgressAccount AND jl.documentId = jobId AND j.companyId = companyId AND j.status <> 'Draft'`. If `B > 0`: journal `'Asset Transfer'` Dr CIP class asset account B / Cr WIP B, BOTH lines `documentType 'Asset Transfer'`, `documentId = jobId`, `documentLineReference = transferId`; `fixedAssetCipCost` `{ sourceType 'Job', jobId, amount B, costDate today, journalId }`; `fixedAssetTransfer` (`Capitalization`, `sourceType 'Job'`, `jobId`, `amount B`). Always: `UPDATE job SET fixedAssetId`, asset `status 'Under Construction'`, `acquisitionCost = acquisitionCost + B`.
@@ -969,7 +969,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Copy from (precedent): `$fixedAssetId.dispose.tsx` + `FixedAssetDisposalForm.tsx` (modal action shape), `FixedAssetsTable.tsx` (table), `x+/accounting+/fixed-assets.tsx` (list route)
 
 **Steps:**
-1. Every action: `assertIsPost` → `requirePermissions({ create: "accounting" })` (out-of-service: `update: "accounting"`) → `validator(...)` → `invokeAssetTransfer` (or the two service updates for out-of-service) → flash + `redirect(path.to.fixedAsset(id))`. Show the edge function's `error` message in the flash.
+1. Every action: `assertIsPost` → `authorize({ create: "accounting" })` (out-of-service: `update: "accounting"`) → `validator(...)` → `invokeAssetTransfer` (or the two service updates for out-of-service) → flash + `redirect(path.to.fixedAsset(id))`. Show the edge function's `error` message in the flash.
 2. `capitalize.tsx` loader (`view: "accounting"`): prefill from search params; `getFixedAssetClassesList` filtered non-CIP with `Rental Fleet` preselected; cost preview = `itemCost.unitCost` for the item.
 3. `fleet.tsx`: `getFleetAssets`; `FleetAssetsTable` columns readable id, item, serial, class, `fleetStatus` badge (static filter over the seven values), NBV, work center, out-of-service reason; row actions Take out of service / Return to service / Return to inventory / Rent (Rent is added in Task 43); header action **Build for fleet** → `path.to.newJob` with `?fixedAssetClassId=<Rental Fleet id>` (the job `new` route reads it into `initialValues`).
 4. Out-of-service form: `reason` TextArea; `?intent=return` variant posts `returnFixedAssetToService`. Reject when a live rental line exists (Task 43 adds the check once the table exists).
@@ -1176,7 +1176,7 @@ pnpm exec turbo run typecheck --filter=@carbon/database && pnpm exec turbo run t
 - Copy from (precedent): `post-asset-transfer/index.ts` (Task 24), `shared/rental-billing.ts`
 
 **Steps:**
-1. Payload union, all with `companyId`, `userId`, `rentalAgreementId`: `activate {}`, `return { rentalAgreementLineId, returnedAt, meterIn?, returnNotes?, takeOutOfService?: boolean, outOfServiceReason? }`, `close {}`, `cancel {}`. `requirePermissions(req, companyId, userId, { update: "sales" })`; re-read the agreement under `companyId`, 404 on miss.
+1. Payload union, all with `companyId`, `userId`, `rentalAgreementId`: `activate {}`, `return { rentalAgreementLineId, returnedAt, meterIn?, returnNotes?, takeOutOfService?: boolean, outOfServiceReason? }`, `close {}`, `cancel {}`. `authorize(req, companyId, userId, { update: "sales" })`; re-read the agreement under `companyId`, 404 on miss.
 2. `activate` (one transaction): agreement `Draft`; every line: `fixedAssetId` set, asset `fleetStatus = 'Available'` (read the `fleetAssets` view — `Reserved`/`On Rent` → error naming the other agreement; `In Maintenance` → error naming `outOfServiceReason`); snapshot rates: `itemRentalRate` for `(asset.itemId, agreement.currencyCode)` → `dayRate/weekRate/monthRate` on the line (Calendar Month requires `monthRate`; 28 Days requires ≥ 1 tier; `Fixed` requires that tier); `lessorClassification = 'Operating'` (Task 51 replaces this line); `generateRentalBillingPeriods({...line, startDate: agreement.startDate, endDate, returnedAt: null, through: today + one cycle, existing: [] })` → insert `create` rows; line `status = deliveredAt ? 'On Rent' : 'Pending'`; header `status 'Active'`, `activatedAt`. No journal.
 3. `return`: line `On Rent` (or `Pending`, which just cancels the line's future periods); set `returnedAt`, `meterIn`, `returnNotes`, `status 'Returned'`; load `existing` periods; run the generator with `returnedAt` → delete Pending periods after `returnedAt`, apply `recut` (update `periodEnd/days/amount/rateUnitApplied`), insert `adjustments`; when `takeOutOfService`: `UPDATE fixedAsset SET outOfServiceSince = returnedAt, outOfServiceReason`.
 4. `close`: all lines `Returned`/`Sold` and no `Pending` period → `status 'Closed'`, `closedAt`. `cancel`: `Draft`, or `Active` with no `On Rent` line and no `Invoiced` period → delete Pending periods, `status 'Cancelled'`.
@@ -1940,7 +1940,7 @@ export async function loadSalesInvoiceDocument(args: {
 export async function renderSalesInvoicePdf(props: SalesInvoicePDFProps): Promise<Buffer>  // ensureFont + renderToStream, collected into a Buffer
 ```
    Replicate each read with the exact select listed in this plan's research (company `*` + logo rewrite to `${storageUrl}/storage/v1/object/public/public/<path>`; `companySettings *`; `companyAccountsReceivableBillingAddress *`; `documentTemplate` for `salesInvoice`; sections via `getBuiltInSection` + `documentSection.in(ids)`; `salesInvoices *`; `salesInvoiceLocations *`; `salesInvoiceShipment *`; `salesInvoiceLines * order sortOrder, createdAt`; `terms.salesTerms`; `salesOrder(id, salesOrderId).in(ids)`; active `paymentTerm(id,name)`; active `shippingMethod(id,name)`; `currencies * by code + companyGroupId`). Keep the route's semantics: `accountsReceivableBillingAddress` only when `companySettings.accountsReceivableAddress`; thumbnails only when `templateShowsThumbnails`, via `storage(client).company(companyId).download` → `data:<mime>;base64,…` (HEIC → jpeg transform, non-image → png), exactly as `getBase64ImageFromSupabase`.
-2. In the PDF route, keep `requirePermissions({ view: "sales" })` and call `loadSalesInvoiceDocument({ client, companyId, companyGroupId, invoiceId: id, locale, storageUrl: SUPABASE_URL })` (`SUPABASE_URL` from `@carbon/auth`, as `getCompany` uses), then `renderSalesInvoicePdf`. The response headers are unchanged.
+2. In the PDF route, keep `authorize({ view: "sales" })` and call `loadSalesInvoiceDocument({ client, companyId, companyGroupId, invoiceId: id, locale, storageUrl: SUPABASE_URL })` (`SUPABASE_URL` from `@carbon/auth`, as `getCompany` uses), then `renderSalesInvoicePdf`. The response headers are unchanged.
 3. If adding `@carbon/documents` to `@carbon/lib` makes `pnpm install` report a cycle, or `@carbon/documents` turns out to depend on `@carbon/lib` transitively, STOP and report.
 4. `pnpm install` to link the workspace deps.
 
@@ -2135,7 +2135,7 @@ grep -rn "RecurringInvoicing" packages/notifications/src/index.ts packages/jobs/
 - Modify: `apps/erp/app/routes/x+/sales-invoice+/$invoiceId.post.tsx`
 
 **Steps:**
-1. Replace the `pdfLoader(...)` call and `arrayBuffer` (:777-799) with `loadSalesInvoiceDocument({ client: serviceRole, companyId, companyGroupId, invoiceId, locale: locales?.[0] ?? "en-US", storageUrl: SUPABASE_URL })` + `renderSalesInvoicePdf`. Get `companyGroupId` from `requirePermissions`; if it isn't returned there, read it the way `$id[.]pdf.tsx` does.
+1. Replace the `pdfLoader(...)` call and `arrayBuffer` (:777-799) with `loadSalesInvoiceDocument({ client: serviceRole, companyId, companyGroupId, invoiceId, locale: locales?.[0] ?? "en-US", storageUrl: SUPABASE_URL })` + `renderSalesInvoicePdf`. Get `companyGroupId` from `authorize`; if it isn't returned there, read it the way `$id[.]pdf.tsx` does.
 2. :802 path → `` `${companyId}/${opportunityId ? `opportunity/${opportunityId}` : `sales-invoice/${invoiceId}`}/${fileName}` ``. Leave the Stripe helper's guard (:85) alone.
 3. Email branch (:962-980): right after `trigger("send-email", …)` succeeds, `serviceRole.from("salesInvoice").update({ sentAt: datetime.timestamp(), sentTo: [contactEmail, ...(cc ?? [])].join(", "), sendError: null }).eq("id", invoiceId).eq("companyId", companyId)`. In the catch at :980: `update({ sendError: "Failed to send email" })`.
 
@@ -2165,7 +2165,7 @@ grep -n "opportunity/\${salesInvoice.data.opportunityId}" "apps/erp/app/routes/x
 
 **Steps:**
 1. `invoiceAutomations = ["Draft Only", "Post", "Post and Email"] as const` with a comment that it mirrors the DB enum. `invoiceAutomationValidator = z.object({ invoiceAutomation: z.enum(invoiceAutomations) })`.
-2. `invoicing.tsx`: loader `requirePermissions({ view: "settings" })` + `getCompanySettings` + `getAccountsReceivableBillingAddress` (same redirect as sales.tsx:78-85). Action `requirePermissions({ update: "settings" })` + `switch (intent)` with:
+2. `invoicing.tsx`: loader `authorize({ view: "settings" })` + `getCompanySettings` + `getAccountsReceivableBillingAddress` (same redirect as sales.tsx:78-85). Action `authorize({ update: "settings" })` + `switch (intent)` with:
    - `invoiceAutomation` → `updateInvoiceAutomationSetting`
    - `receivablesEmail` → `accountsReceivableEmailValidator` + `updateAccountsReceivableEmail` (both exist, unused)
    - `rentalInvoiceNotifications` → `updateRentalInvoiceNotificationSetting`
@@ -2212,7 +2212,7 @@ export async function updateRentalAgreementInvoiceAutomation(
 )
 ```
    It reads the agreement (`status, customerContactId`) under `companyId`. Not Draft/Active → `rentalRefusal("RENTAL_AGREEMENT_CLOSED", "Invoicing can only be changed on a Draft or Active agreement")`. `invoiceAutomation === "Post and Email"` and the contact's `contact.email` is empty → `rentalRefusal("RENTAL_INVOICE_EMAIL_NO_CONTACT", "Add a contact with an email to send invoices")`. Otherwise `update(sanitize({ invoiceAutomation, updatedBy, updatedAt: datetime.timestamp() })).eq("id").eq("companyId")`.
-2. `update.tsx`: when `formData.get("intent") === "invoiceAutomation"`, validate `{ invoiceAutomation: value === "" ? null : value }` with the new validator, call the service, and return `{ error, data }` in the route's existing shape. Same `requirePermissions({ update: "sales" })`.
+2. `update.tsx`: when `formData.get("intent") === "invoiceAutomation"`, validate `{ invoiceAutomation: value === "" ? null : value }` with the new validator, call the service, and return `{ error, data }` in the route's existing shape. Same `authorize({ update: "sales" })`.
 3. Properties: a `Select` named `invoiceAutomation`, label "Invoicing", options `[{ value: "", label: \`Company default (${companyLabel})\` }, ...modes]`, where `companyLabel` comes from `useSettings().invoiceAutomation`. "Post and email" is `disabled` when `!contactEmail`, with helper text "Add a contact with an email to send invoices". If `Select` options don't support `disabled`, filter the option out and show the helper text instead. The field is read-only unless `["Draft","Active"].includes(agreement.status) && permissions.can("update","sales")`. `onChange` submits FormData `{ id, intent: "invoiceAutomation", value }` to `path.to.rentalAgreementUpdate` via the panel's `fetcher`. Under the field, when `agreement.effectiveInvoiceAutomation === "Post and Email" && !contactEmail`, show the note "Invoices will be posted but not emailed — the contact has no email".
 
 **Verify:**
@@ -2315,7 +2315,7 @@ pnpm exec turbo run typecheck --filter=erp
    - `status === "Draft" && automationHoldReason` → `<Status color="orange" title={reason}>Held</Status>`.
    - Posted with `sentAt` → `<Status color="green">Emailed</Status>` with title `` `To ${sentTo} on ${formatDate(sentAt)}` `` (`formatDate` from `@carbon/utils`).
    - Posted with `sendError && !sentAt` → `<Status color="red" title={sendError}>Not sent</Status>` plus a "Send" button (`Button variant="secondary"`, `LuSend` icon) that submits a fetcher POST to `path.to.salesInvoiceSend(id)`, disabled without `permissions.can("update","invoicing")`.
-2. Route: `requirePermissions({ update: "invoicing" })`; re-read the invoice under `companyId` (404 on miss). Refuse unless it is posted and `sentAt` is null. `trigger("invoice-automate", { companyId, invoiceId, mode: "Post and Email" })`. Redirect back with flash "Sending invoice".
+2. Route: `authorize({ update: "invoicing" })`; re-read the invoice under `companyId` (404 on miss). Refuse unless it is posted and `sentAt` is null. `trigger("invoice-automate", { companyId, invoiceId, mode: "Post and Email" })`. Redirect back with flash "Sending invoice".
 
 **Verify:**
 ```bash
@@ -3754,7 +3754,7 @@ pnpm exec turbo run typecheck --filter=erp --filter=@carbon/utils
 - Copy from (precedent): `apps/erp/app/routes/x+/sales+/rental-agreements.tsx`, `apps/erp/app/modules/sales/ui/Rentals/RentalAgreementsTable.tsx`, `RentalStatus.tsx`, `ui/Rentals/index.ts`
 
 **Steps:**
-1. The route copies the rental list: `requirePermissions(request, { view: "sales" })`, `getGenericQueryFilters`, `getContracts`, render `<ContractsTable data count />` + `<Outlet />`, and a `handle` breadcrumb `msg\`Contracts\``.
+1. The route copies the rental list: `authorize(request, { view: "sales" })`, `getGenericQueryFilters`, `getContracts`, render `<ContractsTable data count />` + `<Outlet />`, and a `handle` breadcrumb `msg\`Contracts\``.
 2. Columns: ID (`Hyperlink` → `path.to.contract`), Name, Customer (`CustomerAvatar`), Type, Status (`ContractStatus`), Contract value (money; "—" for a Draft with `contractValue = 0`), Invoiced to date, Next invoice (date), Ends on (`endDate`, "Open-ended" when null), plus `useCustomColumns("customerContract")`. The New button goes to `path.to.newContract` (permission `create: "sales"`).
 3. Use the `carbon-design` skill's list archetype. Money uses `useCurrencyFormatter` with the row's `currencyCode`.
 
@@ -3778,7 +3778,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Steps:**
 1. `new.tsx`:
-   1. `requirePermissions(request, { create: "sales" })`, validate with `customerContractValidator`.
+   1. `authorize(request, { create: "sales" })`, validate with `customerContractValidator`.
    2. `getNextSequence(client, "customerContract", companyId)`.
    3. `contractType` from `suggestContractType(await getCustomerContractStatuses(...))` unless the form set it.
    4. `insertContract`, then redirect to `path.to.contractDetails(id)`.
@@ -3912,7 +3912,7 @@ pnpm exec turbo run typecheck --filter=erp
 **Steps:**
 1. Modal: a summary (first invoice date and total, invoice count to the horizon, the effective invoicing mode). When the mode is Stripe and no customer is linked, show `StripeCustomerPanel`. Read how the post modal fetches `path.to.api.stripeConnectCustomer`. If that API requires an `invoiceId` and cannot resolve by customer, STOP and report — a by-customer variant is a design change.
 2. `$id.confirm.tsx`:
-   1. `requirePermissions(request, { update: "sales" })`. When the effective mode is not `Draft Only`, also require `create: "invoicing"`.
+   1. `authorize(request, { update: "sales" })`. When the effective mode is not `Draft Only`, also require `create: "invoicing"`.
    2. Stripe mode: run the link step (resolve plus `mappingService.link("customer", …)`, as in `preflightStripeSend`).
    3. `runContractAction(…, { type: "confirm", customerContractId, asOf: today })`.
    4. Flash the result and redirect to the contract.
@@ -4533,7 +4533,7 @@ cd apps/erp && pnpm exec vitest run app/modules/accounting/accounting.utils.test
 - Modify: `apps/erp/app/modules/accounting/ui/RevenueRecognition/RevenueRecognitionRunHeader.tsx` — show Repeat Run only when `canRepeat`
 
 **Steps:**
-1. In each of the 5 routes, compute the company today after `requirePermissions`.
+1. In each of the 5 routes, compute the company today after `authorize`.
 2. In each route, after the route knows `periodEnd`, call `isFutureRunPeriod(periodEnd, companyToday)`.
 3. If it returns `true`, throw a redirect with this flash error: "{Month Year} has not started yet. A run can cover the current month or an earlier one." Format the month with `formatDate(periodEnd, { month: "long", year: "numeric" })`.
 4. In `proposeRevenueRecognitionRun` (`run`), read the company today with `getCompanyTimeZone(db, companyId)`. If the period is a future run, throw `InvalidInputError` with the same text. This guards the monthly job too.

@@ -38,6 +38,7 @@ import { getCookieDomain } from "../utils/cookie";
 
 const CONSOLE_PIN_PREFIX = "console-pin-";
 const CONSOLE_PIN_ACTIVITY_PREFIX = "console-pin-activity-";
+const SETTABLE_COOKIE_NAME = /^[\x21-\x7e]+$/;
 const CONSOLE_PIN_MAX_AGE = 60 * 60; // 1 hour in seconds
 const CONSOLE_PIN_MAX_AGE_MS = CONSOLE_PIN_MAX_AGE * 1000;
 
@@ -72,38 +73,28 @@ interface StoredConsolePinActivity {
 const isTestEdition = CarbonEdition === Edition.Test;
 const secure = isTestEdition || !!getCookieDomain(DOMAIN);
 
-const cookies = new Map<string, Cookie>();
-const activityCookies = new Map<string, Cookie>();
-
+// Built on each call and never kept: sign-out builds one for every pin-in name
+// the request carries, and anyone can POST /logout, so a map of them would grow
+// for the life of the process. Building one only allocates an object.
 function getConsolePinCookie(companyId: string): Cookie {
-  let cookie = cookies.get(companyId);
-  if (!cookie) {
-    cookie = createCookie(`${CONSOLE_PIN_PREFIX}${companyId}`, {
-      httpOnly: true,
-      path: "/",
-      sameSite: isTestEdition ? "none" : "lax",
-      secrets: [SESSION_SECRET!],
-      secure
-    });
-    cookies.set(companyId, cookie);
-  }
-  return cookie;
+  return createCookie(`${CONSOLE_PIN_PREFIX}${companyId}`, {
+    httpOnly: true,
+    path: "/",
+    sameSite: isTestEdition ? "none" : "lax",
+    secrets: [SESSION_SECRET!],
+    secure
+  });
 }
 
 function getConsoleActivityCookie(companyId: string): Cookie {
-  let cookie = activityCookies.get(companyId);
-  if (!cookie) {
-    cookie = createCookie(`${CONSOLE_PIN_ACTIVITY_PREFIX}${companyId}`, {
-      httpOnly: true,
-      path: "/",
-      sameSite: isTestEdition ? "none" : "lax",
-      secrets: [SESSION_SECRET!],
-      secure,
-      maxAge: CONSOLE_PIN_MAX_AGE
-    });
-    activityCookies.set(companyId, cookie);
-  }
-  return cookie;
+  return createCookie(`${CONSOLE_PIN_ACTIVITY_PREFIX}${companyId}`, {
+    httpOnly: true,
+    path: "/",
+    sameSite: isTestEdition ? "none" : "lax",
+    secrets: [SESSION_SECRET!],
+    secure,
+    maxAge: CONSOLE_PIN_MAX_AGE
+  });
 }
 
 function isStoredConsolePinIn(value: unknown): value is StoredConsolePinIn {
@@ -268,4 +259,28 @@ export function setConsolePinActivity(
 
 export function clearConsolePinIn(companyId: string): Promise<string> {
   return getConsolePinCookie(companyId).serialize("", { maxAge: 0 });
+}
+
+/**
+ * Clears every pin-in this browser holds, one per company. Sign-out calls it:
+ * a pin-in outlives the session otherwise, and the next sign-in that turns
+ * console mode on gets the same operator back without a PIN.
+ */
+export function clearConsolePinIns(request: Request): Promise<string[]> {
+  const companyIds = new Set(
+    (request.headers.get("Cookie") ?? "")
+      .split(";")
+      .map((pair) => pair.split("=")[0]!.trim())
+      .filter(
+        (name) =>
+          name.startsWith(CONSOLE_PIN_PREFIX) &&
+          !name.startsWith(CONSOLE_PIN_ACTIVITY_PREFIX)
+      )
+      // A Set-Cookie name is printable ASCII without a space (`;` and `=` are
+      // split off above). Serializing any other name throws, and this server
+      // never issued one.
+      .filter((name) => SETTABLE_COOKIE_NAME.test(name))
+      .map((name) => name.slice(CONSOLE_PIN_PREFIX.length))
+  );
+  return Promise.all([...companyIds].map(clearConsolePinIn));
 }

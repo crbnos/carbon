@@ -7,111 +7,111 @@ import type { DocumentTextCatalog } from "./types";
 
 export const purchasingRfqTexts = {
   document: [
-    { key: "title", kind: "heading", default: "Request for Quote" },
+    { key: "title", role: "heading", default: "Request for Quote" },
     ...FOOTER_TEXTS
   ],
   parties: [
-    { key: "date", kind: "field", default: "Date" },
+    { key: "date", role: "field", default: "Date" },
     valueOf("dateValue", "{rfq.date}", "date"),
-    { key: "reference", kind: "field", default: "Reference" },
+    { key: "reference", role: "field", default: "Reference" },
     valueOf("referenceValue", "{rfq.number}", "reference"),
-    { key: "quotationDue", kind: "field", default: "Quotation due" },
+    { key: "quotationDue", role: "field", default: "Quotation due" },
     valueOf("quotationDueValue", "{rfq.dueDate}", "quotationDue"),
-    { key: "dearSupplier", kind: "text", default: "Dear Supplier," },
+    { key: "dearSupplier", role: "text", default: "Dear Supplier," },
     // The invitation sentence is printed as: invitation, a space and `by`, then
     // `quotingReference`, then the full stop. `by` and `quotingReference` print
     // only when their value is filled in.
     {
       key: "invitation",
-      kind: "text",
+      role: "text",
       default:
         "We invite you to quote for the items listed below. Please send your quotation in your usual format"
     },
-    { key: "by", kind: "text", default: "by {rfq.dueDate}" },
+    { key: "by", role: "text", default: "by {rfq.dueDate}" },
     {
       key: "quotingReference",
-      kind: "text",
+      role: "text",
       default: ", quoting reference {rfq.number}"
     },
-    { key: "invitationEnd", kind: "text", default: "." },
+    { key: "invitationEnd", role: "text", default: "." },
     {
       key: "yourQuotationShouldInclude",
-      kind: "text",
+      role: "text",
       default: "Your quotation should include:"
     },
     {
       key: "includes1",
-      kind: "text",
+      role: "text",
       default: "a unit price for each quantity, in the unit of measure shown"
     },
     {
       key: "includes2",
-      kind: "text",
+      role: "text",
       default: "your lead time from receipt of order"
     },
     {
       key: "includes3",
-      kind: "text",
+      role: "text",
       default: "how long your prices remain valid"
     },
     {
       key: "includes4",
-      kind: "text",
+      role: "text",
       default: "freight and delivery terms to the address below"
     },
-    { key: "deliverTo", kind: "heading", default: "Deliver to" },
-    { key: "deliverToName", kind: "field", default: "{company.name}" },
+    { key: "deliverTo", role: "heading", default: "Deliver to" },
+    { key: "deliverToName", role: "field", default: "{company.name}" },
     {
       key: "deliverToAddressLine1",
-      kind: "field",
+      role: "field",
       default: "{deliverTo.addressLine1}"
     },
     {
       key: "deliverToAddressLine2",
-      kind: "field",
+      role: "field",
       default: "{deliverTo.addressLine2}"
     },
     {
       key: "deliverToCity",
-      kind: "field",
+      role: "field",
       default: "{deliverTo.cityStatePostal}"
     },
-    { key: "deliverToCountry", kind: "field", default: "{deliverTo.country}" },
+    { key: "deliverToCountry", role: "field", default: "{deliverTo.country}" },
     {
       key: "sendYourQuotationTo",
-      kind: "heading",
+      role: "heading",
       default: "Send your quotation to"
     },
-    { key: "sendToName", kind: "field", default: "{contact.name}" },
-    { key: "sendToEmail", kind: "field", default: "{contact.email}" }
+    { key: "sendToName", role: "field", default: "{contact.name}" },
+    { key: "sendToEmail", role: "field", default: "{contact.email}" }
   ],
   lineItems: [
-    { key: "number", kind: "column", default: "#" },
+    { key: "number", role: "column", default: "#" },
     cell("numberCell", "{line.number}", "number", "line"),
-    { key: "item", kind: "text", default: "Item" },
+    { key: "item", role: "text", default: "Item" },
     cell("itemCell", "{line.item}", "item", "line"),
     cell("descriptionCell", "{line.description}", "item", "line"),
-    { key: "quantity", kind: "column", default: "Quantity" },
+    { key: "quantity", role: "column", default: "Quantity" },
     cell("quantityCell", "{line.quantity}", "quantity", "line"),
-    { key: "unit", kind: "column", default: "Unit" },
+    { key: "unit", role: "column", default: "Unit" },
     cell("unitCell", "{line.unit}", "unit", "line")
   ],
   notes: [
-    { key: "notes", kind: "heading", default: "Notes" },
+    { key: "notes", role: "heading", default: "Notes" },
     {
       key: "thankYou",
-      kind: "text",
+      role: "text",
       default: "Thank you. We look forward to receiving your quotation."
     },
-    { key: "sincerely", kind: "text", default: "Sincerely," },
-    { key: "contactName", kind: "field", default: "{contact.name}" },
-    { key: "companyName", kind: "field", default: "{company.name}" },
-    { key: "contactEmail", kind: "field", default: "{contact.email}" }
+    { key: "sincerely", role: "text", default: "Sincerely," },
+    { key: "contactName", role: "field", default: "{contact.name}" },
+    { key: "companyName", role: "field", default: "{company.name}" },
+    { key: "contactEmail", role: "field", default: "{contact.email}" }
   ],
   terms: [
     {
       key: "termsAndConditions",
-      kind: "heading",
+      role: "heading",
       default: "Terms and Conditions"
     }
   ]

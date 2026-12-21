@@ -6,8 +6,8 @@ import type { TextEntry } from "./types";
 
 /** The words around the page number in the footer of every full-page document. */
 export const FOOTER_TEXTS = [
-  { key: "page", kind: "text", default: "Page" },
-  { key: "of", kind: "text", default: "of" }
+  { key: "page", role: "text", default: "Page" },
+  { key: "of", role: "text", default: "of" }
 ] as const satisfies readonly TextEntry[];
 
 export type AddressKey<K extends string> =
@@ -25,10 +25,10 @@ export type AddressKey<K extends string> =
 export function addressTexts<K extends string>(
   key: K,
   token: string = key
-): readonly { key: AddressKey<K>; kind: "field"; default: string }[] {
+): readonly { key: AddressKey<K>; role: "field"; default: string }[] {
   const line = (suffix: string, field: string) => ({
     key: `${key}${suffix}` as AddressKey<K>,
-    kind: "field" as const,
+    role: "field" as const,
     default: `{${token}.${field}}`
   });
   return [
@@ -50,11 +50,11 @@ export const cell = <K extends string>(
   text: string,
   of: string,
   row: string
-) => ({ key, kind: "value" as const, default: text, of, row });
+) => ({ key, role: "value" as const, default: text, of, row });
 
 /** A value in a place of its own, printed with the label or column `of`. */
 export const valueOf = <K extends string>(
   key: K,
   text: string,
   of: string
-) => ({ key, kind: "value" as const, default: text, of });
+) => ({ key, role: "value" as const, default: text, of });

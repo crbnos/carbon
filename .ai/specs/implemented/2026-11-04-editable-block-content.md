@@ -43,7 +43,7 @@ This slice is the base for slices 2 and 3. A per-customer template (slice 2) and
 | A text per language, translated defaults | Slice 2 (a per-language template) |
 | Editing amounts, quantities, dates, addresses or line rows | Never. The record is the only source of these values. |
 | New layouts: column widths, moving a field to another block, new block types | Later, if users ask |
-| Click-to-edit on the PDF preview | Not planned. Editing stays in the side panel. |
+| Click-to-edit on the PDF preview | Built. A click on a printed word selects its text in the side panel (`resolveClick`). |
 
 ## Design
 

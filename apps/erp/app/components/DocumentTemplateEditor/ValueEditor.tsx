@@ -13,7 +13,7 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { LuRotateCcw } from "react-icons/lu";
-import { useDocumentTemplate } from "./context";
+import { useEditorStore } from "./context";
 import { useMergeFieldName } from "./mergeFieldNames";
 import type { ValueTarget } from "./valueTargets";
 
@@ -35,7 +35,9 @@ export function ValueEditor({
 }) {
   const { t } = useLingui();
   const fieldName = useMergeFieldName();
-  const { documentType, settings, setSetting } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
+  const settings = useEditorStore((s) => s.settings);
+  const setSetting = useEditorStore((s) => s.setSetting);
 
   const field = useMemo(
     () => allMergeFields(documentType).find((f) => f.token === token),

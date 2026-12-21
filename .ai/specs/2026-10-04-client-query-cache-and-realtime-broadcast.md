@@ -237,7 +237,7 @@ to a route action. A `fetcher.load` of a page route stays on `useFetcher`.
 | MES cache | The MES root adopts `window.clientCache` and the same middleware | `useLiveList` and the invalidation need one client that code outside React can reach. |
 | Heuristics 1, 3, 6 (new tables, RLS on new tables, module layout) | N/A | The change adds no table and no module. |
 | Heuristic 2 (service shape) | N/A | The change adds no service function. The browser calls `list_checksums` through `carbon.rpc`. |
-| Heuristic 4 (permission scoping) | No change | No route changes its `requirePermissions` call. |
+| Heuristic 4 (permission scoping) | No change | No route changes its `authorize` call. |
 | Heuristic 5 (form pattern) | No change | `ValidatedForm` and its props stay as they are. `useAction` wraps `useFetcher` only. |
 | Heuristic 7 (backward compatibility) | One break: the publication drop | The API, the MCP tools and the webhooks do not change. |
 

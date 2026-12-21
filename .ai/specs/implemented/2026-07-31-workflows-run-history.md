@@ -326,7 +326,7 @@ workflowRuns: `${x}/workflows/runs`,
   `path.to.workflowRuns` on close. Exactly the `audit-logs.details.tsx` pattern.
 
 Both loaders open with
-`await requirePermissions(request, { view: "workflows", role: "employee" })`. No new
+`await authorize(request, { view: "workflows", role: "employee" })`. No new
 permission: RLS on both tables is already SELECT-only and already gated on `workflows_view`.
 
 A "Runs" entry is added to the single "Automate" group in

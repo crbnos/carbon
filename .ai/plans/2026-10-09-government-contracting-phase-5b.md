@@ -975,7 +975,7 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs --filter=@carbon/lib --filte
 ```
 
 3. In the close route, add an intent `compute-burden`:
-   1. Run `requirePermissions(request, { create: "accounting" })`.
+   1. Run `authorize(request, { create: "accounting" })`.
    2. Call `requireFeature({ request, client, companyId, redirectTo: path.to.accountingPeriodClose(periodId), feature: "GOVERNMENT_CONTRACTING" })`. Use the real path helper name from `path.ts`.
    3. Call `runIndirectRatePeriod(getDatabaseClient(), client, { companyId, userId, accountingPeriodId: periodId })`.
    4. Catch `EntitlementError`. Flash the error or "Burden computed".
@@ -1034,7 +1034,7 @@ pnpm exec turbo run typecheck --filter=erp
    3. Schedule B shows an unallowable account in its own column.
    4. Schedule G gives a difference of 0 when every ledger row has a journal line.
 5. In the route `loader`:
-   1. Run `requirePermissions(request, { view: "accounting" })`.
+   1. Run `authorize(request, { view: "accounting" })`.
    2. Parse `fiscalYear` (integer) and `schedule` (`z.enum(ICE_SCHEDULES)`) from the query string. Answer 400 on failure.
    3. Call `buildIceSchedule`. Catch `EntitlementError` and answer `new Response("Upgrade required", { status: 402 })`.
    4. Return `encodeCsvTable(fields, rows)` with `Content-Type: CSV_CONTENT_TYPE` and `Content-Disposition: attachment; filename="ice-<fy>-schedule-<s>.csv"`.
@@ -1065,13 +1065,13 @@ pnpm exec turbo run typecheck --filter=@carbon/ee --filter=erp
 **Steps:**
 1. Add the path helpers: `indirectPools`, `newIndirectPool`, `indirectPool(id)`, `deleteIndirectPool(id)`.
 2. `indirect-pools.tsx`:
-   - loader: `requirePermissions(request, { view: "accounting" })`, then `getIndirectPools`. No redirect.
+   - loader: `authorize(request, { view: "accounting" })`, then `getIndirectPools`. No redirect.
    - UI: if `usePlanGate({ feature: "GOVERNMENT_CONTRACTING" }).isGated`, render `IndirectRatesUpgradeOverlay`. Else render `IndirectPoolsTable`: sequence, name, type, base type, applies to projects, active.
 3. `IndirectRatesUpgradeOverlay.ee.tsx` wraps `~/components/RulesUpgradeOverlay` with a blurred mock pools table.
    - Title: "Indirect rates".
    - Description: "Compute fringe, overhead and G&A rates, burden your projects and bill at provisional rates."
 4. `indirect-pools.new.tsx` and `indirect-pools.$poolId.tsx`:
-   - action: `requirePermissions(request, { create: "accounting" })` or `update`, then `requireFeature`, then `upsertIndirectPool`. Catch `EntitlementError`.
+   - action: `authorize(request, { create: "accounting" })` or `update`, then `requireFeature`, then `upsertIndirectPool`. Catch `EntitlementError`.
    - form `IndirectPoolForm.ee.tsx`: name, pool type, sequence, base type and applied account (`Account` picker);
    - the switches: applies to projects, offset absorbed overhead (Overhead only) and active.
 5. `IndirectPoolAccounts.ee.tsx` on the pool page lists the mappings: role, account, dimension, value. **Add** opens a modal: role, account, dimension (`Dimension` picker), value. Intents `account-add` and `account-delete` call `upsertIndirectPoolAccount` and `deleteIndirectPoolAccount`.
@@ -1107,7 +1107,7 @@ pnpm exec turbo run typecheck --filter=erp
    - **Run period** picks a Locked period. Intent `run` calls `runIndirectRatePeriod`.
    - **Run true-up** shows when the year has Final rates for every applied pool. It picks a Locked period. Intent `true-up` calls `runFinalTrueUp`.
 5. `BurdenSettingsForm.ee.tsx`: burden rate type (Provisional or Actual) and **Post applied burden for Contract projects**. Intent `settings` calls `updateBurdenSettings`.
-6. Every intent runs `requirePermissions(request, { update: "accounting" })`, then `requireFeature`. It catches `EntitlementError` and flashes the result.
+6. Every intent runs `authorize(request, { update: "accounting" })`, then `requireFeature`. It catches `EntitlementError` and flashes the result.
 7. `indirect-rates.statement.tsx` (`?fiscalYear&periodNumber`) renders `IndirectExpenseStatement.ee.tsx`. For each pool, in sequence order, it shows:
    1. the account lines (amount, unallowable, claimed);
    2. the Carried Burden lines;
@@ -1138,7 +1138,7 @@ pnpm exec turbo run typecheck --filter=erp
 1. Find the page and its action with `grep -rln "upsertContractLaborRate" apps/erp/app/routes apps/erp/app/modules/sales/ui`. If nothing matches, STOP and report.
 2. Show `ContractRateCeilings.ee.tsx` below the labor rates, for Cost Plus lines only. Its rows show the pool and the ceiling rate (`usePercentFormatter`), with **Add** and delete.
 3. If the company is gated, render the section through `UpgradeOverlaySection` from `~/components/UpgradeOverlay`. Copy its use in `apps/erp/app/routes/x+/settings+/security.tsx`.
-4. Add intents `ceiling-upsert` and `ceiling-delete` to the action. Each runs `requirePermissions(request, { update: "sales" })`, then `requireFeature`, then the ee function.
+4. Add intents `ceiling-upsert` and `ceiling-delete` to the action. Each runs `authorize(request, { update: "sales" })`, then `requireFeature`, then the ee function.
 5. Load the ceilings with `getContractRateCeilings` in the page loader.
 
 **Verify:**

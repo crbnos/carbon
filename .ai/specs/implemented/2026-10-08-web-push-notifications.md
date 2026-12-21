@@ -240,7 +240,7 @@ No change to the destinations or the preference channels. Push is neither a `Not
    2. `upsertPushSubscription(client, { userId, companyId, endpoint, p256dh, auth, userAgent })`, `onConflict: "endpoint"`
    3. `deletePushSubscription(client, { userId, endpoint })`
    4. `deleteBrowserPushSubscriptions(client, { endpoint, exceptUserId? })`: every user's rows for a browser endpoint. The route passes the service-role client.
-3. The resource route `apps/erp/app/routes/api+/push-subscription.ts`, gated by `requirePermissions(request, {})`. If push is not configured, `GET` returns `{ enabled: false }` and every write returns 404.
+3. The resource route `apps/erp/app/routes/api+/push-subscription.ts`, gated by `authorize(request, {})`. If push is not configured, `GET` returns `{ enabled: false }` and every write returns 404.
    1. `GET ?endpoint=`: return `{ enabled }` for the signed-in user. If the row exists, set the `carbon-push` cookie again, so a row saved before the cookie existed still ends at sign-out.
    2. `PUT`: validate the body. If `oldEndpoint` is set, delete that row. If the `carbon-push` cookie names a different endpoint, delete that endpoint's rows (service role): it is this browser's previous subscription. Delete the rows of other users with the same endpoint (service role). Upsert the row. Set the `carbon-push` cookie.
    3. `DELETE`: delete the row of this user and endpoint. Clear the cookie.

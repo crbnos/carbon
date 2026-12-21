@@ -11,6 +11,7 @@ type MagneticProps = {
   variant?: "solid" | "ghost";
   to?: string;
   onClick?: () => void;
+  formAction?: string;
 };
 
 function isExternal(to?: string) {
@@ -20,11 +21,13 @@ function isExternal(to?: string) {
 export function MagneticLink({
   to,
   onClick,
+  formAction,
   children,
   variant = "solid"
 }: MagneticProps) {
   const ref = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function onMove(e: React.PointerEvent) {
     const el = ref.current;
@@ -70,6 +73,23 @@ export function MagneticLink({
       transition: pos.x === 0 && pos.y === 0 ? "transform 0.35s ease" : "none"
     }
   };
+
+  // A POST (sign out) as a plain form, never the router's: it works before the
+  // page hydrates, and leaves the error state with a full page load.
+  if (formAction) {
+    return (
+      <form
+        method="post"
+        action={formAction}
+        className="contents"
+        onSubmit={() => setIsSubmitting(true)}
+      >
+        <button type="submit" disabled={isSubmitting} {...sharedProps}>
+          {inner}
+        </button>
+      </form>
+    );
+  }
 
   // Action button (e.g. retry / reset)
   if (onClick) {

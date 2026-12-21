@@ -185,7 +185,7 @@ Service function (precedent: `getArTieOut`, `invoicing.service.ts:2286`):
 ### 4. Route, service, UI
 
 - **Route**: `apps/erp/app/routes/x+/inventory+/valuation.tsx`.
-  `requirePermissions(request, { view: "accounting" })`. Parses `asOfDate`,
+  `authorize(request, { view: "accounting" })`. Parses `asOfDate`,
   `groupBy` (`location` | `item`, default `location`), `locationId` (optional
   filter, default all locations). Parallel loads: `getInventoryValuation`,
   `getInventoryValuationTieOut` (only when `accountingEnabled`), locations list.

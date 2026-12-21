@@ -3,7 +3,7 @@
 ALTER TABLE public."companySettings"
   ADD COLUMN IF NOT EXISTS "proportionalJobReceiptCost" boolean NOT NULL DEFAULT false;
 
--- Forked from 20261218175542_partial-job-receipt.sql.
+-- Forked from 20261221142251_partial-job-receipt.sql.
 CREATE OR REPLACE FUNCTION util.receive_job_output(p_job_id text, p_quantity_complete numeric, p_storage_unit_id text, p_location_id text, p_company_id text, p_user_id text, p_worked_unit_ids text[], p_complete_job boolean DEFAULT true)
  RETURNS void
  LANGUAGE plpgsql

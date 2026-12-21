@@ -261,7 +261,7 @@ would let an autosave overwrite a definition nobody could see.
 **Save.** `POST` to `$id.save.tsx` with `nodes`, `edges` and `formatVersion` as `JSON.stringify`'d
 form fields (the `DocumentTemplateEditor` idiom). The action:
 
-1. `assertIsPost`, then `requirePermissions(request, { update: "workflows" })`.
+1. `assertIsPost`, then `authorize(request, { update: "workflows" })`.
 2. Refuses if the target version is the workflow's `activeVersionId` — a 409-shaped
    `data({ error }, ...)`. The lock is enforced server-side, not only in the UI.
 3. Parses through `workflowDefinitionSchema` so malformed JSON never reaches the column.
@@ -304,7 +304,7 @@ gate every mutating route calls.
 
 **Publish** (`$id.publish.tsx`) is one route doing five things in order:
 
-1. `requirePermissions(request, { update: "workflows" })`.
+1. `authorize(request, { update: "workflows" })`.
 2. Read the version, `readWorkflowVersion`, then
    `validateDefinition(definition, createWorkflowCatalog())`. A non-empty `WorkflowIssue[]` returns
    `data({ issues }, ...)` and **nothing is written**.

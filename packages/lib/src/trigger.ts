@@ -32,6 +32,7 @@ const taskToEvent = {
   "oee-device-sync": "carbon/oee-device-sync",
   notify: "carbon/notify",
   onboard: "carbon/onboard",
+  "mount-nc-sync": "carbon/mount-nc-sync",
   "mount-publish": "carbon/mount-publish",
   "mrp-requested": "carbon/mrp.requested",
   "onshape-backfill": "carbon/onshape-backfill",

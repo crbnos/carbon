@@ -306,7 +306,7 @@ costs from it (skipping null) — so slices write start/end windows only, never
 ### New edge function: `batch-operations`
 
 Follows `.claude/rules/workflow-edge-function.md`: CORS preflight, zod
-discriminated union, `requirePermissions(req, companyId, userId,
+discriminated union, `authorize(req, companyId, userId,
 { update: "production" })`, module-scope Kysely pool. Target the lean v1 shape
 (~500 lines): membership cases from v1, complete case from #1137.
 

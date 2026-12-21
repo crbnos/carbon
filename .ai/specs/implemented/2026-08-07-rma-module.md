@@ -240,7 +240,7 @@ All new tables: policies named exactly `SELECT` / `INSERT` / `UPDATE` / `DELETE`
 ### Routes (`path.to` additions)
 - List `x+/sales+/rmas.tsx`; reasons CRUD quartet `x+/sales+/return-reasons(.new/.$id/.delete.$id).tsx` (clone the `no-quote-reasons` quartet).
 - Detail tree `x+/sales-return-order+/`: `_layout.tsx` (`handle.module: "sales"`), `$id.tsx` (+`details`), `new.tsx`, POST-only `$id.confirm/cancel/complete.tsx`, `$id.lines.*`, `$id.credit.tsx` (`create: "invoicing"`), `$id.replacement.tsx`, `$id.delete.tsx`, PDF at `$id[.]pdf.tsx`.
-- All RMA routes `requirePermissions` with `"sales"`; receipt/shipment routes unchanged.
+- All RMA routes `authorize` with `"sales"`; receipt/shipment routes unchanged.
 
 ### Documents
 RMA PDF in `packages/documents` (header, customer, lines, reasons, return-to address, expiration) following the sales-order PDF pattern; wired to the `[.]pdf` route and the Confirm flow.

@@ -117,7 +117,7 @@ export class MountApiError extends Error {
  */
 export const MountPublishRecordSchema = z.object({
   status: z.enum(["running", "completed", "failed"]).nullish(),
-  trigger: z.enum(["manual", "schedule"]).nullish(),
+  trigger: z.enum(["manual", "schedule", "change"]).nullish(),
   runId: z.string().nullish(),
   /** Set by the action route, so the page can tell its own run apart. */
   requestId: z.string().nullish(),
