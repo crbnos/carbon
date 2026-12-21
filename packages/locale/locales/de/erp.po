@@ -961,6 +961,9 @@ msgstr "{chainLabel}. Erwägen Sie, diesen Teil direkt auf den endgültigen Nach
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# Position übernimmt keine Zusatzleistungen oder Versandkosten aus ihrem Auftrag} other {# Positionen übernehmen keine Zusatzleistungen oder Versandkosten aus ihrem Auftrag}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {# in Mount ohne Verwendungsentscheid abgeschlossen} other {# in Mount ohne Verwendungsentscheid abgeschlossen}}"
+
 msgid "{code} counted"
 msgstr "{code} gezählt"
 
@@ -1121,6 +1124,9 @@ msgstr "{discount} Rabatt"
 msgid "{dismissed} dismissed"
 msgstr "{dismissed} zurückgewiesen"
 
+msgid "{disposition}, completes at {dueAt}"
+msgstr "{disposition}, schließt um {dueAt} ab"
+
 msgid "{documentTypeLabel} approval rule"
 msgstr "{documentTypeLabel} Genehmigungsregel"
 
@@ -1211,6 +1217,9 @@ msgstr "{issueCount, plural, one {Bitte das unten aufgeführte Problem beheben u
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# Änderung} other {# Änderungen}}"
+
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# Artikel verwendet diesen Lagertyp. Beim Löschen wird der Lagertyp des Artikels entfernt.} other {# Artikel verwenden diesen Lagertyp. Beim Löschen wird der Lagertyp dieser Artikel entfernt.}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: Geben Sie eine Seriennummer ein, um die Eigenschaften der Position zu speichern, oder entfernen Sie sie."
@@ -1500,6 +1509,9 @@ msgstr "{selectedCount} ausgewählt"
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal} ausgewählt — Aktionen"
 
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {# NC an Mount gesendet} other {# NCs an Mount gesendet}}"
+
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} hat keine in Carbon aufgezeichneten Komponenten. Bauen Sie stattdessen aus der Stückliste des Artikels."
 
@@ -1535,6 +1547,9 @@ msgstr "{suppliersWithoutTaxCode, plural, one {# Lieferant hat einen Steuersatz 
 
 msgid "{taxRate} tax"
 msgstr "{taxRate} Steuer"
+
+msgid "{template}, set up {configuredAt}"
+msgstr "{template}, eingerichtet {configuredAt}"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# Monat} other {# Monate}}"
@@ -2309,6 +2324,9 @@ msgstr "Die Beschaffungszeit eines Teils wird jedes Mal aktualisiert, wenn ein W
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Eine PDF-Zeichnung zum Ballonieren oder ein STEP-Modell. Klicken Sie, um eine Datei auszuwählen."
+
+msgid "A person completes it"
+msgstr "Eine Person schließt es ab"
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "Ein Foto oder PDF, das der Werker in diesem Schritt sieht"
@@ -3853,6 +3871,9 @@ msgstr "Zur Änderungsanfrage hinzugefügt"
 msgid "Added to the emails sent to customers."
 msgstr "Wird den an Kunden gesendeten E-Mails hinzugefügt."
 
+msgid "Added to the template: {added}"
+msgstr "Zur Vorlage hinzugefügt: {added}"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Wird zum Einzelpreis für die ausgewählten Werte hinzugefügt, vor Rabatten und Zuschlägen. Verwenden Sie einen negativen Betrag für eine Gutschrift."
 
@@ -4157,6 +4178,9 @@ msgstr "Zuordnungsgrundlagen nach Kostenart"
 
 msgid "Allow lowercase item IDs"
 msgstr "Kleinbuchstaben in Artikel-IDs zulassen"
+
+msgid "Allow with a reason"
+msgstr "Mit Begründung erlauben"
 
 msgid "Allowability"
 msgstr "Zulässigkeit"
@@ -4653,6 +4677,9 @@ msgstr "Angewendet auf"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Angewandte Beträge sowie Rabatt- und Ausbuchungsbeträge werden in der Basiswährung des Unternehmens ({baseCurrency}) angegeben."
+
+msgid "Applies at every location."
+msgstr "Gilt an jedem Standort."
 
 msgid "Applies to"
 msgstr "Gilt für"
@@ -5203,6 +5230,10 @@ msgstr "Sind Sie sicher, dass Sie die Schicht: {name} von {locationName} lösche
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Sind Sie sicher, dass Sie die Versandart {0} löschen möchten? Dies kann nicht rückgängig gemacht werden."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Möchten Sie den Lagertyp {0} wirklich löschen? {itemsNote} Dies kann nicht rückgängig gemacht werden."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6422,9 +6453,6 @@ msgstr "Blockieren"
 msgid "Block with an error"
 msgstr "Mit Fehler blockieren"
 
-msgid "Block, allow override"
-msgstr "Sperren, Übersteuerung zulassen"
-
 msgid "Blocked"
 msgstr "Blockiert"
 
@@ -7400,6 +7428,9 @@ msgstr "Geändert von"
 msgid "Changed for this view only. The item's planning horizon is not updated."
 msgstr "Nur für diese Ansicht geändert. Der Planungshorizont des Artikels wird nicht aktualisiert."
 
+msgid "Changed in Mount"
+msgstr "In Mount geändert"
+
 #. placeholder {0}: conflict.fields.join(", ")
 msgid "changed live: {0}"
 msgstr "live geändert: {0}"
@@ -7555,6 +7586,9 @@ msgstr "Wählen Sie Arbeitsgänge auf der linken Seite, um das Los zu erstellen.
 
 msgid "Check Quantity"
 msgstr "Menge prüfen"
+
+msgid "Check that the month is still open in your books."
+msgstr "Prüfen Sie, ob der Monat in Ihrer Buchhaltung noch offen ist."
 
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Prüfen Sie die Angaben unten. Eine gebuchte Rechnung kann nicht mehr bearbeitet werden."
@@ -7960,11 +7994,17 @@ msgstr "Geschlossen von"
 msgid "Closed Date"
 msgstr "Schließungsdatum"
 
+msgid "Closed in Mount without a closure disposition"
+msgstr "In Mount ohne Verwendungsentscheid abgeschlossen"
+
 msgid "Closed Job With WIP"
 msgstr "Geschlossener Fertigungsauftrag mit WIP"
 
 msgid "Closing"
 msgstr "Schlussbilanz"
+
+msgid "Closing comment"
+msgstr "Kommentar zum Abschluss"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Das Abschließen beendet den Vertrag. Jede Einheit muss zurückgegeben oder verkauft und jede Abrechnungsperiode abgerechnet werden."
@@ -7974,6 +8014,24 @@ msgstr "WIP zum Periodenende"
 
 msgid "Closure blocked"
 msgstr "Abschluss blockiert"
+
+msgid "Closure disposition"
+msgstr "Verwendungsentscheid bei Abschluss"
+
+msgid "Closure disposition {disposition} is not matched"
+msgstr "Verwendungsentscheid bei Abschluss {disposition} ist nicht zugeordnet"
+
+msgid "Closure disposition {disposition} needs a person"
+msgstr "Verwendungsentscheid bei Abschluss {disposition} benötigt eine Person"
+
+msgid "Closure disposition changed in Mount to {now} after Carbon completed it"
+msgstr "Schließungsdisposition in Mount auf {now} geändert, nachdem Carbon sie abgeschlossen hatte"
+
+msgid "Closure disposition without a title"
+msgstr "Verwendungsentscheid bei Abschluss ohne Titel"
+
+msgid "Closure dispositions"
+msgstr "Verwendungsentscheide bei Abschluss"
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "Cloud oder Ihre selbst gehostete Umgebung."
@@ -8234,6 +8292,9 @@ msgstr "Lieferantenofferte vergleichen"
 msgid "Compare with current"
 msgstr "Mit aktuell vergleichen"
 
+msgid "Compare with field"
+msgstr "Mit Feld vergleichen"
+
 msgid "Compare with…"
 msgstr "Vergleichen mit…"
 
@@ -8300,8 +8361,20 @@ msgstr "Abschlussdatum"
 msgid "Completed Date"
 msgstr "Abschluss­datum"
 
+msgid "Completed from Mount"
+msgstr "Von Mount fertiggestellt"
+
+msgid "Completed in Carbon"
+msgstr "In Carbon fertiggestellt"
+
 msgid "Completed Qty"
 msgstr "Abgeschlossene Menge"
+
+msgid "Completes from Mount after the wait"
+msgstr "Wird nach der Wartezeit von Mount abgeschlossen"
+
+msgid "Completes from Mount at {dueAt}"
+msgstr "Wird von Mount um {dueAt} abgeschlossen"
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -9421,6 +9494,9 @@ msgstr "Die Geräte des Anbieters konnten nicht abgerufen werden. Zugeordnete Ge
 
 msgid "Could not load operations"
 msgstr "Arbeitsgänge konnten nicht geladen werden"
+
+msgid "Could not load the NCs sent to Mount"
+msgstr "Die an Mount gesendeten NCs konnten nicht geladen werden"
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "Die nicht disponierbaren Lagereinheiten konnten nicht geladen werden. Markierungen fehlen möglicherweise."
@@ -11406,6 +11482,12 @@ msgstr "Gelöscht"
 msgid "Deleted attribute value"
 msgstr "Attributwert gelöscht"
 
+msgid "Deleted in Mount"
+msgstr "In Mount gelöscht"
+
+msgid "Deleted in Mount. Carbon no longer sends it."
+msgstr "In Mount gelöscht. Carbon sendet sie nicht mehr."
+
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "Beim Löschen dieser Korrektur werden ihre Arbeitsgänge, Materialien und Ergebniszuordnungen entfernt. Bereits angelegte Fertigungsaufträge behalten ihre eigene Kopie."
 
@@ -12421,6 +12503,9 @@ msgstr "Jede Position übernimmt den Steuercode und Steuersatz, den ihr Artikel 
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "Jede Position übernimmt den Steuercode und Steuersatz, den ihr Artikel am Auftragsdatum an der Lieferadresse des Auftrags hat. Dabei wird ein Steuercode überschrieben, den Sie in einer Position entfernt haben."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "Jede Liste zeigt ihre neuesten {listLimit} NCs."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "Jeden Monat bucht der Leasinglauf die Zinsen und die Abschreibung des Nutzungsrechts jeder Anlage."
@@ -14041,6 +14126,9 @@ msgstr "Der Verfall beginnt, wenn das ausgewählte Verfahren abgeschlossen ist."
 msgid "Expiry begins when the selected process starts."
 msgstr "Der Verfall beginnt, wenn das ausgewählte Verfahren beginnt."
 
+msgid "Expiry Date"
+msgstr "Verfalldatum"
+
 msgid "Expiry trace"
 msgstr "Verfallsdatum-Nachverfolgung"
 
@@ -14415,6 +14503,9 @@ msgstr "Die Seriennummer konnte nicht gespeichert werden"
 
 msgid "Failed to save tools"
 msgstr "Werkzeuge konnten nicht gespeichert werden"
+
+msgid "Failed to send the issue again"
+msgstr "Erneutes Senden des Issues fehlgeschlagen"
 
 msgid "Failed to turn on government contracting"
 msgstr "Fehler beim Aktivieren der Regierungsvergabe"
@@ -16825,9 +16916,6 @@ msgstr "Anweisungen werden von der Verfahrensanweisung geerbt."
 msgid "Integration"
 msgstr "Integration"
 
-msgid "Integration credentials"
-msgstr "Integrationsanmeldedaten"
-
 msgid "Integration not found"
 msgstr "Integration nicht gefunden"
 
@@ -17263,6 +17351,9 @@ msgstr "Problembeschreibung"
 msgid "Issue Details"
 msgstr "Details zur Nichtkonformität"
 
+msgid "Issue ID"
+msgstr "Problem-ID"
+
 msgid "Issue material"
 msgstr "Material entnehmen"
 
@@ -17271,6 +17362,9 @@ msgstr "Material entnehmen"
 
 msgid "Issue material (the open element)"
 msgstr "Material entnehmen (das offene Element)"
+
+msgid "Issue material to job"
+msgstr "Materialentnahme für Fertigungsauftrag"
 
 msgid "Issue Name"
 msgstr "Problemname"
@@ -17418,6 +17512,9 @@ msgstr "Artikel"
 
 msgid "Item / Location"
 msgstr "Artikel / Standort"
+
+msgid "Item custom fields"
+msgstr "Benutzerdefinierte Felder für Artikel"
 
 msgid "Item filters"
 msgstr "Artikelfilter"
@@ -17624,9 +17721,6 @@ msgstr "Fertigungsauftrag unterbrochen"
 msgid "Job Priority"
 msgstr "Auftragspriorität"
 
-msgid "Job readable"
-msgstr "Auftrag lesbar"
-
 msgid "Job released"
 msgstr "Fertigungsauftrag freigegeben"
 
@@ -17714,6 +17808,9 @@ msgstr "Kanban-Karte"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Kanban für {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "Kanban-ID"
 
 msgid "Kanban IDs"
 msgstr "Kanban-IDs"
@@ -18031,17 +18128,29 @@ msgstr "Letzter Push {when} fehlgeschlagen: {0}"
 msgid "Last push {when}:"
 msgstr "Letzte Übertragung {when}:"
 
+msgid "Last push on change {when}:"
+msgstr "Letzte Übertragung nach Änderung {when}:"
+
 msgid "Last pushed {lastPushed}"
 msgstr "Zuletzt übertragen: {lastPushed}"
 
 msgid "Last Quarter"
 msgstr "Letztes Quartal"
 
+msgid "Last read {lastRead}"
+msgstr "Zuletzt gelesen {lastRead}"
+
 msgid "Last run"
 msgstr "Letzter Durchlauf"
 
 msgid "Last Run"
 msgstr "Letzte Ausführung"
+
+msgid "Last run failed {failedAt}"
+msgstr "Letzter Lauf fehlgeschlagen {failedAt}"
+
+msgid "Last run failed: {runError}"
+msgstr "Letzter Lauf fehlgeschlagen: {runError}"
 
 msgid "Last scheduled push {when}:"
 msgstr "Letzte geplante Übertragung {when}:"
@@ -19146,6 +19255,9 @@ msgstr "Eigentümerschaft verwalten"
 msgid "Manage shared sections"
 msgstr "Gemeinsame Abschnitte verwalten"
 
+msgid "Manage storage types"
+msgstr "Lagertypen verwalten"
+
 msgid "Manage Subscription"
 msgstr "Abonnement verwalten"
 
@@ -19972,6 +20084,9 @@ msgstr "Bewegung"
 msgid "Motion planning started — steps generate when it finishes"
 msgstr "Bewegungsplanung gestartet – Schritte werden generiert, wenn die Planung abgeschlossen ist"
 
+msgid "Mount"
+msgstr "Mount"
+
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount hat {matches} Datensätze mit dieser Kennung. Löschen oder führen Sie die zusätzlichen Datensätze in Mount zusammen und übertragen Sie dann erneut."
 
@@ -20225,11 +20340,17 @@ msgstr "NBW nach"
 msgid "NBV at Disposal"
 msgstr "NBW bei Abgang"
 
+msgid "NC template"
+msgstr "NC-Vorlage"
+
 msgid "NCRs by Type"
 msgstr "NCRs nach Typ"
 
 msgid "NCRs by type and priority"
 msgstr "NCRs nach Typ und Priorität"
+
+msgid "NCs are sent without their job"
+msgstr "NCs werden ohne ihren Job gesendet"
 
 msgid "Need by"
 msgstr "Benötigt bis"
@@ -21561,6 +21682,12 @@ msgstr "Noch keine Meilensteine."
 msgid "No modules found"
 msgstr "Keine Module gefunden"
 
+msgid "No NCs in this list"
+msgstr "Keine NCs in dieser Liste"
+
+msgid "No NCs need attention"
+msgstr "Keine NCs erfordern Aufmerksamkeit"
+
 msgid "No new notifications"
 msgstr "Keine neuen Benachrichtigungen"
 
@@ -21828,9 +21955,6 @@ msgstr "Keine Forderungen"
 
 msgid "No received quantity remains creditable"
 msgstr "Keine empfangene Menge bleibt kreditfähig"
-
-msgid "No records found"
-msgstr "Keine Datensätze gefunden"
 
 msgid "No reference image"
 msgstr "Kein Referenzbild"
@@ -22151,9 +22275,6 @@ msgstr "Nom"
 msgid "Nominal Cost"
 msgstr "Nominalkosten"
 
-msgid "Non conformance"
-msgstr "Nichtkonformität"
-
 msgid "Non Conformance Type"
 msgstr "Nichtkonformitätstyp"
 
@@ -22257,8 +22378,14 @@ msgstr "Nicht machbar"
 msgid "Not for a company with real books"
 msgstr "Nicht für ein Unternehmen mit echter Buchhaltung"
 
+msgid "Not found"
+msgstr "Nicht gefunden"
+
 msgid "Not funded"
 msgstr "Nicht finanziert"
+
+msgid "Not in Mount yet"
+msgstr "Noch nicht in Mount"
 
 msgid "Not in service"
 msgstr "Nicht in Betrieb"
@@ -22298,6 +22425,9 @@ msgstr "Nicht qualifiziert"
 msgid "Not reached"
 msgstr "Nicht erreicht"
 
+msgid "Not read yet"
+msgstr "Noch nicht gelesen"
+
 msgid "Not recorded"
 msgstr "Nicht erfasst"
 
@@ -22322,6 +22452,9 @@ msgstr "Nicht geplant — kein durchführbarer Platz. Die gespeicherten Datumsan
 msgid "Not sent"
 msgstr "Nicht versendet"
 
+msgid "Not sent: {problemReason}"
+msgstr "Nicht gesendet: {problemReason}"
+
 msgid "Not set"
 msgstr "Nicht festgelegt"
 
@@ -22339,6 +22472,9 @@ msgstr "Nicht gestartet"
 
 msgid "Not synced"
 msgstr "Nicht synchronisiert"
+
+msgid "Not updated in Mount: {problemReason}"
+msgstr "In Mount nicht aktualisiert: {problemReason}"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Kein verwendbarer Bestand. MRP und Planung zählen ihn nicht, und die Kommissionierung entnimmt nichts daraus."
@@ -22416,6 +22552,9 @@ msgstr "Noch ist nichts gelöscht. Es wird gelöscht, sobald einer dieser Admins
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nichts ist fällig. Rechnungen werden automatisch erstellt, wenn ein Zeitraum fällig wird."
 
+msgid "Nothing is sent to or read from Mount."
+msgstr "Es wird nichts an Mount gesendet oder von Mount gelesen."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "Für {0} fehlt nichts"
@@ -22458,6 +22597,9 @@ msgstr "Noch nichts zum Erfassen. Die Umsatzerlöse folgen dem, was die Rechnung
 
 msgid "Nothing to review"
 msgstr "Nichts zu überprüfen"
+
+msgid "Nothing to send again"
+msgstr "Nichts erneut zu senden"
 
 msgid "Nothing to tie to before accounting is set up"
 msgstr "Vor der Einrichtung der Buchhaltung gibt es nichts abzustimmen"
@@ -22732,6 +22874,9 @@ msgstr "Miet-Tage"
 
 msgid "On-time delivery"
 msgstr "Pünktliche Lieferung"
+
+msgid "On: a record created or changed in Carbon goes to Mount a minute after the last change, or every five minutes while changes keep coming. Off: it goes in the daily push at 02:30 UTC and when you press Run."
+msgstr "Ein: Ein in Carbon angelegter oder geänderter Datensatz geht eine Minute nach der letzten Änderung an Mount, oder alle fünf Minuten, solange weitere Änderungen kommen. Aus: Er geht mit der täglichen Übertragung um 02:30 UTC und wenn Sie auf Ausführen klicken."
 
 msgid "Onboard your agent to Carbon"
 msgstr "Ihren Agenten bei Carbon registrieren"
@@ -23373,6 +23518,9 @@ msgstr "Werker können jeden Schritt starten."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Werker wählen einen Grund unter Produktion → Unterbrechungsgründe, wenn sie eine Zeiterfassung unterbrechen."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Werker müssen einen Grund angeben. Der Grund wird im Verlauf des Loses gespeichert."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Werker müssen jedes Pflichtfoto aufnehmen, bevor sie den Schritt erfassen können."
 
@@ -23658,9 +23806,6 @@ msgstr "Übersteuerung der Klassifizierung von {0}"
 
 msgid "Override line {line}"
 msgstr "Position {line} überschreiben"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "Die Übersteuerung benötigt die Berechtigung Inventar:Aktualisieren und einen Grund."
 
 msgid "Override Peg"
 msgstr "Übersteuerungsverankerung"
@@ -25347,6 +25492,9 @@ msgstr "Produktionsausnahmen"
 msgid "Production Lines"
 msgstr "Produktionspositionen"
 
+msgid "Production order"
+msgstr "Fertigungsauftrag"
+
 msgid "Production planning"
 msgstr "Produktionsplanung"
 
@@ -25738,6 +25886,9 @@ msgstr "Bestellung für {supplierName}"
 msgid "Purchase Order Force Delete"
 msgstr "Bestellung zwangsweise löschen"
 
+msgid "Purchase order ID"
+msgstr "Bestell-ID"
+
 msgid "Purchase Order ID"
 msgstr "Bestellnummer"
 
@@ -25864,11 +26015,23 @@ msgstr "Lila"
 msgid "Push"
 msgstr "Senden"
 
+msgid "Push customers on change"
+msgstr "Kunden bei Änderung übertragen"
+
 msgid "Push it re-dated to the first open day, keeping the original date in the narration."
 msgstr "Es mit neuem Datum zum ersten offenen Tag verschieben und das ursprüngliche Datum in der Erzählung behalten."
 
+msgid "Push on change"
+msgstr "Bei Änderung übertragen"
+
+msgid "Push parts on change"
+msgstr "Teile bei Änderung übertragen"
+
 msgid "Push record changes to external systems the moment they happen."
 msgstr "Übertragen Sie Datensatzänderungen in dem Moment an externe Systeme, in dem sie auftreten."
+
+msgid "Push suppliers on change"
+msgstr "Lieferanten bei Änderung übertragen"
 
 msgid "Push the journal without the dimension"
 msgstr "Den Buchungssatz ohne die Dimension verbuchen"
@@ -26353,6 +26516,9 @@ msgstr "Reaktivieren"
 msgid "Reactivation"
 msgstr "Reaktivierung"
 
+msgid "Read from Mount {readAt}"
+msgstr "Von Mount gelesen {readAt}"
+
 msgid "Read the receipt again"
 msgstr "Laden Sie den Wareneingang erneut"
 
@@ -26361,9 +26527,6 @@ msgstr "Lesen Sie dies durch — was Carbon für Ihr Setup kann und nicht kann. 
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Lesen Sie dies durch. Wenn alles stimmt, unterzeichnen Sie unten. Dies ist die Erklärung, auf die Ihre Geschäftsvereinbarung verweist, ohne Preise oder rechtliche Bedingungen."
-
-msgid "Readable"
-msgstr "Lesbar"
 
 msgid "Readable ID"
 msgstr "Lesbare ID"
@@ -26391,6 +26554,21 @@ msgstr "Bereit zur Einlagerung"
 
 msgid "Ready for Quote"
 msgstr "Angebotsbereit"
+
+msgid "Ready to complete"
+msgstr "Bereit zum Abschließen"
+
+msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
+msgstr "Bereit zum Abschließen: {disposition} benötigt eine Person. Legen Sie den Verwendungsentscheid jedes Teils fest und schließen Sie es ab."
+
+msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
+msgstr "Bereit zum Abschließen: In Mount ohne Verwendungsentscheid abgeschlossen. Legen Sie den Verwendungsentscheid jedes Teils fest und schließen Sie es ab."
+
+msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
+msgstr "Bereit zum Abschließen: Der Verwendungsentscheid bei Abschluss ist in den Einstellungen von Mount nicht zugeordnet. Legen Sie den Verwendungsentscheid jedes Teils fest und schließen Sie es ab."
+
+msgid "Ready to complete. {reason}"
+msgstr "Bereit zum Abschließen. {reason}"
 
 msgid "Ready to Finish"
 msgstr "Bereit zum Abschließen"
@@ -26965,6 +27143,12 @@ msgstr "Abgelehnt von"
 msgid "Rejected Date"
 msgstr "Ablehnungsdatum"
 
+msgid "Rejected in Mount"
+msgstr "In Mount abgelehnt"
+
+msgid "Rejected in Mount: {status}"
+msgstr "In Mount abgelehnt: {status}"
+
 msgid "Rejected storage unit"
 msgstr "Lagereinheit für abgelehnte Ware"
 
@@ -27400,6 +27584,9 @@ msgstr "{changed} Planungsmaßnahmen erneut geöffnet"
 
 msgid "Reopened 1 planning action"
 msgstr "Wiederöffnete 1 Planungsaktion"
+
+msgid "Reopened in Mount after it was completed in Carbon"
+msgstr "In Mount wieder geöffnet, nachdem es in Carbon fertiggestellt wurde"
 
 msgid "Reorder"
 msgstr "Neu anordnen"
@@ -28385,6 +28572,9 @@ msgstr "Widerrufen"
 msgid "Rework"
 msgstr "Nacharbeit"
 
+msgid "Rework on every part"
+msgstr "Nacharbeit bei jedem Teil"
+
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Nur für Nacharbeit gedachte Arbeitsgänge, die ein Schrittergebnis vorschlägt, z. B. ein Nachziehen, wenn eine Prüfung eine Mutter zu locker findet. Reguläre Einheiten durchlaufen sie nie."
 
@@ -28588,6 +28778,9 @@ msgstr "Führen Sie praktische Sitzungen mit Ihren Champions durch"
 msgid "Run ID"
 msgstr "Durchlauf-ID"
 
+msgid "Run it again after the NC template changes in Mount"
+msgstr "Führen Sie es erneut aus, wenn sich die NC-Vorlage in Mount ändert"
+
 msgid "Run month-end close and standard reconciliations"
 msgstr "Monatsabschluss durchführen und standardmäßige Abstimmungen durchführen"
 
@@ -28599,6 +28792,9 @@ msgstr "Zahlungschargen ausführen und Fälligkeitsanalyse verfolgen"
 
 msgid "Run Period"
 msgstr "Laufzeitraum"
+
+msgid "Run Set up NCs on the Non-conformances tab first."
+msgstr "Führen Sie zuerst „NCs einrichten“ auf dem Tab „Nichtkonformitäten“ aus."
 
 msgid "Run test"
 msgstr "Test ausführen"
@@ -28765,6 +28961,9 @@ msgstr "Kundenauftrag"
 
 msgid "Sales Order"
 msgstr "Kundenauftrag"
+
+msgid "Sales order ID"
+msgstr "Kundenauftrags-ID"
 
 msgid "Sales Order ID"
 msgstr "Kundenauftrag-ID"
@@ -29169,6 +29368,9 @@ msgstr "Ausschuss +{scrap}"
 
 msgid "Scrap Not Posted"
 msgstr "Ausschuss nicht gebucht"
+
+msgid "Scrap of serial units"
+msgstr "Ausschuss bei seriennummerierten Einheiten"
 
 msgid "Scrap Percent"
 msgstr "Ausschussquote"
@@ -29842,14 +30044,26 @@ msgstr "Verkaufsgewinn: <0/>"
 msgid "Send"
 msgstr "Senden"
 
+msgid "Send again"
+msgstr "Erneut senden"
+
 msgid "Send all to"
 msgstr "Alle umlagern nach"
+
+msgid "Send and read NCs now"
+msgstr "NCs jetzt senden und lesen"
+
+msgid "Send and read NCs now on the Actions tab sends it again"
+msgstr "„NCs jetzt senden und lesen“ auf dem Tab „Aktionen“ sendet sie erneut"
 
 msgid "Send error"
 msgstr "Fehler beim Senden"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "Kostenvoranschlag {serviceJobId} senden"
+
+msgid "Send failed"
+msgstr "Senden fehlgeschlagen"
 
 msgid "Send Invite"
 msgstr "Einladung senden"
@@ -29859,6 +30073,15 @@ msgstr "Einladungen senden"
 
 msgid "Send invoice"
 msgstr "Rechnung senden"
+
+msgid "Send NCs"
+msgstr "NCs senden"
+
+msgid "Send NCs to Mount"
+msgstr "NCs an Mount senden"
+
+msgid "Send NCs to Mount is off."
+msgstr "„NCs an Mount senden“ ist ausgeschaltet."
 
 msgid "Send Notifications"
 msgstr "Benachrichtigungen senden"
@@ -29914,17 +30137,29 @@ msgstr "Absendername"
 msgid "Sending defective units back to an earlier operation to be corrected instead of scrapping them."
 msgstr "Defekte Einheiten zur Korrektur an einen früheren Arbeitsschritt zurückschicken, anstatt sie zu verschrotten."
 
+msgid "Sending failed, retrying: {problemReason}"
+msgstr "Senden fehlgeschlagen, neuer Versuch: {problemReason}"
+
 msgid "Sending invoice"
 msgstr "Rechnung wird versendet"
 
+msgid "Sending to Mount again"
+msgstr "Erneutes Senden an Mount"
+
 msgid "Sending…"
 msgstr "Wird gesendet…"
+
+msgid "Sends NCs raised since {since}"
+msgstr "Sendet NCs, die seit {since} erfasst wurden"
 
 msgid "Sends records and posted journals to this provider and brings its changes back."
 msgstr "Sendet Datensätze und gebuchte Buchungssätze an diesen Anbieter und holt dessen Änderungen zurück."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Sendet dieses Dokument zur Genehmigung, bevor es aktiv werden kann."
+
+msgid "Sends waiting NCs and reads Mount now, instead of at the next run. Also sends again the NCs Mount refused."
+msgstr "Sendet wartende NCs und liest Mount jetzt statt beim nächsten Lauf. Sendet auch die NCs erneut, die Mount abgelehnt hat."
 
 msgid "Sensor"
 msgstr "Sensor"
@@ -29967,6 +30202,9 @@ msgstr "Seriennummer / Charge"
 
 msgid "Serial / Batch Number"
 msgstr "Serien- / Chargennummer"
+
+msgid "Serial and batch numbers"
+msgstr "Seriennummern und Losnummern"
 
 msgid "Serial items require a sales order"
 msgstr "Serienartikel erfordern einen Kundenauftrag"
@@ -30256,6 +30494,18 @@ msgstr "E-Mail einrichten"
 msgid "Set up Email in Integrations first"
 msgstr "Richten Sie zuerst E-Mail unter Integrationen ein"
 
+msgid "Set up failed"
+msgstr "Einrichtung fehlgeschlagen"
+
+msgid "Set up finished"
+msgstr "Einrichtung abgeschlossen"
+
+msgid "Set up NCs"
+msgstr "NCs einrichten"
+
+msgid "Set up NCs reads Mount's NC template and adds the fields Carbon needs. Run it before you turn on Send NCs to Mount."
+msgstr "„NCs einrichten“ liest die NC-Vorlage von Mount und fügt die Felder hinzu, die Carbon braucht. Führen Sie es aus, bevor Sie „NCs an Mount senden“ einschalten."
+
 msgid "Set up the right way"
 msgstr "Richtig einrichten"
 
@@ -30400,6 +30650,9 @@ msgstr "Haltbarkeits- und Verfalleinstellungen aktualisiert"
 msgid "Shelf Life Start Process"
 msgstr "Haltbarkeitsstartprozess"
 
+msgid "Shelf Life Type"
+msgstr "Haltbarkeitstyp"
+
 msgid "Shelf-Life"
 msgstr "Haltbarkeit"
 
@@ -30528,6 +30781,9 @@ msgstr "Versanddatum"
 
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Versandte Zeilen für diesen Kunden mit zu returnierenden Restmengen"
+
+msgid "Shipped on"
+msgstr "Versendet am"
 
 msgid "Shipped Qty"
 msgstr "Versendete Menge"
@@ -31177,14 +31433,14 @@ msgstr "Ursprungsbeleg"
 msgid "Source Document"
 msgstr "Ursprungsbeleg"
 
+msgid "Source document ID"
+msgstr "Ursprungsbeleg-ID"
+
 msgid "Source Document ID"
 msgstr "Ursprungsbeleg-ID"
 
 msgid "Source Document Number"
 msgstr "Ursprungsbelegnummer"
-
-msgid "Source document readable"
-msgstr "Ursprungsbeleg lesbar"
 
 msgid "Source Document Type"
 msgstr "Ursprungsbelegtyp"
@@ -31388,6 +31644,9 @@ msgstr "Beginnen Sie mit"
 msgid "Started"
 msgstr "Gestartet"
 
+msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
+msgstr "Gestartet. Wartende NCs gehen innerhalb einer Minute an Mount, und Mount wird gelesen."
+
 msgid "Starting"
 msgstr "Wird gestartet"
 
@@ -31444,6 +31703,9 @@ msgstr "Statusanruf: Fortschritt, Blockierungen, nächste Schritte"
 
 msgid "Status Distribution"
 msgstr "Statusverteilung"
+
+msgid "Status in Mount"
+msgstr "Status in Mount"
 
 msgid "Statuses"
 msgstr "Status"
@@ -31584,6 +31846,9 @@ msgstr "Umlagerung"
 
 msgid "Stock Transfer"
 msgstr "Bestandsumlagerung"
+
+msgid "Stock transfer ID"
+msgstr "Bestandsumlagerungs-ID"
 
 msgid "Stock Transfer ID"
 msgstr "Lagerbestandstransfer-ID"
@@ -33140,6 +33405,12 @@ msgstr "Der Kontenplan wird von allen Unternehmen in der Gruppe gemeinsam genutz
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "Die ausgewählten Dienstleistungspositionen werden in einen neuen Entwurfsvertrag verschoben, der sie nach seinem Terminplan fakturiert. Die Bestellung zählt sie als fakturiert."
 
+msgid "The closure disposition"
+msgstr "Der Verwendungsentscheid bei Abschluss"
+
+msgid "The closure disposition changed in Mount after Carbon completed it"
+msgstr "Der Verwendungsentscheid bei Abschluss wurde in Mount geändert, nachdem Carbon ihn abgeschlossen hat"
+
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "Der auf der Kanban-Karte gedruckte Code, den Werker scannen, um den Fertigungsauftrag als abgeschlossen zu markieren; wird automatisch generiert, wenn leer gelassen."
 
@@ -33642,6 +33913,9 @@ msgstr "Der Unvollendete-Arbeiten-Saldo des Fertigungsauftrags wird jetzt auf di
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "Die Art der Korrektur, die diese Regel anwendet – Rabatt, Zuschlag oder feste Übersteuerung; kombiniert mit dem Betragtyp zur Berechnung des tatsächlichen Unterschieds auf jeder Position."
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "Die Lagerart, die dieser Artikel benötigt, z. B. kühl oder gefährlich. Lagerregeln nutzen sie, um zu bestimmen, welche Lagereinheiten den Artikel aufnehmen können."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Die Art des Werts, den dieses Attribut akzeptiert (Text, Zahl, Datum, Boolesch, Liste); gesperrt, nachdem das Attribut aufgezeichnete Werte hat."
@@ -35027,6 +35301,9 @@ msgstr "Diese Seriennummer"
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Dieser gemeinsame Abschnitt existiert nicht mehr. Entfernen Sie den Block oder erstellen Sie den Abschnitt neu."
 
+msgid "This shipment posts to {postingMonth}"
+msgstr "Diese Lieferung wird im {postingMonth} gebucht"
+
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Diese Arbeitsstation läuft befähigungsgesteuerte Arbeit – sie läuft nur, wenn ein qualifizierter Werker in der Schicht arbeitet; Werker, die auf der Besetzungstafel zugewiesen sind, gestalten das verfügbare Personal weiter."
 
@@ -35906,8 +36183,20 @@ msgstr "Aktivieren Sie die integrierten Komponenten"
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "Einschalten, um beim Freigeben jedes Fertigungsauftrags eine Kommissionierliste zu erstellen."
 
+msgid "Turned off push on change"
+msgstr "Übertragung bei Änderung ausgeschaltet"
+
+msgid "Turned off Send NCs to Mount"
+msgstr "„NCs an Mount senden“ ausgeschaltet"
+
 msgid "Turned off sync"
 msgstr "Synchronisierung ausgeschaltet"
+
+msgid "Turned on push on change"
+msgstr "Übertragung bei Änderung eingeschaltet"
+
+msgid "Turned on Send NCs to Mount"
+msgstr "„NCs an Mount senden“ eingeschaltet"
 
 msgid "Turned on sync"
 msgstr "Synchronisierung aktiviert"
@@ -36533,6 +36822,9 @@ msgstr "Erfolgreich aktualisiert"
 msgid "Updated task status"
 msgstr "Status der Aufgabe aktualisiert"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Aktualisierung in Mount fehlgeschlagen, neuer Versuch: {problemReason}"
+
 msgid "Updating…"
 msgstr "Wird aktualisiert…"
 
@@ -36688,6 +36980,9 @@ msgstr "Verwenden Sie eine andere E-Mail"
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "Verwenden Sie ein fertiges Unterbauteil in diesem Schritt"
+
+msgid "Use As Is on every part"
+msgstr "„Als Ist verwenden“ bei jedem Teil"
 
 msgid "Use console mode"
 msgstr "Konsolenmodus verwenden"
@@ -38196,6 +38491,9 @@ msgstr "Mit Vorgänger"
 
 msgid "Withdraw"
 msgstr "Zurückziehen"
+
+msgid "without a title"
+msgstr "ohne Titel"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "Ohne Enddatum wird dies immer als Vermietung behandelt: Eine Einheit kann nur über einen festen Zeitraum an den Kunden übergehen. Fügen Sie ein Enddatum hinzu, um zu testen, ob es sich um einen Verkauf handelt."

@@ -30,6 +30,8 @@ const schema: SwaggerSchema = {
     order: {
       properties: {
         id: text,
+        orderId: text,
+        jobReadableId: text,
         status: { enum: ["Draft", "Sent"], type: "string" },
         supplierId: text,
         buyerId: {
@@ -117,6 +119,12 @@ describe("buildCatalog — labels", () => {
     // supplierId is in `watch` with label "supplier"
     expect(built.labels["entity.order.supplierId"]).toBe("Supplier");
     expect(built.labels["entity.order.status"]).toBe("Status");
+  });
+
+  // "Order" alone reads as the order record, not its number.
+  it("names a record's own number after the record, with ID", () => {
+    expect(built.labels["entity.order.orderId"]).toBe("Order ID");
+    expect(built.labels["entity.order.jobReadableId"]).toBe("Job ID");
   });
 });
 

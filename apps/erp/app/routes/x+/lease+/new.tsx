@@ -87,7 +87,7 @@ export async function action({ request }: ActionFunctionArgs) {
     leaseId: sequence.data,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (lease.error || !lease.data) {

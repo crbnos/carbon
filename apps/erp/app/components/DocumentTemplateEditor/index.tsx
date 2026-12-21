@@ -78,6 +78,7 @@ export function DocumentTemplateEditor({
   initialFooterSectionId,
   sections,
   customFields,
+  itemCustomFields,
   previewEntities,
   termsSeed,
   hasWatermark,
@@ -94,6 +95,7 @@ export function DocumentTemplateEditor({
   initialFooterSectionId: string | null;
   sections: SectionRef[];
   customFields: CustomFieldRef[];
+  itemCustomFields: CustomFieldRef[];
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
@@ -114,6 +116,7 @@ export function DocumentTemplateEditor({
       initialFooterSectionId={initialFooterSectionId}
       sections={sections}
       customFields={customFields}
+      itemCustomFields={itemCustomFields}
       previewEntities={previewEntities}
       termsSeed={termsSeed}
       hasWatermark={hasWatermark}
