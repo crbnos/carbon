@@ -4272,6 +4272,9 @@ msgstr "Düzeltmenin ardından bu adet Op {op} operasyonuna döner ve oradan iti
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "Düzeltmeden sonra adet ikinci bir kontrol yapılmadan bir sonraki operasyona geçer."
 
+msgid "After the one before"
+msgstr "Önceki işlemin ardından"
+
 msgid "Afternoon, {name}."
 msgstr "Öğleden sonra, {name}."
 
@@ -6089,6 +6092,9 @@ msgstr "En az bir koşul eşleşmelidir"
 
 msgid "At operation completion"
 msgstr "İşlem tamamlandığında"
+
+msgid "At the same time as the one before"
+msgstr "Önceki işlemle aynı anda"
 
 msgid "Attach"
 msgstr "Bağla"
@@ -40072,6 +40078,9 @@ msgstr "Dün"
 
 msgid "You"
 msgstr "Sen"
+
+msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
+msgstr "Bu stok kartının serbest bırakmalarını siz onaylarsınız; bu nedenle bu işlem, talep gerekmeden onu hemen serbest bırakır. Geçmiş, bu serbest bırakmayı sizin yaptığınızı kaydeder. Diğer kullanıcılar ise serbest bırakma talebinde bulunur ve karar onaylayıcıya aittir."
 
 msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 msgstr "{draftName} Taslağını düzenliyorsunuz. Değişiklikleri, Aktif sürüm olduktan sonra yeni iş emirlerine yansır."

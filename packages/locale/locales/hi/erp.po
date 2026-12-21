@@ -4272,6 +4272,9 @@ msgstr "सुधार के बाद इकाई ऑप {op} पर लौ�
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "सुधार के बाद इकाई बिना दूसरी जाँच के अगले ऑपरेशन पर जाती है।"
 
+msgid "After the one before"
+msgstr "पिछले ऑपरेशन के बाद"
+
 msgid "Afternoon, {name}."
 msgstr "दोपहर, {name}।"
 
@@ -6089,6 +6092,9 @@ msgstr "कम से कम एक शर्त मेल खानी चा�
 
 msgid "At operation completion"
 msgstr "ऑपरेशन पूरी होने पर"
+
+msgid "At the same time as the one before"
+msgstr "पिछले ऑपरेशन के साथ ही एक साथ"
 
 msgid "Attach"
 msgstr "संलग्न करें"
@@ -40072,6 +40078,9 @@ msgstr "कल"
 
 msgid "You"
 msgstr "आप"
+
+msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
+msgstr "आप इस आइटम को जारी करने को अनुमोदित करते हैं, इसलिए यह अनुरोध के बिना अभी जारी हो जाता है। इतिहास में दर्ज होता है कि आपने इसे जारी किया। अन्य कोई इसे जारी करने का अनुरोध करता है, ताकि अनुमोदक निर्णय ले सके।"
 
 msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 msgstr "आप ड्राफ्ट {draftName} संपादित कर रहे हैं। सक्रिय संस्करण बनते ही इसके बदलाव नए जॉब तक पहुँचेंगे।"

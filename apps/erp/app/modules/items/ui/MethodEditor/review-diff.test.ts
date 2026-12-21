@@ -183,6 +183,49 @@ describe("reviewGroups", () => {
     });
   });
 
+  it("names the editor's operations by the labels it shows, and leaves out a renumbering no label shows", () => {
+    const { model, labels } = setup();
+    createRow(
+      model,
+      {
+        entity: "operation",
+        parent: null,
+        after: "operation:o10",
+        fields: { description: "Kit", operationOrder: "With Previous" }
+      },
+      "o15"
+    );
+    const diff: RevisionChange[] = [
+      {
+        entity: "operation",
+        lineageId: "o15",
+        op: "create",
+        fields: {
+          description: { before: null, after: "Kit" },
+          operationOrder: { before: null, after: "With Previous" },
+          order: { before: null, after: 2 }
+        }
+      },
+      {
+        entity: "operation",
+        lineageId: "o20",
+        op: "move",
+        auto: true,
+        fields: { order: { before: 2, after: 3 } }
+      }
+    ];
+    const groups = reviewGroups(
+      reviewContext(model, labels, diff, true),
+      diff,
+      []
+    );
+    expect(groups.map((g) => g.order)).toEqual(["1b"]);
+    expect(
+      groups[0]!.rows[0]!.fields.find((f) => f.field === "operationOrder")
+        ?.after
+    ).toEqual({ type: "sequence", together: true });
+  });
+
   it("shows a new step by its number, without its parent and place as fields", () => {
     const { model, labels } = setup();
     createRow(

@@ -4272,6 +4272,9 @@ msgstr "Nach der Korrektur kehrt die Einheit zu AG {op} zurück und durchläuft 
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "Nach der Korrektur geht die Einheit ohne erneute Prüfung zum nächsten Arbeitsgang weiter."
 
+msgid "After the one before"
+msgstr "Nach dem vorherigen"
+
 msgid "Afternoon, {name}."
 msgstr "Nachmittag, {name}."
 
@@ -6089,6 +6092,9 @@ msgstr "Mindestens eine Bedingung muss erfüllt sein"
 
 msgid "At operation completion"
 msgstr "Nach Vorgangsabschluss"
+
+msgid "At the same time as the one before"
+msgstr "Parallel zum vorherigen"
 
 msgid "Attach"
 msgstr "Anhängen"
@@ -40072,6 +40078,9 @@ msgstr "Gestern"
 
 msgid "You"
 msgstr "Du"
+
+msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
+msgstr "Sie genehmigen Freigaben für diesen Artikel, daher erfolgt die Freigabe jetzt ohne Antrag. Der Verlauf hält fest, dass Sie die Freigabe erteilt haben. Alle anderen beantragen die Freigabe, damit ein Genehmiger entscheidet."
 
 msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 msgstr "Sie bearbeiten den Entwurf {draftName}. Seine Änderungen gelangen in neue Fertigungsaufträge, sobald er die aktive Version ist."

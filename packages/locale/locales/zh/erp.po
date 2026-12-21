@@ -4272,6 +4272,9 @@ msgstr "返工后，该单件将退回工序 {op}，并从该工序起重新执�
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "纠正后，该件直接进入下一工序，不再复检。"
 
+msgid "After the one before"
+msgstr "排在前一项之后"
+
 msgid "Afternoon, {name}."
 msgstr "下午，{name}。"
 
@@ -6089,6 +6092,9 @@ msgstr "至少一个条件必须匹配"
 
 msgid "At operation completion"
 msgstr "在操作完成时"
+
+msgid "At the same time as the one before"
+msgstr "与前一项同时进行"
 
 msgid "Attach"
 msgstr "关联"
@@ -40072,6 +40078,9 @@ msgstr "昨天"
 
 msgid "You"
 msgstr "你"
+
+msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
+msgstr "您可审批该物料的下达，因此将立即下达，无需申请。历史记录会记录您已下达该物料。其他人需申请下达，由审批人决定。"
 
 msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 msgstr "您正在编辑草稿 {draftName}。一旦它成为启用版本，其更改将应用于新工单。"

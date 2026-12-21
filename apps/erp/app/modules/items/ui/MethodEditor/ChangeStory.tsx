@@ -70,6 +70,10 @@ export function useValueText() {
       }
       case "count":
         return t`${plural(value.value, { one: "# entry", other: "# entries" })}`;
+      case "sequence":
+        return value.together
+          ? t`At the same time as the one before`
+          : t`After the one before`;
       case "attached":
         return t`Attached`;
     }

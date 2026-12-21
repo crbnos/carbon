@@ -412,7 +412,8 @@ function ReviewBody({
     setCaughtUp(true);
     catchUp(undefined);
   }, [behind, catchingUp, catchUpFailed, data?.head, catchUp]);
-  const ctx = reviewContext(model, labels, data?.diff);
+  // The editor's own changes: operations go by the labels it shows ("Op 1b").
+  const ctx = reviewContext(model, labels, data?.diff, true);
   const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];
   const refused = data?.refusals.length ?? 0;
   const conflicts = data?.conflicts ?? [];

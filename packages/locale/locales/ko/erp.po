@@ -4272,6 +4272,9 @@ msgstr "수정 후 단위는 공정 {op}(으)로 돌아가, 그 공정부터 이
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "수정 후 개체는 재검사 없이 다음 공정으로 넘어갑니다."
 
+msgid "After the one before"
+msgstr "앞 작업 다음"
+
 msgid "Afternoon, {name}."
 msgstr "{name}님, 좋은 오후입니다."
 
@@ -6089,6 +6092,9 @@ msgstr "하나 이상의 조건이 일치해야 합니다"
 
 msgid "At operation completion"
 msgstr "작업 완료 시"
+
+msgid "At the same time as the one before"
+msgstr "앞 작업과 동시에"
 
 msgid "Attach"
 msgstr "첨부"
@@ -40072,6 +40078,9 @@ msgstr "어제"
 
 msgid "You"
 msgstr "나"
+
+msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
+msgstr "회원님은 이 품목의 릴리스를 승인할 수 있으므로, 요청 없이 지금 바로 릴리스됩니다. 이력에는 회원님이 릴리스한 것으로 기록됩니다. 그 밖의 사용자는 릴리스를 요청하고, 승인자가 결정합니다."
 
 msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 msgstr "초안 {draftName}을(를) 편집하고 있습니다. 활성 버전이 되면 변경 사항이 새 작업 지시에 반영됩니다."

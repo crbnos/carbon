@@ -18,10 +18,12 @@ import {
   issueKey,
   listedRows,
   type MethodModel,
+  operationLabels,
   operationNumbers,
   type RowKey,
   rowKey,
-  rowValues
+  rowValues,
+  savedOperationLabel
 } from "./state/model";
 import { diffWords, type WordPart } from "./word-diff";
 
@@ -39,6 +41,8 @@ export type ReviewValue =
   /** `order` null: the whole method, no operation. */
   | { type: "operation"; order: string | null }
   | { type: "count"; value: number }
+  /** How an operation runs: after the one before it, or at the same time. */
+  | { type: "sequence"; together: boolean }
   /** A document or file the review cannot name. */
   | { type: "attached" };
 
@@ -105,7 +109,8 @@ type Show =
   | "document"
   | "richText"
   | "list"
-  | "operation";
+  | "operation"
+  | "sequence";
 
 type FieldSpec = { label: MessageDescriptor; show: Show; unit?: string };
 
@@ -117,7 +122,7 @@ const FIELDS: Record<string, FieldSpec> = {
   processId: { label: msg`Process`, show: "process" },
   workCenterId: { label: msg`Work center`, show: "workCenter" },
   operationType: { label: msg`Done by`, show: "text" },
-  operationOrder: { label: msg`Runs`, show: "text" },
+  operationOrder: { label: msg`Runs`, show: "sequence" },
   setupTime: { label: msg`Setup time`, show: "number", unit: "setupUnit" },
   setupUnit: { label: msg`Setup time unit`, show: "text" },
   laborTime: { label: msg`Labor time`, show: "number", unit: "laborUnit" },
@@ -245,6 +250,14 @@ export type ReviewContext = {
   labels: MethodLabels;
   /** An operation's number ("10"), by lineage: the server's for a planned one. */
   opOrder: (lineageId: string) => string | null;
+  /**
+   * For a review of the editor's own changes: an operation's label before
+   * and after them ("1b"), as the editor shows it. Operations that run
+   * together share a number, so the server's stored order says less.
+   */
+  labelOf:
+    | ((key: RowKey) => { before: string | null; after: string | null })
+    | null;
 };
 
 /** PURE. A row's own name: a description, a step name, an item's ID and name. */
@@ -342,12 +355,28 @@ export function placeOfRow(
   };
 }
 
-/** PURE. The context of a review; `diff` gives the numbers the server planned. */
+/**
+ * PURE. The context of a review; `diff` gives the numbers the server planned.
+ * `ofDraft`: the review is of the editor's own changes, so operations take
+ * the labels the editor shows ("Op 1b").
+ */
 export function reviewContext(
   model: MethodModel,
   labels: MethodLabels,
-  diff: readonly RevisionChange[] = []
+  diff: readonly RevisionChange[] = [],
+  ofDraft = false
 ): ReviewContext {
+  if (ofDraft)
+    return {
+      model,
+      labels,
+      opOrder: (lineageId) =>
+        operationLabels(model).get(rowKey("operation", lineageId)) ?? null,
+      labelOf: (key) => ({
+        before: savedOperationLabel(model, key),
+        after: operationLabels(model).get(key) ?? null
+      })
+    };
   const planned = new Map<string, unknown>();
   for (const entry of diff)
     if (entry.entity === "operation" && entry.fields?.order)
@@ -361,7 +390,8 @@ export function reviewContext(
         rowKey("operation", lineageId)
       );
       return number === undefined ? null : String(number);
-    }
+    },
+    labelOf: null
   };
 }
 
@@ -382,6 +412,10 @@ export function reviewValue(
       type: "operation",
       order: typeof value === "string" ? ctx.opOrder(value) : null
     };
+  if (spec?.show === "sequence")
+    return value === "With Previous" || value === "After Previous"
+      ? { type: "sequence", together: value === "With Previous" }
+      : { type: "empty" };
   if (value === null || value === undefined || value === "")
     return { type: "empty" };
   const named = (names: Record<string, string>) =>
@@ -719,10 +753,15 @@ export function reviewGroups(
       const fields = entry.fields ?? {};
       const parent = fields[parentColumn(entity)];
       if (entity === "operation" && fields.order) {
-        row.move = {
-          from: { type: "operation", order: text(fields.order.before) },
-          to: { type: "operation", order: text(fields.order.after) }
-        };
+        const label = ctx.labelOf?.(rowKey("operation", entry.lineageId));
+        const from = label ? label.before : text(fields.order.before);
+        const to = label ? label.after : text(fields.order.after);
+        // Renumbered in storage only: it shows the same label as before.
+        if (from !== to)
+          row.move = {
+            from: { type: "operation", order: from },
+            to: { type: "operation", order: to }
+          };
       } else if (parent) {
         row.move = { from: opValue(parent.before), to: opValue(parent.after) };
       } else {
@@ -832,10 +871,18 @@ export function reviewGroups(
         operation,
         order: lineageId ? opOrder(lineageId) : null,
         name: operation ? text(valuesOf(operation)?.description) : null,
-        rows: list.toSorted(
-          (a, b) => ENTITY_RANK[a.entity] - ENTITY_RANK[b.entity]
-        )
+        rows: list
+          .filter((row) => !isEmptyRow(row))
+          .toSorted((a, b) => ENTITY_RANK[a.entity] - ENTITY_RANK[b.entity])
       }
-    ];
+    ].filter((group) => group.rows.length > 0);
   });
 }
+
+/** A row with nothing to tell: an operation renumbered in storage only. */
+const isEmptyRow = (row: ReviewRow) =>
+  row.op === "update" &&
+  !row.move &&
+  !row.reordered &&
+  row.fields.length === 0 &&
+  row.refusals.length === 0;

@@ -4272,6 +4272,9 @@ msgstr "Tras la corrección, la unidad vuelve a Op {op} y ejecuta de nuevo todas
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "Tras la corrección, la unidad pasa a la siguiente operación sin una segunda verificación."
 
+msgid "After the one before"
+msgstr "Después del anterior"
+
 msgid "Afternoon, {name}."
 msgstr "Tarde, {name}."
 
@@ -6089,6 +6092,9 @@ msgstr "Al menos una condición debe coincidir"
 
 msgid "At operation completion"
 msgstr "Al completar la operación"
+
+msgid "At the same time as the one before"
+msgstr "Al mismo tiempo que el anterior"
 
 msgid "Attach"
 msgstr "Adjuntar"
@@ -40072,6 +40078,9 @@ msgstr "Ayer"
 
 msgid "You"
 msgstr "Tú"
+
+msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
+msgstr "Puede aprobar las liberaciones de este artículo, así que esta acción lo libera ahora, sin solicitud. El historial registra que lo liberó usted. Cualquier otra persona solicita la liberación para que un aprobador decida."
 
 msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 msgstr "Estás editando el Borrador {draftName}. Sus cambios llegan a las nuevas órdenes de trabajo cuando sea la versión activa."

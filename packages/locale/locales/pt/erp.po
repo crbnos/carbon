@@ -4272,6 +4272,9 @@ msgstr "Após a correção, a unidade volta para a Op {op}, executa novamente to
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "Após a correção, a unidade segue para a próxima operação sem uma segunda verificação."
 
+msgid "After the one before"
+msgstr "Depois do anterior"
+
 msgid "Afternoon, {name}."
 msgstr "Boa tarde, {name}."
 
@@ -6089,6 +6092,9 @@ msgstr "Pelo menos uma condição deve corresponder"
 
 msgid "At operation completion"
 msgstr "Na conclusão da operação"
+
+msgid "At the same time as the one before"
+msgstr "Ao mesmo tempo que o anterior"
 
 msgid "Attach"
 msgstr "Anexar"
@@ -40072,6 +40078,9 @@ msgstr "Ontem"
 
 msgid "You"
 msgstr "Você"
+
+msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
+msgstr "Você aprova as liberações deste item, então esta ação o libera agora, sem solicitação. O Histórico registra que você o liberou. Os demais solicitam a liberação para que um aprovador decida."
 
 msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 msgstr "Você está editando o Rascunho {draftName}. Suas alterações chegam às novas ordens de produção quando ele se tornar a versão ativa."
