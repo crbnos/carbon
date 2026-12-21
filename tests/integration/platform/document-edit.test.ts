@@ -35,6 +35,8 @@ import {
   saveDocumentEdit,
   saveDocumentTemplate
 } from "~/modules/settings/settings.server";
+// The ERP as it runs: a refused loader answers 403 in place (`loadersRefuseInPlace`).
+import "~/modules/carbon.server";
 import { saveDocumentEditRow } from "~/modules/settings/settings.service";
 import { action as templatePreview } from "~/routes/x+/templates+/$type.preview";
 import { loader as templateValues } from "~/routes/x+/templates+/$type.values";
@@ -463,8 +465,8 @@ test("a template preview on a record needs Edit on the record's own page", async
   const { headers } = await employeeSession(company, [templateEditGrant]);
 
   expect(await previewValues(headers, order.id)).toEqual({
-    status: 302,
-    location: "/x"
+    status: 403,
+    location: null
   });
   // The sample needs no record permission.
   expect(await previewValues(headers, null)).toEqual({
