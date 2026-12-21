@@ -182,7 +182,7 @@ A new **Service** queue in the MES sidebar has these screens:
 | 19 | The defective unit after a replacement | The RMA line's choice: keep at zero value, or scrap at zero | The unit becomes ours with no value. |
 | 20 | Phase 0 method | Forward migrations that drop the service tables and columns; old migration files stay | Developer databases and previews have the old migrations applied. Deleting files would force a reset. |
 | 21 | Dispatch grid rows | The location's employees, with the People board's department filter | Copies `PeopleMatrix`. No new technician setting. |
-| 22 | Permissions | Existing `service` module scopes (`service_view`, `service_create`, `service_update`, `service_delete`); MES routes use `requirePermissions(request, {})` like maintenance | No RBAC change. The `projectModule` rule loses its service branch. |
+| 22 | Permissions | Existing `service` module scopes (`service_view`, `service_create`, `service_update`, `service_delete`); MES routes use `authorize(request, {})` like maintenance | No RBAC change. The `projectModule` rule loses its service branch. |
 | 23 | Multi-tenancy (heuristic 1) | Every new table has `companyId`, composite PK `("id", "companyId")` and `id('prefix')` | House rule. |
 | 24 | Services (heuristic 2) | All service functions in `service.service.ts`: `client` first, return `{ data, error }`, never throw; Kysely writes take `db` from the route | House rule; `no-db-client-in-service` check. |
 | 25 | RLS (heuristic 3) | SELECT/INSERT/UPDATE/DELETE policies for each new table through the authz manifest, `service` module | `.claude/rules/authz-manifest.md`. |

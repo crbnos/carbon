@@ -128,6 +128,7 @@ import {
   FORCE_DELETE_NO_APPROVER_MESSAGE,
   FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
   forceDeleteNotifiedApproverIds,
+  IGNORED_LOCALE,
   incoterms,
   optionalTiptapDoc,
   purchaseOrderExternalNotesNote,
@@ -3483,9 +3484,7 @@ const purchaseOrderNotification = {
   supplierContact: z.string().optional(),
   cc: z.array(z.string()).optional(),
   /** Gets a copy the other recipients can't see. */
-  bcc: z.array(z.string()).optional(),
-  /** The PDF's and email's locale (BCP 47); en-US when absent. */
-  locale: z.string().optional()
+  bcc: z.array(z.string()).optional()
 };
 
 /**
@@ -3518,7 +3517,11 @@ const purchaseOrderNotification = {
  */
 export const finalizePurchaseOrderAndNotify = defineServiceFn({
   input: z
-    .object({ purchaseOrderId: z.string(), ...purchaseOrderNotification })
+    .object({
+      purchaseOrderId: z.string(),
+      ...purchaseOrderNotification,
+      locale: z.string().describe(IGNORED_LOCALE).optional()
+    })
     .refine((d) => (d.notification === "Email" ? !!d.supplierContact : true), {
       message: "Supplier contact is required for email",
       path: ["supplierContact"]
@@ -3527,10 +3530,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
   // demanded of that status write.
   permission: { "purchasing.purchaseOrders": "Edit" },
 
-  async run(
-    ctx,
-    { purchaseOrderId, notification, supplierContact, cc, bcc, locale }
-  ) {
+  async run(ctx, { purchaseOrderId, notification, supplierContact, cc, bcc }) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -3782,10 +3782,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
 
     await service.updatePricesOnFinalize(ctx, purchaseOrderId);
 
-    const pdf = await service.attachPurchaseOrderPdf(ctx, {
-      purchaseOrder: purchaseOrder.data,
-      locale: locale ?? "en-US"
-    });
+    const pdf = await service.attachPurchaseOrderPdf(ctx, purchaseOrder.data);
     if (isServiceError(pdf)) return pdf;
 
     if (notification === "Email" && supplierContact) {
@@ -3793,8 +3790,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         try: async () => {
           const email = await service.purchaseOrderEmail(ctx, {
             purchaseOrderId,
-            supplierContactId: supplierContact,
-            locale: locale ?? "en-US"
+            supplierContactId: supplierContact
           });
           if (email) {
             const interactionId = email.purchaseOrder.supplierInteractionId;
@@ -3885,7 +3881,8 @@ export const decidePurchaseOrderApproval = defineServiceFn({
       purchaseOrderId: z.string(),
       approvalRequestId: z.string().min(1),
       decision: z.enum(["Approved", "Rejected"]),
-      ...purchaseOrderNotification
+      ...purchaseOrderNotification,
+      locale: z.string().describe(IGNORED_LOCALE).optional()
     })
     .refine((d) => (d.notification === "Email" ? !!d.supplierContact : true), {
       message: "Supplier contact is required for email",
@@ -3940,12 +3937,11 @@ export const approvePurchaseOrders = defineServiceFn({
      *  pending request is not one of them was resubmitted since, and is
      *  skipped. Absent: the latest pending request of each order. */
     approvalRequestIds: z.array(z.string()).optional(),
-    /** The PDFs' locale (BCP 47); en-US when absent. */
-    locale: z.string().optional()
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "purchasing.purchaseOrders": "Edit" },
 
-  async run(ctx, { purchaseOrderIds, approvalRequestIds, locale }) {
+  async run(ctx, { purchaseOrderIds, approvalRequestIds }) {
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const ids = [...new Set(purchaseOrderIds)];
@@ -4002,8 +3998,7 @@ export const approvePurchaseOrders = defineServiceFn({
           service.decidePendingPurchaseOrderRequest(ctx, request, {
             purchaseOrderId: order.id,
             decision: "Approved",
-            notification: "None",
-            locale
+            notification: "None"
           }),
         catch: (error) => error
       });
@@ -4047,12 +4042,11 @@ export const approvePurchaseOrders = defineServiceFn({
 export const confirmReturnOrder = defineServiceFn({
   input: z.object({
     purchaseReturnOrderId: z.string(),
-    /** The PDF's locale (BCP 47); en-US when absent. */
-    locale: z.string().optional()
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "purchasing.returns": "Edit" },
 
-  async run(ctx, { purchaseReturnOrderId, locale }) {
+  async run(ctx, { purchaseReturnOrderId }) {
     const system = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -4095,8 +4089,7 @@ export const confirmReturnOrder = defineServiceFn({
         const pdf = await renderPurchaseReturnOrderPdf(ctx.asCaller.supabase, {
           companyId,
           companyGroupId: ctx.company.groupId,
-          purchaseReturnOrderId,
-          locale: locale ?? "en-US"
+          purchaseReturnOrderId
         });
         const fileName = storedDocumentPdfName(
           order.data.purchaseReturnOrderId ?? "",
@@ -6127,6 +6120,23 @@ export const getPurchaseOrderLine = defineServiceFn({
 });
 
 /**
+ * Get the total of the company's open purchase orders.
+ *
+ * @remarks
+ * The sum of every open order's total (lines, their shipping and tax, and the
+ * order's shipping), in the company's base currency.
+ *
+ * @mcp read
+ */
+export const getOpenPurchaseOrderTotal = defineServiceFn({
+  input: z.object({}),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx) {
+    return service.getOpenPurchaseOrderTotal(ctx.asSystem.pg, ctx.company.id);
+  }
+});
+
+/**
  * List the purchasing documents assigned to the caller.
  *
  * @remarks
@@ -7761,6 +7771,125 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
 });
 
 /**
+ * Preview Reprice of outside processing lines
+ *
+ * @remarks
+ * What Reprice would write on a purchase order: its outside processing lines
+ * priced together for each process, so the order pays one minimum for each
+ * process. Each line's share follows its base amount (quantity times the job
+ * operation's unit cost). Prices are in the order's currency.
+ *
+ * @mcp
+ */
+export const getOutsideProcessingRepricing = defineServiceFn({
+  input: z.object({ purchaseOrderId: z.string().min(1) }),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx, { purchaseOrderId }) {
+    const repricing = await service.readOutsideProcessingRepricing(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      purchaseOrderId
+    );
+    if (!repricing)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
+    return repricing;
+  }
+});
+
+/**
+ * Reprice outside processing lines
+ *
+ * @remarks
+ * Writes the prices `getOutsideProcessingRepricing` showed on a Draft or
+ * Planned purchase order. Send every outside processing line with the new
+ * unit price the preview gave it. When a job operation's cost changed since
+ * the preview, the prices differ and nothing is written. A line with a tax
+ * code or a tax percent gets its tax amount restated from the new price;
+ * other lines keep theirs. Every line takes the order's exchange rate. An
+ * order with no currency is in the company's.
+ *
+ * @mcp
+ * @param lines - Each outside processing line's id, and as `supplierUnitPrice` the `newUnitPrice` the preview gave it.
+ */
+export const repriceOutsideProcessingLines = defineServiceFn({
+  input: z.object({
+    purchaseOrderId: z.string().min(1),
+    lines: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          supplierUnitPrice: z.number().finite().min(0)
+        })
+      )
+      .min(1)
+      .refine(
+        (lines) => new Set(lines.map((line) => line.id)).size === lines.length,
+        { message: "Each line is sent once" }
+      )
+  }),
+  permission: { "purchasing.purchaseOrders": "Edit" },
+  async run(ctx, input) {
+    return service.repriceOutsideProcessingLines(ctx, input);
+  }
+});
+
+/**
+ * List orders that can take outside processing lines
+ *
+ * @remarks
+ * The supplier's other Draft or Planned Outside Processing purchase orders in
+ * the same currency (`orders`): the orders `movePurchaseOrderLines` can move
+ * this order's outside processing lines to. Also each of those lines with its
+ * job (`lines`), so lines of several jobs for one part can be told apart.
+ *
+ * @mcp
+ */
+export const getOutsideProcessingMoveTargets = defineServiceFn({
+  input: z.object({ purchaseOrderId: z.string().min(1) }),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx, { purchaseOrderId }) {
+    const targets = await service.getOutsideProcessingMoveTargets(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      purchaseOrderId
+    );
+    if (!targets)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
+    return targets;
+  }
+});
+
+/**
+ * Move outside processing lines to another purchase order
+ *
+ * @remarks
+ * Moves outside processing lines from a Draft or Planned purchase order to
+ * another one of the same supplier and currency, or to a new Draft order
+ * when no target is sent. Each line keeps its job, price and tax: run
+ * `repriceOutsideProcessingLines` on the target to share the minimum. If a
+ * shipment, receipt, invoice, non-conformance or return names any of the
+ * lines, nothing moves. An order with no currency is in the company's.
+ * An order emptied by the move keeps its status, Draft or Planned.
+ *
+ * @mcp
+ * @param targetPurchaseOrderId - The order the lines go to. Omit it to create a new Draft order.
+ */
+export const movePurchaseOrderLines = defineServiceFn({
+  input: z.object({
+    purchaseOrderId: z.string().min(1),
+    lineIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .transform((ids) => [...new Set(ids)]),
+    targetPurchaseOrderId: z.string().min(1).optional()
+  }),
+  permission: { "purchasing.purchaseOrders": "Edit" },
+  async run(ctx, input) {
+    return service.movePurchaseOrderLines(ctx, input);
+  }
+});
+
+/**
  * Stop or resume receiving a purchase order line.
  *
  * @remarks
@@ -8109,12 +8238,11 @@ export const createSupplierQuoteLine = defineServiceFn({
   }),
   permission: { "purchasing.supplierQuotes": "Create" },
   async run(ctx, input) {
-    // A create only creates: an `id` would make the upsert below change
-    // an existing record instead.
+    // A create only creates: a sent `id` is dropped, not written.
     const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
-      await service.upsertSupplierQuoteLine(
+      await service.insertSupplierQuoteLine(
         ctx.asCaller.supabase,
         payload(ctx, fields).forCreate()
       )
@@ -8163,7 +8291,7 @@ export const updateSupplierQuoteLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSupplierQuoteLine(
+      await service.updateSupplierQuoteLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )
@@ -8448,12 +8576,11 @@ export const createPurchasingRFQLine = defineServiceFn({
   }),
   permission: { "purchasing.rfqs": "Create" },
   async run(ctx, input) {
-    // A create only creates: an `id` would make the upsert below change
-    // an existing record instead.
+    // A create only creates: a sent `id` is dropped, not written.
     const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
-      await service.upsertPurchasingRFQLine(
+      await service.insertPurchasingRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, fields).forCreate()
       )
@@ -8486,7 +8613,7 @@ export const updatePurchasingRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertPurchasingRFQLine(
+      await service.updatePurchasingRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )

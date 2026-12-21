@@ -139,9 +139,9 @@ export const issueInput = z.discriminatedUnion("type", [
     scrapReasonId: z.string(),
     makeReplacement: z.boolean().optional()
   }),
-  // Scrap untracked parts at an operation (a material's own part, or parts
-  // inside a kit) and replace them from the shelf. Retried with the same key,
-  // it books once.
+  // Scrap parts at an operation (a material's own part, parts inside a kit,
+  // or the serials and batches used) and have them replaced. Retried with the
+  // same key, it books once.
   z.object({
     type: z.literal("scrapJobPart"),
     jobOperationId: z.string(),
@@ -153,7 +153,13 @@ export const issueInput = z.discriminatedUnion("type", [
           z.object({
             materialId: z.string(),
             trackedEntityId: z.string(),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            replacementTrackedEntityId: z
+              .string()
+              .optional()
+              .describe(
+                "With replacement Shelf, the batch the operator took off the shelf: it is issued to the unit from its bin. Required for a batch line then, refused otherwise."
+              )
           }),
           z.object({
             materialId: z.string(),
@@ -164,7 +170,11 @@ export const issueInput = z.discriminatedUnion("type", [
       )
       .min(1),
     scrapReasonId: z.string(),
-    replacement: z.enum(["Shelf", "Water Spider"]),
+    replacement: z
+      .enum(["Shelf", "Water Spider"])
+      .describe(
+        "Who gets the replacement. Water Spider: a material request is made and the requirement reopens. Shelf: the operator takes it from the shelf; refused unless every part's item has operatorPicksScrapReplacement on and each is untracked or a batch used on the unit (not a serial, nor a part of a kit). A batch line names the batch taken in replacementTrackedEntityId."
+      ),
     notes: z.string().optional(),
     idempotencyKey: z.string().min(1)
   }),
@@ -313,6 +323,24 @@ export const postPickingInput = z.discriminatedUnion("type", [
     pickingListLineId: z.string(),
     quantity: z.number().positive(),
     locationId: z.string()
+  }),
+  // One scan's split across the kits that need the item, posted together.
+  // `expectedPicked` is what each line had picked when the split was planned:
+  // a line that moved since refuses the whole split.
+  z.object({
+    type: z.literal("inventoryLines"),
+    pickingListId: z.string(),
+    locationId: z.string(),
+    picks: z
+      .array(
+        z.object({
+          pickingListLineId: z.string(),
+          quantity: z.number().positive(),
+          expectedPicked: z.number().nonnegative()
+        })
+      )
+      .min(1)
+      .max(100)
   }),
   z.object({
     type: z.literal("unpickInventory"),
@@ -590,6 +618,19 @@ export const rejectInspectionInput = z.object({
   createNcr: z.boolean().default(true),
   reason: z.string().trim().max(2000).nullish(),
   requireOpen: z.boolean().optional()
+});
+
+/**
+ * Complete an issue with one disposition for every part, as an integration
+ * that owns the outcome decided it. Only parts still Pending get it: a part
+ * a person already decided differently refuses the whole completion rather
+ * than be overwritten. `serialOnly` refuses unless every part is
+ * serial-tracked with its units on the issue.
+ */
+export const completeIssueWithDispositionInput = z.object({
+  nonConformanceId: z.string().min(1),
+  disposition: z.enum(["Use As Is", "Rework", "Scrap"]),
+  serialOnly: z.boolean().default(false)
 });
 
 export const rescheduleInput = z.object({ jobId: z.string() });
@@ -872,6 +913,7 @@ export const MES_POSTINGS = {
   ],
   "post-picking": [
     "inventory",
+    "inventoryLines",
     "unpickInventory",
     "serial",
     "batch",

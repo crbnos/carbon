@@ -14,6 +14,7 @@ import { usePanels } from "~/components/Layout";
 import {
   getJobOperationStepRecords,
   getStepRecordFiles,
+  getStepRecordSerialNumbers,
   JOB_OPERATION_STEP_RECORDS_PAGING
 } from "~/modules/production/production.service";
 import { JobOperationStepRecordsTable } from "~/modules/production/ui/Jobs";
@@ -79,14 +80,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
 
   // An Inspection record's photos live in their own rows: one read for the page.
-  const files = await getStepRecordFiles(
-    client,
-    page.rows
-      .filter((record) => record.type === "Inspection")
-      .map((record) => record.id),
-    companyId
-  );
+  const [files, serialNumbers] = await Promise.all([
+    getStepRecordFiles(
+      client,
+      page.rows
+        .filter((record) => record.type === "Inspection")
+        .map((record) => record.id),
+      companyId
+    ),
+    getStepRecordSerialNumbers(client, page.rows, companyId)
+  ]);
   if (files.error) return failed(files.error);
+  if (serialNumbers.error) return failed(serialNumbers.error);
 
   const filesByRecord = Map.groupBy(
     files.data ?? [],
@@ -97,6 +102,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     count: stepRecords.count ?? 0,
     stepRecords: page.rows.map((record) => ({
       ...record,
+      serialNumber: serialNumbers.data.get(record.id) ?? null,
       files: filesByRecord.get(record.id) ?? []
     })),
     nextCursor: page.nextCursor

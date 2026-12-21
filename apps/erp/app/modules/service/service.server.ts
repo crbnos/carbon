@@ -935,7 +935,7 @@ export const deleteServiceJobEstimateLine = defineServiceFn({
  * estimate PDF is filed in the job's files first; when it cannot be made,
  * nothing changes. With `notification` Email the PDF is then emailed to
  * `customerContact` (and `cc`); when that fails the estimate is still Sent and
- * `warning` says so. `locale` formats the PDF.
+ * `warning` says so.
  *
  * @param customerContact - The customer contact to email; required with Email
  * @mcp
@@ -944,7 +944,7 @@ export const sendServiceJobEstimate = defineServiceFn({
   input: serviceJobEstimateSendValidator,
   permission: { "service.jobs": "Edit" },
 
-  async run(ctx, { jobId, notification, customerContact, cc, bcc, locale }) {
+  async run(ctx, { jobId, notification, customerContact, cc, bcc }) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -1001,8 +1001,7 @@ export const sendServiceJobEstimate = defineServiceFn({
         renderServiceJobEstimatePdf(ctx.asCaller.supabase, {
           id: jobId,
           companyId: ctx.company.id,
-          companyGroupId: ctx.company.groupId,
-          locale
+          companyGroupId: ctx.company.groupId
         }),
       catch: (error) => error
     });

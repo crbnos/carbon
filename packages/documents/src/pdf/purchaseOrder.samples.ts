@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+
 /**
  * A drawn signature for the template preview, so the Approval block shows.
  * At 260 x 70 px it is also the wide logo of the RMA header test.
@@ -114,5 +116,5 @@ export const SAMPLE_PURCHASE_ORDER = {
       }
     ]
   },
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

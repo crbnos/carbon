@@ -35,7 +35,7 @@ export function LineItemsBlock({
   data: PurchasingRfqData;
 }) {
   const tw = useTw();
-  const { purchasingRfqLines, thumbnails, locale } = data;
+  const { purchasingRfqLines, thumbnails, formats } = data;
   const opts = { ...DEFAULT_LINE_ITEMS_OPTIONS, ...block.options };
   const overflow = itemTextOverflowStyle(opts);
   const t = makeText(purchasingRfqTexts.lineItems, block, data.vars);
@@ -111,7 +111,7 @@ export function LineItemsBlock({
           line.id,
           buildPurchasingRfqLineVars(line, index + 1, data)
         );
-        const quantities = formatQuantityBreaks(line, locale);
+        const quantities = formatQuantityBreaks(line, formats);
 
         return (
           <View

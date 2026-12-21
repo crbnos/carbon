@@ -89,6 +89,7 @@ import {
   getNextSequence as getNextSequenceNumber
 } from "~/modules/settings/settings.service";
 import {
+  IGNORED_LOCALE,
   inspectionPlanRequired,
   optionalTiptapDoc,
   requiredTiptapDoc
@@ -619,7 +620,7 @@ export const attachSalesRfqFile = defineServiceFn({
 
     let lineId = input.lineId;
     if (!lineId) {
-      const inserted = await service.upsertSalesRFQLine(client, {
+      const inserted = await service.insertSalesRFQLine(client, {
         salesRfqId: input.salesRfqId,
         customerPartId: input.customerPartId,
         quantity: [1],
@@ -1281,7 +1282,7 @@ export const updateQuoteLine = defineServiceFn({
  * then emailed to `customerContact` (and `cc`); when that fails the quote is
  * still Sent and `warning` says so. The `notification` sent is kept on the
  * quote (`sendViaEmail`: Email true, None false; omitted leaves it), and the
- * Won drawer starts the order's Send Via from it. `locale` formats the PDF.
+ * Won drawer starts the order's Send Via from it.
  *
  * @mcp
  */
@@ -1291,12 +1292,12 @@ export const finalizeAndSendQuote = defineServiceFn({
     acknowledged: z.boolean().default(false),
     emailOrderOnAcceptance: z.boolean().optional(),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.quotes": "Create" },
 
   async run(ctx, input) {
-    const { quoteId, notification, customerContact, cc, bcc, locale } = input;
+    const { quoteId, notification, customerContact, cc, bcc } = input;
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -1382,8 +1383,7 @@ export const finalizeAndSendQuote = defineServiceFn({
         renderQuotePdf(ctx.asCaller.supabase, {
           id: quoteId,
           companyId,
-          companyGroupId: ctx.company.groupId,
-          locale
+          companyGroupId: ctx.company.groupId
         }).then((rendered) =>
           service.attachDocumentPdf(ctx, {
             pdf: rendered,
@@ -1475,7 +1475,7 @@ export const convertQuote = defineServiceFn({
     purchaseOrderNumber: z.string().optional(),
     acknowledged: z.boolean().default(false),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: quoteToSalesOrderPermission,
 
@@ -1562,8 +1562,7 @@ export const convertQuote = defineServiceFn({
     const delivered = await Result.tryPromise({
       try: async () => {
         const pdf = await service.attachSalesOrderPdf(ctx, {
-          salesOrderId,
-          locale: input.locale
+          salesOrderId
         });
         if (pdf instanceof Error) throw pdf;
         if (notification === "Email" && customerContact) {
@@ -1577,8 +1576,7 @@ export const convertQuote = defineServiceFn({
             bcc: input.bcc,
             documentFilePath: pdf.documentFilePath,
             fileName: pdf.fileName,
-            serviceRole,
-            locales: [input.locale]
+            serviceRole
           });
           if (!sent.success) {
             return `Quote converted, but the email was not sent: ${sent.message ?? "unknown error"}`;
@@ -1927,8 +1925,7 @@ export const acceptDigitalQuote = defineServiceFn({
       const attached = await Result.tryPromise({
         try: () =>
           service.attachSalesOrderPdf(ctx, {
-            salesOrderId,
-            locale: "en-US"
+            salesOrderId
           }),
         catch: (error) => error
       });
@@ -2470,7 +2467,7 @@ export const confirmSalesOrder = defineServiceFn({
     salesOrderId: z.string(),
     acknowledged: z.boolean().default(false),
     ...documentNotification,
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.salesOrders": "Create" },
 
@@ -2537,8 +2534,7 @@ export const confirmSalesOrder = defineServiceFn({
     const attached = await Result.tryPromise({
       try: () =>
         service.attachSalesOrderPdf(ctx, {
-          salesOrderId,
-          locale: input.locale
+          salesOrderId
         }),
       catch: (cause) =>
         new InternalFailure({ message: "Failed to generate PDF", cause })
@@ -2566,8 +2562,7 @@ export const confirmSalesOrder = defineServiceFn({
             bcc: input.bcc,
             documentFilePath: pdf.documentFilePath,
             fileName: pdf.fileName,
-            serviceRole,
-            locales: [input.locale]
+            serviceRole
           }),
         catch: (error) => error
       });
@@ -3272,18 +3267,18 @@ export const updateSalesReturnOrderField = defineServiceFn({
  * quantity is checked, under row locks, against what its source document can
  * still take back, and a line over that refuses the whole confirm. Then the
  * RMA's PDF is filed on it; when that fails the RMA is still confirmed and
- * `warning` says so. `locale` formats the PDF.
+ * `warning` says so.
  *
  * @mcp
  */
 export const confirmReturnOrder = defineServiceFn({
   input: z.object({
     salesReturnOrderId: z.string(),
-    locale: z.string().default("en-US")
+    locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
   permission: { "sales.returns": "Edit" },
 
-  async run(ctx, { salesReturnOrderId: id, locale }) {
+  async run(ctx, { salesReturnOrderId: id }) {
     const companyId = ctx.company.id;
     const order = await service.getSalesReturnOrder(ctx.asSystem.supabase, id);
     if (order.error || !order.data) {
@@ -3326,8 +3321,7 @@ export const confirmReturnOrder = defineServiceFn({
         renderSalesReturnOrderPdf(ctx.asCaller.supabase, {
           id,
           companyId,
-          companyGroupId: ctx.company.groupId,
-          locale
+          companyGroupId: ctx.company.groupId
         }).then((rendered) =>
           service.attachDocumentPdf(ctx, {
             pdf: rendered,
@@ -5672,19 +5666,20 @@ const rentalBooleanTerms = new Set<string>([
 // Read when each invoice is drafted (the Rental Site is its ship-to), so
 // changing them on an Active agreement changes only the invoices not drafted
 // yet.
-const rentalActiveTerms = new Set<string>([
+const rentalActiveTerms = [
   "paymentTermId",
+  "customerReference",
   "taxPercent",
   "taxCodeId",
   "customerLocationId"
-]);
+] as const;
 
 /**
  * Set one term of a rental agreement.
  *
  * @remarks
  * A Draft agreement takes any term. An Active one takes only the payment
- * terms, the tax code, the tax percent and the Rental Site: they apply to the
+ * terms, the customer PO, the tax code, the tax percent and the Rental Site: they apply to the
  * invoices drafted from then on, and invoices already drafted keep theirs.
  * The Rental Site must be a location of the agreement's customer. The terms are checked as a whole (an end date after the start, a purchase
  * option reasonably certain needs an end date), so the stored terms are
@@ -5710,13 +5705,15 @@ export const setRentalAgreementTerm = defineServiceFn({
     const companyId = ctx.company.id;
     const agreement = await service.ownRentalAgreement(ctx, id);
     if (agreement instanceof Error) return agreement;
-    const isActiveTerm =
-      agreement.status === "Active" && rentalActiveTerms.has(field);
-    if (agreement.status !== "Draft" && !isActiveTerm) {
+    const activeTerm =
+      agreement.status === "Active"
+        ? rentalActiveTerms.find((term) => term === field)
+        : undefined;
+    if (agreement.status !== "Draft" && !activeTerm) {
       return new RuleRefusal({
         message:
           agreement.status === "Active"
-            ? "Only the payment terms, tax and Rental Site of an Active rental agreement can be changed"
+            ? "Only the payment terms, customer PO, tax and Rental Site of an Active rental agreement can be changed"
             : "Only a Draft rental agreement's terms can be edited"
       });
     }
@@ -5726,6 +5723,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       unknown
     > = {
       customerId: agreement.customerId,
+      customerReference: agreement.customerReference,
       customerLocationId: agreement.customerLocationId,
       customerContactId: agreement.customerContactId,
       salesPersonId: agreement.salesPersonId,
@@ -5830,23 +5828,31 @@ export const setRentalAgreementTerm = defineServiceFn({
       ...data
     } = validation.data;
 
-    // A tax code, its rate, the payment terms and the Rental Site are read
+    // A tax code, its rate, the payment terms, the PO and the Rental Site are read
     // when each invoice is drafted; an Active agreement writes only those.
-    const update = isActiveTerm
+    const activeTermUpdate = (term: (typeof rentalActiveTerms)[number]) => {
+      switch (term) {
+        case "paymentTermId":
+          return { paymentTermId: data.paymentTermId ?? null };
+        case "customerReference":
+          return { customerReference: data.customerReference ?? null };
+        case "customerLocationId":
+          return { customerLocationId: data.customerLocationId ?? null };
+        case "taxPercent":
+        case "taxCodeId":
+          return {
+            taxPercent: data.taxPercent,
+            taxCodeId: (terms.taxCodeId as string | null) ?? null
+          };
+      }
+    };
+    const update = activeTerm
       ? await service.updateRentalAgreementInvoiceTerms(client, {
           id,
           companyId,
           updatedBy: ctx.auditUserId,
           customerId: agreement.customerId ?? "",
-          terms:
-            field === "paymentTermId"
-              ? { paymentTermId: data.paymentTermId ?? null }
-              : field === "customerLocationId"
-                ? { customerLocationId: data.customerLocationId ?? null }
-                : {
-                    taxPercent: data.taxPercent,
-                    taxCodeId: (terms.taxCodeId as string | null) ?? null
-                  }
+          terms: activeTermUpdate(activeTerm)
         })
       : await service.updateRentalAgreement(client, {
           ...data,
@@ -6478,7 +6484,10 @@ export const previewRentalAgreementInvoice = defineServiceFn({
  *
  * @remarks
  * One Draft invoice for the next N periods of each unit and the unbilled
- * charges dated today or earlier. Never posted or sent on its own. A fixed
+ * charges dated today or earlier. Under an Invoicing mode that posts, the
+ * daily run posts and sends it on its first period's due date (`automateOn`),
+ * unless its lines need review as the run's own would; a person may post it
+ * sooner. Under Draft Only or Manual it stays a draft. A fixed
  * term takes at most the periods left; an open-ended agreement at most 12.
  * A unit treated as a sale is left out: its periods bill on their due dates.
  * N = 0 bills the due charges alone, and only when no period is left.
@@ -6487,6 +6496,7 @@ export const previewRentalAgreementInvoice = defineServiceFn({
  * refused and writes nothing. Periods and charges alone do not need it.
  *
  * @param fromPeriodStart - Required when periods > 0: the first period you expect to bill (YYYY-MM-DD), the earliest periodStart of a Pending, non-adjustment billing period (sales_getRentalBillingPeriods) of a unit not treated as a sale. Omit it or send null for charges alone (periods = 0). When another period would be billed first (an earlier call billed it), the call is refused, so a retry never bills later periods.
+ * @param schedule - Default true: under an Invoicing mode that posts, the daily run posts and sends it on its first period's due date. False leaves it a draft a person posts, held so the run never takes it; under Draft Only or Manual it is a draft either way.
  *
  * @mcp
  */
@@ -6494,7 +6504,8 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
   input: z.object({
     rentalAgreementId: z.string(),
     periods: z.number().int().min(0),
-    fromPeriodStart: z.string().nullable().optional()
+    fromPeriodStart: z.string().nullable().optional(),
+    schedule: z.boolean().optional()
   }),
   permission: {
     "sales.rentalAgreements": "Edit",
@@ -10692,7 +10703,7 @@ export const createSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.insertSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forCreate()
       )
@@ -10731,7 +10742,7 @@ export const updateSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.updateSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )

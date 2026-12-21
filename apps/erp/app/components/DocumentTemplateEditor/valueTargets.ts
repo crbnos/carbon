@@ -5,11 +5,13 @@
 import type {
   CollectedValues,
   DocumentBlock,
-  DocumentSettings,
-  DocumentTemplateType
+  DocumentEditType,
+  DocumentSettings
 } from "@carbon/documents/template";
 import {
   allMergeFields,
+  documentEditTemplateType,
+  editLockedTokens,
   isEditableValue,
   TOKEN_RE
 } from "@carbon/documents/template";
@@ -35,19 +37,23 @@ export interface ValueTarget {
  * amounts, quantities or anything else one document cannot change.
  */
 export function valueTargets(
-  documentType: DocumentTemplateType,
+  editType: DocumentEditType,
   blocks: DocumentBlock[],
   settings: Pick<DocumentSettings, "text" | "hidden" | "valueEdits">,
   collected: CollectedValues
 ): ValueTarget[] {
+  const templateType = documentEditTemplateType(editType);
+  // The edit type's own locks too: a rental agreement's edit must not offer
+  // each invoice's own dates.
+  const locked = editLockedTokens(editType);
   const editable = new Set(
-    allMergeFields(documentType)
-      .filter(isEditableValue)
+    allMergeFields(templateType)
+      .filter((field) => isEditableValue(field) && !locked.has(field.token))
       .map((field) => field.token)
   );
 
   const seen = new Set<string>();
-  return printedEntries(documentType, blocks, settings).flatMap(
+  return printedEntries(templateType, blocks, settings).flatMap(
     ({ scope, entry, stored }) => {
       const text = stored.text?.[entry.key] ?? entry.default;
       return [...text.matchAll(TOKEN_RE)].flatMap(

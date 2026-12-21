@@ -8,29 +8,23 @@ import {
   fetchAllByIds,
   getCompanyTimeZone
 } from "@carbon/database";
-import { lockInTransaction } from "@carbon/database/advisory-lock";
-import {
-  type Kysely,
-  type KyselyDatabase,
-  type KyselyTx,
-  withTransaction
-} from "@carbon/database/client";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { classify } from "@carbon/database/database-error";
-import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
-import { findStoredObjects } from "@carbon/database/storage-objects";
-import { getCompanyPrivateBucket, storage } from "@carbon/files";
+import { storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
-import {
-  deleteUnitInspectionResults,
-  inspectionResultLockKey
-} from "@carbon/lib/production/inspection-results";
 import {
   type MachineOccupant,
   occupantFromRow
 } from "@carbon/lib/production/occupancy";
+import {
+  quantityStepOrderRefusal,
+  setJobOperationStatus
+} from "@carbon/lib/production/operation-status";
 import { netTrackedInputs } from "@carbon/lib/production/required-scans";
 import { getFirstOpenOperationsOfMakeMethods } from "@carbon/lib/production/required-scans-read";
+import { getTrackedEntitiesByMakeMethodId } from "@carbon/lib/production/step-record";
+import { getOperationUnitAxis } from "@carbon/lib/production/work-unit-resolve";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -40,14 +34,7 @@ import { async } from "@carbon/utils/async";
 import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
 import { datetime } from "@carbon/utils/datetime";
 import { recordsResults } from "@carbon/utils/inspection-spec";
-import {
-  checkStepFiles,
-  hasRequiredPhoto,
-  isCurrentStepFile,
-  type StepFileInput,
-  type StepFileToStore,
-  submittedStepFiles
-} from "@carbon/utils/photo-captures";
+import { hasRequiredPhoto } from "@carbon/utils/photo-captures";
 import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
@@ -56,12 +43,9 @@ import { materialStockShortages } from "#/utils/materialStock";
 import { sanitize } from "#/utils/supabase";
 import { getPickedQuantitiesByJobMaterial } from "./inventory.service";
 import type {
-  batchStepRecordsValidator,
   nonScrapQuantityValidator,
-  scrapQuantityValidator,
-  stepRecordValidator
+  scrapQuantityValidator
 } from "./models";
-import { inspectionFailedResult } from "./models";
 import type {
   BaseOperationWithDetails,
   Job,
@@ -88,6 +72,16 @@ export {
   getOperationUnitAxis,
   getTrackedEntitiesForOperation
 } from "@carbon/lib/production/work-unit-resolve";
+// A step record lives in @carbon/lib, so the ERP's API records steps through
+// the same code (`recordJobOperationStep`).
+export {
+  type CorrectionSuggestion,
+  deleteStepRecord,
+  getCorrectionSuggestion,
+  getTrackedEntitiesByMakeMethodId,
+  insertAttributeRecord,
+  insertBatchStepRecords
+} from "@carbon/lib/production/step-record";
 
 // The jobMaterialStep `quantity` column ships with a migration that only runs
 // on main — previews (and the prod window between app deploy and migration) run
@@ -328,32 +322,6 @@ export async function getJobOperationDependencies(
 }
 
 /**
- * Is this the last operation of its make method's routing? Mirrors
- * the first-operation rule (`isFirstOperationOfMakeMethod`, work-unit.server):
- * "last" means no operation of the same make method depends on this one.
- *
- * Fails closed: an errored lookup reads as "not last".
- */
-export async function isLastOperationOfMakeMethod(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  operationId: string,
-  jobMakeMethodId: string
-): Promise<boolean> {
-  const nextDependency = await client
-    .from("jobOperationDependency")
-    .select(
-      "operation:jobOperation!jobOperationDependency_operationId_fk!inner(jobMakeMethodId)"
-    )
-    .eq("dependsOnId", operationId)
-    .eq("companyId", companyId)
-    .eq("operation.jobMakeMethodId", jobMakeMethodId)
-    .limit(1)
-    .maybeSingle();
-  return !nextDependency.error && !nextDependency.data;
-}
-
-/**
  * Is this the first open operation of its make method? A material with no
  * jobOperationId is consumed there. Fails closed: an errored lookup reads as
  * "not first", and the server's required-scan check refuses on its own read.
@@ -420,308 +388,128 @@ export async function getUpstreamOperations(
     .order("order", { ascending: true });
 }
 
-/**
- * Undoes a step record and, for a result step, the unit's results with it,
- * in one transaction. Only the record's author may undo it. The record's step
- * files go with it (the foreign key cascades); their storage objects are left
- * for the nightly cleanup.
- */
-export async function deleteStepRecord(
-  db: Kysely<KyselyDatabase>,
-  args: { id: string; companyId: string; userId: string }
-): Promise<{ deleted: boolean }> {
-  return withTransaction(db, async (trx) => {
-    // A record's step and unit never change, so they are read before the
-    // lock; the delete below re-checks the author where one is required.
-    const record = await trx
-      .selectFrom("jobOperationStepRecord as r")
-      .innerJoin("jobOperationStep as s", (join) =>
-        join
-          .onRef("s.id", "=", "r.jobOperationStepId")
-          .onRef("s.companyId", "=", "r.companyId")
-      )
-      .select(["r.jobOperationStepId", "r.index", "s.inspectionSpec"])
-      .where("r.id", "=", args.id)
-      .where("r.companyId", "=", args.companyId)
-      .executeTakeFirst();
-    if (!record) return { deleted: false };
-    // A result step's record is written by the results (often a device's,
-    // under its API key's author), never typed by one operator: any operator
-    // the operation admits may clear it, to fire the unit again from scratch.
-    const anyAuthor = recordsResults(record.inspectionSpec);
-    // The lock a result takes to decide this unit's step: an undo waits for a
-    // result in flight, and a later result reads what the undo left.
-    await lockInTransaction(
-      trx,
-      inspectionResultLockKey(record.jobOperationStepId, record.index)
-    );
-    let remove = trx
-      .deleteFrom("jobOperationStepRecord")
-      .where("id", "=", args.id)
-      .where("companyId", "=", args.companyId);
-    if (!anyAuthor) remove = remove.where("createdBy", "=", args.userId);
-    const deleted = await remove.executeTakeFirst();
-    if (deleted.numDeletedRows === 0n) return { deleted: false };
-    await deleteUnitInspectionResults(trx, {
-      companyId: args.companyId,
-      jobOperationStepId: record.jobOperationStepId,
-      unitIndex: record.index
-    });
-    return { deleted: true };
-  });
-}
-
-type StepRecordFiles = {
-  stepRecordId: string;
-  files: StepFileToStore[];
-  // The step's current list: a file for a view it no longer has is history.
-  photoCaptures: unknown;
-};
-
-/**
- * Makes each record's step files the list given. A file kept with the same
- * path and photo capture keeps its row, so its createdBy and createdAt stand;
- * the rest are deleted and the new ones inserted. A file for a view the step
- * no longer lists is history and is left alone. A removed file's storage
- * object is left for the nightly cleanup, which removes unreferenced photos.
- * Call it after the records' upsert in the same transaction: the upsert holds
- * each record's row lock, so a second record of the same step waits.
- */
-async function writeStepFiles(
-  trx: KyselyTx,
-  args: { companyId: string; userId: string; records: StepRecordFiles[] }
-): Promise<void> {
-  if (args.records.length === 0) return;
-  const key = (stepRecordId: string, path: string, photoCaptureId: unknown) =>
-    `${stepRecordId}\n${path}\n${photoCaptureId ?? ""}`;
-
-  const existing = await trx
-    .selectFrom("jobOperationStepRecordFile")
-    .select(["id", "stepRecordId", "path", "photoCaptureId", "sortOrder"])
-    .where(
-      "stepRecordId",
-      "in",
-      args.records.map((record) => record.stepRecordId)
-    )
-    .where("companyId", "=", args.companyId)
-    .execute();
-  const photoCapturesByRecord = new Map(
-    args.records.map((record) => [record.stepRecordId, record.photoCaptures])
-  );
-  // Only the files of the step's current views are this record's to change.
-  const managed = existing.filter((file) =>
-    isCurrentStepFile(
-      photoCapturesByRecord.get(file.stepRecordId),
-      file.photoCaptureId
-    )
-  );
-
-  const wanted = new Map(
-    args.records.flatMap((record) =>
-      record.files.map(
-        (file) =>
-          [
-            key(record.stepRecordId, file.path, file.photoCaptureId),
-            file
-          ] as const
-      )
-    )
-  );
-  const existingKeys = new Set(
-    existing.map((file) =>
-      key(file.stepRecordId, file.path, file.photoCaptureId)
-    )
-  );
-
-  const removed = managed.filter(
-    (file) =>
-      !wanted.has(key(file.stepRecordId, file.path, file.photoCaptureId))
-  );
-  const renumbered = managed.flatMap((file) => {
-    const next = wanted.get(
-      key(file.stepRecordId, file.path, file.photoCaptureId)
-    );
-    return next && next.sortOrder !== file.sortOrder
-      ? [{ id: file.id, sortOrder: next.sortOrder }]
-      : [];
-  });
-  const inserted = args.records.flatMap((record) =>
-    record.files
-      .filter(
-        (file) =>
-          !existingKeys.has(
-            key(record.stepRecordId, file.path, file.photoCaptureId)
-          )
-      )
-      .map((file) => ({
-        stepRecordId: record.stepRecordId,
-        photoCaptureId: file.photoCaptureId,
-        label: file.label,
-        path: file.path,
-        fileName: file.fileName,
-        contentType: file.contentType,
-        sortOrder: file.sortOrder,
-        companyId: args.companyId,
-        createdBy: args.userId
-      }))
-  );
-
-  // Delete first: a new photo for a photo capture takes the unique slot the
-  // replaced one held.
-  if (removed.length > 0) {
-    await trx
-      .deleteFrom("jobOperationStepRecordFile")
-      .where(
-        "id",
-        "in",
-        removed.map((file) => file.id)
-      )
-      .where("companyId", "=", args.companyId)
-      .execute();
-  }
-  if (renumbered.length > 0) {
-    await trx
-      .updateTable("jobOperationStepRecordFile")
-      .set((eb) => {
-        const [first, ...rest] = renumbered;
-        const sortOrder = rest
-          .reduce(
-            (cases, file) =>
-              cases.when("id", "=", file.id).then(file.sortOrder),
-            eb.case().when("id", "=", first.id).then(first.sortOrder)
-          )
-          .else(eb.ref("sortOrder"))
-          .end();
-        return {
-          sortOrder,
-          updatedBy: args.userId,
-          updatedAt: datetime.timestamp()
-        };
-      })
-      .where(
-        "id",
-        "in",
-        renumbered.map((file) => file.id)
-      )
-      .where("companyId", "=", args.companyId)
-      .execute();
-  }
-  if (inserted.length > 0) {
-    await trx
-      .insertInto("jobOperationStepRecordFile")
-      .values(inserted)
-      .execute();
-  }
-}
-
 export async function finishJobOperation(
-  client: SupabaseClient<Database>,
+  deps: {
+    client: SupabaseClient<Database>;
+    db: () => Kysely<KyselyDatabase>;
+  },
   args: {
     jobOperationId: string;
     userId: string;
     companyId: string;
   }
 ) {
-  const result = await client.rpc("finish_mes_job_operation", {
-    p_job_operation_id: args.jobOperationId,
-    p_company_id: args.companyId,
-    p_user_id: args.userId
-  });
+  const { client } = deps;
+  const written = await setJobOperationStatus(deps.db(), {
+    companyId: args.companyId,
+    userId: args.userId,
+    id: args.jobOperationId,
+    status: "Done"
+  }).catch((cause: unknown) => ({
+    ok: false as const,
+    reason: "failed" as const,
+    message: "Failed to finish operation",
+    cause
+  }));
 
-  if (!result.error && result.data.length === 0) {
+  if (!written.ok && written.reason === "notFound") {
     log.warning("finishJobOperation: job operation not found in company", {
       companyId: args.companyId,
       jobOperationId: args.jobOperationId
     });
     return notFoundResponse("Job operation not found");
   }
-
-  if (!result.error) {
-    // As the system: every caller passes the service role. A posting that
-    // fails or is skipped is logged in postEventTime; onError catches the
-    // query.
-    async.background(
-      async () => {
-        const unposted = await client
-          .from("productionEvent")
-          .select("id")
-          .eq("jobOperationId", args.jobOperationId)
-          .not("endTime", "is", null)
-          .eq("postedToGL", false);
-        if (unposted.error) throw unposted.error;
-        if (unposted.data.length === 0) return;
-
-        const caller = { companyId: args.companyId, userId: args.userId };
-        await async.map(
-          unposted.data,
-          (event) => postEventTime(caller, event.id),
-          { concurrency: 4 }
-        );
+  if (!written.ok) {
+    return {
+      data: null,
+      error: {
+        message: written.message,
+        cause: "cause" in written ? written.cause : undefined
       },
-      (error) =>
-        log.error("finishJobOperation: posting production events failed", {
-          companyId: args.companyId,
-          jobOperationId: args.jobOperationId,
-          error
-        })
-    );
-
-    // The status='Done' write fires the sync_finish_job_operation trigger, which
-    // completes the job to inventory (job.status → 'Completed') when this was the
-    // last operation. Return any picked-but-unconsumed stock staged at lineside
-    // back to its warehouse source — the SQL trigger can't run app code,
-    // so we orchestrate it here.
-    await returnPickedRemainders(client, args);
-    const jobId = result.data[0]?.jobId;
-
-    if (jobId) {
-      await raiseMoment("production.jobOperationCompleted", {
-        outputs: {
-          job: { id: jobId },
-          jobOperation: { id: args.jobOperationId },
-          completedBy: { id: args.userId }
-        },
-        companyId: args.companyId,
-        actorId: args.userId
-      });
-
-      // The status write above has no prior-status guard, so finishing an
-      // already-Done operation writes again. The idempotency key is the
-      // operation id, so the repeat collapses instead of counting twice.
-      trackWorkEvent("job_operation_finished", {
-        companyId: args.companyId,
-        userId: args.userId,
-        jobOperationId: args.jobOperationId,
-        jobId
-      });
-
-      // The only way to observe the automatic completion. When this was the
-      // last operation, sync_finish_job_operation has already flipped the job
-      // to Completed inside the same transaction as the status write above —
-      // in Postgres, with no application call site in any runtime. Reading the
-      // row back here is what closes the last link of the benchmark chain
-      // (created → released → started → reported → finished → completed).
-      // Keyed on jobId, so it collapses with the manual complete route rather
-      // than counting a second completion.
-      const completed = await client
-        .from("job")
-        .select("status")
-        .eq("id", jobId)
-        .eq("companyId", args.companyId)
-        .maybeSingle();
-
-      if (completed.data?.status === "Completed") {
-        trackWorkEvent("job_completed", {
-          companyId: args.companyId,
-          userId: args.userId,
-          jobId,
-          path: "auto"
-        });
-      }
-    }
+      status: written.reason === "refused" ? 422 : 500
+    };
   }
 
-  return result;
+  // As the system: every caller passes the service role. A posting that
+  // fails or is skipped is logged in postEventTime; onError catches the
+  // query.
+  async.background(
+    async () => {
+      const unposted = await client
+        .from("productionEvent")
+        .select("id")
+        .eq("jobOperationId", args.jobOperationId)
+        .not("endTime", "is", null)
+        .eq("postedToGL", false);
+      if (unposted.error) throw unposted.error;
+      if (unposted.data.length === 0) return;
+
+      const caller = { companyId: args.companyId, userId: args.userId };
+      await async.map(
+        unposted.data,
+        (event) => postEventTime(caller, event.id),
+        { concurrency: 4 }
+      );
+    },
+    (error) =>
+      log.error("finishJobOperation: posting production events failed", {
+        companyId: args.companyId,
+        jobOperationId: args.jobOperationId,
+        error
+      })
+  );
+
+  // The status='Done' write fires the sync_finish_job_operation trigger, which
+  // completes the job to inventory (job.status → 'Completed') when this was the
+  // last operation. Return any picked-but-unconsumed stock staged at lineside
+  // back to its warehouse source — the SQL trigger can't run app code,
+  // so we orchestrate it here.
+  await returnPickedRemainders(client, args);
+  const { jobId } = written;
+  await raiseMoment("production.jobOperationCompleted", {
+    outputs: {
+      job: { id: jobId },
+      jobOperation: { id: args.jobOperationId },
+      completedBy: { id: args.userId }
+    },
+    companyId: args.companyId,
+    actorId: args.userId
+  });
+
+  // Finishing an already-Done operation runs this again; the idempotency
+  // key is the operation id, so the repeat collapses.
+  trackWorkEvent("job_operation_finished", {
+    companyId: args.companyId,
+    userId: args.userId,
+    jobOperationId: args.jobOperationId,
+    jobId
+  });
+
+  // The only way to observe the automatic completion. When this was the
+  // last operation, sync_finish_job_operation has already flipped the job
+  // to Completed inside the same transaction as the status write above —
+  // in Postgres, with no application call site in any runtime. Reading the
+  // row back here is what closes the last link of the benchmark chain
+  // (created → released → started → reported → finished → completed).
+  // Keyed on jobId, so it collapses with the manual complete route rather
+  // than counting a second completion.
+  const completed = await client
+    .from("job")
+    .select("status")
+    .eq("id", jobId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+
+  if (completed.data?.status === "Completed") {
+    trackWorkEvent("job_completed", {
+      companyId: args.companyId,
+      userId: args.userId,
+      jobId,
+      path: "auto"
+    });
+  }
+
+  return { data: [{ id: written.id, jobId }], error: null };
 }
 
 /**
@@ -1028,6 +816,60 @@ export async function getJobOperationForCompany(
     .eq("id", operationId)
     .eq("companyId", companyId)
     .maybeSingle();
+}
+
+/**
+ * The steps recorded for one serial unit, over every operation of its make
+ * method in routing order. A record names its unit only by position in the
+ * unit axis, so the position is looked up first.
+ *
+ * `data` is null when the ids name no serial unit of the company's operation.
+ * A part without serial tracking is one of those: its records' index counts
+ * record sets, not units.
+ */
+export async function getUnitStepRecords(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; operationId: string; trackedEntityId: string }
+) {
+  const { companyId, operationId, trackedEntityId } = args;
+  const operation = await getJobOperationForCompany(
+    client,
+    operationId,
+    companyId
+  );
+  if (operation.error) return { data: null, error: operation.error };
+  const { jobId, jobMakeMethodId, jobMakeMethod } = operation.data ?? {};
+  if (!jobId || !jobMakeMethodId || !jobMakeMethod?.requiresSerialTracking) {
+    return { data: null, error: null };
+  }
+
+  const units = await getOperationUnitAxis(client, {
+    jobId,
+    operationId,
+    jobMakeMethodId,
+    companyId,
+    includeSerialOutputs: false
+  });
+  if (units.error) return { data: null, error: units.error };
+  const index = units.data.findIndex((unit) => unit.id === trackedEntityId);
+  if (index === -1) return { data: null, error: null };
+
+  return client
+    .from("jobOperation")
+    .select(
+      "id, description, process(name), jobOperationStep!inner(id, name, type, sortOrder, unitOfMeasureCode, minValue, maxValue, jobOperationStepRecord!inner(id, value, numericValue, booleanValue, userValue, createdBy, createdAt, updatedAt, jobOperationStepRecordFile(id, label, path, sortOrder)))"
+    )
+    .eq("jobMakeMethodId", jobMakeMethodId)
+    .eq("companyId", companyId)
+    .eq("jobOperationStep.jobOperationStepRecord.index", index)
+    .order("order")
+    .order("id")
+    .order("sortOrder", { referencedTable: "jobOperationStep" })
+    .order("id", { referencedTable: "jobOperationStep" })
+    .order("sortOrder", {
+      referencedTable:
+        "jobOperationStep.jobOperationStepRecord.jobOperationStepRecordFile"
+    });
 }
 
 export async function getJob(client: SupabaseClient<Database>, jobId: string) {
@@ -2077,49 +1919,6 @@ export async function getPauseReasonsList(
 }
 
 /**
- * The tracked entities of a make method in UNIT-AXIS order — position `i` here is
- * the `index` every `jobOperationStepRecord` (and inspection result) for unit `i`
- * is stored under (`deriveUnits` in `~/utils/units`). So this order is not
- * cosmetic: it is the join key between a recorded value and the serial it was
- * recorded for, and it must be the same on every read, forever.
- *
- * `createdAt` alone is NOT that. `assign-serial-numbers` used to mint every
- * serial after the first in one INSERT, so they share a `createdAt`; Postgres
- * returns tied rows in physical order, and any UPDATE moves a row to the end of
- * it. Logging one serial complete therefore reshuffled the others, and the
- * values recorded at position 2 displayed under whichever serial slid into
- * position 2 — and the Assembly view then auto-completed that unit.
- *
- * The tiebreakers make the order a pure function of immutable columns:
- * `readableId` puts tied serials back in the sequence they were minted in
- * (serials are zero-padded, so text order is number order within a batch) and
- * `id` settles anything left. New serials no longer tie at all — the mint now
- * spaces their `createdAt` — so this only decides rows minted before that.
- *
- * ponytail: text order, so a batch whose counter overflowed its pad width
- * (…99 → …100 at size 2) sorts wrong among PRE-EXISTING tied rows. Sort with a
- * numeric collator in JS if that ever turns up.
- *
- * Kept in step with the ERP copy (`inventory.service.ts`), the inline copies
- * (`getJobOperationBatch` here, `JobHeader.tsx`) and the `issue` edge
- * function's serial-complete branch — they all index into this same axis.
- */
-export async function getTrackedEntitiesByMakeMethodId(
-  client: SupabaseClient<Database>,
-  jobMakeMethodId: string,
-  companyId: string
-) {
-  return client
-    .from("trackedEntity")
-    .select("*")
-    .eq("attributes->>Job Make Method", jobMakeMethodId)
-    .eq("companyId", companyId)
-    .order("createdAt", { ascending: true })
-    .order("readableId", { ascending: true })
-    .order("id", { ascending: true });
-}
-
-/**
  * Were these units consumed into `parentTrackedEntityId`? Each unit's newest
  * Consume activity must output that parent. One read.
  */
@@ -2211,177 +2010,6 @@ export async function getOperationCorrections(
     .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
     .eq("companyId", companyId)
     .order("order", { ascending: true });
-}
-
-export type CorrectionSuggestion = {
-  jobId: string;
-  triggeredAtJobOperationId: string;
-  /** The recorded result, stored as the rework's reason. */
-  reason: string;
-  trackedEntityId: string | null;
-  suggestedJobCorrectionId: string;
-  corrections: {
-    id: string;
-    name: string;
-    returnTo: string;
-    maxAttempts: number | null;
-    /** Earlier uses of this correction by the unit. */
-    uses: number;
-  }[];
-};
-
-/**
- * The correction a just-recorded step result maps to, with the unit's earlier
- * uses of it, or null when the result maps to none. A List value matches a
- * mapped value; a failed Inspection matches `inspectionFailedResult`; a
- * Measurement matches "Below Minimum" or "Above Maximum".
- */
-export async function getCorrectionSuggestion(
-  client: SupabaseClient<Database>,
-  args: {
-    jobOperationStepId: string;
-    index: number;
-    value?: string | null;
-    numericValue?: number | null;
-    booleanValue?: boolean | null;
-    companyId: string;
-  }
-): Promise<CorrectionSuggestion | null> {
-  const triggers = await client
-    .from("jobCorrectionTrigger")
-    .select("jobCorrectionId, listValue, measurementCondition")
-    .eq("jobOperationStepId", args.jobOperationStepId)
-    .eq("companyId", args.companyId);
-  if (triggers.error || !triggers.data?.length) return null;
-
-  const step = await client
-    .from("jobOperationStep")
-    .select("type, minValue, maxValue, operationId")
-    .eq("id", args.jobOperationStepId)
-    .eq("companyId", args.companyId)
-    .single();
-  if (step.error) return null;
-
-  let match: { jobCorrectionId: string; reason: string } | undefined;
-  if (step.data.type === "List") {
-    const trigger = triggers.data.find(
-      (t) => args.value && t.listValue === args.value
-    );
-    if (trigger && args.value) {
-      match = { jobCorrectionId: trigger.jobCorrectionId, reason: args.value };
-    }
-  } else if (step.data.type === "Inspection") {
-    // An Inspection records pass or fail; its `value` is the attached file.
-    const trigger =
-      args.booleanValue === false
-        ? triggers.data.find((t) => t.listValue === inspectionFailedResult)
-        : undefined;
-    if (trigger) {
-      match = {
-        jobCorrectionId: trigger.jobCorrectionId,
-        reason: "Failed inspection"
-      };
-    }
-  } else if (
-    step.data.type === "Measurement" &&
-    args.numericValue !== null &&
-    args.numericValue !== undefined
-  ) {
-    const condition =
-      step.data.minValue !== null && args.numericValue < step.data.minValue
-        ? "Below Minimum"
-        : step.data.maxValue !== null && args.numericValue > step.data.maxValue
-          ? "Above Maximum"
-          : null;
-    const trigger = condition
-      ? triggers.data.find((t) => t.measurementCondition === condition)
-      : undefined;
-    if (trigger) {
-      match = {
-        jobCorrectionId: trigger.jobCorrectionId,
-        reason: `${args.numericValue} (${condition})`
-      };
-    }
-  }
-  if (!match) return null;
-
-  const operation = await client
-    .from("jobOperation")
-    .select("id, jobId, jobMakeMethodId")
-    .eq("id", step.data.operationId)
-    .eq("companyId", args.companyId)
-    .single();
-  if (operation.error || !operation.data.jobMakeMethodId) return null;
-
-  const [corrections, jobMakeMethod] = await Promise.all([
-    // Only the correction the result maps to: a result names its fix, so
-    // the operation's other corrections are not offered here.
-    client
-      .from("jobCorrection")
-      .select("id, name, returnTo, maxAttempts")
-      .eq("id", match.jobCorrectionId)
-      .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
-      .eq("companyId", args.companyId),
-    client
-      .from("jobMakeMethod")
-      .select("requiresSerialTracking")
-      .eq("id", operation.data.jobMakeMethodId)
-      .eq("companyId", args.companyId)
-      .single()
-  ]);
-  if (corrections.error || jobMakeMethod.error) return null;
-
-  // A serial unit is the record's position in the unit axis.
-  let trackedEntityId: string | null = null;
-  const uses = new Map<string, number>();
-  if (jobMakeMethod.data.requiresSerialTracking) {
-    const entities = await getTrackedEntitiesByMakeMethodId(
-      client,
-      operation.data.jobMakeMethodId,
-      args.companyId
-    );
-    trackedEntityId = entities.data?.[args.index]?.id ?? null;
-  }
-  if (trackedEntityId) {
-    const scoped = await client
-      .from("jobOperationTrackedEntity")
-      .select("jobOperation!inner(reworkId)")
-      .eq("trackedEntityId", trackedEntityId)
-      .eq("companyId", args.companyId);
-    const reworkIds = [
-      ...new Set(
-        (scoped.data ?? [])
-          .map((row) => row.jobOperation?.reworkId)
-          .filter((id): id is string => !!id)
-      )
-    ];
-    if (reworkIds.length > 0) {
-      const reworks = await client
-        .from("rework")
-        .select("jobCorrectionId")
-        .in("id", reworkIds)
-        .eq("companyId", args.companyId);
-      for (const rework of reworks.data ?? []) {
-        if (!rework.jobCorrectionId) continue;
-        uses.set(
-          rework.jobCorrectionId,
-          (uses.get(rework.jobCorrectionId) ?? 0) + 1
-        );
-      }
-    }
-  }
-
-  return {
-    jobId: operation.data.jobId,
-    triggeredAtJobOperationId: operation.data.id,
-    reason: match.reason,
-    trackedEntityId,
-    suggestedJobCorrectionId: match.jobCorrectionId,
-    corrections: corrections.data.map((correction) => ({
-      ...correction,
-      uses: uses.get(correction.id) ?? 0
-    }))
-  };
 }
 
 export async function getTrackedEntity(
@@ -2624,302 +2252,6 @@ export async function getWorkCentersByCompany(
   return { data: mergedData, error: null };
 }
 
-/** A record the operator must fix: the message is shown as it is. */
-class StepRecordRefusal extends Error {}
-
-type StepRecordInput = {
-  jobOperationStepId: string;
-  index: number;
-  value?: string;
-  numericValue?: number;
-  booleanValue?: boolean;
-  userValue?: string;
-  files: StepFileInput[];
-  /** The page sent every photo the record keeps. An older page sends none. */
-  filesSent?: boolean;
-};
-
-const RECORD_VALUE_COLUMNS = [
-  "value",
-  "numericValue",
-  "booleanValue",
-  "userValue"
-] as const;
-
-/**
- * Writes step records and their photos in one transaction, or refuses all of
- * them. The steps are read under a lock here, so the photo list a record is
- * checked against is the one it is written under, and a photo counts only if
- * storage holds it as an image. The ids come from the form and this runs
- * outside RLS: every read and write is scoped to the company.
- */
-async function writeStepRecords(
-  db: Kysely<KyselyDatabase>,
-  args: {
-    companyId: string;
-    userId: string;
-    records: StepRecordInput[];
-    /** The batch's member operations: a step outside them is refused. */
-    operationIds?: ReadonlySet<string>;
-    /** One record: fields the request did not send keep their stored value. */
-    keepUnsentValues: boolean;
-  }
-): Promise<{ error: unknown; refusal: string | null }> {
-  const { companyId, userId, records } = args;
-  const written = await Result.tryPromise({
-    try: () =>
-      withTransaction(db, async (trx) => {
-        const steps = await trx
-          .selectFrom("jobOperationStep")
-          .select([
-            "id",
-            "type",
-            "operationId",
-            "photoCaptures",
-            "inspectionSpec"
-          ])
-          .where("id", "in", [
-            ...new Set(records.map((r) => r.jobOperationStepId))
-          ])
-          .where("companyId", "=", companyId)
-          .forShare()
-          .execute();
-        const stepById = new Map(steps.map((step) => [step.id, step]));
-
-        // The records written again, locked before their photos are read: a
-        // photo a record already holds stays as it is, wherever it is stored.
-        const recordKey = (jobOperationStepId: string, index: number) =>
-          `${jobOperationStepId}\n${index}`;
-        const existingRecords = await trx
-          .selectFrom("jobOperationStepRecord")
-          .select(["id", "jobOperationStepId", "index"])
-          .where("companyId", "=", companyId)
-          .where((eb) =>
-            eb.or(
-              records.map((record) =>
-                eb.and([
-                  eb("jobOperationStepId", "=", record.jobOperationStepId),
-                  eb("index", "=", record.index)
-                ])
-              )
-            )
-          )
-          .orderBy("id")
-          .forUpdate()
-          .execute();
-        const heldFiles =
-          existingRecords.length === 0
-            ? []
-            : await trx
-                .selectFrom("jobOperationStepRecordFile")
-                .select(["stepRecordId", "path", "photoCaptureId"])
-                .where(
-                  "stepRecordId",
-                  "in",
-                  existingRecords.map((record) => record.id)
-                )
-                .where("companyId", "=", companyId)
-                .execute();
-        const heldByRecord = new Map(
-          existingRecords.map((existing) => [
-            recordKey(existing.jobOperationStepId, existing.index),
-            heldFiles.filter((file) => file.stepRecordId === existing.id)
-          ])
-        );
-
-        const submitted = records.map((record) =>
-          submittedStepFiles(record.files, record.value)
-        );
-        const stored = await findStoredObjects(trx, {
-          bucket: getCompanyPrivateBucket(companyId),
-          names: submitted.flat().map((file) => file.path)
-        });
-
-        const checked = records.map((record, i) => {
-          const step = stepById.get(record.jobOperationStepId);
-          if (
-            !step ||
-            (args.operationIds && !args.operationIds.has(step.operationId))
-          ) {
-            log.warning(
-              "writeStepRecords: step not found in company or batch",
-              {
-                companyId,
-                jobOperationStepId: record.jobOperationStepId
-              }
-            );
-            throw new StepRecordRefusal(
-              args.operationIds
-                ? "A step is not part of this batch"
-                : "Job operation step not found"
-            );
-          }
-          // A result step is decided by its results, one per position
-          // (`recordInspectionResult`), never by a pass/fail chosen here.
-          if (recordsResults(step.inspectionSpec)) {
-            throw new StepRecordRefusal(
-              "This step records a result for each position"
-            );
-          }
-          const held =
-            heldByRecord.get(
-              recordKey(record.jobOperationStepId, record.index)
-            ) ?? [];
-          const sentFiles = submitted[i] ?? [];
-          // An older page sends no photos, or its one photo as the value
-          // (`submittedStepFiles`). With neither, its re-record keeps the
-          // record's photos; only the record window removes one.
-          const keepsHeldFiles =
-            args.keepUnsentValues &&
-            !record.filesSent &&
-            sentFiles.length === 0;
-          const files =
-            step.type !== "Inspection"
-              ? record.files
-              : keepsHeldFiles
-                ? held.filter((file) =>
-                    isCurrentStepFile(step.photoCaptures, file.photoCaptureId)
-                  )
-                : sentFiles;
-          const check = checkStepFiles({
-            stepType: step.type,
-            photoCaptures: step.photoCaptures,
-            files,
-            stored,
-            held,
-            pathPrefix: `${companyId}/job/${step.operationId}/${step.id}/`
-          });
-          if (!check.ok) throw new StepRecordRefusal(check.refusal);
-          // The record window refuses an empty measurement; repeat it here.
-          if (
-            args.keepUnsentValues &&
-            step.type === "Measurement" &&
-            record.numericValue === undefined
-          ) {
-            throw new StepRecordRefusal("Enter the measurement");
-          }
-          // The operator chooses the result; a missing one is never a fail.
-          if (step.type === "Inspection" && record.booleanValue === undefined) {
-            throw new StepRecordRefusal("Choose Pass or Fail");
-          }
-          return { record, step, files: check.files };
-        });
-
-        const sent = (column: (typeof RECORD_VALUE_COLUMNS)[number]) =>
-          !args.keepUnsentValues ||
-          records.some((r) => r[column] !== undefined);
-        const written = await trx
-          .insertInto("jobOperationStepRecord")
-          .values(
-            checked.map(({ record, step }) => ({
-              jobOperationStepId: record.jobOperationStepId,
-              index: record.index,
-              // An Inspection photo lives only in its step files.
-              value: step.type === "Inspection" ? null : (record.value ?? null),
-              numericValue: record.numericValue ?? null,
-              booleanValue: record.booleanValue ?? null,
-              userValue: record.userValue ?? null,
-              companyId,
-              createdBy: userId
-            }))
-          )
-          .onConflict((oc) =>
-            oc.columns(["jobOperationStepId", "index"]).doUpdateSet((eb) => ({
-              ...Object.fromEntries(
-                RECORD_VALUE_COLUMNS.filter(sent).map((column) => [
-                  column,
-                  eb.ref(`excluded.${column}`)
-                ])
-              ),
-              createdBy: eb.ref("excluded.createdBy"),
-              updatedBy: eb.ref("excluded.createdBy"),
-              updatedAt: datetime.timestamp()
-            }))
-          )
-          .returning(["id", "jobOperationStepId"])
-          .execute();
-        const recordIdByStep = new Map(
-          written.map((row) => [row.jobOperationStepId, row.id])
-        );
-
-        await writeStepFiles(trx, {
-          companyId,
-          userId,
-          // Only an Inspection step's photos change: a step whose type has
-          // changed since keeps the photos it was recorded with.
-          records: checked.flatMap(({ step, files }) => {
-            const stepRecordId = recordIdByStep.get(step.id);
-            return stepRecordId && step.type === "Inspection"
-              ? [{ stepRecordId, files, photoCaptures: step.photoCaptures }]
-              : [];
-          })
-        });
-      }),
-    catch: (error) => error
-  });
-  if (written.isOk()) return { error: null, refusal: null };
-  const { error } = written;
-  if (error instanceof StepRecordRefusal) {
-    return { error: null, refusal: error.message };
-  }
-  // The path is another record's photo.
-  if (classify(error)?.kind === "duplicate") {
-    return { error: null, refusal: "A photo is not part of this step" };
-  }
-  return { error, refusal: null };
-}
-
-/**
- * `refusal` is a message for the operator: a Measurement step was sent with no
- * value, or an Inspection step without its required photos.
- */
-export async function insertAttributeRecord(
-  db: Kysely<KyselyDatabase>,
-  data: Omit<z.infer<typeof stepRecordValidator>, "trackedEntityId"> & {
-    companyId: string;
-    createdBy: string;
-  }
-) {
-  const { companyId, createdBy, ...record } = data;
-  return writeStepRecords(db, {
-    companyId,
-    userId: createdBy,
-    records: [record],
-    keepUnsentValues: true
-  });
-}
-
-/**
- * The batch view's Record: one step written for several members in one upsert,
- * at record set 0 (batch members are never serial-tracked, so each job has one
- * set). A step outside the batch's member operations is refused.
- */
-export async function insertBatchStepRecords(
-  client: SupabaseClient<Database>,
-  db: Kysely<KyselyDatabase>,
-  args: {
-    batchId: string;
-    companyId: string;
-    createdBy: string;
-    records: z.infer<typeof batchStepRecordsValidator>["records"];
-  }
-) {
-  const members = await client
-    .from("jobOperation")
-    .select("id")
-    .eq("jobOperationBatchId", args.batchId)
-    .eq("companyId", args.companyId);
-  if (members.error) return { error: members.error, refusal: null };
-
-  return writeStepRecords(db, {
-    companyId: args.companyId,
-    userId: args.createdBy,
-    records: args.records.map((record) => ({ ...record, index: 0 })),
-    operationIds: new Set((members.data ?? []).map((m) => m.id)),
-    keepUnsentValues: false
-  });
-}
-
 /**
  * Manager override: record every step of an operation that has no record yet for this unit
  * index, in one write. Records carry no captured value (booleanValue/numericValue/etc. left
@@ -2997,20 +2329,46 @@ export async function completeAllStepsForUnit(
   };
 }
 
+type QuantityDeps = {
+  client: SupabaseClient<Database>;
+  db: () => Kysely<KyselyDatabase>;
+};
+
+/** A quantity the step order refuses, shaped as the insert results are. */
+export type RefusedQuantity = {
+  data: null;
+  error: { message: string };
+  status: 422;
+};
+
+/** The step-order refusal a Production or Rework quantity meets, or null. */
+async function refuseOutOfOrder(
+  deps: QuantityDeps,
+  data: { companyId: string; jobOperationId: string }
+): Promise<RefusedQuantity | null> {
+  const message = await quantityStepOrderRefusal(deps.db(), {
+    companyId: data.companyId,
+    jobOperationIds: [data.jobOperationId]
+  });
+  return message ? { data: null, error: { message }, status: 422 } : null;
+}
+
 export async function insertReworkQuantity(
-  client: SupabaseClient<Database>,
+  deps: QuantityDeps,
   data: z.infer<typeof nonScrapQuantityValidator> & {
     companyId: string;
     createdBy: string;
   }
 ) {
+  const refused = await refuseOutOfOrder(deps, data);
+  if (refused) return refused;
   const {
     trackedEntityId: _trackedEntityId,
     trackingType: _trackingType,
     ...insert
   } = data;
 
-  return client
+  return deps.client
     .from("productionQuantity")
     .insert(
       sanitize({
@@ -3030,7 +2388,7 @@ function withoutTracking<
 }
 
 export async function insertProductionQuantity(
-  client: SupabaseClient<Database>,
+  deps: QuantityDeps,
   data: z.infer<typeof nonScrapQuantityValidator> & {
     companyId: string;
     createdBy: string;
@@ -3042,7 +2400,9 @@ export async function insertProductionQuantity(
   /** Which surface posted it. Telemetry only — the row cannot tell. */
   source: WorkSource = "mes"
 ) {
-  const result = await client
+  const refused = await refuseOutOfOrder(deps, data);
+  if (refused) return refused;
+  const result = await deps.client
     .from("productionQuantity")
     .insert(
       sanitize({

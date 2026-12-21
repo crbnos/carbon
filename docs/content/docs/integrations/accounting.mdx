@@ -111,6 +111,18 @@ Weekly reconciliation writes the **Sync Tie-Out** report under **Accounting → 
 Use Sync Activity to inspect individual operations. Use Tie-Out to compare ledgers by account and period. Sync Activity links to the integration's tie-out summary.
 </Callout>
 
+## Send files to Xero
+
+Turn on **Send files** in the Xero settings, then **Update**. It is off until you turn it on.
+
+- Each sales invoice's PDF goes onto its invoice in Xero, and each purchase invoice's files onto its bill: the files uploaded on the purchase invoice, and the documents a spend tool attached to it.
+- Files follow a document once it reaches Xero. A voided document's files are not sent.
+- A file already on the Xero document under the same name is not sent again, so a retry or a rerun sends only what is missing.
+- Xero takes at most 10 files on one document, each under 10 MB. A file it refuses shows in **Sync Activity** as a warning with the reason; attach it in Xero by hand and **Skip** the row, or replace it in Carbon and **Retry**.
+- A Xero connection made without file access shows a warning asking for a reconnect. Uninstall and install Xero again with the same organisation; the mappings and settings stay.
+
+To send the files of documents already in Xero, set **Earlier documents from** (YYYY-MM-DD), **Update**, then **Run** on **Send files for earlier documents**. It covers invoices and purchase invoices dated on or after that day, and is safe to run again.
+
 ## Exchange rates
 
 Enable Exchange Rates to refresh currency rates daily. It requires no additional configuration and is available on **every plan**.

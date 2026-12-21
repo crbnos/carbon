@@ -4,20 +4,25 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import {
+  type DocumentTemplateType,
+  documentDefinition,
   documentTemplateTypeSchema,
-  getDocumentLabel,
+  type ResolvedSection,
   resolveTemplate,
+  toDocumentTemplate,
   withBuiltInSections
 } from "@carbon/documents/template";
+import { toCompanyFormats } from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { DocumentTemplateEditor } from "~/components/DocumentTemplateEditor";
+import { DOCUMENT_NAMES } from "~/components/DocumentTemplateEditor/documentNames";
 import { usePermissions } from "~/hooks";
+import { listPreviewEntities } from "~/modules/settings/document-edit.pdf";
 import { documentTemplateValidator } from "~/modules/settings/settings.models";
-import { listPreviewEntities } from "~/modules/settings/settings.service";
 import {
   customFieldNames,
   DOCUMENT_TERMS_FIELD
@@ -25,28 +30,31 @@ import {
 import { getCustomFieldsSchemas } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
+import { requireTemplateType } from "./shared.server";
 
 const logger = getLogger("erp", "settings", "templates");
 
 export const handle: Handle = {
-  breadcrumb: (params: { type?: string }) => getDocumentLabel(params.type ?? "")
+  breadcrumb: (params: { type?: string }) => {
+    const type = documentTemplateTypeSchema.safeParse(params.type);
+    return type.success ? DOCUMENT_NAMES[type.data] : (params.type ?? "");
+  }
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(request, {
     "settings.documentTemplates": "View"
   });
-
-  const documentType = documentTemplateTypeSchema.parse(params.type);
+  const documentType = requireTemplateType(params);
 
   const [
-    stored,
-    sections,
-    customFieldSchemas,
+    storedRead,
+    sectionsRead,
+    customFieldsRead,
     previewEntities,
-    terms,
-    company,
-    companySettings
+    termsRead,
+    companyRead,
+    companySettingsRead
   ] = await Promise.all([
     api.settings.getDocumentTemplate({ documentType }),
     api.settings.getDocumentSections({}),
@@ -66,26 +74,52 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // Company terms setting — seeds the Terms block when it has no content.
     api.settings.getTerms({}),
     api.settings.getCompany({}),
-    // Company's configured label stock — seeds the label-size preview picker.
+    // The formats the template follows, and the label stock that seeds the
+    // label-size preview picker.
     api.settings.getCompanySettings({})
   ]);
+  const context = { companyId, documentType };
+  const stored = editorRead(storedRead, { ...context, read: "template" });
+  const sectionRows = editorRead(sectionsRead, {
+    ...context,
+    read: "sections"
+  });
+  const customFieldSchemas = editorRead(customFieldsRead, {
+    ...context,
+    read: "customFields"
+  });
+  const terms = editorRead(termsRead, { ...context, read: "terms" });
+  const company = editorRead(companyRead, { ...context, read: "company" });
+  const companySettings = editorRead(companySettingsRead, {
+    ...context,
+    read: "companySettings"
+  });
 
   const termsField = DOCUMENT_TERMS_FIELD[documentType];
   const termsSeed = termsField
-    ? ((terms.data as Record<string, JSONContent> | null)?.[termsField] ??
-      undefined)
+    ? ((terms[termsField] ?? undefined) as JSONContent | undefined)
     : undefined;
 
-  const customFields = customFieldNames(
-    customFieldSchemas.data ?? [],
-    documentType
-  );
+  const customFields = customFieldNames(customFieldSchemas, documentType);
 
   const { blocks, theme, settings, headerSectionId, footerSectionId } =
-    resolveTemplate(
-      documentType,
-      (stored.data ?? null) as Parameters<typeof resolveTemplate>[1]
-    );
+    resolveTemplate(documentType, toDocumentTemplate(stored, documentType));
+
+  const sections = withBuiltInSections(
+    sectionRows.map((row): ResolvedSection => ({
+      id: row.id,
+      name: row.name,
+      placement: row.placement as ResolvedSection["placement"],
+      content: row.content as ResolvedSection["content"],
+      config: row.config as ResolvedSection["config"]
+    }))
+  ).map(({ id, name, placement, content, config }) => ({
+    id,
+    name,
+    placement,
+    content,
+    config
+  }));
 
   return {
     documentType,
@@ -94,33 +128,35 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     settings,
     headerSectionId,
     footerSectionId,
-    sections: withBuiltInSections(
-      (sections.data ?? []) as {
-        id: string;
-        name: string;
-        placement: "body" | "header" | "footer";
-        content?: unknown;
-        config?: unknown;
-      }[]
-    ).map((s) => ({
-      id: s.id,
-      name: s.name,
-      placement: s.placement,
-      content: (s as { content?: JSONContent }).content,
-      config: (s as { config?: Record<string, unknown> }).config
-    })),
+    sections,
     customFields,
     previewEntities,
     termsSeed,
-    hasWatermark: Boolean(
-      (company.data as { logoWatermark?: string | null } | null)?.logoWatermark
-    ),
-    initialLabelSizeId:
-      documentType === "trackingLabel"
-        ? ((companySettings.data as { productLabelSize?: string } | null)
-            ?.productLabelSize ?? undefined)
-        : undefined
+    companyFormats: toCompanyFormats(companySettings),
+    hasWatermark: Boolean(company.logoWatermark),
+    initialLabelSizeId: documentDefinition(documentType).printsOnLabelStock
+      ? (companySettings.productLabelSize ?? undefined)
+      : undefined
   };
+}
+
+/** The data of a read the editor cannot open without, or a logged 500. */
+function editorRead<R extends { data: unknown; error: unknown }>(
+  result: R,
+  context: {
+    companyId: string;
+    documentType: DocumentTemplateType;
+    read: string;
+  }
+): Extract<R, { error: null }>["data"] {
+  if (result.error) {
+    logger.error("Failed to load the document template editor", {
+      ...context,
+      error: result.error
+    });
+    throw new Response("The template could not be loaded.", { status: 500 });
+  }
+  return result.data as Extract<R, { error: null }>["data"];
 }
 
 export async function action(args: ActionFunctionArgs) {
@@ -143,6 +179,7 @@ export default function DocumentTemplateRoute() {
     previewEntities,
     termsSeed,
     hasWatermark,
+    companyFormats,
     initialLabelSizeId
   } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
@@ -162,6 +199,7 @@ export default function DocumentTemplateRoute() {
       previewEntities={previewEntities}
       termsSeed={termsSeed as JSONContent | undefined}
       hasWatermark={hasWatermark}
+      companyFormats={companyFormats}
       initialLabelSizeId={initialLabelSizeId}
       canEdit={permissions.has({ "settings.documentTemplates": "Edit" })}
     />

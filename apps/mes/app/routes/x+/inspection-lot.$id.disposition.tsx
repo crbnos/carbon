@@ -434,11 +434,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
         state.operation.operationQuantity ??
         0);
   if (willBeFinished) {
-    const finishResult = await finishJobOperation(serviceRole, {
-      jobOperationId: state.jobOperationId,
-      userId,
-      companyId
-    });
+    const finishResult = await finishJobOperation(
+      { client: serviceRole, db: getDatabaseClient },
+      { jobOperationId: state.jobOperationId, userId, companyId }
+    );
     if (finishResult.error) {
       warnings.push("failed to finish the operation");
     }
@@ -462,7 +461,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   if (warnings.length > 0) {
     throw redirect(
-      willBeFinished ? (origin ?? path.to.operations) : returnTo,
+      willBeFinished ? (origin ?? path.to.authenticatedRoot) : returnTo,
       await flash(
         request,
         error(null, `${message}, but ${warnings.join("; ")}`)
@@ -471,7 +470,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   throw redirect(
-    willBeFinished ? (origin ?? path.to.operations) : returnTo,
+    willBeFinished ? (origin ?? path.to.authenticatedRoot) : returnTo,
     await flash(request, success(message))
   );
 }

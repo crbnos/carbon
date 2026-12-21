@@ -15,6 +15,7 @@ Applies when you write or change a PDF in `packages/documents/src/pdf/`, a QR co
 - Register every block-driven document in `DOCUMENT_PDFS` (`packages/documents/src/pdf/preview-documents.tsx`) with a sample, or the template preview cannot show it.
 - Hand-build a fixed `<Document>`/`<Page>` tree only for a simple label nobody customizes.
 - Export a new PDF component from `packages/documents/src/pdf/index.ts`.
+- Print a date or a number with the document's `formats`, never the browser's locale: `formatDocumentDate`, `formatDocumentQuantity`, `numberLocale` (`@carbon/documents/utils`). Read them with `getPrintedDocument`, or `getCompanyFormats` for a document without a template (`@carbon/lib/document-edit.server`).
 - Wrap a full-page document in `Template` (`pdf/components/Template.tsx`), the page shell with the footer, the repeating header and the themed `tw`.
 - Write a block as `({ block, data }) => JSX.Element | null`, keyed in the document's `registry.tsx`. The driver builds one data bag and hands the same object to every block; do not drill props per section.
 - Keep a part number or other id free of a drawn hyphen: pass `hyphenationCallback` `breakLongItemWord` (a line-item title) or `breakIdWord` (a narrow column of ids), both in `pdf/blocks/itemText.ts`.

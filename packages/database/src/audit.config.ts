@@ -929,6 +929,8 @@ export const fkDisplayRegistry = {
   job: ["jobId"],
   jobMaterial: ["description"],
   jobOperation: ["description"],
+  // No single-column FK points at kanban; listed for the workflow test-run picker.
+  kanban: ["kanbanId"],
   location: ["name"],
   maintenanceDispatch: ["maintenanceDispatchId"],
   maintenanceFailureMode: ["name"],
