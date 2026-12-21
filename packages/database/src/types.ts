@@ -78818,6 +78818,13 @@ export type Database = {
             foreignKeyName: "scrapRequest_jobId_fkey";
             columns: ["jobId"];
             isOneToOne: false;
+            referencedRelation: "materialRequests";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
             referencedRelation: "openProductionOrders";
             referencedColumns: ["id"];
           },
@@ -111110,6 +111117,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "jobs";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequests";
+            referencedColumns: ["jobId"];
           },
           {
             foreignKeyName: "scrapRequest_jobId_fkey";
