@@ -7581,6 +7581,9 @@ msgstr "Cochez les opérations à gauche pour créer le lot."
 msgid "Check Quantity"
 msgstr "Vérifier la quantité"
 
+msgid "Check that the month is still open in your books."
+msgstr "Vérifiez que ce mois est encore ouvert dans vos livres."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Vérifiez les informations ci-dessous. Une facture comptabilisée ne peut plus être modifiée."
 
@@ -30761,6 +30764,9 @@ msgstr "Date d'expédition"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Lignes expédiées pour ce client avec quantité restante à retourner"
 
+msgid "Shipped on"
+msgstr "Expédié le"
+
 msgid "Shipped Qty"
 msgstr "Qté Expédiée"
 
@@ -35276,6 +35282,9 @@ msgstr "Ce numéro de série"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Cette section partagée n'existe plus. Retirez le bloc ou recréez la section."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "Cette expédition est comptabilisée en {postingMonth}"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Cette station exécute du travail soumis à gating d'aptitude — elle ne fonctionne que si un opérateur qualifié est de service ; les opérateurs assignés sur le tableau de charge affinent davantage la main-d'œuvre disponible."

@@ -2183,15 +2183,20 @@ export const updateShipment = defineServiceFn({
  *      assign them, or change the quantity, first. A unit tagged to a line
  *      the shipment no longer has is not on it, and posting clears its tag.
  *   3. The shipment is set Pending (only from Draft or Pending: `conflict`
- *      otherwise). A sales order shipment saves its packing slip on the
- *      order's opportunity.
+ *      otherwise).
  *   4. The shipment is posted: ledger entries, cost of goods, the journal and
  *      tracked entities. A failed post sets it back to Draft.
- *   5. Labels print when the shipping printer auto-prints (and for batches
- *      the post split), acknowledged sales rules are recorded on the order,
- *      and the shipment-posted workflow moment is raised.
+ *   5. A sales order shipment saves its packing slip, dated, on the order's
+ *      opportunity. Labels print when the shipping printer auto-prints (and
+ *      for batches the post split), acknowledged sales rules are recorded on
+ *      the order, and the shipment-posted workflow moment is raised.
  *
- * `postingDate` dates a rental delivery; every other shipment posts today.
+ * `postingDate` (`YYYY-MM-DD`, not after today) is the day a sales order
+ * shipment left, or a rental or contract delivery arrived; omitted, it is
+ * today. A sales order shipment's stock, cost of goods and journal take it.
+ * Once accounting is enabled the date may not be before the cutover or in a
+ * locked or closed period, and a shipment that sells a fixed asset posts
+ * today. Other shipments post today.
  *
  * @mcp
  */
@@ -2439,7 +2444,6 @@ export const postShipment = defineServiceFn({
     let splitEntityIds: string[] = [];
     const posting = await Result.tryPromise({
       try: async () => {
-        await service.savePackingSlip(ctx, shipmentId);
         const posted = await invokePosting(
           ctx,
           "post-shipment",
@@ -2470,6 +2474,8 @@ export const postShipment = defineServiceFn({
     }
 
     if (!failure) {
+      // Saved once posted, so the copy carries the shipment's date.
+      await service.savePackingSlip(ctx, shipmentId);
       await Promise.all([
         service.autoPrint(ctx, {
           sourceDocument: "Shipment",

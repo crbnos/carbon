@@ -41,6 +41,7 @@ import {
   journalReference
 } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -165,7 +166,7 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
-import { credit, debit } from "@carbon/utils/accounting";
+import { credit, debit, postingYearRefusal } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { buildBatchMergeRecords } from "@carbon/utils/batch-merge";
 import { splitPickAcrossMembers } from "@carbon/utils/batch-pick-split";
@@ -263,6 +264,7 @@ import {
   calculateCOGS,
   chunked,
   clearShipmentTags,
+  confirmInvoicePostingPeriod,
   createAdjustmentJournal,
   documentJournalLines,
   type ExpiredEntityPolicy,
@@ -291,6 +293,7 @@ import {
   lockPostable,
   lockUntrackedDraws,
   planUntrackedDraw,
+  refuseClosedPostingPeriod,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
@@ -21825,12 +21828,65 @@ async function adjustmentItemCosts(
 export const postShipmentInput = z.object({
   type: z.enum(["post", "void"]),
   shipmentId: z.string(),
-  /** The delivery date of a rental shipment. Other sources ignore it. */
+  /**
+   * The day a sales order shipment left, or a rental or contract delivery
+   * arrived. Other sources ignore it and post today.
+   */
   postingDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
 });
+
+export const SHIPMENT_DATE_AFTER_TODAY_ERROR =
+  "The shipment date cannot be after today.";
+
+export const SHIPMENT_DATE_FIXED_ASSET_ERROR =
+  "A shipment that sells a fixed asset posts today.";
+
+/**
+ * The past day a sales order shipment left, or null when it posts today. It
+ * needs no permission beyond posting the shipment: it records when the goods
+ * left, and a locked or closed period keeps it out of finished books.
+ *
+ * @throws ValidationRefusal for a malformed or future day, a year before
+ *   1900, one before the cutover, or one in a locked or closed period.
+ */
+async function pastShipmentDate(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    requested: string | undefined;
+    today: string;
+    cutoverDate: string | null;
+  }
+): Promise<string | null> {
+  const { requested, today, cutoverDate } = args;
+  if (!requested || requested === today) return null;
+  let date: CalendarDate;
+  try {
+    date = parseDate(requested);
+  } catch {
+    throw new ValidationRefusal({
+      message: "Use a shipment date in YYYY-MM-DD form."
+    });
+  }
+  if (date.compare(parseDate(today)) > 0) {
+    throw new ValidationRefusal({ message: SHIPMENT_DATE_AFTER_TODAY_ERROR });
+  }
+  const shippedOn = date.toString();
+  const yearRefusal = postingYearRefusal(shippedOn);
+  if (yearRefusal) throw new ValidationRefusal({ message: yearRefusal });
+  if (isBeforeCutover(shippedOn, cutoverDate)) {
+    throw new ValidationRefusal({
+      message: `The shipment date cannot be before the accounting cutover (${cutoverDate}).`
+    });
+  }
+  if (cutoverDate) {
+    await refuseClosedPostingPeriod(db, args.companyId, shippedOn);
+  }
+  return shippedOn;
+}
 
 export const postShipmentPermission = {
   "inventory.shipments": "Edit"
@@ -22157,7 +22213,7 @@ export async function postShipment(
             // company's accounting cutover, Posted after it. Read here to
             // decide whether to resolve a period, and again inside the
             // transaction.
-            const { postingStatus, accountDefaults, dimensions } =
+            const { postingStatus, cutoverDate, accountDefaults, dimensions } =
               await readPostingContext(db, companyId, [
                 "Customer",
                 "CustomerType",
@@ -22170,6 +22226,13 @@ export async function postShipment(
             const dimensionMap = new Map<string, string>(
               dimensions.map((dim) => [dim.entityType, dim.id])
             );
+            const pastDate = await pastShipmentDate(db, {
+              companyId,
+              requested: postingDate,
+              today,
+              cutoverDate
+            });
+            const shippedOn = pastDate ?? today;
 
             const itemLedgerInserts: ItemLedgerInsert[] = [];
 
@@ -22366,7 +22429,7 @@ export async function postShipment(
 
               if (itemTrackingType === "Inventory") {
                 itemLedgerInserts.push({
-                  postingDate: today,
+                  postingDate: shippedOn,
                   itemId: shipmentLine.itemId,
                   quantity: round(-shippedQuantity),
                   locationId: shipmentLine.locationId ?? locationId,
@@ -22388,7 +22451,7 @@ export async function postShipment(
                     )?.["Shipment Line"] === shipmentLine.id
                 )?.id;
                 itemLedgerInserts.push({
-                  postingDate: today,
+                  postingDate: shippedOn,
                   itemId: shipmentLine.itemId,
                   quantity: round(-shippedQuantity),
                   locationId: shipmentLine.locationId ?? locationId,
@@ -22417,7 +22480,7 @@ export async function postShipment(
 
                 lineTracking?.forEach((tracking) => {
                   itemLedgerInserts.push({
-                    postingDate: today,
+                    postingDate: shippedOn,
                     itemId: shipmentLine.itemId,
                     quantity: -1,
                     locationId: shipmentLine.locationId ?? locationId,
@@ -22517,7 +22580,7 @@ export async function postShipment(
                 };
 
                 if (sentComplete && !salesOrderLine.sentDate) {
-                  updates[salesOrderLine.id]!.sentDate = today;
+                  updates[salesOrderLine.id]!.sentDate = shippedOn;
                 }
 
                 return updates;
@@ -22548,6 +22611,13 @@ export async function postShipment(
                 sol.saleQuantity > 0 &&
                 shippedFaSoLineIds.has(sol.id)
             );
+            // The asset's disposal and its depreciation stop on the day the
+            // sale posts, so a past date would end its depreciation early.
+            if (pastDate && faSalesOrderLines.length > 0) {
+              throw new ValidationRefusal({
+                message: SHIPMENT_DATE_FIXED_ASSET_ERROR
+              });
+            }
 
             for (const faSoLine of faSalesOrderLines) {
               const assetRecord = await single<
@@ -22735,9 +22805,10 @@ export async function postShipment(
             // (ClientRead) while the REST hop runs, and any hang there leaves
             // an orphan that exhausts the pool (size 1) for every subsequent
             // post-shipment invocation. A Provisional journal has no
-            // accounting period.
+            // accounting period. A past date's period is resolved in the
+            // transaction instead, holding it open until commit.
             const accountingPeriodId =
-              postingStatus === "Posted"
+              postingStatus === "Posted" && !pastDate
                 ? await getCurrentAccountingPeriod(companyId, db, today)
                 : null;
 
@@ -22747,6 +22818,10 @@ export async function postShipment(
             await db.transaction().execute(async (trx) => {
               await lockPostable(trx, "shipment", shipmentId, companyId);
               await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+              const periodId =
+                postingStatus === "Posted" && pastDate
+                  ? await confirmInvoicePostingPeriod(trx, companyId, pastDate)
+                  : accountingPeriodId;
               await lockOrderLinesAsRead(
                 trx,
                 "salesOrderLine",
@@ -22813,7 +22888,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
-                  postingDate: today,
+                  postingDate: shippedOn,
                   postedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -22902,7 +22977,7 @@ export async function postShipment(
                     itemLedgerItemId: shipmentLine?.itemId ?? null,
                     companyId: splitInfo.companyId,
                     userId,
-                    postingDate: today,
+                    postingDate: shippedOn,
                     childStatus: "Consumed"
                   });
 
@@ -23048,7 +23123,7 @@ export async function postShipment(
                 customerLocationId: salesOrderDelivery.data.dropShipment
                   ? salesOrderDelivery.data.customerLocationId
                   : salesOrder.data.customerLocationId,
-                shippedDate: today
+                shippedDate: shippedOn
               });
 
               if (Object.keys(jobUpdates).length > 0) {
@@ -23102,7 +23177,7 @@ export async function postShipment(
                     remainingQuantity: 0,
                     projectId: null,
                     companyId,
-                    postingDate: today
+                    postingDate: shippedOn
                   })
                   .execute();
               }
@@ -23121,8 +23196,8 @@ export async function postShipment(
               if (journal.lines.length > 0) {
                 await insertShipmentJournal(trx, {
                   journal,
-                  accountingPeriodId,
-                  postingDate: today,
+                  accountingPeriodId: periodId,
+                  postingDate: shippedOn,
                   postingStatus,
                   dimensionIdByEntity: dimensionMap,
                   companyId,
