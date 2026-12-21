@@ -12,7 +12,7 @@ BEGIN
   INTO customer_company_ids
   FROM "userToCompany" 
   WHERE "userId" = auth.uid()::text AND "role" = 'customer'
-    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   SELECT array_agg(ca."customerId"::text)
   INTO customer_ids

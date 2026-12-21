@@ -116926,6 +116926,10 @@ export type Database = {
         Args: { p_receipt_id: string };
         Returns: undefined;
       };
+      request_company_scope: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       resolve_shelf_life_start_for_receipt: {
         Args: { p_item_id: string; p_receipt_id: string };
         Returns: string;

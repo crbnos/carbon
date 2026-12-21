@@ -2018,7 +2018,7 @@ export const manifest = {
    FROM "userToCompany"
   WHERE ("userToCompany"."companyId" IN ( SELECT "userToCompany_1"."companyId"
            FROM "userToCompany" "userToCompany_1"
-          WHERE ("userToCompany_1"."userId" = (( SELECT auth.uid() AS uid))::text) AND ((( SELECT util.request_company_scope() AS request_company_scope) IS NULL) OR ("userToCompany_1"."companyId" = ( SELECT util.request_company_scope() AS request_company_scope)))))))));
+          WHERE ("userToCompany_1"."userId" = (( SELECT auth.uid() AS uid))::text) AND ((( SELECT request_company_scope() AS request_company_scope) IS NULL) OR ("userToCompany_1"."companyId" = ( SELECT request_company_scope() AS request_company_scope)))))))));
   `
   ),
   // Employees read the attributes they manage for themselves, so the self-service path of

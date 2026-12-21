@@ -24,7 +24,7 @@ BEGIN
   INTO employee_companies
   FROM "userToCompany"
   WHERE "userId" = auth.uid()::text AND "role" = 'employee'
-    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   IF employee_companies IS NULL THEN
     RETURN '{}';

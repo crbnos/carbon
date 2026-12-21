@@ -4,7 +4,7 @@
 
 SET lock_timeout = '5s';
 
-CREATE OR REPLACE FUNCTION util.request_company_scope()
+CREATE OR REPLACE FUNCTION public.request_company_scope()
  RETURNS text
  LANGUAGE sql
  STABLE
@@ -14,7 +14,8 @@ AS $function$
   -- its user as before. The token a console terminal gives its pinned operator
   -- is bound: their PIN was checked at that company's kiosk, so it reaches no
   -- other. Every helper that turns the caller into their companies narrows by it.
-  -- Not SECURITY DEFINER and no SET search_path, so Postgres inlines it.
+  -- In public, not util: a policy calls it as the caller, who has no use of
+  -- util. Not SECURITY DEFINER and no SET search_path, so Postgres inlines it.
   SELECT nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'company_id'
 $function$;
 
@@ -50,7 +51,7 @@ BEGIN
     WHERE api_key_company IS NULL
       AND utc."userId" = auth.uid()::text
       AND utc."role" = 'employee'
-      AND (util.request_company_scope() IS NULL OR utc."companyId" = util.request_company_scope())
+      AND (request_company_scope() IS NULL OR utc."companyId" = request_company_scope())
   ) c
   WHERE EXISTS (
     SELECT 1 FROM wanted w
@@ -86,7 +87,7 @@ BEGIN
   INTO user_companies
   FROM "userToCompany"
   WHERE "userId" = auth.uid()::text AND "role" = 'employee'
-    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   RETURN COALESCE(user_companies, '{}');
 END;
@@ -117,9 +118,9 @@ AS $function$
       RAISE EXCEPTION 'Not authorized to read claims for this user'
         USING ERRCODE = 'insufficient_privilege';
     END IF;
-    -- A token bound to one company (util.request_company_scope) reads no other's.
-    IF util.request_company_scope() IS DISTINCT FROM company
-       AND util.request_company_scope() IS NOT NULL THEN
+    -- A token bound to one company (request_company_scope) reads no other's.
+    IF request_company_scope() IS DISTINCT FROM company
+       AND request_company_scope() IS NOT NULL THEN
       RAISE EXCEPTION 'Not authorized to read claims for this company'
         USING ERRCODE = 'insufficient_privilege';
     END IF;
@@ -194,7 +195,7 @@ BEGIN
   INTO user_companies
   FROM "userToCompany"
   WHERE "userId" = auth.uid()::text
-    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   RETURN COALESCE(user_companies, '{}');
 END;
@@ -226,7 +227,7 @@ BEGIN
   INTO employee_companies
   FROM "userToCompany"
   WHERE "userId" = auth.uid()::text AND "role" = 'employee'
-    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   IF employee_companies IS NULL THEN
     RETURN '{}';
@@ -256,7 +257,7 @@ BEGIN
   INTO customer_company_ids
   FROM "userToCompany" 
   WHERE "userId" = auth.uid()::text AND "role" = 'customer'
-    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   SELECT array_agg(ca."customerId"::text)
   INTO customer_ids
@@ -281,7 +282,7 @@ BEGIN
   INTO supplier_company_ids
   FROM "userToCompany" 
   WHERE "userId" = auth.uid()::text AND "role" = 'supplier'
-    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   SELECT array_agg(ca."supplierId"::text)
   INTO supplier_ids
@@ -302,7 +303,7 @@ BEGIN
 END
 $authz$;
 ALTER TABLE public."companyGroup" ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "SELECT" ON "public"."companyGroup" FOR SELECT USING ("id" IN (SELECT "company"."companyGroupId" FROM "public"."company" WHERE "id" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
+CREATE POLICY "SELECT" ON "public"."companyGroup" FOR SELECT USING ("id" IN (SELECT "company"."companyGroupId" FROM "public"."company" WHERE "id" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
 
 -- companyPlan
 DO $authz$
@@ -314,7 +315,7 @@ BEGIN
 END
 $authz$;
 ALTER TABLE public."companyPlan" ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "SELECT" ON "public"."companyPlan" FOR SELECT USING (((SELECT auth.role()) = 'authenticated' AND "id" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
+CREATE POLICY "SELECT" ON "public"."companyPlan" FOR SELECT USING (((SELECT auth.role()) = 'authenticated' AND "id" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
 
 -- companyUsage
 DO $authz$
@@ -326,7 +327,7 @@ BEGIN
 END
 $authz$;
 ALTER TABLE public."companyUsage" ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "SELECT" ON "public"."companyUsage" FOR SELECT USING (((SELECT auth.role()) = 'authenticated' AND "id" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
+CREATE POLICY "SELECT" ON "public"."companyUsage" FOR SELECT USING (((SELECT auth.role()) = 'authenticated' AND "id" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
 
 -- notificationPreference
 DO $authz$
@@ -338,10 +339,10 @@ BEGIN
 END
 $authz$;
 ALTER TABLE public."notificationPreference" ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "SELECT" ON "public"."notificationPreference" FOR SELECT USING (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope())))))));
-CREATE POLICY "INSERT" ON "public"."notificationPreference" FOR INSERT WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope())))))));
-CREATE POLICY "UPDATE" ON "public"."notificationPreference" FOR UPDATE USING ("userId" = ((SELECT auth.uid()))::text) WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope())))))));
-CREATE POLICY "DELETE" ON "public"."notificationPreference" FOR DELETE USING (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope())))))));
+CREATE POLICY "SELECT" ON "public"."notificationPreference" FOR SELECT USING (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope())))))));
+CREATE POLICY "INSERT" ON "public"."notificationPreference" FOR INSERT WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope())))))));
+CREATE POLICY "UPDATE" ON "public"."notificationPreference" FOR UPDATE USING ("userId" = ((SELECT auth.uid()))::text) WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope())))))));
+CREATE POLICY "DELETE" ON "public"."notificationPreference" FOR DELETE USING (("userId" = ((SELECT auth.uid()))::text AND ("companyId" IS NULL OR "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope())))))));
 
 -- pushSubscription
 DO $authz$
@@ -353,10 +354,10 @@ BEGIN
 END
 $authz$;
 ALTER TABLE public."pushSubscription" ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "SELECT" ON "public"."pushSubscription" FOR SELECT USING (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
-CREATE POLICY "INSERT" ON "public"."pushSubscription" FOR INSERT WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
-CREATE POLICY "UPDATE" ON "public"."pushSubscription" FOR UPDATE USING ("userId" = ((SELECT auth.uid()))::text) WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
-CREATE POLICY "DELETE" ON "public"."pushSubscription" FOR DELETE USING (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
+CREATE POLICY "SELECT" ON "public"."pushSubscription" FOR SELECT USING (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
+CREATE POLICY "INSERT" ON "public"."pushSubscription" FOR INSERT WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
+CREATE POLICY "UPDATE" ON "public"."pushSubscription" FOR UPDATE USING ("userId" = ((SELECT auth.uid()))::text) WITH CHECK (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
+CREATE POLICY "DELETE" ON "public"."pushSubscription" FOR DELETE USING (("userId" = ((SELECT auth.uid()))::text AND "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
 
 -- user
 DO $authz$
@@ -389,7 +390,7 @@ ALTER TABLE public."user" ENABLE ROW LEVEL SECURITY;
    FROM "userToCompany"
   WHERE ("userToCompany"."companyId" IN ( SELECT "userToCompany_1"."companyId"
            FROM "userToCompany" "userToCompany_1"
-          WHERE ("userToCompany_1"."userId" = (( SELECT auth.uid() AS uid))::text) AND ((( SELECT util.request_company_scope() AS request_company_scope) IS NULL) OR ("userToCompany_1"."companyId" = ( SELECT util.request_company_scope() AS request_company_scope)))))))));
+          WHERE ("userToCompany_1"."userId" = (( SELECT auth.uid() AS uid))::text) AND ((( SELECT request_company_scope() AS request_company_scope) IS NULL) OR ("userToCompany_1"."companyId" = ( SELECT request_company_scope() AS request_company_scope)))))))));
   
 
 -- userPermission
@@ -402,6 +403,6 @@ BEGIN
 END
 $authz$;
 ALTER TABLE public."userPermission" ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "SELECT" ON "public"."userPermission" FOR SELECT USING ("id" IN (SELECT "userToCompany"."userId" FROM "public"."userToCompany" WHERE "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT util.request_company_scope()) IS NULL OR "companyId" = (SELECT util.request_company_scope()))))));
+CREATE POLICY "SELECT" ON "public"."userPermission" FOR SELECT USING ("id" IN (SELECT "userToCompany"."userId" FROM "public"."userToCompany" WHERE "companyId" IN (SELECT "userToCompany"."companyId" FROM "public"."userToCompany" WHERE ("userId" = ((SELECT auth.uid()))::text AND ((SELECT request_company_scope()) IS NULL OR "companyId" = (SELECT request_company_scope()))))));
 
 RESET lock_timeout;
