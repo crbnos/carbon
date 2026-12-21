@@ -20,8 +20,8 @@ import {
   createWorkCenter,
   journalLinesOf,
   newJournals,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -67,7 +67,7 @@ async function operation(
   }: { job?: Enums["jobStatus"]; operation?: Enums["jobOperationStatus"] } = {}
 ) {
   const { jobId, operationId } = await createJob(f);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status: jobStatus })

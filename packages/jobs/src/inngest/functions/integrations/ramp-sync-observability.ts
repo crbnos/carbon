@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RampApiError } from "@carbon/ee/ramp.server";
+
 export type RampFailureResult = {
   failed: number;
   error?: string;
@@ -19,6 +21,42 @@ export function recordRampFamilyError(
 ): void {
   result.failed += 1;
   result.error = errorMessage(error);
+}
+
+/**
+ * What Sync Activity says when a whole family could not run. Ramp answers a
+ * token that lacks the family's scope with 403 `DEVELOPER_7100`, which only a
+ * reconnect fixes.
+ */
+export function describeRampFamilyError(error: unknown): {
+  errorCode: "RAMP_SCOPE_MISSING" | "RAMP_FAMILY_FAILED";
+  message: string;
+} {
+  const message = errorMessage(error);
+  return error instanceof RampApiError &&
+    error.status === 403 &&
+    error.code === "DEVELOPER_7100"
+    ? {
+        errorCode: "RAMP_SCOPE_MISSING",
+        message: `Ramp refused this sync because the connection lacks a permission. Reconnect Ramp to grant it. ${message}`
+      }
+    : {
+        errorCode: "RAMP_FAMILY_FAILED",
+        message: `This Ramp sync stopped before it finished: ${message}`
+      };
+}
+
+/**
+ * Whether the inbound families write and clear this ledger row themselves:
+ * every pull, and a payment request's push. The push drain owns the rest.
+ */
+export function isRampFamilyOperation(
+  entityType: string,
+  direction: "push-to-accounting" | "pull-from-accounting"
+): boolean {
+  return (
+    direction === "pull-from-accounting" || entityType === "paymentRequest"
+  );
 }
 
 /** Count item/drain failures plus confirmation failures that need attention. */

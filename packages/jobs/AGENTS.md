@@ -22,6 +22,8 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - A permission update with no `actorId` writes nothing (`src/inngest/functions/tasks/update-permissions.ts`).
 - Project billing runs before contract billing, because the contract step ends a contract past its end date (`src/inngest/functions/scheduled/recurring-billing.ts`).
 - One failed source or step of the daily billing job never skips the others (same file).
+- A company's bucket is drained by listing before it is deleted, never with `emptyBucket`, and a failed drain keeps the bucket and the company (`removeCompanyFiles`, `src/inngest/functions/scheduled/purge-company.ts`).
+- A workflow calculation whose read throws fails its node, never the walk (`runOperation`, `src/workflows/actions/operations.ts`).
 - The step ids, their order and the result shape of the Ramp coordinator (`src/inngest/functions/integrations/ramp-sync.ts`) stay as they are when a family module changes.
 
 ## Where to start reading
@@ -32,12 +34,12 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Sending an event from app code: `trigger`, `batchTrigger` (`packages/lib/src/trigger.ts`).
 - The queue drain and its fan-out by handler type: `src/inngest/functions/events/queue.ts`.
 - One workflow run: `src/workflows/engine/execute.ts`, then `getOwnerClient`.
-- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`).
+- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`). A person's send (Post with Email, or the invoice's Send) runs the `sales-invoice-send` function (`src/inngest/functions/tasks/sales-invoice-send.ts`), which calls `emailPostedInvoice` or `sendPostedInvoiceViaStripe`.
 - Table export and bulk actions: `setTableJobHandlers`, `src/table-jobs/` (`packages/jobs/src/table-jobs/handlers.ts`).
 
 ## Domain terms
 
-- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING or ISSUE_SYNC. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
+- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING, ISSUE_SYNC or MOUNT_PUBLISH. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
 - Posting — an ERP operation a job calls in-process through `posting` or `postingOrThrow`. The ERP registers each one at start with `registerPostings`. No HTTP call is made. A posting with a `client` runs as that caller, else as the system.
 - Seam — this package cannot import `~/modules`. The ERP fills `setTableJobHandlers` and `setWorkflowDispatch` in `apps/erp/app/routes/api+/inngest.ts`.
 - Owner-scoped client — a workflow reads and writes business data as its owner, tagged with the run id (`getOwnerClient`). The privileged database is for the run and step ledger only.
@@ -50,7 +52,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 
 ## Never
 
-- Import `@carbon/jobs/inngest` or `@carbon/jobs/integrations` into browser code. App code imports `@carbon/jobs` only.
+- Import `@carbon/jobs/inngest` or `@carbon/jobs/integrations` into browser code. App code imports `@carbon/jobs` only, and `@carbon/jobs/url-guard` from a server action that checks a URL a person typed.
 - Close the shared pool from a job function.
 - Give a workflow action a service-role or untagged client for business data. It bypasses the owner's permissions and the loop guards.
 - Read and replace the whole Ramp metadata object. Use `patchRampCursor`.
@@ -58,6 +60,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Run several companies in one `step.run` of a cron, or let one company's failure throw out of the run. Give each company its own step and catch (`runIsolatedCompanyStep`).
 - Read a key a `step.run` result just gained without a default: a run in flight at deploy replays the step's old memoized output, which lacks it.
 - Read to decide or write the database in an Inngest function body outside `step.run`: the body re-runs after every step. Collect events in the step, then one `step.sendEvent`.
+- Send a company's mail other than through `sendCompanyEmail` (or the `carbon/send-email` event), or an invoice through Stripe other than through `sendPostedSalesInvoiceViaStripe`. A sandbox company (`company.isSandbox`) delivers only to its employees and allowlist (`filterOutbound`), and both apply that gate. `carbon/outbound-mail-through-gate` fails a new sender.
 
 ## How it connects
 

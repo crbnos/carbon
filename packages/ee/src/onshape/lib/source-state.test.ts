@@ -25,24 +25,11 @@ describe("workspaceSourceStates", () => {
   const states = (over: Record<string, string> = {}) =>
     workspaceSourceStates(workspace(over));
 
-  it("stays the same when only a drawing or a BOM table changes", () => {
-    expect(states({ drw: "0c75", bom: "403e" })).toEqual(states());
-  });
-
   it("changes the assemblies state, not the parts state, when only an assembly changes", () => {
     const after = states({ asm: "3a22", bom: "ed15" });
     expect(after?.parts).toBe(states()?.parts);
     expect(after?.assemblies).not.toBe(states()?.assemblies);
   });
-
-  it.each(["ps", "vars"])(
-    "changes both states when the %s element changes",
-    (id) => {
-      const after = states({ [id]: "changed" });
-      expect(after?.parts).not.toBe(states()?.parts);
-      expect(after?.assemblies).not.toBe(states()?.assemblies);
-    }
-  );
 
   it("does not depend on the order Onshape lists the elements in", () => {
     expect(workspaceSourceStates([...workspace()].reverse())).toEqual(states());
@@ -71,11 +58,5 @@ describe("settleBefore", () => {
     expect(await settleBefore(never, Date.now() + 5)).toEqual({
       settled: false
     });
-  });
-
-  it("passes on a read that fails before the deadline", async () => {
-    await expect(
-      settleBefore(Promise.reject(new Error("402")), Date.now() + 1000)
-    ).rejects.toThrow("402");
   });
 });

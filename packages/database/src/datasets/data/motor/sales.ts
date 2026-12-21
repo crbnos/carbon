@@ -1257,6 +1257,7 @@ export const RENTAL_AGREEMENTS: RentalAgreementSpec[] = [
   {
     key: "active",
     customer: "Wabash Industrial Supply",
+    customerReference: "WIS-PO-88213",
     primaryContact: "Boone",
     contacts: [{ contact: "Castellano", role: "Site contact" }],
     status: "Active",

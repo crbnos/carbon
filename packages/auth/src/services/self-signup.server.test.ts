@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 // The edition is read once, at import.
 async function signupDisabled(edition: string) {
@@ -22,6 +22,10 @@ function settings(body: unknown, status = 200) {
 // The first import transforms @carbon/utils and @carbon/logger from scratch,
 // which takes seconds on a busy CI runner. Load them once here, outside every
 // test's timeout; each test still imports a fresh copy of the module.
+beforeAll(async () => {
+  await import("./self-signup.server");
+}, 30_000);
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();

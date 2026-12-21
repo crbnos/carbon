@@ -75,6 +75,13 @@ export const TRANSACTION_SURFACES = [
 ] as const;
 export type TransactionSurface = (typeof TRANSACTION_SURFACES)[number];
 
+/** Whether a stored `enforcementRuleSurface` is one a storage rule may use. */
+export function isTransactionSurface(
+  value: string
+): value is TransactionSurface {
+  return TRANSACTION_SURFACES.some((surface) => surface === value);
+}
+
 /**
  * Sales-document surfaces a SALES rule may opt into — the sales-legal subset of
  * the Postgres ENUM `enforcementRuleSurface`, mirrored by the
@@ -88,6 +95,11 @@ export const SALES_RULE_SURFACES = [
   "salesInvoiceLine"
 ] as const;
 export type SalesRuleSurface = (typeof SALES_RULE_SURFACES)[number];
+
+/** Whether a stored `enforcementRuleSurface` is one a sales rule may use. */
+export function isSalesRuleSurface(value: string): value is SalesRuleSurface {
+  return SALES_RULE_SURFACES.some((surface) => surface === value);
+}
 
 /** Any surface the shared engine can evaluate a compiled rule on. */
 export type RuleSurface = TransactionSurface | SalesRuleSurface;
@@ -127,6 +139,12 @@ export type Condition = {
   field: string;
   op: Operator;
   value?: unknown;
+  /**
+   * Compare with this field in place of `value`: the item's field, with the
+   * bin's in `field` (`canCompareFields`). When it resolves to nothing, the
+   * condition is left out of the rule.
+   */
+  valueField?: string;
 };
 
 export type MatchKind = "all" | "any" | "none";
@@ -273,10 +291,21 @@ const operatorFns: Record<
 
 // Compiler
 
-const compileCondition = (cond: Condition): ((ctx: RuleContext) => boolean) => {
+/** `null`: a field comparison with nothing to compare against, left out of the rule. */
+const compileCondition = (
+  cond: Condition
+): ((ctx: RuleContext) => boolean | null) => {
   const resolve = buildResolver(cond.field);
   const op = operatorFns[cond.op];
   if (!op) return () => false;
+  if (cond.valueField) {
+    const resolveValue = buildResolver(cond.valueField);
+    return (ctx) => {
+      const value = resolveValue(ctx);
+      if (isNullish(value) || value === "") return null;
+      return op(resolve(ctx), value);
+    };
+  }
   const value = cond.value;
   return (ctx) => op(resolve(ctx), value);
 };
@@ -291,20 +320,24 @@ const compilePredicate = (
     return kind === "all" || kind === "none" ? () => true : () => false;
   }
   const fns = ast.conditions.map(compileCondition);
+  // A left-out condition counts for no kind; with every one left out, the rule passes.
   if (kind === "all") {
     return (ctx) => {
       for (let i = 0; i < fns.length; i++) {
-        if (!fns[i]!(ctx)) return false;
+        if (fns[i]!(ctx) === false) return false;
       }
       return true;
     };
   }
   if (kind === "any") {
     return (ctx) => {
+      let judged = false;
       for (let i = 0; i < fns.length; i++) {
-        if (fns[i]!(ctx)) return true;
+        const held = fns[i]!(ctx);
+        if (held) return true;
+        if (held === false) judged = true;
       }
-      return false;
+      return !judged;
     };
   }
   return (ctx) => {
@@ -337,7 +370,8 @@ export const compileRule = (row: StorageRuleRow): CompiledRule => ({
     ? row.conditionAst.conditions
     : []
   )
-    .filter((c) => c.op !== "isSet" && c.op !== "isNotSet")
+    // A field comparison judges an empty side itself: no value to compare passes.
+    .filter((c) => c.op !== "isSet" && c.op !== "isNotSet" && !c.valueField)
     .map((c) => ({ field: c.field, resolve: buildResolver(c.field) })),
   predicate: compilePredicate(row.conditionAst)
 });
@@ -465,8 +499,11 @@ export const interpolateMessage = (
     if (condMatch) {
       const idx = Number(condMatch[1]);
       const prop = condMatch[2] as "field" | "operator" | "value" | "name";
-      const cond = conditions?.[idx];
-      if (!cond) return "—";
+      const stored = conditions?.[idx];
+      if (!stored) return "—";
+      const cond = stored.valueField
+        ? { ...stored, value: buildResolver(stored.valueField)(ctx) }
+        : stored;
       switch (prop) {
         case "field":
           return getFieldDef(cond.field)?.label ?? cond.field;

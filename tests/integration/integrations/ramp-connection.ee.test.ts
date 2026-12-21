@@ -13,15 +13,17 @@ import { rampHealthcheck, rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, describe, vi } from "vitest";
 // Not in the package's exports.
+import { stagePendingOAuthApp } from "@carbon/ee/integrations/pending-app";
 import {
   clearRampConnectionState,
   patchRampConnection,
   patchRampCursor,
-  patchRampOAuthCredentials,
   patchRampRefreshedTokens,
   patchRampSettings,
-  patchRampWebhook
+  patchRampWebhook,
+  saveRampOAuthConnection
 } from "@packages/ee/src/ramp/lib/state";
+import { RAMP_PROVIDER_SCOPES } from "@packages/ee/src/ramp/scopes";
 import { applyPartyContactRequirements } from "@packages/ee/src/sync/party-contact";
 import { createCompany, type Company } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
@@ -100,12 +102,8 @@ async function stored(client: SupabaseClient<Database>, company: Company) {
 const tokenOf = (company: Company) => `access-${company.companyId}`;
 const EXPIRES = "2099-01-01T00:00:00.000Z";
 
-const connect = (
-  client: SupabaseClient<Database>,
-  company: Company,
-  syncMode?: "provider" | "push-only"
-) =>
-  patchRampOAuthCredentials(client, company.companyId, {
+const connect = (company: Company, syncMode?: "provider" | "push-only") =>
+  saveRampOAuthConnection(company.db, company.companyId, {
     credentials: {
       type: "oauth2",
       accessToken: tokenOf(company),
@@ -122,10 +120,10 @@ describe("what each Ramp save owns", () => {
     db
   }) =>
     twoCompanies(db, async (ours, theirs) => {
-      await connect(client, theirs);
+      await connect(theirs);
       const before = await stored(client, theirs);
 
-      await connect(client, ours);
+      await connect(ours);
       await patchRampConnection(client, ours.companyId, "connection-1");
       await patchRampWebhook(client, ours.companyId, {
         webhookId: "webhook-1",
@@ -163,6 +161,7 @@ describe("what each Ramp save owns", () => {
       const column = {
         credentials: {
           type: "oauth2",
+          environment: "production",
           expiresAt: "2099-02-02T00:00:00.000Z"
         },
         connectionId: "connection-1",
@@ -186,11 +185,25 @@ describe("what each Ramp save owns", () => {
       });
       expect(await stored(client, theirs)).toEqual(before);
 
+      // A connect that never came back left its own app staged.
+      await stagePendingOAuthApp(
+        client,
+        ours.companyId,
+        "ramp",
+        {
+          id: "pending-1",
+          environment: "sandbox",
+          clientId: "own-app",
+          clientSecret: "own-secret"
+        },
+        "system"
+      );
       await clearRampConnectionState(client, ours.companyId);
       const cleared = await stored(client, ours);
       expect(cleared.all).not.toHaveProperty("connectionId");
       expect(cleared.all).not.toHaveProperty("webhookId");
       expect(cleared.all).not.toHaveProperty("webhookSecret");
+      expect(cleared.all).not.toHaveProperty("pendingApp");
       expect(cleared.all).toMatchObject({
         credentials: { accessToken: "access-2", refreshToken: "refresh-1" },
         cursors: column.cursors,
@@ -203,14 +216,18 @@ describe("what each Ramp save owns", () => {
     db
   }) =>
     twoCompanies(db, async (ours) => {
-      await connect(client, ours);
-      await patchRampOAuthCredentials(client, ours.companyId, {
+      await connect(ours);
+      await saveRampOAuthConnection(ours.db, ours.companyId, {
         credentials: { type: "oauth2", accessToken: "access-2" },
         updatedBy: "system"
       });
 
       expect((await stored(client, ours)).all).toEqual({
-        credentials: { type: "oauth2", accessToken: "access-2" }
+        credentials: {
+          type: "oauth2",
+          environment: "production",
+          accessToken: "access-2"
+        }
       });
     }));
 });
@@ -235,7 +252,7 @@ describe("rampOnUninstall", () => {
   ) => {
     const business = { connections, webhooks: ["webhook-1", "someone-else"] };
     businesses.set(tokenOf(company), business);
-    await connect(client, company, syncMode);
+    await connect(company, syncMode);
     await patchRampWebhook(client, company.companyId, {
       webhookId: "webhook-1",
       webhookSecret: "whsec_1"
@@ -301,7 +318,7 @@ describe("rampHealthcheck", () => {
       connections: [{ id: "c", status, remote_provider_name: holder }],
       webhooks: []
     });
-    await connect(client, company, syncMode);
+    await connect(company, syncMode);
     return rampHealthcheck(company.companyId, {});
   };
 
@@ -323,13 +340,51 @@ describe("rampHealthcheck", () => {
       expect(
         await check(client, theirs, "Rillet", { syncMode: "push-only" })
       ).toBe(true);
+      // Ramp refuses a token it no longer knows: the fix is a reconnect.
       businesses.delete(tokenOf(theirs));
-      expect(await rampHealthcheck(theirs.companyId, {})).toBe(false);
+      expect(await rampHealthcheck(theirs.companyId, {})).toEqual({
+        healthy: false,
+        reason:
+          "Ramp refused Carbon's access. Uninstall Ramp and connect it again."
+      });
+    }));
+
+  test("names the scopes a reconnect must grant, and does not judge an install with none recorded", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours) => {
+      await patchRampSettings(client, ours.companyId, {
+        metadata: { cardLiabilityAccountId: "card" }
+      });
+      expect(await check(client, ours, "Carbon")).toBe(true);
+      const grant = (grantedScopes: string[]) =>
+        saveRampOAuthConnection(ours.db, ours.companyId, {
+          credentials: {
+            type: "oauth2",
+            accessToken: tokenOf(ours),
+            refreshToken: "refresh-1",
+            expiresAt: EXPIRES
+          },
+          grantedScopes,
+          updatedBy: "system"
+        });
+
+      await grant(
+        RAMP_PROVIDER_SCOPES.filter((scope) => scope !== "repayments:read")
+      );
+      expect(await rampHealthcheck(ours.companyId, {})).toEqual({
+        healthy: false,
+        reason: "Reconnect Ramp to grant: repayments:read"
+      });
+
+      await grant([...RAMP_PROVIDER_SCOPES]);
+      expect(await rampHealthcheck(ours.companyId, {})).toBe(true);
     }));
 
   test("reads the company's own install only", ({ client, db }) =>
     twoCompanies(db, async (ours, theirs) => {
-      await connect(client, theirs);
+      await connect(theirs);
       expect(await getRampIntegration(client, ours.companyId)).toBeNull();
       expect(await rampHealthcheck(ours.companyId, {})).toBe(false);
     }));

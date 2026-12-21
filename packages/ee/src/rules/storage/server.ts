@@ -32,6 +32,7 @@ import {
   buildLineContext,
   type ItemCtxRow,
   itemPostingGroupIdFromEmbed,
+  itemStorageTypeIdFromEmbed,
   type RuleLineInput,
   type StorageUnitCtxRow,
   type WorkCenterCtxRow
@@ -233,31 +234,22 @@ export async function buildConditionValueResolver(
   companyId: string,
   conditions: Iterable<Condition>
 ): Promise<(cond: Condition) => string | undefined> {
-  const byLoader = new Map<ValueOptionsLoader, Set<string>>();
+  // Each loader reads the company's whole list, so only which ones matters.
+  const loaders = new Set<ValueOptionsLoader>();
   for (const cond of conditions) {
     const def = getFieldDef(cond.field);
     if (!def?.valueOptionsLoader) continue;
     if (def.type !== "id" && def.type !== "storageUnit") continue;
     if (LOADERS[def.valueOptionsLoader] === null) continue;
-    if (cond.value == null) continue;
-
-    let bucket = byLoader.get(def.valueOptionsLoader);
-    if (!bucket) {
-      bucket = new Set<string>();
-      byLoader.set(def.valueOptionsLoader, bucket);
-    }
-    if (Array.isArray(cond.value)) {
-      for (const v of cond.value) bucket.add(String(v));
-    } else {
-      bucket.add(String(cond.value));
-    }
+    if (cond.value == null && !cond.valueField) continue;
+    loaders.add(def.valueOptionsLoader);
   }
 
-  if (byLoader.size === 0) return EMPTY_RESOLVER;
+  if (loaders.size === 0) return EMPTY_RESOLVER;
 
   const labels = new Map<ValueOptionsLoader, Map<string, string>>();
   await Promise.all(
-    Array.from(byLoader.keys()).map(async (loader) => {
+    Array.from(loaders).map(async (loader) => {
       const fn = LOADERS[loader]!;
       const rows = await fn(client, companyId);
       const map = new Map<string, string>();
@@ -429,7 +421,7 @@ export async function evaluateLinesForSurface({
             // left as-is and tracked separately rather than changed inside a
             // refactor. Do not copy this shape into a new evaluator.
             .select(
-              "id, type, replenishmentSystem, itemTrackingType, name, readableId, itemCost(itemPostingGroupId)"
+              "id, type, replenishmentSystem, itemTrackingType, name, readableId, itemCost(itemPostingGroupId), itemStorage(storageTypeId)"
             )
             .in("id", Array.from(itemIds))
         : Promise.resolve({ data: [], error: null }),
@@ -464,13 +456,13 @@ export async function evaluateLinesForSurface({
   for (const it of itemsRes.data ?? []) {
     const row = it as unknown as Record<string, unknown>;
     const readable = row.readableId as string | undefined;
-    // Flatten the 1:1 `itemCost` embed's posting group onto the item ctx; drop
-    // the nested object.
-    const { itemCost, ...rest } = row;
+    // Flatten the 1:1 `itemCost` and `itemStorage` embeds onto the item ctx.
+    const { itemCost, itemStorage, ...rest } = row;
     itemsById.set(row.id as string, {
       ...rest,
       id: readable ?? (row.id as string),
-      itemPostingGroupId: itemPostingGroupIdFromEmbed(itemCost) ?? undefined
+      itemPostingGroupId: itemPostingGroupIdFromEmbed(itemCost) ?? undefined,
+      storageTypeId: itemStorageTypeIdFromEmbed(itemStorage)
     });
   }
 
@@ -611,4 +603,53 @@ function* iterateConditions(
     const conds = broadcasts[i]!.conditions;
     for (let j = 0; j < conds.length; j++) yield conds[j]!;
   }
+}
+
+/**
+ * The work center's rules that block moving a material at a job operation
+ * (an issue, or a return to stock), or null when none does or the operation
+ * has no work center. A warning blocks until `acknowledged`; a block always
+ * does. Shared by the MES's issue and the ERP's `production_issueJobMaterial`.
+ */
+export async function workCenterMaterialBlock(args: {
+  client: EvaluateLinesForSurfaceArgs["client"];
+  companyId: string;
+  userId: string;
+  jobOperationId: string;
+  itemId: string;
+  quantity: number;
+  workCenterId: string | null;
+  surface: "materialIssue" | "materialReceive";
+  acknowledged: boolean;
+}): Promise<EvaluateLinesForSurfaceResult | null> {
+  if (!args.workCenterId) return null;
+  const { jobOperationId, itemId, quantity } = args;
+  const evaluated = await evaluateLinesForSurface({
+    client: args.client,
+    companyId: args.companyId,
+    userId: args.userId,
+    targetType: "workCenter",
+    surface: args.surface,
+    lines: [
+      {
+        lineId: jobOperationId,
+        itemId,
+        workCenterId: args.workCenterId,
+        operation: {
+          id: jobOperationId,
+          itemId,
+          quantity,
+          workInstructionId: null
+        },
+        quantity
+      }
+    ]
+  });
+  if (
+    evaluated.violations.length === 0 ||
+    !isBlocked(evaluated.violations, args.acknowledged)
+  ) {
+    return null;
+  }
+  return evaluated;
 }

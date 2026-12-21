@@ -6,29 +6,31 @@ The shipped docs are **light-only**, warm-paper, calm and editorial. The governi
 
 ## Palette — warm paper (light only)
 
-| Role | Hex |
-| --- | --- |
-| Page background | `#FBFBF9` |
-| Paper / header / nav surface | `#F5F5F2` |
-| Ink (body) | `#262323` (+ `rgba(38,35,35,0.7)` / `0.55` / `0.42` for fainter) |
-| Accent — links | `#1E84B0` |
-| Accent — focus / brand highlight | `#00B0FF` |
-| Hairline border (primary) | `#E7E7E3` |
-| Hairline border (subtle / inputs) | `#E3E3DF` |
+The palette is a set of `ed-*` @theme tokens in `docs/app/global.css` (`--color-ed-*`). Read that file for the hex values.
 
-Callout tone fills/borders (Guide `Callout`): neutral `#EFEFEB`/`#DADAD5`, blue `#DFF5FF`/`#A9DAF3`, green `#E4F8DA`/`#A8DB91`, amber `#FFF2D8`/`#E6CFA3` (text `#3583A8`/`#4F9140`/`#9C7136`).
+| Role | Token |
+| --- | --- |
+| Page background | `ed-paper` |
+| Header / nav surface | `#F5F5F2` (inline in `main-header.tsx`) |
+| Ink (body) | `ed-ink` (+ `ed-ink-78` / `-66` / `-60` / `-45` for fainter) |
+| Accent — links | `ed-brand-ink` |
+| Accent — focus / brand highlight | `ed-brand` |
+| Hairline border (primary) | `ed-hairline` |
+| Hairline border (subtle / inputs) | `ed-warm-*` ramp (`ed-warm-300` most often) |
+
+Callout tone fills/borders (Guide `Callout`, via `Badge` tones in `components/editorial/mdx.tsx`): neutral `ed-warm-150`/`ed-warm-400`, blue `ed-blue-bg`/`ed-blue-border`, green `ed-green-bg`/`ed-green-border`, amber `ed-amber-fill`/`ed-amber-stroke`.
 
 There is **no dark mode**. `source.config.ts` even maps both shiki "light" and "dark" to `github-dark-default` because the site is light-only (and a real `github-light` would break the build).
 
 ## Fonts
 
-- **Body:** DM Sans. **Mono:** Fira Code (`--font-mono`). (Not Geist.)
-- Inline code: Fira Code, quiet bg `rgba(38,35,35,0.055)` + 1px border.
+- **Body and display:** Archivo. **Mono:** JetBrains Mono (`font-mono`). Both are self-hosted with `next/font` in `app/layout.tsx`. (Not Geist.)
+- Inline code: JetBrains Mono, quiet bg `rgba(38,35,35,0.055)` + 1px border.
 - Code blocks: dark panel (`github-dark-default`) — used on Reference/API surfaces, not in Guides.
 
-## Styling convention — inline Tailwind arbitrary values
+## Styling convention — `ed-*` tokens
 
-This app is **standalone** — it does **not** import `@carbon/react`, the ERP theme, or shared tokens. Styling is **inline Tailwind arbitrary values**: `text-[15px]`, `bg-[#FBFBF9]`, `border-[#E7E7E3]`, `text-[rgba(38,35,35,0.7)]`, `rounded-[12px]`, `font-[530]`. When you add or edit a component, **match the surrounding component's exact values** (sizes, weights, colors, radii) — copy from a sibling rather than inventing. New `bg-*`/`text-*` palettes are how the warm-paper coherence breaks.
+This app does **not** import `@carbon/react`. `global.css` imports the ERP `theme.css`, then overrides its fonts and palette. Styling uses the **`ed-*` token utilities**: colors (`text-ed-ink`, `bg-ed-paper`, `border-ed-hairline`), sizes (`text-ed-15`) and weights (`font-book`, `font-demi`, `font-semi`). When you add or edit a component, **match the surrounding component's exact tokens** (sizes, weights, colors, radii) — copy from a sibling rather than inventing. New `bg-*`/`text-*` palettes are how the warm-paper coherence breaks.
 
 ## Layout anatomy
 
@@ -41,14 +43,14 @@ This app is **standalone** — it does **not** import `@carbon/react`, the ERP t
 - _Center column_ — `max-w-[620px]` reading measure; a small `label — SLUG` eyebrow pill above the body; the chapter MDX; a "read next (within flow)" link.
 - Chapter/flow switches animate via the **View Transitions API** (reduced-motion → instant). This crossfade is the one real "signature" motion — there is no progress ruler or scroll-reveal.
 
-**Reference page** (`app/docs/layout.tsx`): left `DocsNav` sidebar (280px) · center prose · right "On this page" TOC (232px, ≥xl). Active nav link: `bg-[rgba(0,176,255,0.10)]` + `text-[#1E84B0]` + `font-[530]`.
+**Reference page** (`app/docs/layout.tsx`): left `DocsNav` sidebar (280px) · center prose · right "On this page" TOC (232px, ≥xl). Active nav link: `bg-ed-brand/10` + `text-ed-brand-ink` + `font-demi`.
 
-**API reference** (`app/api-reference/layout.tsx`): left config + nav · center 3-col endpoint docs · right TOC.
+**API reference** (`app/api/layout.tsx`): left config + nav · center 3-col endpoint docs · right TOC.
 
 ## Visual rhythm
 
 - One idea per screen in Guides; whitespace separates thoughts. Generous heading spacing (`pt-[44px]`+).
-- Guide `##` headings are large editorial titles (`text-[32px]`/`md:text-[40px]`); body `text-[15px]`, leading ~1.6.
+- Guide `##` headings are large editorial titles (`text-ed-32`/`md:text-ed-40`); body `text-ed-15`, leading ~1.6.
 - `<Figure>` (registry SVGs) and `<Screenshot>` (placeholder frames) sit in rounded, hairline-bordered cards with a centered caption — the "framed media" treatment, built into the components.
 - Tabular numerals where figures align (quantities, costs).
 
@@ -60,6 +62,6 @@ This app is **standalone** — it does **not** import `@carbon/react`, the ERP t
 
 ## Do / don't
 
-**Do:** match the surrounding component's exact arbitrary values; keep the warm-paper palette; lead Guide chapters with a strong opinionated paragraph; one accent (`#1E84B0`) for interactive/active states.
+**Do:** match the surrounding component's exact `ed-*` tokens; keep the warm-paper palette; lead Guide chapters with a strong opinionated paragraph; one accent (`ed-brand-ink`) for interactive/active states.
 
 **Don't:** import `@carbon/react` or ERP theme tokens here; add a dark mode or a second accent/font; invent `bg-*`/`text-*` colors; add code fences to Guide chapters; reach for the legacy template components — the live components in `docs/components/{editorial,api}/` are the source of truth.

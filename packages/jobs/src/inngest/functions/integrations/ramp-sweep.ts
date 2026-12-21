@@ -16,8 +16,12 @@ import { getIntegrationIdsByRole } from "@carbon/ee";
 import { inngest } from "../../client";
 
 export const rampSweepFunction = inngest.createFunction(
-  { id: "ramp-sweep", retries: 2 },
-  { cron: "0 * * * *" }, // hourly
+  {
+    id: "ramp-sweep",
+    retries: 2,
+    // hourly
+    triggers: { cron: "0 * * * *" }
+  },
   async ({ step }) => {
     const client = getCarbonServiceRole();
 

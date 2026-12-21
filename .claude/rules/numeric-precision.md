@@ -58,8 +58,8 @@ Applies to every price, rate, quantity and amount: how it is stored, rounded, sh
 - No generated percent column that divides: `no-derived-percent-column`.
 - No `Math.round/ceil/floor` or `.toFixed` on values: `no-raw-rounding`.
 - No inline fraction digits: `no-inline-fraction-digits`.
-- No currency string as a JSX child or table cell: `no-currency-string-in-jsx` (also the `carbon` oxlint plugin rule, `ci/checks/oxlint-plugins/carbon.mjs`).
-- A tracked quantity is rounded at persist and compared with `isFullDraw`: `no-unrounded-tracked-quantity`.
+- No currency string as a JSX child or table cell: `carbon/no-currency-string-in-jsx`.
+- A tracked quantity is rounded at persist and compared with `isFullDraw`: `carbon/no-unrounded-tracked-quantity`.
 
 ### Runtime type decoding
 

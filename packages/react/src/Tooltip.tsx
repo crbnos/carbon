@@ -13,15 +13,15 @@ import {
   useContext,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore
 } from "react";
 import { createPortal } from "react-dom";
+import { useIsomorphicLayoutEffect } from "./hooks/useIsomorphicLayoutEffect";
 import { cn } from "./utils/cn";
-import { mergeRefs, type ReactRef, reactNodeToString } from "./utils/react";
+import { mergeRefs, reactNodeToString } from "./utils/react";
 import { useViewport } from "./Viewport";
 
 /**
@@ -130,9 +130,6 @@ const TooltipTextContext = createContext<{
 
 /** True inside the hidden copy, where popup-only parts (the arrow) render nothing. */
 const HiddenCopyContext = createContext(false);
-
-const useIsomorphicLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const noop = () => undefined;
 const subscribeNothing = () => noop;
@@ -321,13 +318,9 @@ type TriggerProps = TooltipPrimitive.Trigger.Props & {
 const TooltipTrigger = forwardRef<HTMLButtonElement, TriggerProps>(
   ({ asChild, children, ...ownProps }, forwardedRef) => {
     const tap = useContext(TapToggleContext);
-    const el = useRef<HTMLElement | null>(null);
+    const el = useRef<HTMLButtonElement | null>(null);
     const ref = useMemo(
-      () =>
-        mergeRefs<HTMLButtonElement>(
-          forwardedRef as ReactRef<HTMLButtonElement>,
-          el as never
-        ),
+      () => mergeRefs<HTMLButtonElement | null>(forwardedRef, el),
       [forwardedRef]
     );
     const rest = useTooltipTextProps(

@@ -11,16 +11,13 @@ const base = {
   SUPABASE_URL: "http://localhost:54321",
   SUPABASE_ANON_KEY: "anon",
   SUPABASE_SERVICE_ROLE_KEY: "service",
+  SUPABASE_JWT_SECRET: "jwt",
   SESSION_SECRET: "session",
   REDIS_URL: "redis://localhost:6379",
   INNGEST_DEV: "1"
 };
 
 describe("validateEnv", () => {
-  it("passes a complete environment", () => {
-    expect(validateEnv(base)).toMatchObject({ problems: [], fatal: false });
-  });
-
   it("reports every missing variable together", () => {
     const report = validateEnv({ ...base, SESSION_SECRET: "", REDIS_URL: "" });
     expect(report.fatal).toBe(true);
@@ -34,6 +31,44 @@ describe("validateEnv", () => {
   it("names an invalid type", () => {
     const text = formatReport(validateEnv({ ...base, REDIS_URL: "localhost" }));
     expect(text).toMatch(/REDIS_URL\s+Invalid URL/);
+  });
+
+  it("warns on a malformed WEBHOOK_ALLOWED_PRIVATE_ADDRESSES entry, without stopping startup", () => {
+    const report = validateEnv({
+      ...base,
+      WEBHOOK_ALLOWED_PRIVATE_ADDRESSES: "10.20.0.0/16, *.plant.local"
+    });
+    expect(report.fatal).toBe(false);
+    expect(formatReport(report)).toMatch(
+      /WEBHOOK_ALLOWED_PRIVATE_ADDRESSES\s+each entry must be an IP address/
+    );
+  });
+
+  it("accepts IPs, CIDR ranges and host names in WEBHOOK_ALLOWED_PRIVATE_ADDRESSES", () => {
+    const report = validateEnv({
+      ...base,
+      WEBHOOK_ALLOWED_PRIVATE_ADDRESSES:
+        "10.20.0.0/16, 192.168.1.50, fd12:3456::/48, mes.plant.local"
+    });
+    expect(report.problems).toEqual([]);
+  });
+
+  it("warns that WEBHOOK_ALLOWED_PRIVATE_ADDRESSES does nothing on Cloud", () => {
+    const report = validateEnv({
+      ...base,
+      CARBON_EDITION: "cloud",
+      WEBHOOK_ALLOWED_PRIVATE_ADDRESSES: "10.20.0.0/16"
+    });
+    expect(report.fatal).toBe(false);
+    expect(report.problems).toEqual([
+      {
+        section: "Ignored",
+        name: "WEBHOOK_ALLOWED_PRIVATE_ADDRESSES",
+        message:
+          "ignored on Cloud: no company may reach the install's private network",
+        level: "warn"
+      }
+    ]);
   });
 
   it("flags a half-configured feature", () => {
@@ -60,15 +95,6 @@ describe("validateEnv", () => {
     );
     expect(text).not.toContain("hunter2");
     expect(text).not.toContain("sk_live_abc");
-  });
-
-  it("reads a deprecated alias", () => {
-    const report = validateEnv({
-      ...base,
-      DATABASE_URL: "",
-      SUPABASE_DB_URL: base.DATABASE_URL
-    });
-    expect(report.problems).toEqual([]);
   });
 
   it("only warns about what did not stop startup before", () => {

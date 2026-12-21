@@ -13,6 +13,21 @@ Search **Purchasing → Purchase Orders** with whatever the packing slip shows: 
 
 **Receive** on an order that already has a Draft receipt opens the oldest Draft receipt instead of starting a second one.
 
+## Import supplier serial numbers
+
+On a **Draft** purchase order receipt with a serial-tracked line, you can type or scan serial numbers or import a CSV. You need **View** and **Create** on Receipts to import. If the import changes a received quantity, you also need **Edit**.
+
+<Steps>
+  <Step>Under **Receipt Lines**, select **Import serial numbers** and choose a CSV with one row per unit.</Step>
+  <Step>Carbon matches the column headings and opens a preview. If a heading is unfamiliar or more than one column matches, choose the correct column and select **Preview**.</Step>
+  <Step>Check the quantities and serial numbers. Expand **Matched columns** to check or change a match. For example, if you scanned two units and the file adds six new serials, you receive eight. A serial already on the draft counts once.</Step>
+  <Step>Select **Apply to draft** to save the serials and quantities together. Review the receipt and select **Post** to receive the units into inventory.</Step>
+</Steps>
+
+For new units with shelf life **Entered At Receipt**, include **Expiration Date** in `YYYY-MM-DD` format. Leave the date blank for other parts.
+
+If any row fails validation, Carbon leaves the draft unchanged. Correct the CSV and select **Replace file** to preview it again.
+
 ## Fields
 
 <FieldTable>
@@ -21,6 +36,10 @@ Search **Purchasing → Purchase Orders** with whatever the packing slip shows: 
   <Field name="Conversion factor" type="number">Converts the supplier's purchase unit to the stock unit.</Field>
   <Field name="Location" type="reference">Where the goods land.</Field>
 </FieldTable>
+
+## A line needs a storage unit
+
+If an item has an active default storage unit at the receiving location, choose a storage unit on the line before posting. Carbon checks the default on the item's **Inventory** tab when you post, even for an older draft. It skips inactive defaults, Non-Inventory items and lines that receive 0. You can still void a receipt without a storage unit.
 
 ## Status
 
@@ -192,6 +211,9 @@ The edit changed a Put Away line's item, From unit or quantity. Those come from 
 
 ### "Cannot void: Put Away … has picked stock. Unpick it first."
 A Put Away transfer of the receipt is still open and has moved some stock. Unpick its lines, then void the receipt. A Put Away that picked nothing is deleted with the void.
+
+### "… has a default storage unit at this location. Choose a storage unit."
+A line has no storage unit, and its item has an active default storage unit at the line's location (`refuseReceiptLinesWithoutDefaultBin`, in the `postReceipt` operation and the posting body). Choose a storage unit on each named line, then post again. Non-Inventory items and lines with received quantity 0 are skipped.
 
 ### "Failed to post receipt"
 The generic wrapper when the posting function fails. Most common underlying causes: the [accounting period](/docs/reference/accounting) for the posting date is closed or locked, or the company's default accounts (inventory, goods received not invoiced) aren't configured — the underlying message is then "Error getting account defaults". Check the period first, then the default accounts, and ask the user for the full error text if they have it.

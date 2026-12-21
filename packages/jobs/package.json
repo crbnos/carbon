@@ -25,7 +25,7 @@
     "@slack/web-api": "catalog:",
     "ai": "catalog:",
     "axios": "catalog:",
-    "inngest": "^3.54.2",
+    "inngest": "^4.27.0",
     "kysely": "catalog:",
     "nanoid": "catalog:",
     "react-email": "catalog:",
@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@carbon/config": "workspace:*",
+    "@inngest/test": "1.0.0",
     "@supabase/functions-js": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@types/pg": "8.15.6",
@@ -55,7 +56,9 @@
     "./events": "./src/events.ts",
     "./integrations": "./src/workflows/integrations/index.ts",
     "./inngest": "./src/inngest/index.ts",
-    "./onshape-assets": "./src/inngest/functions/integrations/onshape-asset-state.ts"
+    "./outbound": "./src/email/outbound.ts",
+    "./onshape-assets": "./src/inngest/functions/integrations/onshape-asset-state.ts",
+    "./url-guard": "./src/workflows/actions/url-guard.ts"
   },
   "main": "./src/index.ts",
   "name": "@carbon/jobs",

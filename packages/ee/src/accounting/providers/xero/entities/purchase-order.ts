@@ -5,6 +5,7 @@
 import type { KyselyTx } from "@carbon/database/client";
 import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { distributeRoundingResidual } from "@carbon/database/precision";
+import { releasePurchaseRequisitions } from "@carbon/database/purchase-requisition";
 import { createMappingService } from "../../../core/external-mapping";
 import {
   type Accounting,
@@ -144,6 +145,43 @@ export function xeroPurchaseOrderLineParts(
     { shipping: false, ...tax, netAmount: goods, taxAmount: split[0]! },
     { shipping: true, ...tax, netAmount: shipping, taxAmount: split[1]! }
   ];
+}
+
+/**
+ * The Xero lines of one PO line from its parts: the goods, naming its item,
+ * then its shipping. `taxTypes` is each part's mapped purchase rate (NONE for
+ * an untaxed legacy line). Pure — exported for tests.
+ */
+export function xeroPurchaseOrderLineItems(
+  line: XeroPurchaseOrderLine,
+  parts: XeroPurchaseOrderLinePart[],
+  taxTypes: string[],
+  itemCode?: string | null
+): Xero.PurchaseOrderLineItem[] {
+  // PO is non-posting — Xero accepts PO lines without AccountCode, so only
+  // send one when the line actually carries an account number (no blunt
+  // default-account-code fallback).
+  const accountCode = line.accountNumber ?? undefined;
+  return parts.map((part, index) => ({
+    ...(part.shipping
+      ? {
+          Description: line.description
+            ? `Shipping: ${line.description}`
+            : "Shipping",
+          Quantity: 1,
+          UnitAmount: part.netAmount
+        }
+      : {
+          Description: line.description ?? undefined,
+          Quantity: line.quantity,
+          UnitAmount: line.unitPrice,
+          ItemCode: itemCode?.slice(0, 30) ?? undefined
+        }),
+    AccountCode: accountCode,
+    TaxAmount: part.taxAmount,
+    LineAmount: part.netAmount,
+    TaxType: taxTypes[index]
+  }));
 }
 
 // Status mapping between Carbon and Xero
@@ -493,31 +531,12 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
           }
         }
 
-        // PO is non-posting — Xero accepts PO lines without AccountCode, so
-        // only send one when the line actually carries an account number
-        // (no blunt default-account-code fallback).
-        const accountCode = line.accountNumber ?? undefined;
-        return lineParts[index]!.map((part, partIndex) => ({
-          ...(part.shipping
-            ? {
-                Description: line.description
-                  ? `Shipping: ${line.description}`
-                  : "Shipping",
-                Quantity: 1,
-                UnitAmount: part.netAmount
-              }
-            : {
-                Description: line.description ?? undefined,
-                Quantity: line.quantity,
-                UnitAmount: line.unitPrice,
-                ItemCode: itemCode?.slice(0, 30) ?? undefined
-              }),
-          AccountCode: accountCode,
-          TaxAmount: part.taxAmount,
-          LineAmount: part.netAmount,
-          // The mapped purchase rate; NONE for an untaxed legacy line.
-          TaxType: taxTypes[index]![partIndex]
-        }));
+        return xeroPurchaseOrderLineItems(
+          line,
+          lineParts[index]!,
+          taxTypes[index]!,
+          itemCode
+        );
       })
     );
     const lineItems = lineItemGroups.flat();
@@ -666,7 +685,23 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
     purchaseOrderId: string,
     lines: Accounting.PurchaseOrderLine[]
   ): Promise<void> {
-    // Delete existing lines
+    // The lines are replaced, so a requisition ordered onto one is back in the
+    // buyer queue: the new lines carry no link to it. The lines are locked
+    // before their requisitions, as a receipt posting to them locks them.
+    await tx
+      .selectFrom("purchaseOrderLine")
+      .select("id")
+      .where("purchaseOrderId", "=", purchaseOrderId)
+      .where("companyId", "=", this.companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    await releasePurchaseRequisitions(tx, {
+      companyId: this.companyId,
+      userId: null,
+      at: new Date().toISOString(),
+      purchaseOrderIds: [purchaseOrderId]
+    });
     await tx
       .deleteFrom("purchaseOrderLine")
       .where("purchaseOrderId", "=", purchaseOrderId)

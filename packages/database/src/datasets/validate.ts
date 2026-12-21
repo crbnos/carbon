@@ -1877,6 +1877,20 @@ export function items(ctx: ValidationCtx): void {
           );
         }
       }
+      if (op.procedure !== undefined && op.workInstruction !== undefined) {
+        fail(
+          `${where} bop order ${op.order}: a job copies the procedure, so the workInstruction would never show`
+        );
+      }
+      for (const piece of (op.workInstruction ?? []).flat()) {
+        if (typeof piece !== "string") {
+          need(
+            "item",
+            `${where} bop order ${op.order} workInstruction`,
+            piece.item
+          );
+        }
+      }
     }
   }
   for (const link of dataset.items.supplierLinks) {

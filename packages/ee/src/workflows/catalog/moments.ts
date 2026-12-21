@@ -52,10 +52,43 @@ export const WORKFLOW_MOMENTS = {
     table: "receipt",
     outputs: { receipt: t.entity("receipt"), postedBy: t.entity("user") }
   },
+  // Raised by `replenishKanban` for each transfer it creates, from a card scan or a
+  // level signal. A stock transfer's created event fires for manual ones too.
+  "inventory.kanbanReplenished": {
+    label: "A kanban creates a stock transfer",
+    table: "stockTransfer",
+    outputs: {
+      stockTransfer: t.entity("stockTransfer"),
+      kanban: t.entity("kanban")
+    }
+  },
   "inventory.shipmentPosted": {
     label: "A shipment is posted",
     table: "shipment",
     outputs: { shipment: t.entity("shipment"), postedBy: t.entity("user") }
+  },
+  // Raised by `orderPurchaseRequisitions` for each requisition it puts on a PO
+  // line; the requisition's `createdBy` is who asked for it.
+  "purchasing.requisitionOrdered": {
+    label: "A purchase requisition is ordered",
+    table: "purchaseRequisition",
+    outputs: {
+      purchaseRequisition: t.entity("purchaseRequisition"),
+      purchaseOrder: t.entity("purchaseOrder"),
+      orderedBy: t.entity("user")
+    }
+  },
+  // Raised when what the requisition asked for came in: its quantity, all of
+  // its PO line, or something before the line or its order was closed. A
+  // voided receipt or a raised quantity moves it back to Ordered.
+  "purchasing.requisitionReceived": {
+    label: "A purchase requisition is received",
+    table: "purchaseRequisition",
+    outputs: {
+      purchaseRequisition: t.entity("purchaseRequisition"),
+      purchaseOrder: t.entity("purchaseOrder"),
+      receivedBy: t.entity("user")
+    }
   },
   "invoicing.salesInvoicePosted": {
     label: "A sales invoice is posted",

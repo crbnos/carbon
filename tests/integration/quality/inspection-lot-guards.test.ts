@@ -14,7 +14,8 @@ import {
   createCompany,
   type Company,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { countUnits } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
@@ -25,7 +26,7 @@ import { vi } from "vitest";
 async function setup(db: Db) {
   const f = await createCompany(db);
   const units = await countUnits(f);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("sequence")
       .values({
@@ -284,7 +285,7 @@ test("a manual inspection takes only an Active plan of the inspected item", asyn
     plan("draft", units.serialItemId, "Draft"),
     plan("active", units.serialItemId, "Active")
   ];
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx.insertInto("inspectionDocument").values(plans).execute()
   );
 
@@ -372,7 +373,7 @@ test("a job lot refuses stale failures in either direction and saves the reviewe
   const passed = units.entity("SN-1");
   const unsampled = units.entity("SN-2");
   const failed = units.entity("SN-3");
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("inspection")
       .values({

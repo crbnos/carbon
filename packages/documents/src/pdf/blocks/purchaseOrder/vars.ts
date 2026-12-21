@@ -2,8 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import type { LineMergeToken, MergeToken } from "../../../template";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../../../utils/formats";
 import {
   getLineDescriptionDetails,
   getLinePartNumber,
@@ -26,7 +29,7 @@ export function buildPurchaseOrderVars(
     | "company"
     | "currencyCode"
     | "approval"
-    | "locale"
+    | "formats"
     | "paymentTerms"
     | "accountsPayableBillingAddress"
     | "numberFormatter"
@@ -37,7 +40,7 @@ export function buildPurchaseOrderVars(
   const loc = data.purchaseOrderLocations;
   const money = (v: number) => data.numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   const shippingCost = po?.supplierShippingCost ?? 0;
   const subtotal = lines.reduce(
@@ -149,7 +152,7 @@ export function buildPurchaseOrderLineVars(
     | "purchaseOrder"
     | "numberFormatter"
     | "rateFormatter"
-    | "locale"
+    | "formats"
     | "partNumberDisplayDraft"
   >
 ): Record<LineMergeToken<"purchaseOrder">, string> {
@@ -208,15 +211,18 @@ export function buildPurchaseOrderLineVars(
   return {
     ...common,
     "line.number": String(rowNumber),
-    "line.quantity": str(line.purchaseQuantity),
+    "line.quantity": formatDocumentQuantity(
+      line.purchaseQuantity,
+      data.formats
+    ),
     "line.unit": str(line.purchaseUnitOfMeasureCode),
-    "line.requiredDate": formatDate(line.requiredDate, undefined, data.locale),
+    "line.requiredDate": formatDocumentDate(line.requiredDate, data.formats),
     "line.unitPrice": data.rateFormatter.format(line.supplierUnitPrice ?? 0),
     "line.netValue": money(
       (line.purchaseQuantity ?? 0) * (line.supplierUnitPrice ?? 0)
     ),
     "line.taxAmount": money(line.supplierTaxAmount ?? 0),
-    "line.taxPercent": str(formatTaxPercent(line.taxPercent, data.locale)),
+    "line.taxPercent": str(formatTaxPercent(line.taxPercent, data.formats)),
     "line.total": money(getLineTotal(line))
   };
 }

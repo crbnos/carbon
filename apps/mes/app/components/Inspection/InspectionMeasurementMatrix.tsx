@@ -175,7 +175,7 @@ function verdictFill(status: string | undefined) {
 // large batches. Implements the same per-cell quiet POST contract as the ERP
 // grid (measurement route for feature cells, sample route for the "Overall
 // result" row) with plain touch-sized cells instead of the ERP Table.
-// Spec: .ai/specs/2026-11-05-inspection-entry-ergonomics.md.
+// Spec: .ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md.
 const InspectionMeasurementMatrix = ({
   inspectionId,
   isReadOnly,

@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundError, ServerFnError } from "@carbon/api/errors";
 import {
   type GateLevel,
   type PermissionRule,
@@ -10,9 +9,14 @@ import {
   rowRule
 } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  type ServiceContext
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
 import { error } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
@@ -31,6 +35,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify, DatabaseError } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { toJson } from "@carbon/database/json";
 import {
@@ -38,6 +43,7 @@ import {
   changeOrderStatus,
   makeMethodStatus
 } from "@carbon/database/lifecycle";
+import { type DatabaseClient, Result } from "@carbon/database/postgrest";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
@@ -57,7 +63,10 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
+import {
+  inspectionSpecColumn,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
 import {
   getReadableIdWithRevision,
   getMaterialId,
@@ -302,7 +311,7 @@ async function requireCompanyPermission(
   client: SupabaseClient<Database>,
   companyId: string,
   permission: string
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const gate = await client.rpc("assert_company_access", {
     p_company_id: companyId,
     p_permission: permission
@@ -321,7 +330,7 @@ async function requireItemPagePermission(
   companyId: string,
   itemIds: string[],
   action: Action
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   if (itemIds.length === 0) return { error: null };
   const items = await client
     .from("item")
@@ -345,11 +354,13 @@ async function requireItemPagePermission(
 
 /** A refusal thrown inside a transaction, which rolls it back. Its message is
  *  written for the person. */
-class RuleRefusal extends Error {}
+class ThrownRefusal extends Error {}
 
 // A thrown Kysely/Postgres error in the { message, code } shape services
 // return. The code is the SQLSTATE (23505 for a taken revision label).
-function writeError(error: unknown): ServiceError {
+function writeError(error: unknown): WriteFailure {
+  // Whole: what `classify` reads (the constraint, the detail) is in its cause.
+  if (DatabaseError.is(error)) return error;
   const code =
     error && typeof error === "object" && "code" in error
       ? String((error as { code: unknown }).code)
@@ -360,15 +371,15 @@ function writeError(error: unknown): ServiceError {
 
 /**
  * The service error of a failed transaction, logged as `failure`: a
- * {@link RuleRefusal} is a rule refusal (a warning), anything else a write
+ * {@link ThrownRefusal} is a rule refusal (a warning), anything else a write
  * failure.
  */
 function transactionError(
   error: unknown,
   failure: string,
   context: Record<string, unknown>
-): ServiceError {
-  if (error instanceof RuleRefusal) {
+): WriteFailure {
+  if (error instanceof ThrownRefusal) {
     logger.warning(failure, { ...context, error });
     return ruleError(error.message);
   }
@@ -573,7 +584,7 @@ export async function createRevision(
       | "thumbnailPath"
       | "mpn"
       | "modelUploadId"
-    > & { looseKit?: boolean };
+    > & { looseKit?: boolean; operatorPicksScrapReplacement?: boolean };
     revision: string;
     createdBy: string;
     // Change-order draft revisions are created inactive so they don't surface
@@ -582,7 +593,7 @@ export async function createRevision(
     active?: boolean;
   }
 ): Promise<
-  { data: { id: string }; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }; error: null } | { data: null; error: WriteFailure }
 > {
   const { item, revision, createdBy, active = true } = args;
   const companyId = item.companyId;
@@ -623,7 +634,7 @@ export async function createRevision(
           .where("companyId", "=", companyId)
           .executeTakeFirst();
         if (source?.readableId !== item.readableId) {
-          throw new RuleRefusal(
+          throw new ThrownRefusal(
             `Material ${item.readableId} was renamed. Send the call again`
           );
         }
@@ -647,6 +658,8 @@ export async function createRevision(
           thumbnailPath: item.thumbnailPath,
           mpn: item.mpn,
           looseKit: item.looseKit ?? false,
+          operatorPicksScrapReplacement:
+            item.operatorPicksScrapReplacement ?? false,
           active,
           modelUploadId: item.modelUploadId,
           companyId,
@@ -765,7 +778,7 @@ export async function deleteConfigurationParameterGroup(
   db: Kysely<KyselyDatabase>,
   args: { id: string; companyId: string }
 ): Promise<
-  { data: { id: string }[]; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }[]; error: null } | { data: null; error: WriteFailure }
 > {
   const { id, companyId } = args;
   // Kysely bypasses RLS: the group's DELETE policy asks for delete on the page
@@ -803,10 +816,10 @@ export async function deleteConfigurationParameterGroup(
         .forUpdate()
         .executeTakeFirst();
       if (!group) {
-        throw new RuleRefusal("Configuration parameter group not found");
+        throw new ThrownRefusal("Configuration parameter group not found");
       }
       if (group.isUngrouped) {
-        throw new RuleRefusal("The Ungrouped group cannot be deleted");
+        throw new ThrownRefusal("The Ungrouped group cannot be deleted");
       }
 
       const parameters = await trx
@@ -825,7 +838,7 @@ export async function deleteConfigurationParameterGroup(
           .where("isUngrouped", "=", true)
           .executeTakeFirst();
         if (!ungrouped) {
-          throw new RuleRefusal(
+          throw new ThrownRefusal(
             "The item has no Ungrouped group to move this group's parameters to"
           );
         }
@@ -886,7 +899,7 @@ export async function deleteItem(
   db: Kysely<KyselyDatabase>,
   id: string,
   companyId: string
-): Promise<{ data: null; error: ServiceError | null }> {
+): Promise<{ data: null; error: WriteFailure | null }> {
   // The item DELETE policy asks for delete on the page of the item's type.
   const permitted = await requireItemPagePermission(
     client,
@@ -1041,13 +1054,13 @@ export async function deleteMethodOperationTool(
   );
 }
 
-export async function deleteUnitOfMeasure(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("unitOfMeasure").delete().eq("id", id).select("id")
-  );
+export function deleteUnitOfMeasure(client: DatabaseClient, id: string) {
+  return client
+    .from("unitOfMeasure")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .single();
 }
 
 export async function getConfigurationRules(
@@ -1087,8 +1100,8 @@ export async function getConsumables(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -1120,7 +1133,9 @@ export async function getItem(client: SupabaseClient<Database>, id: string) {
 
 /**
  * The item's flags: whether sales and purchase lines for it take tax
- * (`taxable`), and whether it is a kit of loose parts (`looseKit`).
+ * (`taxable`), whether it is a kit of loose parts (`looseKit`), and whether
+ * an operator who scraps it may take its replacement from the shelf
+ * (`operatorPicksScrapReplacement`).
  */
 export async function getItemFlags(
   client: SupabaseClient<Database>,
@@ -1129,7 +1144,7 @@ export async function getItemFlags(
 ) {
   return client
     .from("item")
-    .select("taxable, looseKit")
+    .select("taxable, looseKit, operatorPicksScrapReplacement")
     .eq("id", itemId)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -1399,7 +1414,7 @@ export const ITEM_POSTING_GROUPS_PAGING: Paging = {
 export async function getItemPostingGroups(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("itemPostingGroup")
@@ -1727,8 +1742,8 @@ export async function getMaterials(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -1776,7 +1791,7 @@ export const MATERIAL_DIMENSIONS_PAGING: Paging = {
 export async function getMaterialDimensions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; isMetric: boolean }
+  args?: GenericQueryFilters & { search?: string | null; isMetric: boolean }
 ) {
   let query = client
     .from("materialDimensions")
@@ -1830,7 +1845,7 @@ export const MATERIAL_FINISHES_PAGING: Paging = {
 export async function getMaterialFinishes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialFinishes")
@@ -1878,7 +1893,7 @@ export const MATERIAL_FORMS_PAGING: Paging = {
 export async function getMaterialForms(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialForm")
@@ -1919,7 +1934,7 @@ export const MATERIAL_GRADES_PAGING: Paging = {
 export async function getMaterialGrades(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialGrades")
@@ -1974,7 +1989,7 @@ export const MATERIAL_SUBSTANCES_PAGING: Paging = {
 export async function getMaterialSubstances(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialSubstance")
@@ -2021,7 +2036,7 @@ export const METHOD_MATERIALS_PAGING: Paging = { defaultSorts: [] };
 export async function getMethodMaterials(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("methodMaterial")
@@ -2055,7 +2070,8 @@ export async function getMethodMaterials(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getMethodMaterialsByMakeMethod(
@@ -2090,7 +2106,7 @@ export const METHOD_OPERATIONS_PAGING: Paging = {
 export async function getMethodOperations(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("methodOperation")
@@ -2449,8 +2465,8 @@ export async function getParts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2663,9 +2679,9 @@ export async function getServices(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    group: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    group?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2779,8 +2795,8 @@ export async function getTools(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
-    supplierId: string | null;
+    search?: string | null;
+    supplierId?: string | null;
   }
 ) {
   let query = client
@@ -2806,8 +2822,8 @@ export async function getTools(
   return query;
 }
 
-export async function getUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasure(
+  client: DatabaseClient,
   id: string,
   companyId: string
 ) {
@@ -2824,10 +2840,7 @@ export async function getUnitOfMeasure(
  * empty means safe to delete (or id not visible to the caller). RPC-backed so
  * the answer doesn't depend on the caller's module permissions.
  */
-export async function getUnitOfMeasureUsage(
-  client: SupabaseClient<Database>,
-  id: string
-) {
+export function getUnitOfMeasureUsage(client: DatabaseClient, id: string) {
   return client.rpc("get_unit_of_measure_usage", { p_id: id });
 }
 
@@ -2835,10 +2848,10 @@ export const UNIT_OF_MEASURES_PAGING: Paging = {
   defaultSorts: [{ column: "name", ascending: true }]
 };
 
-export async function getUnitOfMeasures(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasures(
+  client: DatabaseClient,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("unitOfMeasure")
@@ -2851,16 +2864,15 @@ export async function getUnitOfMeasures(
     query = query.or(searchFilter(["name", "code"], args.search));
   }
 
-  query = setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
-  return query;
+  return setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
 }
 
 /**
  * Every unit of the company, inactive ones too: records that use an inactive
  * unit still show its name. The unit pickers offer active units only.
  */
-export async function getUnitOfMeasuresList(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasuresList(
+  client: DatabaseClient,
   companyId: string
 ) {
   return client
@@ -2935,7 +2947,7 @@ export async function requireItemConfigurationGroup(
     itemId: string;
     companyId: string;
   }
-): Promise<{ data: null; error: ServiceError | null }> {
+): Promise<{ data: null; error: WriteFailure | null }> {
   if (args.groupId == null) return { data: null, error: null };
   const group = await client
     .from("configurationParameterGroup")
@@ -3309,6 +3321,23 @@ export async function getItemShelfLife(
 }
 
 /**
+ * Fetch the item's storage type. Returns `data: null` (without an error)
+ * when the item has none.
+ */
+export async function getItemStorage(
+  client: SupabaseClient<Database>,
+  itemId: string,
+  companyId: string
+) {
+  return client
+    .from("itemStorage")
+    .select("storageTypeId")
+    .eq("itemId", itemId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+/**
  * Returns true when the item's active make-method has at least one BOM
  * input with a managed shelf-life policy. Used to surface a warning when
  * the user picks a BOM-driven shelf-life mode (Calculated, or Fixed
@@ -3502,7 +3531,7 @@ function shelfLifeSetupOf(item: {
  * Writes the items' shelf-life policy (one setup for all of them) inside the
  * caller's transaction, with the rules of {@link upsertItemShelfLife}. The
  * setup is checked for every item before the one write. Throws
- * {@link RuleRefusal} for a trigger process that is not on an item's recipe.
+ * {@link ThrownRefusal} for a trigger process that is not on an item's recipe.
  */
 async function writeItemShelfLife(
   trx: KyselyTx,
@@ -3547,7 +3576,7 @@ async function writeItemShelfLife(
       .execute();
     const allowed = new Set(pluckUnique(onRecipe, (row) => row.itemId));
     if (itemIds.some((itemId) => !allowed.has(itemId))) {
-      throw new RuleRefusal(
+      throw new ThrownRefusal(
         "Shelf-life trigger process must be one of the operations on this item's recipe"
       );
     }
@@ -3580,7 +3609,7 @@ async function writeItemShelfLife(
 /**
  * Sets the items' default storage unit at its location inside the caller's
  * transaction, as {@link upsertItemDefaultPickMethod} does: no storage unit
- * leaves the pick methods alone. Throws {@link RuleRefusal} for a storage unit
+ * leaves the pick methods alone. Throws {@link ThrownRefusal} for a storage unit
  * that is not the company's.
  */
 async function writeItemDefaultPickMethod(
@@ -3603,7 +3632,7 @@ async function writeItemDefaultPickMethod(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (!storageUnit) {
-    throw new RuleRefusal(`Storage unit ${storageUnitId} not found`);
+    throw new ThrownRefusal(`Storage unit ${storageUnitId} not found`);
   }
 
   await trx
@@ -3636,7 +3665,7 @@ async function writeItemDefaultPickMethod(
  * Writes the items' group (posting group) and unit cost inside the caller's
  * transaction; a field left out of `cost` is left alone. The item insert
  * trigger creates each item's itemCost row, so this updates it. Throws
- * {@link RuleRefusal} for a group that is not the company's (its foreign key
+ * {@link ThrownRefusal} for a group that is not the company's (its foreign key
  * checks only that it exists, and Kysely bypasses RLS) and for an item whose
  * cost row is missing, naming it `label`.
  */
@@ -3662,7 +3691,9 @@ async function writeItemCost(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!group) {
-      throw new RuleRefusal(`Item group ${cost.itemPostingGroupId} not found`);
+      throw new ThrownRefusal(
+        `Item group ${cost.itemPostingGroupId} not found`
+      );
     }
   }
 
@@ -3673,7 +3704,7 @@ async function writeItemCost(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (Number(updated.numUpdatedRows) !== itemIds.length) {
-    throw new RuleRefusal(`Item cost for ${args.label} not found`);
+    throw new ThrownRefusal(`Item cost for ${args.label} not found`);
   }
 }
 
@@ -3697,6 +3728,8 @@ export async function upsertPickMethodWithShelfLife(
     companyId: string;
     userId: string;
     shelfLife: ShelfLifeSetup;
+    /** The item's storage type at every location; null clears it, undefined keeps it. */
+    storageTypeId?: string | null;
   }
 ) {
   const updatedAt = datetime.timestamp();
@@ -3714,7 +3747,7 @@ export async function upsertPickMethodWithShelfLife(
       throw new Error(`Item ${args.itemId} not found`);
     }
 
-    await trx
+    const saved = await trx
       .updateTable("pickMethod")
       .set({
         defaultStorageUnitId: args.defaultStorageUnitId ?? null,
@@ -3728,7 +3761,9 @@ export async function upsertPickMethodWithShelfLife(
       .where("itemId", "=", args.itemId)
       .where("locationId", "=", args.locationId)
       .where("companyId", "=", args.companyId)
-      .execute();
+      .returning("itemId")
+      .executeTakeFirst();
+    if (!saved) throw new NotFoundRefusal({ message: "Pick method not found" });
 
     await writeItemShelfLife(trx, {
       itemIds: [args.itemId],
@@ -3737,7 +3772,60 @@ export async function upsertPickMethodWithShelfLife(
       updatedAt,
       shelfLife: args.shelfLife
     });
+
+    if (args.storageTypeId !== undefined) {
+      await writeItemStorage(trx, {
+        itemId: args.itemId,
+        companyId: args.companyId,
+        userId: args.userId,
+        updatedAt,
+        storageTypeId: args.storageTypeId || null
+      });
+    }
   });
+}
+
+/**
+ * Sets or clears the item's storage type inside the caller's transaction.
+ * Throws {@link ThrownRefusal} for a storage type that is not the company's.
+ */
+async function writeItemStorage(
+  trx: KyselyTx,
+  args: {
+    itemId: string;
+    companyId: string;
+    userId: string;
+    updatedAt: string;
+    storageTypeId: string | null;
+  }
+) {
+  const { itemId, companyId, userId, updatedAt, storageTypeId } = args;
+  if (!storageTypeId) {
+    await trx
+      .deleteFrom("itemStorage")
+      .where("itemId", "=", itemId)
+      .where("companyId", "=", companyId)
+      .execute();
+    return;
+  }
+
+  const storageType = await trx
+    .selectFrom("storageType")
+    .select("id")
+    .where("id", "=", storageTypeId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!storageType) throw new ThrownRefusal("Storage type not found");
+
+  await trx
+    .insertInto("itemStorage")
+    .values({ itemId, companyId, storageTypeId, createdBy: userId })
+    .onConflict((oc) =>
+      oc
+        .columns(["itemId", "companyId"])
+        .doUpdateSet({ storageTypeId, updatedBy: userId, updatedAt })
+    )
+    .execute();
 }
 
 /**
@@ -3878,7 +3966,7 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
     .execute();
 }
 
-type ServiceError = PostgrestError | { message: string; code?: string };
+type WriteFailure = PostgrestError | { message: string; code?: string };
 
 /**
  * Resolves the typed item (part, material, tool, consumable, service) an
@@ -3897,7 +3985,7 @@ async function resolveTypedItem(
   }
 ): Promise<
   | { data: { readableId: string; itemIds: string[] }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const byId = await client
     .from("item")
@@ -3946,7 +4034,7 @@ async function resolveTypedItemRevision(
   }
 ): Promise<
   | { data: { id: string; readableId: string }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const item = await resolveTypedItem(client, args);
   if (item.error) return item;
@@ -3984,7 +4072,7 @@ async function updateTypedItem(
   }
 ): Promise<
   | { data: { id: string; readableId: string }; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const resolved = await resolveTypedItemRevision(client, args);
   if (resolved.error) return resolved;
@@ -4021,6 +4109,11 @@ const typedItemTables = {
 } as const;
 
 /** The fields a part, tool or consumable is created with. */
+/** An API call may leave out the shelf-life checkbox a form always posts. */
+type ItemWrite<T> = Omit<T, "shelfLifeCalculateFromBom"> & {
+  shelfLifeCalculateFromBom?: boolean;
+};
+
 type NewTypedItem = Pick<
   z.infer<typeof itemValidator>,
   | "id"
@@ -4037,8 +4130,8 @@ type NewTypedItem = Pick<
   | "shelfLifeDays"
   | "shelfLifeTriggerProcessId"
   | "shelfLifeTriggerTiming"
-  | "shelfLifeCalculateFromBom"
 > & {
+  shelfLifeCalculateFromBom?: boolean;
   revision?: string;
   modelUploadId?: string;
   lotSize?: number;
@@ -4063,7 +4156,7 @@ export async function insertTypedItem(
   type: "Part" | "Tool" | "Consumable",
   item: NewTypedItem
 ): Promise<
-  { data: { id: string }; error: null } | { data: null; error: ServiceError }
+  { data: { id: string }; error: null } | { data: null; error: WriteFailure }
 > {
   const { companyId, createdBy } = item;
   // Kysely bypasses RLS: the item INSERT policy asks for create on the page
@@ -4100,7 +4193,10 @@ export async function insertTypedItem(
         .executeTakeFirstOrThrow();
 
       // A type row left by the number's deleted items is taken over.
-      const typed = { createdBy, customFields: toJson(item.customFields) };
+      const typed = {
+        createdBy,
+        customFields: toJson(item.customFields ?? null)
+      };
       await trx
         .insertInto(typedItemTables[type])
         .values({ id: item.id, companyId, ...typed })
@@ -4167,7 +4263,7 @@ export async function insertTypedItem(
  */
 export async function upsertConsumable(
   client: SupabaseClient<Database>,
-  consumable: z.infer<typeof consumableValidator> & {
+  consumable: ItemWrite<z.infer<typeof consumableValidator>> & {
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -4322,8 +4418,8 @@ export async function resolveItemIdFromExtractedText(
   client: SupabaseClient<Database>,
   companyId: string,
   party:
-    | { type: "customer"; id: string | null | undefined }
-    | { type: "supplier"; id: string | null | undefined },
+    | { type: "customer"; id?: string | null }
+    | { type: "supplier"; id?: string | null },
   candidates: Array<string | null | undefined>
 ): Promise<string | null> {
   if (party.id) {
@@ -4408,7 +4504,7 @@ export async function upsertPart(
         id: part.id,
         companyId: part.companyId,
         createdBy: part.createdBy,
-        customFields: part.customFields
+        customFields: part.customFields ?? null
       }),
       client
         .from("itemCost")
@@ -4521,7 +4617,7 @@ export async function upsertPart(
  */
 export async function updateItem(
   client: SupabaseClient<Database>,
-  item: z.infer<typeof itemValidator> & {
+  item: ItemWrite<z.infer<typeof itemValidator>> & {
     companyId: string;
     type: Database["public"]["Enums"]["itemType"];
   }
@@ -4582,6 +4678,22 @@ export async function upsertItemCost(
     .from("itemCost")
     .update(sanitize(itemCost))
     .eq("itemId", itemCost.itemId);
+}
+
+/** A loader can race a save after reading an absent pick method. Never replace the winner. */
+export function initializePickMethod(
+  client: SupabaseClient<Database>,
+  key: {
+    itemId: string;
+    locationId: string;
+    companyId: string;
+    createdBy: string;
+  }
+) {
+  return client.from("pickMethod").upsert(key, {
+    onConflict: "itemId,locationId",
+    ignoreDuplicates: true
+  });
 }
 
 export async function upsertPickMethod(
@@ -4933,7 +5045,12 @@ export async function upsertItemCustomerPart(
 
 export async function upsertItemUnitSalePrice(
   client: SupabaseClient<Database>,
-  itemUnitSalePrice: z.infer<typeof itemUnitSalePriceValidator> & {
+  itemUnitSalePrice: Omit<
+    z.infer<typeof itemUnitSalePriceValidator>,
+    "laborWarrantyMonths" | "partsWarrantyMonths"
+  > & {
+    laborWarrantyMonths?: number | null;
+    partsWarrantyMonths?: number | null;
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -4988,7 +5105,7 @@ export async function createMakeMethodVersion(
       };
       error: null;
     }
-  | { data: null; error: ServiceError | ServerFnError }
+  | { data: null; error: WriteFailure | ServiceError }
 > {
   const { copyFromId, version, companyId, createdBy } = args;
 
@@ -5020,74 +5137,73 @@ export async function createMakeMethodVersion(
     if (canActivate.error) return { data: null, error: canActivate.error };
   }
 
-  try {
-    const draftId = await withTransaction(db, async (trx) => {
-      // Read under the lock an activation takes: the source goes Active only
-      // while no other version of the item is.
-      const setActive =
-        activate &&
-        !(
-          await sharedPostings.lockItemMakeMethods(trx, {
-            itemIds: [source.data.itemId],
-            companyId
+  const created = await Result.tryPromise({
+    try: () =>
+      withTransaction(db, async (trx) => {
+        // Read under the lock an activation takes: the source goes Active only
+        // while no other version of the item is.
+        const setActive =
+          activate &&
+          !(
+            await sharedPostings.lockItemMakeMethods(trx, {
+              itemIds: [source.data.itemId],
+              companyId
+            })
+          ).some(
+            (method) => method.id !== copyFromId && method.status === "Active"
+          );
+
+        const draft = await trx
+          .insertInto("makeMethod")
+          .values({
+            itemId: source.data.itemId,
+            customFields: toJson(source.data.customFields),
+            tags: source.data.tags,
+            changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
+            status: "Draft",
+            version,
+            companyId,
+            createdBy
           })
-        ).some(
-          (method) => method.id !== copyFromId && method.status === "Active"
-        );
+          .returning("id")
+          .executeTakeFirstOrThrow();
 
-      const draft = await trx
-        .insertInto("makeMethod")
-        .values({
-          itemId: source.data.itemId,
-          customFields: toJson(source.data.customFields),
-          tags: source.data.tags,
-          changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
-          status: "Draft",
-          version,
+        if (setActive) {
+          // A source set Active meanwhile, or archived behind a newer Active, is
+          // not outranked by the new Draft either: nothing to refuse.
+          await trx
+            .updateTable("makeMethod")
+            .set({ status: "Active" })
+            .where("id", "=", copyFromId)
+            .where("companyId", "=", companyId)
+            .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
+            .execute();
+        }
+
+        const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
+          sourceId: copyFromId,
+          targetId: draft.id,
+          billOfMaterial: true,
+          billOfProcess: true,
+          parameters: true,
+          tools: true,
+          steps: true,
+          workInstructions: true,
           companyId,
-          createdBy
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
+          userId: createdBy
+        });
+        if (copy.error) throw copy.error;
 
-      if (setActive) {
-        // A source set Active meanwhile, or archived behind a newer Active, is
-        // not outranked by the new Draft either: nothing to refuse.
-        await trx
-          .updateTable("makeMethod")
-          .set({ status: "Active" })
-          .where("id", "=", copyFromId)
-          .where("companyId", "=", companyId)
-          .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
-          .execute();
-      }
-
-      const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
-        sourceId: copyFromId,
-        targetId: draft.id,
-        billOfMaterial: true,
-        billOfProcess: true,
-        parameters: true,
-        tools: true,
-        steps: true,
-        workInstructions: true,
-        companyId,
-        userId: createdBy
-      });
-      if (copy.error) throw copy.error;
-
-      return draft.id;
-    });
-
-    return {
-      data: { id: draftId, itemId: source.data.itemId, type: source.data.type },
-      error: null
-    };
-  } catch (error) {
+        return draft.id;
+      }),
+    catch: (error) => error
+  });
+  if (created.isErr()) {
+    const { error } = created;
     // The copy's refusal, with the status its category is read from.
-    if (error instanceof ServerFnError) return { data: null, error };
+    if (isServiceError(error)) return { data: null, error };
     // A taken version number is the caller's to retry.
-    if (!isUniqueViolation(error)) {
+    if (classify(error)?.kind !== "duplicate") {
       logger.error("Failed to create make method version", {
         companyId,
         copyFromId,
@@ -5097,6 +5213,15 @@ export async function createMakeMethodVersion(
     }
     return { data: null, error: writeError(error) };
   }
+
+  return {
+    data: {
+      id: created.value,
+      itemId: source.data.itemId,
+      type: source.data.type
+    },
+    error: null
+  };
 }
 
 /**
@@ -5181,17 +5306,26 @@ async function resolveMethodMaterialStorageUnitIds(
   return current;
 }
 
+/** An API call may leave out `kit`, and sends `storageUnitIds` unchecked: the write normalizes it. */
+type MethodMaterialWrite = Omit<
+  z.infer<typeof methodMaterialValidator>,
+  "id" | "kit" | "storageUnitIds"
+> & {
+  kit?: boolean;
+  storageUnitIds?: Record<string, unknown> | null;
+};
+
 export async function upsertMethodMaterial(
   client: SupabaseClient<Database>,
 
   methodMaterial:
-    | (Omit<z.infer<typeof methodMaterialValidator>, "id"> & {
+    | (MethodMaterialWrite & {
         id?: string;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof methodMaterialValidator> & {
+    | (MethodMaterialWrite & {
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -5639,7 +5773,12 @@ export async function setMethodCorrectionTrigger(
 export async function upsertMethodOperationStep(
   client: SupabaseClient<Database>,
   methodOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof operationStepValidator>,
+        "id" | "minValue" | "maxValue"
+      > & {
+        minValue?: number | null;
+        maxValue?: number | null;
         companyId: string;
         createdBy: string;
       })
@@ -5648,26 +5787,36 @@ export async function upsertMethodOperationStep(
         "id" | "minValue" | "maxValue"
       > & {
         id: string;
-        minValue: number | null;
-        maxValue: number | null;
+        minValue?: number | null;
+        maxValue?: number | null;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in methodOperationStep) {
-    const { photoCaptures, ...step } = methodOperationStep;
+    const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
     return client
       .from("methodOperationStep")
-      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      .insert({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
       .select("id")
       .single();
   }
 
-  const { photoCaptures, ...step } = methodOperationStep;
+  const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
   return client
     .from("methodOperationStep")
     .update(
-      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      sanitize({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
     )
     .eq("id", step.id)
     .select("id")
@@ -5717,6 +5866,8 @@ export async function duplicateMethodOperationStep(
       maxValue: src.maxValue,
       listValues: src.listValues,
       photoCaptures: src.photoCaptures,
+
+      inspectionSpec: src.inspectionSpec,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy
@@ -5833,7 +5984,7 @@ export async function upsertMethodOperationStepSlide(
         >["annotations"];
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in slide) {
@@ -5862,7 +6013,7 @@ export async function upsertMethodOperationParameter(
     | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in methodOperationParameter) {
@@ -5891,7 +6042,7 @@ export async function upsertMethodOperationTool(
     | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in methodOperationTool) {
@@ -6025,7 +6176,7 @@ async function materialIdsAreGenerated(
   client: SupabaseClient<Database>,
   companyId: string
 ): Promise<
-  { data: boolean; error: null } | { data: null; error: ServiceError }
+  { data: boolean; error: null } | { data: null; error: WriteFailure }
 > {
   const settings = await client
     .from("companySettings")
@@ -6042,7 +6193,7 @@ async function getMaterialPropertyValues(
   companyId: string
 ): Promise<
   | { data: MaterialPropertyValues; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const material = await client
     .from("material")
@@ -6065,7 +6216,7 @@ async function getMaterialPropertyLookups(
   values: MaterialPropertyValues
 ): Promise<
   | { data: MaterialPropertyLookups; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const visible = `companyId.eq.${companyId},companyId.is.null`;
   const none = { data: null, error: null };
@@ -6148,7 +6299,7 @@ async function planMaterialPropertyChanges(
   }
 ): Promise<
   | { data: MaterialPropertyPlan; error: null }
-  | { data: null; error: ServiceError }
+  | { data: null; error: WriteFailure }
 > {
   const { next, changed } = resolveMaterialProperties(
     args.current,
@@ -6202,7 +6353,7 @@ export async function planNewMaterial(
     Record<MaterialPropertyField, string | null>
   >
 ): Promise<
-  { data: NewMaterialPlan; error: null } | { data: null; error: ServiceError }
+  { data: NewMaterialPlan; error: null } | { data: null; error: WriteFailure }
 > {
   const generatedIds = await materialIdsAreGenerated(
     client,
@@ -6264,7 +6415,7 @@ export async function lockMaterialReadableIds(
 async function requireMaterialUpdatable(
   client: SupabaseClient<Database>,
   args: { readableId: string; companyId: string; updatedBy: string }
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const probe = await client
     .from("material")
     .update({ updatedBy: args.updatedBy, updatedAt: datetime.timestamp() })
@@ -6290,7 +6441,7 @@ async function writeMaterialIdentity(
   const newReadableId = args.newReadableId ?? readableId;
   const renamed = newReadableId !== readableId;
   if (!newReadableId) {
-    throw new RuleRefusal("Material ID cannot be empty");
+    throw new ThrownRefusal("Material ID cannot be empty");
   }
   if (!renamed && args.name === undefined && !Object.keys(changes).length) {
     return readableId;
@@ -6309,7 +6460,7 @@ async function writeMaterialIdentity(
       .where("type", "=", "Material")
       .executeTakeFirst();
     if (taken) {
-      throw new RuleRefusal(`Material ${newReadableId} already exists`);
+      throw new ThrownRefusal(`Material ${newReadableId} already exists`);
     }
   }
 
@@ -6320,7 +6471,7 @@ async function writeMaterialIdentity(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (Number(material.numUpdatedRows) !== 1) {
-    throw new RuleRefusal(`Material ${readableId} not found`);
+    throw new ThrownRefusal(`Material ${readableId} not found`);
   }
 
   if (renamed || args.name !== undefined) {
@@ -6350,7 +6501,7 @@ async function getNewMaterialSizes(
     sizes: string[];
   }
 ): Promise<
-  { data: string[]; error: null } | { data: null; error: ServiceError }
+  { data: string[]; error: null } | { data: null; error: WriteFailure }
 > {
   const existing = await client
     .from("item")
@@ -6407,7 +6558,8 @@ async function getNewMaterialSizes(
 export async function updateMaterial(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  material: z.infer<typeof materialValidator> & {
+  material: Omit<ItemWrite<z.infer<typeof materialValidator>>, "name"> & {
+    name?: string;
     companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
@@ -6500,7 +6652,12 @@ export async function updateMaterial(
 
       await trx
         .updateTable("item")
-        .set({ ...itemUpdate, updatedBy, updatedAt })
+        .set({
+          ...itemUpdate,
+          name: itemUpdate.name ?? undefined,
+          updatedBy,
+          updatedAt
+        })
         .where("id", "=", itemId)
         .where("companyId", "=", companyId)
         .execute();
@@ -6568,7 +6725,12 @@ export async function updateMaterial(
 export async function insertMaterial(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  material: z.infer<typeof materialValidator> & {
+  material: Omit<
+    ItemWrite<z.infer<typeof materialValidator>>,
+    "id" | "name"
+  > & {
+    id?: string;
+    name?: string;
     companyId: string;
     createdBy: string;
     customFields?: NonNullable<Json>;
@@ -6581,7 +6743,7 @@ export async function insertMaterial(
   }
 ): Promise<{
   data: { id: string } | null;
-  error: ServiceError | null;
+  error: WriteFailure | null;
 }> {
   const { companyId, createdBy } = material;
   const { readableId, name } = plan;
@@ -6608,7 +6770,7 @@ export async function insertMaterial(
         .where("type", "=", "Material")
         .executeTakeFirst();
       if (taken) {
-        throw new RuleRefusal(`Material ${readableId} already exists`);
+        throw new ThrownRefusal(`Material ${readableId} already exists`);
       }
 
       const items = await trx
@@ -6650,7 +6812,7 @@ export async function insertMaterial(
       const properties = {
         ...plan.properties,
         createdBy,
-        customFields: toJson(material.customFields)
+        customFields: toJson(material.customFields ?? null)
       };
       await trx
         .insertInto("material")
@@ -6927,7 +7089,7 @@ export const MATERIAL_TYPES_PAGING: Paging = { defaultSorts: [] };
 export async function getMaterialTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("materialTypes")
@@ -7043,12 +7205,12 @@ export async function upsertService(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   service:
-    | (z.infer<typeof serviceValidator> & {
+    | (ItemWrite<z.infer<typeof serviceValidator>> & {
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (z.infer<typeof serviceValidator> & {
+    | (ItemWrite<z.infer<typeof serviceValidator>> & {
         companyId: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7103,7 +7265,7 @@ export async function upsertService(
         serviceType: "External",
         companyId: service.companyId,
         createdBy: service.createdBy,
-        customFields: service.customFields
+        customFields: service.customFields ?? null
       }),
       client
         .from("itemCost")
@@ -7257,15 +7419,17 @@ export async function updateUnitsOfMeasureActive(
     .select("id");
 }
 
-export async function upsertUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function upsertUnitOfMeasure(
+  client: DatabaseClient,
   unitOfMeasure:
-    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
+    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id" | "active"> & {
+        active?: boolean;
         companyId: string;
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
+    | (Omit<z.infer<typeof unitOfMeasureValidator>, "id" | "active"> & {
+        active?: boolean;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -7367,7 +7531,7 @@ export const CHANGE_NOTICES_PAGING: Paging = {
 export async function getChangeNotices(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrders")
@@ -7639,7 +7803,7 @@ export const CHANGE_NOTICE_TYPES_PAGING: Paging = {
 export async function getChangeNoticeTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrderType")
@@ -7921,9 +8085,9 @@ export async function createChangeNoticeDraftMethod(
         draftId = res.data.id;
         break;
       }
-      // 23505 = unique_violation (makeMethod_unique_itemId_version); a parallel
-      // CO grabbed this number first — recompute the next free version + retry.
-      if (isUniqueViolation(res.error)) {
+      // A duplicate on makeMethod_unique_itemId_version: a parallel CO grabbed
+      // this number first — recompute the next free version + retry.
+      if (classify(res.error)?.kind === "duplicate") {
         const latest = await getActiveMakeMethodId(client, itemId, companyId);
         nextVersion = (latest?.maxVersion ?? nextVersion) + 1;
         continue;
@@ -8084,6 +8248,7 @@ export async function createChangeNoticeDraftMethod(
       thumbnailPath: source.data.thumbnailPath,
       mpn: source.data.mpn,
       looseKit: source.data.looseKit,
+      operatorPicksScrapReplacement: source.data.operatorPicksScrapReplacement,
       active: false,
       revisionStatus: "Design",
       changeOrderId: changeNoticeId,
@@ -8216,7 +8381,7 @@ async function discardChangeNoticeDrafts(
   db: Kysely<KyselyDatabase>,
   drafts: ChangeNoticeDraft[],
   companyId: string
-): Promise<{ error: ServiceError | null }> {
+): Promise<{ error: WriteFailure | null }> {
   const { itemIds, makeMethodIds } = changeNoticeDraftIds(drafts);
   if (itemIds.length === 0 && makeMethodIds.length === 0) {
     return { error: null };
@@ -8519,7 +8684,7 @@ export async function updateChangeNoticeAffectedItemChangeType(
         .returning("id")
         .execute();
       if (swapped.length === 0) {
-        throw new RuleRefusal(changeNoticeUpdatedElsewhere);
+        throw new ThrownRefusal(changeNoticeUpdatedElsewhere);
       }
       await deleteChangeNoticeDrafts(trx, [previous], companyId);
     });
@@ -9068,7 +9233,7 @@ export const CHANGE_NOTICE_REQUIRED_ACTIONS_PAGING: Paging = {
 export async function getChangeNoticeRequiredActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("changeOrderRequiredAction")
@@ -11571,7 +11736,7 @@ export function itemRule<const L extends GateLevel, const K extends string>(
 /**
  * `itemRule` for an input field that holds an item id or a make method id
  * (`copyMethod`'s source and target), which no single row rule can name:
- * `run` checks it with `refusalOf`.
+ * `run` checks it with `ctx.check`.
  */
 export function itemOrMethodRule<
   const L extends GateLevel,
@@ -11847,7 +12012,7 @@ export async function syncMakeMethod(
 
       // Service-role client: a make method outside companyId is a 404.
       if (!topLevelMakeMethod.data) {
-        throw new NotFoundError("Make method not found");
+        throw new NotFoundRefusal({ message: "Make method not found" });
       }
       const topLevelItemId = topLevelMakeMethod.data.itemId;
 
@@ -11883,7 +12048,7 @@ export async function syncMakeMethod(
       // anything is written (the Draft make method below).
       for (const itemId of existingItemIds) {
         if (!existingItemsByItemId.has(itemId as string)) {
-          throw new NotFoundError("Item not found");
+          throw new NotFoundRefusal({ message: "Item not found" });
         }
       }
 
@@ -11967,10 +12132,9 @@ export async function syncMakeMethod(
       );
       if (topLevel.action === "skip") {
         // The sync writes nothing when the method it was given is refused.
-        throw new ServerFnError(
-          `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`,
-          422
-        );
+        throw new RuleRefusal({
+          message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`
+        });
       }
 
       let activeMakeMethodId = makeMethodId;
@@ -12118,10 +12282,9 @@ export async function syncMakeMethod(
               ).map((method) => [method.id, method.status])
             );
             if (lockedStatus.get(activeMakeMethodId) !== "Draft") {
-              throw new ServerFnError(
-                `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`,
-                409
-              );
+              throw new ConflictRefusal({
+                message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`
+              });
             }
             for (const method of existingMakeMethodsByItemId.values()) {
               method.status = lockedStatus.get(method.id) ?? method.status;
@@ -12548,8 +12711,8 @@ export async function syncMakeMethod(
 // ── Service function helpers ────────────────────────────────────────────────
 
 /** The write's result, with the release lock's warning when release control only warns. */
-export function withLockNotice<T>(lock: LockCheck, result: T | CarbonError) {
-  if (result instanceof CarbonError || !lock.warn) return result;
+export function withLockNotice<T>(lock: LockCheck, result: T | ServiceError) {
+  if (isServiceError(result) || !lock.warn) return result;
   return Object.assign({}, result, { notice: lock.message });
 }
 
@@ -12560,12 +12723,12 @@ export function changeNoticeRefusal(
   fallback: string
 ) {
   if (error?.message === changeNoticeUpdatedElsewhere) {
-    return ctx.error("conflict", error.message);
+    return new ConflictRefusal({ message: error.message });
   }
   if (error?.code === SERVICE_RULE_ERROR_CODE) {
-    return ctx.error("rule", error.message);
+    return new RuleRefusal({ message: error.message });
   }
-  return ctx.error("internal", fallback, error);
+  return new InternalFailure({ message: fallback, cause: error });
 }
 
 /**
@@ -12589,7 +12752,10 @@ export async function reorderMethodRows(
     )
     .eq("companyId", companyId);
   if (rows.error) {
-    return ctx.error("internal", "Failed to update sort order", rows.error);
+    return new InternalFailure({
+      message: "Failed to update sort order",
+      cause: rows.error
+    });
   }
   const [makeMethodId, ...others] = pluckUnique(
     rows.data,
@@ -12600,7 +12766,9 @@ export async function reorderMethodRows(
     others.length > 0 ||
     rows.data.length !== updates.length
   ) {
-    return ctx.error("rule", "The rows must belong to one make method");
+    return new RuleRefusal({
+      message: "The rows must belong to one make method"
+    });
   }
 
   const lock = await checkRevisionLock(ctx.asCaller.supabase, {
@@ -12608,7 +12776,7 @@ export async function reorderMethodRows(
     id: makeMethodId,
     companyId
   });
-  if (!lock.ok) return ctx.error("rule", lock.message);
+  if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
   await updateSortOrder(ctx.asSystem.pg, {
     table,
@@ -12648,7 +12816,7 @@ export async function jobCreationRefusal(
     quoteId?: string | null;
     quoteLineId?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const owned = await productionPostings.requireOwnRecords(ctx, [
     ["item", job.itemId, "item"],
     ["location", job.locationId, "location"],
@@ -12669,7 +12837,9 @@ export async function jobCreationRefusal(
     { itemId: job.itemId, companyId: ctx.company.id }
   );
   if (unreleasedIssue) {
-    return ctx.error("rule", `${unreleasedIssue} A job cannot be made for it.`);
+    return new RuleRefusal({
+      message: `${unreleasedIssue} A job cannot be made for it.`
+    });
   }
 
   if (job.fixedAssetClassId || job.fixedAssetId) {
@@ -12683,7 +12853,7 @@ export async function jobCreationRefusal(
       ...job,
       itemTrackingType: item.data?.itemTrackingType
     });
-    if (itemError) return ctx.error("rule", itemError);
+    if (itemError) return new RuleRefusal({ message: itemError });
   }
   return null;
 }
@@ -12699,7 +12869,7 @@ export async function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
     id: targetId,
     companyId: ctx.company.id
   });
-  return lock.ok ? null : ctx.error("rule", lock.message);
+  return lock.ok ? null : new RuleRefusal({ message: lock.message });
 }
 
 // Demand projection

@@ -12,8 +12,8 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -28,7 +28,7 @@ describe("tracked issue requirement", () => {
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
     kitItemId = `${f.prefix}-kit`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -82,7 +82,7 @@ describe("tracked issue requirement", () => {
 
     const parentId = `${f.prefix}-unit-${key}`;
     const lotId = `${f.prefix}-lot-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("trackedEntity")
         .values([
@@ -195,8 +195,24 @@ describe("tracked issue requirement", () => {
 
     expect((await job.issueKits(1)).error).toBeNull();
     const second = await job.issueKits(1);
-    expect(second.error).toMatchObject({ body: { overIssue: true } });
+    expect(second.error).toMatchObject({ overIssue: true });
     expect(await job.state()).toEqual({ issued: 1, leftInLot: 4 });
+  });
+
+  // A typo in the quantity would otherwise post silently while the job still
+  // needs part of the material.
+  test("more kits than the job still needs ask for a confirmation from the Issue dialog", async () => {
+    const job = await jobNeedingOneKit("beyond");
+
+    const refused = await job.issueKits(3);
+    expect(refused.error).toMatchObject({
+      overIssue: true,
+      message: "This job needs only 1 EA more Station kit"
+    });
+    expect(await job.state()).toEqual({ issued: 0, leftInLot: 5 });
+
+    expect((await job.issueKits(3, true)).error).toBeNull();
+    expect(await job.state()).toEqual({ issued: 3, leftInLot: 2 });
   });
 
   test("a replacement for a scrapped kit is issued without a confirmation", async () => {

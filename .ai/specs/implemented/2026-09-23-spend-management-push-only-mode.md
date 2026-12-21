@@ -1,9 +1,8 @@
 # Spend management: push-only mode, provider roles, and delegated payables
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Brad Barbin
 > Date: 2026-09-23
-> Research: `.ai/research/spend-management-one-way-push.md`
 
 ## TLDR
 
@@ -238,7 +237,7 @@ Today `IntegrationCard.handleInstall` builds that URL in the browser from
 Replace that, for integrations declaring `modes`, with a server resource route
 `GET /api/integrations/:id/connect?mode=…` that:
 
-1. runs `requirePermissions(request, { update: "settings" })`,
+1. runs `authorize(request, { update: "settings" })`,
 2. rejects the connect when the role already has an active member (§1),
 3. issues the OAuth state with `mode` in the **signed cookie payload**
    (`OAuthStatePayload` gains `mode?: string`),
@@ -675,7 +674,7 @@ live-verified two-way integration too. PO push and draft-bill push were verified
 | **H1 Multi-tenancy** | No new tenant tables; `integration.providerRole` is registry-global, `companyIntegration` keeps its `("id","companyId")` PK | Nothing new is per-tenant. |
 | **H2 Service shape** | New service functions take `client` first and return `{data, error}`; ee entitlement helpers keep their throw contract | Matches `conventions-services.md` and the existing ee split. |
 | **H3 RLS** | No new tables ⇒ no new policies. `integration` is a global registry with existing policies | Verified: the change is one nullable column. |
-| **H4 Permission scoping** | Connect route uses `requirePermissions(request, { update: "settings" })`, matching the existing callback | Same scope the OAuth callback already requires. |
+| **H4 Permission scoping** | Connect route uses `authorize(request, { update: "settings" })`, matching the existing callback | Same scope the OAuth callback already requires. |
 | **H5 Form pattern** | The mode picker is a dialog that navigates to a resource route, not a `ValidatedForm` mutation; the posting/AP settings keep their existing `ValidatedForm` + zod validator | The mode is not persisted state at that point — it is a parameter of a redirect. |
 | **H6 Module layout** | `packages/ee/src/spend/` mirrors `accounting/`; no ERP module gains a second service/models file | Ramp UI stays in `apps/erp/app/modules/invoicing/ui/Charge/`. |
 | **H7 Backward compatibility** | `providerRole`, `externalAddressing`, `modes` and `supportsMasterDataImport` are all **optional** with documented defaults | Xero declares no `capabilities` at all; an integration with no `providerRole` is unconstrained. Existing installs read as `mode: "provider"` when unset. |
@@ -1100,8 +1099,7 @@ vendor half or the payables-suppression half, which can proceed regardless.
 
 ## Changelog
 
-- 2026-09-23: Created. Research in `.ai/research/spend-management-one-way-push.md`;
-  all open questions resolved with the user before writing.
+- 2026-09-23: Created. All open questions resolved with the user before writing.
 - 2026-09-23: Abstraction pass. Collapsed the separate `SpendCapabilities` shape into one
   `SyncProviderCapabilities` discriminated on `role`; removed the `inbound`/`outbound`
   capability maps as duplicates of `GlobalSyncConfig`; introduced `IntegrationTopology` in
@@ -1112,8 +1110,7 @@ vendor half or the payables-suppression half, which can proceed regardless.
   `no-integration-id-branching` conformance rule and abstraction-level acceptance criteria;
   recorded the `accounting/core` naming debt as a stated follow-up.
 - 2026-09-24: Reconciled with the two-way sync work that landed on the branch (credit
-  memos, vendor credits, reimbursements-as-documents) — see
-  `.ai/runs/2026-09-24-two-way-sync-branch-state.md`. Re-keyed `ledgerOwnership` off
+  memos, vendor credits, reimbursements-as-documents). Re-keyed `ledgerOwnership` off
   `PostingSourceFamily` onto the `postingSync.families` keys (now four); added the
   `per-party` sentinel to the skip rule beside `per-line`; added step 3 clearing the
   matching `PostingSyncDocumentSyncFlags` entry; and recorded that `Reimbursement`

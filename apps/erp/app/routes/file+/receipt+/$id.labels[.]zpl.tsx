@@ -3,8 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
-import { labelSizes } from "@carbon/utils/labels";
+import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
+import { compareLabelItems, labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import type { LoaderFunctionArgs } from "react-router";
@@ -17,7 +19,7 @@ import {
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
+  const { client, role, companyId, api } = await authorize(request, {
     "inventory.receipts": "View"
   });
 
@@ -28,6 +30,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     api.settings.getCompanySettings({}),
     getReceiptTracking(client, id, companyId)
   ]);
+
+  if (receiptLineTracking.error) {
+    throw new Error("Failed to load the receipt's tracked entities");
+  }
 
   const url = new URL(request.url);
   const labelParam = url.searchParams.get("labelSize");
@@ -64,21 +70,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ) ?? [];
   }
 
-  const items = filteredTracking
-    ?.map((tracking) => ({
-      itemId: tracking.sourceDocumentReadableId ?? "",
-      revision: "0",
-      number: tracking.readableId ?? "",
-      trackedEntityId: tracking.id,
-      quantity: tracking.quantity,
-      trackingType: tracking.quantity > 1 ? "Batch" : "Serial"
-    }))
-    .sort((a, b) => {
-      if (a.itemId === b.itemId) {
-        return a.number.localeCompare(b.number);
+  const items = (
+    await loadProductLabelItems(
+      { client, role, serviceRole: getCarbonServiceRole() },
+      {
+        companyId,
+        trackedEntityIds: (filteredTracking ?? []).map(
+          (tracking) => tracking.id
+        )
       }
-      return a.itemId.localeCompare(b.itemId);
-    });
+    )
+  ).sort(compareLabelItems);
 
   if (!Array.isArray(items) || items.length === 0) {
     return new Response(

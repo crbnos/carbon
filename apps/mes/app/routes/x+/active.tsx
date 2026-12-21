@@ -17,6 +17,7 @@ import { getActiveJobOperationsByEmployee } from "#/services/operations.service"
 import { makeDurations } from "#/utils/durations";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["jobOperation", "productionEvent"]
@@ -25,7 +26,10 @@ export const handle: Handle = {
 export const meta: MetaFunction = () => pageMeta("Active");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {});
+  const { client, companyId, userId } = await authorize(
+    request,
+    QUEUES.active.gate
+  );
 
   const [operations] = await Promise.all([
     getActiveJobOperationsByEmployee(client, {

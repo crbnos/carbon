@@ -8,7 +8,7 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { parseDate } from "@internationalized/date";
 import type { Insertable } from "kysely";
-import { type Company, seed, USER } from "./company";
+import { type Company, seedBatch, USER } from "./company";
 import type { Db } from "./database";
 
 export type PlanningWeek = { id: string; startDate: string; endDate: string };
@@ -58,7 +58,7 @@ export async function seedPlannedOrder(
   const id = `${f.prefix}-planned-${key}`;
   const status = row.status ?? "Planned";
   const firstDay = parseDate(week.startDate);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("plannedOrder")
       .values({
@@ -101,7 +101,7 @@ export async function seedPlanningAction(
 ): Promise<string> {
   const { key, ...row } = overrides;
   const id = `${f.prefix}-action-${key}`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("planningAction")
       .values({
@@ -128,7 +128,7 @@ export async function seedJob(
   args: { key: string; quantity: number }
 ): Promise<string> {
   const id = `${f.prefix}-job-${args.key}`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("job")
       .values({
@@ -153,7 +153,7 @@ export async function seedScrapRate(
   itemId: string,
   scrapPercentage: number
 ): Promise<void> {
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const rows = await trx
       .updateTable("itemReplenishment")
       .set({ scrapPercentage })

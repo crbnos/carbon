@@ -63,7 +63,6 @@ import Money from "~/components/Money";
 import { CompanySettingsProvider, CurrenciesProvider } from "~/hooks";
 import { getCurrenciesList } from "~/modules/accounting/accounting.server";
 import { externalSupplierQuoteValidator } from "~/modules/purchasing/purchasing.models";
-import { recordSupplierQuoteLinkVisit } from "~/modules/purchasing/purchasing.server";
 import {
   getItemSupplierFiles,
   getSupplierQuoteByExternalLinkId,
@@ -124,13 +123,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     };
   }
 
-  const ctx = await shareLinkContext(quote.data);
-  if (ctx && quote.data.externalLinkId) {
-    await recordSupplierQuoteLinkVisit(ctx, {
-      externalLinkId: quote.data.externalLinkId
-    });
-  }
-
   if (
     quote.data.expirationDate &&
     new Date(quote.data.expirationDate) < new Date() &&
@@ -141,6 +133,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       data: null
     };
   }
+
+  const ctx = await shareLinkContext(quote.data);
 
   // Of companySettings only the amount display preference leaves the server:
   // the row carries internal config (markups, notification groups, printing)
@@ -156,10 +150,17 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       ctx ? getCurrenciesList(ctx, {}) : null
     ]);
   // The amounts still render without them: padded, at CLDR's decimals.
-  if (companySettings?.error || currencies?.error) {
+  const settings = companySettings?.isOk() ? companySettings.value : null;
+  const currencyList = currencies?.isOk() ? currencies.value : null;
+  const displayError = companySettings?.isErr()
+    ? companySettings.error
+    : currencies?.isErr()
+      ? currencies.error
+      : null;
+  if (displayError) {
     logger.error("Failed to read a supplier quote's amount display settings", {
       supplierQuoteId: quote.data.id,
-      error: companySettings?.error ?? currencies?.error
+      error: displayError
     });
   }
 
@@ -246,13 +247,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         prices: quoteLinePrices.data ?? []
       }),
       thumbnails: thumbnails,
-      companySettings: companySettings?.data
-        ? {
-            showCurrencyTrailingZeros:
-              companySettings.data.showCurrencyTrailingZeros
-          }
+      companySettings: settings
+        ? { showCurrencyTrailingZeros: settings.showCurrencyTrailingZeros }
         : null,
-      currencies: currencies?.data ?? [],
+      currencies: currencyList ?? [],
       files: Object.fromEntries(
         (quoteLines.data ?? []).flatMap((line) =>
           line.id && line.itemId

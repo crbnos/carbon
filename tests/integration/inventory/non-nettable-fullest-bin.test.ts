@@ -12,9 +12,9 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
@@ -42,7 +42,7 @@ describe("fullest bin guess", () => {
     f = await createCompany(db);
     warehouse = `${f.prefix}-warehouse`;
     quarantine = `${f.prefix}-quarantine`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values([
@@ -67,7 +67,7 @@ describe("fullest bin guess", () => {
   });
 
   const receive = (itemId: string, storageUnitId: string, quantity: number) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values({
@@ -109,7 +109,7 @@ describe("fullest bin guess", () => {
   });
 
   const newItem = (suffix: string, tracking = "Inventory") =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("item")
         .values({
@@ -126,7 +126,7 @@ describe("fullest bin guess", () => {
     ).then(() => `${f.prefix}-${suffix}`);
 
   const setDefaultBin = (itemId: string, storageUnitId: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .insertInto("pickMethod")
         .values({
@@ -216,7 +216,7 @@ describe("fullest bin guess", () => {
     const lineside = `${f.prefix}-pick-lineside`;
     const pickingListId = `${f.prefix}-pick-list`;
     const job = await createJob(f, "pick");
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values(
@@ -359,7 +359,7 @@ describe("fullest bin guess", () => {
     const item = await newItem("lots", "Batch");
     const held = `${f.prefix}-lot-held`;
     const free = `${f.prefix}-lot-free`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("trackedEntity")
         .values(
@@ -377,7 +377,7 @@ describe("fullest bin guess", () => {
         )
         .execute()
     );
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values(
@@ -409,7 +409,7 @@ describe("fullest bin guess", () => {
 
   test("a new job material passes over a non-nettable pick method default", async () => {
     const item = `${f.prefix}-defaulted`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -455,7 +455,7 @@ describe("fullest bin guess", () => {
   test("a backflush short in the guessed bin does not fall back to a non-nettable unit", async () => {
     // Its own stock: 1 nettable unit against a need of 2, 30 in quarantine.
     const item = `${f.prefix}-backflushed`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("item")
         .values({
@@ -503,7 +503,7 @@ describe("fullest bin guess", () => {
     client
   }) => {
     const makeMethodId = `${f.prefix}-seeded-method`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("makeMethod")
         .values({
@@ -556,7 +556,7 @@ describe("job completion's default bin", () => {
   const completeInto = async (db: Db, nettable: boolean) => {
     const f = await createCompany(db);
     const unit = `${f.prefix}-output`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values({

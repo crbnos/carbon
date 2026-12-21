@@ -214,7 +214,16 @@ const ENTITY_LABELS: Record<string, string> = {
   charge: "Card Charge",
   creditMemo: "Credit Memo",
   supplierCredit: "Supplier Credit",
-  reimbursement: "Reimbursement"
+  reimbursement: "Reimbursement",
+  billPayment: "Bill Payment",
+  paymentRequest: "Payment Request",
+  // One row per Ramp sync type (the entity id) whose confirm Ramp rejected.
+  syncConfirm: "Ramp Confirmation",
+  // One row per Ramp inbound family (the entity id) that could not run.
+  rampFamily: "Ramp Sync",
+  billPostingDate: "Bill Posting Date",
+  invoiceAttachments: "Invoice Files",
+  billAttachments: "Bill Files"
 };
 
 /**
@@ -231,7 +240,9 @@ const ENTITY_PATHS: Record<string, (id: string) => string> = {
   salesOrder: path.to.salesOrder,
   invoice: path.to.salesInvoice,
   charge: path.to.charge,
-  reimbursement: path.to.reimbursement
+  reimbursement: path.to.reimbursement,
+  invoiceAttachments: path.to.salesInvoice,
+  billAttachments: path.to.purchaseInvoice
 };
 
 export function getEntityLabel(entityType: string): string {

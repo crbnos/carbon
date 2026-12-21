@@ -55,10 +55,10 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Never expose cross-tenant data or skip `companyId` scoping (`no-unscoped-kysely-write`).
 - Never query inside a loop (N+1): collect the ids into one `.in()` call, an embed, or a view.
 - Never chain Supabase-client writes as a transaction: use a Kysely one (`ctx.transaction`), or an RPC PostgREST must also call.
-- Never construct a DB client in a `{module}.service.ts`; take `db` (`ctx.asSystem.pg`) as an argument (`no-db-client-in-service`).
+- Never construct a DB client in a `{module}.service.ts`; take `db` (`ctx.asSystem.pg`) as an argument (`carbon/no-db-client-in-service`).
 - Never hand-edit generated DB types (`@carbon/database`).
 - Never name a field, column, enum or form label "Kind" (or `*Kind`); name what the choice decides (`revenueType`).
-- Never scatter module files: one `.server.ts`, `.service.ts`, `.models.ts` per module, no barrel (`module-shape`, `service-fn-file`).
+- Never scatter module files: one `.server.ts`, `.service.ts`, `.models.ts` per module, no barrel (`module-shape`, `carbon/service-fn-file`).
 - Never rebuild the database to test changes; wait for the user.
 - Never commit credentials, tokens, or private keys.
 
@@ -94,7 +94,7 @@ Rules, by area:
 - Code and docs: coding-conventions, write-time-checklist, write-time-checklist-server, write-time-checklist-ui, testing, keep-sources-in-sync, writing-ste, commercial-licensing
 - Database: conventions-database, database-patterns, database-migration-patterns, workflow-database-migration, authz-manifest, user-employee-job-relationships
 - Server: conventions-services, module-files, concurrency, lifecycle, authentication-system, environment-configuration, audit-log-system, event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
-- UI: conventions-ui, conventions-routes, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers
+- UI: conventions-ui, react-patterns, react-composition, conventions-routes, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers
 - Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system, sst-deployment-infrastructure
 
 Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.

@@ -22,7 +22,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.resources.createWorkCenter({
     ...withoutOperatingHours(input.data),
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   // The modal form reads the result and closes itself.
   if (input.formData?.get("type") === "modal") return result;
@@ -35,6 +36,7 @@ export default function NewWorkCenterRoute() {
 
   const initialValues = {
     alwaysOn: false,
+    oneJobAtATime: false,
     defaultStandardFactor: "Minutes/Piece" as "Minutes/Piece",
     departmentId: undefined as string | undefined,
     description: "",

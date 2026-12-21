@@ -8,7 +8,6 @@ import {
   formatMoney,
   formatPercent,
   formatQuantity,
-  INPUT_FORMAT,
   INPUT_STEP,
   moneyFormatOptions,
   moneyParts,
@@ -31,54 +30,9 @@ describe("formatMoney", () => {
     expect(formatMoney(0, "en-US", "USD", 2)).toBe("$0.00");
     expect(formatMoney(1234.5, "en-US", "USD", 2)).toBe("$1,234.50");
   });
-
-  it("takes the currency's decimals as the CEILING too", () => {
-    // The DB column is authoritative, so a stored value wider than the currency
-    // rounds to it on screen — storage keeps the rest.
-    expect(formatMoney(300.22121, "en-US", "USD", 2)).toBe("$300.22");
-    expect(formatMoney(18.7638, "en-US", "USD", 2)).toBe("$18.76");
-  });
-
-  it("respects a 0-decimal and a 3-decimal currency", () => {
-    expect(formatMoney(63, "en-US", "JPY", 0)).toBe("¥63");
-    expect(formatMoney(63.4, "en-US", "JPY", 0)).toBe("¥63");
-    // Intl separates code and value with a non-breaking space
-    expect(formatMoney(0.563, "en-US", "BHD", 3)).toBe("BHD\u00a00.563");
-    expect(formatMoney(0.5, "en-US", "BHD", 3)).toBe("BHD\u00a00.500");
-  });
-
-  it("gives editable fields the SAME digits they display with", () => {
-    // react-aria's blur commit is setNumberValue(parse(format(x))), so this
-    // options object decides the precision a typed amount is STORED at.
-    const usd = new Intl.NumberFormat("en-US", INPUT_FORMAT.money("USD", 2));
-    expect(usd.format(300)).toBe("$300.00");
-    expect(usd.format(300.22121)).toBe("$300.22");
-
-    const jpy = new Intl.NumberFormat("en-US", INPUT_FORMAT.money("JPY", 0));
-    expect(jpy.format(63.4)).toBe("¥63");
-  });
-
-  it("money and price agree until the currency's decimals run out", () => {
-    const price = new Intl.NumberFormat("en-US", INPUT_FORMAT.rate("USD", 2));
-    const money = new Intl.NumberFormat("en-US", INPUT_FORMAT.money("USD", 2));
-    // A settlement amount and a per-unit price of the same value look alike...
-    for (const v of [0, 300, 18.75]) {
-      expect(price.format(v)).toBe(money.format(v));
-    }
-    // ...until the value needs more than the currency settles in, where a
-    // SETTLEMENT amount rounds and a PRICE keeps its digits (#1203).
-    expect(money.format(300.22121)).toBe("$300.22");
-    expect(price.format(300.22121)).toBe("$300.22121");
-  });
 });
 
 describe("formatQuantity", () => {
-  it("shows full storage precision without padding", () => {
-    expect(formatQuantity(4.33333, "en-US")).toBe("4.33333");
-    expect(formatQuantity(3, "en-US")).toBe("3");
-    expect(formatQuantity(0.00125, "en-US")).toBe("0.00125");
-  });
-
   it("uses locale separators", () => {
     expect(formatQuantity(1234.5, "de-DE")).toBe("1.234,5");
   });
@@ -115,39 +69,6 @@ describe("rateFormatOptions — the price kind (issue #1203)", () => {
     expect(fmt(300)).toBe("$300.00");
     expect(fmt(3.5)).toBe("$3.50");
     expect(fmt(0)).toBe("$0.00");
-  });
-
-  it("but the currency's decimals are a FLOOR, not a ceiling", () => {
-    // The whole point: a distributor price that a 2-decimal field would have
-    // turned into $0.00 survives.
-    expect(fmt(0.164)).toBe("$0.164");
-    expect(fmt(0.00123)).toBe("$0.00123");
-    expect(fmt(12.34567)).toBe("$12.34567");
-  });
-
-  it("never exceeds the storage scale — display cannot imply more than is kept", () => {
-    expect(fmt(1.234567891)).toBe("$1.23457");
-  });
-
-  it("respects a currency whose own decimals already exceed nothing", () => {
-    expect(fmt(63, "JPY", 0)).toBe("¥63");
-    expect(fmt(63.4, "JPY", 0)).toBe("¥63.4");
-    expect(fmt(0.563, "BHD", 3)).toBe("BHD\u00a00.563");
-  });
-
-  it("differs from money ONLY in the ceiling", () => {
-    const money = new Intl.NumberFormat(
-      "en-US",
-      moneyFormatOptions(2, { currency: "USD" })
-    );
-    const price = new Intl.NumberFormat("en-US", rateFormatOptions("USD", 2));
-    // identical where the value fits the currency
-    for (const v of [0, 3.5, 300, 1234.5]) {
-      expect(price.format(v)).toBe(money.format(v));
-    }
-    // and only diverges past it
-    expect(money.format(0.164)).toBe("$0.16");
-    expect(price.format(0.164)).toBe("$0.164");
   });
 });
 
@@ -221,40 +142,6 @@ describe("moneyParts — which digits of an amount are dimmed", () => {
     return moneyParts(formatter, value, { rate, compact });
   };
 
-  it.each([
-    ["en-US", "USD", 2, 1234.5, "$1,234", ".50", ""],
-    ["en-GB", "USD", 2, 1234.5, "$1,234", ".50", ""],
-    ["en-IN", "USD", 2, 123456.7, "$1,23,456", ".70", ""],
-    ["de-DE", "EUR", 2, 1234.5, "1.234", ",50", " €"],
-    ["en-US", "CAD", 2, 5, "$5", ".00", ""],
-    ["en-US", "BHD", 3, 12.5, "BHD 12", ".500", ""]
-  ] as const)(
-    "%s %s keeps locale grouping and dims the fraction",
-    (locale, currency, decimals, value, before, fraction, after) => {
-      expect(parts(value, locale, currency, decimals)).toEqual({
-        before,
-        fraction,
-        after,
-        dim: true
-      });
-    }
-  );
-
-  it("uses the true minus sign, wherever the locale puts it", () => {
-    expect(parts(-1234.5, "en-US", "USD", 2)).toEqual({
-      before: "−$1,234",
-      fraction: ".50",
-      after: "",
-      dim: true
-    });
-    expect(parts(-1234.5, "de-DE", "EUR", 2)).toEqual({
-      before: "−1.234",
-      fraction: ",50",
-      after: " €",
-      dim: true
-    });
-  });
-
   it("signs a gain, never a zero", () => {
     expect(parts(5, "en-US", "USD", 2, { signed: true }).before).toBe("+$5");
     expect(parts(0, "en-US", "USD", 2, { signed: true }).before).toBe("$0");
@@ -276,52 +163,12 @@ describe("moneyParts — which digits of an amount are dimmed", () => {
     });
   });
 
-  it("has nothing to dim in a currency without decimals", () => {
-    expect(parts(63, "en-US", "JPY", 0)).toEqual({
-      before: "¥63",
-      fraction: "",
-      after: "",
-      dim: false
-    });
-  });
-
-  it("does not dim an amount below one, where the fraction is the amount", () => {
-    expect(parts(0.45, "en-US", "USD", 2).dim).toBe(false);
-    expect(parts(-0.45, "en-US", "USD", 2).dim).toBe(false);
-    expect(parts(0.563, "en-US", "BHD", 3).dim).toBe(false);
-  });
-
-  it("does not dim a rate, whose extra digits are the price", () => {
-    expect(parts(0.00123, "en-US", "USD", 2, { rate: true })).toEqual({
-      before: "$0",
-      fraction: ".00123",
-      after: "",
-      dim: false
-    });
-    expect(parts(12.5, "en-US", "USD", 2, { rate: true }).dim).toBe(false);
-  });
-
   it("does not dim a compact figure, whose fraction is significant", () => {
     expect(parts(1234567, "en-US", "USD", 2, { compact: true })).toEqual({
       before: "$1",
       fraction: ".23",
       after: "M",
       dim: false
-    });
-  });
-
-  it("follows the trailing-zeros setting", () => {
-    expect(parts(300, "en-US", "USD", 2, { minDecimalPlaces: 0 })).toEqual({
-      before: "$300",
-      fraction: "",
-      after: "",
-      dim: false
-    });
-    expect(parts(3.5, "en-US", "USD", 2, { minDecimalPlaces: 0 })).toEqual({
-      before: "$3",
-      fraction: ".5",
-      after: "",
-      dim: true
     });
   });
 

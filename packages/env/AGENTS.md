@@ -54,6 +54,7 @@ cd packages/env && pnpm exec vitest list
 - locale — reads the default language from `getBrowserEnv`.
 - config — the Vitest preset sets stub values for the variables a test's imports read.
 - It imports only `@carbon/logger` and `@carbon/utils`.
+- jobs — the outbound URL guard (`packages/jobs/src/workflows/actions/url-guard.ts`) splits and checks `WEBHOOK_ALLOWED_PRIVATE_ADDRESSES` with `allowedPrivateAddressEntries` and `normalizePrivateAddressEntry`, the check the startup report runs, so the two cannot disagree on a malformed entry or a host name's spelling. A variable's `ignored` makes the report warn that a set value has no effect (the allow-list on Cloud).
 
 ## Typecheck
 
@@ -64,4 +65,4 @@ pnpm exec turbo run typecheck --filter=@carbon/env
 ## Design records
 
 - `.claude/rules/environment-configuration.md` — the files, the URLs, who writes `.env.local`.
-- Flags: `.ai/specs/2026-10-28-feature-flags.md`
+- Flags: `.ai/specs/implemented/2026-10-28-feature-flags.md`

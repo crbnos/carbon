@@ -6,7 +6,7 @@
 // and a new lot, split from it, goes to the other bin. Unpicking one line undoes
 // that line's split and no other.
 
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { lotsOf, seedLot, trackedActivities } from "@tests/helpers/lot-stock";
 import { createBin } from "@tests/helpers/picking";
 import { expect, test } from "@tests/helpers/test";
@@ -26,7 +26,7 @@ async function transferOfLot(company: Company) {
     { id: `${transferId}-1`, quantity: 2, toStorageUnitId: binA },
     { id: `${transferId}-2`, quantity: 3, toStorageUnitId: binB }
   ] as const;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Batch" })

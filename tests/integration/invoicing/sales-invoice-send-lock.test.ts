@@ -9,6 +9,7 @@ import {
   withSalesInvoiceSendLock
 } from "@carbon/database/sales-invoice-send";
 import { testId } from "@tests/helpers/database";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 
 test("a second sender is refused while the first holds the invoice's send lock", async ({
@@ -59,10 +60,15 @@ test("a second sender is refused while the first holds the invoice's send lock",
 });
 
 test("a job's sender waits for the first sender and then runs", async ({
-  connect
+  connect,
+  db
 }) => {
   const first = await connect();
   const second = await connect();
+  const [firstPid, secondPid] = await Promise.all([
+    backendPid(first),
+    backendPid(second)
+  ]);
   const invoice = { companyId: testId(), invoiceId: "inv-1" };
   const inside = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
@@ -82,7 +88,7 @@ test("a job's sender waits for the first sender and then runs", async ({
       order.push("second");
       return "checked";
     });
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await waitUntilBlocked(db, firstPid, secondPid);
     expect(order).toEqual([]);
 
     finish.resolve();
@@ -113,12 +119,12 @@ test("a sender idle past its hold limit loses the lock to the next sender", asyn
         await finish.promise;
         return "sent";
       },
-      { holdLimit: "1s" }
+      { holdLimit: "200ms" }
     );
     await inside.promise;
 
-    // Postgres ends the holder's session after 1 s, so the job gets the lock
-    // well inside its own 30 s wait.
+    // Postgres ends the holder's session after 200 ms, so the job gets the
+    // lock well inside its own 30 s wait.
     expect(
       await waitForSalesInvoiceSendLock(second, invoice, async () => "next")
     ).toBe("next");

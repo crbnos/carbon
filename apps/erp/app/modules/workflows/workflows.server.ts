@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { Json } from "@carbon/database";
 import { CURRENT_DEFINITION_FORMAT_VERSION } from "@carbon/ee/workflows";
@@ -39,7 +40,10 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to create workflow", created.error);
+      return new InternalFailure({
+        message: "Failed to create workflow",
+        cause: created.error
+      });
     }
 
     const version = await service.insertWorkflowVersion(client, {
@@ -54,11 +58,10 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (version.error) {
-      return ctx.error(
-        "internal",
-        "Failed to create the first workflow version",
-        version.error
-      );
+      return new InternalFailure({
+        message: "Failed to create the first workflow version",
+        cause: version.error
+      });
     }
 
     return { id: created.data.id };
@@ -89,7 +92,10 @@ export const deleteWorkflow = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return ctx.error("internal", "Failed to delete workflow", deleted.error);
+      return new InternalFailure({
+        message: "Failed to delete workflow",
+        cause: deleted.error
+      });
     }
 
     await service.syncAfterWorkflowDelete(ctx.asSystem.pg, ctx.company.id, id);

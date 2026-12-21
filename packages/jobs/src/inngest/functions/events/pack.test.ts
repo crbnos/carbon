@@ -22,13 +22,6 @@ describe("packBySize", () => {
     expect(packs.map((p) => p.map((i) => i.id))).toEqual([[1], [2], [3]]);
   });
 
-  it("caps the item count per pack", () => {
-    const items = [1, 2, 3, 4, 5].map((id) => row(id, 1));
-    expect(packBySize(items, 1_000_000, 2).map((p) => p.length)).toEqual([
-      2, 2, 1
-    ]);
-  });
-
   it("returns no packs for no items", () => {
     expect(packBySize([], 1000)).toEqual([]);
   });

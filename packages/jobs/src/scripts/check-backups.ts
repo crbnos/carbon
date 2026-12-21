@@ -29,9 +29,12 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { parseArgs } from "node:util";
-import type { KyselyDatabase } from "@carbon/database/client";
+import {
+  getPostgresClient,
+  type KyselyDatabase
+} from "@carbon/database/client";
 import { now } from "@internationalized/date";
-import { Kysely, PostgresDialect, sql } from "kysely";
+import { type Kysely, sql } from "kysely";
 import pg from "pg";
 import type { Catalog, Manifest } from "../backups/schema";
 import {
@@ -77,7 +80,7 @@ function connect(): { db: Kysely<KyselyDatabase>; pool: pg.Pool } {
   }
   const pool = new pg.Pool({ connectionString, max: 1 });
   return {
-    db: new Kysely<KyselyDatabase>({ dialect: new PostgresDialect({ pool }) }),
+    db: getPostgresClient(pool),
     pool
   };
 }
@@ -322,13 +325,13 @@ async function main(db: Kysely<KyselyDatabase>) {
 }
 
 const { db, pool } = connect();
-main(db)
-  .catch((err) => {
-    if (err instanceof BaselineError) fail(err.message);
-    console.error(err instanceof Error ? err.message : err);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    // Without this the pool keeps the event loop alive and the script never exits.
-    await db.destroy().catch(() => pool.end());
-  });
+try {
+  await main(db);
+} catch (err) {
+  if (err instanceof BaselineError) fail(err.message);
+  console.error(err instanceof Error ? err.message : err);
+  process.exitCode = 1;
+} finally {
+  // Without this the pool keeps the event loop alive and the script never exits.
+  await db.destroy().catch(() => pool.end());
+}

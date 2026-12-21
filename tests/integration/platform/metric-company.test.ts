@@ -43,11 +43,13 @@ test("a demo dataset turns on the imperial units it uses in a metric company, an
     .where("code", "=", "INCH")
     .execute();
 
+  // The units are turned on before any tier runs; tier 2 makes the items.
   await applyDatasetTiers(pg, {
     companyId,
     userId: USER,
     dataset: DATASETS.satellite,
-    timeZone: await resolveCompanyTimeZone(pg, companyId)
+    timeZone: await resolveCompanyTimeZone(pg, companyId),
+    tiers: [1, 2]
   });
 
   const units = await db

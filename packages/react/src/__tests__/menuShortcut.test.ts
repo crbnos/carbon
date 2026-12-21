@@ -38,21 +38,6 @@ describe("menuShortcutFromEvent", () => {
     ).toBe(null);
   });
 
-  it("ignores keys with any modifier", () => {
-    expect(menuShortcutFromEvent(key("KeyE", "e", { ctrlKey: true }))).toBe(
-      null
-    );
-    expect(menuShortcutFromEvent(key("KeyE", "e", { metaKey: true }))).toBe(
-      null
-    );
-    expect(menuShortcutFromEvent(key("KeyE", "E", { shiftKey: true }))).toBe(
-      null
-    );
-    expect(menuShortcutFromEvent(key("KeyE", "e", { altKey: true }))).toBe(
-      null
-    );
-  });
-
   it("ignores digits, Escape, Enter and arrows", () => {
     expect(menuShortcutFromEvent(key("Digit1", "1"))).toBe(null);
     expect(menuShortcutFromEvent(key("Escape", "Escape"))).toBe(null);

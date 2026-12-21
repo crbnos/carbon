@@ -31,7 +31,7 @@ Applies when you write user-facing text in ERP, MES or a shared UI package, add 
 
 ## Never
 
-- Call `t` from `@lingui/core/macro`. No `runtimeConfigModule` is set, so it calls the global instance, which is never activated, and throws "Attempted to call a translation function without setting a locale".
+- Call `t` from `@lingui/core/macro`. It calls the global instance, which is never activated, and throws "Attempted to call a translation function without setting a locale".
 - Return the catalog from a loader. The root loader preloads it and returns nothing about it; `useCatalog` reads it.
 - Commit a compiled `.mjs` catalog: the build makes them.
 - Confuse the two providers in `root.tsx`: `LocaleProvider` is Lingui's; `I18nProvider` from `@react-aria/i18n` only sets ARIA locale formatting.
@@ -43,7 +43,8 @@ Applies when you write user-facing text in ERP, MES or a shared UI package, add 
 
 ## Enforced by a check
 
-- `lingui-macro-misuse` — no `t` from `@lingui/core/macro`, no `i18n._(msg`…`)`.
+- `no-restricted-imports` (oxlint) — no `t` from `@lingui/core/macro`.
+- `carbon/lingui-macro-misuse` — no `i18n._(msg`…`)`.
 
 ## Copy from
 

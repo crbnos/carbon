@@ -24,7 +24,8 @@ export {
   clearRampConnectionMetadata,
   ensureRampConnection,
   exchangeRampOAuthCode,
-  getRampIntegration
+  getRampIntegration,
+  planRampCallbackApp
 } from "./connection";
 export type {
   RampCostCenterMapping,
@@ -64,7 +65,11 @@ export {
   resolveMerchantSupplier,
   resolveRampSupplier
 } from "./suppliers";
-export { buildSyncConfirmBody, confirmSyncs } from "./sync-confirmation";
+export {
+  buildSyncConfirmBody,
+  confirmSyncs,
+  missingSyncObjectIds
+} from "./sync-confirmation";
 export {
   completeWebhookVerification,
   ensureRampWebhook,

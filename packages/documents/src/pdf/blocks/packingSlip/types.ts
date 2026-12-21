@@ -12,6 +12,7 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company } from "../../../types";
+import type { DocumentFormats } from "../../../utils/formats";
 import type { PartNumberDisplay } from "../../../utils/part-number";
 
 /** One rental unit on a Delivery Ticket, or one delivered contract line on a
@@ -21,8 +22,9 @@ export type PackingSlipRentalUnit = {
   name: string;
   assetReadableId: string | null;
   serialNumber: string | null;
-  /** The delivered quantity with its unit; a rental unit is always 1. */
-  quantity?: string;
+  /** What a contract line delivered; a rental unit is always 1. */
+  quantity?: number;
+  unitOfMeasure?: string | null;
 };
 
 export type PackingSlipDocumentType =
@@ -37,7 +39,7 @@ export interface PackingSlipData {
   /** The number printed in the header, from the template's document texts. */
   documentNumber?: string;
   company: Company;
-  locale: string;
+  formats: DocumentFormats;
   customer:
     | Database["public"]["Tables"]["customer"]["Row"]
     | Database["public"]["Tables"]["supplier"]["Row"];
@@ -54,6 +56,8 @@ export interface PackingSlipData {
   terms: JSONContent;
   /** Each shipment line's serials or batches, in the order they were assigned. */
   trackedEntitiesByLine: Record<string, PackingSlipTrackedEntity[]>;
+  /** What a line prints about its item, keyed by item id. */
+  itemFacts?: Record<string, PackingSlipItemFacts>;
   /** A rental shipment's units; when present they replace the shipment lines. */
   rentalUnits?: PackingSlipRentalUnit[];
   thumbnails?: Record<string, string | null>;
@@ -80,4 +84,14 @@ export interface PackingSlipTrackedEntity {
   id: string;
   /** The serial or batch number printed for it. */
   serialBatch: string;
+  /** Its expiry date, ISO `YYYY-MM-DD`. */
+  expirationDate?: string | null;
+}
+
+/** What a line prints about its item, formatted. */
+export interface PackingSlipItemFacts {
+  /** Empty when the item's shelf life is not managed. */
+  shelfLifeType: string;
+  /** The item's custom field values, keyed by field id. */
+  customFields: Record<string, string>;
 }

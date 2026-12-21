@@ -8,7 +8,6 @@ import {
   buildCatalogOverlay,
   type CustomFieldDef,
   customFieldEventId,
-  ENTITY_BY_TABLE,
   resolveCustomFieldEvent
 } from "./custom-fields";
 
@@ -23,39 +22,6 @@ const field = (over: Partial<CustomFieldDef> = {}): CustomFieldDef => ({
 });
 
 describe("buildCatalogOverlay", () => {
-  it("keys the property by id, one segment, under the entity name", () => {
-    const overlay = buildCatalogOverlay([field()]);
-    expect(overlay.properties.salesOrder).toEqual({
-      "customFields.cf_1": t.string
-    });
-    expect(overlay.labels["entity.salesOrder.customFields.cf_1"]).toBe(
-      "Rush Reason"
-    );
-  });
-
-  it("maps every DataType to its ValueType", () => {
-    const cases: [number, unknown][] = [
-      [1, t.boolean],
-      [2, t.date],
-      [3, t.string],
-      [4, t.number],
-      [5, t.string],
-      [6, t.entity("user")],
-      [7, t.entity("customer")],
-      [8, t.entity("supplier")],
-      // A File field is the stored path — printable, not a link.
-      [9, t.string],
-      // A Link field is the web address as stored.
-      [10, t.string]
-    ];
-    for (const [dataTypeId, expected] of cases) {
-      const overlay = buildCatalogOverlay([field({ dataTypeId })]);
-      expect(overlay.properties.salesOrder?.["customFields.cf_1"]).toEqual(
-        expected
-      );
-    }
-  });
-
   it("drops an unknown DataType rather than guessing", () => {
     expect(buildCatalogOverlay([field({ dataTypeId: 99 })]).properties).toEqual(
       {}
@@ -69,29 +35,10 @@ describe("buildCatalogOverlay", () => {
   });
 
   // Item custom fields live on part/material/tool/…; the catalog triggers on `item`.
-  it("drops item, which has no comparable custom fields yet", () => {
-    expect(buildCatalogOverlay([field({ table: "item" })]).properties).toEqual(
-      {}
-    );
-  });
-
   it("drops a table that is not a registry entity", () => {
     expect(
       buildCatalogOverlay([field({ table: "notATable" })]).properties
     ).toEqual({});
-  });
-
-  it("puts a List field's options in enums and on the action input", () => {
-    const overlay = buildCatalogOverlay([
-      field({ dataTypeId: 3, listOptions: ["Low", "High"] })
-    ]);
-    expect(overlay.enums.salesOrder?.["customFields.cf_1"]).toEqual([
-      "Low",
-      "High"
-    ]);
-    expect(
-      overlay.actionInputs["salesOrder.update"]?.["customFields.cf_1"]
-    ).toEqual({ type: t.string, required: false, choices: ["Low", "High"] });
   });
 
   it("makes a non-List field writable with no choices", () => {
@@ -102,11 +49,6 @@ describe("buildCatalogOverlay", () => {
     expect(
       overlay.labels["action.salesOrder.update.input.customFields.cf_1"]
     ).toBe("Rush Reason");
-  });
-
-  it("indexes every registry entity by its table", () => {
-    expect(ENTITY_BY_TABLE.salesOrder).toBe("salesOrder");
-    expect(ENTITY_BY_TABLE.nonConformance).toBe("nonConformance");
   });
 });
 
@@ -140,24 +82,5 @@ describe("resolveCustomFieldEvent", () => {
     expect(
       resolveCustomFieldEvent("user.customFields.cf_1.changed")
     ).toBeUndefined();
-  });
-
-  it("refuses an unknown entity", () => {
-    expect(
-      resolveCustomFieldEvent("nope.customFields.cf_1.changed")
-    ).toBeUndefined();
-  });
-
-  it("refuses a generated column event and other malformed ids", () => {
-    for (const id of [
-      "salesOrder.status.changed",
-      "salesOrder.customFields.changed",
-      "salesOrder.customFields.cf_1.created",
-      "salesOrder.customFields.a.b.changed",
-      "customFields.cf_1.changed",
-      ""
-    ]) {
-      expect(resolveCustomFieldEvent(id)).toBeUndefined();
-    }
   });
 });

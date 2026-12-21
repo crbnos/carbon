@@ -1258,6 +1258,7 @@ export const RENTAL_AGREEMENTS: RentalAgreementSpec[] = [
   {
     key: "active",
     customer: "Apex Space Research",
+    customerReference: "ASR-4410-RENT",
     primaryContact: "Okonkwo",
     contacts: [{ contact: "Marsh", role: "Site contact" }],
     status: "Active",

@@ -15,7 +15,7 @@ import {
 import { getStockTransferLabelItems } from "./labels.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
+  const { client, role, companyId, api } = await authorize(request, {
     "inventory.stockTransfers": "View"
   });
 
@@ -38,6 +38,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const items = await getStockTransferLabelItems(
     client,
+    role,
     companyId,
     id,
     lineIdParam ?? undefined
@@ -68,7 +69,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       items={items}
       labelSize={labelSize}
       template={template}
-      company={company.data as never}
+      company={company.data}
       logo={logo}
     />
   );

@@ -26,7 +26,7 @@ import { productionEventAction } from "@mes/services/production-event.server";
 import { completeAllSteps, recordStep } from "@mes/services/step-record.server";
 import { issueTravelerUnit } from "@mes/services/traveler.server";
 import { SELECT_UNIT_FIRST } from "@mes/services/work-unit.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
@@ -79,7 +79,7 @@ async function setUp(client: Client, company: Company, floor: Floor) {
     return { data: {}, error: null };
   };
   const step = { id: `${company.prefix}-step` };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("jobOperationStep")
       .values({
@@ -326,7 +326,7 @@ test("a kanban Start scan clocks a running batch member on the batch's shared ti
   const scene = await createScene(client, company, LATER);
   const { deps, caller, op } = scene;
   const batchId = `${company.prefix}-batch`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const operation = await trx
       .selectFrom("jobOperation")
       .select("processId")
@@ -643,6 +643,37 @@ test("an item sticker scan issues nothing and asks for the unit", async ({
   });
 });
 
+test("a batch sticker scan reports a failed stock read and issues nothing", async ({
+  client,
+  company,
+  transaction
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await company.db
+    .updateTable("jobMaterial")
+    .set({ requiresBatchTracking: true, requiresSerialTracking: false })
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", scene.materialId)
+    .executeTakeFirstOrThrow();
+  // Only the stock reader uses this transaction. The job and its unit still load.
+  await sql`SET LOCAL search_path = pg_catalog`.execute(transaction.db);
+  const answer = await refused(scene, () =>
+    issueScannedItem(
+      scene.caller,
+      {
+        jobOperationId: scene.op,
+        itemId: company.partId,
+        parentTrackedEntityId: scene.unit(2)
+      },
+      { ...scene.deps, db: () => transaction.db }
+    )
+  );
+  expect(answer).toEqual({
+    success: false,
+    message: "Failed to read the lots in stock"
+  });
+});
+
 const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
   issueTravelerUnit(
     scene.deps.client,
@@ -767,7 +798,7 @@ async function addTimer(
   over: { running?: boolean; postedToGL?: boolean } = {}
 ) {
   const id = `${f.prefix}-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("productionEvent")
       .values({
@@ -805,7 +836,7 @@ test("Finish posts the unposted timers, the running one it stops too, and return
   const running = await addTimer(scene, "running", { running: true });
   await addTimer(scene, "posted", { postedToGL: true });
   const args = { jobOperationId: op, companyId: f.companyId, userId: USER };
-  expect((await finishJobOperation(deps.client, args)).error).toBeNull();
+  expect((await finishJobOperation(deps, args)).error).toBeNull();
 
   expect(await operationStatus(scene)).toBe("Done");
   const postings = await vi.waitUntil(
@@ -864,7 +895,7 @@ test("Finish refuses another company's operation and does nothing", async ({
   const { op, deps } = scene;
   await addTimer(scene, "timer");
   const before = await operationStatus(scene);
-  const finished = await finishJobOperation(deps.client, {
+  const finished = await finishJobOperation(deps, {
     jobOperationId: op,
     companyId: otherCompany.companyId,
     userId: USER

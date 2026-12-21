@@ -58,24 +58,14 @@ export class HTTPClient {
     path: string,
     opts: RequestInit = {}
   ): Promise<HttpResponse<T>> {
-    let response!: Response;
+    const response = await this.fetch(method, path, opts);
 
-    try {
-      response = await this.fetch(method, path, opts);
-
-      if (response.status === 429) {
-        const rateLimitInfo = parseRateLimitInfo(response);
-        throw new RatelimitError("Rate limit exceeded", rateLimitInfo);
-      }
-
-      return this.parseResponse<T>(response);
-    } catch (error) {
-      if (error instanceof RatelimitError) {
-        throw error;
-      }
-
-      return this.parseResponse<T>(response);
+    if (response.status === 429) {
+      const rateLimitInfo = parseRateLimitInfo(response);
+      throw new RatelimitError("Rate limit exceeded", rateLimitInfo);
     }
+
+    return this.parseResponse<T>(response);
   }
 
   private fetch(

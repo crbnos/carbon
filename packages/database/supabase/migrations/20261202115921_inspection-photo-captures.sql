@@ -1,4 +1,4 @@
--- Photo capture on Inspection steps (.ai/specs/2026-12-01-inspection-photo-capture.md).
+-- Photo capture on Inspection steps (.ai/specs/implemented/2026-12-01-inspection-photo-capture.md).
 --
 -- 1. "photoCaptures" on the step tables: the named photos an Inspection step
 --    asks for, as { "items": [{ id, label, required, referenceImagePath }],

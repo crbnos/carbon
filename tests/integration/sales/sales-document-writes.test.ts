@@ -6,7 +6,11 @@
 // quote, order or return order takes references to its own company's records
 // only, as a sales rule takes its own items.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
+import {
+  backendPid,
+  waitUntilAnyBlockedBy
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -190,7 +194,9 @@ describe("a sales document's field", () => {
         field,
         their.records[record]
       );
-      expect(foreign.error?.category, `${document} ${field}`).toBe("notFound");
+      expect(foreign, `${document} ${field}`).toBeRefused({
+        category: "notFound"
+      });
     }
     for (const [document, field, record] of FIELDS) {
       const own = await set(
@@ -200,7 +206,7 @@ describe("a sales document's field", () => {
         field,
         our.records[record]
       );
-      expect(own.error, `${document} ${field}`).toBeNull();
+      expect(own, `${document} ${field}`).toBeOk();
       expect((await rowsOf(company, document))[0]![field]).toBe(
         our.records[record]
       );
@@ -215,7 +221,7 @@ describe("a sales document's field", () => {
     otherCompany
   }) => {
     const our = await documents(company);
-    await seed(otherCompany, (trx) =>
+    await seedBatch(otherCompany, (trx) =>
       trx
         .updateTable("customer")
         .set({ currencyCode: "EUR" })
@@ -232,7 +238,7 @@ describe("a sales document's field", () => {
       otherCompany.customerId
     );
 
-    expect(result.error?.category).toBe("notFound");
+    expect(result).toBeRefused({ category: "notFound" });
     expect(await rowsOf(company, "quote")).toEqual(before);
   });
 
@@ -250,7 +256,7 @@ describe("a sales document's field", () => {
           "customerId",
           value
         );
-        expect(result.error?.category, document).toBe("validation");
+        expect(result, document).toBeRefused({ category: "validation" });
       }
       expect(await rowsOf(company, document)).toEqual(before);
     }
@@ -273,7 +279,7 @@ describe("a sales document's field", () => {
         "customerReference",
         "PO-1"
       );
-      expect(both).toEqual({ data: { ids: [our[document]] }, error: null });
+      expect(both).toBeOk({ ids: [our[document]] });
       const none = await set(
         ctx,
         document,
@@ -281,13 +287,156 @@ describe("a sales document's field", () => {
         "customerReference",
         "PO-1"
       );
-      expect(none.error?.category).toBe("notFound");
+      expect(none).toBeRefused({ category: "notFound" });
       expect(await rowsOf(otherCompany, document)).toMatchObject([
         { customerReference: null }
       ]);
     }
   });
 });
+
+function draftTerms(c: Company, id: string) {
+  return {
+    id,
+    customerId: c.customerId,
+    companyId: c.companyId,
+    createdBy: USER,
+    currencyCode: "USD",
+    startDate: c.today,
+    customerReference: "Original",
+    customFields: JSON.stringify({ color: "blue" })
+  };
+}
+
+function draftContract(c: Company, id: string) {
+  return {
+    ...draftTerms(c, id),
+    customerContractId: "CON-1",
+    name: "Support",
+    closeDate: c.today
+  };
+}
+
+test("contract terms merge custom fields while a direct API write replaces them", async ({
+  as,
+  company,
+  client,
+  db
+}) => {
+  const id = `${company.prefix}-contract`;
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("customerContract")
+      .values(draftContract(company, id))
+      .execute()
+  );
+  const edit = await sales.updateContractTerms(as.employee(SALES), {
+    id,
+    customerId: company.customerId,
+    name: "Support",
+    currencyCode: "USD",
+    startDate: company.today,
+    closeDate: company.today,
+    duration: "open",
+    renewal: "End",
+    renewalUplift: 0,
+    billingFrequency: "Month",
+    billingAlignment: "Calendar",
+    billingTiming: "Advance",
+    customFields: { active: false }
+  });
+  expect(edit).toBeOk();
+  const read = () =>
+    db
+      .selectFrom("customerContract")
+      .select("customFields")
+      .where("id", "=", id)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+  expect((await read()).customFields).toEqual({ color: "blue", active: false });
+
+  const replace = await client
+    .from("customerContract")
+    .update({ customFields: { source: "API" } })
+    .eq("id", id)
+    .eq("companyId", company.companyId);
+  expect(replace.error).toBeNull();
+  expect((await read()).customFields).toEqual({ source: "API" });
+});
+
+for (const table of ["customerContract", "rentalAgreement"] as const) {
+  test(`editing one ${table} term keeps a concurrent custom field edit and skips a matching id in another company`, async ({
+    as,
+    company,
+    otherCompany,
+    db,
+    connect
+  }) => {
+    const id = `${company.prefix}-terms`;
+    await seedBatch(company, async (trx) => {
+      const companies = [company, otherCompany];
+      if (table === "customerContract") {
+        await trx
+          .insertInto("customerContract")
+          .values(companies.map((c) => draftContract(c, id)))
+          .execute();
+      } else {
+        await trx
+          .insertInto("rentalAgreement")
+          .values(
+            companies.map((c) => ({
+              ...draftTerms(c, id),
+              rentalAgreementId: "RA-1",
+              locationId: c.locationId,
+              discountRate: 0,
+              billingCycle: "Calendar Month" as const
+            }))
+          )
+          .execute();
+      }
+    });
+
+    const ctx = as.employee(SALES);
+    const holder = await connect();
+    const { edit } = await holder.transaction().execute(async (trx) => {
+      // The form reads blue, then its UPDATE waits for red to commit.
+      await trx
+        .updateTable(table)
+        .set({ customFields: JSON.stringify({ color: "red" }) })
+        .where("id", "=", id)
+        .where("companyId", "=", company.companyId)
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      const input = {
+        id,
+        field: "customerReference",
+        value: "Changed"
+      } as const;
+      let settled = false;
+      const edit = (
+        table === "customerContract"
+          ? sales.setContractTerm(ctx, input)
+          : sales.setRentalAgreementTerm(ctx, input)
+      ).finally(() => {
+        settled = true;
+      });
+      await waitUntilAnyBlockedBy(db, await backendPid(trx), () => settled);
+      return { edit };
+    });
+    expect(await edit).toBeOk();
+    const read = (c: Company) =>
+      db
+        .selectFrom(table)
+        .select(["customerReference", "customFields"])
+        .where("id", "=", id)
+        .where("companyId", "=", c.companyId)
+        .executeTakeFirstOrThrow();
+    expect(await Promise.all([read(company), read(otherCompany)])).toEqual([
+      { customerReference: "Changed", customFields: { color: "red" } },
+      { customerReference: "Original", customFields: { color: "blue" } }
+    ]);
+  });
+}
 
 describe("a sales rule", () => {
   const input: Parameters<typeof sales.createSalesRule>[1] = {
@@ -368,7 +517,7 @@ describe("a sales rule", () => {
         await sales.assignSalesRule(ctx, { ruleId, itemId }),
         await sales.unassignSalesRule(ctx, { ruleId, itemId })
       ]) {
-        expect(result.error?.category).toBe("notFound");
+        expect(result).toBeRefused({ category: "notFound" });
       }
     }
     expect([await stateOf(company), await stateOf(otherCompany)]).toEqual(
@@ -393,8 +542,8 @@ describe("a sales rule", () => {
       itemId: company.partId
     });
 
-    expect(pinned.error?.category).toBe("notFound");
-    expect(unpinned.error?.category).toBe("notFound");
+    expect(pinned).toBeRefused({ category: "notFound" });
+    expect(unpinned).toBeRefused({ category: "notFound" });
     expect((await stateOf(company)).pins).toEqual([]);
   });
 
@@ -415,7 +564,7 @@ describe("a sales rule", () => {
       await sales.assignSalesRule(ctx, { ruleId, itemId: company.assemblyId }),
       await sales.unassignSalesRule(ctx, { ruleId, itemId: company.partId })
     ]) {
-      expect(result.error?.category).toBe("entitlement");
+      expect(result).toBeRefused({ category: "entitlement" });
     }
     expect(await stateOf(company)).toEqual(before);
   });

@@ -34,9 +34,10 @@ import {
   TextAreaControlled,
   TimePicker
 } from "../components";
+import { useSubmitStatus } from "../hooks";
 import { FieldArray } from "../internal/state/fieldArray";
 import { ValidatedForm } from "../ValidatedForm";
-import { renderForm } from "./renderForm";
+import { answerLater, renderForm, settle } from "./renderForm";
 
 afterEach(cleanup);
 
@@ -57,7 +58,56 @@ function posted() {
   return entries;
 }
 
+/** What a list field's entries show, in order: "Quantity 1", "Quantity 2"… */
+function shown(label: string) {
+  return screen
+    .queryAllByLabelText(new RegExp(`^${label} \\d+$`))
+    .map((input) => (input as HTMLInputElement).value);
+}
+
 describe("submitting", () => {
+  it("keeps edits after a form-level refusal and reports success only on retry", async () => {
+    function Status() {
+      return <output>{useSubmitStatus()}</output>;
+    }
+
+    const saves: FormData[] = [];
+    renderForm(
+      <ValidatedForm
+        validator={anything}
+        method="post"
+        defaultValues={{ name: "Duplicate", "custom-note": "A" }}
+      >
+        <Input name="name" label="Name" />
+        <Input name="custom-note" label="Note" />
+        <Status />
+        <Submit>Save</Submit>
+      </ValidatedForm>,
+      {
+        action: async (args) => {
+          const form = await args.request.formData();
+          saves.push(form);
+          return answerLater(
+            form.get("name") === "Duplicate"
+              ? { formError: { message: "Name already taken", reason: null } }
+              : null
+          )(args);
+        }
+      }
+    );
+    const save = () =>
+      userEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await userEvent.type(screen.getByLabelText("Note"), "X");
+    await save();
+    await settle();
+    expect(screen.getByRole("status").textContent).toBe("error");
+    await userEvent.type(screen.getByLabelText("Name"), " 2");
+    await save();
+    await settle();
+    expect(screen.getByRole("status").textContent).toBe("success");
+    expect(saves.map((form) => form.get("custom-note"))).toEqual(["AX", "AX"]);
+  });
+
   it("puts every field back to its default with resetAfterSubmit", async () => {
     renderForm(
       <ValidatedForm
@@ -127,6 +177,89 @@ describe("field arrays", () => {
     expect((screen.getByLabelText("Item 0") as HTMLInputElement).value).toBe(
       "Two"
     );
+  });
+
+  // A number kept only in its input went back to an old one, and the next save posted it.
+  describe("ArrayNumeric", () => {
+    function QuantityForm() {
+      return (
+        <ValidatedForm
+          validator={anything}
+          method="post"
+          defaultValues={{ quantity: [1, 25, 50] }}
+        >
+          <ArrayNumeric
+            name="quantity"
+            label="Quantity"
+            defaults={[1, 25, 50, 100]}
+          />
+          <Submit>Save</Submit>
+        </ValidatedForm>
+      );
+    }
+
+    async function typeOver(label: string, value: string) {
+      const input = await screen.findByLabelText(label);
+      await userEvent.clear(input);
+      await userEvent.type(input, value);
+      await userEvent.tab();
+    }
+
+    it("keeps an entry typed over when another is added", async () => {
+      renderForm(<QuantityForm />);
+      await typeOver("Quantity 2", "3");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Add Quantity" })
+      );
+      expect(shown("Quantity")).toEqual(["1", "3", "50", "100"]);
+      expect(posted()).toEqual({
+        "quantity[0]": ["1"],
+        "quantity[1]": ["3"],
+        "quantity[2]": ["50"],
+        "quantity[3]": ["100"]
+      });
+    });
+
+    it("keeps an entry typed over when another is removed", async () => {
+      renderForm(<QuantityForm />);
+      await typeOver("Quantity 2", "3");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Remove Quantity 3" })
+      );
+      expect(shown("Quantity")).toEqual(["1", "3"]);
+      expect(posted()).toEqual({
+        "quantity[0]": ["1"],
+        "quantity[1]": ["3"]
+      });
+    });
+
+    it("keeps the entries typed over after a save, so the next save posts them again", async () => {
+      const saves: string[][] = [];
+      const answer = answerLater(null);
+      renderForm(<QuantityForm />, {
+        action: async (args) => {
+          const body = await args.request.formData();
+          saves.push(
+            [...body]
+              .filter(([name]) => name.startsWith("quantity["))
+              .map(([, value]) => String(value))
+          );
+          return answer(args);
+        }
+      });
+      await typeOver("Quantity 2", "3");
+      await typeOver("Quantity 3", "25");
+      const save = screen.getByRole("button", { name: /Save/ });
+      await userEvent.click(save);
+      await settle();
+      expect(shown("Quantity")).toEqual(["1", "3", "25"]);
+      await userEvent.click(save);
+      await settle();
+      expect(saves).toEqual([
+        ["1", "3", "25"],
+        ["1", "3", "25"]
+      ]);
+    });
   });
 });
 
@@ -247,10 +380,7 @@ describe("default values", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    const shown = [
-      ...document.querySelectorAll<HTMLInputElement>("input:not([type=hidden])")
-    ].map((input) => input.value);
-    expect(shown.filter((value) => value !== "")).toEqual(["1", "2"]);
+    expect(shown("Field")).toEqual(["1", "2"]);
   });
 });
 

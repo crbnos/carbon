@@ -1,4 +1,4 @@
--- OEE provider integration (spec: .ai/specs/2026-10-12-oee-provider-integration.md)
+-- OEE provider integration (spec: .ai/specs/implemented/2026-10-12-oee-provider-integration.md)
 
 -- 1. Provider role 'oee'
 ALTER TABLE "integration" DROP CONSTRAINT IF EXISTS "integration_providerRole_check";

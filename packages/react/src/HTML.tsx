@@ -40,11 +40,7 @@ const generateHTML = (content: JSONContent) => {
     TextStyle,
     StarterKit,
     Underline,
-    Mention.configure({
-      HTMLAttributes: {
-        class: "mention"
-      }
-    })
+    Mention.configure({ HTMLAttributes: { class: "mention" } })
   ]);
   return sanitize(raw);
 };
@@ -127,4 +123,4 @@ const RichTextView = ({
   );
 };
 
-export { generateHTML, HTML, isRichTextEmpty, RichTextView };
+export { generateHTML, HTML, isRichTextEmpty, RichTextView, toRichTextDoc };

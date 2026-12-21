@@ -25,6 +25,10 @@ import { isFieldOptional } from "./internal/isFieldOptional";
 export const useIsSubmitting = () =>
   useRvfFormContext<any>().formState.isSubmitting;
 
+/** Distinguishes a successful submission from a rejected or cancelled one. */
+export const useSubmitStatus = () =>
+  useRvfFormContext<any>().formState.submitStatus;
+
 /**
  * Returns whether or not the current form is valid.
  */
@@ -165,7 +169,7 @@ function useLatestForm() {
 
 /** Sets a controlled field, and marks it dirty and touched when it differs from its default. */
 function writeControlledValue(form: FormApi<any>, name: string, next: unknown) {
-  form.setValue(name, next as never);
+  form.setValue(name, next);
   const changed = next !== form.transient.defaultValue(name);
   form.setDirty(name, changed);
   if (changed) form.setTouched(name, true);
@@ -193,8 +197,7 @@ export const useFieldOfForm = <T>(formId: string, name: string) =>
 export const useUpdateControlledField = () => {
   const form = useLatestForm();
   return useCallback(
-    (name: string, value: unknown) =>
-      form.current.setValue(name, value as never),
+    (name: string, value: unknown) => form.current.setValue(name, value),
     [form]
   );
 };

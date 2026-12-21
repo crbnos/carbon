@@ -64,6 +64,21 @@ export const Calendar = ({
   );
 };
 
+/**
+ * A date picker popover's `onOpenAutoFocus`: open on the calendar's own date
+ * (the value, else today), the one day react-aria makes tabbable. Radix would
+ * focus the first focusable day, and react-aria leaves a disabled day
+ * focusable: the 1st, out of range, where Enter does nothing.
+ */
+export function focusCalendarDay(event: Event) {
+  const day = (
+    event.currentTarget as HTMLElement | null
+  )?.querySelector<HTMLElement>('[role="grid"] [tabindex="0"]');
+  if (!day) return;
+  event.preventDefault();
+  day.focus();
+}
+
 function useLocalizedTitle(
   startDate: CalendarDate,
   endDate: CalendarDate,

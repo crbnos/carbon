@@ -5,7 +5,6 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
@@ -15,8 +14,7 @@ export async function action(args: ActionFunctionArgs) {
   const { id } = input.params;
   const { api } = await authorize(args.request);
   const result = await api.purchasing.confirmReturnOrder({
-    purchaseReturnOrderId: id,
-    locale: getPreferenceHeaders(args.request).locale
+    purchaseReturnOrderId: id
   });
   // A confirmed return whose PDF failed is still flashed as a failure.
   const warning = result.data?.warning;

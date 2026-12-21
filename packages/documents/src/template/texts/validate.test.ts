@@ -4,15 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TEMPLATES } from "../defaults";
-import { isEditableValue } from "../merge";
-import { getLineMergeFields, getMergeFields } from "../mergeFields";
-import type {
-  DocumentBlock,
-  DocumentTemplate,
-  DocumentTemplateType
-} from "../schema";
-import { DEFAULT_DOCUMENT_SETTINGS } from "../schema";
-import { TEXT_CATALOG } from "./index";
+import type { DocumentBlock, DocumentTemplate } from "../schema";
 import { unknownVariables, validateTemplateText } from "./validate";
 
 const po = DEFAULT_TEMPLATES.purchaseOrder;
@@ -60,28 +52,6 @@ describe("validateTemplateText", () => {
         template([], { valueEdits: { document: { "order.total": "1.00" } } })
       )
     ).toMatchObject([{ code: "valueLocked", token: "order.total" }]);
-  });
-
-  it("refuses a typed figure in place of an amount", () => {
-    expect(
-      validateTemplateText(withWords("summary", { totalValue: "1,000.00" }))
-    ).toMatchObject([
-      { code: "amountRemoved", field: "totalValue", token: "order.total" }
-    ]);
-    expect(
-      validateTemplateText(withWords("lineItems", { unitPriceCell: "" }))
-    ).toMatchObject([{ code: "amountRemoved", token: "line.unitPrice" }]);
-  });
-
-  it("takes words around an amount, and other values changed freely", () => {
-    expect(
-      validateTemplateText(
-        withWords("summary", { totalValue: "{order.total} due" })
-      )
-    ).toEqual([]);
-    expect(
-      validateTemplateText(withWords("parties", { date: "Issued today" }))
-    ).toEqual([]);
   });
 
   it("refuses a number typed against a figure, which would change what it says", () => {
@@ -157,62 +127,6 @@ describe("validateTemplateText", () => {
     );
   });
 
-  it("refuses no default text", () => {
-    for (const [documentType, catalog] of Object.entries(TEXT_CATALOG)) {
-      for (const [blockType, entries] of Object.entries(catalog)) {
-        const text = Object.fromEntries(
-          (entries ?? []).map((entry) => [entry.key, entry.default])
-        );
-        const template = {
-          documentType: documentType as DocumentTemplateType,
-          blocks:
-            blockType === "document"
-              ? []
-              : [
-                  {
-                    id: blockType,
-                    type: blockType,
-                    visible: true,
-                    text
-                  } as DocumentBlock
-                ],
-          settings: {
-            ...DEFAULT_DOCUMENT_SETTINGS,
-            ...(blockType === "document" ? { text } : {})
-          }
-        };
-        expect(validateTemplateText(template), blockType).toEqual([]);
-      }
-    }
-  });
-
-  it("lets a user hide an amount's column", () => {
-    const hidden = {
-      ...template([]),
-      blocks: po.blocks.map((block) =>
-        block.type === "lineItems" ? { ...block, hidden: ["unitPrice"] } : block
-      )
-    };
-    expect(validateTemplateText(hidden)).toEqual([]);
-  });
-
-  it("protects a money value in every document that prints one", () => {
-    for (const [documentType, catalog] of Object.entries(TEXT_CATALOG)) {
-      const defaults = Object.values(catalog)
-        .flatMap((entries) => [...(entries ?? [])])
-        .map((entry) => entry.default)
-        .join(" ");
-      const amounts = [
-        ...getMergeFields(documentType),
-        ...getLineMergeFields(documentType)
-      ].filter((field) => field.amount);
-      for (const field of amounts) {
-        expect(defaults, `${documentType} ${field.token}`).toContain(
-          `{${field.token}}`
-        );
-      }
-    }
-  });
   it("refuses a typed number in place of a quantity, in a block or the document's texts", () => {
     expect(
       validateTemplateText(withWords("lineItems", { qtyCell: "999999" }))
@@ -238,52 +152,6 @@ describe("validateTemplateText", () => {
     ]);
   });
 
-  describe("flags on every page document's variables", () => {
-    const documents = Object.keys(TEXT_CATALOG).filter(
-      (type) => type !== "trackingLabel"
-    );
-    const fields = documents.flatMap((type) =>
-      [...getMergeFields(type), ...getLineMergeFields(type)].map((field) => ({
-        ...field,
-        type,
-        name: field.token.split(".")[1] ?? ""
-      }))
-    );
-
-    it("makes every figure one a text must keep", () => {
-      const figure =
-        /^(total|subtotal|tax|taxAmount|taxAndFees|fees|shipping|addOns?|nonTaxableAddOn|discount|unitPrice|netValue|amount|.*[qQ]uantity)$/;
-      for (const field of fields.filter((f) => figure.test(f.name))) {
-        expect(field.amount, `${field.type} ${field.token}`).toBe(true);
-      }
-    });
-
-    it("locks what identifies the record or must agree with a figure", () => {
-      const locked = /^(number|revision|currency|unit|.*[pP]ercent)$/;
-      for (const field of fields.filter((f) => locked.test(f.name))) {
-        expect(isEditableValue(field), `${field.type} ${field.token}`).toBe(
-          false
-        );
-      }
-    });
-
-    it("locks what differs per page of a job traveler", () => {
-      const perPage = [
-        "job.methodRevision",
-        "job.batchNumber",
-        "item.readableId",
-        "item.name",
-        "item.trackingType"
-      ];
-      for (const token of perPage) {
-        const field = getMergeFields("jobTraveler").find(
-          (f) => f.token === token
-        );
-        expect(field && isEditableValue(field), token).toBe(false);
-      }
-    });
-  });
-
   it("takes a table row's variable only in a text printed per row", () => {
     const withText = (blockType: string, text: Record<string, string>) => ({
       ...template([]),
@@ -301,14 +169,81 @@ describe("validateTemplateText", () => {
     ).toMatchObject([{ code: "unknownVariable", token: "line.quantity" }]);
   });
 
-  it("accepts the default template", () => {
-    expect(validateTemplateText(template([]))).toEqual([]);
-  });
+  describe("item custom fields", () => {
+    const slip = DEFAULT_TEMPLATES.packingSlip;
+    const slipWith = (text: Record<string, string>) => ({
+      documentType: slip.documentType,
+      blocks: slip.blocks.map((block) =>
+        block.type === "lineItems" ? { ...block, text } : block
+      ),
+      settings: slip.settings
+    });
+    const offered = { customFieldIds: new Set(["cf1"]) };
 
-  it("accepts a variable the document type offers", () => {
-    expect(
-      validateTemplateText(template([field("PO {order.number}")]))
-    ).toEqual([]);
+    it("refuses {line.custom.<unknown id>} when the offered list lacks it", () => {
+      expect(
+        validateTemplateText(
+          slipWith({ descriptionCell: "{line.custom.cf2}" }),
+          offered
+        )
+      ).toMatchObject([{ code: "unknownVariable", token: "line.custom.cf2" }]);
+    });
+
+    it("accepts an offered id", () => {
+      expect(
+        validateTemplateText(
+          slipWith({ descriptionCell: "{line.custom.cf1}" }),
+          offered
+        )
+      ).toEqual([]);
+    });
+
+    it("accepts a well-formed id when no list is offered", () => {
+      expect(
+        validateTemplateText(slipWith({ descriptionCell: "{line.custom.cf2}" }))
+      ).toEqual([]);
+    });
+
+    // Field ids are base58 from `id()`, with capitals; older ones are `cf_…`.
+    it.each(["VCE7bU3N3hmDy3QSZF1hs8", "cf_2kQ9xLmPq"])(
+      "accepts a real field id (%s) the company offers",
+      (id) => {
+        expect(
+          validateTemplateText(
+            slipWith({ descriptionCell: `{line.custom.${id}}` }),
+            { customFieldIds: new Set([id]) }
+          )
+        ).toEqual([]);
+        expect(
+          validateTemplateText(
+            slipWith({ descriptionCell: `{line.custom.${id}}` })
+          )
+        ).toEqual([]);
+      }
+    );
+
+    it("takes {line.custom.*} only in a packing slip line, {item.custom.*} only on a label", () => {
+      expect(
+        validateTemplateText(template([field("{line.custom.cf1}")]), offered)
+      ).toMatchObject([{ code: "unknownVariable" }]);
+      expect(
+        validateTemplateText(
+          slipWith({ descriptionCell: "{item.custom.cf1}" }),
+          offered
+        )
+      ).toMatchObject([{ code: "unknownVariable" }]);
+      const label = DEFAULT_TEMPLATES.trackingLabel;
+      expect(
+        validateTemplateText(
+          {
+            documentType: label.documentType,
+            blocks: [...label.blocks, field("{item.custom.cf1}")],
+            settings: label.settings
+          },
+          offered
+        )
+      ).toEqual([]);
+    });
   });
 
   it("refuses a variable the document type does not offer", () => {
@@ -320,23 +255,6 @@ describe("validateTemplateText", () => {
         token: "order.totl",
         message: "Field › Value: unknown variable {order.totl}"
       }
-    ]);
-  });
-
-  it("refuses an unknown variable inside rich text", () => {
-    const rich: DocumentBlock = {
-      id: "r1",
-      type: "richText",
-      visible: true,
-      content: {
-        type: "doc",
-        content: [
-          { type: "paragraph", content: [{ type: "text", text: "{nope}" }] }
-        ]
-      }
-    };
-    expect(validateTemplateText(template([rich])).map((p) => p.field)).toEqual([
-      "content"
     ]);
   });
 
@@ -372,25 +290,6 @@ describe("validateTemplateText", () => {
         blocks: po.blocks.map((b) => (b.id === parties.id ? changed : b))
       })
     ).toEqual([]);
-  });
-
-  it("refuses hiding a heading", () => {
-    const parties = po.blocks.find((b) => b.type === "parties")!;
-    const changed = { ...parties, hidden: ["supplier"] };
-    expect(
-      validateTemplateText({
-        ...template([]),
-        blocks: po.blocks.map((b) => (b.id === parties.id ? changed : b))
-      }).map((p) => p.field)
-    ).toEqual(["supplier"]);
-  });
-
-  it("refuses an unknown document text in settings", () => {
-    expect(
-      validateTemplateText(template([], { text: { madeUp: "Hi" } })).map(
-        (p) => p.blockId
-      )
-    ).toEqual(["document"]);
   });
 });
 

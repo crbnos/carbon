@@ -127,7 +127,9 @@ export const trackedEntitiesList = searchList({
   gate: { "inventory.trackedEntities": "View" },
   paging: TRACKED_ENTITIES_PAGING,
   service: getTrackedEntities,
-  rows: withBatchPropertyValues
+  rows: withBatchPropertyValues,
+  // The Entity column shows the item's number, not its name.
+  exportNames: { itemId: "item" }
 });
 
 export const warehouseTransfersList = searchList({

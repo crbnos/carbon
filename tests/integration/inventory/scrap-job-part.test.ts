@@ -30,6 +30,10 @@ describe("scrap job part", () => {
   let flaggedKitItemId: string;
   /** Built like a kit and kept on the kit rack, but not flagged. */
   let rackItemId: string;
+  /** A kit that also holds a batch-tracked glow plug. */
+  let plugKitItemId: string;
+  /** The glow plug: batch-tracked. */
+  let plugItemId: string;
   let shelfId: string;
   let reasonId: string;
 
@@ -38,24 +42,40 @@ describe("scrap job part", () => {
     kitItemId = `${f.prefix}-kit`;
     flaggedKitItemId = `${f.prefix}-kit-flag`;
     rackItemId = `${f.prefix}-kit-rack-only`;
+    plugKitItemId = `${f.prefix}-kit-plug`;
+    plugItemId = `${f.prefix}-plug`;
     shelfId = `${f.prefix}-shelf`;
     const rackId = `${f.prefix}-rack`;
     await seed(f, async (trx) => {
       await trx
         .insertInto("item")
-        .values(
-          [kitItemId, flaggedKitItemId, rackItemId].map((id) => ({
-            id,
-            readableId: id.toUpperCase(),
-            name: "Fuel injector kit",
+        .values([
+          ...[kitItemId, flaggedKitItemId, rackItemId, plugKitItemId].map(
+            (id) => ({
+              id,
+              readableId: id.toUpperCase(),
+              name: "Fuel injector kit",
+              type: "Part" as const,
+              itemTrackingType: "Inventory" as const,
+              replenishmentSystem: "Make" as const,
+              looseKit: id !== rackItemId,
+              companyId: f.companyId,
+              createdBy: USER
+            })
+          ),
+          {
+            id: plugItemId,
+            readableId: plugItemId.toUpperCase(),
+            name: "Glow plug",
             type: "Part" as const,
-            itemTrackingType: "Inventory" as const,
-            replenishmentSystem: "Make" as const,
-            looseKit: id !== rackItemId,
+            itemTrackingType: "Batch" as const,
+            replenishmentSystem: "Buy" as const,
+            // Flagged, yet a tracked part never comes off the shelf.
+            operatorPicksScrapReplacement: true,
             companyId: f.companyId,
             createdBy: USER
-          }))
-        )
+          }
+        ])
         .execute();
       await trx
         .insertInto("storageUnit")
@@ -101,16 +121,33 @@ describe("scrap job part", () => {
           }))
         )
         .execute();
+      // The tubes are line-side stock: the operator may grab replacements.
+      await trx
+        .updateTable("item")
+        .set({ operatorPicksScrapReplacement: true })
+        .where("id", "=", f.partId)
+        .execute();
       await trx
         .updateTable("itemCost")
         .set({ unitCost: 4 })
         .where("itemId", "=", f.partId)
         .where("companyId", "=", f.companyId)
         .execute();
+      await trx
+        .updateTable("itemCost")
+        .set({ unitCost: 18 })
+        .where("itemId", "=", plugItemId)
+        .where("companyId", "=", f.companyId)
+        .execute();
     });
 
-    // Each kit holds five tubes.
-    for (const itemId of [kitItemId, flaggedKitItemId, rackItemId]) {
+    // Each kit holds five tubes; the plug kit also holds a glow plug.
+    for (const itemId of [
+      kitItemId,
+      flaggedKitItemId,
+      rackItemId,
+      plugKitItemId
+    ]) {
       const method =
         (await f.db
           .selectFrom("makeMethod")
@@ -124,15 +161,21 @@ describe("scrap job part", () => {
           .executeTakeFirstOrThrow());
       await f.db
         .insertInto("methodMaterial")
-        .values({
-          makeMethodId: method.id,
-          itemId: f.partId,
-          methodType: "Pull from Inventory",
-          quantity: 5,
-          unitOfMeasureCode: "EA",
-          companyId: f.companyId,
-          createdBy: USER
-        })
+        .values(
+          [
+            { itemId: f.partId, quantity: 5 },
+            ...(itemId === plugKitItemId
+              ? [{ itemId: plugItemId, quantity: 1 }]
+              : [])
+          ].map((part) => ({
+            ...part,
+            makeMethodId: method.id,
+            methodType: "Pull from Inventory" as const,
+            unitOfMeasureCode: "EA",
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
         .execute();
     }
 
@@ -296,7 +339,43 @@ describe("scrap job part", () => {
     ).toEqual({ isKit: false, parts: [[rackItemId, null, 1]] });
   });
 
-  test("asks the water spider for the replacements", async () => {
+  test("refuses the shelf for a part not set to come off it", async () => {
+    const job = await jobWithKit("unflagged-shelf", rackItemId);
+    const result = await scrap({
+      jobOperationId: job.operationId,
+      materialId: job.kitMaterialId,
+      itemId: rackItemId,
+      quantity: 1,
+      replacement: "Shelf",
+      idempotencyKey: `${f.prefix}-unflagged-shelf`
+    });
+    expect(result.error?.message).toBe(
+      `${rackItemId.toUpperCase()} is not set to come off the shelf: ask the water spider`
+    );
+    expect(await scrapRows(job.jobId)).toHaveLength(0);
+  });
+
+  test("asks the water spider for a part not set to come off the shelf", async () => {
+    const job = await jobWithKit("unflagged-spider", rackItemId);
+    const result = await scrap({
+      jobOperationId: job.operationId,
+      materialId: job.kitMaterialId,
+      itemId: rackItemId,
+      quantity: 1,
+      replacement: "Water Spider",
+      idempotencyKey: `${f.prefix}-unflagged-spider`
+    });
+    expect(result.error).toBeNull();
+    const request = await f.db
+      .selectFrom("jobMaterialScrap as s")
+      .innerJoin("materialRequest as r", "r.id", "s.materialRequestId")
+      .select(["r.itemId", "r.quantity"])
+      .where("s.idempotencyKey", "=", `${f.prefix}-unflagged-spider`)
+      .executeTakeFirstOrThrow();
+    expect([request.itemId, Number(request.quantity)]).toEqual([rackItemId, 1]);
+  });
+
+  test("asks the water spider for tubes of a kit: relieved from WIP, nothing off the shelf", async () => {
     const job = await jobWithKit("spider");
     const result = await scrap({
       jobOperationId: job.operationId,
@@ -311,15 +390,25 @@ describe("scrap job part", () => {
     const request = await f.db
       .selectFrom("jobMaterialScrap as s")
       .innerJoin("materialRequest as r", "r.id", "s.materialRequestId")
-      .select(["r.itemId", "r.jobOperationId", "r.status", "r.note"])
+      .select([
+        "r.itemId",
+        "r.jobOperationId",
+        "r.jobMaterialId",
+        "r.quantity",
+        "r.status"
+      ])
       .where("s.idempotencyKey", "=", `${f.prefix}-spider`)
       .executeTakeFirstOrThrow();
-    expect(request).toEqual({
+    // The tubes went into the kit, so the replacement issues as its own line.
+    expect({ ...request, quantity: Number(request.quantity) }).toEqual({
       itemId: f.partId,
       jobOperationId: job.operationId,
-      status: "Open",
-      note: "2 to replace scrap"
+      jobMaterialId: null,
+      quantity: 2,
+      status: "Open"
     });
+    // The replacement is issued when the request resolves, not now.
+    expect(await scrapRows(job.jobId)).toHaveLength(0);
   });
 
   test("scraps a loose material mid-job and leaves what was issued alone", async () => {
@@ -368,17 +457,24 @@ describe("scrap job part", () => {
     expect((await scrapLines(input)).error).toBeNull();
     expect((await scrapLines(input)).error).toBeNull();
 
+    // The loose tube was never issued, so it is written off the shelf; the
+    // kit's tubes went into the kit and are relieved from WIP.
     const rows = await scrapRows(job.jobId);
-    expect(rows.map((r) => Number(r.quantity)).sort((a, b) => a - b)).toEqual([
-      -2, -1
-    ]);
+    expect(rows.map((r) => Number(r.quantity))).toEqual([-1]);
     const requests = await f.db
       .selectFrom("materialRequest")
-      .select("note")
+      .select(["jobMaterialId", "quantity"])
       .where("jobOperationId", "=", job.operationId)
       .execute();
-    // The same part from the kit and the loose line: one request for both.
-    expect(requests.map((r) => r.note)).toEqual(["3 to replace scrap"]);
+    // One request per material line, so each resolve issues to its line.
+    expect(
+      requests
+        .map((r) => [r.jobMaterialId, Number(r.quantity)])
+        .sort((a, b) => Number(a[1]) - Number(b[1]))
+    ).toEqual([
+      [job.materialId, 1],
+      [null, 2]
+    ]);
   });
 
   test("refuses a part that is not in the kit", async () => {
@@ -393,6 +489,79 @@ describe("scrap job part", () => {
     });
     expect(result.error?.message).toBe(
       "This part cannot be scrapped at this operation"
+    );
+    expect(await scrapRows(job.jobId)).toHaveLength(0);
+  });
+
+  test("lists a tracked part of a kit with no batch recorded, and asks the water spider for it", async () => {
+    // A glow plug went into the kit, but no batch of it was recorded.
+    const job = await jobWithKit("plug", plugKitItemId);
+    const listed = await getScrappableParts(f.db, {
+      companyId: f.companyId,
+      jobOperationId: job.operationId
+    });
+    const kit = listed?.materials.find((m) => m.id === job.kitMaterialId);
+    expect(kit?.parts.map((p) => [p.itemId, p.perKit, p.quantity])).toEqual(
+      expect.arrayContaining([
+        [f.partId, 5, 5],
+        [plugItemId, 1, 1]
+      ])
+    );
+
+    const result = await scrap({
+      jobOperationId: job.operationId,
+      materialId: job.kitMaterialId,
+      itemId: plugItemId,
+      quantity: 1,
+      replacement: "Water Spider",
+      idempotencyKey: `${f.prefix}-plug`
+    });
+    expect(result.error).toBeNull();
+
+    // Its cost leaves WIP, nothing comes off the shelf, and the water
+    // spider brings a plug: the station scans its batch in.
+    const toScrap = await f.db
+      .selectFrom("journalLine")
+      .select("amount")
+      .where("accountId", "=", `${f.prefix}-scrap`)
+      .where("documentId", "=", job.jobId)
+      .execute();
+    expect(toScrap.reduce((sum, l) => sum + Number(l.amount), 0)).toBe(18);
+    expect(await scrapRows(job.jobId)).toHaveLength(0);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select(["itemId", "jobMaterialId", "quantity"])
+      .where("jobOperationId", "=", job.operationId)
+      .executeTakeFirstOrThrow();
+    expect({ ...request, quantity: Number(request.quantity) }).toEqual({
+      itemId: plugItemId,
+      jobMaterialId: null,
+      quantity: 1
+    });
+    // The request names no unit, so the job itself needs a plug batch.
+    const plugs = await f.db
+      .selectFrom("jobMaterial")
+      .select(["estimatedQuantity", "requiresBatchTracking"])
+      .where("jobId", "=", job.jobId)
+      .where("itemId", "=", plugItemId)
+      .execute();
+    expect(
+      plugs.map((p) => [Number(p.estimatedQuantity), p.requiresBatchTracking])
+    ).toEqual([[1, true]]);
+  });
+
+  test("refuses a tracked part of a kit off the shelf, even when flagged: the water spider brings it", async () => {
+    const job = await jobWithKit("plug-shelf", plugKitItemId);
+    const result = await scrap({
+      jobOperationId: job.operationId,
+      materialId: job.kitMaterialId,
+      itemId: plugItemId,
+      quantity: 1,
+      replacement: "Shelf",
+      idempotencyKey: `${f.prefix}-plug-shelf`
+    });
+    expect(result.error?.message).toBe(
+      "Ask the water spider for a serial or a part of a kit: it is scanned in at the station"
     );
     expect(await scrapRows(job.jobId)).toHaveLength(0);
   });

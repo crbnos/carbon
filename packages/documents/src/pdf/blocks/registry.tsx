@@ -46,7 +46,7 @@ export const salesInvoiceBlockRegistry: Partial<
         currencyCode={data.currencyCode}
         taxSummary={data.taxSummary}
         values={data.values}
-        locale={data.locale}
+        formats={data.formats}
         numberFormatter={data.numberFormatter}
         invoiceMessages={data.invoiceMessages}
         rows={[

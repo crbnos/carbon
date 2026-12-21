@@ -3,15 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
-import { labelSizes } from "@carbon/utils/labels";
+import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
+import { compareLabelItems, labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getCompanySettings,
-  getDocumentTemplateConfig,
-  getLabelTrackingTypes
+  getDocumentTemplateConfig
 } from "#/services/inventory.service";
 import {
   getCompanyLogoForLabel,
@@ -20,7 +21,7 @@ import {
 import { path } from "#/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, role, companyId } = await authorize(request, {});
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -48,33 +49,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const trackingTypes = await getLabelTrackingTypes(
-    client,
-    companyId,
-    trackedEntities.data ?? []
-  );
-  if (trackingTypes.error || !trackingTypes.data) {
-    return new Response(
-      `Could not read the items of picking list ${trackedEntities.readableId ?? id}`,
-      { status: 500 }
-    );
-  }
-
-  const items = trackedEntities.data
-    ?.map((tracking) => ({
-      itemId: tracking.sourceDocumentReadableId ?? "",
-      revision: "0",
-      number: tracking.readableId ?? "",
-      trackedEntityId: tracking.id,
-      quantity: tracking.quantity,
-      trackingType: trackingTypes.data.get(tracking.id) ?? "Serial"
-    }))
-    .sort((a, b) => {
-      if (a.itemId === b.itemId) {
-        return a.number.localeCompare(b.number);
+  const items = (
+    await loadProductLabelItems(
+      { client, role, serviceRole: getCarbonServiceRole() },
+      {
+        companyId,
+        trackedEntityIds: (trackedEntities.data ?? []).map(
+          (tracking) => tracking.id
+        )
       }
-      return a.itemId.localeCompare(b.itemId);
-    });
+    )
+  ).sort(compareLabelItems);
 
   if (!Array.isArray(items) || items.length === 0) {
     return new Response(

@@ -406,7 +406,8 @@ async function prune(chain: SnapshotChain) {
 }
 
 /** The chain's images in one zstd-compressed tar: `docker save` keeps a layer
- *  they share once. */
+ *  they share once. It gets its name only once whole: CI caches the file it
+ *  finds there. */
 async function saveChain(tar: string, names: string[]) {
   if (existsSync(tar)) rmSync(tar);
   await execa(
@@ -415,7 +416,7 @@ async function saveChain(tar: string, names: string[]) {
       "-o",
       "pipefail",
       "-c",
-      'out="$1"; shift; docker save "$@" | zstd -T0 -3 -q -o "$out"',
+      'out="$1"; shift; docker save "$@" | zstd -T0 -3 -q -f -o "$out.part" && mv "$out.part" "$out"',
       "save",
       tar,
       ...names

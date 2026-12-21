@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { MachineOccupant } from "@carbon/lib/production/occupancy";
 import type {
   trainingAssignmentStatusOptions,
   trainingFrequency
@@ -83,6 +84,9 @@ export type ShiftLocation = NonNullable<
 export type WorkCenter = NonNullable<
   Awaited<ReturnType<typeof getWorkCenters>>["data"]
 >[number];
+
+/** A Work Centers list row: the work center and the open Machine time on it. */
+export type WorkCenterListRow = WorkCenter & { occupants: MachineOccupant[] };
 
 export type Training = NonNullable<
   Awaited<ReturnType<typeof getTraining>>["data"]

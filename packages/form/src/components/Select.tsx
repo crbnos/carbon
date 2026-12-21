@@ -37,7 +37,7 @@ export type SelectProps = Omit<SelectBaseProps, "onChange"> & {
   label?: string;
   termId?: TermId;
   /** The label's ⓘ text when no glossary term fits; ignored with `termId`. */
-  labelHelp?: string;
+  labelHelp?: ReactNode;
   helperText?: string;
   isConfigured?: boolean;
   isOptional?: boolean;
@@ -238,9 +238,7 @@ export const SelectBase = forwardRef<HTMLButtonElement, SelectBaseProps>(
             size={size}
             {...props}
             className={cn(
-              isInlinePreview
-                ? inlineTriggerClassName
-                : "min-w-[160px] relative"
+              isInlinePreview ? inlineTriggerClassName : "min-w-0 relative"
             )}
             inline={isInlinePreview}
             disabled={isNonInteractive}

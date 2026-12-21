@@ -51,6 +51,7 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
@@ -98,6 +99,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     consumableSummary: ConsumableSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -181,6 +183,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
         | "consumableId"
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
         | "mpn"
         | "unitOfMeasureCode",
       value: string | null
@@ -553,6 +556,13 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
         itemId={itemId}
         taxable={routeDataFromRoute?.taxable}
         onChange={(value) => onUpdate("taxable", value)}
+      />
+      <ScrapReplacementProperty
+        itemId={itemId}
+        operatorPicksScrapReplacement={
+          routeDataFromRoute?.operatorPicksScrapReplacement
+        }
+        onChange={(value) => onUpdate("operatorPicksScrapReplacement", value)}
       />
       {routeData?.consumableSummary?.replenishmentSystem?.includes("Buy") && (
         <ValidatedForm

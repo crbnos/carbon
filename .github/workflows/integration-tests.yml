@@ -132,14 +132,17 @@ jobs:
       - name: Wait for the database snapshot
         wait: snapshot
       # While the workspace installs. The file goes once loaded: one there at
-      # the end is images crbn test built, to save.
+      # the end is images crbn test built, to save. One that does not load is a
+      # cache miss: crbn test builds the images it lacks.
       - name: Load the database snapshot
         id: load
         background: true
         run: |
+          set -o pipefail
           tar="$RUNNER_TEMP/crbn-test-db.tar.zst"
           [ -f "$tar" ] || exit 0
-          zstd -dc "$tar" | docker load -q
+          zstd -dc "$tar" | docker load -q ||
+            echo "::warning::The saved database snapshot did not load, so its images are built again."
           rm "$tar"
       - run: pnpm install --frozen-lockfile
 
@@ -197,7 +200,7 @@ jobs:
           CARBON_TEST_REPORT_DIR: ${{ runner.temp }}/integration-results
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha || github.sha }}/tests
         run: |
-          [ -e "$CARBON_TEST_REPORT_DIR/sql.json" ] || [ -e "$CARBON_TEST_REPORT_DIR/vitest.json" ] || exit 0
+          [ -e "$CARBON_TEST_REPORT_DIR/vitest.json" ] || exit 0
           mkdir -p report
           node packages/testing/src/integration-results.ts "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/results.md
           node packages/testing/src/integration-results.ts --summary "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/comment.md

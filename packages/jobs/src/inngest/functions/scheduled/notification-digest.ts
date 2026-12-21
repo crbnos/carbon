@@ -74,8 +74,12 @@ export const notificationDigestFunction = inngest.createFunction(
   // Woken by the database, not the clock: pg_cron asks every 15 minutes
   // whether a run would write anything (`util.notification_digest_has_work`)
   // and only then sends this event.
-  { id: "notification-digest", retries: 2, concurrency: { limit: 1 } },
-  { event: "carbon/notification-digest.process" },
+  {
+    id: "notification-digest",
+    retries: 2,
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/notification-digest.process" }
+  },
   async ({ step, logger }) => {
     const client = getCarbonServiceRole();
 

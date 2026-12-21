@@ -18,6 +18,7 @@ import { sql } from "kysely";
 import { describe, vi } from "vitest";
 import * as items from "~/modules/items/items.server";
 import * as itemsService from "~/modules/items/items.service";
+import { setCustomFields } from "~/utils/form";
 
 const client = getTestServiceRoleClient();
 
@@ -222,13 +223,82 @@ const groupExists = async (id: string) =>
     .where("id", "=", id)
     .executeTakeFirst()) !== undefined;
 
+async function storageTypes(key: string) {
+  const ours = `${prefix}-${key}-frozen`;
+  const theirs = `${prefix}-${key}-other`;
+  await db
+    .insertInto("storageType")
+    .values([
+      { id: ours, name: "Frozen", companyId: ids.company, createdBy: "system" },
+      {
+        id: theirs,
+        name: "Frozen",
+        companyId: ids.otherCompany,
+        createdBy: "system"
+      }
+    ])
+    .execute();
+  return { ours, theirs };
+}
+
+// Direct writes bypass the inventory card's check. The database must refuse them too.
+test("an item cannot be assigned another company's storage type by insert or update", async () => {
+  const { ours, theirs } = await storageTypes("direct");
+  const link = {
+    itemId: ids.part,
+    companyId: ids.company,
+    createdBy: "system"
+  };
+  const assign = (storageTypeId: string) =>
+    db
+      .insertInto("itemStorage")
+      .values({ ...link, storageTypeId })
+      .execute();
+  const foreignType = {
+    code: "23503",
+    cause: { constraint: "itemStorage_storageTypeId_fkey" }
+  };
+  await expect(assign(theirs)).rejects.toMatchObject(foreignType);
+  await assign(ours);
+  await expect(
+    db
+      .updateTable("itemStorage")
+      .set({ storageTypeId: theirs })
+      .where("itemId", "=", link.itemId)
+      .where("companyId", "=", link.companyId)
+      .execute()
+  ).rejects.toMatchObject(foreignType);
+  await expect(
+    db
+      .updateTable("storageType")
+      .set({ companyId: ids.otherCompany })
+      .where("id", "=", ours)
+      .where("companyId", "=", ids.company)
+      .execute()
+  ).rejects.toMatchObject(foreignType);
+  await db
+    .deleteFrom("storageType")
+    .where("id", "=", ours)
+    .where("companyId", "=", ids.company)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  expect(
+    await db
+      .selectFrom("itemStorage")
+      .select("storageTypeId")
+      .where("itemId", "=", link.itemId)
+      .where("companyId", "=", link.companyId)
+      .execute()
+  ).toEqual([]);
+});
+
 describe("deleting a configuration parameter group", () => {
   test("refuses the Ungrouped group", async () => {
     const result = await items.deleteConfigurationParameterGroup(ctx(), {
       id: ids.ungrouped
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupExists(ids.ungrouped)).toBe(true);
   });
 
@@ -237,7 +307,7 @@ describe("deleting a configuration parameter group", () => {
       id: ids.orphanGroup
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupExists(ids.orphanGroup)).toBe(true);
     expect(await groupOf("depth")).toBe(ids.orphanGroup);
   });
@@ -247,7 +317,7 @@ describe("deleting a configuration parameter group", () => {
       id: ids.otherCompanyGroup
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupExists(ids.otherCompanyGroup)).toBe(true);
   });
 
@@ -256,7 +326,7 @@ describe("deleting a configuration parameter group", () => {
       id: ids.sizeGroup
     });
 
-    expect(result).toEqual({ data: [{ id: ids.sizeGroup }], error: null });
+    expect(result).toBeOk([{ id: ids.sizeGroup }]);
     expect(await groupExists(ids.sizeGroup)).toBe(false);
     expect(await groupOf("width")).toBe(ids.ungrouped);
     expect(await groupOf("height")).toBe(ids.ungrouped);
@@ -277,21 +347,21 @@ describe("saving a configuration parameter", () => {
   test("refuses a group of another item and keeps the parameter's group", async () => {
     const result = await edit(ids.orphanGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("length")).toBe(ids.ungrouped);
   });
 
   test("refuses a group of another company and keeps the parameter's group", async () => {
     const result = await edit(ids.otherCompanyGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("length")).toBe(ids.ungrouped);
   });
 
   test("moves the parameter to another group of its item", async () => {
     const result = await edit(ids.colorGroup);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await groupOf("length")).toBe(ids.colorGroup);
   });
 });
@@ -307,28 +377,28 @@ describe("reordering a configuration parameter", () => {
   test("refuses a group of another item and keeps the parameter's group", async () => {
     const result = await move(ids.orphanGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("weight")).toBe(ids.ungrouped);
   });
 
   test("refuses a group of another company and keeps the parameter's group", async () => {
     const result = await move(ids.otherCompanyGroup);
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await groupOf("weight")).toBe(ids.ungrouped);
   });
 
   test("moves the parameter to another group of its item", async () => {
     const result = await move(ids.colorGroup);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await groupOf("weight")).toBe(ids.colorGroup);
   });
 
   test("takes the parameter out of every group", async () => {
     const result = await move(null);
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await groupOf("weight")).toBeNull();
   });
 
@@ -340,7 +410,9 @@ describe("reordering a configuration parameter", () => {
     });
 
     // The update matched no row of this company.
-    expect(result.error).toMatchObject({ reason: { code: "notApplied" } });
+    expect(result).toBeRefused({
+      reason: { code: "notApplied" }
+    });
     expect(
       await db
         .selectFrom("configurationParameter")
@@ -434,7 +506,7 @@ describe("creating a material", () => {
       sizes: ["A", "B"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await itemGroupsOf(readableId)).toEqual([
       ids.postingGroup,
       ids.postingGroup
@@ -450,7 +522,7 @@ describe("creating a material", () => {
       sizes: ["A", "B"]
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await revisionsOf(readableId)).toEqual([]);
     expect(await materialRowExists(readableId)).toBe(false);
   });
@@ -461,16 +533,16 @@ describe("creating a material", () => {
       ...material(readableId),
       postingGroupId: ids.postingGroup
     });
-    expect(created.error).toBeNull();
+    expect(created).toBeOk();
 
     const { id: _readableId, ...fields } = material(readableId);
     const result = await items.updateMaterial(ctx(), {
       ...fields,
-      id: created.data!.id,
+      id: created.unwrap()!.id,
       postingGroupId: ids.otherPostingGroup
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(result).toBeRefused({ category: "rule" });
     expect(await itemGroupsOf(readableId)).toEqual([ids.postingGroup]);
   });
 
@@ -551,7 +623,7 @@ describe("creating a material", () => {
         .where("companyId", "=", ids.company)
         .execute();
       expect(revisions).toHaveLength(1);
-      expect(result).toEqual({ data: { id: revisions[0]!.id }, error: null });
+      expect(result).toBeOk({ id: revisions[0]!.id });
     } finally {
       release.resolve();
       renamed.resolve();
@@ -570,7 +642,7 @@ describe("creating a material", () => {
       sizes: ["A", "A", "B"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await revisionsOf(readableId)).toEqual([
       { revision: "A", unitCost: 12.5 },
       { revision: "B", unitCost: 12.5 }
@@ -586,28 +658,104 @@ describe("creating a material", () => {
       sizes: []
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
       "0"
     ]);
     expect(await materialRowExists(readableId)).toBe(true);
   });
 
-  test("takes over the material row its deleted items left behind", async () => {
+  test("reusing a material number replaces the deleted item's custom fields", async () => {
     const readableId = `${prefix}-MAT-REUSED`;
     await db
       .insertInto("material")
-      .values({ id: readableId, companyId: ids.company, createdBy: "system" })
+      .values({
+        id: readableId,
+        companyId: ids.company,
+        createdBy: "system",
+        customFields: JSON.stringify({ discontinued: "yes" })
+      })
       .execute();
 
+    const form = new FormData();
+    form.set("original-custom-grade", "A");
+    form.set("custom-grade", "A");
     const result = await items.createMaterial(ctx(), {
-      ...material(readableId)
+      ...material(readableId),
+      customFields: setCustomFields(form, { isCreate: true })
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
       "0"
     ]);
+    expect(
+      await db
+        .selectFrom("material")
+        .select("customFields")
+        .where("companyId", "=", ids.company)
+        .where("id", "=", readableId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ customFields: { grade: "A" } });
+  });
+
+  test("opening inventory preserves a pick method saved after the initial lookup", async () => {
+    const created = await items.createMaterial(
+      ctx(),
+      material(`${prefix}-PICK-RACE`)
+    );
+    const itemId = created.unwrap()!.id;
+    const key = {
+      itemId,
+      companyId: ids.company,
+      locationId: ids.location,
+      createdBy: "system"
+    };
+    const read = () =>
+      itemsService.getPickMethod(client, itemId, ids.company, ids.location);
+    const missing = await read();
+    expect(missing.error).toBeNull();
+    expect(missing.data).toBeNull();
+
+    // Another form creates the row before this loader can initialize it.
+    const saved = await itemsService.upsertPickMethod(client, {
+      ...key,
+      customFields: { bin: "B2" },
+      defaultStorageUnitId: ids.storageUnit
+    });
+    expect(saved.error).toBeNull();
+    const initialized = await itemsService.initializePickMethod(client, key);
+    expect(initialized.error).toBeNull();
+    const stored = await read();
+    expect(stored.error).toBeNull();
+    expect(stored.data?.customFields).toEqual({ bin: "B2" });
+    expect(stored.data?.defaultStorageUnitId).toBe(ids.storageUnit);
+  });
+
+  test("a missing pick method refuses the inventory save before changing shelf life", async () => {
+    const created = await items.createMaterial(ctx(), {
+      ...material(`${prefix}-MISSING-PICK`),
+      itemTrackingType: "Batch",
+      shelfLifeMode: "Set on Receipt"
+    });
+    const itemId = created.unwrap()!.id;
+    await expect(
+      itemsService.upsertPickMethodWithShelfLife(db, {
+        itemId,
+        locationId: ids.location,
+        companyId: ids.company,
+        userId: "system",
+        shelfLife: { mode: "NotManaged" }
+      })
+    ).rejects.toThrow("Pick method not found");
+    expect(
+      await db
+        .selectFrom("itemShelfLife")
+        .select("mode")
+        .where("companyId", "=", ids.company)
+        .where("itemId", "=", itemId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ mode: "Set on Receipt" });
   });
 
   test("writes the pick method and shelf life of every revision with it", async () => {
@@ -621,7 +769,7 @@ describe("creating a material", () => {
       sizes: ["A", "B"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     const setup = await db
       .selectFrom("item")
       .leftJoin("pickMethod", "pickMethod.itemId", "item.id")
@@ -668,7 +816,7 @@ describe("creating a material", () => {
       sizes: ["A", "B", "C"]
     });
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(statements).toEqual(["InsertQueryNode"]);
     const modes = await db
       .selectFrom("item")
@@ -688,10 +836,11 @@ describe("creating a material", () => {
     const created = await items.createMaterial(ctx(), {
       ...material(readableId),
       itemTrackingType: "Batch",
+      defaultStorageUnitId: ids.storageUnit,
       shelfLifeMode: "Set on Receipt"
     });
-    expect(created.error).toBeNull();
-    const itemId = created.data!.id;
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
     const card = (shelfLife: {
       mode: "Fixed Duration" | "NotManaged";
       days?: number;
@@ -717,6 +866,47 @@ describe("creating a material", () => {
     expect(await policy()).toBeUndefined();
   });
 
+  test("saves an item's storage type from the inventory card, refuses another company's, and clears it", async () => {
+    const readableId = `${prefix}-MAT-CARD-STORAGE`;
+    const created = await items.createMaterial(ctx(), material(readableId));
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
+    // Opening the inventory card initializes the pick method before the first save.
+    const initialized = await itemsService.initializePickMethod(client, {
+      itemId,
+      companyId: ids.company,
+      locationId: ids.location,
+      createdBy: "system"
+    });
+    expect(initialized.error).toBeNull();
+    const { ours, theirs } = await storageTypes("card");
+    const card = (storageTypeId: string | null) =>
+      itemsService.upsertPickMethodWithShelfLife(db, {
+        itemId,
+        locationId: ids.location,
+        companyId: ids.company,
+        userId: "system",
+        shelfLife: { mode: "NotManaged" },
+        storageTypeId
+      });
+    const storageType = () =>
+      db
+        .selectFrom("itemStorage")
+        .select("storageTypeId")
+        .where("itemId", "=", itemId)
+        .where("companyId", "=", ids.company)
+        .executeTakeFirst();
+
+    await card(ours);
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await expect(card(theirs)).rejects.toThrow("Storage type not found");
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await card(null);
+    expect(await storageType()).toBeUndefined();
+  });
+
   test("rolls the whole create back when the shelf life is refused, and the ID stays free", async () => {
     const readableId = `${prefix}-MAT-SHELFLIFE`;
 
@@ -730,7 +920,7 @@ describe("creating a material", () => {
       shelfLifeTriggerProcessId: `${prefix}-no-such-process`
     });
 
-    expect(refused.error?.category).toBe("rule");
+    expect(refused).toBeRefused({ category: "rule" });
     expect(await revisionsOf(readableId)).toEqual([]);
     expect(await materialRowExists(readableId)).toBe(false);
 
@@ -740,7 +930,7 @@ describe("creating a material", () => {
       shelfLifeMode: "Fixed Duration",
       shelfLifeDays: 30
     });
-    expect(retried.error).toBeNull();
+    expect(retried).toBeOk();
   });
 
   test("rolls a whole update back when its shelf life is refused", async () => {
@@ -749,8 +939,8 @@ describe("creating a material", () => {
       ...material(readableId),
       unitCost: 5
     });
-    expect(created.error).toBeNull();
-    const itemId = created.data!.id;
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
 
     const { id: _readableId, ...fields } = material(readableId);
     const refused = await items.updateMaterial(ctx(), {
@@ -764,7 +954,7 @@ describe("creating a material", () => {
       shelfLifeTriggerProcessId: `${prefix}-no-such-process`
     });
 
-    expect(refused.error?.category).toBe("rule");
+    expect(refused).toBeRefused({ category: "rule" });
     expect(await revisionsOf(readableId)).toEqual([
       { revision: "0", unitCost: 5 }
     ]);
@@ -826,7 +1016,7 @@ describe("creating a material", () => {
       await holding;
 
       const result = await creating;
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect(
         (await revisionsOf(readableId)).map((row) => row.revision)
       ).toEqual(["A"]);
@@ -844,7 +1034,7 @@ describe("creating a material", () => {
     const source = `${prefix}-MAT-RENAME-SRC`;
     const target = `${prefix}-MAT-RENAME-NEW`;
     const created = await items.createMaterial(ctx(), material(source));
-    expect(created.error).toBeNull();
+    expect(created).toBeOk();
     const holder = await connect();
     const monitor = await connect();
     const held = signal();
@@ -877,7 +1067,7 @@ describe("creating a material", () => {
       const { id: _readableId, ...fields } = material(source);
       renaming = items.updateMaterial(ctx(), {
         ...fields,
-        id: created.data!.id,
+        id: created.unwrap()!.id,
         readableId: target
       });
       await waitForBlockedConnection(monitor, await backendPid(db));
@@ -885,7 +1075,7 @@ describe("creating a material", () => {
       await holding;
 
       const result = await renaming;
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect((await revisionsOf(source)).map((row) => row.revision)).toEqual([
         "0"
       ]);
@@ -906,8 +1096,8 @@ describe("creating a material", () => {
     const source = `${prefix}-MAT-REVISION-SRC`;
     const target = `${prefix}-MAT-REVISION-NEW`;
     const created = await items.createMaterial(ctx(), material(source));
-    expect(created.error).toBeNull();
-    const sourceItem = await itemsService.getItem(client, created.data!.id);
+    expect(created).toBeOk();
+    const sourceItem = await itemsService.getItem(client, created.unwrap()!.id);
     expect(sourceItem.error).toBeNull();
     const holder = await connect();
     const monitor = await connect();
@@ -1001,6 +1191,39 @@ describe("creating a part, tool or consumable", () => {
       .execute();
 
   test.each(creates)(
+    "%s clears custom fields when a blank form reuses the number of a deleted item",
+    async (name, create) => {
+      const table = {
+        createPart: "part",
+        createTool: "tool",
+        createConsumable: "consumable"
+      } as const;
+      const id = `${prefix}-${name}-REUSED`;
+      await db
+        .insertInto(table[name])
+        .values({
+          id,
+          companyId: ids.company,
+          createdBy: "system",
+          customFields: JSON.stringify({ discontinued: "yes" })
+        })
+        .execute();
+      const result = await create(id, {
+        customFields: setCustomFields(new FormData(), { isCreate: true })
+      });
+      expect(result).toBeOk();
+      expect(
+        await db
+          .selectFrom(table[name])
+          .select("customFields")
+          .where("companyId", "=", ids.company)
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow()
+      ).toEqual({ customFields: {} });
+    }
+  );
+
+  test.each(creates)(
     "%s rolls the whole create back when the shelf life is refused, and the number stays free",
     async (name, create) => {
       const readableId = `${prefix}-${name}-SHELFLIFE`;
@@ -1014,16 +1237,16 @@ describe("creating a part, tool or consumable", () => {
         shelfLifeTriggerProcessId: `${prefix}-no-such-process`
       });
 
-      expect(refused.error?.category).toBe("rule");
+      expect(refused).toBeRefused({ category: "rule" });
       expect(await itemsNumbered(readableId)).toEqual([]);
 
       const retried = await create(readableId, {
         shelfLifeMode: "Fixed Duration",
         shelfLifeDays: 30
       });
-      expect(retried.error).toBeNull();
+      expect(retried).toBeOk();
       expect(await itemsNumbered(readableId)).toEqual([
-        { id: retried.data!.id }
+        { id: retried.unwrap()!.id }
       ]);
     }
   );
@@ -1037,7 +1260,7 @@ describe("creating a part, tool or consumable", () => {
         postingGroupId: ids.otherPostingGroup
       });
 
-      expect(result.error?.category).toBe("rule");
+      expect(result).toBeRefused({ category: "rule" });
       expect(await itemsNumbered(readableId)).toEqual([]);
     }
   );
@@ -1053,7 +1276,7 @@ describe("creating a part, tool or consumable", () => {
         defaultStorageUnitId: ids.storageUnit
       });
 
-      expect(result.error).toBeNull();
+      expect(result).toBeOk();
       expect(
         await db
           .selectFrom("item")
@@ -1070,7 +1293,7 @@ describe("creating a part, tool or consumable", () => {
           .execute()
       ).toEqual([
         {
-          id: result.data!.id,
+          id: result.unwrap()!.id,
           itemPostingGroupId: ids.postingGroup,
           unitCost: 4,
           defaultStorageUnitId: ids.storageUnit

@@ -25,7 +25,9 @@ export async function action(args: ActionFunctionArgs) {
     ...input.data,
     // The URL order, not the form's copy.
     salesReturnOrderId: orderId,
-    customFields: input.formData ? setCustomFields(input.formData) : undefined
+    customFields: input.formData
+      ? setCustomFields(input.formData, { isCreate: true })
+      : undefined
   });
   if (!result.data) {
     return respond(args.request, result).redirect(

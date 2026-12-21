@@ -2,11 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { Constants, type Database } from "@carbon/database";
 import { weekNumberings } from "@carbon/database/sequence-tokens";
 import { serialNumberTimings } from "@carbon/database/serial-number-timing";
+import { stepOrderPolicies } from "@carbon/database/step-order-policy";
 import {
   blockSchema,
+  DEFAULT_DOCUMENT_SETTINGS,
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
@@ -14,6 +16,7 @@ import {
   themeSchema
 } from "@carbon/documents/template";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import { MOUNT_ENTITY_TYPES } from "@carbon/ee/mount";
 import { isValidTimeZone } from "@carbon/utils/geo";
 import { labelSizes } from "@carbon/utils/labels";
 import type { ThemeName } from "@carbon/utils/themes";
@@ -63,6 +66,16 @@ export const purchasePriceUpdateTimingTypes = [
   "Purchase Invoice Post",
   "Purchase Order Finalize"
 ] as const;
+
+/** The connect step's form, posted to `api+/integrations.$id.connect`. */
+export const integrationConnectValidator = zfd.formData({
+  mode: zfd.text(z.string().optional()),
+  environment: zfd.text(z.string().optional()),
+  app: zfd.text(z.string().optional()),
+  clientId: zfd.text(z.string().optional()),
+  clientSecret: zfd.text(z.string().optional()),
+  testCompany: zfd.checkbox()
+});
 
 export const apiKeyValidator = z.object({
   id: zfd.text(z.string().optional()),
@@ -338,6 +351,12 @@ export const serviceSettingsValidator = z.object({
 
 export const mrpScheduleTypes = ["Every 3 Hours", "Daily"] as const;
 
+export const weekStartDays = Constants.public.Enums.weekStartDay;
+
+export const planningWeekStartDayValidator = z.object({
+  planningWeekStartDay: z.enum(weekStartDays)
+});
+
 /**
  * "Every 3 Hours" is the default cadence and ignores the time; "Daily" runs
  * once a day at `mrpRunTime` on the company's own clock. The form offers whole
@@ -492,8 +511,8 @@ export const shelfLifeSettingsValidator = z.object({
     .default("AllInputs"),
   // What happens when an operator tries to consume an expired tracked
   // entity. 'Warn' lets it through with a banner; 'Block' rejects;
-  // 'BlockWithOverride' rejects unless the caller has inventory:update
-  // and supplies an override reason that gets audit-logged.
+  // 'BlockWithOverride' rejects unless the operator enters a reason. The
+  // reason is saved on the batch's history.
   expiredEntityPolicy: z.enum(expiredEntityPolicies).default("Block")
 });
 
@@ -543,12 +562,38 @@ export const serialNumberTimingValidator = z.object({
 });
 
 export {
+  asStepOrderPolicy,
+  type StepOrderPolicy,
+  stepOrderPolicies
+} from "@carbon/database/step-order-policy";
+
+export const stepOrderPolicyValidator = z.object({
+  stepOrderPolicy: z.enum(stepOrderPolicies).default("Off")
+});
+
+export {
   type WeekNumbering,
   weekNumberings
 } from "@carbon/database/sequence-tokens";
 
 export const sequenceWeekNumberingValidator = z.object({
   sequenceWeekNumbering: z.enum(weekNumberings).default("iso")
+});
+
+/** One sandbox allowlist entry: an exact address or `@domain`. */
+const sandboxRecipient = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine(
+    (entry) =>
+      /^@[^@\s]+\.[^@\s]+$/.test(entry) ||
+      z.string().email().safeParse(entry).success,
+    { message: "Enter an email address or an @domain" }
+  );
+
+export const sandboxRecipientsValidator = z.object({
+  sandboxRecipients: z.array(sandboxRecipient).max(50).optional()
 });
 
 export const updateLeadTimesOnReceiptValidator = z.object({
@@ -635,7 +680,8 @@ export const accountsReceivableEmailValidator = z.object({
 });
 
 export const defaultCustomerCcValidator = z.object({
-  defaultCustomerCc: z.array(z.string().email()).optional()
+  defaultCustomerCc: z.array(z.string().email()).optional(),
+  defaultInvoiceBcc: z.array(z.string().email()).optional()
 });
 
 export const subsidiaryValidator = z.object({
@@ -859,6 +905,22 @@ export const syncEnabledValidator = z.object({
   syncEnabled: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
+/** Turns Send NCs to Mount on or off; the switch saves as soon as it flips. */
+export const mountNcSyncValidator = z.object({
+  intent: z.literal("update-mount-nc-sync"),
+  ncSync: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+/**
+ * Turns Mount push on change on or off for one entity type (the switch beside
+ * its Push action in the integration drawer).
+ */
+export const mountPushOnChangeValidator = z.object({
+  intent: z.literal("update-mount-push-on-change"),
+  entityType: z.enum(MOUNT_ENTITY_TYPES),
+  pushOnChange: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
 /**
  * Saves the dimension-slot configuration (Dimensions tab): which Carbon
  * dimensions ride along on pushed journals and which provider analytics
@@ -1078,6 +1140,28 @@ export const documentTemplateValidator = zfd.formData({
   ).optional()
 });
 
+/**
+ * The draft a template preview prints. Settings or a header config that do not
+ * match their schema print the defaults: the preview must keep drawing while
+ * the editor's draft is mid-change. Text that is not JSON is refused.
+ */
+export const documentTemplatePreviewValidator = zfd.formData({
+  blocks: jsonField(z.array(blockSchema), "Invalid document template blocks"),
+  theme: jsonField(themeSchema, "Invalid document theme"),
+  settings: jsonField(
+    documentSettingsSchema.catch(() => ({ ...DEFAULT_DOCUMENT_SETTINGS })),
+    "Invalid document settings"
+  ),
+  headerSectionId: zfd.text(z.string().optional()),
+  footerSectionId: zfd.text(z.string().optional()),
+  headerConfig: jsonField(
+    sectionConfigSchema.catch(() => ({})),
+    "Invalid header config"
+  ).optional(),
+  previewId: zfd.text(z.string().optional()),
+  labelSizeId: zfd.text(z.string().optional())
+});
+
 /** One document's draft as the editor holds it; the server keeps only what differs. */
 export const documentEditValidator = zfd.formData({
   blocks: jsonField(z.array(blockSchema), "Invalid document blocks"),
@@ -1096,3 +1180,23 @@ export const documentSectionValidator = zfd.formData({
   content: jsonField(z.any(), "Invalid section content"),
   config: jsonField(sectionConfigSchema, "Invalid section config").optional()
 });
+
+/** The tables whose records take tags from a properties panel. A
+ *  suggestion has no audit columns. */
+export const taggableTables = [
+  "consumable",
+  "customer",
+  "job",
+  "jobOperation",
+  "material",
+  "methodOperation",
+  "nonConformance",
+  "part",
+  "procedure",
+  "qualityDocument",
+  "service",
+  "suggestion",
+  "supplier",
+  "tool",
+  "training"
+] as const;

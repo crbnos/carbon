@@ -59,6 +59,8 @@ export type EnvVar = {
   required?: "error" | "warn";
   /** Lifts `required` when it returns true. */
   unless?: (env: Source) => boolean;
+  /** Why a set value has no effect here, or undefined when it does; the report warns. */
+  ignored?: (env: Source) => string | undefined;
   /** The feature needs this variable to work at all. */
   needed?: boolean;
   /** Deprecated names still read, in order, after the variable's own. */
@@ -72,6 +74,44 @@ const number = z.coerce.number();
 // production values in a production build, and Carbon Cloud means them.
 const cloudOrDev = (env: Source) =>
   env.CARBON_EDITION === "cloud" || env.NODE_ENV !== "production";
+
+const ipv4 = z.ipv4();
+const ipEntry = z.union([ipv4, z.ipv6(), z.cidrv4(), z.cidrv6()]);
+const hostName = z.hostname();
+
+/** The entries of `WEBHOOK_ALLOWED_PRIVATE_ADDRESSES`, trimmed, empties dropped. */
+export function allowedPrivateAddressEntries(raw: string | undefined) {
+  return (raw ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+/**
+ * An allow-list entry as the guard compares it, or null when it allows nothing.
+ * An IP address or CIDR range stays as written. A host name becomes the host a
+ * URL parses it to: lowercase, punycode, no trailing dot. A name a URL reads as
+ * an IP address (`0x7f.1`, `10.1`) is refused: write the dotted address.
+ */
+export function normalizePrivateAddressEntry(entry: string): string | null {
+  if (ipEntry.safeParse(entry).success) return entry;
+  let url: URL;
+  try {
+    url = new URL(`http://${entry}`);
+  } catch {
+    return null;
+  }
+  const onlyHost =
+    url.username === "" &&
+    url.password === "" &&
+    url.port === "" &&
+    url.pathname === "/" &&
+    url.search === "" &&
+    url.hash === "";
+  const host = url.hostname.replace(/\.$/, "");
+  if (!onlyHost || ipv4.safeParse(host).success) return null;
+  return hostName.safeParse(host).success ? host : null;
+}
 
 const define = <const T extends Record<string, EnvVar>>(schema: T) => schema;
 
@@ -140,6 +180,27 @@ export const schema = define({
       "URL of a JSON document with the latest version and an announcement",
     type: url
   },
+  WEBHOOK_ALLOWED_PRIVATE_ADDRESSES: {
+    group: "core",
+    description:
+      "Comma-separated private addresses webhooks and workflow URL calls may reach: IPs, CIDR ranges (10.20.0.0/16) or host names. Self-hosted only; ignored on Cloud. Unset refuses every private address",
+    type: z
+      .string()
+      .refine(
+        (raw) =>
+          allowedPrivateAddressEntries(raw).every(
+            (entry) => normalizePrivateAddressEntry(entry) !== null
+          ),
+        {
+          message:
+            "each entry must be an IP address, a CIDR range or a host name; a malformed entry allows nothing"
+        }
+      ),
+    ignored: (env) =>
+      env.CARBON_EDITION === "cloud"
+        ? "ignored on Cloud: no company may reach the install's private network"
+        : undefined
+  },
   INTEGRATION_EARLY_ACCESS_USER_IDS: {
     group: "core",
     description:
@@ -198,7 +259,9 @@ export const schema = define({
   SUPABASE_JWT_SECRET: {
     group: "core",
     description: "Secret that signs Supabase JWTs",
-    secret: true
+    secret: true,
+    // Console operator logins sign a user token with it on every request.
+    required: "error"
   },
   SUPABASE_INTERNAL_URL: {
     group: "core",
@@ -514,13 +577,14 @@ export const schema = define({
   // ── ramp ──────────────────────────────────────────────────────────────────
   RAMP_CLIENT_ID: {
     group: "ramp",
-    description: "Carbon's Ramp OAuth app client id",
+    description:
+      "Client id of the deployment's Ramp OAuth app, in Ramp production; optional, as a company can connect its own app",
     browser: true,
     needed: true
   },
   RAMP_CLIENT_SECRET: {
     group: "ramp",
-    description: "Carbon's Ramp OAuth app client secret",
+    description: "Client secret of the deployment's Ramp OAuth app",
     secret: true,
     needed: true
   },
@@ -595,6 +659,13 @@ export const schema = define({
   PORT_API: {
     group: "dev",
     description: "Written by crbn: local API gateway port"
+  },
+  QUERY_DEVTOOLS: {
+    group: "dev",
+    description:
+      "Set to false to hide the React Query devtools button in development",
+    type: z.enum(["true", "false"]),
+    browser: true
   }
 });
 

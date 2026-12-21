@@ -4,6 +4,7 @@
 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { fastForwarding } from "./time";
 
 type ReceivedEvent = { name: string; data: Record<string, unknown> };
 type Data = Record<string, string>;
@@ -18,7 +19,8 @@ export const receivedEvents = (data: Data): ReceivedEvent[] =>
   globalThis.inngestReceiver.received.filter((event) => holds(event, data));
 
 /** Runs `fn` while the receiver refuses the events `receivedEvents(data)`
- *  would return: their send rejects, after the SDK's retries. */
+ *  would return: their send rejects, after the SDK's retries. The SDK tries
+ *  five times, 1.5 s of backoff in all, which `fastForwarding` shortens. */
 export async function refusingEvents<T>(
   data: Data,
   fn: () => Promise<T>
@@ -26,7 +28,7 @@ export async function refusingEvents<T>(
   const { refused } = globalThis.inngestReceiver;
   refused.add(data);
   try {
-    return await fn();
+    return await fastForwarding(fn);
   } finally {
     refused.delete(data);
   }

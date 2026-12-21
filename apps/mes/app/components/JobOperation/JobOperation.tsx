@@ -7,7 +7,6 @@ import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
-import type { MaintenanceBlock } from "@carbon/lib/production/floor";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -81,6 +80,7 @@ import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -105,6 +105,7 @@ import {
   LuGitBranch,
   LuGitBranchPlus,
   LuGitPullRequest,
+  LuHistory,
   LuLayers,
   LuListChecks,
   LuPackageCheck,
@@ -127,9 +128,7 @@ import {
   OperationStatusIcon,
   PrintButton
 } from "#/components";
-import { AbilityWarning } from "#/components/AbilityWarning";
 import { MethodItemTypeIcon } from "#/components/Icons";
-import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
@@ -137,7 +136,6 @@ import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import type { productionEventType } from "#/services/models";
 import type { MethodVersion } from "#/services/operations.service";
 import type {
-  AbilityShortfall,
   BatchMaterialTotal,
   BatchWorkInstructions,
   JobOperationBatch
@@ -166,7 +164,14 @@ import {
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import {
+  autoStartAllowed,
+  type StartGates,
+  startBlocked,
+  type WorkType
+} from "#/utils/startGates";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
+import { bySerialNumber } from "#/utils/units";
 import {
   operationUnits,
   shownRecordIndex,
@@ -187,19 +192,25 @@ import {
 import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
 import { OperationMaterials } from "./components/Materials";
-import { NeedMaterialModal } from "./components/NeedMaterialModal";
+import {
+  NeedMaterialModal,
+  type PresetItem
+} from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
 import { ReworkModal } from "./components/ReworkModal";
 import { useScrapParts } from "./components/ScrapPartsModal";
 import { SerialSelectorModal } from "./components/SerialSelectorModal";
+import { StartGateBanners } from "./components/StartGateBanners";
 import {
   DeleteStepRecordModal,
   RecordModal,
   StepsListItem
 } from "./components/Step";
 import { TableSkeleton } from "./components/TableSkeleton";
+import { UnitStepRecordsModal } from "./components/UnitStepRecordsModal";
+import { PartMentions, WorkInstruction } from "./components/WorkInstruction";
 import { useFiles } from "./hooks/useFiles";
 import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";
@@ -211,9 +222,8 @@ const DOCK_COLLAPSED_KEY = "mes:operation-dock-collapsed";
 const log = getLogger("mes", "job-operation");
 
 type JobOperationProps = {
-  abilityWarning?: AbilityShortfall | null;
-  /** The maintenance block on the work center; Start is disabled while it holds. */
-  maintenanceBlock?: MaintenanceBlock | null;
+  /** What stands between the operator and a timer Start. */
+  gates: StartGates;
   // Present only when the op belongs to an Active/Completing batch; the loader
   // resolves it and swaps in the batch's events. In batch mode the timers and
   // completion act on the whole batch.
@@ -274,8 +284,7 @@ type JobOperationProps = {
  * completion.
  */
 export const JobOperation = ({
-  abilityWarning,
-  maintenanceBlock,
+  gates,
   batch,
   batchMaterialTotals,
   batchWorkInstructions,
@@ -317,7 +326,10 @@ export const JobOperation = ({
   // Start/Stop timer, planned durations, and completion all act on the whole
   // batch rather than this single member.
   const isBatched = !!batch;
-  useAutoStartTimer(originalOperation.id, !isBatched && events.length === 0);
+  useAutoStartTimer(
+    originalOperation.id,
+    !isBatched && events.length === 0 && autoStartAllowed(gates)
+  );
 
   // Serial work names the unit in hand (`useWorkUnit`, shared with the
   // assembly view); a batch parent's lot entity is the default.
@@ -413,15 +425,17 @@ export const JobOperation = ({
     )
   );
   const serialIndex = recordIndex ?? 0;
+  const listedUnits = bySerialNumber(trackedEntities);
   const shownSteps = (steps: JobOperationStep[]) =>
     recordIndex === null
       ? steps.map((step) => ({ ...step, jobOperationStepRecord: [] }))
       : steps;
   // `serialIndex` keys the step records, so it counts every unit of the job.
   // The "N of M" heading counts only the units this operation works: a
-  // correction or rework operation works the units sent into it.
+  // correction or rework operation works the units sent into it. It counts them
+  // as listed, by serial number.
   const unitPosition = Math.max(
-    units.findIndex((entity) => entity.id === shownUnitId),
+    bySerialNumber(units).findIndex((entity) => entity.id === shownUnitId),
     0
   );
 
@@ -431,7 +445,7 @@ export const JobOperation = ({
       batchCompleteFetcher.state === "idle" &&
       batchCompleteFetcher.data?.completed
     ) {
-      navigate(path.to.operations);
+      navigate(path.to.authenticatedRoot);
     }
   }, [batchCompleteFetcher.state, batchCompleteFetcher.data, navigate]);
   const { carbon } = useCarbon();
@@ -448,6 +462,18 @@ export const JobOperation = ({
   const maintenanceModal = useDisclosure();
   const qualityIssueModal = useDisclosure();
   const needMaterialModal = useDisclosure();
+  // The part a work instruction's mention asked for; none from the menu.
+  const [requestedItem, setRequestedItem] = useState<PresetItem>();
+  const requestMaterial = (item?: PresetItem) => {
+    setRequestedItem(item);
+    needMaterialModal.onOpen();
+  };
+  const stepRecordsModal = useDisclosure();
+  const [stepRecordsUnit, setStepRecordsUnit] = useState<TrackedEntity>();
+  const showStepRecords = (unit: TrackedEntity) => {
+    setStepRecordsUnit(unit);
+    stepRecordsModal.onOpen();
+  };
   const [activeStep, setActiveStep] = useState(
     parentIsSerial ? serialIndex : 0
   );
@@ -773,7 +799,7 @@ export const JobOperation = ({
 
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
-  const abilityBlocked = abilityWarning?.policy === "Block";
+  const abilityBlocked = gates.ability?.policy === "Block";
 
   const askForUnit = () => {
     toast.info(t`Select a unit first`);
@@ -850,6 +876,27 @@ export const JobOperation = ({
         )
       )
   });
+
+  // Part mentions in steps and instructions offer issue, scrap and request
+  // once the job's materials arrive; until then they show as plain chips.
+  const withPartMentions = (children: ReactNode) => (
+    <Suspense fallback={children}>
+      <Await resolve={materials}>
+        {(resolved) => (
+          <PartMentions
+            operationId={operation.id}
+            materials={resolved.materials}
+            onIssue={openIssueModal}
+            onScrap={(material) => scrapParts.open(material.id ?? undefined)}
+            onRequest={requestMaterial}
+            disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
+          >
+            {children}
+          </PartMentions>
+        )}
+      </Await>
+    </Suspense>
+  );
 
   // Mounted by BOTH the per-job materials table and the batch overview —
   // the batch scope's Pick opens the same shared-pick modal.
@@ -1186,7 +1233,10 @@ export const JobOperation = ({
         {renderJobMenu({ className: "max-md:hidden", align: "start" })}
       </HStack>
 
-      <HStack className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink">
+      <HStack
+        spacing={0}
+        className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*:not(.shrink-0)]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink"
+      >
         {scope === "batch" && batchFacts
           ? batchFacts.customers.length > 0 && (
               <HStack className="min-w-0 justify-start space-x-2 max-md:order-3">
@@ -1451,16 +1501,11 @@ export const JobOperation = ({
                 </Card>
               </div>
             )}
-            {abilityWarning && (
-              <div className="px-4 pt-4 lg:px-6">
-                <AbilityWarning warning={abilityWarning} />
-              </div>
-            )}
-            {maintenanceBlock && (
-              <div className="px-4 pt-4 lg:px-6">
-                <MaintenanceBlockWarning block={maintenanceBlock} />
-              </div>
-            )}
+            <StartGateBanners
+              gates={gates}
+              runsMachine={displayOperation.machineDuration > 0}
+              className="px-4 pt-4 lg:px-6"
+            />
             {shownUnitHolds.length > 0 && (
               <div className="px-4 pt-4 lg:px-6">
                 <UnitHoldBanner
@@ -2037,34 +2082,36 @@ export const JobOperation = ({
                                         })()}
                                     </div>
                                   </HStack>
-                                  <div className="border rounded-lg">
-                                    {attributes
-                                      .sort(
-                                        (a, b) =>
-                                          (a.sortOrder ?? 0) -
-                                          (b.sortOrder ?? 0)
-                                      )
-                                      .map((step, index) => (
-                                        <StepsListItem
-                                          key={`step-${step.id}`}
-                                          stepNumber={index + 1}
-                                          activeStep={activeStep}
-                                          unitId={stepUnitId}
-                                          step={step}
-                                          onRecord={onRecordStepRecord}
-                                          onDelete={onDeleteStepRecord}
-                                          operationId={operationId}
-                                          disabled={
-                                            abilityBlocked || writesBlocked
-                                          }
-                                          className={
-                                            index === attributes.length - 1
-                                              ? "border-none"
-                                              : ""
-                                          }
-                                        />
-                                      ))}
-                                  </div>
+                                  {withPartMentions(
+                                    <div className="border rounded-lg">
+                                      {attributes
+                                        .sort(
+                                          (a, b) =>
+                                            (a.sortOrder ?? 0) -
+                                            (b.sortOrder ?? 0)
+                                        )
+                                        .map((step, index) => (
+                                          <StepsListItem
+                                            key={`step-${step.id}`}
+                                            stepNumber={index + 1}
+                                            activeStep={activeStep}
+                                            unitId={stepUnitId}
+                                            step={step}
+                                            onRecord={onRecordStepRecord}
+                                            onDelete={onDeleteStepRecord}
+                                            operationId={operationId}
+                                            disabled={
+                                              abilityBlocked || writesBlocked
+                                            }
+                                            className={
+                                              index === attributes.length - 1
+                                                ? "border-none"
+                                                : ""
+                                            }
+                                          />
+                                        ))}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </>
@@ -2417,7 +2464,7 @@ export const JobOperation = ({
                                   </Td>
                                 </Tr>
                               ) : (
-                                trackedEntities?.map((entity) => (
+                                listedUnits.map((entity) => (
                                   <Tr
                                     key={`serial-${entity.id}`}
                                     className={cn(
@@ -2474,6 +2521,15 @@ export const JobOperation = ({
 
                                     <Td className="text-right">
                                       <div className="flex justify-end gap-2">
+                                        <IconButton
+                                          aria-label={`${t`Step Records`}: ${entity.readableId || entity.id}`}
+                                          variant="secondary"
+                                          size="lg"
+                                          icon={<LuHistory />}
+                                          onClick={() =>
+                                            showStepRecords(entity)
+                                          }
+                                        />
                                         <PrintButton
                                           sourceDocument="Entity"
                                           sourceDocumentId={entity.id}
@@ -2704,7 +2760,7 @@ export const JobOperation = ({
                                               <Trans>No unit selected</Trans>
                                             ) : (
                                               <Trans>
-                                                {serialIndex + 1} of{" "}
+                                                {unitPosition + 1} of{" "}
                                                 {operation.operationQuantity}
                                               </Trans>
                                             )}
@@ -2746,35 +2802,39 @@ export const JobOperation = ({
                                 <>
                                   <div className="flex flex-col items-start justify-between w-full">
                                     <div className="flex flex-col w-full">
-                                      <div>
-                                        {attributes
-                                          .sort(
-                                            (a, b) =>
-                                              (a.sortOrder ?? 0) -
-                                              (b.sortOrder ?? 0)
-                                          )
-                                          .map((step, index) => (
-                                            <StepsListItem
-                                              key={`step-${step.id}`}
-                                              stepNumber={index + 1}
-                                              activeStep={activeStep}
-                                              unitId={stepUnitId}
-                                              step={step}
-                                              compact={true}
-                                              onRecord={onRecordStepRecord}
-                                              onDelete={onDeleteStepRecord}
-                                              operationId={operationId}
-                                              disabled={
-                                                abilityBlocked || writesBlocked
-                                              }
-                                              className={
-                                                index === attributes.length - 1
-                                                  ? "border-none"
-                                                  : ""
-                                              }
-                                            />
-                                          ))}
-                                      </div>
+                                      {withPartMentions(
+                                        <div>
+                                          {attributes
+                                            .sort(
+                                              (a, b) =>
+                                                (a.sortOrder ?? 0) -
+                                                (b.sortOrder ?? 0)
+                                            )
+                                            .map((step, index) => (
+                                              <StepsListItem
+                                                key={`step-${step.id}`}
+                                                stepNumber={index + 1}
+                                                activeStep={activeStep}
+                                                unitId={stepUnitId}
+                                                step={step}
+                                                compact={true}
+                                                onRecord={onRecordStepRecord}
+                                                onDelete={onDeleteStepRecord}
+                                                operationId={operationId}
+                                                disabled={
+                                                  abilityBlocked ||
+                                                  writesBlocked
+                                                }
+                                                className={
+                                                  index ===
+                                                  attributes.length - 1
+                                                    ? "border-none"
+                                                    : ""
+                                                }
+                                              />
+                                            ))}
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
                                 </>
@@ -2828,15 +2888,18 @@ export const JobOperation = ({
               </Suspense>
 
               <ScrollArea className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                <div
-                  className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                  dangerouslySetInnerHTML={{
-                    __html: generateHTML(
-                      (operation.workInstruction ?? {}) as JSONContent
-                    )
-                  }}
-                />
+                {withPartMentions(
+                  <WorkInstruction
+                    className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+                    content={operation.workInstruction as JSONContent | null}
+                  />
+                )}
               </ScrollArea>
+              {/* The Issue dialog lives with the materials table, which
+                  this tab does not show. */}
+              <Suspense fallback={null}>
+                <Await resolve={materials}>{renderIssueModal}</Await>
+              </Suspense>
             </div>
           )}
         </TabsContent>
@@ -2905,7 +2968,8 @@ export const JobOperation = ({
                       method?.requiresBatchTracking === true)
                   }
                   trackedEntityId={trackedEntityId}
-                  startDisabled={abilityBlocked || !!maintenanceBlock}
+                  startDisabled={startBlocked(gates, eventType as WorkType)}
+                  requirePauseReason={gates.requirePauseReason}
                 />
                 {/* What is running, for assistive tech at every width: the
                     caption below is hidden on tablets and in the collapsed
@@ -3124,7 +3188,22 @@ export const JobOperation = ({
                   </button>
                 </>
               )}
-              {workCenter && !maintenanceBlock ? (
+              {isSerialOperation && heldUnit ? (
+                <button
+                  type="button"
+                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
+                  onClick={() => {
+                    actionsSheet.onClose();
+                    showStepRecords(heldUnit);
+                  }}
+                >
+                  <LuHistory className="size-4 shrink-0 stroke-muted-foreground" />
+                  <span className="text-base/6 font-medium">
+                    <Trans>Step Records</Trans>
+                  </span>
+                </button>
+              ) : null}
+              {workCenter && !gates.maintenance ? (
                 <button
                   type="button"
                   className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
@@ -3171,7 +3250,7 @@ export const JobOperation = ({
                 className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
                 onClick={() => {
                   actionsSheet.onClose();
-                  needMaterialModal.onOpen();
+                  requestMaterial();
                 }}
               >
                 <LuPackageSearch className="size-4 shrink-0 stroke-muted-foreground" />
@@ -3292,9 +3371,18 @@ export const JobOperation = ({
         onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
-        onCancel={() => navigate(path.to.operations)}
+        onCancel={() => navigate(path.to.authenticatedRoot)}
         onSelect={(entity) => workUnit.pick(entity.id)}
       />
+
+      {stepRecordsUnit && (
+        <UnitStepRecordsModal
+          operationId={originalOperation.id}
+          unit={stepRecordsUnit}
+          open={stepRecordsModal.isOpen}
+          onClose={stepRecordsModal.onClose}
+        />
+      )}
 
       {selectedStep ? (
         <RecordModal
@@ -3333,6 +3421,8 @@ export const JobOperation = ({
 
       <NeedMaterialModal
         operationId={operation.id}
+        unitId={trackedEntityId}
+        item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />

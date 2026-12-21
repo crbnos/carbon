@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import "./zod.client";
-import { CONTROLLED_ENVIRONMENT, error, getBrowserEnv } from "@carbon/auth";
+import {
+  CONTROLLED_ENVIRONMENT,
+  error,
+  getBrowserEnv,
+  QUERY_DEVTOOLS
+} from "@carbon/auth";
 import { flashClientMiddleware } from "@carbon/auth/middleware/flash.client";
 import {
   flashHeadersContext,
@@ -72,6 +77,7 @@ import {
   useLoaderData
 } from "react-router";
 import SonnerStyle from "sonner/dist/styles.css?url";
+import { useDocumentFlashToast } from "#/hooks/useDocumentFlashToast";
 import { preloadCatalog, useCatalog } from "#/services/lingui";
 import {
   getMode,
@@ -137,6 +143,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     CONTROLLED_ENVIRONMENT,
     ERP_URL,
     LOG_LEVEL,
+    QUERY_DEVTOOLS: queryDevtools,
     MES_URL,
     NODE_ENV,
     POSTHOG_API_HOST,
@@ -162,6 +169,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         CONTROLLED_ENVIRONMENT,
         ERP_URL,
         LOG_LEVEL,
+        QUERY_DEVTOOLS: queryDevtools,
         MES_URL,
         NODE_ENV,
         POSTHOG_API_HOST,
@@ -365,14 +373,15 @@ function Document({
 
 /**
  * The query devtools button floats over form controls, so a browser driven by
- * automation (`navigator.webdriver`) does not get it. Developers still do.
+ * automation (`navigator.webdriver`) does not get it. Developers still do,
+ * unless they set `QUERY_DEVTOOLS=false`.
  */
 function QueryDevtools() {
   const [automated, setAutomated] = useState(true);
   useEffect(() => {
     setAutomated(navigator.webdriver === true);
   }, []);
-  if (automated) return null;
+  if (automated || QUERY_DEVTOOLS === "false") return null;
   return <ReactQueryDevtools buttonPosition="bottom-right" />;
 }
 
@@ -383,6 +392,7 @@ export default function App() {
   const prefs = loaderData?.preferences;
   const appLanguage = resolveLanguage(prefs.locale);
   const catalog = useCatalog(appLanguage);
+  useDocumentFlashToast(loaderData?.result);
 
   /* Dark/Light Mode */
   const mode = useMode();
@@ -452,7 +462,9 @@ export function ErrorBoundary({ error }: { error: unknown }) {
   // boundary never becomes interactive.
   return (
     <Document mode="dark" title="Error" env={getBrowserEnv()}>
-      <RootErrorBoundary error={error} />
+      {/* Sign out here too: a station whose shell fails (an operator pinned in
+          on a console) has no account menu left, and `/logout` needs no shell. */}
+      <RootErrorBoundary error={error} logoutAction={path.to.logout} />
       {/* A test reads the page as idle once it shows the router's location. */}
       <AppState />
     </Document>

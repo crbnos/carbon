@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { Constants, type Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
@@ -185,19 +186,18 @@ export function indirectRatesFieldErrors(error: {
   code?: string;
   message?: string;
 }): Record<string, string> | null {
-  if (error.code !== "23505") return null;
-  const message = error.message ?? "";
-  if (message.includes("indirectPool_sequence_key")) {
-    return { sequence: "Another pool already has this sequence" };
+  const failure = classify(error);
+  if (failure?.kind !== "duplicate") return null;
+  switch (failure.constraint) {
+    case "indirectPool_sequence_key":
+      return { sequence: "Another pool already has this sequence" };
+    case "indirectPool_name_key":
+      return { name: "Another pool already has this name" };
+    case "indirectPoolAccount_cost_key":
+      return { accountId: "This account is already a Cost account of a pool" };
+    case "indirectPoolAccount_cell_key":
+      return { accountId: "This pool already has this account in this role" };
+    default:
+      return null;
   }
-  if (message.includes("indirectPool_name_key")) {
-    return { name: "Another pool already has this name" };
-  }
-  if (message.includes("indirectPoolAccount_cost_key")) {
-    return { accountId: "This account is already a Cost account of a pool" };
-  }
-  if (message.includes("indirectPoolAccount_cell_key")) {
-    return { accountId: "This pool already has this account in this role" };
-  }
-  return null;
 }

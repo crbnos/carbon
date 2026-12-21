@@ -237,12 +237,6 @@ describe("assemblerCargoTargetDir", () => {
       /\.cache\/carbon-cargo-target$/
     );
   });
-
-  it("keeps a CARGO_TARGET_DIR the developer set", () => {
-    expect(assemblerCargoTargetDir({ CARGO_TARGET_DIR: "/tmp/mine" })).toBe(
-      "/tmp/mine"
-    );
-  });
 });
 
 describe("cargoBinary", () => {

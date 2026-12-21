@@ -6,7 +6,6 @@ import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import {
   codeSelections,
-  confirmSyncs,
   normalizeRampTransactionAmount,
   type RampCashback,
   type RampClient,
@@ -31,6 +30,7 @@ import {
   rampEntityQuery
 } from "./ramp-sync-policy";
 import {
+  confirmRampSyncs,
   chargesDeepLinkUrl,
   documentTypeForFile,
   type FailItem,
@@ -39,7 +39,9 @@ import {
   getRampExchangeRate,
   normalizeVerifiedMinorAmount,
   type RampSyncContext,
+  recordRampFamilyFailure,
   recordRampSyncFailures,
+  resolveRampFamilyFailure,
   resolveRampSyncOperations,
   type SyncItem,
   verifyCostCenters,
@@ -528,7 +530,7 @@ async function syncRampCardFamily<TItem extends RampCardListItem>(
   cardLiabilityAccountId: string | undefined,
   config: CardFamilyConfig<TItem>
 ): Promise<FamilyResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   if (!isRampInboundFamilyEnabled(config.family, metadata)) {
     return result;
@@ -582,6 +584,7 @@ async function syncRampCardFamily<TItem extends RampCardListItem>(
         } else failed.push(outcome.fail);
       }
     }
+    await resolveRampFamilyFailure(ctx, config.family);
   } catch (familyError) {
     logger.error("Ramp drain failed", {
       companyId,
@@ -589,29 +592,18 @@ async function syncRampCardFamily<TItem extends RampCardListItem>(
       error: familyError
     });
     recordRampFamilyError(result, familyError);
+    await recordRampFamilyFailure(ctx, config.family, familyError);
   }
 
   const reconfirmed = await reconfirmMapped(ctx, mapped);
   successful.push(...reconfirmed.successful);
   failed.push(...reconfirmed.failed);
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: config.syncType,
-      successful,
-      failed
-    });
-  } catch (confirmError) {
-    logger.error("Ramp sync confirm failed", {
-      companyId,
-      syncType: config.syncType,
-      error: confirmError
-    });
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: config.syncType,
+    successful,
+    failed
+  });
 
   result.reconfirmed += reconfirmed.successful.length;
   result.created = successful.length - result.reconfirmed;

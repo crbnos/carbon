@@ -8,7 +8,12 @@
 import type { Database } from "@carbon/database";
 import { loader as operationPage } from "@mes/routes/x+/operation.$operationId";
 import { getActiveJobOperationsByLocation } from "@mes/services/operations.service";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 
@@ -23,7 +28,7 @@ async function jobOperation(
 ) {
   const job = await createJob(company);
   const batchId = `${company.prefix}-batch`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("job")
       .set({ status })
@@ -101,7 +106,7 @@ test.for([
       onTheFloor ? [operationId] : []
     );
     expect(await open(company, operationId)).toBe(
-      onTheFloor ? `/x/operation/${operationId}` : "/x/operations"
+      onTheFloor ? `/x/operation/${operationId}` : "/x"
     );
   }
 );
@@ -134,7 +139,7 @@ test("a released batch brings to the floor only its own operations of an unrelea
     .executeTakeFirstOrThrow();
 
   expect(await operationsOnTheBoard(company, client)).toEqual([operationId]);
-  expect(await open(company, otherId)).toBe("/x/operations");
+  expect(await open(company, otherId)).toBe("/x");
 });
 
 test("another company's operation cannot be opened", async ({
@@ -146,5 +151,5 @@ test("another company's operation cannot be opened", async ({
     batch: null
   });
 
-  expect(await open(company, operationId)).toBe("/x/operations");
+  expect(await open(company, operationId)).toBe("/x");
 });

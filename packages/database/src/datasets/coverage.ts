@@ -97,6 +97,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   itemReplenishment: 29, // min 37
   itemSerialSequence: 2,
   itemShelfLife: 1,
+  itemStorage: 1,
   itemStockQuantities: 16, // min 20
   itemSupersession: 1,
   itemUnitSalePrice: 29, // min 37
@@ -161,6 +162,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   opportunity: 25, // min 32
   part: 18, // min 23
   partner: 2,
+  pauseReason: 5,
   payment: 8,
   peopleAbsence: 1,
   peopleAssignment: 6,

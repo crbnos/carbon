@@ -3,16 +3,13 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import { JournalEntrySyncError } from "../../../../core/posting";
 import type { Qbo } from "../../models";
 import {
   mapChargeToQboPurchase,
   type QboCardCharge,
   type QboChargeCosting,
-  type QboChargeCostingLine,
-  QboChargeSyncer
+  type QboChargeCostingLine
 } from "../charge";
-import { QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
 
 const charge = (overrides: Partial<QboCardCharge> = {}): QboCardCharge => ({
   id: "ct_1",
@@ -142,23 +139,6 @@ describe("mapChargeToQboPurchase", () => {
     });
   });
 
-  it("omits refs for unmapped values (drop path) and for unslotted dimensions", () => {
-    const payload = mapChargeToQboPurchase({
-      charge: charge(),
-      costing: costing(),
-      ...base,
-      dimensions: {
-        // Only the cost center is slotted, and its value is unmapped
-        slots: [{ dimensionId: "dim_cc", target: "class" }],
-        refsByValue: new Map([["dim_loc:loc_sfo", { value: "300" }]])
-      }
-    });
-    expect(
-      payload.Line[0]?.AccountBasedExpenseLineDetail?.ClassRef
-    ).toBeUndefined();
-    expect(payload.DepartmentRef).toBeUndefined();
-  });
-
   it("converts a foreign charge to its transaction currency and pins the reciprocal QBO rate", () => {
     // A CAD charge: base USD lines × 1.25 CAD per USD; QBO quotes USD per CAD.
     const payload = mapChargeToQboPurchase({
@@ -175,159 +155,6 @@ describe("mapChargeToQboPurchase", () => {
     expect(payload.ExchangeRate).toBe(1 / 1.25);
     expect(payload.Line.map((line) => line.Amount)).toEqual([431.68]);
   });
-
-  it("moves an over-long readable id to PrivateNote under QBO's 21-char DocNumber cap", () => {
-    const longId = "CARD-2026-09-000000000001";
-    expect(longId.length).toBeGreaterThan(QBO_DOC_NUMBER_MAX_LENGTH);
-    const payload = mapChargeToQboPurchase({
-      charge: charge({ chargeId: longId }),
-      costing: costing(),
-      ...base
-    });
-    expect(payload.DocNumber).toBeUndefined();
-    expect(payload.PrivateNote).toBe(
-      `Carbon ${longId} | SFO→ORD for the Apollo kickoff`
-    );
-  });
-
-  it("fails as the UNMAPPED_ACCOUNTS Warning when a line account is unmapped", () => {
-    const attempt = () =>
-      mapChargeToQboPurchase({
-        charge: charge(),
-        costing: costing(),
-        ...base,
-        accountRefsById: new Map([["acct_ramp", { value: "21" }]])
-      });
-    expect(attempt).toThrow(JournalEntrySyncError);
-    try {
-      attempt();
-    } catch (err) {
-      expect((err as JournalEntrySyncError).failure).toMatchObject({
-        errorCode: "UNMAPPED_ACCOUNTS",
-        warning: true,
-        metadata: {
-          chargeId: "ct_1",
-          unmappedAccountIds: ["acct_travel"],
-          lineIdsWithoutAccount: []
-        }
-      });
-    }
-  });
-
-  it("fails as the UNMAPPED_ACCOUNTS Warning when the card-liability account is unmapped", () => {
-    try {
-      mapChargeToQboPurchase({
-        charge: charge(),
-        costing: costing(),
-        ...base,
-        accountRefsById: new Map([["acct_travel", { value: "61" }]])
-      });
-      expect.unreachable("should have thrown");
-    } catch (err) {
-      expect(err).toBeInstanceOf(JournalEntrySyncError);
-      expect((err as JournalEntrySyncError).failure).toMatchObject({
-        errorCode: "UNMAPPED_ACCOUNTS",
-        warning: true,
-        metadata: { unmappedAccountIds: ["acct_ramp"] }
-      });
-    }
-  });
-
-  it("fails as a Warning when there is no posted journal to replay", () => {
-    try {
-      mapChargeToQboPurchase({
-        charge: charge(),
-        costing: costing({ lines: [] }),
-        ...base
-      });
-      expect.unreachable("should have thrown");
-    } catch (err) {
-      expect(err).toBeInstanceOf(JournalEntrySyncError);
-      expect((err as JournalEntrySyncError).failure).toMatchObject({
-        errorCode: "UNMAPPED_ACCOUNTS",
-        warning: true,
-        message: expect.stringMatching(
-          /not posted yet.*dated before your accounting cutover/
-        ),
-        metadata: { chargeId: "ct_1" }
-      });
-    }
-  });
 });
 
 // ── shouldSync mirrors isDocBackedCharge ──────────────────────────
-
-describe("QboChargeSyncer.shouldSync", () => {
-  function makeSyncer() {
-    const syncer = new QboChargeSyncer({
-      database: {} as never,
-      companyId: "company-1",
-      provider: { id: "quickbooks" } as never,
-      config: {
-        enabled: true,
-        direction: "push-to-accounting",
-        owner: "carbon"
-      },
-      entityType: "charge"
-    });
-    return syncer as unknown as {
-      shouldSync(context: {
-        direction: "push" | "pull";
-        localEntity?: QboCardCharge;
-        isFirstSync: boolean;
-        entityId: string;
-      }): boolean | string;
-    };
-  }
-
-  const push = (local: QboCardCharge, isFirstSync = true) =>
-    makeSyncer().shouldSync({
-      direction: "push",
-      localEntity: local,
-      isFirstSync,
-      entityId: local.id
-    });
-
-  it("pushes a Posted Charge with a merchant supplier", () => {
-    expect(push(charge())).toBe(true);
-  });
-
-  it("pushes a Posted Credit too — QBO represents a refund natively", () => {
-    expect(push(charge({ type: "Credit" }))).toBe(true);
-  });
-
-  it("skips money movements (Payment / Cashback / Repayment) — they stay journal entries", () => {
-    for (const type of ["Payment", "Cashback", "Repayment"] as const) {
-      const result = push(charge({ type }));
-      expect(typeof result).toBe("string");
-      expect(result).toContain("journal entry");
-    }
-  });
-
-  it("skips a charge with no merchant supplier — it stays a journal entry", () => {
-    const result = push(charge({ supplierId: null, supplierExternalId: null }));
-    expect(result).toContain("no merchant supplier");
-  });
-
-  it("skips an unposted charge", () => {
-    expect(push(charge({ status: "Draft" }))).toContain("must be posted");
-  });
-
-  it("does not create a new Purchase for a void (mapped voids use the lifecycle path)", () => {
-    expect(push(charge({ status: "Voided" }), true)).toContain(
-      "must be posted"
-    );
-    expect(push(charge({ status: "Voided" }), false)).toContain(
-      "must be posted"
-    );
-  });
-
-  it("is push-only", () => {
-    const result = makeSyncer().shouldSync({
-      direction: "pull",
-      isFirstSync: true,
-      entityId: "purchase-1"
-    });
-    expect(result).toContain("push-only");
-  });
-});

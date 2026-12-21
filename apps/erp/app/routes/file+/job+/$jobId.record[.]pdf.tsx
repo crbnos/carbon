@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderProductionRecordPdf } from "~/modules/production/production.pdf";
 import { getProductionRecordDownload } from "~/utils/production-record.server";
@@ -13,11 +12,9 @@ export async function loader(args: LoaderFunctionArgs) {
     jobId,
     auth: { client, companyId }
   } = await getProductionRecordDownload(args, "PDF");
-  const { locale } = getPreferenceHeaders(args.request);
   const { body, fileName } = await renderProductionRecordPdf(client, {
     companyId,
-    source: { ...data, jobId },
-    locale
+    source: { ...data, jobId }
   });
   return new Response(new Uint8Array(body), {
     status: 200,

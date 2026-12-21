@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
 import { shortClosePurchaseOrderLine } from "~/modules/purchasing/purchasing.service";
@@ -16,7 +16,7 @@ async function purchaseOrder(
 ) {
   const purchaseOrderId = `${company.prefix}-po-short-close`;
   const lineId = `${company.prefix}-pol-short-close`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -109,8 +109,7 @@ for (const { status, intent, receivedComplete } of refusals) {
       { lineId, purchaseOrderId, intent }
     );
 
-    expect(result.data).toBeNull();
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "rule",
       message:
         "Receiving can only be closed or reopened on a released purchase order"
@@ -144,7 +143,12 @@ test("stopping receiving on a released order closes the line and recomputes the 
   });
   // 4 received and none invoiced: the remainder is written off, the
   // received part is still to bill.
-  expect(closed).toEqual({ found: true, refusal: null, status: "To Invoice" });
+  expect(closed).toEqual({
+    found: true,
+    refusal: null,
+    status: "To Invoice",
+    requisitionsReceived: []
+  });
   expect(await state(company, purchaseOrderId, lineId)).toEqual({
     status: "To Invoice",
     receivedComplete: true,
@@ -170,7 +174,8 @@ test("stopping receiving on a released order closes the line and recomputes the 
   expect(reopened).toEqual({
     found: true,
     refusal: null,
-    status: "To Receive and Invoice"
+    status: "To Receive and Invoice",
+    requisitionsReceived: []
   });
 });
 
