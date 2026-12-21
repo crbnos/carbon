@@ -10,13 +10,15 @@ import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { createQualityIssue } from "#/services/quality.server";
 import { resolveWorkUnit } from "#/services/work-unit.server";
-import { path, requestReferrer } from "#/utils/path";
+import { requestReferrer } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
+  const { companyId, permissions, userId } = await authorize(request, {
     "quality.issues": "Create"
   });
+  const active = queueOrHome("active", permissions, companyId);
   const serviceRole = await getCarbonServiceRole();
 
   const formData = await request.formData();
@@ -39,7 +41,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   if (!jobOperationId) {
     throw redirect(
-      requestReferrer(request) ?? path.to.active,
+      requestReferrer(request) ?? active,
       await flash(request, error(null, "Job operation is required"))
     );
   }
@@ -55,7 +57,7 @@ export async function action({ request }: ActionFunctionArgs) {
     : null;
   if (work?.kind === "refuse") {
     throw redirect(
-      requestReferrer(request) ?? path.to.active,
+      requestReferrer(request) ?? active,
       await flash(request, error(null, work.message))
     );
   }
@@ -75,7 +77,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   if (result.error || !result.data) {
     throw redirect(
-      requestReferrer(request) ?? path.to.active,
+      requestReferrer(request) ?? active,
       await flash(
         request,
         error(result.error, "Failed to create quality issue")

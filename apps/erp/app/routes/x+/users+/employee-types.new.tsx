@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import type { StoredGrant } from "@carbon/database/access-write";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -38,6 +39,13 @@ export async function action(args: ActionFunctionArgs) {
   });
 }
 
+// Every MES screen, as every role had before MES screens could be hidden.
+const NEW_ROLE_GRANTS: StoredGrant[] = [
+  { module: "Mes", page: null, level: "View" }
+];
+
 export default function NewEmployeeTypesRoute() {
-  return <EmployeeTypeForm initialValues={{ name: "", grants: [] }} />;
+  return (
+    <EmployeeTypeForm initialValues={{ name: "", grants: NEW_ROLE_GRANTS }} />
+  );
 }

@@ -3,27 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { DOCUMENT_PDFS, ensureFont } from "@carbon/documents/pdf";
+import { DOCUMENT_PDFS } from "@carbon/documents/pdf";
 import {
-  blockSchema,
   CURRENT_TEMPLATE_FORMAT_VERSION,
   collectSectionIds,
-  DEFAULT_DOCUMENT_SETTINGS,
-  documentSettingsSchema,
-  type DocumentSettings,
-  documentTemplateTypeSchema,
+  documentDefinition,
   isFigureProblem,
-  sectionConfigSchema,
-  themeSchema,
   validateTemplateText,
   withoutDocumentValues
 } from "@carbon/documents/template";
+import { validationError, validator } from "@carbon/form";
+import { getLogger } from "@carbon/logger";
 import { labelSizes } from "@carbon/utils/labels";
-import { renderToStream } from "@react-pdf/renderer";
 import type { ActionFunctionArgs } from "react-router";
-import { z } from "zod";
 import { templatePreviewProps } from "~/modules/settings/document-edit.pdf";
+import { documentTemplatePreviewValidator } from "~/modules/settings/settings.models";
 import { resolveSections } from "~/modules/settings/settings.service";
+import { renderTemplatePdf, requireTemplateType } from "./shared.server";
+
+const logger = getLogger("erp", "settings", "templates");
 
 /**
  * Renders a sample of the document with the draft block layout, server-side.
@@ -34,28 +32,23 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "settings.documentTemplates": "View"
   });
+  const documentType = requireTemplateType(params);
 
-  const documentType = documentTemplateTypeSchema.parse(params.type);
-
-  const formData = await request.formData();
-  const parsed = z
-    .array(blockSchema)
-    .safeParse(JSON.parse(String(formData.get("blocks") ?? "[]")));
-  const theme = themeSchema.safeParse(
-    JSON.parse(String(formData.get("theme") ?? "{}"))
+  const validation = await validator(documentTemplatePreviewValidator).validate(
+    await request.formData()
   );
-  const settingsParsed = documentSettingsSchema.safeParse(
-    JSON.parse(String(formData.get("settings") ?? "{}"))
-  );
-  // A template has no values of its own: they belong to one record's edits.
-  const settings: DocumentSettings = settingsParsed.success
-    ? { ...settingsParsed.data, valueEdits: undefined }
-    : { ...DEFAULT_DOCUMENT_SETTINGS };
-
-  if (!parsed.success || !theme.success) {
-    return new Response("Invalid template", { status: 400 });
+  if (validation.error) {
+    logger.warning("Rejected a template preview draft", {
+      companyId,
+      documentType,
+      fieldErrors: validation.error.fieldErrors
+    });
+    return validationError(validation.error);
   }
-  const blocks = withoutDocumentValues(parsed.data);
+  const { theme, headerConfig, labelSizeId } = validation.data;
+  const blocks = withoutDocumentValues(validation.data.blocks);
+  // A template has no values of its own: they belong to one record's edits.
+  const settings = { ...validation.data.settings, valueEdits: undefined };
 
   const figureProblems = validateTemplateText({
     documentType,
@@ -68,8 +61,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     });
   }
 
-  const headerSectionId = String(formData.get("headerSectionId") ?? "") || null;
-  const footerSectionId = String(formData.get("footerSectionId") ?? "") || null;
+  const headerSectionId = validation.data.headerSectionId || null;
+  const footerSectionId = validation.data.footerSectionId || null;
 
   const sections = await resolveSections(
     client,
@@ -79,60 +72,47 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   // Apply the live (unsaved) header config draft so logo/header edits show in
   // the preview instantly, without waiting for a Save + revalidation.
-  const headerConfig = sectionConfigSchema.safeParse(
-    JSON.parse(String(formData.get("headerConfig") ?? "{}"))
-  );
-  if (headerConfig.success && headerSectionId && sections[headerSectionId]) {
+  if (headerConfig && headerSectionId && sections[headerSectionId]) {
     sections[headerSectionId] = {
       ...sections[headerSectionId],
       config: {
         ...sections[headerSectionId].config,
-        ...headerConfig.data
+        ...headerConfig
       }
     };
   }
-
-  await ensureFont(settings.fontFamily);
 
   const { Component } = DOCUMENT_PDFS[documentType];
   const baseProps = await templatePreviewProps(request, client, {
     companyId,
     documentType,
-    previewId: String(formData.get("previewId") ?? "") || null,
+    previewId: validation.data.previewId || null,
     formats: settings.formats
   });
 
   // Tracking-label preview: render against the picked stock (the layout scales
   // to any size). Overrides the sample's fixed size.
-  if (documentType === "trackingLabel") {
-    const size = labelSizes.find(
-      (s) => s.id === String(formData.get("labelSizeId") ?? "")
-    );
+  if (documentDefinition(documentType).printsOnLabelStock) {
+    const size = labelSizes.find((s) => s.id === labelSizeId);
     if (size) baseProps.labelSize = size;
   }
 
-  const stream = await renderToStream(
+  const body = await renderTemplatePdf(
     <Component
       {...baseProps}
       template={{
         formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
         documentType,
         blocks,
-        theme: theme.data,
+        theme,
         settings,
         headerSectionId,
         footerSectionId
       }}
       sections={sections}
-    />
+    />,
+    settings.fontFamily
   );
-
-  const body: Buffer = await new Promise((resolve, reject) => {
-    const buffers: Uint8Array[] = [];
-    stream.on("data", (data) => buffers.push(data));
-    stream.on("end", () => resolve(Buffer.concat(buffers)));
-    stream.on("error", reject);
-  });
 
   return new Response(new Uint8Array(body), {
     status: 200,

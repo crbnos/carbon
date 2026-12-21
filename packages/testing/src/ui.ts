@@ -55,6 +55,9 @@ export interface Ui {
   /** A link or button that names a record, by what it starts with: "T-100" for
    *  "T-100 Bracket", "JE-" for the one journal a search found. */
   named(record: string | RegExp): Locator;
+  /** The switch that reads `name`, for a test that checks whether it is on:
+   *  a setting's label stays the same either way. */
+  switch(name: string): Locator;
   /**
    * Taps the button, link, choice, switch, menu item or list option that reads `name`. With `saves`, also
    * waits for the save it starts. An open dialog hides the page behind it, so
@@ -904,6 +907,10 @@ class PageUi implements Scope {
       .or(this.scope.getByRole("button", byName(name)));
   }
 
+  switch(name: string) {
+    return this.scope.getByRole("switch", byName(name));
+  }
+
   async fill(name: string, value: FieldValue | typeof any) {
     await this.idle();
     return fillField(
@@ -1082,11 +1089,26 @@ async function fillDate(group: Locator, date: string, label: string) {
   const [year, month, day] = date.split("-");
   if (!year || !month || !day)
     throw new Error(`${label} takes a YYYY-MM-DD date, not "${date}"`);
-  for (const [part, value] of Object.entries({ month, day, year })) {
-    await group
-      .getByRole("spinbutton", byName(new RegExp(`^${part}`)))
-      .pressSequentially(value);
-  }
+  // A picker filled just before gives focus back to its own field a moment
+  // after its list has gone (13 ms in a measured run), and a key typed then
+  // lands there: "12" typed into the month read 01. A person who sees the
+  // wrong date types it again. The date the form posts is the field's hidden
+  // input; a date and time posts a UTC instant, whose day can differ, and is
+  // not checked.
+  const posted = group.locator('input[type="hidden"]');
+  await poll(
+    async () => {
+      for (const [part, value] of Object.entries({ month, day, year })) {
+        await group
+          .getByRole("spinbutton", byName(new RegExp(`^${part}`)))
+          .pressSequentially(value);
+      }
+      if ((await posted.count()) === 0) return true;
+      const value = await posted.first().inputValue();
+      return !isDate(value) || value === date;
+    },
+    { message: `${label} does not take ${date}` }
+  ).toBe(true);
 }
 
 /** Picks the option a picker lists as `value`, searching where it can be;

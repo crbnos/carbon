@@ -80,7 +80,7 @@ In a terminal it asks first; in scripts and with `CARBON_DEV_YES=1` it starts wi
 
 ## Portless vs Localhost
 
-By default, `crbn up` uses [portless](https://github.com/nicholasgasior/portless) for `.dev` TLS URLs (e.g. `https://erp.dev.dev`). Pass `--no-portless` (or set `CARBON_PORTLESS=0`) for localhost mode with fixed ports:
+By default, `crbn up` uses [portless](https://github.com/vercel-labs/portless) for `.dev` TLS URLs (e.g. `https://erp.dev.dev`). Pass `--no-portless` (or set `CARBON_PORTLESS=0`) for localhost mode with fixed ports:
 
 | Service | Port |
 |---|---|
