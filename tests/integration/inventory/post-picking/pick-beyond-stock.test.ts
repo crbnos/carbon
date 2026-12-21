@@ -340,11 +340,11 @@ describe("when the company prevents picking beyond stock", () => {
     expect(await onHand(company)).toEqual({ shelf: 0, lineside: 5 });
   });
 
-  test("a scan over a project's line and a shared line names the shared part of the count, and nothing moves", async ({
+  test("a scan over a shared line and a project's line names the shared part of the count, and nothing moves", async ({
     company
   }) => {
     await preventNegativePicking(company);
-    const { shelf, lines } = await listFor(company, [3, 2]);
+    const { shelf, lines } = await listFor(company, [2, 3]);
     const projectId = await createProject(company);
     await stockPart(company, 3, undefined, shelf);
     await company.db
@@ -356,18 +356,47 @@ describe("when the company prevents picking beyond stock", () => {
     await company.db
       .updateTable("pickingListLine")
       .set({ projectId })
-      .where("id", "=", lines[0]!.pickingListLineId)
+      .where("id", "=", lines[1]!.pickingListLineId)
       .where("companyId", "=", company.companyId)
       .execute();
     await stockPart(company, 1, undefined, shelf);
 
-    // The project's 3 fit; the shared line's 2 do not. A rescan of 4 split
-    // another way could still fail, so the advice is to pick line by line.
-    expect(await scan(company, lines, [3, 2])).toBe(
+    // The project's 3 belong to the project's line of the same scan, so they
+    // are not offered as stock to release. A rescan split another way could
+    // still fail, so the advice is to pick line by line.
+    expect(await scan(company, lines, [2, 3])).toBe(
       `Only 1 of ${company.prefix}-PART is in stock to pick for lines outside a project, and they need 2 of the 5 scanned. Correct the stock count, or pick the lines one at a time.`
     );
 
     expect(await onHand(company)).toEqual({ shelf: 4 });
+  });
+
+  test("a scan over a shared line and a project's line names the project whose stock fell short", async ({
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [2, 3]);
+    const projectId = await createProject(company);
+    await stockPart(company, 1, undefined, shelf);
+    await company.db
+      .updateTable("itemLedger")
+      .set({ projectId })
+      .where("itemId", "=", company.partId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await company.db
+      .updateTable("pickingListLine")
+      .set({ projectId })
+      .where("id", "=", lines[1]!.pickingListLineId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await stockPart(company, 4, undefined, shelf);
+
+    expect(await scan(company, lines, [2, 3])).toBe(
+      `Only 1 of ${company.prefix}-PART is in stock to pick for lines of project Apollo, and they need 3 of the 5 scanned. Correct the stock count, or pick the lines one at a time.`
+    );
+
+    expect(await onHand(company)).toEqual({ shelf: 5 });
   });
 
   test("a refusal with stock below zero and stock not counted offers both remedies", async ({

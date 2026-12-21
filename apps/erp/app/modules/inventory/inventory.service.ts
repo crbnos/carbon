@@ -28572,8 +28572,8 @@ type PickVia =
       scan: number;
       /** What the whole scan takes. */
       total: number;
-      /** The scan's lines draw on more than one stock owner. */
-      mixedOwners: boolean;
+      /** The stock owners the scan's lines draw on. */
+      owners: readonly StockStripe[];
     };
 
 /** One of several options, in a sentence: "a, b, or c". */
@@ -28602,6 +28602,7 @@ async function assertPickWithinStock(
 ) {
   const { companyId, itemId, bins } = args;
   const scan = typeof args.via === "object" ? args.via : null;
+  const mixedOwners = (scan?.owners.length ?? 0) > 1;
   const available = pickableStock(bins);
   const need = round(scan?.scan ?? args.quantity);
   if (need <= available) return;
@@ -28619,11 +28620,20 @@ async function assertPickWithinStock(
   const picked = round(args.picked);
   // A scan over several stock owners is checked per owner, so the message
   // names whose stock fell short and what part of the scan it was.
-  const forOwner = scan?.mixedOwners
-    ? ` for ${args.stripe === null ? "lines outside a project" : "this project's lines"}`
+  const project =
+    mixedOwners && args.stripe !== null
+      ? await trx
+          .selectFrom("project")
+          .select("name")
+          .where("id", "=", args.stripe)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst()
+      : undefined;
+  const forOwner = mixedOwners
+    ? ` for ${args.stripe === null ? "lines outside a project" : `lines of project ${project?.name ?? args.stripe}`}`
     : "";
   const needs = scan
-    ? scan.mixedOwners
+    ? mixedOwners
       ? `they need ${need} of the ${round(scan.total)} scanned`
       : `the scan needs ${need}`
     : picked > 0
@@ -28634,7 +28644,11 @@ async function assertPickWithinStock(
   ];
   const belowZero = await stockBelowZero(trx, companyId, bins);
   sentences.push(...belowZero);
-  const notCounted = await stockAPickCannotTake(trx, args);
+  // The other owners of a scan take their own stock in the same scan.
+  const notCounted = await stockAPickCannotTake(trx, {
+    ...args,
+    takenByTheScan: scan?.owners ?? []
+  });
   if (notCounted.length > 0) {
     sentences.push(`Not counted: ${notCounted.join(", ")}.`);
   }
@@ -28647,7 +28661,7 @@ async function assertPickWithinStock(
   const advice =
     args.via === "markShort"
       ? `${oneOf([`enter at most ${round(picked + Math.max(0, available))}`, ...remedies])} first`
-      : scan?.mixedOwners
+      : mixedOwners
         ? oneOf([...remedies, "pick the lines one at a time"])
         : scan
           ? available > 0
@@ -28717,13 +28731,15 @@ async function stockAPickCannotTake(
     locationId,
     itemId,
     stripe,
-    bins
+    bins,
+    takenByTheScan
   }: {
     companyId: string;
     locationId: string;
     itemId: string;
     stripe: StockStripe;
     bins: readonly BinStock[];
+    takenByTheScan: readonly StockStripe[];
   }
 ): Promise<string[]> {
   const owners = await trx
@@ -28741,7 +28757,7 @@ async function stockAPickCannotTake(
     ...owners
       .map((owner) => owner.projectId)
       .filter((projectId): projectId is string => projectId !== stripe)
-  ];
+  ].filter((other) => !takenByTheScan.includes(other));
   const others =
     otherStripes.length === 0
       ? []
@@ -29186,13 +29202,14 @@ export async function postPicking(
             via: {
               scan,
               total: ofItem.reduce((sum, mine) => sum + mine.quantity, 0),
-              mixedOwners:
-                new Set(
+              owners: [
+                ...new Set(
                   ofItem.map(
                     ({ pickingListLineId }) =>
                       byId.get(pickingListLineId)!.projectId ?? null
                   )
-                ).size > 1
+                )
+              ]
             },
             locationId,
             userId,
