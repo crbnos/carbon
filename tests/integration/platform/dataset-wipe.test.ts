@@ -154,6 +154,7 @@ const count = async (
     | "purchaseInvoice"
     | "payment"
     | "lease"
+    | "rentalAgreement"
     | "revenueRecognitionSchedule",
   companyId: string
 ) => {
@@ -360,6 +361,77 @@ test("reverses the documents' posted journals and deletes their tax ledger rows"
   expect(await count(db, "taxLedger", other.companyId)).toBe(1);
 });
 
+type LeaseDocument = {
+  documentType: "Lease" | "Rental Agreement";
+  documentId: string;
+};
+
+/** A Posted journal of two natural-signed legs that name the document. */
+async function postJournal(
+  db: Db,
+  company: Company,
+  sourceType: "Lease" | "Lease Run",
+  document: LeaseDocument,
+  amount: number
+) {
+  const { companyId, companyGroupId } = company;
+  const account = await db
+    .selectFrom("account")
+    .select("id")
+    .where("companyGroupId", "=", companyGroupId)
+    .where("isGroup", "=", false)
+    .orderBy("number")
+    .executeTakeFirstOrThrow();
+  const journalEntryId = `JE-WIPE-${sourceType}`;
+  const { id } = await db
+    .insertInto("journal")
+    .values({
+      journalEntryId,
+      sourceType,
+      status: "Posted",
+      postingDate: "2026-01-31",
+      companyId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto("journalLine")
+    .values(
+      [1, 2].map((leg) => ({
+        journalId: id,
+        accountId: account.id,
+        amount,
+        ...document,
+        journalLineReference: `${journalEntryId}-${leg}`,
+        companyId
+      }))
+    )
+    .execute();
+  return id;
+}
+
+/** What the Posted lines naming that kind of document add up to: journals
+ *  survive the wipe, and a voided one nets to zero. */
+async function postedBalance(
+  db: Db,
+  companyId: string,
+  documentType: LeaseDocument["documentType"]
+) {
+  const { balance } = await db
+    .selectFrom("journalLine")
+    .innerJoin("journal", "journal.id", "journalLine.journalId")
+    .select((eb) =>
+      eb.fn
+        .coalesce(eb.fn.sum<string>("journalLine.amount"), eb.lit(0))
+        .as("balance")
+    )
+    .where("journalLine.companyId", "=", companyId)
+    .where("journalLine.documentType", "=", documentType)
+    .where("journal.status", "=", "Posted")
+    .executeTakeFirstOrThrow();
+  return Number(balance);
+}
+
 // A lessee lease's schedule rows name the lease and its schedule line together
 // (revenueRecognitionSchedule_lease_pairing_check), and a posted lease run's
 // lines restrict deleting them. The lease's journals outlive it.
@@ -395,41 +467,15 @@ test("wipes an activated lessee lease with a posted lease run, and voids its jou
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  // Two legs naming the lease, natural-signed as a commencement posts them.
-  const journal = async (
-    journalEntryId: string,
-    sourceType: "Lease" | "Lease Run",
-    amount: number
-  ) => {
-    const { id } = await db
-      .insertInto("journal")
-      .values({
-        journalEntryId,
-        sourceType,
-        status: "Posted",
-        postingDate: periodEnd,
-        companyId
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    await db
-      .insertInto("journalLine")
-      .values(
-        [1, 2].map((leg) => ({
-          journalId: id,
-          accountId: account.id,
-          amount,
-          documentType: "Lease" as const,
-          documentId: lease.id,
-          journalLineReference: `${journalEntryId}-${leg}`,
-          companyId
-        }))
-      )
-      .execute();
-    return id;
-  };
-  await journal("JE-WIPE-1", "Lease", 1000);
-  const runJournalId = await journal("JE-WIPE-2", "Lease Run", 90);
+  const document = { documentType: "Lease", documentId: lease.id } as const;
+  await postJournal(db, company, "Lease", document, 1000);
+  const runJournalId = await postJournal(
+    db,
+    company,
+    "Lease Run",
+    document,
+    90
+  );
   const leaseLine = await db
     .insertInto("leaseLine")
     .values({
@@ -505,22 +551,59 @@ test("wipes an activated lessee lease with a posted lease run, and voids its jou
 
   await wipe();
 
-  // Posted journals survive the wipe; a voided lease's lines net to zero.
-  const { leaseBalance } = await db
-    .selectFrom("journalLine")
-    .innerJoin("journal", "journal.id", "journalLine.journalId")
-    .select((eb) =>
-      eb.fn
-        .coalesce(eb.fn.sum<string>("journalLine.amount"), eb.lit(0))
-        .as("leaseBalance")
-    )
-    .where("journalLine.companyId", "=", companyId)
-    .where("journalLine.documentType", "=", "Lease")
-    .where("journal.status", "=", "Posted")
-    .executeTakeFirstOrThrow();
   expect({
     leases: await count(db, "lease", companyId),
     schedules: await count(db, "revenueRecognitionSchedule", companyId),
-    leaseBalance: Number(leaseBalance)
+    leaseBalance: await postedBalance(db, companyId, "Lease")
   }).toEqual({ leases: 0, schedules: 0, leaseBalance: 0 });
 });
+
+// The lessor side posts under the same two sources, but its lines name the
+// rental agreement.
+for (const sourceType of ["Lease", "Lease Run"] as const) {
+  test(`voids a rental agreement's ${sourceType} journal`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    const { companyId } = company;
+    await insertCustomer(db, companyId, null);
+    const customer = await db
+      .selectFrom("customer")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow();
+    const location = await db
+      .selectFrom("location")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow();
+    const agreement = await db
+      .insertInto("rentalAgreement")
+      .values({
+        rentalAgreementId: "RA-WIPE",
+        customerId: customer.id,
+        locationId: location.id,
+        startDate: "2026-01-01",
+        currencyCode: "USD",
+        discountRate: 6,
+        companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await postJournal(
+      db,
+      company,
+      sourceType,
+      { documentType: "Rental Agreement", documentId: agreement.id },
+      500
+    );
+    expect(await postedBalance(db, companyId, "Rental Agreement")).toBe(1000);
+
+    await wipe();
+
+    expect({
+      agreements: await count(db, "rentalAgreement", companyId),
+      balance: await postedBalance(db, companyId, "Rental Agreement")
+    }).toEqual({ agreements: 0, balance: 0 });
+  });
+}

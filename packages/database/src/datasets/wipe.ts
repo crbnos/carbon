@@ -343,8 +343,8 @@ const DOCUMENT_JOURNAL_SOURCES = [
   "Inventory Adjustment",
   "Reimbursement",
   "Service Job",
-  // A lessee lease's commencement, lifecycle and lease run journals, matched
-  // by the lease their lines name
+  // Matched by what their lines name: a lease (lessee side) or a rental
+  // agreement (lessor side)
   "Lease",
   "Lease Run"
 ];
@@ -379,7 +379,8 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
              UNION ALL SELECT id FROM "reimbursement" WHERE "companyId" = $1
              UNION ALL SELECT id FROM "serviceJob" WHERE "companyId" = $1
              UNION ALL SELECT id FROM "itemLedger" WHERE "companyId" = $1
-             UNION ALL SELECT id FROM lease WHERE "companyId" = $1))
+             UNION ALL SELECT id FROM lease WHERE "companyId" = $1
+             UNION ALL SELECT id FROM "rentalAgreement" WHERE "companyId" = $1))
          -- a zero-cash payment's journal has no lines to match on
          OR j.id IN (SELECT "journalId" FROM payment WHERE "companyId" = $1)
          OR j.id IN (SELECT "journalId" FROM memo WHERE "companyId" = $1)
