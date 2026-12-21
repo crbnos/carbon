@@ -272,4 +272,5 @@ Archetype: the document workspace (`carbon-design`, `page-archetypes.md`), the s
 ## Changelog
 
 - 2026-12-21: Created after the open questions were answered.
-- 2026-12-21: Built. A line with no operation is listed under the first operation, not in its own group. The Materials tab reads "Pick from stock" for every picked part, because the editor's labels have no bin names; the part panel names the bin. A Make to Order row in the tab does not yet link to its own method's flow; the Flow view keeps its "Open flow" link.
+- 2026-12-21: Built. A line with no operation is listed under the first operation, not in its own group.
+- 2026-12-21: The method document labels each line's bins by name, so the tab and the panel read "Pick from {bin}". A Make to Order row opens its own method's flow.
