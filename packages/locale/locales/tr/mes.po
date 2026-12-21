@@ -46,6 +46,14 @@ msgstr "\"{column}\" gereklidir."
 msgid "(Inactive)"
 msgstr "(Pasif)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# seçili partinin son kullanma tarihi geçti.} other {# seçili partinin son kullanma tarihi geçti.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# seçili seri numarasının son kullanma tarihi geçti.} other {# seçili seri numarasının son kullanma tarihi geçti.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# göz daha göster} other {# göz daha göster}}"
@@ -858,6 +866,9 @@ msgstr "Carbon'un sizi nasıl ulaştığını seçin."
 msgid "Choose Pass or Fail"
 msgstr "Uygun veya Uygun değil seçin"
 
+msgid "Choose stock that has not expired."
+msgstr "Süresi dolmamış stok seçin."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Bu birim için açılacak operasyonu seçin"
 
@@ -1335,6 +1346,9 @@ msgstr "Boş iş merkezleri"
 msgid "End Operations"
 msgstr "Operasyonları Sonlandır"
 
+msgid "Enter a reason below to record the override."
+msgstr "Geçersiz kılmayı kaydetmek için aşağıya bir neden girin."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Her iş emrinin değerini girin veya ilk satırdan tüm iş emirlerini bir kez doldurun. Boş satırlar atlanır."
 
@@ -1372,6 +1386,9 @@ msgstr "Süresi doldu"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Süresi {0} doldu"
+
+msgid "Expired stock selected"
+msgstr "Süresi dolmuş stok seçildi"
 
 msgid "Expires <0/>"
 msgstr "Süresi doluyor <0/>"
@@ -1743,6 +1760,9 @@ msgstr "{partName} için malzeme çıkışı"
 
 msgid "Issue another material"
 msgstr "Başka malzeme çıkışı yap"
+
+msgid "Issue anyway"
+msgstr "Yine de çıkış yap"
 
 msgid "Issue Material"
 msgstr "Malzeme Çıkart"
@@ -2552,6 +2572,9 @@ msgstr "Bu iş merkezinde hiçbir şey planlanmadı"
 msgid "Nothing to scrap"
 msgstr "Fire edilecek birşey yok"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Hiçbir malzeme çıkışı yapılmadı. Sadece bir parçayı değiştirmek için daha fazla malzeme çıkışı yapın."
+
 msgid "Notifications"
 msgstr "Bildirimler"
 
@@ -2730,6 +2753,9 @@ msgstr "Gecikmiş"
 
 msgid "Overdue PMs?"
 msgstr "Gecikmiş PM'ler?"
+
+msgid "Override required"
+msgstr "Geçersiz kılma gerekli"
 
 msgid "Parameters"
 msgstr "Parametreler"
@@ -4055,6 +4081,9 @@ msgstr "Muayene Geçti olarak işaretlenecek ve birimleri Kullanılabilir durumu
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Muayene Geçti olarak işaretlenecek. Birimleri Kullanılabilir durumuna geçecek; ancak numune testinde kalan {fails} adet Reddedildi durumunda kalacak."
+
+msgid "The issue will go through with a warning."
+msgstr "Malzeme çıkışı uyarıyla tamamlanacak."
 
 msgid "the job"
 msgstr "iş emri"

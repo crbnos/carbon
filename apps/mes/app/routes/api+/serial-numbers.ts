@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { LoaderFunctionArgs } from "react-router";
 import { getIssueLotsForItem } from "#/services/inventory.service";
 
@@ -18,5 +19,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const jobOperationId = url.searchParams.get("operationId");
   if (!itemId || !jobOperationId) return { data: [], error: null };
 
-  return getIssueLotsForItem(client, { itemId, companyId, jobOperationId });
+  return getIssueLotsForItem(client, getCarbonServiceRole(), {
+    itemId,
+    companyId,
+    jobOperationId
+  });
 }
