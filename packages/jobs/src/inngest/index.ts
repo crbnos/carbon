@@ -56,6 +56,7 @@ import {
 } from "./functions/events";
 import { extractDocumentFunction } from "./functions/extraction";
 import {
+  accountingAttachmentBackfillFunction,
   accountingConsolidationFunction,
   accountingJournalBackfillFunction,
   accountingMasterSyncFunction,
@@ -236,6 +237,7 @@ export const functions = [
   linearSyncFunction,
   paperlessPartsFunction,
   accountingJournalBackfillFunction,
+  accountingAttachmentBackfillFunction,
   accountingMasterSyncFunction,
   accountingConsolidationFunction,
   accountingOutboundSweepFunction,

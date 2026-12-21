@@ -23,6 +23,7 @@ import { getAssignedPickingLists } from "#/services/picking.service";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["pickingList"]
@@ -31,7 +32,10 @@ export const handle: Handle = {
 export const meta: MetaFunction = () => pageMeta("Picking");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, userId, companyId } = await authorize(request, {});
+  const { client, userId, companyId } = await authorize(
+    request,
+    QUEUES.picking.gate
+  );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
 
   const pickingLists = await getAssignedPickingLists(

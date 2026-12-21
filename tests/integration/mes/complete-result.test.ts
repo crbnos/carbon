@@ -174,7 +174,7 @@ test("without the flag, an untracked log that does not finish answers the logged
   expect(await toast(answer)).toBe("Successfully completed part");
 });
 
-test("without the flag, an untracked log that finishes redirects to the operations list", async ({
+test("without the flag, an untracked log that finishes redirects to the MES root", async ({
   client,
   company
 }) => {
@@ -182,8 +182,8 @@ test("without the flag, an untracked log that finishes redirects to the operatio
 
   const answer = await complete({ quantity: "5" });
 
-  // The list's own path carries `?saved=1`.
-  expect(location(answer)).toBe(path.to.operations);
+  // The root sends the person on to the first queue they may open.
+  expect(location(answer)).toBe(path.to.authenticatedRoot);
 });
 
 test("without the flag, a batch log that does not finish redirects to the operation", async ({
@@ -219,7 +219,7 @@ test("without the flag, a refused log answers an empty body with its toast", asy
 
   expect(location(answer)).toBeNull();
   expect(body(answer)).toEqual({});
-  expect(await toast(answer)).toBe("Failed to fetch job operation");
+  expect(await toast(answer)).toBe("Job operation not found");
 });
 
 test.for(["untracked", "batch"] as const)(
@@ -262,7 +262,7 @@ test("with the flag, a refused log answers success false with its message", asyn
   expect(location(answer)).toBeNull();
   expect(body(answer)).toEqual({
     success: false,
-    message: "Failed to fetch job operation"
+    message: "Job operation not found"
   });
-  expect(await toast(answer)).toBe("Failed to fetch job operation");
+  expect(await toast(answer)).toBe("Job operation not found");
 });

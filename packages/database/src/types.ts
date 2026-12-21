@@ -119307,7 +119307,8 @@ export type Database = {
         | "Printing"
         | "Workflows"
         | "Projects"
-        | "Service";
+        | "Service"
+        | "Mes";
       month:
         | "January"
         | "February"

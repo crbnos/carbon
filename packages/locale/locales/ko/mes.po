@@ -59,6 +59,10 @@ msgstr "{0} · 세트 {1}"
 msgid "{0} ago"
 msgstr "{0} 전"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0}개 가용"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} 현재 작업 화면"
@@ -70,6 +74,10 @@ msgstr "{0} 고객"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0}개 불합격"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} 대체용 {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -686,12 +694,18 @@ msgstr "배치 번호가 필요합니다"
 msgid "Batch quantity"
 msgstr "배치 수량"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} 대체로 가져온 배치"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "소비 취소할 배치 {0}"
 
 msgid "batch total"
 msgstr "배치 총계"
+
+msgid "Batch you took"
+msgstr "가져온 배치"
 
 msgid "Below the lower limit"
 msgstr "하한 미만"
@@ -2339,6 +2353,9 @@ msgstr "자재 없음"
 msgid "No materials on this batch."
 msgstr "이 배치에 자재가 없습니다."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "공유된 MES 화면이 없습니다. 관리자에게 액세스를 요청하세요."
+
 msgid "No open inspections"
 msgstr "미결 검사가 없습니다"
 
@@ -3425,6 +3442,9 @@ msgstr "추적 대상 ID, 시리얼 번호 또는 배치를 스캔하거나 입�
 msgid "Scan or enter tracking number"
 msgstr "추적 번호를 스캔하거나 입력하세요"
 
+msgid "Scan or pick the batch"
+msgstr "배치를 스캔하거나 선택"
+
 msgid "Scan or search serial number..."
 msgstr "시리얼 번호를 스캔하거나 검색하세요..."
 
@@ -3436,6 +3456,9 @@ msgstr "스캔을 받았습니다"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "꺼내는 각 로트의 배치 라벨을 스캔하세요."
+
+msgid "Scan the batch you took"
+msgstr "가져온 배치를 스캔하세요"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요."

@@ -59,6 +59,10 @@ msgstr "{0} · 第 {1} 组"
 msgid "{0} ago"
 msgstr "{0} 前"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "可用 {0}"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} 当前工作显示"
@@ -70,6 +74,10 @@ msgstr "{0} 个客户"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} 项不合格"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0}（替换 {replaced}）"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -686,12 +694,18 @@ msgstr "批次号为必填项"
 msgid "Batch quantity"
 msgstr "批次数量"
 
+msgid "Batch taken for {replaced}"
+msgstr "为 {replaced} 取用的批次"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "需取消领料的生产批次 {0}"
 
 msgid "batch total"
 msgstr "生产批次总计"
+
+msgid "Batch you took"
+msgstr "您取用的批次"
 
 msgid "Below the lower limit"
 msgstr "低于下限"
@@ -2339,6 +2353,9 @@ msgstr "没有原材料"
 msgid "No materials on this batch."
 msgstr "此生产批次上没有物料。"
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "没有与您共享的 MES 屏幕。请向管理员申请访问权限。"
+
 msgid "No open inspections"
 msgstr "没有未结的检验"
 
@@ -3425,6 +3442,9 @@ msgstr "扫码或输入追踪实体ID、序列号或生产批次"
 msgid "Scan or enter tracking number"
 msgstr "扫码或输入追踪号"
 
+msgid "Scan or pick the batch"
+msgstr "扫描或选择批次"
+
 msgid "Scan or search serial number..."
 msgstr "扫码或搜索序列号..."
 
@@ -3436,6 +3456,9 @@ msgstr "已收到扫码"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "取用的每个批次都要扫描其生产批次标签"
+
+msgid "Scan the batch you took"
+msgstr "请扫描您取用的批次"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "扫码选择您取料的料箱，或在下方选择。"

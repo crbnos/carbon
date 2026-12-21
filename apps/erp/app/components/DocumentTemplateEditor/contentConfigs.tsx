@@ -17,11 +17,12 @@ import type { JSONContent } from "@carbon/react";
 import { Button, IconButton, Input, Label } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
 import { ToggleRow } from "./configHelpers";
-import { useDocumentTemplate } from "./context";
+import { useEditorData, useEditorStore } from "./context";
 import { MergeFieldMenu } from "./MergeFieldMenu";
+import { VariableInput, type VariableInputHandle } from "./VariableInput";
 
 /** Append a `{{token}}` snippet to the end of a tiptap doc (inline if possible). */
 function appendText(content: JSONContent, text: string): JSONContent {
@@ -54,7 +55,8 @@ function TokenEditor({
   minHeight: string;
 }) {
   const { t } = useLingui();
-  const { updateBlock, documentType } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
+  const documentType = useEditorStore((s) => s.documentType);
   // Bumped on insert to remount the Editor so the appended token shows (Tiptap
   // only reads `initialValue` on mount).
   const [nonce, setNonce] = useState(0);
@@ -87,12 +89,14 @@ function TokenEditor({
 
 export function RichTextConfig({ block }: { block: RichTextBlock }) {
   const { t } = useLingui();
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="rt-title">Heading (optional)</Label>
+        <Label htmlFor="rt-title">
+          <Trans>Heading (optional)</Trans>
+        </Label>
         <Input
           id="rt-title"
           value={block.title ?? ""}
@@ -123,7 +127,7 @@ function hasDocContent(content?: JSONContent | null): boolean {
  */
 export function TermsConfig({ block }: { block: TermsBlock }) {
   const { t } = useLingui();
-  const { termsSeed } = useDocumentTemplate();
+  const { termsSeed } = useEditorData();
 
   const initialValue: JSONContent = (hasDocContent(block.content)
     ? block.content
@@ -154,7 +158,7 @@ export function TermsConfig({ block }: { block: TermsBlock }) {
  */
 export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
   const { t } = useLingui();
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const caption = hasDocContent(block.content)
     ? (block.content as JSONContent)
     : DEFAULT_APPROVAL_CAPTION;
@@ -162,10 +166,12 @@ export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted-foreground">
-        Prints once the order is approved.
+        <Trans>Prints once the order is approved.</Trans>
       </p>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="approval-heading">Heading</Label>
+        <Label htmlFor="approval-heading">
+          <Trans>Heading</Trans>
+        </Label>
         <Input
           id="approval-heading"
           value={block.heading ?? DEFAULT_APPROVAL_HEADING}
@@ -173,7 +179,7 @@ export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
         />
       </div>
       <ToggleRow
-        label="Show signature"
+        label={t`Show signature`}
         checked={block.showSignature ?? true}
         onChange={(v) => updateBlock(block.id, { showSignature: v })}
       />
@@ -189,8 +195,9 @@ export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
 
 export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
   const { t } = useLingui();
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const rows = block.rows ?? [];
+  const valueInputs = useRef<(VariableInputHandle | null)[]>([]);
 
   const setRows = (next: KeyValueBlock["rows"]) =>
     updateBlock(block.id, { rows: next });
@@ -198,7 +205,9 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="kv-title">Heading (optional)</Label>
+        <Label htmlFor="kv-title">
+          <Trans>Heading (optional)</Trans>
+        </Label>
         <Input
           id="kv-title"
           value={block.title ?? ""}
@@ -210,7 +219,7 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
         {rows.map((row, index) => (
           <div key={index} className="flex items-center gap-2">
             <Input
-              placeholder="Label"
+              placeholder={t`Label`}
               aria-label={t`Label ${index + 1}`}
               value={row.label}
               onChange={(e) =>
@@ -221,32 +230,27 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
                 )
               }
             />
-            <Input
-              placeholder="Value"
+            <VariableInput
+              placeholder={t`Value`}
               aria-label={t`Value ${index + 1}`}
               value={row.value}
-              onChange={(e) =>
-                setRows(
-                  rows.map((r, i) =>
-                    i === index ? { ...r, value: e.target.value } : r
-                  )
-                )
+              onChange={(value) =>
+                setRows(rows.map((r, i) => (i === index ? { ...r, value } : r)))
               }
+              handleRef={(handle) => {
+                valueInputs.current[index] = handle;
+              }}
             />
             <MergeFieldMenu
               label=""
               onInsert={(snippet) =>
-                setRows(
-                  rows.map((r, i) =>
-                    i === index ? { ...r, value: r.value + snippet } : r
-                  )
-                )
+                valueInputs.current[index]?.insert(snippet)
               }
             />
             <IconButton
               size="sm"
               variant="ghost"
-              aria-label="Remove row"
+              aria-label={t`Remove row`}
               icon={<LuTrash2 />}
               onClick={() => setRows(rows.filter((_, i) => i !== index))}
             />
@@ -257,7 +261,7 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
           leftIcon={<LuPlus />}
           onClick={() => setRows([...rows, { label: "", value: "" }])}
         >
-          Add row
+          <Trans>Add row</Trans>
         </Button>
       </div>
     </div>

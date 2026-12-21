@@ -59,6 +59,10 @@ msgstr "{0} · सेट {1}"
 msgid "{0} ago"
 msgstr "{0} पहले"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} उपलब्ध"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} वर्तमान कार्य प्रदर्शन"
@@ -70,6 +74,10 @@ msgstr "{0} ग्राहक"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} विफल"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} के लिए {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -686,12 +694,18 @@ msgstr "बैच नंबर आवश्यक है"
 msgid "Batch quantity"
 msgstr "बैच की मात्रा"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} के लिए लिया गया बैच"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "उपभोग वापस लेने के लिए बैच {0}"
 
 msgid "batch total"
 msgstr "बैच कुल"
+
+msgid "Batch you took"
+msgstr "आपने जो बैच लिया"
 
 msgid "Below the lower limit"
 msgstr "निचली सीमा से कम"
@@ -2339,6 +2353,9 @@ msgstr "कोई सामग्री नहीं"
 msgid "No materials on this batch."
 msgstr "इस बैच पर कोई सामग्री नहीं है।"
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "आपके साथ कोई MES स्क्रीन साझा नहीं की गई है। पहुँच के लिए अपने व्यवस्थापक से कहें।"
+
 msgid "No open inspections"
 msgstr "कोई खुला निरीक्षण नहीं"
 
@@ -3425,6 +3442,9 @@ msgstr "ट्रैक की गई इकाई आईडी, सीरिय
 msgid "Scan or enter tracking number"
 msgstr "स्कैन करें या ट्रैकिंग नंबर दर्ज करें"
 
+msgid "Scan or pick the batch"
+msgstr "बैच स्कैन करें या चुनें"
+
 msgid "Scan or search serial number..."
 msgstr "सीरियल नंबर स्कैन करें या खोजें..."
 
@@ -3436,6 +3456,9 @@ msgstr "स्कैन प्राप्त हुआ"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "आप जो हर लॉट लें, उसका बैच लेबल स्कैन करें।"
+
+msgid "Scan the batch you took"
+msgstr "आपने जो बैच लिया उसे स्कैन करें"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "जिस बिन से लेंगे उसे स्कैन करें, या नीचे से चुनें।"

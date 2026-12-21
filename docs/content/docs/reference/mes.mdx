@@ -13,9 +13,13 @@ An operator signs in on the login screen with whichever methods the company has 
 
 Once in, the operator sets their context. If the company has more than one location, a **"Location"** submenu appears in the sidebar to pick which floor they're standing on. With a single location the choice is skipped entirely. This selection scopes the board, the assigned lists, and everything they report.
 
+The sidebar lists only the screens the person's [MES access](/docs/reference/permissions#mes-screens) allows, and the MES opens on the first of them. An admin hides a screen, such as Jobs or Service, per employee type or per person.
+
 ### Console (shared-station) mode
 
 **Console mode** turns a station into a shared kiosk. It requires the Business plan and the `consoleEnabled` company setting. Enabling console mode requires `settings_update` permission on the signed-in account; any operator can disable it. To leave, choose **"Exit console mode"** at the bottom of the operator picker, or turn off **"Console Mode"** in the account menu. Leaving needs no PIN: the station goes back to the signed-in account.
+
+If the station shows an error screen instead of its pages, choose **"sign out"** on that screen. This also pins out the operator. Then sign in again with the station's account. Screens that say Carbon is down for maintenance, briefly unavailable or could not reach the server have no **"sign out"**: choose **"retry"** once Carbon is back.
 
 In console mode an operator identifies themselves with a **4-digit PIN**, not a full login. An admin sets each PIN in the ERP — Carbon generates one, or the admin chooses one that is not easy to guess. It is shown once when an operator is created or a PIN is reset, and stored only as a hash (see [shop-floor PIN accounts](/docs/reference/permissions#shop-floor-pin-accounts)). The station prompts to enter a PIN for the named operator, checks it, and attributes the work to that person. Three things stop it: **"Incorrect PIN"**, **"Too many incorrect PINs. Please wait a few minutes and try again."** after repeated wrong guesses, or **"No PIN set. Ask an admin to set a console PIN for you."** if the person has none yet.
 
@@ -303,6 +307,9 @@ The company requires a pause reason (`companySettings.requirePauseReason`) and t
 
 ### "… is next on …" or "This isn't the next job"
 **"Workers must take the next job"** is on (`companySettings.requireNextJob`) and the operation is not its work center's Next up card (`nextJobRefusal`, `packages/lib/src/production/next-job.ts`). Take the named job, or ask someone who can edit Priorities to start it or reorder the queue. An operation that already has time, a Done or Canceled one and one with no work center are never refused, and a failed read lets the operator through.
+
+### A screen is missing from the sidebar, or "No MES screens are shared with you"
+Each MES menu entry is a page of the **MES** permission module. The person lacks View on it. Line feed and Material requests also need View on **Inventory → Picking Lists**. See [MES screens](/docs/reference/permissions#mes-screens).
 
 ### I can't drag a card to reschedule on the floor
 The MES **"Schedule"** board is display and filter only — it never reschedules. Rebalancing the plan (moving an operation to another work center, or shifting a job's dates) happens on the [ERP scheduling boards](/docs/reference/scheduling), where a planner owns the sequence.

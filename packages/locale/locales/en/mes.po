@@ -59,6 +59,10 @@ msgstr "{0} · Set {1}"
 msgid "{0} ago"
 msgstr "{0} ago"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} available"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} current work display"
@@ -70,6 +74,10 @@ msgstr "{0} customers"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} failed"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} for {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -686,12 +694,18 @@ msgstr "Batch number is required"
 msgid "Batch quantity"
 msgstr "Batch quantity"
 
+msgid "Batch taken for {replaced}"
+msgstr "Batch taken for {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Batch to unconsume {0}"
 
 msgid "batch total"
 msgstr "batch total"
+
+msgid "Batch you took"
+msgstr "Batch you took"
 
 msgid "Below the lower limit"
 msgstr "Below the lower limit"
@@ -2339,6 +2353,9 @@ msgstr "No materials"
 msgid "No materials on this batch."
 msgstr "No materials on this batch."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "No MES screens are shared with you. Ask your admin for access."
+
 msgid "No open inspections"
 msgstr "No open inspections"
 
@@ -3425,6 +3442,9 @@ msgstr "Scan or enter tracked entity ID, serial, or batch"
 msgid "Scan or enter tracking number"
 msgstr "Scan or enter tracking number"
 
+msgid "Scan or pick the batch"
+msgstr "Scan or pick the batch"
+
 msgid "Scan or search serial number..."
 msgstr "Scan or search serial number..."
 
@@ -3436,6 +3456,9 @@ msgstr "Scan received"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Scan the batch label of each lot you take"
+
+msgid "Scan the batch you took"
+msgstr "Scan the batch you took"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Scan the bin you take it from, or choose it below."

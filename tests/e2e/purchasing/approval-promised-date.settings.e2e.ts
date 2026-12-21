@@ -13,7 +13,7 @@ import { test } from "../test.ts";
 const APPROVAL_ABOVE = 1_000_000;
 /** The rule's card on the approval rules page, by its heading. */
 const RULE = "Purchase Order over $1.00M";
-const PROMISED_DATE = "Require a Promised Date to Finalize Purchase Orders";
+const PROMISED_DATE = "Require a promised date";
 
 test.describe("purchasing.approval-promised-date", () => {
   // Changes the company's purchasing settings and approval rules, so it runs

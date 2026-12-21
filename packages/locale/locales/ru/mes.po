@@ -59,6 +59,10 @@ msgstr "{0} · Набор {1}"
 msgid "{0} ago"
 msgstr "{0} назад"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "Доступно: {0}"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Экран текущей работы — {0}"
@@ -70,6 +74,10 @@ msgstr "{0} покупателей"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} не прошли"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} вместо {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -686,12 +694,18 @@ msgstr "Номер партии обязателен"
 msgid "Batch quantity"
 msgstr "Количество серии"
 
+msgid "Batch taken for {replaced}"
+msgstr "Партия, взятая вместо {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Серия для отмены списания {0}"
 
 msgid "batch total"
 msgstr "итого серии"
+
+msgid "Batch you took"
+msgstr "Взятая партия"
 
 msgid "Below the lower limit"
 msgstr "Ниже нижнего предела"
@@ -2339,6 +2353,9 @@ msgstr "Нет материалов"
 msgid "No materials on this batch."
 msgstr "На этой серии нет материалов."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Вам не открыт доступ ни к одному экрану MES. Обратитесь к администратору."
+
 msgid "No open inspections"
 msgstr "Нет открытых контролей"
 
@@ -3425,6 +3442,9 @@ msgstr "Сканировать или ввести идентификатор о
 msgid "Scan or enter tracking number"
 msgstr "Сканировать или ввести номер отслеживания"
 
+msgid "Scan or pick the batch"
+msgstr "Отсканируйте или выберите партию"
+
 msgid "Scan or search serial number..."
 msgstr "Сканировать или найти серийный номер..."
 
@@ -3436,6 +3456,9 @@ msgstr "Скан получен"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Сканируйте этикетку серии для каждой взятой партии"
+
+msgid "Scan the batch you took"
+msgstr "Отсканируйте взятую партию"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Сканировать ячейку, из которой вы берёте деталь, или выбрать её ниже."
