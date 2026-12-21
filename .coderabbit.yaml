@@ -4,7 +4,8 @@
 # `@coderabbitai review`, or open the PR with `@coderabbitai` in its
 # description (adding it to an open PR's description, or marking a draft ready,
 # triggers nothing: comment instead). It reviews once, not again on each
-# push. It posts only the important comments and skips the walkthrough extras.
+# push. It posts only the important comments and how much effort the PR takes to
+# review, from 1 to 5, and skips the other walkthrough extras.
 # /self-review is the default review; this is a second opinion.
 #
 # Repo conventions come from AGENTS.md and .claude/rules/**, which
@@ -21,7 +22,7 @@ reviews:
   collapse_walkthrough: true
   changed_files_summary: false
   sequence_diagrams: false
-  estimate_code_review_effort: false
+  estimate_code_review_effort: true
   related_issues: false
   related_prs: false
   suggested_labels: false
