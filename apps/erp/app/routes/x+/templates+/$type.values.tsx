@@ -3,20 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { DOCUMENT_PDFS, ensureFont } from "@carbon/documents/pdf";
-import {
-  collectValues,
-  documentTemplateTypeSchema,
-  resolveTemplate
-} from "@carbon/documents/template";
+import { DOCUMENT_PDFS } from "@carbon/documents/pdf";
+import { collectValues, resolveTemplate } from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
-import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
   draftFormats,
   templatePreviewProps
 } from "~/modules/settings/document-edit.pdf";
+import { renderTemplatePdf, requireTemplateType } from "./shared.server";
 
 const logger = getLogger("erp", "templates", "values");
 
@@ -31,7 +27,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "settings.documentTemplates": "View"
   });
-  const documentType = documentTemplateTypeSchema.parse(params.type);
+  const documentType = requireTemplateType(params);
   const previewId = new URL(request.url).searchParams.get("previewId");
   const template = resolveTemplate(documentType, null);
   const { Component } = DOCUMENT_PDFS[documentType];
@@ -44,8 +40,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     formats: draftFormats(request)
   });
   try {
-    await ensureFont(template.settings.fontFamily);
-    const stream = await renderToStream(
+    await renderTemplatePdf(
       <Component
         {...props}
         template={{
@@ -53,14 +48,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           blocks: template.blocks.map((block) => ({ ...block, visible: true }))
         }}
         valueCollector={collector}
-      />
+      />,
+      template.settings.fontFamily
     );
-    // The collector has heard everything once the PDF is written.
-    await new Promise((resolve, reject) => {
-      stream.on("end", resolve);
-      stream.on("error", reject);
-      stream.resume();
-    });
   } catch (error) {
     logger.error("Failed to read the preview's values", {
       companyId,
