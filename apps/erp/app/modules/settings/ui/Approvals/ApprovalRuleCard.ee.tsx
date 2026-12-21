@@ -119,7 +119,7 @@ const ApprovalRuleCard = memo(
     return (
       <>
         {/* A rule's own part of the page, named by its heading, which says
-            what it covers ("Purchase Order over $5.00K"). */}
+            what it covers ("Purchase Order $5.00K and above"). */}
         <Card className="p-0 border" role="group" aria-labelledby={headingId}>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value={rule.id} className="border-none">
