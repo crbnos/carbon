@@ -8889,7 +8889,7 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
  * Change a customer contact's details.
  *
  * @remarks
- * A field left out keeps its stored value; a blank one clears it. Refused
+ * A field left out keeps its stored value; null clears it. Refused
  * when the contact would have neither a name nor an email, or no email while
  * the company requires one, or when the location is not one of the customer's.
  *

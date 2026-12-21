@@ -8,12 +8,16 @@
 // update itself keeps out another party's contact and another company's
 // location.
 
+import "~/modules/carbon.server";
 import { type Company, seed } from "@tests/helpers/company";
 import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
+import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { updateSupplierContact } from "~/modules/purchasing/purchasing.server";
 import { updateCustomerContact } from "~/modules/sales/sales.server";
+import { action as saveCustomerContactForm } from "~/routes/x+/customer+/$customerId.contacts.$customerContactId";
+import { action as saveSupplierContactForm } from "~/routes/x+/supplier+/$supplierId.contacts.$supplierContactId";
 import { customFieldsPlugin } from "~/services/custom-fields.server";
 
 type Party = "customer" | "supplier";
@@ -189,6 +193,20 @@ async function links(company: Company, party: Party, contactId: string) {
 }
 
 type Ctx = Parameters<typeof updateCustomerContact>[0];
+
+const PAGES = {
+  customer: { module: "Sales", page: "sales.customers", level: "Edit" },
+  supplier: {
+    module: "Purchasing",
+    page: "purchasing.suppliers",
+    level: "Edit"
+  }
+} as const;
+
+const ROUTES = {
+  customer: saveCustomerContactForm,
+  supplier: saveSupplierContactForm
+};
 
 /** Each party's update, with its location under the party's own key. */
 const updates = {
@@ -392,6 +410,69 @@ describe.each(["customer", "supplier"] as const)(
       expect(await links(company, party, contactId)).toEqual({
         [linkId]: { at: first, customFields: ADA.customFields },
         [twinLinkId]: { at: first, customFields: { grade: "B" } }
+      });
+    });
+
+    test(`moves the link named to its own ${party}'s other location`, async ({
+      as,
+      company
+    }) => {
+      const { contactId, linkId, first, second } = await contact(
+        company,
+        party
+      );
+      const twinLinkId = await linkToTwin(company, party, contactId, first);
+
+      const result = await updates[party](
+        as.system(),
+        contactId,
+        {},
+        second,
+        undefined,
+        linkId
+      );
+
+      expect(result).toBeOk({ id: contactId });
+      expect(await links(company, party, contactId)).toEqual({
+        [linkId]: { at: second, customFields: ADA.customFields },
+        [twinLinkId]: { at: first, customFields: { grade: "A" } }
+      });
+    });
+
+    test(`the edit form saves the ${party}'s own link`, async ({ company }) => {
+      const { contactId, linkId, first } = await contact(company, party);
+      const twinLinkId = await linkToTwin(company, party, contactId, first);
+      const { headers } = await employeeSession(company, [PAGES[party]]);
+      const body = new URLSearchParams({
+        id: twinLinkId,
+        contactId,
+        firstName: "Ada",
+        [`${party}LocationId`]: first,
+        "custom-grade": "B"
+      });
+
+      const saved = ROUTES[party]({
+        request: new Request(
+          `http://localhost/x/${party}/twin/contacts/${twinLinkId}`,
+          { method: "POST", headers, body }
+        ),
+        params: {
+          [`${party}Id`]: "twin",
+          [`${party}ContactId`]: twinLinkId
+        },
+        context: {}
+      } as never);
+
+      // The route answers a save with a redirect to the list, thrown.
+      await expect(saved).rejects.toMatchObject({ status: 302 });
+      const after = await links(company, party, contactId);
+      expect(after[linkId]).toEqual({
+        at: first,
+        customFields: ADA.customFields
+      });
+      expect(after[twinLinkId]).toMatchObject({
+        at: first,
+        customFields: { grade: "B" }
       });
     });
 

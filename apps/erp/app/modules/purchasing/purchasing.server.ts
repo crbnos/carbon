@@ -6976,7 +6976,7 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
  * Change a supplier contact's details.
  *
  * @remarks
- * A field left out keeps its value; a blank one clears it. Refused when the
+ * A field left out keeps its value; null clears it. Refused when the
  * contact would have neither a name nor an email, or no email while the
  * company requires one, or when the location is not one of the supplier's.
  *
