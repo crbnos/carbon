@@ -124,10 +124,12 @@ const RentalAgreementHeader = ({
   // Delivering and returning draft inventory documents.
   const canMoveUnits =
     canUpdate &&
-    permissions.has({
-      ...Permissions.Inventory.Shipments.Create,
-      ...Permissions.Inventory.Receipts.Create
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Inventory.Shipments.Create,
+        Permissions.Inventory.Receipts.Create
+      )
+    );
   const hasPendingUnit = lines.some((line) => line.status === "Pending");
   // A receipt also holds Pending units (spec Q8).
   const canReturn = hasUnitOnRent || hasPendingUnit;

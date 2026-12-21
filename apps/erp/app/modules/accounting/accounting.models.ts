@@ -1453,7 +1453,7 @@ export const accountingActivationGate = <L extends GateLevel>(level: L) =>
   ] as const;
 // -- Tax Models --
 /** Who reads tax codes: the screens whose documents pick one. */
-export const taxCodeReadersGate = [
+export const taxCodeReadersGate = Permissions.some(
   Permissions.Accounting.TaxCodes.View,
   Permissions.Sales.Customers.View,
   Permissions.Sales.Quotes.View,
@@ -1468,7 +1468,7 @@ export const taxCodeReadersGate = [
   Permissions.Invoicing.PurchaseInvoices.View,
   Permissions.Invoicing.CreditMemos.View,
   Permissions.Invoicing.SupplierCredits.View
-] as const;
+);
 // See .ai/specs/2026-10-16-multi-jurisdiction-tax.md. Every rate is a 0..1
 // fraction, as `taxPercent` is on document lines.
 

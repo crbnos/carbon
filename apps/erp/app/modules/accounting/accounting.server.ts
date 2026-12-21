@@ -2433,10 +2433,10 @@ export const getAccountLedger = defineServiceFn({
     offset: z.number()
   }),
   // The ledger lists journal lines: journalLinesReadGate, written out for the manifest.
-  permission: {
-    ...Permissions.Accounting.ChartOfAccounts.View,
-    ...Permissions.Accounting.JournalEntries.View
-  },
+  permission: Permissions.all(
+    Permissions.Accounting.ChartOfAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2882,10 +2882,10 @@ export const getDimensionPivotLines = defineServiceFn({
     accountIds: z.array(z.string()).optional()
   }),
   // The pivot lists journal lines: journalLinesReadGate, written out for the manifest.
-  permission: {
-    ...Permissions.Accounting.Dimensions.View,
-    ...Permissions.Accounting.JournalEntries.View
-  },
+  permission: Permissions.all(
+    Permissions.Accounting.Dimensions.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5246,13 +5246,11 @@ export const getPeriodRunRelatedItems = defineServiceFn({
     periodEnd: z.string(),
     journalIds: z.array(z.string())
   }),
-  permission: {
-    anyOf: [
-      Permissions.Accounting.Depreciation.View,
-      Permissions.Accounting.RevenueRecognition.View,
-      Permissions.Accounting.Leases.View
-    ] as const
-  },
+  permission: Permissions.some(
+    Permissions.Accounting.Depreciation.View,
+    Permissions.Accounting.RevenueRecognition.View,
+    Permissions.Accounting.Leases.View
+  ),
   async run(ctx, input) {
     // The ids come from the caller: name only run journals of a run page it holds.
     const sourceTypes = Object.keys(RUN_JOURNAL_SOURCES)
@@ -5618,10 +5616,10 @@ export const getAccountingSyncTieOut = defineServiceFn({
 export const getAccountingSyncTieOutCell = defineServiceFn({
   input: z.looseObject({ cellId: z.string() }),
   // The cell lists journal lines: journalLinesReadGate, written out for the manifest.
-  permission: {
-    ...Permissions.Accounting.SyncTieOut.View,
-    ...Permissions.Accounting.JournalEntries.View
-  },
+  permission: Permissions.all(
+    Permissions.Accounting.SyncTieOut.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6344,10 +6342,10 @@ export const getProductionReportItems = defineServiceFn({
 export const getProductionReportLines = defineServiceFn({
   input: reportRowsInput,
   // The rows are journal lines: journalLinesReadGate, written out for the manifest.
-  permission: {
-    ...Permissions.Accounting.Reporting.View,
-    ...Permissions.Accounting.JournalEntries.View
-  },
+  permission: Permissions.all(
+    Permissions.Accounting.Reporting.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
     const { rows } = await service.loadProductionReportLines(
       ctx.asSystem.pg,

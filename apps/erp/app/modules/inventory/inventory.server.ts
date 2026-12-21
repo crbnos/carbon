@@ -7251,7 +7251,7 @@ export const getStockMovementEffectiveQuantity = defineServiceFn({
  */
 export const correctStockMovement = defineServiceFn({
   input: service.correctStockMovementInput,
-  permission: service.postStockMovementCorrectionPermission,
+  permission: Permissions.Inventory.Movements.Edit,
   async run(ctx, input) {
     const corrected = await run(ctx, "correct-stock-movement", () =>
       service.postStockMovementCorrection(ctx, input)
@@ -9008,7 +9008,7 @@ export const updateWarehouseTransfer = defineServiceFn({
  */
 export const getSerialUnitCosts = defineServiceFn({
   input: service.previewSerialUnitCostsInput,
-  permission: service.previewSerialUnitCostsPermission,
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return run(ctx, "preview-serial-unit-costs", () =>
       service.previewSerialUnitCosts(ctx, input)
@@ -9028,7 +9028,7 @@ export const getSerialUnitCosts = defineServiceFn({
  */
 export const recostSerialUnit = defineServiceFn({
   input: service.recostSerialUnitInput,
-  permission: service.recostSerialUnitPermission,
+  permission: Permissions.Accounting.Reporting.Edit,
   async run(ctx, input) {
     return run(ctx, "recost-serial-unit", () =>
       service.recostSerialUnit(ctx, input)

@@ -5975,7 +5975,7 @@ export async function assignJobSerialNumbers(
     "assign-serial-numbers",
     { jobId: args.jobId, at: args.at ?? "jobCreation" },
     assignSerialNumbers,
-    { as: assignSerialNumbersPermission }
+    { as: Permissions.Production.Jobs.Edit }
   );
   if (error) {
     logger.error("Failed to assign serial numbers", { error });
@@ -18123,9 +18123,6 @@ export const assignSerialNumbersInput = z.object({
  *
  * Idempotent: it no-ops when the seed is already numbered or already split.
  */
-export const assignSerialNumbersPermission = Permissions.Production.Jobs
-  .Edit satisfies PermissionRule<z.output<typeof assignSerialNumbersInput>>;
-
 export async function assignSerialNumbers(
   ctx: ServiceContext,
   raw: z.input<typeof assignSerialNumbersInput>
@@ -28766,9 +28763,6 @@ async function recalculatePriorities(
 
   return prioritizedOps;
 }
-
-export const rescheduleJobPermission = Permissions.Production.Jobs
-  .Edit satisfies PermissionRule<z.output<typeof rescheduleInput>>;
 
 /**
  * Re-plans a job's operations: backward-schedules their dates from the job's due

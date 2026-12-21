@@ -633,10 +633,12 @@ function CapitalAssetLink({
           size="sm"
           leftIcon={<LuBuilding2 />}
           isDisabled={
-            !permissions.has({
-              ...Permissions.Accounting.Assets.Create,
-              ...Permissions.Projects.Projects.Edit
-            })
+            !permissions.has(
+              Permissions.all(
+                Permissions.Accounting.Assets.Create,
+                Permissions.Projects.Projects.Edit
+              )
+            )
           }
           onClick={placeModal.onOpen}
         >

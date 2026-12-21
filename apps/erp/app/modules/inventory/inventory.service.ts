@@ -12285,9 +12285,6 @@ export type SerialUnitCosts = {
   costingMethod: Database["public"]["Enums"]["itemCostingMethod"] | null;
 };
 
-export const previewSerialUnitCostsPermission = Permissions.Accounting.Reporting
-  .View satisfies PermissionRule<z.output<typeof previewSerialUnitCostsInput>>;
-
 export async function previewSerialUnitCosts(
   ctx: ServiceContext,
   raw: z.input<typeof previewSerialUnitCostsInput>
@@ -12438,9 +12435,6 @@ export type RecostResult = {
   unitCost: number;
   journalId: string | null;
 };
-
-export const recostSerialUnitPermission = Permissions.Accounting.Reporting
-  .Edit satisfies PermissionRule<z.output<typeof recostSerialUnitInput>>;
 
 export async function recostSerialUnit(
   ctx: ServiceContext,
@@ -12817,9 +12811,6 @@ const serialQuantityRefused = (lineIds: string[]) =>
 export const postInventoryCountInput = z.object({
   inventoryCountId: z.string()
 });
-
-export const postInventoryCountPermission = Permissions.Inventory.InventoryCount
-  .Edit satisfies PermissionRule<z.output<typeof postInventoryCountInput>>;
 
 /** Posts a Pending inventory count: one adjustment per counted variance, atomically. */
 export async function postInventoryCount(
@@ -13618,10 +13609,6 @@ export const postStockTransferInput = z.discriminatedUnion("type", [
     locationId: z.string()
   })
 ]);
-
-export const postStockTransferPermission = {} satisfies PermissionRule<
-  z.output<typeof postStockTransferInput>
->;
 
 /**
  * Lock the transfer before its line, the order Pick All takes, and refuse a
@@ -14974,11 +14961,6 @@ export const correctStockMovementInput = z.object({
 });
 
 const MAX_CORRECTION_CHAIN_DEPTH = 100;
-
-export const postStockMovementCorrectionPermission = Permissions.Inventory
-  .Movements.Edit satisfies PermissionRule<
-  z.output<typeof correctStockMovementInput>
->;
 
 export async function postStockMovementCorrection(
   ctx: ServiceContext,

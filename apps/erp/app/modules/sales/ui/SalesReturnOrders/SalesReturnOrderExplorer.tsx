@@ -542,10 +542,12 @@ function SalesReturnOrderLineItem({
                 {canReplace && (
                   <DropdownMenuItem
                     disabled={
-                      !permissions.has({
-                        ...Permissions.Sales.Returns.Edit,
-                        ...Permissions.Sales.SalesOrders.Create
-                      })
+                      !permissions.has(
+                        Permissions.all(
+                          Permissions.Sales.Returns.Edit,
+                          Permissions.Sales.SalesOrders.Create
+                        )
+                      )
                     }
                     onClick={(e) => {
                       e.stopPropagation();
@@ -572,10 +574,12 @@ function SalesReturnOrderLineItem({
                 {canChangeToService && (
                   <DropdownMenuItem
                     disabled={
-                      !permissions.has({
-                        ...Permissions.Sales.Returns.Edit,
-                        ...Permissions.Service.Jobs.Edit
-                      })
+                      !permissions.has(
+                        Permissions.all(
+                          Permissions.Sales.Returns.Edit,
+                          Permissions.Service.Jobs.Edit
+                        )
+                      )
                     }
                     onClick={(e) => {
                       e.stopPropagation();

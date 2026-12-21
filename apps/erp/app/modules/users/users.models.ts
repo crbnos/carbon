@@ -98,10 +98,10 @@ export const accessVersionField = z.string().min(1).optional();
  * employee need, so a write of one outside RLS (an invite, a re-add of a
  * deactivated person, a console operator) holds the caller to it.
  */
-export const employeeAccountCreateGate = {
-  ...Permissions.Users.Accounts.Edit,
-  ...Permissions.People.Employees.Create
-};
+export const employeeAccountCreateGate = Permissions.all(
+  Permissions.Users.Accounts.Edit,
+  Permissions.People.Employees.Create
+);
 
 export const modulePreferencesValidator = z.object({
   preferences: z.array(
@@ -224,16 +224,16 @@ export const convertOperatorValidator = z.object({
 });
 
 /** `users.convertConsoleOperator`: it creates a sign-in account and moves the person to an employee type (Accounts). */
-export const convertConsoleOperatorPermission = {
-  ...Permissions.Users.Operators.Edit,
-  ...Permissions.Users.Accounts.Edit
-};
+export const convertConsoleOperatorPermission = Permissions.all(
+  Permissions.Users.Operators.Edit,
+  Permissions.Users.Accounts.Edit
+);
 
 /** `users.resetConsoleOperatorPin` on someone who is not a console operator (`isConsoleOperatorOf`). */
-export const nonOperatorPinResetPermission = {
-  ...Permissions.Users.Accounts.Edit,
-  ...Permissions.Settings.People.Edit
-};
+export const nonOperatorPinResetPermission = Permissions.all(
+  Permissions.Users.Accounts.Edit,
+  Permissions.Settings.People.Edit
+);
 
 /** Whether a person is a console operator of the company: PIN-only and of its Console Operator type. */
 export function isConsoleOperatorOf(

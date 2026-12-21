@@ -1844,11 +1844,11 @@ export function fiscalYearPeriodDates(
 }
 
 /** `accounting.importChartOfAccounts`: the import also re-points the default accounts and the asset classes. */
-export const importChartOfAccountsPermission = {
-  ...Permissions.Accounting.ChartOfAccounts.Edit,
-  ...Permissions.Accounting.DefaultAccounts.Edit,
-  ...Permissions.Accounting.AssetClasses.Edit
-} satisfies PageGate;
+export const importChartOfAccountsPermission = Permissions.all(
+  Permissions.Accounting.ChartOfAccounts.Edit,
+  Permissions.Accounting.DefaultAccounts.Edit,
+  Permissions.Accounting.AssetClasses.Edit
+) satisfies PageGate;
 
 /** A drill-down link to an account's ledger drawer, made only by `ledgerPathFor`. */
 export type LedgerPath = ((accountId: string) => string) & {

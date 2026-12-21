@@ -191,10 +191,10 @@ const TECHNICIAN_FIELDS = ["findings", "resolution", "repairable"] as const;
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    ...serviceJobEditPermission,
-    ...Permissions.Mes.Service.View
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.all(serviceJobEditPermission, Permissions.Mes.Service.View)
+  );
   const { jobId } = params;
   if (!jobId) {
     return data(

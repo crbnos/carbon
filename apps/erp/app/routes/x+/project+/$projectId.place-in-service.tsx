@@ -22,10 +22,13 @@ export type PlaceInServiceResult = {
 
 /** The project's assets under construction and the in-service classes. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    ...Permissions.Projects.Projects.View,
-    ...Permissions.Accounting.Assets.View
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Projects.Projects.View,
+      Permissions.Accounting.Assets.View
+    )
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");

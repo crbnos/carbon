@@ -161,14 +161,18 @@ export default function ContractLineSummary({
   const buildingQuantity = (prototype?.jobs ?? [])
     .filter((job) => job.status !== "Cancelled")
     .reduce((sum, job) => sum + job.quantity, 0);
-  const canBuild = permissions.has({
-    ...Permissions.Sales.ServiceContracts.Edit,
-    ...Permissions.Production.Jobs.Create
-  });
-  const canDeliver = permissions.has({
-    ...Permissions.Sales.ServiceContracts.Edit,
-    ...Permissions.Inventory.Shipments.Create
-  });
+  const canBuild = permissions.has(
+    Permissions.all(
+      Permissions.Sales.ServiceContracts.Edit,
+      Permissions.Production.Jobs.Create
+    )
+  );
+  const canDeliver = permissions.has(
+    Permissions.all(
+      Permissions.Sales.ServiceContracts.Edit,
+      Permissions.Inventory.Shipments.Create
+    )
+  );
 
   return (
     <Card>

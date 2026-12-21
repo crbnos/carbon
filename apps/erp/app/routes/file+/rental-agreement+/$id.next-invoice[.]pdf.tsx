@@ -15,10 +15,13 @@ import { getDatabaseClient } from "~/services/database.server";
  *  printed with the agreement's invoice edit as the run will copy it.
  *  Nothing is saved: the invoice is planned in memory and rendered. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId, companyGroupId } = await authorize(request, {
-    ...Permissions.Sales.RentalAgreements.View,
-    ...Permissions.Invoicing.SalesInvoices.View
-  });
+  const { api, client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Sales.RentalAgreements.View,
+      Permissions.Invoicing.SalesInvoices.View
+    )
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

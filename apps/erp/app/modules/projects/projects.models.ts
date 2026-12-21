@@ -957,10 +957,10 @@ export function assertCanApprove(args: {
 }
 
 /** Issue to Project moves stock to a project: its route and its sidebar entry. */
-export const PROJECT_ISSUE_GATE = {
-  ...Permissions.Inventory.Quantities.Edit,
-  ...Permissions.Projects.Projects.Edit
-} as const satisfies Gate;
+export const PROJECT_ISSUE_GATE = Permissions.all(
+  Permissions.Inventory.Quantities.Edit,
+  Permissions.Projects.Projects.Edit
+) satisfies Gate;
 
 export const projectIssueDirections = ["Issue", "Return"] as const;
 
@@ -4218,20 +4218,20 @@ export const projectReportPermissions: Record<ProjectReportKey, Gate> = {
   "missing-time": Permissions.Projects.Reports.View,
   "labor-transfers": Permissions.Projects.Reports.View,
   "timesheet-audit": Permissions.Projects.Reports.View,
-  "labor-distribution": {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.People.Employees.View
-  },
+  "labor-distribution": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.People.Employees.View
+  ),
   // Either contracts list opens the contracts the report rolls up.
   "cost-by-clin": withContractRead(Permissions.Projects.Reports.View),
-  "rd-section-174a": {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.Accounting.Reporting.View
-  },
-  "rd-form-6765-g": {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.Accounting.Reporting.View
-  }
+  "rd-section-174a": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  ),
+  "rd-form-6765-g": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  )
 };
 
 /**
@@ -4266,10 +4266,10 @@ export const missingTimeActionValidator = z.discriminatedUnion("intent", [
 ]);
 
 /** Who reminds employees of missing time; the server and the Remind button read this one gate. */
-export const missingTimeReminderGate = {
-  ...Permissions.Projects.Reports.View,
-  ...Permissions.People.Employees.Edit
-};
+export const missingTimeReminderGate = Permissions.all(
+  Permissions.Projects.Reports.View,
+  Permissions.People.Employees.Edit
+);
 
 /** True for a valid `YYYY-MM-DD` date. */
 function isCalendarDate(value: string) {

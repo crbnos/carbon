@@ -22,7 +22,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // company in the group regardless of the user's per-company roles
   const { client, companyGroupId, api } = await authorize(
     request,
-    { ...Permissions.Accounting.ChartOfAccounts.View, ...journalLinesReadGate },
+    Permissions.all(
+      Permissions.Accounting.ChartOfAccounts.View,
+      journalLinesReadGate
+    ),
     { bypassRls: true }
   );
 

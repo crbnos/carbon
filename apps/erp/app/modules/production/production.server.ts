@@ -9756,10 +9756,10 @@ const stepOrderInput = z.object({
  */
 export const updateQuoteOperationStepOrder = defineServiceFn({
   input: stepOrderInput,
-  permission: {
-    ...Permissions.Sales.Quotes.Edit,
-    ...Permissions.Production.Jobs.Edit
-  },
+  permission: Permissions.all(
+    Permissions.Sales.Quotes.Edit,
+    Permissions.Production.Jobs.Edit
+  ),
   async run(ctx, { operationId, updates }) {
     await updateSortOrder(ctx.asSystem.pg, {
       table: "quoteOperationStep",

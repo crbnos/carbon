@@ -50,7 +50,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Traveler — a unit label's QR holds `/x/traveler/<id>`. Scans compare the path only, because a label keeps the origin it was printed from.
 - Required scans — `requireTrackedMaterialsIssued`: a unit is not completed while its serial or batch materials are short.
 - Ability gate — the process's `abilityPolicy`: Warn shows a banner, Block disables production work.
-- Route gate — what an MES route passes `authorize`, from `@carbon/api/postings`: `postingGate(name, value)` per posting and timer it runs, merged by `combineGates`, or a constant for a write no posting covers (`jobCompletePermission`: `complete.tsx`, the kanban card `end.$operationId.tsx`). `{}`: reads and writes no page owns, the reason beside it.
+- Route gate — what an MES route passes `authorize`, from `@carbon/api/postings`: `postingGate(name, value)` per posting and timer it runs, in `Permissions.all`, or a constant for a write no posting covers (`jobCompletePermission`: `complete.tsx`, the kanban card `end.$operationId.tsx`). `{}`: reads and writes no page owns, the reason beside it.
 - Line feed need — a station's colour: short (no stock at this location), bring, waiting (made upstream), ready, idle. Stock at another location is never counted.
 
 ## Never

@@ -183,10 +183,10 @@ export const MaintenanceKPIs = [
   {
     key: "mtbf",
     label: "Mean Time Between Failures",
-    gate: {
-      ...Permissions.Resources.Dispatches.View,
-      ...Permissions.Production.Jobs.View
-    },
+    gate: Permissions.all(
+      Permissions.Resources.Dispatches.View,
+      Permissions.Production.Jobs.View
+    ),
     lowerIsBetter: false
   },
   {
@@ -198,10 +198,10 @@ export const MaintenanceKPIs = [
   {
     key: "worstPerformingMachines",
     label: "Worst Performing Machines",
-    gate: {
-      ...Permissions.Resources.Dispatches.View,
-      ...Permissions.Resources.WorkCenters.View
-    },
+    gate: Permissions.all(
+      Permissions.Resources.Dispatches.View,
+      Permissions.Resources.WorkCenters.View
+    ),
     lowerIsBetter: true
   },
   {

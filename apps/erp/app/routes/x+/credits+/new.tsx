@@ -5,7 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import {
   Card,
@@ -95,7 +95,10 @@ export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, companyGroupId, userId } = await authorize(
     request,
-    anyOf(["invoicing.supplierCredits", "invoicing.creditMemos"], "Create")
+    Permissions.some(
+      Permissions.Invoicing.SupplierCredits.Create,
+      Permissions.Invoicing.CreditMemos.Create
+    )
   );
 
   const formData = await request.formData();

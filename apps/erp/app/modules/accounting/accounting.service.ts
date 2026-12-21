@@ -5,8 +5,7 @@
 import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
-  resolvePermissions,
-  rowRule
+  resolvePermissions
 } from "@carbon/api/permissions";
 import type {
   ErrorCategory,
@@ -10848,7 +10847,19 @@ export async function invokeAssetTransfer(
       as: (input) =>
         input.type === "capitalize" && input.cost != null
           ? Permissions.Accounting.Assets.Edit
-          : resolvePermissions(postAssetTransferPermission, input)
+          : resolvePermissions(
+              {
+                by: "type",
+                rules: {
+                  capitalize: Permissions.Accounting.Assets.Create,
+                  return: Permissions.Accounting.Assets.Create,
+                  attachJob: Permissions.Accounting.Assets.Create,
+                  capitalizeCip: Permissions.Accounting.Assets.Create,
+                  adjustCost: Permissions.Accounting.Assets.Edit
+                }
+              },
+              input
+            )
     }
   );
 }
@@ -10867,7 +10878,7 @@ export async function getCapitalizationCost(
     "preview-asset-capitalization",
     { trackedEntityId },
     previewAssetCapitalization,
-    { as: previewAssetCapitalizationPermission }
+    { as: Permissions.Accounting.Assets.View }
   );
 }
 
@@ -15447,17 +15458,6 @@ async function adjustCost(
   });
 }
 
-export const postAssetTransferPermission = {
-  by: "type",
-  rules: {
-    capitalize: Permissions.Accounting.Assets.Create,
-    return: Permissions.Accounting.Assets.Create,
-    attachJob: Permissions.Accounting.Assets.Create,
-    capitalizeCip: Permissions.Accounting.Assets.Create,
-    adjustCost: Permissions.Accounting.Assets.Edit
-  }
-} satisfies PermissionRule<z.output<typeof postAssetTransferInput>>;
-
 /**
  * Creates and posts one `fixedAssetTransfer` document between inventory and
  * the fixed asset register, per `type`. Every record id in the input is
@@ -15502,11 +15502,6 @@ class RollbackPreview extends Error {
     super("preview rollback");
   }
 }
-
-export const previewAssetCapitalizationPermission = Permissions.Accounting
-  .Assets.View satisfies PermissionRule<
-  z.output<typeof previewAssetCapitalizationInput>
->;
 
 export async function previewAssetCapitalization(
   ctx: ServiceContext,
@@ -17987,9 +17982,6 @@ export const postReimbursementInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   reimbursementId: z.string()
 });
-
-export const postReimbursementPermission = Permissions.Invoicing.Reimbursements
-  .Edit satisfies PermissionRule<z.output<typeof postReimbursementInput>>;
 
 /**
  * Posts or voids a reimbursement and its journal, atomically. The transaction re-reads
@@ -23704,11 +23696,6 @@ export type JournalLegacyDocumentsResult = {
   legacyJournals: LegacyJournalCounts;
 };
 
-export const journalLegacyDocumentsPermission = Permissions.Accounting
-  .JournalEntries.Edit satisfies PermissionRule<
-  z.output<typeof journalLegacyDocumentsInput>
->;
-
 export async function repairLegacyJournals(
   ctx: ServiceContext,
   raw: z.input<typeof journalLegacyDocumentsInput>
@@ -24651,10 +24638,10 @@ export const proposeRevenueRecognitionRunInput = z.object({
  * Both run pages: the posting contract types `type` as optional (it
  * defaults), so a rule keyed on it cannot type-check for its callers.
  */
-export const proposeRevenueRecognitionRunPermission = {
-  ...Permissions.Accounting.RevenueRecognition.Create,
-  ...Permissions.Accounting.Leases.Create
-} satisfies PermissionRule<z.output<typeof proposeRevenueRecognitionRunInput>>;
+export const proposeRevenueRecognitionRunPermission = Permissions.all(
+  Permissions.Accounting.RevenueRecognition.Create,
+  Permissions.Accounting.Leases.Create
+) satisfies PermissionRule<z.output<typeof proposeRevenueRecognitionRunInput>>;
 
 /** Proposes ONE Draft run for the period, or null when nothing is due (see
  *  `createRevenueRecognitionRunProposal`). */
@@ -24698,14 +24685,6 @@ class PreviewRollback extends Error {
   }
 }
 
-export const previewRevenueRecognitionRunPermission = {
-  by: "type",
-  rules: {
-    "Revenue Recognition": Permissions.Accounting.RevenueRecognition.View,
-    Lease: Permissions.Accounting.Leases.View
-  }
-} satisfies PermissionRule<z.output<typeof previewRevenueRecognitionRunInput>>;
-
 export async function previewRevenueRecognitionRun(
   ctx: ServiceContext,
   raw: z.input<typeof previewRevenueRecognitionRunInput>
@@ -24744,14 +24723,6 @@ export type RunRecalculation = {
   /** Nothing is due any more, so the run was deleted. */
   deleted: boolean;
 };
-
-export const recalculateRevenueRecognitionRunPermission = rowRule(
-  "revenueRecognitionRun",
-  "Edit",
-  { id: "runId" }
-) satisfies PermissionRule<
-  z.output<typeof recalculateRevenueRecognitionRunInput>
->;
 
 export async function recalculateRevenueRecognitionRun(
   ctx: ServiceContext,

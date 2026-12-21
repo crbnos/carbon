@@ -14,7 +14,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 
 - Put MES services flat in `apps/mes/app/services/{name}.service.ts`, and MES server-only helpers in `{name}.server.ts` beside them. MES has no `modules/` tree.
 - In `run`, return the value or a refusal from `@carbon/errors`. Callers get a `Result`, never a throw.
-- Give `permission` each page the function needs and the lowest level there, named through `Permissions` (`Permissions.Inventory.Receipts.Edit`); several pages are a spread (`{ ...Permissions.Sales.Returns.Edit, ...Permissions.Quality.Issues.Create }`). Never write the literal (`gate-via-permissions`). The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
+- Give `permission` each page the function needs and the lowest level there, named through `Permissions` (`Permissions.Inventory.Receipts.Edit`); several pages, all needed, are `Permissions.all(Permissions.Sales.Returns.Edit, Permissions.Quality.Issues.Create)`; any one of them, `Permissions.some(...)`. Never write the literal (`gate-via-permissions`). The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
 - Check an id that only `run` can name (one inside a list of objects) with `ctx.check(rule, input)`.

@@ -5163,10 +5163,10 @@ export const changeSalesInvoiceLineAccount = defineServiceFn({
     lineId: z.string().min(1),
     accountId: z.string().min(1)
   }),
-  permission: {
-    ...Permissions.Invoicing.SalesInvoices.Edit,
-    ...Permissions.Accounting.JournalEntries.Edit
-  },
+  permission: Permissions.all(
+    Permissions.Invoicing.SalesInvoices.Edit,
+    Permissions.Accounting.JournalEntries.Edit
+  ),
   async run(ctx, input) {
     return run(ctx, "change-invoice-line-account", () =>
       service.changeInvoiceLineAccount(ctx, { side: "sales", ...input })
@@ -5200,10 +5200,10 @@ export const changePurchaseInvoiceLineAccount = defineServiceFn({
     lineId: z.string().min(1),
     accountId: z.string().min(1)
   }),
-  permission: {
-    ...Permissions.Invoicing.PurchaseInvoices.Edit,
-    ...Permissions.Accounting.JournalEntries.Edit
-  },
+  permission: Permissions.all(
+    Permissions.Invoicing.PurchaseInvoices.Edit,
+    Permissions.Accounting.JournalEntries.Edit
+  ),
   async run(ctx, input) {
     return run(ctx, "change-invoice-line-account", () =>
       service.changeInvoiceLineAccount(ctx, { side: "purchase", ...input })
@@ -5473,10 +5473,10 @@ export const getSalesInvoiceLinePostedAccount = defineServiceFn({
     invoiceId: z.string().min(1),
     lineId: z.string().min(1)
   }),
-  permission: {
-    ...Permissions.Invoicing.SalesInvoices.View,
-    ...Permissions.Accounting.JournalEntries.View
-  },
+  permission: Permissions.all(
+    Permissions.Invoicing.SalesInvoices.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return run(ctx, "invoice-line-posted-account", () =>
       service.getInvoiceLinePostedAccount(ctx, { side: "sales", ...input })
@@ -5490,10 +5490,10 @@ export const getPurchaseInvoiceLinePostedAccount = defineServiceFn({
     invoiceId: z.string().min(1),
     lineId: z.string().min(1)
   }),
-  permission: {
-    ...Permissions.Invoicing.PurchaseInvoices.View,
-    ...Permissions.Accounting.JournalEntries.View
-  },
+  permission: Permissions.all(
+    Permissions.Invoicing.PurchaseInvoices.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return run(ctx, "invoice-line-posted-account", () =>
       service.getInvoiceLinePostedAccount(ctx, { side: "purchase", ...input })

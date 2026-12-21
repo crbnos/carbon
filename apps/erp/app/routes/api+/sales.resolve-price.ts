@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { anyOf } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { priceResolutionInputValidator } from "~/modules/sales/sales.models";
@@ -12,7 +12,11 @@ import { resolvePrice } from "~/modules/sales/sales.service";
 export async function action({ request }: ActionFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
-    anyOf(["sales.quotes", "sales.salesOrders", "sales.returns"], "View")
+    Permissions.some(
+      Permissions.Sales.Quotes.View,
+      Permissions.Sales.SalesOrders.View,
+      Permissions.Sales.Returns.View
+    )
   );
 
   const payload = priceResolutionInputValidator.safeParse(await request.json());

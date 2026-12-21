@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { TermId } from "@carbon/content/glossary";
-import { anyOf, type Gate, Permissions } from "@carbon/database/access";
+import { type Gate, Permissions } from "@carbon/database/access";
 import type { LinksDeclaration, OptionsSource } from "../definition/catalog";
 import { t, type ValueType } from "../definition/types";
 
@@ -182,7 +182,10 @@ export const WORKFLOW_ACTIONS = {
   notify: action({
     label: "Notify someone",
     // The person or the group it notifies.
-    permission: anyOf(["users.accounts", "users.groups"], "View"),
+    permission: Permissions.some(
+      Permissions.Users.Accounts.View,
+      Permissions.Users.Groups.View
+    ),
     inputs: {
       user: { type: t.entity("user"), required: false, label: "person" },
       // The stored key stays `role`; renaming it would need a v4 format migration for a

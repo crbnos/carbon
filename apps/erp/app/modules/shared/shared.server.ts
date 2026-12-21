@@ -5,7 +5,6 @@
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import {
-  type AnyOfGate,
   anyOf,
   ITEM_PAGES,
   type PageGate,
@@ -242,14 +241,12 @@ const importTables = Object.keys(importPermissions) as [
 
 // Tables whose page moved: their import also admits the page that keeps
 // writing them (`alsoWrittenBy`), as their screen does. Checked in `run`.
-const importAnyOf: Partial<Record<ImportTable, AnyOfGate>> = {
-  storageType: { anyOf: storageTypesGate("Edit") },
-  itemPostingGroup: {
-    anyOf: [
-      Permissions.Parts.ItemGroups.Edit,
-      Permissions.Accounting.DefaultAccounts.Edit
-    ]
-  }
+const importAnyOf: Partial<Record<ImportTable, readonly PageGate[]>> = {
+  storageType: storageTypesGate("Edit"),
+  itemPostingGroup: Permissions.some(
+    Permissions.Parts.ItemGroups.Edit,
+    Permissions.Accounting.DefaultAccounts.Edit
+  )
 };
 
 // Edit on the table's page; an import that posts stock needs it too, as the
@@ -1140,14 +1137,12 @@ export const getBase64ImageFromSupabase = defineServiceFn({
 });
 
 /** The gates of the screens that show the planning weeks. */
-const planningScreens: AnyOfGate = {
-  anyOf: [
-    Permissions.Production.MaterialPlanning.View,
-    Permissions.Production.DemandForecasts.View,
-    Permissions.Purchasing.MaterialPlanning.View,
-    ...anyOf(ITEM_PAGES, "View")
-  ]
-};
+const planningScreens = Permissions.some(
+  Permissions.Production.MaterialPlanning.View,
+  Permissions.Production.DemandForecasts.View,
+  Permissions.Purchasing.MaterialPlanning.View,
+  ...anyOf(ITEM_PAGES, "View")
+);
 
 /**
  * List the weekly planning periods of a location.

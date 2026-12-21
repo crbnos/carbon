@@ -6,7 +6,6 @@
 // assets and service jobs. The operations that run them are in
 // `service.server.ts`.
 
-import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostServiceJobResult,
   postServiceJobInput
@@ -14,7 +13,6 @@ import {
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
-import { Permissions } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
@@ -3094,11 +3092,6 @@ export type CreateServiceInvoiceResult = {
   /** The readable invoice id. */
   invoiceId: string;
 };
-
-export const createServiceInvoicePermission = {
-  ...Permissions.Service.Jobs.Edit,
-  ...Permissions.Invoicing.SalesInvoices.Create
-} satisfies PermissionRule<z.output<typeof createServiceInvoiceInput>>;
 
 /**
  * Drafts the invoice of one Completed Billable service job, in one

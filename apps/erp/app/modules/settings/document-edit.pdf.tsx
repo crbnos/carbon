@@ -156,12 +156,15 @@ export async function templatePreviewProps(
 ): Promise<Record<string, unknown>> {
   const { companyId, documentType, previewId } = args;
   if (previewId) {
-    await authorize(request, {
-      ...Permissions.Settings.DocumentTemplates.Edit,
-      ...(isDocumentEditType(documentType)
-        ? documentEditPermissions[documentType]
-        : {})
-    });
+    await authorize(
+      request,
+      Permissions.all(
+        Permissions.Settings.DocumentTemplates.Edit,
+        isDocumentEditType(documentType)
+          ? documentEditPermissions[documentType]
+          : {}
+      )
+    );
   }
   const [companyFormats, real] = await Promise.all([
     getCompanyFormats(client, companyId),

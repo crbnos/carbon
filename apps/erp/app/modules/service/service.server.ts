@@ -829,7 +829,10 @@ export const setServiceJobCoverage = defineServiceFn({
  */
 export const createServiceInvoice = defineServiceFn({
   input: service.createServiceInvoiceInput,
-  permission: service.createServiceInvoicePermission,
+  permission: Permissions.all(
+    Permissions.Service.Jobs.Edit,
+    Permissions.Invoicing.SalesInvoices.Create
+  ),
 
   async run(ctx, input) {
     return run(ctx, "create-service-invoice", () =>

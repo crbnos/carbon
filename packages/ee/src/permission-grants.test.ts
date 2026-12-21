@@ -334,11 +334,11 @@ describe("pageName", () => {
 
 describe("ACCESS_READER_GATE", () => {
   it("admits a viewer of the page each person and role is read on", () => {
-    expect(ACCESS_READER_GATE).toEqual({
-      anyOf: [
+    expect(ACCESS_READER_GATE).toEqual(
+      Permissions.some(
         Permissions.Users.Accounts.View,
         Permissions.Users.EmployeeTypes.View
-      ]
-    });
+      )
+    );
   });
 });

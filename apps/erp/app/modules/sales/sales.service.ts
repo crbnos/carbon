@@ -14897,7 +14897,7 @@ export function runContractAction(
     "post-customer-contract",
     input,
     postCustomerContract,
-    { as: postCustomerContractPermission }
+    { as: Permissions.Sales.ServiceContracts.Edit }
   );
 }
 
@@ -18902,10 +18902,10 @@ export const createRentalInvoicesInput = z.object({
   billManual: z.boolean().optional()
 });
 
-export const createRentalInvoicesPermission = {
-  ...Permissions.Sales.RentalAgreements.Edit,
-  ...Permissions.Invoicing.SalesInvoices.Create
-} satisfies PermissionRule<z.output<typeof createRentalInvoicesInput>>;
+export const createRentalInvoicesPermission = Permissions.all(
+  Permissions.Sales.RentalAgreements.Edit,
+  Permissions.Invoicing.SalesInvoices.Create
+) satisfies PermissionRule<z.output<typeof createRentalInvoicesInput>>;
 
 /** Drafts the rental invoices due on or before `asOf` (see
  *  `createRentalInvoicesForDuePeriods`). An agreement that fails is reported
@@ -21655,9 +21655,6 @@ async function cancel(
 export const postRentalAgreementInput = payloadValidator;
 
 export type PostRentalAgreementInput = RentalAgreementPayload;
-
-export const postRentalAgreementPermission = Permissions.Sales.RentalAgreements
-  .Edit satisfies PermissionRule<z.output<typeof postRentalAgreementInput>>;
 
 /** Activates, releases a unit of, closes or cancels a rental agreement, per
  *  `type` — each one transaction that locks the agreement row first. */
@@ -25304,9 +25301,6 @@ async function revertCancellation(
 
 // ---------------------------------------------------------------------------
 
-export const postCustomerContractPermission = Permissions.Sales.ServiceContracts
-  .Edit satisfies PermissionRule<z.output<typeof postCustomerContractInput>>;
-
 /** Confirms, edits the schedule of, amends, cancels or reverts the
  *  cancellation of a customer contract, per `type`. */
 export async function postCustomerContract(
@@ -26240,10 +26234,10 @@ export const createContractInvoicesInput = z.object({
   customerContractId: z.string().optional()
 });
 
-export const createContractInvoicesPermission = {
-  ...Permissions.Sales.ServiceContracts.Edit,
-  ...Permissions.Invoicing.SalesInvoices.Create
-} satisfies PermissionRule<z.output<typeof createContractInvoicesInput>>;
+export const createContractInvoicesPermission = Permissions.all(
+  Permissions.Sales.ServiceContracts.Edit,
+  Permissions.Invoicing.SalesInvoices.Create
+) satisfies PermissionRule<z.output<typeof createContractInvoicesInput>>;
 
 /** Drafts the contract invoices due on or before `asOf` (see
  *  `createContractInvoicesForDueInvoices`). A contract that fails is reported
@@ -26760,10 +26754,10 @@ export const createProjectBillingInvoicesInput = z.object({
   customerContractId: z.string().optional()
 });
 
-export const createProjectBillingInvoicesPermission = {
-  ...Permissions.Sales.ServiceContracts.Edit,
-  ...Permissions.Invoicing.SalesInvoices.Create
-} satisfies PermissionRule<z.output<typeof createProjectBillingInvoicesInput>>;
+export const createProjectBillingInvoicesPermission = Permissions.all(
+  Permissions.Sales.ServiceContracts.Edit,
+  Permissions.Invoicing.SalesInvoices.Create
+) satisfies PermissionRule<z.output<typeof createProjectBillingInvoicesInput>>;
 
 /** Drafts the project billing invoices due on `asOf` (see
  *  `createProjectBillingInvoicesForContracts`). A contract that fails is
@@ -26790,11 +26784,6 @@ export const generateContractBillableItemsInput = z.object({
   /** `YYYY-MM-DD` in the company's timezone: rows posted on or before it bill. */
   through: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
-
-export const generateContractBillableItemsPermission = Permissions.Sales
-  .ServiceContracts.Edit satisfies PermissionRule<
-  z.output<typeof generateContractBillableItemsInput>
->;
 
 export type GenerateContractBillableItemsResult = {
   /** The number of billable items written. */

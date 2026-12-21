@@ -148,20 +148,20 @@ export function flatChargeShare({
 // A conversion sets the source's status and makes the next document. The
 // service function, the posting's rule and the button share these gates.
 
-export const quoteToSalesOrderPermission = {
-  ...Permissions.Sales.Quotes.Edit,
-  ...Permissions.Sales.SalesOrders.Create
-} satisfies PageGate;
+export const quoteToSalesOrderPermission = Permissions.all(
+  Permissions.Sales.Quotes.Edit,
+  Permissions.Sales.SalesOrders.Create
+) satisfies PageGate;
 
-export const salesRfqToQuotePermission = {
-  ...Permissions.Sales.Rfqs.Edit,
-  ...Permissions.Sales.Quotes.Create
-} satisfies PageGate;
+export const salesRfqToQuotePermission = Permissions.all(
+  Permissions.Sales.Rfqs.Edit,
+  Permissions.Sales.Quotes.Create
+) satisfies PageGate;
 
-export const supplierQuoteToPurchaseOrderPermission = {
-  ...Permissions.Purchasing.SupplierQuotes.Edit,
-  ...Permissions.Purchasing.PurchaseOrders.Create
-} satisfies PageGate;
+export const supplierQuoteToPurchaseOrderPermission = Permissions.all(
+  Permissions.Purchasing.SupplierQuotes.Edit,
+  Permissions.Purchasing.PurchaseOrders.Create
+) satisfies PageGate;
 
 /**
  * The work center an operation keeps when its process changes: the current one

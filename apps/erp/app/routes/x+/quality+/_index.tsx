@@ -178,12 +178,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // Action tasks belong to Issues; the Actions page lists the same rows.
     actions: holdsGate(
       permissions,
-      {
-        anyOf: [
-          Permissions.Quality.Actions.View,
-          Permissions.Quality.Issues.View
-        ]
-      },
+      Permissions.some(
+        Permissions.Quality.Actions.View,
+        Permissions.Quality.Issues.View
+      ),
       companyId
     )
   };

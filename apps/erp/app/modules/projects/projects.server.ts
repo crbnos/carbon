@@ -1322,10 +1322,10 @@ export const getRdComponents = defineServiceFn({
  */
 export const getRdSection174AReport = defineServiceFn({
   input: z.object({ taxYear: z.number().int().optional() }),
-  permission: {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.Accounting.Reporting.View
-  },
+  permission: Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  ),
   async run(ctx, { taxYear }) {
     const report = await service.getRdTaxReport(
       ctx.asSystem.pg,
@@ -1357,10 +1357,10 @@ export const getRdSection174AReport = defineServiceFn({
  */
 export const getRdForm6765GReport = defineServiceFn({
   input: z.object({ taxYear: z.number().int().optional() }),
-  permission: {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.Accounting.Reporting.View
-  },
+  permission: Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  ),
   async run(ctx, { taxYear }) {
     const report = await service.getRdTaxReport(
       ctx.asSystem.pg,
@@ -1402,10 +1402,10 @@ export const getRdForm6765GReport = defineServiceFn({
  */
 export const getLaborDistributionPeriods = defineServiceFn({
   input: z.object({}),
-  permission: {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.People.Employees.View
-  },
+  permission: Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.People.Employees.View
+  ),
   async run(ctx) {
     return service.getLaborDistributionPeriods(ctx.asSystem.pg, {
       companyId: ctx.company.id
@@ -1427,10 +1427,10 @@ export const getLaborDistributionPeriods = defineServiceFn({
  */
 export const getLaborDistribution = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.People.Employees.View
-  },
+  permission: Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.People.Employees.View
+  ),
   async run(ctx, { periodId }) {
     const rows = await service.getLaborDistributionRows(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -3670,10 +3670,10 @@ export const createJobFromMaterial = defineServiceFn({
     projectId: z.string(),
     projectElementId: z.string()
   }),
-  permission: {
-    ...Permissions.Production.Jobs.Create,
-    ...Permissions.Projects.Projects.View
-  },
+  permission: Permissions.all(
+    Permissions.Production.Jobs.Create,
+    Permissions.Projects.Projects.View
+  ),
   async run(
     ctx,
     { projectId, projectElementId, materialId, quantity, dueDate, locationId }
@@ -3771,10 +3771,10 @@ export const createProjectElementJob = defineServiceFn({
     projectId: z.string(),
     projectElementId: z.string()
   }),
-  permission: {
-    ...Permissions.Production.Jobs.Create,
-    ...Permissions.Projects.Projects.View
-  },
+  permission: Permissions.all(
+    Permissions.Production.Jobs.Create,
+    Permissions.Projects.Projects.View
+  ),
   async run(
     ctx,
     { projectId, projectElementId, itemId, quantity, dueDate, locationId }
@@ -3845,10 +3845,10 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
     projectId: z.string(),
     projectElementId: z.string()
   }),
-  permission: {
-    ...Permissions.Purchasing.PurchaseOrders.Create,
-    ...Permissions.Projects.Projects.View
-  },
+  permission: Permissions.all(
+    Permissions.Purchasing.PurchaseOrders.Create,
+    Permissions.Projects.Projects.View
+  ),
   async run(
     ctx,
     {
@@ -4042,10 +4042,10 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
  */
 export const createProjectPurchaseOrderLine = defineServiceFn({
   input: createProjectPurchaseOrderLineInput,
-  permission: {
-    ...Permissions.Purchasing.PurchaseOrders.Create,
-    ...Permissions.Projects.Projects.View
-  },
+  permission: Permissions.all(
+    Permissions.Purchasing.PurchaseOrders.Create,
+    Permissions.Projects.Projects.View
+  ),
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -4289,10 +4289,10 @@ export const createManualPeg = defineServiceFn({
  */
 export const placeProjectAssetsInService = defineServiceFn({
   input: placeInServiceValidator.extend({ projectId: z.string() }),
-  permission: {
-    ...Permissions.Projects.Projects.Edit,
-    ...Permissions.Accounting.Assets.Create
-  },
+  permission: Permissions.all(
+    Permissions.Projects.Projects.Edit,
+    Permissions.Accounting.Assets.Create
+  ),
   async run(ctx, { projectId, fixedAssetIds, toClassId, inServiceDate }) {
     const companyId = ctx.company.id;
     const db = ctx.asSystem.pg;
@@ -5254,10 +5254,10 @@ export const updateTimesheetRequired = defineServiceFn({
     employeeId: z.string().min(1),
     timesheetRequired: z.boolean()
   }),
-  permission: {
-    ...Permissions.Projects.Reports.View,
-    ...Permissions.People.Employees.Edit
-  },
+  permission: Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.People.Employees.Edit
+  ),
   async run(ctx, { employeeId, timesheetRequired }) {
     const saved = await Result.tryPromise({
       try: () =>
@@ -5946,7 +5946,7 @@ export const deleteProjectStockTransferLine = defineServiceFn({
  */
 export const postProjectStockTransfer = defineServiceFn({
   input: service.postProjectStockTransferInput,
-  permission: service.postProjectStockTransferPermission,
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     return run(ctx, "post-project-stock-transfer", () =>
       service.postProjectStockTransfer(ctx, input)

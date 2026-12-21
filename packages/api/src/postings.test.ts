@@ -9,7 +9,7 @@ import {
   Permissions
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
-import { combineGates, ownTimeRule, postingGate } from "./postings";
+import { ownTimeRule, postingGate } from "./postings";
 
 const COMPANY = "c1";
 const projectsEdit = Permissions.Projects.Projects.Edit;
@@ -82,23 +82,5 @@ describe("postingGate", () => {
 
   it("refuses a type the posting does not take", () => {
     expect(() => postingGate("issue", "nonsense" as never)).toThrow(/type/);
-  });
-});
-
-describe("combineGates", () => {
-  it("asks every page, each at the highest level any gate asks", () => {
-    expect(
-      combineGates(
-        Permissions.Production.Jobs.Create,
-        {
-          ...Permissions.Production.Jobs.Edit,
-          ...Permissions.Production.Batches.Edit
-        },
-        {}
-      )
-    ).toEqual({
-      ...Permissions.Production.Jobs.Edit,
-      ...Permissions.Production.Batches.Edit
-    });
   });
 });

@@ -46,7 +46,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!ownsEntry) {
     const canViewProjects = holdsGate(
       permissions,
-      [Permissions.Projects.Projects.View, Permissions.Projects.Approvals.View],
+      Permissions.some(
+        Permissions.Projects.Projects.View,
+        Permissions.Projects.Approvals.View
+      ),
       companyId
     );
     if (!canViewProjects) {

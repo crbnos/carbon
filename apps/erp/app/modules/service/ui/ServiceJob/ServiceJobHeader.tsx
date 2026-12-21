@@ -180,10 +180,12 @@ const ServiceJobHeader = () => {
     !isBusy &&
     (status === "Open" || status === "In Progress" || status === "On Hold");
   const canInvoice =
-    permissions.has({
-      ...Permissions.Service.Jobs.Edit,
-      ...Permissions.Invoicing.SalesInvoices.Create
-    }) &&
+    permissions.has(
+      Permissions.all(
+        Permissions.Service.Jobs.Edit,
+        Permissions.Invoicing.SalesInvoices.Create
+      )
+    ) &&
     !isBusy &&
     status === "Completed" &&
     job?.coverage === "Billable";

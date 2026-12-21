@@ -68,10 +68,12 @@ export function useRentalLineActions(rentalAgreement: RentalAgreement) {
   // Deliver and Return draft an inventory document.
   const canMoveUnits =
     canUpdate &&
-    permissions.has({
-      ...Permissions.Inventory.Shipments.Create,
-      ...Permissions.Inventory.Receipts.Create
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Inventory.Shipments.Create,
+        Permissions.Inventory.Receipts.Create
+      )
+    );
   // Selling bills a charge and drafts its invoice.
   const canSellPermission =
     canUpdate &&

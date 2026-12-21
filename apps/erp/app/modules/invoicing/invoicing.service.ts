@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type PermissionRule, rowRule } from "@carbon/api/permissions";
+import { type PermissionRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { withStripe, loadProjectStock } from "@carbon/api/stock-stripes";
@@ -15283,10 +15283,6 @@ export const postMemoInput = z.object({
   memoId: z.string(),
   postingDate: backdatedPostingDateInput
 });
-
-export const postMemoPermission = rowRule("memo", "Edit", {
-  id: "memoId"
-}) satisfies PermissionRule<z.output<typeof postMemoInput>>;
 
 /** Posts or voids a credit/debit memo and its journal, atomically. */
 export async function postMemo(

@@ -32,10 +32,10 @@ const addAndIssueValidator = z.object({
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId, companyId } = await authorize(request, {
-    ...serviceJobEditPermission,
-    ...Permissions.Mes.Service.View
-  });
+  const { client, userId, companyId } = await authorize(
+    request,
+    Permissions.all(serviceJobEditPermission, Permissions.Mes.Service.View)
+  );
   const { jobId } = params;
 
   if (!jobId) {

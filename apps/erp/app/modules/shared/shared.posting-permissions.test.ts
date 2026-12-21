@@ -12,7 +12,6 @@ const LEVELS = new Set(["View", "Create", "Edit", "Full"]);
 // review decision: add an entry only after one.
 const OPEN_TO_ANY_MEMBER = [
   "inventory.postPickingPermission",
-  "inventory.postStockTransferPermission",
   "postings.issueMaterialPermission.jobCompleteMakeToOrder"
 ];
 

@@ -20,10 +20,13 @@ import { path, requestReferrer } from "~/utils/path";
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   // Drafts purchase invoices, so the invoicing permission is required too.
-  const { client, companyId, userId } = await authorize(request, {
-    ...Permissions.Purchasing.Leases.Edit,
-    ...Permissions.Invoicing.PurchaseInvoices.Create
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Purchasing.Leases.Edit,
+      Permissions.Invoicing.PurchaseInvoices.Create
+    )
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

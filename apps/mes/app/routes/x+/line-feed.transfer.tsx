@@ -29,10 +29,13 @@ const transferValidator = z.object({
  */
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    ...Permissions.Mes.LineFeed.View,
-    ...Permissions.Inventory.StockTransfers.Create
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Mes.LineFeed.View,
+      Permissions.Inventory.StockTransfers.Create
+    )
+  );
   const locationId = context.get(userContext)?.locationId;
   const validation = await validator(transferValidator).validate(
     await request.formData()

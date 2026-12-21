@@ -35,10 +35,10 @@ const log = getLogger("mes", "service-job");
  */
 export async function action({ context, request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    ...serviceJobCreatePermission,
-    ...Permissions.Mes.Service.View
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.all(serviceJobCreatePermission, Permissions.Mes.Service.View)
+  );
   const locationId = context.get(userContext)?.locationId;
 
   const formData = await request.formData();

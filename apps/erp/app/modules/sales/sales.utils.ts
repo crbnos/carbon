@@ -1162,10 +1162,10 @@ export function customerPortalEarliestExpiry(
 }
 
 /** `sales.createContractFromSalesOrder`: it marks the order's lines invoiced and makes a contract. */
-export const createContractFromSalesOrderPermission = {
-  ...Permissions.Sales.SalesOrders.Edit,
-  ...Permissions.Sales.ServiceContracts.Create
-} satisfies PageGate;
+export const createContractFromSalesOrderPermission = Permissions.all(
+  Permissions.Sales.SalesOrders.Edit,
+  Permissions.Sales.ServiceContracts.Create
+) satisfies PageGate;
 
 type DeliveryDateStatus = Database["public"]["Enums"]["deliveryDateStatus"];
 type SalesOrderLineType = Database["public"]["Enums"]["salesOrderLineType"];

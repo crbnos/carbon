@@ -16,10 +16,13 @@ const logger = getLogger("erp", "rental-agreement", "pdf");
 /** The invoice "Invoice the next N periods" would draft, as a PDF, printed
  *  with the agreement's invoice edit. Nothing is saved. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId, companyGroupId } = await authorize(request, {
-    ...Permissions.Sales.RentalAgreements.Edit,
-    ...Permissions.Invoicing.SalesInvoices.Create
-  });
+  const { api, client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Sales.RentalAgreements.Edit,
+      Permissions.Invoicing.SalesInvoices.Create
+    )
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

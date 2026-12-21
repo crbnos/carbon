@@ -24,10 +24,10 @@ import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    ...Permissions.Accounting.Reporting.View,
-    ...journalLinesReadGate
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.all(Permissions.Accounting.Reporting.View, journalLinesReadGate)
+  );
 
   const { accountId } = params;
   if (!accountId) throw notFound("accountId not found");

@@ -43,10 +43,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, companyGroupId, userId } = await authorize(
     request,
-    {
-      ...Permissions.Invoicing.SupplierCredits.Create,
-      ...Permissions.Purchasing.Returns.View
-    }
+    Permissions.all(
+      Permissions.Invoicing.SupplierCredits.Create,
+      Permissions.Purchasing.Returns.View
+    )
   );
 
   const { id } = params;

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants, type Database } from "@carbon/database";
-import { anyOf, type PageGate, Permissions } from "@carbon/database/access";
+import { type PageGate, Permissions } from "@carbon/database/access";
 import {
   quoteStatus,
   rentalAgreementStatus,
@@ -62,9 +62,9 @@ import {
 } from "./sales.utils";
 
 /** View on either contracts list: both open the same contract page. */
-export const CONTRACT_READ_GATE = anyOf(
-  ["sales.serviceContracts", "sales.projectContracts"],
-  "View"
+export const CONTRACT_READ_GATE = Permissions.some(
+  Permissions.Sales.ServiceContracts.View,
+  Permissions.Sales.ProjectContracts.View
 );
 
 /** `gate` together with View on either contracts list. */
@@ -89,11 +89,11 @@ export const KPIs = [
   {
     key: "salesFunnel",
     label: "Sales Funnel",
-    gate: {
-      ...Permissions.Sales.Rfqs.View,
-      ...Permissions.Sales.Quotes.View,
-      ...Permissions.Sales.SalesOrders.View
-    }
+    gate: Permissions.all(
+      Permissions.Sales.Rfqs.View,
+      Permissions.Sales.Quotes.View,
+      Permissions.Sales.SalesOrders.View
+    )
   },
   {
     key: "salesOrderCount",
@@ -1566,20 +1566,20 @@ export const salesReturnOrderNextStepValidator = z.object({
 });
 
 /** Scrap or Rework opens a quality Issue; the server and the menu read this one gate. */
-export const returnLineEscalateGate = {
-  ...Permissions.Sales.Returns.Edit,
-  ...Permissions.Quality.Issues.Create
-};
+export const returnLineEscalateGate = Permissions.all(
+  Permissions.Sales.Returns.Edit,
+  Permissions.Quality.Issues.Create
+);
 
 /**
  * A contract's invoices drafted or posted from the contract: confirming or
  * switching a contract whose invoices post on their own, and its Invoice
  * button, read this one gate.
  */
-export const contractAutomationGate = {
-  ...Permissions.Sales.ServiceContracts.Edit,
-  ...Permissions.Invoicing.SalesInvoices.Create
-};
+export const contractAutomationGate = Permissions.all(
+  Permissions.Sales.ServiceContracts.Edit,
+  Permissions.Invoicing.SalesInvoices.Create
+);
 
 /** The dispositions only `escalateReturnOrderLine` sets: each opens a quality Issue. */
 export const salesReturnEscalatedDispositions = ["Scrap", "Rework"] as const;

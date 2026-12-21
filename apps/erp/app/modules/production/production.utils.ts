@@ -453,10 +453,10 @@ export function getWorkCenterUtilization(
 }
 
 /** `production.syncAssemblyToOperation`: the sync rewrites the job operation's steps as the system. */
-export const syncAssemblyToOperationPermission = {
-  ...Permissions.Production.Assemblies.Edit,
-  ...Permissions.Production.Jobs.Edit
-} satisfies PageGate;
+export const syncAssemblyToOperationPermission = Permissions.all(
+  Permissions.Production.Assemblies.Edit,
+  Permissions.Production.Jobs.Edit
+) satisfies PageGate;
 
 /** A planned order is a planning suggestion, not a document: a Make one is
  *  changed from production's Material Planning, a Buy one from purchasing's. */

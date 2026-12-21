@@ -4,7 +4,6 @@
 
 import {
   type AccessSubjectType,
-  type AnyOfGate,
   clampLevel,
   type ExpandedClaims,
   type Grant,
@@ -263,9 +262,10 @@ export function subjectGates(
  * Types viewer (the role form's "Who has access" panel, and the person editor
  * reading what each role gives).
  */
-export const ACCESS_READER_GATE = {
-  anyOf: [Permissions.Users.Accounts.View, Permissions.Users.EmployeeTypes.View]
-} as const satisfies AnyOfGate;
+export const ACCESS_READER_GATE = Permissions.some(
+  Permissions.Users.Accounts.View,
+  Permissions.Users.EmployeeTypes.View
+);
 
 /** The modules among `grants` a subject of `type` may not hold. */
 export function refusedModules(

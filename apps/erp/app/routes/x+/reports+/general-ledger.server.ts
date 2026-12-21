@@ -27,10 +27,10 @@ import { getGenericQueryFilters } from "~/utils/query";
 const logger = getLogger("erp", "reports-general-ledger");
 
 export async function resolveGeneralLedgerRequest(request: Request) {
-  const { api, client, companyId, companyGroupId } = await authorize(request, {
-    ...Permissions.Accounting.Reporting.View,
-    ...journalLinesReadGate
-  });
+  const { api, client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.all(Permissions.Accounting.Reporting.View, journalLinesReadGate)
+  );
 
   const url = new URL(request.url);
   const searchParams = url.searchParams;

@@ -78,10 +78,11 @@ export type PermissionRule<I> =
   | Permission
   | KeyedRule<I>
   | AnyOfGate
+  | readonly PageGate[]
   | RowRule<I>;
 
-/** What a gate checks against the actor. */
-export type Requirement = Permission | AnyOfGate;
+/** What a gate checks against the actor: a `Permissions.some` is any one of its gates. */
+export type Requirement = Permission | AnyOfGate | readonly PageGate[];
 
 /** A row rule with the ids its input names: the rows decide, once read. */
 export type RowsToRead = { row: RowSpec; ids: string[] };

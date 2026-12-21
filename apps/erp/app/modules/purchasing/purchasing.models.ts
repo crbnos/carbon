@@ -3068,10 +3068,10 @@ export function purchaseOrderStatusAfterReversal(
 }
 
 /** `purchasing.finalizePurchasingRfqAndNotify`: the posting writes the supplier quotes as the system. */
-export const finalizePurchasingRfqAndNotifyPermission = {
-  ...Permissions.Purchasing.Rfqs.Edit,
-  ...Permissions.Purchasing.SupplierQuotes.Create
-} satisfies PageGate;
+export const finalizePurchasingRfqAndNotifyPermission = Permissions.all(
+  Permissions.Purchasing.Rfqs.Edit,
+  Permissions.Purchasing.SupplierQuotes.Create
+) satisfies PageGate;
 
 /** A purchase requisition: anyone asks purchasing to buy a quantity of a part. */
 export const purchaseRequisitionValidator = z.object({

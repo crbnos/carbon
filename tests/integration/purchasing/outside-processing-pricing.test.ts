@@ -40,11 +40,11 @@ const lockedEditor = async (
  * A planner's grants: jobs, processes and, through Receipts, purchase orders,
  * but no Purchasing, so no supplier is visible to it.
  */
-const PLANNER = {
-  ...Permissions.Production.Jobs.View,
-  ...Permissions.Resources.Processes.View,
-  ...Permissions.Inventory.Receipts.View
-} as const;
+const PLANNER = Permissions.all(
+  Permissions.Production.Jobs.View,
+  Permissions.Resources.Processes.View,
+  Permissions.Inventory.Receipts.View
+);
 
 type Cost = { quantity: number; unitCost: number; minimumCost: number };
 

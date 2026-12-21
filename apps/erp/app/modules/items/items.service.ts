@@ -2,12 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  type GateLevel,
-  type PermissionRule,
-  type RowHop,
-  rowRule
-} from "@carbon/api/permissions";
+import { type GateLevel, type RowHop, rowRule } from "@carbon/api/permissions";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
 import { error } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -204,12 +199,6 @@ const SERVICES_LIST_COLUMNS =
 
 const logger = getLogger("erp", "items");
 
-/** Activating a method version is an edit of its item, on the item type's page. */
-export const activateMethodVersionPermission = itemRule("Edit", {
-  id: "id",
-  from: "makeMethod"
-});
-
 export async function activateMethodVersion(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -228,7 +217,13 @@ export async function activateMethodVersion(
       id
     },
     sharedPostings.convertDocument,
-    { as: activateMethodVersionPermission }
+    // An edit of its item, on the item type's page.
+    {
+      as: itemRule("Edit", {
+        id: "id",
+        from: "makeMethod"
+      })
+    }
   );
 }
 
@@ -11894,12 +11889,6 @@ async function copyMakeMethodOperations(
     stepIdMap
   });
 }
-
-export const syncMakeMethodPermission = itemRule("Edit", {
-  id: "makeMethodId",
-  from: "makeMethod",
-  path: [["itemId", "item"]]
-}) satisfies PermissionRule<z.output<typeof syncInput>>;
 
 /**
  * What the Onshape sync does with a make method. An Active one is never

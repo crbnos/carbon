@@ -11162,11 +11162,6 @@ export const finalizeSupplierQuoteInput = z.object({
   supplierQuoteId: z.string()
 });
 
-export const finalizeSupplierQuotePermission = Permissions.Purchasing
-  .SupplierQuotes.Create satisfies PermissionRule<
-  z.output<typeof finalizeSupplierQuoteInput>
->;
-
 /**
  * Marks a supplier quote Active and copies its prices into the supplier's
  * price list, in one transaction: a supplier part per quoted item (created
@@ -14695,9 +14690,6 @@ export const postLeaseInput = payloadValidator;
 
 export type PostLeaseInput = LeasePayload;
 
-export const postLeaseActionPermission = Permissions.Purchasing.Leases
-  .Edit satisfies PermissionRule<z.output<typeof postLeaseInput>>;
-
 export async function postLeaseAction(
   ctx: ServiceContext,
   raw: z.input<typeof postLeaseInput>
@@ -15142,10 +15134,10 @@ export const createLeaseInvoicesInput = z.object({
   leaseId: z.string().optional()
 });
 
-export const createLeaseInvoicesPermission = {
-  ...Permissions.Purchasing.Leases.Edit,
-  ...Permissions.Invoicing.PurchaseInvoices.Create
-} satisfies PermissionRule<z.output<typeof createLeaseInvoicesInput>>;
+export const createLeaseInvoicesPermission = Permissions.all(
+  Permissions.Purchasing.Leases.Edit,
+  Permissions.Invoicing.PurchaseInvoices.Create
+) satisfies PermissionRule<z.output<typeof createLeaseInvoicesInput>>;
 
 /** Drafts the lease invoices due on or before `asOf` (see
  *  `createLeaseInvoicesForDuePayments`). A lease that fails is reported in

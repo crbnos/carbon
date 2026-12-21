@@ -165,10 +165,12 @@ const PurchaseInvoiceLineForm = ({
     !["Draft", "Pending", "Voided"].includes(
       routeData?.purchaseInvoice?.status ?? ""
     ) &&
-    permissions.has({
-      ...Permissions.Invoicing.PurchaseInvoices.Edit,
-      ...Permissions.Accounting.JournalEntries.Edit
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Invoicing.PurchaseInvoices.Edit,
+        Permissions.Accounting.JournalEntries.Edit
+      )
+    );
   // Settlement decimals come from the document currency's row (loader data);
   // 2 is only the last resort for a currency-less document
   // The loader's currency row is the primary source — it is correct on first

@@ -244,10 +244,12 @@ function PlaceInServiceBody({
               withBlocker={false}
               isDisabled={
                 selected.length === 0 ||
-                !permissions.has({
-                  ...Permissions.Accounting.Assets.Create,
-                  ...Permissions.Projects.Projects.Edit
-                })
+                !permissions.has(
+                  Permissions.all(
+                    Permissions.Accounting.Assets.Create,
+                    Permissions.Projects.Projects.Edit
+                  )
+                )
               }
             >
               <Trans>Place in Service</Trans>

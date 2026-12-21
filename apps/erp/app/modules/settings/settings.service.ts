@@ -5,7 +5,6 @@
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
 
-import type { PermissionRule } from "@carbon/api/permissions";
 import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
   CarbonEdition,
@@ -4597,10 +4596,6 @@ export const seedCompanyInput = z.object({
   parentCompanyId: z.string().optional(),
   identityOnly: z.boolean().optional()
 });
-
-export const seedCompanyPermission = "system" satisfies PermissionRule<
-  z.output<typeof seedCompanyInput>
->;
 
 /** Seeds a new company's reference data, groups and admin link, in one transaction. */
 export async function seedCompany(

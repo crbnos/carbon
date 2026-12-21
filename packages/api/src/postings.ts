@@ -6,12 +6,7 @@
 // and types, so MES can type its calls without importing the ERP; the ERP
 // validates with the same schemas.
 
-import {
-  type GateLevel,
-  higherLevel,
-  type PageGate,
-  Permissions
-} from "@carbon/database/access";
+import { type PageGate, Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import type { RdActivityRole } from "@carbon/utils/rd-tax";
 import type { TimesheetEntryStatus } from "@carbon/utils/timekeeping";
@@ -1007,8 +1002,6 @@ export const issueMaterialPermission = {
 
 export const postProductionEventPermission = productionJobsEdit;
 export const recalculateRequirementsPermission = productionJobsEdit;
-export const triggerReworkPermission = productionJobsEdit;
-export const triggerCorrectionPermission = productionJobsEdit;
 /** Who may finish an operation or record a rework quantity. */
 export const jobFinishPermission = productionJobsEdit;
 export const jobStepRecordPermission = productionJobsEdit;
@@ -1051,8 +1044,8 @@ export const MES_POSTING_PERMISSIONS = {
   "post-inventory-adjustment": inventoryAdjustmentPermission,
   "batch-operations": batchOperationPermission,
   recalculate: recalculateRequirementsPermission,
-  "trigger-rework": triggerReworkPermission,
-  "trigger-correction": triggerCorrectionPermission,
+  "trigger-rework": productionJobsEdit,
+  "trigger-correction": productionJobsEdit,
   "reject-inspection": rejectInspectionPermission
 } as const;
 
@@ -1075,7 +1068,7 @@ type PostingGateArgs<R> = R extends { rules: infer M }
 /**
  * The gate of one posting (or the timer) for the value its rule is keyed by,
  * from the same rule the ERP checks: `postingGate("issue", "convertEntity")`.
- * Pass it to `authorize`, or merge several with `combineGates`.
+ * Pass it to `authorize`, or several in `Permissions.all`.
  */
 export function postingGate<K extends keyof typeof MES_GATES>(
   name: K,
@@ -1090,16 +1083,4 @@ export function postingGate<K extends keyof typeof MES_GATES>(
     throw new Error(`The ${name} posting has no page gate`);
   }
   return required;
-}
-
-/** Every gate at once: each page at the highest level any of them asks. */
-export function combineGates(...gates: PageGate[]): PageGate {
-  const combined: Record<string, GateLevel> = {};
-  for (const gate of gates) {
-    for (const [page, level] of Object.entries(gate) as [string, GateLevel][]) {
-      const held = combined[page];
-      combined[page] = held ? (higherLevel(held, level) as GateLevel) : level;
-    }
-  }
-  return combined as PageGate;
 }

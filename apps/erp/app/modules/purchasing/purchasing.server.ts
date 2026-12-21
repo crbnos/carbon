@@ -435,12 +435,10 @@ export const cancelPurchasingRfq = defineServiceFn({
  */
 export const listItemSupplierFiles = defineServiceFn({
   input: z.object({ itemIds: z.array(z.string()) }),
-  permission: {
-    anyOf: [
-      Permissions.Purchasing.Rfqs.View,
-      Permissions.Purchasing.SupplierQuotes.View
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Purchasing.Rfqs.View,
+    Permissions.Purchasing.SupplierQuotes.View
+  ),
   async run(ctx, { itemIds }) {
     // An item page too: the list is the items' Files tabs. Checked here so
     // the published permission stays the purchasing pages.
@@ -6143,13 +6141,11 @@ export const getOpenPurchaseOrderTotal = defineServiceFn({
  */
 export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: {
-    anyOf: [
-      Permissions.Purchasing.PurchaseOrders.View,
-      Permissions.Purchasing.SupplierQuotes.View,
-      Permissions.Invoicing.PurchaseInvoices.View
-    ]
-  } as const,
+  permission: Permissions.some(
+    Permissions.Purchasing.PurchaseOrders.View,
+    Permissions.Purchasing.SupplierQuotes.View,
+    Permissions.Invoicing.PurchaseInvoices.View
+  ),
   async run(ctx) {
     const docs = await service.getPurchasingDocumentsAssignedToMe(
       ctx.asCaller.supabase,
@@ -6313,12 +6309,10 @@ export const getSupplierInteraction = defineServiceFn({
 export const getSupplierInteractionDocuments = defineServiceFn({
   input: z.looseObject({ interactionId: z.string() }),
   // Read for an invoice too: a cross-module reader.
-  permission: {
-    anyOf: [
-      Permissions.Purchasing.PurchaseOrders.View,
-      Permissions.Invoicing.PurchaseInvoices.View
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Purchasing.PurchaseOrders.View,
+    Permissions.Invoicing.PurchaseInvoices.View
+  ),
   async run(ctx, input) {
     return await service.getSupplierInteractionDocuments(
       ctx.asCaller.supabase,
@@ -9318,12 +9312,10 @@ export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
     name: z.string().min(1)
   }),
   // Read for an invoice too: a cross-module reader.
-  permission: {
-    anyOf: [
-      Permissions.Purchasing.PurchaseOrders.View,
-      Permissions.Invoicing.PurchaseInvoices.View
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Purchasing.PurchaseOrders.View,
+    Permissions.Invoicing.PurchaseInvoices.View
+  ),
   async run(ctx, { interactionId, name }) {
     return signRecordFileUrl(ctx, {
       folder: "supplier-interaction",

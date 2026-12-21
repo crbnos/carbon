@@ -7299,9 +7299,6 @@ export type PostProjectExpenseResult = {
   projectLedgerId: string | null;
 };
 
-export const postProjectExpensePermission = Permissions.Projects.Projects
-  .Edit satisfies PermissionRule<z.output<typeof postProjectExpenseInput>>;
-
 /**
  * Posts a project expense entry (a cost with no invoice: mileage, a meal, a
  * part bought on a card): Dr the project account / Cr
@@ -7575,9 +7572,6 @@ export type PostProjectIssueResult = {
   cost: number;
   projectLedgerId: string | null;
 };
-
-export const postProjectIssuePermission = Permissions.Inventory.Quantities
-  .Edit satisfies PermissionRule<z.output<typeof postProjectIssueInput>>;
 
 /** One item ledger row of a project issue or return: its bin and stripe. */
 type ProjectIssueDraw = {
@@ -8348,11 +8342,6 @@ export type PostProjectStockTransferResult = {
   success: true;
   journalId: string | null;
 };
-
-export const postProjectStockTransferPermission = Permissions.Projects.Projects
-  .Edit satisfies PermissionRule<
-  z.output<typeof postProjectStockTransferInput>
->;
 
 /**
  * Posts an Approved project stock transfer (Projects Phase 2a): stock moves

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { combineGates, postingGate } from "@carbon/api/postings";
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -258,7 +258,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     ...(scrapping ? [postingGate("issue", "jobOperation")] : []),
     ...(reworking ? [reworkGate(targetOperationId!)] : [])
   ];
-  const postingsGate = combineGates(...gates);
+  const postingsGate = Permissions.all(...gates);
   if (!holdsGate(permissions, postingsGate, companyId)) {
     // What `authorize` flashes when it refuses a gate.
     return fail(

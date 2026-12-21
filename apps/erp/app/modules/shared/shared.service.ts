@@ -2026,7 +2026,7 @@ export async function refuseUnlessOwned(
  */
 export function refuseKeyWithout(
   ctx: ServiceContext,
-  required: PageGate | AnyOfGate
+  required: PageGate | AnyOfGate | readonly PageGate[]
 ): ServiceError | null {
   if (ctx.actor.type !== "apiKey") return null;
   return ctx.lacks(required);
@@ -10123,14 +10123,14 @@ export const convertDocumentPermission = {
     salesRfqToQuote: salesRfqToQuotePermission,
     shipmentToSalesInvoice: Permissions.Invoicing.SalesInvoices.Edit,
     supplierQuoteToPurchaseOrder: supplierQuoteToPurchaseOrderPermission,
-    warehouseTransferToShipment: {
-      ...Permissions.Inventory.WarehouseTransfers.Edit,
-      ...Permissions.Inventory.Shipments.Create
-    },
-    warehouseTransferToReceipt: {
-      ...Permissions.Inventory.WarehouseTransfers.Edit,
-      ...Permissions.Inventory.Receipts.Create
-    }
+    warehouseTransferToShipment: Permissions.all(
+      Permissions.Inventory.WarehouseTransfers.Edit,
+      Permissions.Inventory.Shipments.Create
+    ),
+    warehouseTransferToReceipt: Permissions.all(
+      Permissions.Inventory.WarehouseTransfers.Edit,
+      Permissions.Inventory.Receipts.Create
+    )
   }
 } satisfies PermissionRule<z.output<typeof convertInput>>;
 
@@ -12473,10 +12473,10 @@ export const createDocumentPermission = {
   by: "type",
   rules: {
     nonConformanceTasks: Permissions.Quality.Issues.Edit,
-    purchaseOrderFromJob: {
-      ...Permissions.Purchasing.PurchaseOrders.Create,
-      ...Permissions.Production.Jobs.Create
-    },
+    purchaseOrderFromJob: Permissions.all(
+      Permissions.Purchasing.PurchaseOrders.Create,
+      Permissions.Production.Jobs.Create
+    ),
     receiptDefault: Permissions.Inventory.Receipts.Create,
     receiptFromPurchaseOrder: Permissions.Inventory.Receipts.Create,
     receiptFromInboundTransfer: Permissions.Inventory.Receipts.Create,

@@ -14,10 +14,13 @@ const logger = getLogger("mes", "line-feed");
 
 /** The line feed's part card: the item and its stock at the user's location. */
 export async function loader({ request, params, context }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    ...Permissions.Mes.LineFeed.View,
-    ...Permissions.Inventory.PickingLists.View
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Mes.LineFeed.View,
+      Permissions.Inventory.PickingLists.View
+    )
+  );
   const { itemId } = params;
   const locationId = context.get(userContext)?.locationId;
   if (!itemId || !locationId) {

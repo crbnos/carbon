@@ -287,10 +287,10 @@ export const updateAccountingSettings = defineServiceFn({
  */
 export const writeMissingJournals = defineServiceFn({
   input: z.object({}),
-  permission: {
-    ...Permissions.Settings.Accounting.Edit,
-    ...Permissions.Accounting.JournalEntries.Edit
-  },
+  permission: Permissions.all(
+    Permissions.Settings.Accounting.Edit,
+    Permissions.Accounting.JournalEntries.Edit
+  ),
   async run(ctx) {
     const result = await invokePosting(
       ctx,
@@ -1586,10 +1586,10 @@ export const updateCompanyDetails = defineServiceFn({
  */
 export const createCompany = defineServiceFn({
   input: companyValidator,
-  permission: {
-    ...Permissions.Settings.Companies.Edit,
-    ...Permissions.Users.Accounts.Edit
-  },
+  permission: Permissions.all(
+    Permissions.Settings.Companies.Edit,
+    Permissions.Users.Accounts.Edit
+  ),
   async run(ctx, company) {
     const client = ctx.asSystem.supabase;
     const inserted = await service.insertCompany(client, company);

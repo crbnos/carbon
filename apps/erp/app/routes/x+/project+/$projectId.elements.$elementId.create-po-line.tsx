@@ -32,10 +32,13 @@ export type CreatePurchaseOrderLineResult = { error: { message: string } };
  * currency a typed price is in.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    ...Permissions.Projects.Projects.View,
-    ...Permissions.Purchasing.PurchaseOrders.View
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Projects.Projects.View,
+      Permissions.Purchasing.PurchaseOrders.View
+    )
+  );
 
   const { projectId, elementId } = params;
   if (!projectId) throw new Error("Could not find projectId");

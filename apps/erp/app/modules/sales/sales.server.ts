@@ -3877,10 +3877,10 @@ export const scrapReturnedUnit = defineServiceFn({
  */
 export const replaceReturnedUnit = defineServiceFn({
   input: returnLineInput,
-  permission: {
-    ...Permissions.Sales.Returns.Edit,
-    ...Permissions.Sales.SalesOrders.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.Returns.Edit,
+    Permissions.Sales.SalesOrders.Create
+  ),
 
   async run(ctx, { salesReturnOrderId, lineId }) {
     const refused = await refuseUnlessOwned(ctx, "salesReturnOrder", {
@@ -3969,10 +3969,10 @@ export const replaceReturnedUnit = defineServiceFn({
  */
 export const changeReturnLineToService = defineServiceFn({
   input: returnLineInput,
-  permission: {
-    ...Permissions.Sales.Returns.Edit,
-    ...Permissions.Service.Jobs.Edit
-  },
+  permission: Permissions.all(
+    Permissions.Sales.Returns.Edit,
+    Permissions.Service.Jobs.Edit
+  ),
 
   async run(ctx, { salesReturnOrderId, lineId }) {
     const refused = await refuseUnlessOwned(ctx, "salesReturnOrder", {
@@ -5394,10 +5394,12 @@ export const cancelContract = defineServiceFn({
 
   async run(ctx, input) {
     if (input.creditUnusedTime) {
-      const lacking = ctx.lacks({
-        ...Permissions.Sales.ServiceContracts.Edit,
-        ...Permissions.Invoicing.CreditMemos.Create
-      });
+      const lacking = ctx.lacks(
+        Permissions.all(
+          Permissions.Sales.ServiceContracts.Edit,
+          Permissions.Invoicing.CreditMemos.Create
+        )
+      );
       if (lacking) return lacking;
     }
     const result = await service.postContract(ctx, {
@@ -5443,10 +5445,12 @@ export const revertContractCancellation = defineServiceFn({
       .not("memoId", "is", null)
       .limit(1);
     if (memoRows.error || memoRows.data.length > 0) {
-      const lacking = ctx.lacks({
-        ...Permissions.Sales.ServiceContracts.Edit,
-        ...Permissions.Invoicing.CreditMemos.Full
-      });
+      const lacking = ctx.lacks(
+        Permissions.all(
+          Permissions.Sales.ServiceContracts.Edit,
+          Permissions.Invoicing.CreditMemos.Full
+        )
+      );
       if (lacking) return lacking;
     }
 
@@ -6108,10 +6112,10 @@ export const deliverRentalUnit = defineServiceFn({
     rentalAgreementId: z.string(),
     rentalAgreementLineId: z.string()
   }),
-  permission: {
-    ...Permissions.Sales.RentalAgreements.Edit,
-    ...Permissions.Inventory.Shipments.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.RentalAgreements.Edit,
+    Permissions.Inventory.Shipments.Create
+  ),
 
   async run(ctx, input) {
     const result = await invokeCreate(
@@ -6149,10 +6153,10 @@ export const deliverContractLine = defineServiceFn({
     customerContractId: z.string(),
     customerContractLineId: z.string()
   }),
-  permission: {
-    ...Permissions.Sales.ServiceContracts.Edit,
-    ...Permissions.Inventory.Shipments.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.ServiceContracts.Edit,
+    Permissions.Inventory.Shipments.Create
+  ),
 
   async run(ctx, input) {
     const result = await invokeCreate(
@@ -6188,10 +6192,10 @@ export const returnRentalUnit = defineServiceFn({
     rentalAgreementId: z.string(),
     rentalAgreementLineId: z.string()
   }),
-  permission: {
-    ...Permissions.Sales.RentalAgreements.Edit,
-    ...Permissions.Inventory.Receipts.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.RentalAgreements.Edit,
+    Permissions.Inventory.Receipts.Create
+  ),
 
   async run(ctx, input) {
     const result = await invokeCreate(
@@ -6349,10 +6353,10 @@ export const sellRentalUnit = defineServiceFn({
     rentalAgreementId: z.string(),
     rentalAgreementLineId: z.string()
   }),
-  permission: {
-    ...Permissions.Sales.RentalAgreements.Edit,
-    ...Permissions.Invoicing.SalesInvoices.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.RentalAgreements.Edit,
+    Permissions.Invoicing.SalesInvoices.Create
+  ),
 
   async run(ctx, { rentalAgreementId: id, rentalAgreementLineId: lineId }) {
     const client = ctx.asCaller.supabase;
@@ -6472,10 +6476,10 @@ export const previewRentalAgreementInvoice = defineServiceFn({
     rentalAgreementId: z.string(),
     periods: z.number().int().min(0)
   }),
-  permission: {
-    ...Permissions.Sales.RentalAgreements.Edit,
-    ...Permissions.Invoicing.SalesInvoices.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.RentalAgreements.Edit,
+    Permissions.Invoicing.SalesInvoices.Create
+  ),
 
   run: (ctx, input) =>
     service.earlyRentalInvoice(ctx, input, service.previewEarlyRentalInvoice)
@@ -6509,10 +6513,10 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
     fromPeriodStart: z.string().nullable().optional(),
     schedule: z.boolean().optional()
   }),
-  permission: {
-    ...Permissions.Sales.RentalAgreements.Edit,
-    ...Permissions.Invoicing.SalesInvoices.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.RentalAgreements.Edit,
+    Permissions.Invoicing.SalesInvoices.Create
+  ),
 
   run: (ctx, input) =>
     service.earlyRentalInvoice(ctx, input, (db, args) =>
@@ -7676,12 +7680,10 @@ export const getOpportunity = defineServiceFn({
 export const getOpportunityDocuments = defineServiceFn({
   input: z.looseObject({ opportunityId: z.string() }),
   // Read for an invoice too: a cross-module reader.
-  permission: {
-    anyOf: [
-      Permissions.Sales.Quotes.View,
-      Permissions.Invoicing.SalesInvoices.View
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Sales.Quotes.View,
+    Permissions.Invoicing.SalesInvoices.View
+  ),
   async run(ctx, input) {
     return await service.getOpportunityDocuments(
       ctx.asCaller.supabase,
@@ -8111,13 +8113,11 @@ export const getRelatedPricesForQuoteLine = defineServiceFn({
  */
 export const getSalesDocumentsAssignedToMe = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: {
-    anyOf: [
-      Permissions.Sales.SalesOrders.View,
-      Permissions.Sales.Quotes.View,
-      Permissions.Sales.Rfqs.View
-    ]
-  } as const,
+  permission: Permissions.some(
+    Permissions.Sales.SalesOrders.View,
+    Permissions.Sales.Quotes.View,
+    Permissions.Sales.Rfqs.View
+  ),
   async run(ctx) {
     const docs = await service.getSalesDocumentsAssignedToMe(
       ctx.asCaller.supabase,
@@ -11450,12 +11450,10 @@ export const getOpportunityDocumentDownloadUrl = defineServiceFn({
     opportunityId: z.string().min(1),
     name: z.string().min(1)
   }),
-  permission: {
-    anyOf: [
-      Permissions.Sales.Quotes.View,
-      Permissions.Invoicing.SalesInvoices.View
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Sales.Quotes.View,
+    Permissions.Invoicing.SalesInvoices.View
+  ),
   async run(ctx, { opportunityId, name }) {
     return signRecordFileUrl(ctx, {
       folder: "opportunity",
@@ -12262,10 +12260,10 @@ export const buildContractLineJob = defineServiceFn({
     customerContractId: z.string(),
     customerContractLineId: z.string()
   }),
-  permission: {
-    ...Permissions.Sales.ServiceContracts.Edit,
-    ...Permissions.Production.Jobs.Create
-  },
+  permission: Permissions.all(
+    Permissions.Sales.ServiceContracts.Edit,
+    Permissions.Production.Jobs.Create
+  ),
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const [line, contract] = await Promise.all([
@@ -12688,7 +12686,7 @@ export const generateContractBillableItems = defineServiceFn({
     customerContractId: z.string(),
     customerContractLineId: z.string()
   }),
-  permission: service.generateContractBillableItemsPermission,
+  permission: Permissions.Sales.ServiceContracts.Edit,
 
   async run(ctx, { customerContractId, customerContractLineId }) {
     const companyId = ctx.company.id;

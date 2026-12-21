@@ -34,14 +34,12 @@ const logger = getLogger("erp", "quality");
 
 import { openai } from "@ai-sdk/openai";
 
-import type { PermissionRule } from "@carbon/api/permissions";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
 import {
   loadTrackedEntityStripes,
   trackedEntityStripe
 } from "@carbon/api/stock-stripes";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { Permissions } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
 import { classify, DatabaseError } from "@carbon/database/database-error";
@@ -7711,9 +7709,6 @@ export const postNonConformanceInput = z.object({
     )
     .min(1)
 });
-
-export const postNonconformancePermission = Permissions.Quality.Issues
-  .Edit satisfies PermissionRule<z.output<typeof postNonConformanceInput>>;
 
 export async function postNonconformance(
   ctx: ServiceContext,

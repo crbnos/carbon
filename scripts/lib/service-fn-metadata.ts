@@ -389,6 +389,11 @@ function choiceGates(
     return property && checker.getTypeOfSymbolAtLocation(property, node);
   };
   const type = checker.getTypeAtLocation(node);
+  // `Permissions.some(...)`: a list, any one of whose gates passes.
+  if (checker.isArrayType(type) || type.isTupleType()) {
+    const entry = type.getNumberIndexType();
+    return { kind: "anyOf", gates: entry ? gatesOfType(checker, entry, node) : [] };
+  }
   const anyOf = propertyType(type, "anyOf");
   if (anyOf) {
     const entry = anyOf.getNumberIndexType();

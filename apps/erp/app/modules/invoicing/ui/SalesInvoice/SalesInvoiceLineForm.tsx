@@ -188,10 +188,12 @@ const SalesInvoiceItemLineForm = ({
     !["Draft", "Pending", "Voided"].includes(
       routeData?.salesInvoice?.status ?? ""
     ) &&
-    permissions.has({
-      ...Permissions.Invoicing.SalesInvoices.Edit,
-      ...Permissions.Accounting.JournalEntries.Edit
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Invoicing.SalesInvoices.Edit,
+        Permissions.Accounting.JournalEntries.Edit
+      )
+    );
 
   // A Service line with no item is a service job's labor or fixed price
   // line: no item, no method and no location, only its description, quantity,
