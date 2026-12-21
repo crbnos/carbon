@@ -27,7 +27,7 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 - The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed` and `redirectTo` instead of a redirect, so the dialog stays open to save its tags.
 - The save: `savePartialIdTags` (`apps/mes/app/services/partial-id-tags.server.ts`), from `x+/partial-id-tags.new.tsx`. It inserts the rows as the operator, then queues one print job per tag.
 - The list, Reprint and Void: `PartialIdTagsModal.tsx`, from More actions in `JobOperation.tsx`. The void: `voidPartialIdTag` (`apps/mes/app/services/partial-id-tags.service.ts`).
-- The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `generatePartialIdTagZPL` or `PartialIdTagPDF` (`@carbon/documents`).
+- The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `generatePartialIdTagZPL` or `PartialIdTagPDF` (`@carbon/documents`). Both read as the service role: the label prints the job's customer, which takes the Sales module to read.
 - The ERP view: `getJobPartialIdTags` (`apps/erp/app/modules/production/production.server.ts`), `PartialIdTagsTable.tsx`.
 - The access rule: `partialIdTag` in `packages/database/src/authz/manifest.ts`. The statuses: `partialIdTagStatus`.
 

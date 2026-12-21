@@ -7,6 +7,7 @@
 // tag's own facts as they were saved.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { loader as downloadZpl } from "@mes/routes/file+/partial-id-tag+/labels[.]zpl";
 import { loadPartialIdTagLabels } from "@packages/lib/src/partial-id-tag-label.server";
 import {
   type Company,
@@ -16,6 +17,7 @@ import {
   seedBatch,
   USER
 } from "@tests/helpers/company";
+import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import type { Insertable } from "kysely";
 
@@ -251,4 +253,61 @@ test("reads no tag of another company", async ({
   const labels = await labelsOf(client, company, [tag.id]);
 
   expect(labels).toEqual([]);
+});
+
+/** The ZPL download of `ids`, as an operator of `f` who holds the Jobs page only. */
+async function download(f: Company, ids: string[]) {
+  const { headers } = await employeeSession(f, [
+    { module: "Production", page: "production.jobs", level: "View" }
+  ]);
+  const url = `http://mes.test/file/partial-id-tag/labels.zpl?ids=${ids.join(",")}`;
+  return downloadZpl({
+    request: new Request(url, { headers }),
+    params: {},
+    context: {}
+  } as unknown as Parameters<typeof downloadZpl>[0]);
+}
+
+// Reading a customer takes the Sales module; the print queue reads as the
+// service role, so a download must print the same tag.
+test("a download prints the job's customer for an operator without Sales access", async ({
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const customerId = `${company.prefix}-acme`;
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("customer")
+      .values({
+        id: customerId,
+        readableId: "ACME",
+        name: "Acme Pallets",
+        companyId: company.companyId
+      })
+      .execute();
+    await trx
+      .updateTable("job")
+      .set({ customerId })
+      .where("id", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  const tag = await insertTag(company, job.jobId);
+
+  const response = await download(company, [tag.id]);
+
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain("^FH^FDAcme Pallets^FS");
+});
+
+test("a download answers not found for another company's tag", async ({
+  company,
+  otherCompany
+}) => {
+  const job = await createJob(otherCompany, "tags", 2000);
+  const tag = await insertTag(otherCompany, job.jobId);
+
+  const response = await download(company, [tag.id]);
+
+  expect(response.status).toBe(404);
 });

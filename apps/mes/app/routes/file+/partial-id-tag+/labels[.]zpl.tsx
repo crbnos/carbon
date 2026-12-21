@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { resolveCompanyLabelLogo } from "@carbon/documents/labels";
 import { generatePartialIdTagZPL } from "@carbon/documents/zpl";
 import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
@@ -14,7 +15,11 @@ import { MES_URL } from "#/utils/path";
 
 /** The new tags of a log as one ZPL file, one 4x6 label per Active tag. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { companyId } = await authorize(request, {});
+  // As the service role, like the print queue: a tag prints the job's
+  // customer, which an operator without Sales cannot read. Every read names
+  // the company.
+  const serviceRole = getCarbonServiceRole();
 
   const ids = [
     ...new Set(
@@ -26,7 +31,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   ].slice(0, MAX_PARTIAL_ID_TAGS);
 
   // A void tag is never printed again.
-  const labels = (await loadPartialIdTagLabels(client, { companyId, ids }))
+  const labels = (await loadPartialIdTagLabels(serviceRole, { companyId, ids }))
     .filter((label) => label.status === "Active")
     .map(({ status: _status, ...label }) => label);
   if (labels.length === 0) {
@@ -38,7 +43,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!labelSize?.zpl) throw new Error("Invalid label size");
 
   const logo = await resolveCompanyLabelLogo(
-    await getCompanyLogoForLabel(client, companyId),
+    await getCompanyLogoForLabel(serviceRole, companyId),
     labelSize
   );
 
