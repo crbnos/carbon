@@ -7574,6 +7574,9 @@ msgstr "왼쪽의 공정을 확인하여 배치를 빌드합니다."
 msgid "Check Quantity"
 msgstr "수량 확인"
 
+msgid "Check that the month is still open in your books."
+msgstr "장부에서 해당 월이 아직 마감되지 않았는지 확인하세요."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "아래 세부 정보를 확인하세요. 전기된 송장은 수정할 수 없습니다."
 
@@ -30769,6 +30772,9 @@ msgstr "출하일"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "이 고객의 배송 라인 중 반품할 수량이 남아 있는 라인"
 
+msgid "Shipped on"
+msgstr "출하일"
+
 msgid "Shipped Qty"
 msgstr "출하 수량"
 
@@ -35299,6 +35305,9 @@ msgstr "이 일련번호"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "이 공유 섹션은 더 이상 존재하지 않습니다. 블록을 제거하거나 섹션을 다시 만드세요."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "이 출하는 {postingMonth}에 전기됩니다"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "이 작업장은 역량 게이트 작업을 실행합니다 — 자격 있는 작업자가 교대조에 있을 때만 실행됩니다; 인력 배치표에 할당된 작업자는 가용 노무를 더욱 형성합니다."

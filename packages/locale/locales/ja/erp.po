@@ -7574,6 +7574,9 @@ msgstr "左側の工程をチェックしてバッチを構築してください
 msgid "Check Quantity"
 msgstr "数量を確認"
 
+msgid "Check that the month is still open in your books."
+msgstr "帳簿でその月がまだ締められていないことを確認してください。"
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "下記の内容をご確認ください。転記済の請求書は編集できません。"
 
@@ -30769,6 +30772,9 @@ msgstr "出荷日"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "この得意先の出荷済明細のうち、返品待ち数量がある行"
 
+msgid "Shipped on"
+msgstr "出荷日"
+
 msgid "Shipped Qty"
 msgstr "出荷数量"
 
@@ -35299,6 +35305,9 @@ msgstr "このシリアル"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "この共有セクションは存在しません。ブロックを除去するか、セクションを作成し直してください。"
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "この出荷は{postingMonth}に転記されます"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "このステーションはスキル制限のある作業を実行します — 適切なスキルを持つ作業者がシフト中のみ実行されます。人員配置ボードに割り当てられた作業者は、利用可能な労務をさらに決定します。"

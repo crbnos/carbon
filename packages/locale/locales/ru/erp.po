@@ -7574,6 +7574,9 @@ msgstr "Отметьте операции слева, чтобы создать 
 msgid "Check Quantity"
 msgstr "Проверить количество"
 
+msgid "Check that the month is still open in your books."
+msgstr "Убедитесь, что этот месяц ещё открыт в ваших книгах."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Проверьте данные ниже. Проведенную счет-фактуру нельзя редактировать."
 
@@ -30769,6 +30772,9 @@ msgstr "Дата отгрузки"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Отгруженные строки для этого покупателя с количеством, оставшимся для возврата"
 
+msgid "Shipped on"
+msgstr "Отгружено"
+
 msgid "Shipped Qty"
 msgstr "Отправленное кол-во"
 
@@ -35299,6 +35305,9 @@ msgstr "Этот серийный номер"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Этот общий раздел больше не существует. Уберите блок или создайте раздел заново."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "Отгрузка будет проведена за период: {postingMonth}"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Эта станция выполняет работу, требующую определенных навыков — она работает только когда квалифицированный оператор находится на смене; операторы, назначенные на доску укомплектования, уточняют доступный труд."

@@ -7574,6 +7574,9 @@ msgstr "Wählen Sie Arbeitsgänge auf der linken Seite, um das Los zu erstellen.
 msgid "Check Quantity"
 msgstr "Menge prüfen"
 
+msgid "Check that the month is still open in your books."
+msgstr "Prüfen Sie, ob der Monat in Ihrer Buchhaltung noch offen ist."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Prüfen Sie die Angaben unten. Eine gebuchte Rechnung kann nicht mehr bearbeitet werden."
 
@@ -30769,6 +30772,9 @@ msgstr "Versanddatum"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Versandte Zeilen für diesen Kunden mit zu returnierenden Restmengen"
 
+msgid "Shipped on"
+msgstr "Versendet am"
+
 msgid "Shipped Qty"
 msgstr "Versendete Menge"
 
@@ -35299,6 +35305,9 @@ msgstr "Diese Seriennummer"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Dieser gemeinsame Abschnitt existiert nicht mehr. Entfernen Sie den Block oder erstellen Sie den Abschnitt neu."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "Diese Lieferung wird im {postingMonth} gebucht"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Diese Arbeitsstation läuft befähigungsgesteuerte Arbeit – sie läuft nur, wenn ein qualifizierter Werker in der Schicht arbeitet; Werker, die auf der Besetzungstafel zugewiesen sind, gestalten das verfügbare Personal weiter."
