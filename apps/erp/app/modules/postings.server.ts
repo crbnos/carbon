@@ -11,6 +11,7 @@
 
 import {
   batchOperationsInput,
+  completeIssueWithDispositionInput,
   createInput,
   MES_POSTING_PERMISSIONS,
   issueInput,
@@ -35,6 +36,7 @@ import * as production from "./production/production.service";
 import * as projects from "./projects/projects.service";
 import * as purchasing from "./purchasing/purchasing.service";
 import * as quality from "./quality/quality.server";
+import * as qualityService from "./quality/quality.service";
 import * as resources from "./resources/resources.service";
 import * as sales from "./sales/sales.service";
 import * as service from "./service/service.service";
@@ -68,6 +70,8 @@ export const postingPermissions = {
   "post-project-burden": projects.postProjectBurdenPermission,
   "post-picking": inventory.postPickingPermission,
   create: shared.createDocumentPermission,
+  "complete-issue-with-disposition":
+    qualityService.completeIssueWithDispositionPermission,
   // Your own time needs company membership, as the ERP's My Time has it.
   "save-timesheet-entry": ownTimeRule(projects.saveTimesheetEntryPermission),
   "submit-timesheet-week": ownTimeRule(projects.submitTimesheetWeekPermission),
@@ -309,6 +313,19 @@ export const postings: Postings = {
       {
         as: postingPermissions["reject-inspection"],
         schema: quality.rejectInspection.input
+      }
+    ),
+  // An integration that owns an issue's outcome (Mount) completes it with the
+  // disposition it decided, through the same close as the Complete button.
+  "complete-issue-with-disposition": (handles, input) =>
+    invokePosting(
+      handles,
+      "complete-issue-with-disposition",
+      input,
+      qualityService.completeIssueWithDisposition,
+      {
+        as: postingPermissions["complete-issue-with-disposition"],
+        schema: completeIssueWithDispositionInput
       }
     ),
   "trigger-rework": (handles, input) =>

@@ -605,6 +605,19 @@ export const rejectInspectionInput = z.object({
   requireOpen: z.boolean().optional()
 });
 
+/**
+ * Complete an issue with one disposition for every part, as an integration
+ * that owns the outcome decided it. Only parts still Pending get it: a part
+ * a person already decided differently refuses the whole completion rather
+ * than be overwritten. `serialOnly` refuses unless every part is
+ * serial-tracked with its units on the issue.
+ */
+export const completeIssueWithDispositionInput = z.object({
+  nonConformanceId: z.string().min(1),
+  disposition: z.enum(["Use As Is", "Rework", "Scrap"]),
+  serialOnly: z.boolean().default(false)
+});
+
 export const rescheduleInput = z.object({ jobId: z.string() });
 
 export const postMaintenanceEventInput = z.object({

@@ -82,7 +82,7 @@ export const gateViaPermissions = defineCheck({
           line,
           snippet: contents.split("\n")[line - 1]?.trim() ?? "",
           message:
-            "A gate written as a literal: name it through Permissions (Permissions.Sales.Quotes.Edit from @carbon/database/access), and spread entries for several pages ({ ...Permissions.Sales.Returns.Edit, ...Permissions.Quality.Issues.Create })."
+            "A gate written as a literal: name it through Permissions (Permissions.Sales.Quotes.Edit from @carbon/database/access), and several pages through Permissions.all(...) (every one) or Permissions.some(...) (any one)."
         });
       });
       return out;

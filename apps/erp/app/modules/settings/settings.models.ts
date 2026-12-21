@@ -16,6 +16,7 @@ import {
   themeSchema
 } from "@carbon/documents/template";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import { MOUNT_ENTITY_TYPES } from "@carbon/ee/mount";
 import { isValidTimeZone } from "@carbon/utils/geo";
 import { labelSizes } from "@carbon/utils/labels";
 import type { ThemeName } from "@carbon/utils/themes";
@@ -903,6 +904,22 @@ export const postingSyncSettingsValidator = z.object({
 export const syncEnabledValidator = z.object({
   intent: z.literal("update-sync-enabled"),
   syncEnabled: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+/** Turns Send NCs to Mount on or off; the switch saves as soon as it flips. */
+export const mountNcSyncValidator = z.object({
+  intent: z.literal("update-mount-nc-sync"),
+  ncSync: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+/**
+ * Turns Mount push on change on or off for one entity type (the switch beside
+ * its Push action in the integration drawer).
+ */
+export const mountPushOnChangeValidator = z.object({
+  intent: z.literal("update-mount-push-on-change"),
+  entityType: z.enum(MOUNT_ENTITY_TYPES),
+  pushOnChange: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
 /**

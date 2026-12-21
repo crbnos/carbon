@@ -1,4 +1,4 @@
--- The contact and location reads (20261219090004, 20261219090013) trust the
+-- The contact and location reads (20261219120004, 20261219120013) trust the
 -- row's own "companyId" instead of reading its customer's or supplier's. That
 -- holds only while each composite tenant FK is validated: a row whose
 -- "companyId" is not its parent's would be read by the wrong company.

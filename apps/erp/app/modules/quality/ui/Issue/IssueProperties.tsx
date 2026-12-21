@@ -48,6 +48,7 @@ import type { ListItem, StorageItem } from "~/types";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
+import { IssueMountStatus } from "./IssueMountStatus";
 
 const IssueProperties = () => {
   const { id } = useParams();
@@ -455,6 +456,8 @@ const IssueProperties = () => {
           }}
         />
       </ValidatedForm>
+
+      <IssueMountStatus issueId={id} />
 
       <VStack spacing={2}>
         <h3 className="text-xs text-muted-foreground">
