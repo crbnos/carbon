@@ -15,6 +15,7 @@ import type {
 import { conflictField } from "../../../items.utils";
 import {
   type After,
+  addKitUse,
   buildModel,
   type Command,
   type CreateInput,
@@ -22,6 +23,7 @@ import {
   deleteRows,
   duplicateRow,
   issueKey,
+  type KitUse,
   linkStep,
   listedOrderAt,
   loadModel,
@@ -31,9 +33,11 @@ import {
   type RowKey,
   type RowPlace,
   redoCommand,
+  removeKitUse,
   rowKey,
   type StepLink,
   setFields,
+  setKitUseQuantity,
   toChangeset,
   undoCommand,
   unlinkStep
@@ -128,6 +132,17 @@ export type MethodEditorState = {
   link: (step: RowKey, link: StepLink) => void;
   /** One undo step: takes a link off a step. */
   unlink: (step: RowKey, link: Pick<StepLink, "entity" | "target">) => void;
+  /** One undo step: uses a part of a kit line at a step. */
+  addKitUse: (step: RowKey, use: KitUse) => void;
+  /** One undo step: takes a point of use off a step. */
+  removeKitUse: (step: RowKey, kit: RowKey, itemId: string) => void;
+  /** One undo step: sets a point of use's quantity. */
+  setKitUseQuantity: (
+    step: RowKey,
+    kit: RowKey,
+    itemId: string,
+    quantity: number
+  ) => void;
   undo: () => void;
   redo: () => void;
   /** Drops every change and the server draft. Not undoable. */
@@ -371,6 +386,15 @@ export function createMethodEditorStore({
       },
       unlink: (step, link) => {
         run(unlinkStep(get().model, step, link));
+      },
+      addKitUse: (step, use) => {
+        run(addKitUse(get().model, step, use));
+      },
+      removeKitUse: (step, kit, itemId) => {
+        run(removeKitUse(get().model, step, kit, itemId));
+      },
+      setKitUseQuantity: (step, kit, itemId, quantity) => {
+        run(setKitUseQuantity(get().model, step, kit, itemId, quantity));
       },
       undo: () => {
         const command = past.pop();

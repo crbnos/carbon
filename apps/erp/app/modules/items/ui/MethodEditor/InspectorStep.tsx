@@ -50,6 +50,7 @@ import {
   useStepLinks
 } from "./state/hooks";
 import { groupKey, type RowKey, rowValues } from "./state/model";
+import { StepKitUses } from "./StepKitUses";
 
 export function StepFields({ operation }: { operation: RowKey | null }) {
   const { t } = useLingui();
@@ -144,6 +145,8 @@ export function StepFields({ operation }: { operation: RowKey | null }) {
           <StepLinks operation={operation} />
         </Section>
       )}
+
+      {operation && <StepKitUses operation={operation} />}
     </>
   );
 }
