@@ -505,6 +505,33 @@ describe("issueJobMaterial", () => {
     expect(await issuedOf(f, job.materialId)).toBe(2);
   });
 
+  // The line was copied before the part became batch tracked.
+  test("refuses a batch part whose line still says untracked", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await createJob(f);
+    await f.db
+      .updateTable("item")
+      .set({ itemTrackingType: "Batch" })
+      .where("id", "=", f.partId)
+      .execute();
+
+    expect(
+      await issueJobMaterial(contextFor(f, "operator"), {
+        jobOperationId: job.operationId,
+        itemId: f.partId,
+        materialId: job.materialId,
+        quantity: 2,
+        adjustmentType: "Negative Adjmt."
+      })
+    ).toBeRefused({
+      message: expect.stringContaining("issue it by batch number")
+    });
+    expect(await issuedOf(f, job.materialId)).toBe(0);
+  });
+
   test("refuses an operation of another company as not found", async ({
     db
   }) => {
