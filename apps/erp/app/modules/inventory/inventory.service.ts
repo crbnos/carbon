@@ -8446,6 +8446,7 @@ export async function pickPickingListLine(
             pickingListId: line.pickingListId,
             pickingListLineId: line.id,
             quantity: delta,
+            markShort: args.markShort,
             locationId: pickingList.locationId,
             userId: args.userId,
             companyId: args.companyId
@@ -28410,27 +28411,37 @@ async function assertPickSourceNettable(
   }
 }
 
+// What a pick may take: the nettable units together, so a unit below zero
+// cancels stock another unit holds, as it does in the location's on-hand.
+function pickableStock(bins: readonly BinStock[]): number {
+  return round(
+    bins.reduce((sum, bin) => sum + (bin.nettable ? bin.quantity : 0), 0)
+  );
+}
+
 /** Counts are often wrong, so a pick may take more than `bins` hold and leave
  *  one below zero, unless the company turned on `preventNegativePicking`. Call
- *  it with bins read under `lockUntrackedDraws`. */
+ *  it with the line's stripe read under `lockUntrackedDraws`, net of
+ *  inspection holds. */
 async function assertPickWithinStock(
   trx: Transaction<KyselyDatabase>,
-  {
-    companyId,
-    itemId,
-    bins,
-    quantity
-  }: {
+  args: {
     companyId: string;
+    locationId: string;
     itemId: string;
+    stripe: StockStripe;
     bins: readonly BinStock[];
     quantity: number;
+    /** What this pick and the later picks of its scan take together. */
+    scanQuantity: number;
+    /** What the line had picked before. */
+    picked: number;
+    markShort: boolean;
   }
 ) {
-  const available = round(
-    bins.reduce((sum, bin) => sum + Math.max(0, bin.quantity), 0)
-  );
-  if (round(quantity) <= available) return;
+  const { companyId, itemId, bins } = args;
+  const available = pickableStock(bins);
+  if (round(args.scanQuantity) <= available) return;
 
   const settings = await trx
     .selectFrom("companySettings")
@@ -28447,9 +28458,120 @@ async function assertPickWithinStock(
     .executeTakeFirst();
   // A list also takes materials that keep no stock, which never show any.
   if (item?.itemTrackingType === "Non-Inventory") return;
-  throw new ValidationRefusal({
-    message: `Only ${available} of ${item?.readableIdWithRevision ?? itemId} is in stock to pick, and the pick needs ${round(quantity)}. Correct the stock count, or mark the line Short.`
-  });
+
+  const name = item?.readableIdWithRevision ?? itemId;
+  const quantity = round(args.quantity);
+  const scanQuantity = round(args.scanQuantity);
+  const picked = round(args.picked);
+  const sentences = [
+    `${available > 0 ? `Only ${available} of ${name} is` : `None of ${name} is`} in stock to pick, and ${
+      scanQuantity > quantity
+        ? `the scan needs ${scanQuantity}`
+        : picked > 0
+          ? `the pick needs ${quantity} more on top of the ${picked} already picked`
+          : `the pick needs ${quantity}`
+    }.`
+  ];
+  const belowZero = round(
+    -bins.reduce(
+      (sum, bin) => sum + (bin.nettable ? Math.min(0, bin.quantity) : 0),
+      0
+    )
+  );
+  if (belowZero > 0) {
+    sentences.push(
+      `Storage units below zero cancel ${belowZero} of what the others hold.`
+    );
+  }
+  const notCounted = await stockAPickCannotTake(trx, args);
+  if (notCounted.length > 0) {
+    sentences.push(`Not counted: ${notCounted.join(", ")}.`);
+  }
+  const remedy =
+    notCounted.length > 0
+      ? "make that stock available"
+      : "correct the stock count";
+  sentences.push(
+    args.markShort
+      ? `Enter at most ${round(picked + Math.max(0, available))}, or ${remedy} first.`
+      : `${remedy.charAt(0).toUpperCase()}${remedy.slice(1)}, or mark the line Short.`
+  );
+  throw new ValidationRefusal({ message: sentences.join(" ") });
+}
+
+/** The stock at the location a refused pick did not count, each part named for
+ *  why: kept in units a pick never takes from, held for inspection, or owned by
+ *  a stripe other than the line's. Lineside stock is already picked. */
+async function stockAPickCannotTake(
+  trx: Transaction<KyselyDatabase>,
+  {
+    companyId,
+    locationId,
+    itemId,
+    stripe,
+    bins
+  }: {
+    companyId: string;
+    locationId: string;
+    itemId: string;
+    stripe: StockStripe;
+    bins: readonly BinStock[];
+  }
+): Promise<string[]> {
+  const owners = await trx
+    .selectFrom("itemLedger")
+    .select("projectId")
+    .distinct()
+    .where("companyId", "=", companyId)
+    .where("itemId", "=", itemId)
+    .where("locationId", "=", locationId)
+    .where("trackedEntityId", "is", null)
+    .where("projectId", "is not", null)
+    .execute();
+  const otherStripes: StockStripe[] = [
+    ...(stripe === null ? [] : [null]),
+    ...owners
+      .map((owner) => owner.projectId)
+      .filter((projectId): projectId is string => projectId !== stripe)
+  ];
+  const others =
+    otherStripes.length === 0
+      ? []
+      : ((
+          await getUntrackedBinStock(trx, {
+            companyId,
+            itemIds: [itemId],
+            locationId,
+            stripes: otherStripes,
+            inspectionHolds: "all"
+          })
+        ).get(itemId) ?? []);
+  const notLineside = [...bins, ...others].filter((bin) => !bin.lineside);
+  const inUnits = round(
+    notLineside.reduce(
+      (sum, bin) => sum + (bin.nettable ? 0 : Math.max(0, bin.quantity)),
+      0
+    )
+  );
+  const inspected = round(
+    notLineside.reduce((sum, bin) => sum + (bin.inspectionHeldQuantity ?? 0), 0)
+  );
+  const shared = Math.max(
+    0,
+    pickableStock(others.filter((bin) => (bin.projectId ?? null) === null))
+  );
+  const projects = Math.max(
+    0,
+    pickableStock(others.filter((bin) => (bin.projectId ?? null) !== null))
+  );
+  return [
+    inUnits > 0 && `${inUnits} in inactive or non-nettable storage units`,
+    inspected > 0 && `${inspected} held for inspection`,
+    shared > 0 &&
+      `${shared} of shared stock, which a project's line does not take`,
+    projects > 0 &&
+      `${projects} that belongs to ${stripe === null ? "projects" : "other projects"}`
+  ].filter((part): part is string => typeof part === "string");
 }
 
 /** A release picking list runs before the scheduler gives an operation its work
@@ -28521,6 +28643,8 @@ async function pickUntrackedLine(
     /** What this pick and the later ones of its scan take from the same stock:
      *  a refusal names the count the picker took, not one kit's share of it. */
     scanQuantity?: number;
+    /** The pick marks the line Short: a refusal says how many it may take. */
+    markShort?: boolean;
     locationId: string;
     userId: string;
     companyId: string;
@@ -28532,6 +28656,7 @@ async function pickUntrackedLine(
     pickingListLineId,
     quantity,
     scanQuantity = quantity,
+    markShort = false,
     locationId,
     userId,
     companyId,
@@ -28547,6 +28672,13 @@ async function pickUntrackedLine(
     .selectAll()
     .forUpdate()
     .executeTakeFirstOrThrow();
+  // The line's own state first: a line that cannot be picked says so, not
+  // that stock is short.
+  if (!pickingListLineStatus.can(locked.status, "Picked")) {
+    throw new ValidationRefusal({
+      message: pickingListLineStatus.refusal(locked.status, "Picked")
+    });
+  }
   const line = await resolvePickDestination(trx, locked, companyId, userId);
   const nextQuantity = resolvePick({
     lineQuantity: line.quantityToPick ?? 0,
@@ -28558,34 +28690,41 @@ async function pickUntrackedLine(
     locationId,
     itemIds: [line.itemId]
   });
+  const stripe = line.projectId ?? null;
   const bins =
     (
       await getUntrackedBinStock(trx, {
         companyId,
         itemIds: [line.itemId],
         locationId,
-        stripes: [line.projectId ?? null]
+        stripes: [stripe],
+        inspectionHolds: "all"
       })
     ).get(line.itemId) ?? [];
   const nettableBins = bins.filter((bin) => bin.nettable);
-  await assertPickWithinStock(trx, {
-    companyId,
-    itemId: line.itemId,
-    bins: nettableBins,
-    quantity: scanQuantity
-  });
   const sourceStorageUnitId = chooseSourceBin({
     bins: nettableBins,
     preferredStorageUnitId: line.storageUnitId,
     quantity
   });
+  await assertPickSourceNettable(trx, companyId, sourceStorageUnitId);
+  await assertPickWithinStock(trx, {
+    companyId,
+    locationId,
+    itemId: line.itemId,
+    stripe,
+    bins,
+    quantity,
+    scanQuantity,
+    picked: line.quantityPicked ?? 0,
+    markShort
+  });
   const draws = planStripedUntrackedDraw({
     bins: nettableBins,
-    stripes: [line.projectId ?? null],
+    stripes: [stripe],
     preferredStorageUnitId: sourceStorageUnitId,
     quantity
   });
-  await assertPickSourceNettable(trx, companyId, sourceStorageUnitId);
   const inserts: ItemLedgerInsert[] = draws.flatMap((draw) => [
     {
       postingDate: today,
@@ -28618,14 +28757,9 @@ async function pickUntrackedLine(
   // Both legs carry the line's stripe: a pick moves the stock it drew.
   await trx
     .insertInto("itemLedger")
-    .values(withStripe(inserts, line.projectId ?? null))
+    .values(withStripe(inserts, stripe))
     .execute();
 
-  if (!pickingListLineStatus.can(line.status, "Picked")) {
-    throw new ValidationRefusal({
-      message: pickingListLineStatus.refusal(line.status, "Picked")
-    });
-  }
   await trx
     .updateTable("pickingListLine")
     .set({
@@ -28718,6 +28852,7 @@ export async function postPicking(
         pickingListId,
         pickingListLineId,
         quantity,
+        markShort,
         locationId,
         userId,
         companyId
@@ -28728,6 +28863,7 @@ export async function postPicking(
           pickingListLineId,
           pickingListId,
           quantity,
+          markShort,
           locationId,
           userId,
           companyId,

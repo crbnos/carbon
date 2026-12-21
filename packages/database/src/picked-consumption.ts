@@ -123,6 +123,10 @@ export type BinStock = {
    * refuses the posting (`keepInspectionHeldStock`).
    */
   inspectionHeld?: boolean;
+  /** What those lots hold here, already taken off `quantity`. */
+  inspectionHeldQuantity?: number;
+  /** A work center's lineside unit, or a child of one: stock already picked. */
+  lineside?: boolean;
   quantity: number;
 };
 

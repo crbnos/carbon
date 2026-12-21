@@ -83,13 +83,15 @@ test.describe("inventory.picking-policy", () => {
     await job.release();
     const list = await carbon.pickingList.create({ job });
     const name = board.entered.name ?? "";
-    const refusal = (needed: number) =>
-      `Only 2 of ${board.readableId} is in stock to pick, and the pick needs ${needed}. Correct the stock count, or mark the line Short.`;
+    const pickRefusal = `Only 2 of ${board.readableId} is in stock to pick, and the pick needs 5. Correct the stock count, or mark the line Short.`;
+    // Inside the Short dialog the advice is what may be entered.
+    const shortRefusal = `Only 2 of ${board.readableId} is in stock to pick, and the pick needs 3. Enter at most 2, or correct the stock count first.`;
 
     await carbon.settings.blockPicksBeyondStock(true);
-    await list.assert.cannotPick(refusal(5));
-    await list.assert.cannotPickInMes(name, refusal(5));
-    await list.assert.cannotMarkShortInMes(name, 3, refusal(3));
+    await list.assert.cannotPick(pickRefusal);
+    await list.assert.cannotMarkShort(3, shortRefusal);
+    await list.assert.cannotPickInMes(name, pickRefusal);
+    await list.assert.cannotMarkShortInMes(name, 3, shortRefusal);
     await list.assert.hasStatus("Draft");
 
     await carbon.settings.blockPicksBeyondStock(false);

@@ -329,7 +329,12 @@ export async function setPickingListLineQuantity(
     };
     const input: ErpPostingInput<"post-picking"> =
       delta > 0
-        ? { ...ids, type: "inventory", quantity: delta }
+        ? {
+            ...ids,
+            type: "inventory",
+            quantity: delta,
+            markShort: args.markShort
+          }
         : { ...ids, type: "unpickInventory", quantity: -delta };
 
     const result = await erpPosting(

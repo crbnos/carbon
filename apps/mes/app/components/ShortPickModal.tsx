@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   Modal,
@@ -15,8 +16,7 @@ import {
   toast
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useRef, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
 import { pickQuantityValidator } from "#/services/models";
 import { path } from "#/utils/path";
 
@@ -55,19 +55,15 @@ function ShortPickBody({
   onClose
 }: Omit<ShortPickModalProps, "open">) {
   const { t } = useLingui();
-  const fetcher = useFetcher<{ success: boolean; message?: string }>();
+  // A refused Short keeps the dialog and what was typed.
+  const fetcher = useAction<{ success: boolean; message?: string }>({
+    onSuccess: onClose,
+    onError: (data) => toast.error(data.message)
+  });
   const [quantity, setQuantity] = useState(
     quantityPicked > 0 ? quantityPicked : quantityToPick
   );
-  const submitted = useRef(false);
   const isSubmitting = fetcher.state !== "idle";
-
-  useEffect(() => {
-    if (submitted.current && fetcher.state === "idle") {
-      if (fetcher.data?.success === false) toast.error(fetcher.data.message);
-      onClose();
-    }
-  }, [fetcher.state, fetcher.data, onClose]);
 
   return (
     <ValidatedForm
@@ -80,9 +76,6 @@ function ShortPickBody({
         markShort: "true"
       }}
       fetcher={fetcher}
-      onSubmit={() => {
-        submitted.current = true;
-      }}
     >
       <ModalHeader>
         <ModalTitle>{t`Short pick ${itemName}`}</ModalTitle>

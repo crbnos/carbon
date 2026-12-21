@@ -11,6 +11,7 @@ import {
   type Company,
   createJob,
   createWorkCenter,
+  seedBatch,
   USER
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
@@ -138,10 +139,38 @@ async function lineOf(company: Company, { pickingListLineId }: Line) {
   return { status: line.status, picked: Number(line.quantityPicked) };
 }
 
-const refusal = (company: Company, available: number, needed: number) => ({
-  category: "validation",
-  message: `Only ${available} of ${company.prefix}-PART is in stock to pick, and the pick needs ${needed}. Correct the stock count, or mark the line Short.`
-});
+/** An open inspection lot that holds `quantity` of the part where it sits. */
+async function holdForInspection(
+  company: Company,
+  storageUnitId: string,
+  quantity: number
+) {
+  const id = `${company.prefix}-hold`;
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("inspection")
+      .values({
+        id,
+        inspectionId: id,
+        itemId: company.partId,
+        storageUnitId,
+        lotSize: quantity,
+        sampleSize: 1,
+        acceptanceNumber: 0,
+        rejectionNumber: 1,
+        samplingStandard: "ANSI_Z1_4",
+        samplingPlanType: "First",
+        sourceDocument: "Receipt",
+        sourceDocumentId: `${company.prefix}-receipt`,
+        status: "Pending",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+}
+
+const refused = (message: string) => ({ category: "validation", message });
 
 test("a pick beyond stock takes the shelf below zero by default", async ({
   as,
@@ -170,6 +199,21 @@ test("a scan of several lines beyond stock takes the shelf below zero by default
   expect(await onHand(company)).toEqual({ shelf: -1, lineside: 5 });
 });
 
+test("a pick takes free stock before stock held for inspection, by default too", async ({
+  as,
+  company
+}) => {
+  const { shelf, lines } = await listFor(company, [4]);
+  const spare = await createBin(company, "spare");
+  await stockPart(company, 5, undefined, shelf);
+  await stockPart(company, 4, undefined, spare);
+  await holdForInspection(company, shelf, 5);
+
+  expect(await pick(as.system(), lines[0]!, 4)).toBeNull();
+
+  expect(await onHand(company)).toEqual({ shelf: 5, spare: 0, lineside: 4 });
+});
+
 describe("when the company prevents picking beyond stock", () => {
   test("a pick of more than there is, is refused and nothing moves", async ({
     as,
@@ -180,7 +224,9 @@ describe("when the company prevents picking beyond stock", () => {
     await stockPart(company, 2, undefined, shelf);
 
     expect(await pick(as.system(), lines[0]!, 6)).toEqual(
-      refusal(company, 2, 6)
+      refused(
+        `Only 2 of ${company.prefix}-PART is in stock to pick, and the pick needs 6. Correct the stock count, or mark the line Short.`
+      )
     );
 
     expect(await onHand(company)).toEqual({ shelf: 2 });
@@ -220,7 +266,9 @@ describe("when the company prevents picking beyond stock", () => {
     expect(await pick(as.system(), lines[0]!, 4)).toBeNull();
 
     expect(await pick(as.system(), lines[1]!, 4)).toEqual(
-      refusal(company, 2, 4)
+      refused(
+        `Only 2 of ${company.prefix}-PART is in stock to pick, and the pick needs 4. Correct the stock count, or mark the line Short.`
+      )
     );
 
     expect(await onHand(company)).toEqual({ shelf: 2, lineside: 4 });
@@ -234,7 +282,7 @@ describe("when the company prevents picking beyond stock", () => {
     await stockPart(company, 4, undefined, shelf);
 
     expect(await scan(company, lines, [2, 3])).toBe(
-      refusal(company, 4, 5).message
+      `Only 4 of ${company.prefix}-PART is in stock to pick, and the scan needs 5. Correct the stock count, or mark the line Short.`
     );
 
     expect(await onHand(company)).toEqual({ shelf: 4 });
@@ -272,26 +320,37 @@ describe("when the company prevents picking beyond stock", () => {
     expect(await onHand(company)).toEqual({ shelf: 0, lineside: 5 });
   });
 
-  test("stock in a non-nettable storage unit does not count", async ({
+  test("stock in an inactive or non-nettable storage unit does not count, and the refusal says where it is", async ({
     as,
     company
   }) => {
     await preventNegativePicking(company);
     const { lines } = await listFor(company, [2]);
     const quarantine = await createBin(company, "quarantine");
+    const closed = await createBin(company, "closed");
     await stockPart(company, 5, undefined, quarantine);
+    await stockPart(company, 3, undefined, closed);
     await company.db
       .updateTable("storageUnit")
       .set({ nettable: false })
       .where("id", "=", quarantine)
       .where("companyId", "=", company.companyId)
       .execute();
+    await company.db
+      .updateTable("storageUnit")
+      .set({ active: false })
+      .where("id", "=", closed)
+      .where("companyId", "=", company.companyId)
+      .execute();
 
+    // The count is right, so the advice is not to correct it.
     expect(await pick(as.system(), lines[0]!, 2)).toEqual(
-      refusal(company, 0, 2)
+      refused(
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 2. Not counted: 8 in inactive or non-nettable storage units. Make that stock available, or mark the line Short.`
+      )
     );
 
-    expect(await onHand(company)).toEqual({ quarantine: 5 });
+    expect(await onHand(company)).toEqual({ quarantine: 5, closed: 3 });
   });
 
   test("a project's stock does not count for a job outside the project", async ({
@@ -310,7 +369,9 @@ describe("when the company prevents picking beyond stock", () => {
       .execute();
 
     expect(await pick(as.system(), lines[0]!, 2)).toEqual(
-      refusal(company, 0, 2)
+      refused(
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 2. Not counted: 5 that belongs to projects. Make that stock available, or mark the line Short.`
+      )
     );
 
     expect(await onHand(company)).toEqual({ shelf: 5 });
@@ -356,6 +417,126 @@ describe("when the company prevents picking beyond stock", () => {
     });
   });
 
+  test("a Short of more than there is, says how many may be entered", async ({
+    as,
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [6]);
+    await stockPart(company, 2, undefined, shelf);
+
+    // The person is already marking the line Short.
+    expect(await pick(as.system(), lines[0]!, 3, { markShort: true })).toEqual(
+      refused(
+        `Only 2 of ${company.prefix}-PART is in stock to pick, and the pick needs 3. Enter at most 2, or correct the stock count first.`
+      )
+    );
+
+    expect(await lineOf(company, lines[0]!)).toEqual({
+      status: "Pending",
+      picked: 0
+    });
+  });
+
+  test("a pick on a line partly picked names what it adds and what was picked", async ({
+    as,
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [6]);
+    await stockPart(company, 2, undefined, shelf);
+    expect(await pick(as.system(), lines[0]!, 2)).toBeNull();
+
+    // The line shows 6: the message must not read as if the line needs 4.
+    expect(await pick(as.system(), lines[0]!, 6)).toEqual(
+      refused(
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 4 more on top of the 2 already picked. Correct the stock count, or mark the line Short.`
+      )
+    );
+  });
+
+  test("a storage unit below zero cancels what another holds", async ({
+    as,
+    company
+  }) => {
+    const { lines } = await listFor(company, [3, 3]);
+    expect(await pick(as.system(), lines[0]!, 3)).toBeNull();
+    const spare = await createBin(company, "spare");
+    await stockPart(company, 3, undefined, spare);
+    await preventNegativePicking(company);
+
+    // The location's on-hand is 0 (shelf -3, spare 3), so nothing is left.
+    expect(await pick(as.system(), lines[1]!, 3)).toEqual(
+      refused(
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 3. Storage units below zero cancel 3 of what the others hold. Correct the stock count, or mark the line Short.`
+      )
+    );
+
+    expect(await onHand(company)).toEqual({ shelf: -3, spare: 3, lineside: 3 });
+  });
+
+  test("stock held for inspection does not count, and the refusal says so", async ({
+    as,
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [2]);
+    await stockPart(company, 5, undefined, shelf);
+    await holdForInspection(company, shelf, 5);
+
+    expect(await pick(as.system(), lines[0]!, 2)).toEqual(
+      refused(
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 2. Not counted: 5 held for inspection. Make that stock available, or mark the line Short.`
+      )
+    );
+
+    expect(await onHand(company)).toEqual({ shelf: 5 });
+  });
+
+  test("a line of a project's job counts only that project's stock, and the refusal names the shared stock", async ({
+    as,
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [2]);
+    await stockPart(company, 5, undefined, shelf);
+    await company.db
+      .updateTable("pickingListLine")
+      .set({ projectId: await createProject(company) })
+      .where("id", "=", lines[0]!.pickingListLineId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+
+    expect(await pick(as.system(), lines[0]!, 2)).toEqual(
+      refused(
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 2. Not counted: 5 of shared stock, which a project's line does not take. Make that stock available, or mark the line Short.`
+      )
+    );
+
+    expect(await onHand(company)).toEqual({ shelf: 5 });
+  });
+
+  test("a line that cannot be picked says why, before stock is checked", async ({
+    as,
+    company
+  }) => {
+    await preventNegativePicking(company);
+    // The second line keeps the list open.
+    const { lines } = await listFor(company, [2, 1]);
+    await company.db
+      .updateTable("pickingListLine")
+      .set({ status: "Cancelled" })
+      .where("id", "=", lines[0]!.pickingListLineId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+
+    expect(await pick(as.system(), lines[0]!, 2)).toEqual(
+      refused(
+        "A Cancelled picking list line is final: it cannot move to Picked."
+      )
+    );
+  });
+
   test("a line picked before the shelf went below zero can still be put back", async ({
     as,
     company
@@ -398,7 +579,11 @@ describe("when the company prevents picking beyond stock", () => {
     );
 
     expect(first).toBeNull();
-    expect(await second).toEqual(refusal(company, 2, 4));
+    expect(await second).toEqual(
+      refused(
+        `Only 2 of ${company.prefix}-PART is in stock to pick, and the pick needs 4. Correct the stock count, or mark the line Short.`
+      )
+    );
     expect(await onHand(company)).toEqual({ shelf: 2, lineside: 4 });
   });
 });
