@@ -4,16 +4,19 @@
 
 import type { ComponentProps } from "react";
 import { Badge } from "./Badge";
+import { cn } from "./utils/cn";
+
 export interface CountProps extends ComponentProps<typeof Badge> {
   count: number;
 }
 
-const Count = ({ count, ...props }: CountProps) => {
+const Count = ({ count, className, ...props }: CountProps) => {
   const c = count > 99 ? "99+" : count;
   return (
     <Badge
       variant="secondary"
-      className="tabular-nums"
+      // A cut count reads as a different number, so the label beside it gives way.
+      className={cn("shrink-0 tabular-nums", className)}
       {...props}
     >{`${c}`}</Badge>
   );

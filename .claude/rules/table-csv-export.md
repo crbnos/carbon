@@ -65,7 +65,7 @@ No browser or database test covers the Download button or the download route.
 ## How it connects
 
 - list registry — the job runs the list's `query`, `rows` and `exportValues` (`exportListRows`); see `table-infinite-scroll.md`.
-- invoicing — Sales and Purchase Invoices pass `serverExport` and `withCsvExport={false}`: their `.csv` and `.xlsx` routes read the list page by page and answer the file directly, with no job.
+- invoicing — Sales and Purchase Invoices pass `serverExport` and `withCsvExport={false}`: their `.csv` and `.xlsx` routes read the list page by page and answer the file directly, with no job. Sales Detail and Production do the same from one read of the period (`reportDownload`).
 - notifications — `NotificationEvent.TableExport` links to `apps/erp/app/routes/api+/table.export.$exportId.ts`.
 - @carbon/react — its `Table` is a plain HTML table with no export.
 

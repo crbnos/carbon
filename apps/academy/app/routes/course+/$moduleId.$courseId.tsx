@@ -129,7 +129,7 @@ export default function CourseRoute() {
           <div className="ml-auto flex min-w-[160px] flex-1 items-center gap-3">
             <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-ed-hairline">
               <div
-                className="h-full rounded-full bg-ed-brand transition-[width] duration-500"
+                className="h-full rounded-full bg-ed-brand transition-[width] duration-300 ease-out"
                 style={{ width: `${progress.percent}%` }}
               />
             </div>

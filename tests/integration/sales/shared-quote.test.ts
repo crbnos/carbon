@@ -8,8 +8,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { getSharedQuote } from "~/modules/sales/sales.service";
@@ -23,7 +23,7 @@ test.beforeAll(async ({ db }) => {
   quoteId = crypto.randomUUID();
   linkId = crypto.randomUUID();
 
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("quote")
       .values({

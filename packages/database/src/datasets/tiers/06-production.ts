@@ -20,12 +20,16 @@ import {
 import type {
   Ctx,
   DayOffset,
-  GenealogyAssemblySpec,
   JobSpec,
+  MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
   ReworkSpec
 } from "../types.ts";
+import {
+  seedGenealogy,
+  seedProductionRecordInputs
+} from "./production-record.ts";
 
 type RootOperation = {
   id: string;
@@ -180,6 +184,9 @@ export async function runTier6(ctx: Ctx): Promise<void> {
       data.genealogyJobKey,
       data.genealogyAssembly
     );
+  }
+  if (data.productionRecordJobKey) {
+    await seedProductionRecordInputs(ctx, data, data.productionRecordJobKey);
   }
   await seedPickingLists(ctx, data);
   await seedMaterialRequests(ctx, data);
@@ -764,10 +771,28 @@ async function seedPickingList(ctx: Ctx, spec: PickingListSpec): Promise<void> {
   }
 }
 
+/** The audit stamps of a request raised and closed yesterday. */
+function closedYesterday(
+  ctx: Ctx,
+  status: Exclude<MaterialRequestSpec["status"], "Open">
+) {
+  const closedAt = resolveTimestamp(ctx.anchor, -1, "14:40:00");
+  return {
+    createdAt: resolveTimestamp(ctx.anchor, -1, "14:05:00"),
+    updatedBy: ctx.userId,
+    updatedAt: closedAt,
+    ...(status === "Resolved"
+      ? { resolvedBy: ctx.userId, resolvedAt: closedAt }
+      : {})
+  };
+}
+
 /**
  * "Need material" calls from the floor. Each sits at its operation's work
- * center and the job's location, as the MES writes them. A Resolved one was
- * raised and answered yesterday, so resolvedAt is never before createdAt.
+ * center and the job's location, as the MES writes them. A closed one was
+ * raised and closed yesterday, never closed before it was raised, and says
+ * who closed it and when as the app does: updatedBy and updatedAt, which the
+ * board's history sorts and shows by.
  */
 async function seedMaterialRequests(
   ctx: Ctx,
@@ -785,126 +810,22 @@ async function seedMaterialRequests(
       spec.operationOrder,
       `material request on job "${spec.job}"`
     );
-    const resolved = spec.status === "Resolved";
+    if ((spec.status === "Dismissed") !== !!spec.dismissedReason) {
+      throw new Error(
+        `Seed: a material request on job "${spec.job}" has a reason exactly when it is Dismissed`
+      );
+    }
     await insertRow(ctx, "materialRequest", {
       locationId: plantId,
       workCenterId: operation.workCenterId,
       jobOperationId: operation.id,
       itemId:
         spec.item === undefined ? null : need(ctx.refs.items, spec.item).id,
+      quantity: spec.quantity ?? null,
       note: spec.note ?? null,
       status: spec.status,
-      ...(resolved
-        ? {
-            createdAt: resolveTimestamp(ctx.anchor, -1, "14:05:00"),
-            resolvedBy: ctx.userId,
-            resolvedAt: resolveTimestamp(ctx.anchor, -1, "14:40:00")
-          }
-        : {})
-    });
-  }
-}
-
-/**
- * As-built genealogy for the first satellite off the in-progress job.
- *
- * The traceability graph is drawn from activities, not from entities: each
- * consumed component is the INPUT of a Consume activity whose OUTPUT is the
- * parent being built. Seeding entities alone leaves the graph empty, which is
- * what it was.
- */
-async function seedGenealogy(
-  ctx: Ctx,
-  data: ProductionData,
-  genealogyJobKey: string,
-  assembly: GenealogyAssemblySpec
-): Promise<void> {
-  const jobId = need(ctx.refs.documents, `job:${genealogyJobKey}`);
-  const satellite = need(ctx.refs.items, assembly.item, "item");
-
-  const assemblyOperation = await rows<{ id: string }>(
-    ctx.client,
-    `SELECT jo.id
-     FROM "jobOperation" jo
-     JOIN "jobMakeMethod" jmm ON jmm.id = jo."jobMakeMethodId"
-     WHERE jo."jobId" = $1 AND jmm."parentMaterialId" IS NULL
-       AND jo."companyId" = $2
-     ORDER BY jo."order"
-     LIMIT 1`,
-    [jobId, ctx.companyId]
-  );
-  const operationId = assemblyOperation[0]?.id;
-  if (!operationId) return;
-
-  ctx.log("as-built genealogy");
-
-  const serialId = await insertId(ctx, "trackedEntity", {
-    quantity: assembly.serial.quantity,
-    status: assembly.serial.status,
-    sourceDocument: assembly.serial.sourceDocument,
-    sourceDocumentId: jobId,
-    sourceDocumentReadableId: assembly.serial.sourceDocumentReadableId,
-    readableId: assembly.serial.readableId,
-    itemId: satellite.id,
-    attributes: JSON.stringify({ Job: jobId }),
-    updatedBy: ctx.userId
-  });
-  ctx.refs.documents[assembly.ref] = serialId;
-
-  // The unit exists because the operation produced it.
-  const produceId = await insertId(ctx, "trackedActivity", {
-    type: assembly.produce.type,
-    sourceDocument: assembly.produce.sourceDocument,
-    sourceDocumentId: operationId,
-    sourceDocumentReadableId: assembly.produce.sourceDocumentReadableId,
-    attributes: JSON.stringify({
-      "Job Operation": operationId,
-      Employee: ctx.userId,
-      Quantity: assembly.produce.quantity
-    }),
-    updatedBy: ctx.userId
-  });
-  await insertRow(ctx, "trackedActivityOutput", {
-    trackedActivityId: produceId,
-    trackedEntityId: serialId,
-    quantity: assembly.produce.quantity,
-    updatedBy: ctx.userId
-  });
-
-  for (const input of data.genealogyInputs) {
-    const item = need(ctx.refs.items, input.item, "item");
-
-    const childId = await insertId(ctx, "trackedEntity", {
-      quantity: input.quantity,
-      status: assembly.consume.entityStatus,
-      sourceDocument: assembly.consume.entitySourceDocument,
-      sourceDocumentId: item.id,
-      sourceDocumentReadableId: item.readableId,
-      readableId: input.readableId,
-      itemId: item.id,
-      attributes: JSON.stringify({ Job: jobId }),
-      updatedBy: ctx.userId
-    });
-
-    const consumeId = await insertId(ctx, "trackedActivity", {
-      type: assembly.consume.type,
-      sourceDocument: assembly.consume.sourceDocument,
-      sourceDocumentId: jobId,
-      sourceDocumentReadableId: item.readableId,
-      attributes: JSON.stringify({ Job: jobId, Employee: ctx.userId }),
-      updatedBy: ctx.userId
-    });
-    await insertRow(ctx, "trackedActivityInput", {
-      trackedActivityId: consumeId,
-      trackedEntityId: childId,
-      quantity: input.quantity,
-      updatedBy: ctx.userId
-    });
-    await insertRow(ctx, "trackedActivityOutput", {
-      trackedActivityId: consumeId,
-      trackedEntityId: serialId,
-      quantity: assembly.consume.parentQuantity,
-      updatedBy: ctx.userId
+      dismissedReason: spec.dismissedReason ?? null,
+      ...(spec.status === "Open" ? {} : closedYesterday(ctx, spec.status))
     });
   }
 }

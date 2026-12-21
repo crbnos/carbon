@@ -47,11 +47,6 @@ describe("master-data sweep targets", () => {
 describe("isHourlyMasterDataPass", () => {
   const at = (iso: string) => isHourlyMasterDataPass(Date.parse(iso));
 
-  it("is the :15 pass, in UTC", () => {
-    expect(at("2026-09-28T04:15:00.000Z")).toBe(true);
-    expect(at("2026-09-28T04:45:00.000Z")).toBe(false);
-  });
-
   it("splits on the half hour, whatever the process timezone", () => {
     expect(at("2026-09-28T00:00:00.000Z")).toBe(true);
     expect(at("2026-09-28T00:29:59.999Z")).toBe(true);

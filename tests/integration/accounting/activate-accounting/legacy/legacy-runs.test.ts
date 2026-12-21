@@ -26,7 +26,7 @@ import {
   moveBeforeCutover,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seed, seedBatch } from "@tests/helpers/company";
 import { journalHeader } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -41,7 +41,7 @@ test("enabling accounting writes legacy depreciation and scrap journals again, a
   const company = await createUnbookedCompany(db);
   const { classId, assets, runs } = await legacyAssets(company);
   // An accounting integration was connected before the reset.
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("companyIntegration")
       .values({
@@ -374,7 +374,7 @@ test("the opening net investment of a sales-type lease comes from its lease rows
     .toString();
   const { classId } = await legacyAssets(company, { runs: false });
   const agreementId = `${company.prefix}-ra`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     // Commenced before the cutover, and one commenced after it.
     for (const [asset, disposalDate] of [
       ["leased-before", twoMonthsBefore],
@@ -485,7 +485,7 @@ test("an asset bought before the cutover and sold after the reset keeps its open
   };
   // Each asset: cost 400, accumulated 120, of it 20 by a Posted run after
   // the cutover whose journal the reset deleted.
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("fixedAsset")
       .values(
@@ -607,7 +607,7 @@ test("an asset bought before the cutover and sold after the reset keeps its open
 /** Sells the asset for 300 on a direct sales invoice, posted today. */
 async function sellAssetOnInvoice(company: UnbookedCompany, assetId: string) {
   const invoiceId = `${company.prefix}-asset-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -660,7 +660,7 @@ async function sellAssetOnInvoice(company: UnbookedCompany, assetId: string) {
 /** Ships the asset on a sales order, today. */
 async function shipAsset(company: UnbookedCompany, assetId: string) {
   const salesOrderId = `${company.prefix}-asset-so`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({

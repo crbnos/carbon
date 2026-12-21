@@ -10,7 +10,7 @@
 // quantity and output = the merged entity, and the ledger gets net-zero Batch
 // Merge rows (−q at each parent's bin, +Σq at the merged entity's bin).
 // The merged quantity rounds once, at this persist boundary.
-// See .ai/specs/2026-09-16-batch-materials-and-output-lots.md.
+// See .ai/specs/implemented/2026-09-16-batch-materials-and-output-lots.md.
 
 import { round } from "@carbon/database/precision";
 

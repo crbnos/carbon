@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -392,12 +393,52 @@ export const SHIFTS: ShiftEventSpec[][] = [
  * machined parts were cut from.
  */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2608", quantity: 26 },
-  { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2609", quantity: 18 },
-  { item: "MAT-4140-BAR", readableId: "LOT-4140-2609", quantity: 14 },
-  { item: "BRG-DBL-6205", readableId: "LOT-BRG-2609", quantity: 4 },
-  { item: "CYL-HYD-40", readableId: "CYL40-SN-0091", quantity: 1 },
-  { item: "CYL-HYD-40", readableId: "CYL40-SN-0092", quantity: 1 }
+  {
+    item: "MAT-AL6061-BAR",
+    readableId: "LOT-AL6061-2608",
+    quantity: 26,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-AL6061-BAR",
+    readableId: "LOT-AL6061-2609",
+    quantity: 18,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-4140-BAR",
+    readableId: "LOT-4140-2609",
+    quantity: 14,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "BRG-DBL-6205",
+    readableId: "LOT-BRG-2609",
+    quantity: 4,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "CYL-HYD-40",
+    readableId: "CYL40-SN-0091",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "CYL-HYD-40",
+    readableId: "CYL40-SN-0092",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
+];
+
+/** Purchased lots the production record job consumed. Eight flanges at 4 lb of bar each: the whole lot. */
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-SS304-BAR",
+    readableId: "LOT-SS304-2609",
+    quantity: 32,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
@@ -474,13 +515,15 @@ export const PICKING_LISTS: PickingListSpec[] = [
 
 /**
  * Calls from the floor on the in-progress job: one still waiting at the
- * running operation, one answered yesterday.
+ * running operation, one answered yesterday, a duplicate of it dismissed, and
+ * one its operator cancelled.
  */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
     job: "in-progress",
     operationOrder: 2,
     item: "BSH-BRZ-2012",
+    quantity: 2,
     note: "Kit 2 is short BSH-BRZ-2012 — need 2 bronze bushings at the press before the pivot arms are fitted.",
     status: "Open"
   },
@@ -488,8 +531,27 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 1,
     item: "SEAL-ORING-224",
+    quantity: 2,
     note: "Rolled an O-ring on install — need 2 more -224 seals at the bench.",
     status: "Resolved"
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "SEAL-ORING-224",
+    quantity: 2,
+    note: "Need -224 O-rings at the bench.",
+    status: "Dismissed",
+    dismissedReason:
+      "Duplicate of the earlier request; those seals were delivered."
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "SEAL-ORING-224",
+    quantity: 1,
+    note: "Asked for the wrong size; the operator cancelled it.",
+    status: "Cancelled"
   }
 ];
 
@@ -497,8 +559,10 @@ export const precisionProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-flange",
   genealogyJobKey: "in-progress",
   // The hydro proof test (position 2) is the one overridden to In Progress.
   openEvent: { operationOrder: 2 },

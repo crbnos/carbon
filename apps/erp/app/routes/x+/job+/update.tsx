@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { CarbonError, toResult } from "@carbon/api/service-fn.server";
+import { ValidationRefusal } from "@carbon/api/refusal";
+import { toResult } from "@carbon/api/service-fn.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Result } from "@carbon/database/postgrest";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -38,7 +40,7 @@ const updateForm = z.object({
 });
 
 const invalid = (message: string) =>
-  toResult({ data: null, error: new CarbonError("validation", message) });
+  toResult(Result.err(new ValidationRefusal({ message: message })));
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(updateForm).request(args);
@@ -90,7 +92,20 @@ export async function action(args: ActionFunctionArgs) {
         projectElementId: projectElementId || null
       });
     }
-    default:
-      return job.setJobFields({ ids, [field]: value ?? null });
+    case "jobId":
+      if (!value) return invalid("Job ID is required");
+      return job.setJobFields({ ids, jobId: value });
+    case "locationId":
+      if (!value) return invalid("Location is required");
+      return job.setJobFields({ ids, locationId: value });
+    case "unitOfMeasureCode":
+      if (!value) return invalid("Unit of measure is required");
+      return job.setJobFields({ ids, unitOfMeasureCode: value });
+    case "customerId":
+      return job.setJobFields({ ids, customerId: value ?? null });
+    case "storageUnitId":
+      return job.setJobFields({ ids, storageUnitId: value ?? null });
+    case "startDate":
+      return job.setJobFields({ ids, startDate: value ?? null });
   }
 }

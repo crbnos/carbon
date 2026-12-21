@@ -35,6 +35,8 @@ const updateForm = z.object({
     "materialTypeId",
     "active",
     "taxable",
+    "looseKit",
+    "operatorPicksScrapReplacement",
     "itemPostingGroupId",
     "partId",
     "consumableId",
@@ -96,6 +98,13 @@ export async function action(args: ActionFunctionArgs) {
       return api.setItemActive({ ids, active: value === "on" });
     case "taxable":
       return api.setItemTaxable({ ids, taxable: value === "on" });
+    case "looseKit":
+      return api.setItemFields({ ids, looseKit: value === "on" });
+    case "operatorPicksScrapReplacement":
+      return api.setItemFields({
+        ids,
+        operatorPicksScrapReplacement: value === "on"
+      });
     case "partId":
     case "consumableId":
     case "materialId":

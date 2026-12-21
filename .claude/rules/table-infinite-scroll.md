@@ -38,6 +38,7 @@ Applies when you write or change an ERP list: its loader, its service query, its
 
 - Page 1 asks for `LIST_COUNT` (`estimated`): exact below `EXACT_COUNT_LIMIT` rows, the planner's estimate from there up.
 - From that size, `useExactCount` loads the list route with `count=exact` after page 1 shows. `loadListPage` answers it with the count only (`exactCount: true`). Until then the copy says "about". The rows never wait for the count.
+- A loader that counts every row itself (a report) passes `infinite.isCountExact`: no estimate, no second request.
 - A loader that calls `fetchListPage` itself returns `exactCount: page.exactCount`. A loader that builds its own args drops `exactCount`, so its count stays the estimate.
 
 ### Searching line values

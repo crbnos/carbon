@@ -2,13 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { assertIsPost, error, success } from "@carbon/auth";
+import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import type { Json } from "@carbon/database";
 import { downloadText } from "@carbon/files";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
-import { validationError, validator } from "@carbon/form";
 import { VStack } from "@carbon/react";
 import {
   computeReportPeriodBuckets,
@@ -22,7 +20,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { useUrlParams } from "~/hooks";
 import type {
   AnalyticsReportKey,
@@ -32,14 +30,9 @@ import {
   analyticsReportKeys,
   analyticsReports,
   applyPivotDisplayParams,
-  pivotStateValidator,
-  reportViewValidator
+  pivotStateValidator
 } from "~/modules/accounting/accounting.models";
-import {
-  deleteReportView,
-  getDimensionPivot,
-  upsertReportView
-} from "~/modules/accounting/accounting.service";
+import { getDimensionPivot } from "~/modules/accounting/accounting.service";
 import type { DimensionPivotLine } from "~/modules/accounting/types";
 import type { PivotCellCoordinates } from "~/modules/accounting/ui/Reports";
 import {
@@ -58,6 +51,7 @@ import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { BreadcrumbSegment, Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 import { revalidateIgnoringPivotDisplay } from "~/utils/revalidate";
+import { reportViewAction } from "./report-views.server";
 
 const breadcrumbByReportKey: Record<AnalyticsReportKey, MessageDescriptor> = {
   revenue: msg`Revenue`,
@@ -337,90 +331,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request }: ActionFunctionArgs) {
-  assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
-
-  const formData = await request.formData();
-  const intent = formData.get("intent");
-
-  if (intent === "save-view") {
-    const validation = await validator(reportViewValidator).validate(formData);
-    if (validation.error) {
-      return validationError(validation.error);
-    }
-
-    const { id, config, ...reportView } = validation.data;
-
-    let parsedConfig: PivotState;
-    try {
-      const result = pivotStateValidator.safeParse(JSON.parse(config));
-      if (!result.success) throw result.error;
-      parsedConfig = result.data;
-    } catch (err) {
-      return data(
-        {},
-        await flash(request, error(err, "Invalid view configuration"))
-      );
-    }
-
-    const upsert = await upsertReportView(
-      client,
-      id
-        ? {
-            id,
-            ...reportView,
-            config: parsedConfig as unknown as NonNullable<Json>,
-            companyId,
-            updatedBy: userId
-          }
-        : {
-            ...reportView,
-            config: parsedConfig as unknown as NonNullable<Json>,
-            companyId,
-            createdBy: userId
-          }
-    );
-
-    if (upsert.error) {
-      return data(
-        {},
-        await flash(request, error(upsert.error, "Failed to save view"))
-      );
-    }
-
-    return data(
-      { id: upsert.data.id },
-      await flash(request, success("View saved"))
-    );
-  }
-
-  if (intent === "delete-view") {
-    const id = formData.get("id");
-    if (typeof id !== "string" || id.length === 0) {
-      return data(
-        {},
-        await flash(request, error("Missing view id", "Failed to delete view"))
-      );
-    }
-
-    const deletion = await deleteReportView(client, id, companyId);
-    if (deletion.error) {
-      return data(
-        {},
-        await flash(request, error(deletion.error, "Failed to delete view"))
-      );
-    }
-
-    return data({}, await flash(request, success("View deleted")));
-  }
-
-  return data(
-    {},
-    await flash(request, error("Unknown intent", "Invalid request"))
-  );
+export async function action({ request, params }: ActionFunctionArgs) {
+  return reportViewAction(request, params.reportKey, pivotStateValidator);
 }
 
 export default function AnalyticsReportRoute() {

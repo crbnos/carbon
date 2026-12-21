@@ -100,6 +100,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 - `packages/auth/AGENTS.md`, `packages/account/AGENTS.md`
 - Identity graph: `.claude/rules/user-employee-job-relationships.md`
-- SSO: `.ai/specs/2026-08-21-enterprise-saml-sso.md`, `.ai/specs/2026-08-27-sso-domain-verification.md`, `.ai/specs/2026-08-29-saml-sso-account-linking.md`
-- Page permissions: `.ai/specs/2026-10-18-page-level-permissions.md`
+- SSO: `.ai/specs/implemented/2026-08-21-enterprise-saml-sso.md`, `.ai/specs/implemented/2026-08-27-sso-domain-verification.md`, `.ai/specs/implemented/2026-08-29-saml-sso-account-linking.md`
+- Page permissions: `.ai/specs/implemented/2026-10-18-page-level-permissions.md`
 - MCP tools: `.claude/rules/mcp-tools-reference.md`

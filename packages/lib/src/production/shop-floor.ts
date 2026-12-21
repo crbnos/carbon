@@ -4,8 +4,9 @@
 
 // Shop-floor rules the MES screens and the server share: when a serial unit
 // counts as done at an operation, which units an operation works, and the
-// Outside Processing refusal. Browser-safe: the MES screens (`useWorkUnit`)
-// and the server (`resolveWorkUnit`, `startOperationTimer`) read the same code.
+// Outside Processing and paused-job refusals. Browser-safe: the MES screens
+// (`useWorkUnit`) and the server (`resolveWorkUnit`, `startOperationTimer`)
+// read the same code.
 
 import type { Database } from "@carbon/database";
 import { isUnitOnHold, type UnitHolds } from "./unit-hold";
@@ -13,6 +14,10 @@ import { isUnitOnHold, type UnitHolds } from "./unit-hold";
 /** Subcontracted work runs at the supplier and is never started on the floor. */
 export const OUTSIDE_PROCESSING_REFUSAL =
   "Outside processing is done by the supplier and can't be run on the shop floor";
+
+/** A Paused job is on hold: its operations stay on the floor, but no new time starts on them. */
+export const JOB_PAUSED_REFUSAL =
+  "This job is paused. No time can be logged on it until it's resumed.";
 
 export type UnitLike = {
   id: string;
@@ -102,3 +107,9 @@ export function isSerialEntityIncompleteForOperation(
     entity.status !== "Scrapped"
   );
 }
+
+/**
+ * The trigger `listValue` that maps a failed Inspection step to a correction;
+ * the ERP writes it (`inspectionFailedResult` in the items module's models).
+ */
+export const inspectionFailedResult = "Failed";

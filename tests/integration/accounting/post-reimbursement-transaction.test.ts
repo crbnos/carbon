@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { journalHeader } from "@tests/helpers/database";
 import { createProjectCompany } from "@tests/helpers/project";
 import {
@@ -562,7 +562,7 @@ test("void refuses a reimbursement that a posted payment has already settled", a
   // journal crediting the employee payable again, leaving that account
   // negative with nothing to clear it and the cash already gone.
   const paymentId = `${reimbursement.reimbursementId}-payout`;
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -617,7 +617,7 @@ test("a line on an Expense project debits the project account and writes a ledge
   const f = await createProjectCompany(db, { costTreatment: "Expense" });
   const reimbursementId = `${f.prefix}-reimbursement`;
   const employeeTypeId = `${f.prefix}-employee-type`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     // The employee is only an FK target; its sync interceptors need
     // scaffolding a journal does not, so its inserts run with triggers off.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);

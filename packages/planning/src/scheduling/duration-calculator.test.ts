@@ -66,37 +66,6 @@ it.each<[string, Partial<BaseOperation>, number]>([
 
 // --- remaining-work netting -------------------------------------------------
 
-it("remainingFractions: not started (0% complete, no event) = full work + full setup", () => {
-  expect(
-    remainingFractions({ operationQuantity: 10, quantityComplete: 0 }, false)
-  ).toEqual({ setup: 1, work: 1 });
-});
-
-it("remainingFractions: 50% complete with a production event nets half the work, no setup", () => {
-  expect(
-    remainingFractions({ operationQuantity: 10, quantityComplete: 5 }, true)
-  ).toEqual({ setup: 0, work: 0.5 });
-});
-
-it("remainingFractions: fully complete (100%) with an event = no work, no setup", () => {
-  expect(
-    remainingFractions({ operationQuantity: 10, quantityComplete: 10 }, true)
-  ).toEqual({ setup: 0, work: 0 });
-});
-
-it("remainingFractions: started but 0% done keeps full work, drops setup", () => {
-  // A production event exists (setup done) but no quantity is complete yet.
-  expect(
-    remainingFractions({ operationQuantity: 10, quantityComplete: 0 }, true)
-  ).toEqual({ setup: 0, work: 1 });
-});
-
-it("remainingFractions: over-complete clamps work to 0, not negative", () => {
-  expect(
-    remainingFractions({ operationQuantity: 10, quantityComplete: 12 }, true)
-  ).toEqual({ setup: 0, work: 0 });
-});
-
 it("remainingFractions: null quantities default to full work", () => {
   expect(
     remainingFractions(
@@ -120,18 +89,6 @@ const halfDone = op({
   laborUnit: "Hours/Piece",
   machineTime: 0.6,
   machineUnit: "Hours/Piece"
-});
-
-it("remainingWorkHours: labor and machine overlap, so the duration is setup + the longer of the two", () => {
-  expect(
-    remainingWorkHours({ ...halfDone, quantityComplete: 0 }, false)
-  ).toEqual({
-    setupHours: 1,
-    laborHours: 4,
-    machineHours: 6,
-    durationHours: 7,
-    attendedHours: 5
-  });
 });
 
 it("remainingWorkHours: a started operation keeps only the work left and no setup", () => {

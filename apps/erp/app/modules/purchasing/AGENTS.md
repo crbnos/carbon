@@ -1,6 +1,6 @@
 # Purchasing Module
 
-Purchase orders, suppliers, supplier quotes, RFQs, supplier returns, purchasing planning, and the leases the company pays (ASC 842).
+Purchase orders, purchase requisitions, suppliers, supplier quotes, RFQs, supplier returns, purchasing planning, and the leases the company pays (ASC 842).
 
 ## The rules are the test titles
 
@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/purchasing
 cd apps/erp && pnpm exec vitest list app/modules/purchasing
 ```
 
-- Browser flows: `tests/e2e/purchasing/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/purchasing/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - What a test can make and do (`order.receive()`, `receipt.post()`): `tests/e2e/records/purchasing/`. These are the module's verbs.
 - Lease postings are tested with accounting and invoicing: `tests/integration/accounting/post-lease/`, `tests/integration/invoicing/`, `tests/integration/sql/lease-api-guards.test.sql`, and `packages/utils/src/lease-math.test.ts`.
 
@@ -27,13 +27,16 @@ cd apps/erp && pnpm exec vitest list app/modules/purchasing
 - Release and approval: `finalizePurchaseOrderAndNotify`, `decidePurchaseOrderApproval` (`purchasing.server.ts`).
 - Planning's writes: `applyPurchasingPlanningActions` (`purchasing.service.ts`).
 - Every lease lifecycle change: `postLeaseAction` (`purchasing.service.ts`).
+- Outside processing prices: `priceOutsideProcessingLines` (`purchasing.utils.ts`), used by job release and by Reprice. One minimum for each process on an order: `repriceOutsideProcessingLines`; lines from one order to another: `movePurchaseOrderLines` (`purchasing.service.ts`). Where release and a move may put the lines: `outsideProcessingTargetRefusal` (`purchasing.models.ts`).
 
 ## Domain terms
 
 - Purchase order (PO) — Draft → Planned → Needs Approval → To Review → To Receive → To Receive and Invoice → To Invoice → Completed, plus Rejected and Closed (`purchaseOrderStatusType`). "Partially Received" is a display chip, not a status.
 - Released — To Receive, To Receive and Invoice, To Invoice or Completed (`PURCHASE_ORDER_RELEASED_STATUSES`). Only a released order takes receipts and invoices.
+- Staging — Draft or Planned (`purchaseOrderStatus.sets.staging`): the supplier has not seen the order, so its outside processing lines may be repriced or moved.
 - Planned, not Draft, is supply. MRP counts a Planned order's lines. A Draft order's lines are suggested again as a new order.
 - Revision — an amendment of a released order, in place: the same row, with `revisionId` + 1. Receipts and invoices stay attached.
+- Purchase requisition — a request for a part that waits in the buyers' queue: Open, then Dismissed by a buyer or Cancelled by its requester (`purchaseRequisitionStatus`). Ordered is not a status: an Open requisition is ordered while it points at a PO line.
 - Supplier interaction — the container a supplier quote, its RFQs, POs and files live under.
 - Conversion factor — inventory units per purchase unit, on each line. See `apps/erp/app/modules/purchasing/docs/purchasing-conversion-factors.md`.
 - Supplier stage — an onboarding label. It gates nothing; `supplierStatus` drives approvals.
@@ -64,7 +67,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Leases: `.ai/specs/2026-10-11-lessee-leases.md`
+- Leases: `.ai/specs/implemented/2026-10-11-lessee-leases.md`
 - Planned orders: `packages/planning/docs/mrp-system.md` (Planned orders)
 
 ## Feature guides

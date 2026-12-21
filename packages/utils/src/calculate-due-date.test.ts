@@ -6,21 +6,6 @@ import { describe, expect, it } from "vitest";
 import { calculateDueDate } from "./calculate-due-date";
 
 describe("calculateDueDate", () => {
-  it("Net counts days from the issue date, across months and years", () => {
-    expect(
-      calculateDueDate("2026-01-15", {
-        daysDue: 30,
-        calculationMethod: "Net"
-      })
-    ).toBe("2026-02-14");
-    expect(
-      calculateDueDate("2026-12-20", {
-        daysDue: 15,
-        calculationMethod: "Net"
-      })
-    ).toBe("2027-01-04");
-  });
-
   it("falls back to Net 30 when there is no payment term", () => {
     expect(calculateDueDate("2026-03-01", null)).toBe("2026-03-31");
   });

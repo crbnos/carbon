@@ -52,6 +52,16 @@ export const WORKFLOW_MOMENTS = {
     table: "receipt",
     outputs: { receipt: t.entity("receipt"), postedBy: t.entity("user") }
   },
+  // Raised by `replenishKanban` for each transfer it creates, from a card scan or a
+  // level signal. A stock transfer's created event fires for manual ones too.
+  "inventory.kanbanReplenished": {
+    label: "A kanban creates a stock transfer",
+    table: "stockTransfer",
+    outputs: {
+      stockTransfer: t.entity("stockTransfer"),
+      kanban: t.entity("kanban")
+    }
+  },
   "inventory.shipmentPosted": {
     label: "A shipment is posted",
     table: "shipment",

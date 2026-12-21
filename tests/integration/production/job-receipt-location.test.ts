@@ -6,7 +6,12 @@
 // optional) receives into the job's own location and storage unit. Before,
 // the Job Receipt posted with no location, so no location counted the units.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 
@@ -14,7 +19,7 @@ import { sql } from "kysely";
 async function jobWithShelf(company: Company, key: string) {
   const job = await createJob(company, key);
   const shelf = `${company.prefix}-shelf-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("storageUnit")
       .values({
@@ -64,7 +69,7 @@ test("a completion with no location refuses a storage unit at another location",
 }) => {
   const job = await createJob(company, "foreign-unit");
   const foreignShelf = `${company.prefix}-shelf-foreign`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("storageUnit")
       .values({
@@ -93,7 +98,7 @@ test("a completion with no location skips the job's own storage unit when it is 
   // receipt lands at the job's location with no storage unit instead.
   const job = await createJob(company, "stale-unit");
   const staleShelf = `${company.prefix}-shelf-stale`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("storageUnit")
       .values({

@@ -689,7 +689,16 @@ export class WorkCenterSelector {
 
           let slot: AttendedAllocationSuccess;
           let staffed = false;
-          if (requirement) {
+          if (durationHours <= 0) {
+            // Nothing left to run: it needs no person and no open hours.
+            slot = {
+              start: earliestStart,
+              attendedEnd: earliestStart,
+              end: earliestStart,
+              segments: [],
+              wait: null
+            };
+          } else if (requirement) {
             // Pass 1 (soft prefer): when the station has people, the assigned
             // QUALIFIED people work the op TOGETHER on their assigned days
             // (team mode: everyone booked on the same op, labor parallelized
@@ -937,8 +946,12 @@ export class WorkCenterSelector {
             slot.start <= nextWorkingInstant(capacity.windows, earliestMs)
         });
 
-        // Commit in-run so subsequent operations see this placement
-        capacity.reservations.push({ startAt: slot.start, endAt: slot.end });
+        // Commit in-run so subsequent operations see this placement. An op
+        // with nothing left to run holds no time, and a zero-length point
+        // would still read as busy to any later span that crosses it.
+        if (slot.end > slot.start) {
+          capacity.reservations.push({ startAt: slot.start, endAt: slot.end });
+        }
         this.plannedReservations.push({
           resourceKind: "WorkCenter",
           resourceId: wcId,

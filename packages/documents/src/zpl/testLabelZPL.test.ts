@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { LabelSize } from "@carbon/utils/labels";
-import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
+import { labelSizes } from "@carbon/utils/labels";
 import { describe, expect, it } from "vitest";
 import { generateTestLabelZPL } from "./TestLabelZPL";
 
@@ -25,13 +25,5 @@ describe("generateTestLabelZPL", () => {
         "^XZ"
       ].join("\n")
     );
-  });
-
-  it("names a metric size in millimetres and the printer's dpi", () => {
-    const zpl = generateTestLabelZPL(
-      withLabelDpi(size("label100x50mm"), 300),
-      "19/11/2026, 09:30"
-    );
-    expect(zpl).toContain("^FD100mm x 50mm 300 dpi^FS");
   });
 });

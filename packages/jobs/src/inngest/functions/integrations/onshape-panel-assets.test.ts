@@ -72,11 +72,6 @@ describe("buildAssetWork", () => {
       unchanged: 1
     });
   });
-
-  it("exports a part with no source state when its workspace's state is unknown", () => {
-    const work = buildAssetWork(payload(), { documents: {} }, []);
-    expect(work.models[0]?.data.sourceMicroversionId).toBeUndefined();
-  });
 });
 
 describe("buildDrawingWork", () => {

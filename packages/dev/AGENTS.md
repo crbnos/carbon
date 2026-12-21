@@ -28,6 +28,7 @@ cd packages/dev && pnpm exec vitest list
 - Commands and their flags: `src/main.ts`, then `src/commands/`.
 - What a worktree's stack is (root, slug, mode, slot, ports): `currentStack`.
 - Stack boot: `src/commands/up.ts`.
+- Starting Docker when it is down: `ensureDockerRunning` (`src/services/compose.ts`), then `startLocalDocker` (`src/services/docker-runtime.ts`).
 - The one database pipeline: `databaseTasks`.
 - The one teardown: `teardown`.
 - Idle sleep and wake: `superviseIdle`, with the files named in `stack-state.js`.
@@ -36,7 +37,7 @@ cd packages/dev && pnpm exec vitest list
 
 - Slot — a worktree's port block, in `~/.carbon/dev-ports.json`. `crbn down --purge` releases it. `crbn reset` keeps it.
 - Shared mode — the default. Postgres, Redis, Storage and mail run once per machine in the compose project `crbn-shared`. Each worktree has its own database, `wt_<slug>`. `crbn up --isolated` gives a worktree a private stack. See `packages/dev/docs/dev-shared-services.md`.
-- Service schemas — migrations write into tables that Storage, GoTrue and Realtime build on first boot. A migrate waits for all three, not for Postgres only. A bump of one of those images means regenerating `packages/dev/docker/service-schemas.sql` (`crbn migrate --dump-service-schemas`).
+- Service schemas — migrations write into tables that Storage, GoTrue and Realtime build on first boot. A migrate waits for all three, not for Postgres only. A bump of one of those images means regenerating `packages/dev/docker/service-schemas.sql`: `CI=1 crbn migrate --no-regen --dump-service-schemas` on a machine with no crbn stack. The command refuses without `CI`, and `.github/workflows/service-schemas.yml` fails a pull request whose file is stale.
 - Hibernation — after 30 minutes with no ERP or MES request, `crbn up` stops the containers; after 120 it stops the dev servers. The next request wakes them (about 8 s, or about 40 s for the dev servers). `psql` and scripts do not count as traffic. `CRBN_IDLE_MINUTES`, `CRBN_APPS_IDLE_MINUTES` and `--no-hibernate` change it.
 - Heavy lock — `bin/heavy-lock` runs the `erp` typecheck, `generate:mcp` and `check:manifest` one at a time across every worktree. A waiting run prints the holder.
 - `crbn init` — provisions a worktree (slug, env sync, skills). It does not boot the stack; `crbn up` writes the ports and `.env.local`.
@@ -59,7 +60,7 @@ cd packages/dev && pnpm exec vitest list
 - database — `crbn up` and `crbn migrate` apply its migrations, then regenerate types.
 - harness — runs builds under `crbn up --run`, which ties the stack's life to one command.
 - Root scripts — `scripts/restore-database.sh` holds the restore SQL, and `scripts/cloud-dev.sh` the cloud boot.
-- Vite patch — `patches/vite@8.3.3.patch`. A Vite upgrade fails `pnpm install` until the patch is redone or dropped.
+- Vite patch — `patches/vite@8.3.7.patch`. A Vite upgrade fails `pnpm install` until the patch is redone or dropped.
 - Compose — every service has `restart: on-failure`, so a stack does not come back after a Docker restart. Only `crbn up` starts it. Images are pinned by digest: a bump changes the tag and the digest.
 
 ## Typecheck

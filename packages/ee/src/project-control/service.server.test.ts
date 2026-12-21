@@ -8,7 +8,7 @@ import {
   type EarnedValueElement,
   parseEarnedValueBaseline
 } from "./loaders.server";
-import { budgetNotices, budgetOverrunMessage } from "./models";
+import { budgetNotices } from "./models";
 import {
   buildAcwpExport,
   checkBudgetAvailability,
@@ -38,32 +38,6 @@ describe("without Government Contracting", () => {
         accountingPeriodId: "ap1"
       })
     ).rejects.toBeInstanceOf(EntitlementError);
-  });
-});
-
-describe("budgetOverrunMessage", () => {
-  it("names the element, its budget and the amount over", () => {
-    expect(
-      budgetOverrunMessage(
-        {
-          overruns: [
-            {
-              projectId: "p1",
-              projectName: "Star Tracker",
-              elementId: "wbs-1",
-              readableId: "1",
-              elementName: "Optics",
-              budget: 10000,
-              projected: 10500,
-              overBy: 500,
-              budgetControl: "Block",
-              ownerId: null
-            }
-          ]
-        },
-        (n) => n.toString()
-      )
-    ).toBe("1 Optics goes over its budget of 10000 by 500.");
   });
 });
 

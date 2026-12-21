@@ -882,6 +882,8 @@ export default function SchedulePeopleRoute() {
               absences={weekAbsences}
               employeeShiftId={employeeShiftId}
               employeeAbilityNames={employeeAbilityNames}
+              requiredAbilities={requiredAbilities}
+              employeeAbilities={employeeAbilities}
             />
           ) : (
             <PeopleBoard

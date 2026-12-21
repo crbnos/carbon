@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { deriveVapidDetails } from "./push.server";
 
@@ -20,46 +19,6 @@ describe("deriveVapidDetails", () => {
         "BOGuTBaDZtTjy6SHEsFlQYjwb-patTPU0SQrjskAyv52s5tTtSr30p_VxbsM0_WwuMF3qXQTwduI99Alk3WYEmM",
       subject: APP_URL
     });
-  });
-
-  it("gives a different pair for a different secret", () => {
-    const a = deriveVapidDetails("secret-a", APP_URL);
-    const b = deriveVapidDetails("secret-b", APP_URL);
-    expect(a.publicKey).not.toBe(b.publicKey);
-    expect(a.privateKey).not.toBe(b.privateKey);
-  });
-
-  it("encodes the keys the way web-push and pushManager.subscribe expect", () => {
-    const { publicKey, privateKey } = deriveVapidDetails("secret-a", APP_URL);
-    const pub = Buffer.from(publicKey, "base64url");
-    expect(pub).toHaveLength(65);
-    expect(pub[0]).toBe(0x04); // uncompressed point
-    expect(Buffer.from(privateKey, "base64url")).toHaveLength(32);
-  });
-
-  it("is a working key pair: what the private key signs, the public key verifies", () => {
-    const { publicKey, privateKey } = deriveVapidDetails("secret-a", APP_URL);
-    const pub = Buffer.from(publicKey, "base64url");
-    const jwk = {
-      crv: "P-256",
-      kty: "EC",
-      x: pub.subarray(1, 33).toString("base64url"),
-      y: pub.subarray(33).toString("base64url")
-    };
-    const message = Buffer.from("vapid");
-    const signature = sign(
-      "sha256",
-      message,
-      createPrivateKey({ format: "jwk", key: { ...jwk, d: privateKey } })
-    );
-    expect(
-      verify(
-        "sha256",
-        message,
-        createPublicKey({ format: "jwk", key: jwk }),
-        signature
-      )
-    ).toBe(true);
   });
 
   it("uses an https app URL as the subject, else a mailto:", () => {

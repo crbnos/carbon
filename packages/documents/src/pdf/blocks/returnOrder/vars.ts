@@ -2,10 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils/date";
 import { distinctItemText } from "@carbon/utils/items";
 import type { RowVars } from "../../../template";
 import type { Company } from "../../../types";
+import {
+  type DocumentFormats,
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../../../utils/formats";
 import { getCountryName } from "../../../utils/shared";
 import { addressVars, companyVars, str } from "../textVars";
 
@@ -35,11 +39,11 @@ export function returnOrderVars<P extends string, Q extends string>(data: {
   other: { prefix: Q; address?: ReturnOrderAddress | null };
   company: Company;
   currencyCode: string | null;
-  locale: string;
+  formats: DocumentFormats;
   numberFormatter: Intl.NumberFormat;
 }) {
   const date = (value: string | null | undefined) =>
-    formatDate(value, undefined, data.locale);
+    formatDocumentDate(value, data.formats);
   const total = data.lines.reduce(
     (sum, line) => sum + (line.quantity ?? 0) * (line.unitPrice ?? 0),
     0
@@ -93,14 +97,17 @@ export interface ReturnOrderLine {
 
 export function buildReturnOrderLineVars(
   line: ReturnOrderLine,
-  rateFormatter: Intl.NumberFormat
+  {
+    rateFormatter,
+    formats
+  }: { rateFormatter: Intl.NumberFormat; formats: DocumentFormats }
 ): RowVars<"salesReturnOrder", "line"> {
   const itemId = line.item?.readableIdWithRevision;
   return {
     "line.number": str(line.lineNumber),
     "line.itemId": str(itemId),
     "line.itemName": str(distinctItemText(itemId, line.item?.name)),
-    "line.quantity": str(line.quantity ?? 0),
+    "line.quantity": formatDocumentQuantity(line.quantity ?? 0, formats),
     "line.unit": line.unitOfMeasureCode ?? "EA",
     "line.unitPrice": rateFormatter.format(line.unitPrice ?? 0),
     "line.reason": str(line.returnReason?.name)

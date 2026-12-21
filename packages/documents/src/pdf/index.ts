@@ -25,6 +25,7 @@ import JobTravelerPDF, { JobTravelerPageContent } from "./JobTravelerPDF";
 import KanbanLabelPDF from "./KanbanLabelPDF";
 import PackingSlipPDF from "./PackingSlipPDF";
 import { DOCUMENT_PDFS } from "./preview-documents";
+import ProductionRecordPDF from "./ProductionRecordPDF";
 import ProductLabelPDF from "./ProductLabelPDF";
 import type { ProjectReaderSection } from "./ProjectReaderPDF";
 import ProjectReaderPDF from "./ProjectReaderPDF";
@@ -33,6 +34,11 @@ import { SAMPLE_PURCHASE_RETURN_ORDER } from "./purchaseReturnOrder.samples";
 import PurchaseReturnOrderPDF from "./PurchaseReturnOrderPDF";
 import PurchasingRfqPDF from "./PurchasingRfqPDF";
 import QuotePDF from "./QuotePDF";
+import {
+  type SalesInvoiceEmailSummary,
+  salesInvoiceEmailSummary
+} from "./salesInvoiceEmailSummary";
+import type { SalesInvoicePDFProps } from "./SalesInvoicePDF";
 import SalesInvoicePDF from "./SalesInvoicePDF";
 import { SAMPLE_SALES_ORDER } from "./salesOrder.samples";
 import SalesOrderPDF from "./SalesOrderPDF";
@@ -50,12 +56,23 @@ import { SAMPLE_TRACKING_LABEL } from "./trackingLabel.samples";
 
 export { documentChrome } from "./blocks/documentChrome";
 export type {
+  ProductionRecordIdentification,
+  ProductionRecordPrint,
+  ProductionRecordPrintColumn,
+  ProductionRecordPrintTable,
+  ProductionRecordSignature,
+  ProductionRecordSuperseded,
+  ProductionRecordTableKey
+} from "./blocks/productionRecord";
+export type {
   BatchListMember,
   ContractFinancingEventRow,
   ContractFinancingRow,
   JobTravelerMaterial,
   ProjectReaderSection,
   PurchaseOrderApproval,
+  SalesInvoiceEmailSummary,
+  SalesInvoicePDFProps,
   ServiceJobEstimate,
   ServiceJobEstimateLine
 };
@@ -74,6 +91,7 @@ export {
   JobTravelerPDF,
   KanbanLabelPDF,
   PackingSlipPDF,
+  ProductionRecordPDF,
   ProductLabelPDF,
   ProjectReaderPDF,
   PurchaseOrderPDF,
@@ -89,6 +107,7 @@ export {
   SAMPLE_SALES_RETURN_ORDER,
   SAMPLE_TRACKING_LABEL,
   SalesInvoicePDF,
+  salesInvoiceEmailSummary,
   SalesOrderPDF,
   SalesReturnOrderPDF,
   ServiceJobEstimatePDF,

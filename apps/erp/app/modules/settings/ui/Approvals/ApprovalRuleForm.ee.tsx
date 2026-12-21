@@ -6,7 +6,8 @@ import type { ApprovalRule } from "@carbon/ee/approvals";
 import {
   type ApprovalDocumentType,
   approvalDocumentTypesWithAmounts,
-  approvalRuleValidator
+  approvalRuleValidator,
+  listedPersonCanApprove
 } from "@carbon/ee/approvals";
 import {
   Boolean as FormBoolean,
@@ -29,8 +30,10 @@ import {
 import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useMemo } from "react";
 import { Employee, Users } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
+import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 
 type ApprovalRuleFormProps = {
@@ -52,6 +55,15 @@ const ApprovalRuleForm = ({
     company: { baseCurrencyCode }
   } = useUser();
   const currencyDecimals = useCurrencyDecimals(baseCurrencyCode);
+  const [people] = usePeople();
+  const approverFilters = useMemo(
+    () => ({
+      excludedIds: people
+        .filter((person) => !listedPersonCanApprove(person))
+        .map((person) => person.id)
+    }),
+    [people]
+  );
   const isEditing = !!rule?.id;
   const isDisabled = !permissions.has({ "settings.approvalRules": "Edit" });
   const effectiveDocumentType = rule?.documentType || documentType;
@@ -128,6 +140,7 @@ const ApprovalRuleForm = ({
                 name="approverGroupIds"
                 label={t`Who Can Approve`}
                 type="employee"
+                queryFilters={approverFilters}
                 placeholder={t`Select groups or individuals`}
                 helperText={t`All members of selected groups and selected individuals will be able to approve requests`}
               />
@@ -135,6 +148,7 @@ const ApprovalRuleForm = ({
               <Employee
                 name="defaultApproverId"
                 label={t`Default Approver`}
+                isSelectable={listedPersonCanApprove}
                 placeholder={t`Select a default approver`}
               />
 

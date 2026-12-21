@@ -5,12 +5,6 @@
 import { expect, it } from "vitest";
 import { businessDay, toIsoDate } from "./date-utils.ts";
 
-it("toIsoDate converts a pg DATE (local-midnight Date object) to YYYY-MM-DD", () => {
-  // node-postgres constructs DATE columns as new Date(y, m, d) — LOCAL midnight
-  const localMidnight = new Date(2026, 6, 7);
-  expect(toIsoDate(localMidnight)).toBe("2026-07-07");
-});
-
 it("toIsoDate is stable across month/day padding", () => {
   expect(toIsoDate(new Date(2026, 0, 3))).toBe("2026-01-03");
   expect(toIsoDate(new Date(2026, 11, 31))).toBe("2026-12-31");

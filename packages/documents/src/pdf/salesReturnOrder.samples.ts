@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+
 /**
  * Sample data for previewing the Sales Return Order (RMA) template. Cast to
  * `any` — it only needs the fields the blocks read.
@@ -104,5 +106,5 @@ export const SAMPLE_SALES_RETURN_ORDER = {
       }
     ]
   },
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

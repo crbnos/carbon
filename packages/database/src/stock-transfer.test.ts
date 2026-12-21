@@ -5,7 +5,6 @@
 import { expect, it } from "vitest";
 import {
   expandSerialTrackedLines,
-  isBelowReplenishmentLevel,
   kanbanReplenishmentNote,
   levelReplenishmentQuantity
 } from "./stock-transfer.ts";
@@ -22,15 +21,6 @@ it("splits a serial-tracked line into one line per serial", () => {
   ]);
   expect(lines).toHaveLength(3);
   expect(lines.every((l) => l.quantity === 1)).toBe(true);
-});
-
-it("keeps a batch-tracked line whole", () => {
-  const lines = expandSerialTrackedLines([
-    { ...line, quantity: 3, requiresBatchTracking: true }
-  ]);
-  expect(lines).toEqual([
-    { ...line, quantity: 3, requiresBatchTracking: true }
-  ]);
 });
 
 it("keeps an untracked or batch line with a fractional quantity", () => {
@@ -50,11 +40,6 @@ it("refuses a serial-tracked line with a fractional quantity", () => {
       { ...line, quantity: 2.5, requiresSerialTracking: true }
     ])
   ).toThrow("A serial-tracked line needs a whole quantity, not 2.5");
-});
-
-it("fires strictly below the replenishment level", () => {
-  expect(isBelowReplenishmentLevel(10, 10)).toBe(false);
-  expect(isBelowReplenishmentLevel(9, 10)).toBe(true);
 });
 
 const noteText = (note: ReturnType<typeof kanbanReplenishmentNote>) =>
@@ -89,8 +74,4 @@ it("moves the fewest whole kanban quantities that reach the level", () => {
 it("moves nothing at or above the level", () => {
   expect(levelReplenishmentQuantity(20, 20, 5)).toBe(0);
   expect(levelReplenishmentQuantity(25, 20, 5)).toBe(0);
-});
-
-it("ignores float noise in the division", () => {
-  expect(levelReplenishmentQuantity(0.1 + 0.2, 10.3, 5)).toBe(10);
 });

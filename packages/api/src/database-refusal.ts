@@ -11,12 +11,12 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
-  databaseReason,
+  classify,
+  type DatabaseErrorKind,
   type FailureReason,
-  type FailureReasonCode,
   reasonText
-} from "@carbon/utils/error-reason";
-import type { ErrorCategory } from "./service-fn.server";
+} from "@carbon/database/database-error";
+import type { ErrorCategory } from "./error-status";
 
 export type DatabaseRefusal = {
   category: ErrorCategory;
@@ -24,9 +24,9 @@ export type DatabaseRefusal = {
   reason: FailureReason;
 };
 
-// The category of each reason a database refusal can stand for. The reason
-// and its English text come from `@carbon/utils`, which the browser shares.
-const CATEGORIES: Partial<Record<FailureReasonCode, ErrorCategory>> = {
+// The category of each kind of database failure, or null for one the caller
+// cannot fix: it is an `internal` error, with its text for the log only.
+const CATEGORIES: Record<DatabaseErrorKind, ErrorCategory | null> = {
   duplicate: "conflict",
   stillUsed: "conflict",
   noMatch: "conflict",
@@ -34,25 +34,19 @@ const CATEGORIES: Partial<Record<FailureReasonCode, ErrorCategory>> = {
   breaksRule: "validation",
   badValue: "validation",
   forbidden: "forbidden",
-  notFound: "notFound"
+  notFound: "notFound",
+  // A write that changed nothing: row-level security, or a record that is gone.
+  notApplied: null,
+  // A RAISE in our SQL: its text was written for the person.
+  raised: "rule",
+  // A retry, a wait or a sign-in gets past these.
+  contention: "conflict",
+  unavailable: "unavailable",
+  unauthenticated: "unauthenticated",
+  schemaMismatch: null,
+  aborted: null,
+  defect: null
 };
-
-// A trigger's own text (a `raw` reason) under the constraint code it raised.
-const AUTHORED_CATEGORIES: Record<string, ErrorCategory> = {
-  "23503": "conflict",
-  "23514": "validation",
-  "42501": "forbidden"
-};
-
-function authoredCategory(error: unknown): ErrorCategory | undefined {
-  for (const candidate of [error, (error as { cause?: unknown })?.cause]) {
-    const code = (candidate as { code?: unknown } | null | undefined)?.code;
-    if (typeof code === "string" && code in AUTHORED_CATEGORIES) {
-      return AUTHORED_CATEGORIES[code];
-    }
-  }
-  return undefined;
-}
 
 /**
  * The refusal a database error stands for, or null when it is not one the
@@ -60,12 +54,10 @@ function authoredCategory(error: unknown): ErrorCategory | undefined {
  * deep, for an error that wraps the driver's.
  */
 export function databaseRefusal(error: unknown): DatabaseRefusal | null {
-  const reason = databaseReason(error);
-  const category =
-    reason &&
-    (reason.code === "raw" ? authoredCategory(error) : CATEGORIES[reason.code]);
-  return reason && category
-    ? { category, message: reasonText(reason), reason }
+  const failure = classify(error);
+  const category = failure && CATEGORIES[failure.kind];
+  return category && failure.reason
+    ? { category, message: reasonText(failure.reason), reason: failure.reason }
     : null;
 }
 

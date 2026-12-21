@@ -184,6 +184,15 @@ export default defineConfig(({ command, isSsrBuild, mode }) => {
          * like `canvas` above.
          */
         ws: path.resolve(import.meta.dirname, "app/ssr-shims/ws-stub.cjs"),
+        /**
+         * unzipper (under exceljs) require()s `@aws-sdk/client-s3` inside
+         * `Open.s3_v3` without depending on it: the same failure as `ws`.
+         * Nothing here calls that function.
+         */
+        "@aws-sdk/client-s3": path.resolve(
+          import.meta.dirname,
+          "app/ssr-shims/aws-client-s3-stub.cjs"
+        ),
         // Directory (not index.ts) so subpath imports like
         // `@carbon/utils/favicon` resolve to `src/favicon.ts`.
         "@carbon/utils": path.resolve(import.meta.dirname, "../../packages/utils/src"),

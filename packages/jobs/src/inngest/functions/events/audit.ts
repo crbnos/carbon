@@ -395,9 +395,9 @@ export async function writeAuditEvent(
 export const auditFunction = inngest.createFunction(
   {
     id: "event-handler-audit",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/event-audit" }
   },
-  { event: "carbon/event-audit" },
   async ({ event, step, logger }) => {
     const payload = AuditPayloadSchema.parse(event.data);
 

@@ -10,6 +10,7 @@ paths:
   - "apps/erp/app/modules/{production,purchasing}/ui/Planning/**"
   - "apps/erp/app/modules/production/production.utils.ts"
   - "packages/database/supabase/migrations/*planned-order*.sql"
+  - "packages/database/supabase/migrations/*planning-action*.sql"
   - "apps/erp/app/modules/settings/ui/Planning/**"
   - "apps/erp/app/routes/x+/production+/planning*.tsx"
   - "apps/erp/app/routes/x+/purchasing+/planning*.tsx"

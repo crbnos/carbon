@@ -15,7 +15,7 @@ import {
   glBalance,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
@@ -25,7 +25,7 @@ import { invokePosting } from "~/modules/shared/shared.service";
  *  before the cutover, with 30.00 of it relieved by a Cost Relief row the
  *  revenue run planned before the cutover. */
 async function projectCostBeforeCutover(company: UnbookedCompany) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({

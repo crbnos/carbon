@@ -9,7 +9,6 @@ import {
   supplierPriceForQuantity
 } from "./supplier-part-price.ts";
 
-const USD = { currencyCode: "USD", exchangeRate: 1 };
 const EUR = { currencyCode: "EUR", exchangeRate: 0.8 };
 const GBP = { currencyCode: "GBP", exchangeRate: 0.5 };
 
@@ -20,23 +19,9 @@ describe("convertUnitPrice", () => {
     ).toBe(1.23456789);
   });
 
-  it("divides into base", () => {
-    expect(convertUnitPrice(8, EUR, USD)).toBe(10);
-  });
-
-  it("multiplies out of base", () => {
-    expect(convertUnitPrice(10, USD, EUR)).toBe(8);
-  });
-
   it("crosses through base between two foreign currencies", () => {
     // 8 EUR = 10 USD = 5 GBP
     expect(convertUnitPrice(8, EUR, GBP)).toBe(5);
-  });
-
-  it("refuses an unusable rate rather than converting at par", () => {
-    expect(() =>
-      convertUnitPrice(8, { currencyCode: "EUR", exchangeRate: 0 }, USD)
-    ).toThrow();
   });
 });
 

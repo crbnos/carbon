@@ -138,7 +138,8 @@ const Cell = <T extends object>({
             : null}
         </div>
       ) : (
-        <div ref={ref}>
+        // Ellipsis on the text's own box; the padding keeps focus rings unclipped.
+        <div ref={ref} className="-m-1.5 truncate p-1.5">
           <CellContent cell={cell} />
           {showEditAffordance && (
             <LuPencil

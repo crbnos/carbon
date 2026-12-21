@@ -68,17 +68,18 @@ import {
   isJobLocked
 } from "../../production.models";
 import type { JobProjectCharge } from "../../production.service";
-import type { Job } from "../../types";
+import type { Job, JobMakeMethod } from "../../types";
 import { getDeadlineIcon } from "./Deadline";
 
 const JobProperties = () => {
-  const { jobId } = useParams();
+  const { jobId, methodId } = useParams();
   const { t } = useLingui();
   if (!jobId) throw new Error("jobId not found");
 
   const routeData = useRouteData<{
     job: Job;
     projectCharge?: JobProjectCharge | null;
+    createdByMrp?: boolean;
     tags: { name: string }[];
     trackedEntities: Promise<{
       data: TrackedEntity[] | null;
@@ -86,6 +87,27 @@ const JobProperties = () => {
       lastReadableId: string | null;
     }>;
   }>(path.to.job(jobId));
+
+  const makeMethodData = useRouteData<{ makeMethod: JobMakeMethod }>(
+    methodId ? path.to.jobMakeMethod(jobId, methodId) : ""
+  );
+  // On a sub-assembly's page, the part and its picture are the
+  // sub-assembly's. Every other field belongs to the job.
+  const subAssembly = makeMethodData?.makeMethod?.parentMaterialId
+    ? makeMethodData.makeMethod
+    : null;
+  const part = subAssembly
+    ? {
+        itemId: subAssembly.itemId,
+        thumbnailPath:
+          subAssembly.thumbnailPath ?? subAssembly.modelUpload?.thumbnailPath,
+        modelId: subAssembly.modelUpload?.id
+      }
+    : {
+        itemId: routeData?.job?.itemId,
+        thumbnailPath: routeData?.job?.thumbnailPath,
+        modelId: routeData?.job?.modelId
+      };
 
   const unlinkDisclosure = useDisclosure();
 
@@ -275,15 +297,48 @@ const JobProperties = () => {
             </Tooltip>
           </HStack>
         </HStack>
-        <span className="text-sm">{routeData?.job?.jobId}</span>
-        {routeData?.job?.thumbnailPath && routeData?.job?.itemId && (
+        <ValidatedForm
+          key={part.itemId}
+          defaultValues={{ itemId: part.itemId ?? undefined }}
+          validator={z.object({
+            itemId: z.string().min(1, { message: "Item is required" })
+          })}
+          className="w-full"
+        >
+          {subAssembly ? (
+            <Item
+              name="itemId"
+              inline
+              isReadOnly
+              includeInactive
+              type={subAssembly.itemType as MethodItemType}
+            />
+          ) : (
+            <Item
+              name="itemId"
+              inline
+              isReadOnly={isDisabled}
+              type={type}
+              locationId={routeData?.job?.locationId ?? undefined}
+              validItemTypes={["Part", "Tool"]}
+              onChange={(value) => {
+                onUpdate("itemId", value?.value ?? null);
+              }}
+              onTypeChange={(value) => {
+                setType(value as MethodItemType);
+              }}
+            />
+          )}
+        </ValidatedForm>
+        {part.thumbnailPath && part.itemId && (
           <ItemThumbnailUpload
-            path={routeData.job.thumbnailPath}
-            itemId={routeData.job.itemId}
-            modelId={routeData.job.modelId}
+            path={part.thumbnailPath}
+            itemId={part.itemId}
+            modelId={part.modelId}
             isReadOnly
           />
         )}
+        <span className="text-sm">{routeData?.job?.jobId}</span>
       </VStack>
 
       <VStack spacing={2}>
@@ -434,28 +489,6 @@ const JobProperties = () => {
         isReadOnly={!canUpdate}
       />
 
-      <ValidatedForm
-        defaultValues={{ itemId: routeData?.job?.itemId ?? undefined }}
-        validator={z.object({
-          itemId: z.string().min(1, { message: "Item is required" })
-        })}
-        className="w-full"
-      >
-        <Item
-          name="itemId"
-          inline
-          isReadOnly={isDisabled}
-          type={type}
-          locationId={routeData?.job?.locationId ?? undefined}
-          validItemTypes={["Part", "Tool"]}
-          onChange={(value) => {
-            onUpdate("itemId", value?.value ?? null);
-          }}
-          onTypeChange={(value) => {
-            setType(value as MethodItemType);
-          }}
-        />
-      </ValidatedForm>
       <ValidatedForm
         defaultValues={{ quantity: routeData?.job?.quantity ?? undefined }}
         validator={z.object({
@@ -691,6 +724,11 @@ const JobProperties = () => {
           Created By
         </span>
         <EmployeeAvatar employeeId={routeData?.job?.createdBy ?? null} />
+        {routeData?.createdByMrp && (
+          <span className="text-xs text-muted-foreground">
+            {t`Made by MRP`}
+          </span>
+        )}
       </VStack>
 
       <CustomFormInlineFields

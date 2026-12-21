@@ -416,7 +416,7 @@ function FieldRow({
           <span>{label}</span>
 
           {description && (
-            <TooltipProvider delayDuration={50}>
+            <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger>
                   <LuInfo />
@@ -569,7 +569,7 @@ function EnumMappingStep({
               <span className="text-sm font-medium">
                 <Trans>{unmatchedValues.length} values missing</Trans>
               </span>
-              <TooltipProvider delayDuration={50}>
+              <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger className="w-fit text-left text-xs text-muted-foreground">
                     <Trans>View missing values</Trans>
@@ -623,7 +623,7 @@ function EnumMappingStep({
                     {csvValue}
                   </div>
                   {csvValue === "Default" && (
-                    <TooltipProvider delayDuration={50}>
+                    <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger className="flex-shrink-0">
                           <LuInfo className="text-muted-foreground" />

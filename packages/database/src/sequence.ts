@@ -8,14 +8,12 @@ import { type Kysely, sql, type Transaction } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
 import {
   asWeekNumbering,
-  interpolateSequenceFormat,
-  type WeekNumbering
+  interpolateSequenceFormat
 } from "./sequence-tokens.ts";
 import {
   asSerialNumberTiming,
   type SerialNumberTiming
 } from "./serial-number-timing.ts";
-import { getCompanyTimeZone } from "./timezone.ts";
 
 export async function getNextSequence(
   trx: Transaction<KyselyDatabase>,
@@ -50,7 +48,26 @@ export async function getNextSequences(
     })
     .where("table", "=", tableName)
     .where("companyId", "=", companyId)
-    .returning(["next", "step", "prefix", "suffix", "size"])
+    // The date tokens' calendar, in the same round trip. Subqueries, not a
+    // join: a company with no settings row still gets its number. The same
+    // reads get_next_sequence and get_next_serial_numbers make in SQL.
+    .returning((eb) => [
+      "next",
+      "step",
+      "prefix",
+      "suffix",
+      "size",
+      eb
+        .selectFrom("company")
+        .select("timezone")
+        .where("id", "=", companyId)
+        .as("timezone"),
+      eb
+        .selectFrom("companySettings")
+        .select("sequenceWeekNumbering")
+        .where("id", "=", companyId)
+        .as("weekNumbering")
+    ])
     .executeTakeFirstOrThrow();
 
   const { prefix, suffix, next, step, size } = sequence;
@@ -58,29 +75,17 @@ export async function getNextSequences(
   if (!Number.isInteger(step)) throw new Error("Step is not an integer");
   if (!Number.isInteger(size)) throw new Error("Size is not an integer");
 
-  const timezone = await getCompanyTimeZone(trx, companyId);
-  const weekNumbering = await getSequenceWeekNumbering(trx, companyId);
   const { prefix: derivedPrefix, suffix: derivedSuffix } =
-    interpolateSequenceFormat(prefix, suffix, { timezone, weekNumbering });
+    interpolateSequenceFormat(prefix, suffix, {
+      timezone: sequence.timezone ?? "UTC",
+      weekNumbering: asWeekNumbering(sequence.weekNumbering)
+    });
   const first = next! - step! * (count - 1);
   return Array.from(
     { length: count },
     (_, index) =>
       `${derivedPrefix}${(first + step! * index).toString().padStart(size!, "0")}${derivedSuffix}`
   );
-}
-
-// The same read get_next_sequence and get_next_serial_numbers make in SQL.
-async function getSequenceWeekNumbering(
-  trx: Transaction<KyselyDatabase>,
-  companyId: string
-): Promise<WeekNumbering> {
-  const settings = await trx
-    .selectFrom("companySettings")
-    .select("sequenceWeekNumbering")
-    .where("id", "=", companyId)
-    .executeTakeFirst();
-  return asWeekNumbering(settings?.sequenceWeekNumbering);
 }
 
 export async function getNextRevisionSequence(

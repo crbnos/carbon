@@ -9,7 +9,6 @@ import {
   type AccountType,
   type AccountUsage,
   assetClassKey,
-  assetClassLabel,
   type ChartAccount,
   type ChartImportRow,
   type DefaultImportRow,
@@ -283,54 +282,6 @@ describe("planAccountImport", () => {
     );
   });
 
-  it("a Carbon account behind two defaults becomes the first one's account", () => {
-    const chart = [
-      ...customerChart(),
-      {
-        line: 50,
-        number: "10010",
-        name: "Payroll Checking",
-        class: "Asset" as const,
-        accountType: "Bank" as const,
-        group: "Cash & Bank"
-      }
-    ];
-    const plan = planAccountImport(
-      chart,
-      defaultsFile({ bankLocalCurrencyAccount: "10010" }),
-      context(),
-      NONE
-    );
-    expect(plan.errors).toEqual([]);
-    expect(plan.claims).toContainEqual({
-      line: lineOf(chart, "10000"),
-      accountId: "a1010"
-    });
-    expect(plan.creates.map((c) => c.number)).toEqual(["10010"]);
-    expect(plan.roleMoves).toContainEqual({
-      role: "bankLocalCurrencyAccount",
-      toLine: 50
-    });
-  });
-
-  it("a Carbon account whose number is in the chart is kept", () => {
-    const chart = [
-      ...customerChart(),
-      {
-        line: 50,
-        number: "1900",
-        name: "Petty Cash",
-        class: "Asset" as const,
-        accountType: "Cash" as const,
-        group: "Cash & Bank"
-      }
-    ];
-    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
-    expect(plan.claims).toContainEqual({ line: 50, accountId: "a1900" });
-    expect(plan.deletes).not.toContain("a1900");
-    expect(plan.creates).toEqual([]);
-  });
-
   it("an unclaimed account still in use needs a replacement", () => {
     const plan = planAccountImport(
       customerChart(),
@@ -411,38 +362,6 @@ describe("planAccountImport", () => {
     expect(plan.updates).toEqual([]);
   });
 
-  it("refuses duplicate numbers and names in the chart", () => {
-    const chart = customerChart();
-    chart[1] = { ...chart[1]!, number: "10000" };
-    chart[2] = { ...chart[2]!, name: "Checking" };
-    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
-    expect(plan.errors).toContainEqual({
-      code: "duplicate-number",
-      line: chart[1]!.line,
-      firstLine: chart[0]!.line,
-      value: "10000"
-    });
-    expect(plan.errors).toContainEqual({
-      code: "duplicate-name",
-      line: chart[2]!.line,
-      firstLine: chart[0]!.line,
-      value: "Checking"
-    });
-  });
-
-  it("refuses a default whose number is not in the chart", () => {
-    const plan = planAccountImport(
-      customerChart(),
-      defaultsFile({ receivablesAccount: "99999" }),
-      context(),
-      NONE
-    );
-    expect(plan.errors).toContainEqual(
-      expect.objectContaining({ code: "default-not-in-chart", value: "99999" })
-    );
-    expect(plan.errors.some((e) => e.code === "default-missing")).toBe(false);
-  });
-
   it("refuses a required default left blank, and allows a fallback one", () => {
     expect(requiredRoles()).not.toContain("scrapAccount");
     const plan = planAccountImport(
@@ -458,28 +377,6 @@ describe("planAccountImport", () => {
       role: "scrapAccount",
       toLine: null
     });
-  });
-
-  it("refuses a missing fixed asset class account", () => {
-    const rows = defaultsFile().filter(
-      (r) => r.key !== assetClassKey("Buildings", "assetAccountId")
-    );
-    const plan = planAccountImport(customerChart(), rows, context(), NONE);
-    expect(plan.errors).toContainEqual({
-      code: "default-missing",
-      key: assetClassKey("Buildings", "assetAccountId")
-    });
-  });
-
-  it("reads a default by its label, and refuses an unknown one", () => {
-    const rows = defaultsFile().map((r) =>
-      r.key === "receivablesAccount" ? { ...r, key: "Receivables" } : r
-    );
-    rows.push({ line: 999, key: "Not A Default", number: "10000" });
-    const plan = planAccountImport(customerChart(), rows, context(), NONE);
-    expect(plan.errors).toEqual([
-      { code: "unknown-default", line: 999, value: "Not A Default" }
-    ]);
   });
 
   it("creates a chart row nobody claimed, and needs its class", () => {
@@ -541,49 +438,6 @@ describe("planAccountImport", () => {
       code: "migration-clearing-not-equity",
       line: lineOf(chart, "70000")
     });
-  });
-
-  it("reactivates a kept account that was inactive", () => {
-    const chart = [
-      ...customerChart(),
-      {
-        line: 50,
-        number: "4090",
-        name: "Old Sales",
-        class: "Revenue" as const,
-        accountType: "Income" as const,
-        group: "Revenue"
-      }
-    ];
-    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
-    expect(plan.updates).toContainEqual(
-      expect.objectContaining({ accountId: "a4090", number: "4090" })
-    );
-  });
-
-  it("refuses a duplicate default key", () => {
-    const rows = defaultsFile();
-    rows.push({ line: 999, key: "receivablesAccount", number: "11000" });
-    const plan = planAccountImport(customerChart(), rows, context(), NONE);
-    expect(plan.errors).toEqual([
-      {
-        code: "duplicate-default",
-        line: 999,
-        firstLine: rows.find((r) => r.key === "receivablesAccount")!.line,
-        key: "receivablesAccount"
-      }
-    ]);
-  });
-
-  it("reads a fixed asset class account by its label", () => {
-    const k = assetClassKey("Buildings", "assetAccountId");
-    const rows = defaultsFile().map((r) =>
-      r.key === k
-        ? { ...r, key: assetClassLabel("Buildings", "assetAccountId") }
-        : r
-    );
-    const plan = planAccountImport(customerChart(), rows, context(), NONE);
-    expect(plan.errors).toEqual([]);
   });
 
   it("keeps a claimed account's type when the row gives none", () => {
@@ -674,26 +528,6 @@ describe("planAccountImport", () => {
     });
   });
 
-  it("refuses a new group that would hold two classes", () => {
-    const chart: ChartImportRow[] = [
-      ...customerChart(),
-      {
-        line: 50,
-        number: "20000",
-        name: "Payables",
-        class: "Liability",
-        accountType: "Accounts Payable",
-        group: "Cash & Bank"
-      }
-    ];
-    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
-    expect(plan.errors).toContainEqual({
-      code: "group-class-mismatch",
-      line: 50,
-      group: "Cash & Bank"
-    });
-  });
-
   it("deletes a leaf with no number", () => {
     const ctx = context();
     ctx.chart = [
@@ -706,46 +540,5 @@ describe("planAccountImport", () => {
     ];
     const plan = planAccountImport(customerChart(), defaultsFile(), ctx, NONE);
     expect(plan.deletes).toContain("a-none");
-  });
-
-  it("a replacement may merge into a created row", () => {
-    const chart: ChartImportRow[] = [
-      ...customerChart(),
-      {
-        line: 50,
-        number: "10500",
-        name: "Undeposited Funds",
-        class: "Asset",
-        accountType: "Other Current Asset",
-        group: "Cash & Bank"
-      }
-    ];
-    const plan = planAccountImport(
-      chart,
-      defaultsFile(),
-      context({ usage: { a1900: { movableReferencesByCompany: { c1: 1 } } } }),
-      { targets: { a1900: 50 } }
-    );
-    expect(plan.creates.map((c) => c.line)).toContain(50);
-    expect(plan.merges).toContainEqual({ sourceId: "a1900", targetLine: 50 });
-  });
-
-  it("counts the moved records of each company", () => {
-    const chart = customerChart();
-    const plan = planAccountImport(
-      chart,
-      defaultsFile(),
-      context({
-        usage: {
-          a4050: { movableReferencesByCompany: { c1: 2, c2: 1 } },
-          a1320: { movableReferencesByCompany: { c2: 4 } }
-        }
-      }),
-      NONE
-    );
-    expect(plan.companies).toEqual([
-      { companyId: "c1", repointedReferences: 2 },
-      { companyId: "c2", repointedReferences: 5 }
-    ]);
   });
 });

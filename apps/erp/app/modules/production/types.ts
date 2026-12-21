@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { InferOk } from "@carbon/database/postgrest";
+import type { getProductionRecord } from "./production.server";
 import type {
   getActiveProductionEvents,
   getAssemblyComponentMappings,
@@ -33,6 +35,7 @@ import type {
   getMaintenanceSchedule,
   getMaintenanceScheduleItems,
   getMaintenanceSchedules,
+  getPauseReasons,
   getPlanningActions,
   getProcedure,
   getProcedureParameters,
@@ -42,6 +45,7 @@ import type {
   getProductionPlanning,
   getProductionProjections,
   getProductionQuantities,
+  getProductionRecordVersions,
   getScrapReasons,
   JobOperationBatchListMember
 } from "./production.service";
@@ -232,6 +236,10 @@ export type PlanningAction = NonNullable<
   Awaited<ReturnType<typeof getPlanningActions>>["data"]
 >[number];
 
+export type PauseReason = NonNullable<
+  Awaited<ReturnType<typeof getPauseReasons>>["data"]
+>[number];
+
 export type ScrapReason = NonNullable<
   Awaited<ReturnType<typeof getScrapReasons>>["data"]
 >[number];
@@ -387,3 +395,14 @@ export type JobReceiptTracking = {
     fixedAsset: boolean;
   })[];
 };
+
+export type ProductionRecordVersion = Awaited<
+  ReturnType<typeof getProductionRecordVersions>
+>[number];
+
+/** What `getProductionRecord` returns: the record on screen and its versions. */
+export type ProductionRecordPageData = InferOk<
+  Awaited<ReturnType<typeof getProductionRecord>>
+>;
+
+export type { ProductionRecordV1 } from "@carbon/database/production-record";

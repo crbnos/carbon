@@ -26,9 +26,12 @@ async function readByIds<Row>(
 }
 
 export const timeCardAutoCloseFunction = inngest.createFunction(
-  { id: "timecard-auto-close", retries: 2 },
-  // Run every Sunday at 11pm UTC (after weekly task at 9pm)
-  { cron: "0 23 * * 0" },
+  {
+    id: "timecard-auto-close",
+    retries: 2,
+    // Run every Sunday at 11pm UTC (after weekly task at 9pm)
+    triggers: { cron: "0 23 * * 0" }
+  },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
 

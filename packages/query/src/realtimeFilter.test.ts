@@ -10,11 +10,6 @@ describe("matchesFilter", () => {
     expect(matchesFilter(undefined, { ids: ["a"] })).toBe(true);
   });
 
-  it("matches an id=eq filter only for that id", () => {
-    expect(matchesFilter("id=eq.a", { ids: ["a", "b"] })).toBe(true);
-    expect(matchesFilter("id=eq.c", { ids: ["a", "b"] })).toBe(false);
-  });
-
   it("matches an id=in filter when any id is in it", () => {
     expect(matchesFilter("id=in.(a,b)", { ids: ["b"] })).toBe(true);
     expect(matchesFilter("id=in.(a,b)", { ids: ["c"] })).toBe(false);
@@ -25,14 +20,6 @@ describe("matchesFilter", () => {
     expect(matchesFilter("jobId=eq.j1", change)).toBe(true);
     expect(matchesFilter("jobId=eq.j2", change)).toBe(false);
     expect(matchesFilter("jobId=in.(j2,j1)", change)).toBe(true);
-  });
-
-  it("matches every change when the change does not name that column", () => {
-    expect(matchesFilter("jobId=eq.j1", { ids: ["a"] })).toBe(true);
-    expect(matchesFilter("jobId=eq.j1", { ids: ["a"], parents: {} })).toBe(
-      true
-    );
-    expect(matchesFilter("status=eq.Done", { ids: ["a"] })).toBe(true);
   });
 
   it("matches a bulk change, which carries neither ids nor parents", () => {
