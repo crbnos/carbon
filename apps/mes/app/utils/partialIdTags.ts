@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { equals, RoundingMode, round } from "@carbon/database/precision";
+import type { ShouldRevalidateFunctionArgs } from "react-router";
+import { path } from "#/utils/path";
 
 /** The most tags one log saves. The tag route refuses more. */
 export const MAX_PARTIAL_ID_TAGS = 200;
@@ -92,4 +94,21 @@ export function readCompletion(data: unknown): CompletionResult {
     };
   }
   return { status: "unknown" };
+}
+
+/**
+ * Whether the operation and assembly pages skip their reload after an action,
+ * so the Log Completed dialog stays mounted to save its tags. A log that
+ * finishes the job's last operation completes the job, and the reload's floor
+ * rule would send the operator away before the tags are saved. Close opens the
+ * next page instead. The tag save changes nothing those pages show.
+ */
+export function keepsPageForPartialIdTags({
+  formAction,
+  actionResult
+}: Pick<ShouldRevalidateFunctionArgs, "formAction" | "actionResult">): boolean {
+  if (formAction === path.to.partialIdTagsNew) return true;
+  if (formAction !== path.to.complete) return false;
+  const result = readCompletion(actionResult);
+  return result.status === "logged" && result.redirectTo !== null;
 }

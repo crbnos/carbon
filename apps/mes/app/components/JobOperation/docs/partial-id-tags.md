@@ -24,7 +24,7 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 ## Where to start reading
 
 - The dialog: `PartialIdTagFields.tsx` (`usePartialIdTagDraft`, `PartialIdTagFields`, `PartialIdTagsOutcome`), under the switch in `QuantityModal.tsx`. The split and the line checks: `apps/mes/app/utils/partialIdTags.ts`.
-- The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed` and `redirectTo` instead of a redirect, so the dialog stays open to save its tags.
+- The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed` and `redirectTo` instead of a redirect, so the dialog stays open to save its tags. The operation and assembly pages skip their reload after a log that finishes and after the tag save (`keepsPageForPartialIdTags`): a finished last operation completes the job, and the reload's floor rule would leave the page first.
 - The save: `savePartialIdTags` (`apps/mes/app/services/partial-id-tags.server.ts`), from `x+/partial-id-tags.new.tsx`. It inserts the rows as the operator, then queues one print job per tag.
 - The list, Reprint and Void: `PartialIdTagsModal.tsx`, from More actions in `JobOperation.tsx`. The void: `voidPartialIdTag` (`apps/mes/app/services/partial-id-tags.service.ts`).
 - The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `generatePartialIdTagZPL` or `PartialIdTagPDF` (`@carbon/documents`). Both read as the service role: the label prints the job's customer, which takes the Sales module to read.

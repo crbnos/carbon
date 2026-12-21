@@ -11,6 +11,8 @@
 // and the finish's postings.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
+import { shouldRevalidate as assemblyPage } from "@mes/routes/x+/assembly.$operationId";
+import { shouldRevalidate as operationPage } from "@mes/routes/x+/operation.$operationId";
 import { completeOperationQuantity } from "@mes/services/complete.server";
 import { path } from "@mes/utils/path";
 import {
@@ -246,6 +248,30 @@ test.for(["untracked", "batch"] as const)(
     expect(await toast(answer)).toBe("Operation finished successfully");
   }
 );
+
+// Finishing the last operation completes the job, and a reload of either page
+// then redirects away (the floor rule) before the dialog saves its tags.
+test("with the flag, a log that finishes keeps the operation and assembly pages until the tags are saved", async ({
+  client,
+  company
+}) => {
+  const { complete } = await setUp(client, company, "untracked");
+  const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
+
+  const reloads = (formAction: string, actionResult: unknown) =>
+    [operationPage, assemblyPage].map((page) =>
+      page({
+        formAction,
+        actionResult,
+        defaultShouldRevalidate: true
+      } as Parameters<typeof page>[0])
+    );
+
+  expect(reloads(path.to.complete, body(answer))).toEqual([false, false]);
+  expect(
+    reloads(path.to.partialIdTagsNew, { success: true, tags: [] })
+  ).toEqual([false, false]);
+});
 
 test("with the flag, a refused log answers success false with its message", async ({
   client,

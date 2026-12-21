@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   containerCount,
   fillRemarks,
+  keepsPageForPartialIdTags,
   linesMatch,
   readCompletion,
   splitIntoContainers
 } from "./partialIdTags";
+import { path } from "./path";
 
 const lines = (quantities: number[]) =>
   quantities.map((quantity) => ({ quantity }));
@@ -102,5 +104,42 @@ describe("readCompletion", () => {
     [[], { status: "unknown" }]
   ])("reads each answer of the complete action (%j)", (answer, expected) => {
     expect(readCompletion(answer)).toEqual(expected);
+  });
+});
+
+// A log that finishes the job's last operation completes the job; a reload
+// then leaves the page before the dialog saves its tags.
+describe("keepsPageForPartialIdTags", () => {
+  it.each([
+    [
+      "a log that finishes",
+      path.to.complete,
+      { completed: true, redirectTo: "/x/active" }
+    ],
+    [
+      "the tag save",
+      path.to.partialIdTagsNew,
+      { success: true, tags: [], printFailed: false }
+    ]
+  ])("keeps the page after %s", (_case, formAction, actionResult) => {
+    expect(keepsPageForPartialIdTags({ formAction, actionResult })).toBe(true);
+  });
+
+  it.each([
+    [
+      "a log that does not finish",
+      path.to.complete,
+      { completed: true, redirectTo: null }
+    ],
+    ["a refused log", path.to.complete, { success: false, message: "x" }],
+    ["a log without the flag", path.to.complete, undefined],
+    [
+      "another action",
+      path.to.scrap,
+      { completed: true, redirectTo: "/x/active" }
+    ],
+    ["a navigation", undefined, undefined]
+  ])("reloads the page after %s", (_case, formAction, actionResult) => {
+    expect(keepsPageForPartialIdTags({ formAction, actionResult })).toBe(false);
   });
 });
