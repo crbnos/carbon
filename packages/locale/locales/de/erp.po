@@ -38779,6 +38779,9 @@ msgstr "Sie haben {0} Zeilen aus einer PDF-Datei, die keinem Bestandsartikel zug
 msgid "You haven't created any contacts yet."
 msgstr "Du hast noch keine Kontakte erstellt."
 
+msgid "You haven't requested anything yet"
+msgstr ""
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Die Einheit bleibt in Ihren Büchern und wird abgeschrieben. Miete ist Umsatzerlös, wenn sie verdient wird."
 

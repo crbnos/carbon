@@ -78,8 +78,9 @@ export const WORKFLOW_MOMENTS = {
       orderedBy: t.entity("user")
     }
   },
-  // Raised when a receipt (or a short close after a partial one) leaves the
-  // requisition's PO line received; a voided receipt moves it back to Ordered.
+  // Raised when what the requisition asked for came in: its quantity, all of
+  // its PO line, or something before the line or its order was closed. A
+  // voided receipt or a raised quantity moves it back to Ordered.
   "purchasing.requisitionReceived": {
     label: "A purchase requisition is received",
     table: "purchaseRequisition",

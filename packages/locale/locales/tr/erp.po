@@ -38780,6 +38780,9 @@ msgstr "{0} satırı PDF'den çıkarıldı ancak hiçbir envanter öğesine eşl
 msgid "You haven't created any contacts yet."
 msgstr "Henüz hiç ilgili kişi oluşturmadınız."
 
+msgid "You haven't requested anything yet"
+msgstr ""
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Birimi defterlerinizde tutarsınız ve amorti edersiniz. Kira, kazanıldığı için hasılatdır."
 

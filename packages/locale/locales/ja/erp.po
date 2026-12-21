@@ -38779,6 +38779,9 @@ msgstr "あなたは、PDFから抽出された{0}行を持っていますが、
 msgid "You haven't created any contacts yet."
 msgstr "まだ担当者を作成していません。"
 
+msgid "You haven't requested anything yet"
+msgstr ""
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "あなたはユニットを帳簿に記載し、それを減価償却します。レンタル料は発生時に売上高として計上されます。"
 

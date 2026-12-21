@@ -38781,6 +38781,9 @@ msgstr "Hai {0} righe estratte da un PDF che non sono mappate a nessun articolo 
 msgid "You haven't created any contacts yet."
 msgstr "Non hai ancora creato alcun contatto."
 
+msgid "You haven't requested anything yet"
+msgstr ""
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Mantieni l'unità nei tuoi registri e la ammortizzi. L'affitto è ricavi man mano che vengono guadagnati."
 

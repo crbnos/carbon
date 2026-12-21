@@ -44,18 +44,20 @@ export const handle: Handle = {
 };
 
 const statuses = purchaseRequisitionStatus.states;
+const ALL = "all";
 type Status = (typeof statuses)[number];
 
-function statusFrom(params: URLSearchParams): Status {
+/** The tab: one status, or none for all of them (where a link to one lands). */
+function statusFrom(params: URLSearchParams): Status | null {
   const status = params.get("status");
-  return statuses.find((s) => s === status) ?? "Open";
+  return statuses.find((s) => s === status) ?? null;
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { api } = await authorize(request);
   const status = statusFrom(new URL(request.url).searchParams);
   const mine = await api.purchasing.getMyPurchaseRequisitions({
-    status,
+    status: status ?? undefined,
     limit: 100
   });
   if (mine.error) {
@@ -94,7 +96,7 @@ export default function MyPurchaseRequisitionsRoute() {
   const { rows, status } = useLoaderData<typeof loader>();
   const [, setSearchParams] = useSearchParams();
   const { t } = useLingui();
-  const statusName = t(statusLabel[status]);
+  const statusName = status ? t(statusLabel[status]) : null;
   const formatQuantity = useQuantityFormatter();
   const permissions = usePermissions();
   const isBuyer = permissions.has({ "purchasing.purchaseOrders": "View" });
@@ -113,11 +115,16 @@ export default function MyPurchaseRequisitionsRoute() {
         </Button>
       </HStack>
       <Tabs
-        value={status}
-        onValueChange={(value) => setSearchParams({ status: value })}
+        value={status ?? ALL}
+        onValueChange={(value) =>
+          setSearchParams(value === ALL ? {} : { status: value })
+        }
         className="px-4 pt-3"
       >
         <TabsList>
+          <TabsTrigger value={ALL}>
+            <Trans>All</Trans>
+          </TabsTrigger>
           {statuses.map((s) => (
             <TabsTrigger key={s} value={s}>
               {t(statusLabel[s])}
@@ -153,7 +160,11 @@ export default function MyPurchaseRequisitionsRoute() {
                 colSpan={6}
                 className="py-8 text-center text-muted-foreground"
               >
-                <Trans>No {statusName} requisitions</Trans>
+                {statusName ? (
+                  <Trans>No {statusName} requisitions</Trans>
+                ) : (
+                  <Trans>You haven't requested anything yet</Trans>
+                )}
               </Td>
             </Tr>
           )}

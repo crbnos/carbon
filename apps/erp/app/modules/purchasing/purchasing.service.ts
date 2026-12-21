@@ -118,6 +118,7 @@ import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
 import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { isEmailableContact } from "@carbon/lib/party-contact";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { async } from "@carbon/utils/async";
@@ -418,7 +419,57 @@ async function clearPlanningOrigin(
   return { error: cleared.error };
 }
 
-/** Deletes a PO line, reopening the requisition ordered onto it in the same transaction. */
+/** Raises `purchasing.requisitionReceived` for each requisition, after the commit that received it. */
+export async function raisePurchaseRequisitionsReceived(
+  ctx: ServiceContext,
+  requisitions: { id: string; purchaseOrderId: string }[]
+): Promise<void> {
+  await Promise.all(
+    requisitions.map((requisition) =>
+      raiseMoment("purchasing.requisitionReceived", {
+        outputs: {
+          purchaseRequisition: { id: requisition.id },
+          purchaseOrder: { id: requisition.purchaseOrderId },
+          receivedBy: { id: ctx.auditUserId }
+        },
+        companyId: ctx.company.id,
+        actorId: ctx.auditUserId
+      })
+    )
+  );
+}
+
+/**
+ * Brings the requisitions on PO lines to or from Received once a write that
+ * holds no transaction of ours has committed (a line edit, a reopened order),
+ * and raises the moment for each newly Received. Idempotent; a failure is
+ * logged, since the write it follows stands and the next sync corrects it.
+ */
+export async function syncPurchaseRequisitionsReceived(
+  ctx: ServiceContext,
+  lines: { purchaseOrderLineIds: string[] } | { purchaseOrderIds: string[] }
+): Promise<void> {
+  try {
+    const received = await syncReceivedPurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      at: datetime.timestamp(),
+      ...lines
+    });
+    await raisePurchaseRequisitionsReceived(ctx, received);
+  } catch (error) {
+    logger.error(
+      "Failed to bring purchase requisitions in step with their lines",
+      {
+        companyId: ctx.company.id,
+        ...lines,
+        error
+      }
+    );
+  }
+}
+
+/** Deletes a PO line, releasing the requisition on it in the same transaction. */
 export async function deletePurchaseOrderLine(
   ctx: ServiceContext,
   purchaseOrderLineId: string
@@ -429,6 +480,15 @@ export async function deletePurchaseOrderLine(
   if (cleared.error) return refusal(cleared.error);
   const companyId = ctx.company.id;
   const deleted = await ctx.transaction(async (tx) => {
+    // The line before its requisition, as a receipt posting to it locks them.
+    const line = await tx.asSystem.pg
+      .selectFrom("purchaseOrderLine")
+      .select("id")
+      .where("id", "=", purchaseOrderLineId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!line) return undefined;
     await releasePurchaseRequisitions(tx.asSystem.pg, {
       companyId,
       userId: ctx.auditUserId,
@@ -3003,9 +3063,17 @@ export async function amendPurchaseOrder<T>(
   write: () => Promise<T>,
   options: AmendPurchaseOrderOptions = {}
 ): Promise<T | ServiceError> {
-  return withPurchaseOrderEditLock(ctx, [purchaseOrderId], () =>
+  const result = await withPurchaseOrderEditLock(ctx, [purchaseOrderId], () =>
     amendLockedPurchaseOrder(ctx, purchaseOrderId, write, options)
   );
+  // A line's quantity edit can make it received, or no longer received. Out
+  // of the lock: the lock holds a connection of its own until it is released.
+  if (!isServiceError(result) && (options.line || options.restatesStatus)) {
+    await syncPurchaseRequisitionsReceived(ctx, {
+      purchaseOrderIds: [purchaseOrderId]
+    });
+  }
+  return result;
 }
 
 /** `amendPurchaseOrder`'s body, run under the order's edit lock. */
@@ -11047,6 +11115,12 @@ export async function decidePendingPurchaseOrderRequest(
           userId
         })
       : null;
+  if (rejected?.data?.restored) {
+    // The approved version's quantities are back on the lines.
+    await syncPurchaseRequisitionsReceived(ctx, {
+      purchaseOrderIds: [purchaseOrderId]
+    });
+  }
   const decided =
     rejected ??
     (await approveRequest(ctx.asSystem.pg, approvalRequestId, userId));

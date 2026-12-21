@@ -38779,6 +38779,9 @@ msgstr "У вас есть {0} строк, извлеченных из PDF, ко
 msgid "You haven't created any contacts yet."
 msgstr "Вы еще не создали контактных лиц."
 
+msgid "You haven't requested anything yet"
+msgstr ""
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Вы ведете единицу в своих книгах и амортизируете ее. Аренда - это выручка по мере её получения."
 

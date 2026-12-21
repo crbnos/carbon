@@ -11,9 +11,9 @@ import { sql } from "kysely";
 // service-only), so these take the system's database handle and scope every
 // statement to the company themselves.
 
-const LIVE = purchaseRequisitionStatus.sets.live;
+const STANDING = purchaseRequisitionStatus.sets.standing;
 
-/** Is a live requisition (to order, or on order) already out for the request? */
+/** Is a requisition already out for the request (to order, on order or received)? */
 export async function hasOpenPurchaseRequisition(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; materialRequestId: string }
@@ -23,7 +23,7 @@ export async function hasOpenPurchaseRequisition(
     .select("id")
     .where("materialRequestId", "=", args.materialRequestId)
     .where("companyId", "=", args.companyId)
-    .where("status", "in", LIVE)
+    .where("status", "in", STANDING)
     .executeTakeFirst();
   return !!open;
 }
@@ -39,7 +39,7 @@ export type PurchaseRequest =
  *
  * One statement, so nothing is read and then written on a stale answer: it
  * holds the request's row against a close until it commits. The unique index
- * on a request's live requisition settles two feeders asking at once and
+ * on a request's standing requisition settles two feeders asking at once and
  * makes a retry safe: the loser inserts nothing and is told the requisition
  * that is already there.
  */
@@ -101,12 +101,12 @@ export async function requestPurchaseForMaterialRequest(
         // for this, or this sees the request closed and inserts nothing.
         .forShare("mr")
     )
-    // Only the one-live-requisition index: any other conflict is an error.
+    // Only the one-standing-requisition index: any other conflict is an error.
     .onConflict((oc) =>
       oc
         .columns(["materialRequestId", "companyId"])
         .where("materialRequestId", "is not", null)
-        .where("status", "in", LIVE)
+        .where("status", "in", STANDING)
         .doNothing()
     )
     .returning("id")
@@ -121,7 +121,7 @@ export async function requestPurchaseForMaterialRequest(
       join
         .onRef("pr.materialRequestId", "=", "mr.id")
         .onRef("pr.companyId", "=", "mr.companyId")
-        .on("pr.status", "in", LIVE)
+        .on("pr.status", "in", STANDING)
     )
     .select(["mr.status", "mr.itemId", "pr.id as purchaseRequisitionId"])
     .where("mr.id", "=", materialRequestId)

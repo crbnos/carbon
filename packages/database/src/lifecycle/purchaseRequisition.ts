@@ -14,11 +14,12 @@ type PurchaseRequisitionStatus =
  * holds only while it points at a PO line (`purchaseRequisition_ordered_check`);
  * deleting that line moves it back to Open (`releasePurchaseRequisitions`).
  * Receiving follows the line both ways (`syncReceivedPurchaseRequisitions`):
- * a voided receipt moves it back to Ordered.
+ * Received once its quantity, the whole line, or part of a closed line came
+ * in; back to Ordered when a void or a raised quantity undoes that.
  */
 export const purchaseRequisitionStatus = /* @__PURE__ */ defineMachine<
   PurchaseRequisitionStatus,
-  "live"
+  "standing"
 >({
   table: "purchaseRequisition",
   column: "status",
@@ -33,7 +34,8 @@ export const purchaseRequisitionStatus = /* @__PURE__ */ defineMachine<
     Cancelled: []
   },
   sets: {
-    // To order or on order: a material request has at most one of these.
-    live: ["Open", "Ordered"]
+    // To order, on order or received: a material request has at most one of
+    // these, so a second ask for it never buys the part twice.
+    standing: ["Open", "Ordered", "Received"]
   }
 });

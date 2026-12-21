@@ -35,7 +35,11 @@ import {
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
-import { releasePurchaseRequisitions } from "@carbon/database/purchase-requisition";
+import {
+  releasePurchaseRequisitions,
+  reopenOrderedPurchaseRequisitions,
+  syncReceivedPurchaseRequisitions
+} from "@carbon/database/purchase-requisition";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -3429,6 +3433,12 @@ export const reopenPurchaseOrder = defineServiceFn({
         : reopened.error;
     }
 
+    // A closed order's partly received requisitions were Received.
+    if (currentStatus === "Closed") {
+      await service.syncPurchaseRequisitionsReceived(ctx, {
+        purchaseOrderIds: [purchaseOrderId]
+      });
+    }
     if (reopened.value) return { purchaseOrderId, status, revision: true };
 
     // Planned makes the lines MRP supply. An order that already was supply
@@ -3485,7 +3495,20 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
           message: purchaseOrderStatus.refusal(null, "Closed")
         });
       }
-      return requests.length;
+      // Nothing more comes in: what came is Received, the rest is back in
+      // the buyer queue.
+      const requisitions = {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        at: datetime.timestamp(),
+        purchaseOrderIds: [purchaseOrderId]
+      };
+      const received = await syncReceivedPurchaseRequisitions(
+        tx.asSystem.pg,
+        requisitions
+      );
+      await reopenOrderedPurchaseRequisitions(tx.asSystem.pg, requisitions);
+      return { approvals: requests.length, received };
     });
     if (closed.isErr()) {
       return closed.error.category === "internal"
@@ -3496,13 +3519,14 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
         : closed.error;
     }
 
-    if (closed.value) {
+    if (closed.value.approvals) {
       logger.info("Cancelled pending approval requests when closing", {
         companyId: ctx.company.id,
         purchaseOrderId,
-        count: closed.value
+        count: closed.value.approvals
       });
     }
+    await service.raisePurchaseRequisitionsReceived(ctx, closed.value.received);
     return { purchaseOrderId };
   }
 });
@@ -5034,6 +5058,11 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
     }
     // Sent or put in approval after the status check above.
     if (!saved.updated) return committed();
+    if (line.field === "quantity") {
+      await service.syncPurchaseRequisitionsReceived(ctx, {
+        purchaseOrderLineIds: [target.data.id]
+      });
+    }
     return { message: "Updated purchase order line" };
   }
 });
@@ -5350,6 +5379,12 @@ export const applyPlanningActions = defineServiceFn({
         },
         catch: (error) => error
       });
+      if (lineActions.isOk() && toClaim.length > 0) {
+        // An Increase or Decrease can make a line received, or no longer.
+        await service.syncPurchaseRequisitionsReceived(ctx, {
+          purchaseOrderLineIds: toClaim.map(({ line }) => line.id)
+        });
+      }
       if (lineActions.isErr()) {
         logger.error(
           "Failed to apply planning actions to purchase order lines",
@@ -7943,18 +7978,9 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
     if (result.refusal !== null)
       return new RuleRefusal({ message: result.refusal });
     // A close after a partial receipt is the most that will come in.
-    await Promise.all(
-      result.requisitionsReceived.map((requisition) =>
-        raiseMoment("purchasing.requisitionReceived", {
-          outputs: {
-            purchaseRequisition: { id: requisition.id },
-            purchaseOrder: { id: requisition.purchaseOrderId },
-            receivedBy: { id: ctx.auditUserId }
-          },
-          companyId: ctx.company.id,
-          actorId: ctx.auditUserId
-        })
-      )
+    await service.raisePurchaseRequisitionsReceived(
+      ctx,
+      result.requisitionsReceived
     );
     return { purchaseOrderId, lineId, status: result.status };
   }

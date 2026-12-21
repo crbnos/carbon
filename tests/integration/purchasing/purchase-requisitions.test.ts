@@ -373,7 +373,7 @@ test("deleting the PO puts its requisitions back in the queue", async ({
   ).toMatchObject({ status: "Open", purchaseOrderId: null });
 });
 
-test("a material request's requisition, once ordered, is still its one live requisition", async ({
+test("a material request's requisition, once ordered or received, is still its one requisition", async ({
   as,
   company
 }) => {
@@ -413,6 +413,18 @@ test("a material request's requisition, once ordered, is still its one live requ
       materialRequestId
     })
   ).toBe(true);
+
+  // Received while the request is still open: a second ask buys nothing more.
+  await company.db
+    .updateTable("purchaseRequisition")
+    .set({ status: "Received" })
+    .where("id", "=", id)
+    .execute();
+  expect(await requestPurchaseForMaterialRequest(company.db, args)).toEqual({
+    ok: true,
+    id,
+    created: false
+  });
 });
 
 test("a requisition with no supplier is refused, and ordering it later works once one is chosen", async ({

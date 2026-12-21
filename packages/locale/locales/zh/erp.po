@@ -38780,6 +38780,9 @@ msgstr "您有从 PDF 中提取的 {0} 行未映射到任何库存物料。"
 msgid "You haven't created any contacts yet."
 msgstr "你还没有创建任何联系人。"
 
+msgid "You haven't requested anything yet"
+msgstr ""
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"
 

@@ -686,7 +686,16 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
     lines: Accounting.PurchaseOrderLine[]
   ): Promise<void> {
     // The lines are replaced, so a requisition ordered onto one is back in the
-    // buyer queue: the new lines carry no link to it.
+    // buyer queue: the new lines carry no link to it. The lines are locked
+    // before their requisitions, as a receipt posting to them locks them.
+    await tx
+      .selectFrom("purchaseOrderLine")
+      .select("id")
+      .where("purchaseOrderId", "=", purchaseOrderId)
+      .where("companyId", "=", this.companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
     await releasePurchaseRequisitions(tx, {
       companyId: this.companyId,
       userId: null,

@@ -38782,6 +38782,9 @@ msgstr "You have {0} lines extracted from a PDF that are not mapped to any inven
 msgid "You haven't created any contacts yet."
 msgstr "You haven't created any contacts yet."
 
+msgid "You haven't requested anything yet"
+msgstr "You haven't requested anything yet"
+
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 

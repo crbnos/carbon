@@ -14,11 +14,16 @@ import {
   updateReceiptLines,
   voidReceipt
 } from "~/modules/inventory/inventory.server";
-import { shortClosePurchaseOrderLine } from "~/modules/purchasing/purchasing.server";
+import {
+  closePurchaseOrderAndApprovals,
+  reopenPurchaseOrder,
+  shortClosePurchaseOrderLine,
+  updatePurchaseOrderLine
+} from "~/modules/purchasing/purchasing.server";
 import { invokeCreate } from "~/modules/shared/shared.service";
 
-/** A released order for 3 of the part, its line holding an Ordered requisition. */
-async function orderedRequisition(company: Company) {
+/** A released order for 3 of the part, its line holding an Ordered requisition (for 3 unless said). */
+async function orderedRequisition(company: Company, quantity = 3) {
   const purchaseOrderId = `${company.prefix}-po`;
   const lineId = `${company.prefix}-pol`;
   const requisitionId = `${company.prefix}-preq`;
@@ -74,7 +79,7 @@ async function orderedRequisition(company: Company) {
         companyId: company.companyId,
         locationId: company.locationId,
         itemId: company.partId,
-        quantity: 3,
+        quantity,
         neededBy: "2093-02-01",
         supplierId: company.supplierId,
         status: "Ordered",
@@ -103,14 +108,36 @@ async function draftReceipt(company: Company, purchaseOrderId: string) {
   return { receiptId: receipt.id, lineId: line.id };
 }
 
+const requisitionOf = (company: Company, id: string) =>
+  company.db
+    .selectFrom("purchaseRequisition")
+    .select(["status", "purchaseOrderLineId"])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+
 const statusOf = async (company: Company, id: string) =>
-  (
-    await company.db
-      .selectFrom("purchaseRequisition")
-      .select("status")
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow()
-  ).status;
+  (await requisitionOf(company, id)).status;
+
+/** Posts a receipt of `quantity` (all that is left when not said) against the order. */
+async function receive(
+  ctx: Parameters<typeof postReceipt>[0],
+  company: Company,
+  purchaseOrderId: string,
+  quantity?: number
+) {
+  const receipt = await draftReceipt(company, purchaseOrderId);
+  if (quantity !== undefined) {
+    unwrap(
+      await updateReceiptLines(ctx, {
+        ids: [receipt.lineId],
+        field: "receivedQuantity",
+        value: String(quantity)
+      })
+    );
+  }
+  unwrap(await postReceipt(ctx, { receiptId: receipt.receiptId }));
+  return receipt;
+}
 
 const receivedMoments = (company: Company, requisitionId: string) =>
   receivedEvents({
@@ -195,4 +222,80 @@ test("closing a partly received line short makes its requisition Received, and r
     })
   );
   expect(await statusOf(company, requisitionId)).toBe("Ordered");
+});
+
+test("a requisition smaller than its line is Received once its own quantity is in", async ({
+  as,
+  company
+}) => {
+  const { purchaseOrderId, requisitionId } = await orderedRequisition(
+    company,
+    2
+  );
+
+  await receive(as.system(), company, purchaseOrderId, 2);
+
+  expect(await statusOf(company, requisitionId)).toBe("Received");
+  expect(receivedMoments(company, requisitionId)).toHaveLength(1);
+});
+
+test("lowering a line to what came in makes its requisition Received, and raising it again Ordered", async ({
+  as,
+  company,
+  connect
+}) => {
+  const { purchaseOrderId, lineId, requisitionId } =
+    await orderedRequisition(company);
+  await receive(as.system(), company, purchaseOrderId, 2);
+  expect(await statusOf(company, requisitionId)).toBe("Ordered");
+
+  // An edit of a purchase order holds one connection for its lock.
+  const ctx = as.system({ pg: await connect({ maxConnections: 2 }) });
+  const edit = (purchaseQuantity: number) =>
+    updatePurchaseOrderLine(ctx, {
+      id: lineId,
+      purchaseOrderId,
+      purchaseOrderLineType: "Part",
+      itemId: company.partId,
+      purchaseQuantity
+    });
+
+  unwrap(await edit(2));
+  expect(await statusOf(company, requisitionId)).toBe("Received");
+  expect(receivedMoments(company, requisitionId)).toHaveLength(1);
+
+  unwrap(await edit(3));
+  expect(await statusOf(company, requisitionId)).toBe("Ordered");
+});
+
+test("closing the order makes a partly received requisition Received, and reopening it Ordered", async ({
+  as,
+  company
+}) => {
+  const ctx = as.system();
+  const { purchaseOrderId, requisitionId } = await orderedRequisition(company);
+  await receive(ctx, company, purchaseOrderId, 1);
+
+  unwrap(await closePurchaseOrderAndApprovals(ctx, { purchaseOrderId }));
+  expect(await statusOf(company, requisitionId)).toBe("Received");
+  expect(receivedMoments(company, requisitionId)).toHaveLength(1);
+
+  unwrap(await reopenPurchaseOrder(ctx, { purchaseOrderId, status: "Draft" }));
+  expect(await statusOf(company, requisitionId)).toBe("Ordered");
+});
+
+test("closing an order with nothing received puts its requisition back in the buyer queue", async ({
+  as,
+  company
+}) => {
+  const { purchaseOrderId, requisitionId } = await orderedRequisition(company);
+
+  unwrap(
+    await closePurchaseOrderAndApprovals(as.system(), { purchaseOrderId })
+  );
+
+  expect(await requisitionOf(company, requisitionId)).toEqual({
+    status: "Open",
+    purchaseOrderLineId: null
+  });
 });
