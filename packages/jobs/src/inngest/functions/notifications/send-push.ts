@@ -18,9 +18,9 @@ const PUSH_TTL_SECONDS = 86400;
 export const sendPushFunction = inngest.createFunction(
   {
     id: "send-push",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/send-push" }
   },
-  { event: "carbon/send-push" },
   async ({ event, step }) => {
     const { subscriptionId, userId, title, body, url, tag } = event.data;
 

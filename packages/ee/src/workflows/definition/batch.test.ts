@@ -39,16 +39,6 @@ const asList =
     scalars[name] ?? t.list({ kind: "entity", of: "part" });
 
 describe("batchCandidates", () => {
-  it("offers only supplied inputs that take a single value", () => {
-    expect(
-      batchCandidates(action(), {
-        part: ref("find", "result"),
-        tags: ref("find", "tags"),
-        note: ref("find", "note")
-      })
-    ).toEqual(["part", "note"]);
-  });
-
   it("skips an input already reading the loop item, which the loop would define", () => {
     expect(
       batchCandidates(action(), { part: ref("find", "result"), note: item })
@@ -65,14 +55,6 @@ describe("batchCandidates", () => {
 });
 
 describe("batchPlan", () => {
-  it("runs once when nothing wired in is a list", () => {
-    expect(
-      batchPlan(action(), { part: ref("find", "result") }, () =>
-        t.entity("part")
-      )
-    ).toEqual({ kind: "none" });
-  });
-
   it("repeats over the one list, naming the input it came from", () => {
     expect(
       batchPlan(

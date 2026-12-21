@@ -7,7 +7,7 @@
 import { sql } from "kysely";
 import { postReceipt } from "~/modules/inventory/inventory.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
-import { type Company, createJob, seed, USER, unwrap } from "./company";
+import { type Company, createJob, seedBatch, USER, unwrap } from "./company";
 import { handlesOf } from "./handles";
 
 /** A job for 10 whose first operation is sent out on a purchase order for 10
@@ -35,7 +35,7 @@ export async function outsideProcessingOrder(
   const job = await createJob(f, key);
   const purchaseOrderId = `${f.prefix}-po-${key}`;
   const lineIds = lines.map((_, index) => `${f.prefix}-pol-${key}-${index}`);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     if (!keepMaterial) {
       await trx
         .deleteFrom("jobMaterial")
@@ -156,7 +156,7 @@ export async function draftReceipt(
       locationId: f.locationId
     })
   );
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const byLine =
       typeof quantity === "number" ? null : Object.entries(quantity);
     for (const [lineId, received] of byLine ?? [[null, quantity as number]]) {
@@ -274,7 +274,7 @@ export async function completeJob(f: Company, jobId: string, quantity = 10) {
 export async function assetUnderConstruction(f: Company) {
   const classId = `${f.prefix}-cip-class`;
   const assetId = `${f.prefix}-cip-asset`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("sequence")
       .values({

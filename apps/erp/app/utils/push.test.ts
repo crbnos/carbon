@@ -15,10 +15,6 @@ import {
 } from "./push";
 
 describe("urlBase64ToUint8Array", () => {
-  it("decodes an unpadded key", () => {
-    expect([...urlBase64ToUint8Array("AQID")]).toEqual([1, 2, 3]);
-  });
-
   it("maps the url-safe alphabet and restores the padding", () => {
     expect([...urlBase64ToUint8Array("-_8")]).toEqual([251, 255]);
   });

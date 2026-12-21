@@ -8,7 +8,7 @@ The HTTP server a self-hosted ERP or MES runs on: Fastify in front, React Router
 cd packages/serve && pnpm exec vitest list
 ```
 
-No test in `tests/integration/` covers this package. The browser suite starts the built apps on it (`tests/e2e/serve.ts`); that suite is run by hand, not in CI.
+No test in `tests/integration/` covers this package. The browser suite starts the built apps on it (`tests/e2e/serve.ts`); that suite runs in CI only on demand (a `/e2e` comment).
 
 ## Rules no test proves yet
 
@@ -26,7 +26,7 @@ No test in `tests/integration/` covers this package. The browser suite starts th
 ## Domain terms
 
 - Site URL — the deployment's configured address (`ERP_URL`, `MES_URL`), passed as `siteUrl`. Behind a proxy that ends TLS the app is called over http while the browser says https; without this origin React Router refuses every form submit.
-- Precompressed asset — the build writes a `.br` beside each asset and keeps the original (`precompressedAssets` in `packages/dev/vite.js`). The `.br` goes to a caller that accepts Brotli, the original to one that does not.
+- Precompressed asset — the build writes a `.br` beside each asset and keeps the original (`precompressedAssets` in `packages/dev/vite.js`); the browser tests' build (`CARBON_TEST_BUILD`) writes none. The `.br` goes to a caller that accepts Brotli, the original to one that does not.
 - Catch-all — React Router is a route, not the not-found handler, because compression attaches to routes only. `/assets/*` and `/_vercel/*` are routes of their own: a file or a plain 404, never a rendered page.
 - Unread body — the content-type parsers are removed, so the request stream reaches React Router whole and Fastify's body limit does not apply.
 - URL joined as text — a path of `//other.host/x` resolved against a base would name another host. That is why `src/request.ts` is ours.

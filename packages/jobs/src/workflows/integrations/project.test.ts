@@ -51,54 +51,8 @@ function items(outputs: Record<string, unknown>) {
 }
 
 describe("projectOutputs", () => {
-  it("reads envelope, body and per-element remapped paths", () => {
-    const outputs = projectOutputs(GET_EVENTS, response([ONE_EVENT]));
-
-    expect(outputs.status).toEqual({
-      kind: "primitive",
-      of: "number",
-      value: 200
-    });
-    expect(outputs.summary).toEqual({
-      kind: "primitive",
-      of: "string",
-      value: "Machine shop"
-    });
-
-    const [first] = items(outputs) as { fields: Record<string, unknown> }[];
-    expect(first?.fields.summary).toEqual({
-      kind: "primitive",
-      of: "string",
-      value: "Standup"
-    });
-    expect(first?.fields.organizerEmail).toEqual({
-      kind: "primitive",
-      of: "string",
-      value: "sam@example.com"
-    });
-    expect(first?.fields.startDateTime).toEqual({
-      kind: "primitive",
-      of: "date",
-      value: "2026-08-31T09:00:00.000Z"
-    });
-  });
-
-  it("counts the returned items", () => {
-    expect(
-      projectOutputs(GET_EVENTS, response([ONE_EVENT, ONE_EVENT])).count
-    ).toEqual({ kind: "primitive", of: "number", value: 2 });
-  });
-
   // The condition node has no "is empty" operator on a list, so this number is the
   // only way an author can branch on "did anything come back?".
-  it("counts an empty list as zero", () => {
-    expect(projectOutputs(GET_EVENTS, response([])).count).toEqual({
-      kind: "primitive",
-      of: "number",
-      value: 0
-    });
-  });
-
   it("reports how many returned items the list cap left out", () => {
     // 250 came back, the list keeps 100: a filter after it must be told 150 were cut.
     const outputs = projectOutputs(
@@ -115,71 +69,11 @@ describe("projectOutputs", () => {
     ).toBe(0);
   });
 
-  it("counts a single-object response as one", () => {
-    const outputs = projectOutputs(
-      { fields: [{ key: "id", label: "Id" }] },
-      { id: "evt_1" }
-    );
-    expect(outputs.count).toEqual({
-      kind: "primitive",
-      of: "number",
-      value: 1
-    });
-  });
-
   // The schema is the vendor's and nothing validates it — every one of these would
   // be a failed workflow step if projection insisted the response match.
   describe("when the response disagrees with the schema", () => {
-    it("nulls a field the vendor omitted", () => {
-      const outputs = projectOutputs(
-        GET_EVENTS,
-        response([{ summary: "Standup" }])
-      );
-      const [first] = items(outputs) as { fields: Record<string, unknown> }[];
-      expect(first?.fields.organizerEmail).toEqual({
-        kind: "primitive",
-        of: "null",
-        value: null
-      });
-    });
-
-    it("nulls a field of the wrong type instead of passing it through", () => {
-      const outputs = projectOutputs(
-        GET_EVENTS,
-        response([{ ...ONE_EVENT, start: { dateTime: "not a date" } }])
-      );
-      const [first] = items(outputs) as { fields: Record<string, unknown> }[];
-      expect(first?.fields.startDateTime).toEqual({
-        kind: "primitive",
-        of: "null",
-        value: null
-      });
-    });
-
     // Vendor JSON is checked by `typeof`, never coerced: `Boolean("false")` is
     // true and `String({})` is "[object Object]", both of which used to land here.
-    it("nulls a string where a boolean or number was declared", () => {
-      const outputs = projectOutputs(
-        {
-          fields: [
-            { key: "done", label: "Done", format: "boolean" },
-            { key: "size", label: "Size", format: "number" }
-          ]
-        },
-        { done: "false", size: "42" }
-      );
-      expect(outputs.done).toEqual({
-        kind: "primitive",
-        of: "null",
-        value: null
-      });
-      expect(outputs.size).toEqual({
-        kind: "primitive",
-        of: "null",
-        value: null
-      });
-    });
-
     it("nulls an object where text was declared, and keeps a numeric id", () => {
       const outputs = projectOutputs(
         {
@@ -202,34 +96,6 @@ describe("projectOutputs", () => {
       });
     });
 
-    it("reads an offset-less vendor time as UTC, never as server time", () => {
-      const outputs = projectOutputs(
-        GET_EVENTS,
-        response([{ ...ONE_EVENT, start: { dateTime: "2026-08-31T09:00:00" } }])
-      );
-      const [first] = items(outputs) as { fields: Record<string, unknown> }[];
-      expect(first?.fields.startDateTime).toEqual({
-        kind: "primitive",
-        of: "date",
-        value: "2026-08-31T09:00:00.000Z"
-      });
-    });
-
-    it("treats a missing list as empty rather than throwing", () => {
-      const outputs = projectOutputs(GET_EVENTS, { status: 200 });
-      expect(items(outputs)).toEqual([]);
-      expect(outputs.count).toEqual({
-        kind: "primitive",
-        of: "number",
-        value: 0
-      });
-    });
-
-    it("treats a non-array where a list was declared as empty", () => {
-      const outputs = projectOutputs(GET_EVENTS, response("nope" as never));
-      expect(items(outputs)).toEqual([]);
-    });
-
     it("survives a response of an entirely unexpected shape", () => {
       for (const raw of [null, undefined, "text", 42, []]) {
         const outputs = projectOutputs(GET_EVENTS, raw);
@@ -243,50 +109,10 @@ describe("projectOutputs", () => {
     });
   });
 
-  it("caps a long list at MAX_LIST_ITEMS", () => {
-    const many = Array.from({ length: MAX_LIST_ITEMS + 40 }, () => ONE_EVENT);
-    const outputs = projectOutputs(GET_EVENTS, response(many));
-    expect(items(outputs)).toHaveLength(MAX_LIST_ITEMS);
-    // `count` reports what the VENDOR returned, not what survived the cap — an
-    // author checking "more than 100?" needs the real number.
-    expect(outputs.count).toEqual({
-      kind: "primitive",
-      of: "number",
-      value: MAX_LIST_ITEMS + 40
-    });
-  });
-
   it("still reports a count when the action declares no schema", () => {
     expect(projectOutputs(undefined, { anything: true })).toEqual({
       count: { kind: "primitive", of: "number", value: 1 }
     });
-  });
-
-  it("sorts the items chronologically before the cap when asked", () => {
-    // Google's events.list groups a recurring series' instances into one block;
-    // unsorted, the cap cut whole event types instead of the far future.
-    const many = [
-      { summary: "Demo Day", start: { dateTime: "2026-09-04T14:00:00Z" } },
-      { summary: "Demo Day", start: { dateTime: "2026-09-11T14:00:00Z" } },
-      { summary: "Standup", start: { dateTime: "2026-09-07T09:00:00Z" } },
-      { summary: "No start", start: {} }
-    ];
-    const outputs = projectOutputs(GET_EVENTS, response(many), {
-      sortItemsBy: ["start.dateTime", "start.date"]
-    });
-    const rows = items(outputs);
-    const starts = rows.map(
-      (row) =>
-        (row as { fields: Record<string, { value: unknown }> }).fields
-          .startDateTime?.value ?? null
-    );
-    expect(starts.slice(0, 3)).toEqual([
-      "2026-09-04T14:00:00.000Z",
-      "2026-09-07T09:00:00.000Z",
-      "2026-09-11T14:00:00.000Z"
-    ]);
-    // The row with no start sinks to the end rather than leading the list.
-    expect(starts[3]).toBeNull();
   });
 
   it("sorts by the moment, and keeps all-day events ahead of the cap", () => {

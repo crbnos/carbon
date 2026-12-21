@@ -1,4 +1,4 @@
--- Convert today's permissions to grants (.ai/specs/2026-10-18-page-level-permissions.md, phase 1).
+-- Convert today's permissions to grants (.ai/specs/implemented/2026-10-18-page-level-permissions.md, phase 1).
 --
 -- 1. Each role's module checkboxes (employeeTypePermission) become one module grant.
 -- 2. Each employee whose own keys (userPermission) resolve to another level than their

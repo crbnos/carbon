@@ -7,19 +7,15 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
-import { async } from "@carbon/utils/async";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
 import { batchStepRecordsValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
-  backflushUntrackedMaterialsOnStepRecord,
   insertBatchStepRecords
 } from "#/services/operations.service";
-
-const log = getLogger("mes");
+import { queueStepRecordBackflush } from "#/services/step-record.server";
 
 /**
  * Records one work-instruction step for several batch members at once — the
@@ -81,25 +77,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   // One backflush per recorded step, as if each job had recorded its own.
-  // Each backflush is its own transaction on the shared pool: bound them.
-  const backflushes = await async.map(
-    validation.data.records,
-    (record) =>
-      backflushUntrackedMaterialsOnStepRecord(serviceRole, {
-        jobOperationStepId: record.jobOperationStepId,
-        companyId,
-        userId
-      }),
-    { concurrency: 4 }
+  await queueStepRecordBackflush(
+    validation.data.records.map((record) => record.jobOperationStepId),
+    { companyId, userId }
   );
-  for (const [i, backflush] of backflushes.entries()) {
-    if (backflush.error) {
-      log.error("Backflush on batch step record failed", {
-        error: backflush.error,
-        jobOperationStepId: validation.data.records[i]?.jobOperationStepId
-      });
-    }
-  }
 
   return data(
     { success: true },

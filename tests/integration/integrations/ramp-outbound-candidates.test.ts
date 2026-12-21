@@ -114,3 +114,27 @@ test("finds our released orders of the last week, never invoices, and nothing of
   // The company's own start of the sync narrows the week.
   expect(await sweep("2026-09-25")).toEqual([]);
 });
+
+// The provider's own toggle, read before a single row.
+test.for([
+  ["off", { ...pushed, enabled: false }],
+  ["pulled", { ...pushed, direction: "pull-from-accounting" }],
+  ["unset", undefined]
+] as const)(
+  "finds nothing, and says why, when pushing orders is %s",
+  async ([, config], { client, company }) => {
+    await documents(company);
+    expect(
+      await loadRampOutboundCandidates({
+        client,
+        companyId: company.companyId,
+        provider: { getSyncConfig: (() => config) as never },
+        todayIso: TODAY
+      })
+    ).toEqual({
+      refs: [],
+      scanned: { purchaseOrders: 0 },
+      skippedReasons: ["purchase orders: push disabled"]
+    });
+  }
+);

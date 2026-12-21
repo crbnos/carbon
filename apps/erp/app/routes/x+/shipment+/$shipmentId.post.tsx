@@ -5,7 +5,6 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -13,7 +12,8 @@ import { zfd } from "zod-form-data";
 import { path } from "~/utils/path";
 
 // The post modal's form: `acknowledged` is set when the user accepts the
-// rule violations shown to them, `postingDate` dates a rental delivery.
+// rule violations shown to them, `postingDate` dates a sales order shipment
+// or a rental or contract delivery.
 const postForm = z.object({
   acknowledged: zfd.checkbox({ trueValue: "true" }),
   postingDate: zfd.text(z.string().optional())
@@ -28,8 +28,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.inventory.postShipment({
     shipmentId,
-    ...input.data,
-    locale: getPreferenceHeaders(args.request).locale
+    ...input.data
   });
   // An error, toasted by the modal.
   if (!result.data) return result;

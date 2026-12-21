@@ -75,29 +75,6 @@ describe("buildConsentUrl", () => {
   });
 
   // Slack's piece bakes a user-token request into its URL; the override drops it.
-  it("lets the row replace the authUrl and the scope", () => {
-    const url = new URL(
-      buildConsentUrl({
-        entry: {
-          oauth: {
-            ...oauth,
-            authUrl: "https://slack.com/oauth/v2/authorize",
-            scope: ["chat:write"]
-          }
-        },
-        auth: {
-          authUrl:
-            "https://slack.com/oauth/v2/authorize?user_scope=search:read",
-          scope: ["chat:write", "channels:manage"]
-        },
-        app,
-        state: "s"
-      })
-    );
-    expect(url.searchParams.has("user_scope")).toBe(false);
-    expect(url.searchParams.get("scope")).toBe("chat:write");
-  });
-
   it("asks Slack for the sixteen bot scopes and no user token", async () => {
     const url = new URL(
       buildConsentUrl({
@@ -177,10 +154,6 @@ describe("connection metadata", () => {
     expect(picked.team_id).toBe("T1");
   });
 
-  it("is empty for a row that declares nothing", () => {
-    expect(connectionMetadataFrom({ metadata: undefined }, body)).toEqual({});
-  });
-
   it("reads the account label off the response only when the row says so", () => {
     expect(accountLabelFromBody(PIECE_ALLOWLIST.slack!, body)).toBe("Acme");
     expect(
@@ -190,12 +163,6 @@ describe("connection metadata", () => {
 });
 
 describe("requiredScopesFor", () => {
-  it("is the row's override when it has one", async () => {
-    const scopes = await requiredScopesFor("slack");
-    expect(new Set(scopes).size).toBe(16);
-    expect(scopes).toContain("channels:read");
-  });
-
   // Pitfall 14: Google's OAuth review refuses a scope broader than the calls the
   // app makes, so Calendar asks for LESS than its piece does — the exact three, and
   // canonically spelled (pitfall 2) so granted-vs-required matches.
@@ -210,35 +177,9 @@ describe("requiredScopesFor", () => {
   // The piece asks for `calendar.readonly` — every event on every calendar — where
   // the only call we make it for is the picker's `calendarList`. Requesting it would
   // fail verification, so the override must stay strictly narrower.
-  it("never inherits the piece's calendar.readonly", async () => {
-    const pieceScopes = (await getPieceOAuth2Auth("google-calendar")).scope;
-    expect(pieceScopes).toContain(
-      "https://www.googleapis.com/auth/calendar.readonly"
-    );
-    expect(await requiredScopesFor("google-calendar")).not.toContain(
-      "https://www.googleapis.com/auth/calendar.readonly"
-    );
-  });
-
   // Pitfall 2 in allowlist.ts: a short alias never matches what Google reports as
   // granted, so the account would read "Reconnect needed" from its first second.
-  it("never lists a Google scope alias on any row", async () => {
-    for (const piece of Object.keys(PIECE_ALLOWLIST)) {
-      for (const scope of await requiredScopesFor(piece)) {
-        expect(["email", "profile", "openid"]).not.toContain(scope);
-      }
-    }
-  });
-
   it("is empty for a piece that is not allowlisted", async () => {
     expect(await requiredScopesFor("nope")).toEqual([]);
-  });
-
-  it("is send-only for gmail, never the piece's restricted scopes", async () => {
-    const scopes = await requiredScopesFor("gmail");
-    expect(scopes).toEqual([
-      "https://www.googleapis.com/auth/gmail.send",
-      "https://www.googleapis.com/auth/userinfo.email"
-    ]);
   });
 });

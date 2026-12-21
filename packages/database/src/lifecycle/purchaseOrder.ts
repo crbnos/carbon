@@ -23,6 +23,7 @@ export const purchaseOrderStatus = /* @__PURE__ */ defineMachine<
   | "received"
   | "planningEditable"
   | "reopenTo"
+  | "staging"
 >({
   table: "purchaseOrder",
   column: "status",
@@ -159,6 +160,8 @@ export const purchaseOrderStatus = /* @__PURE__ */ defineMachine<
     editLocked: ["Completed", "Closed", "Needs Approval"],
     received: ["To Invoice", "Completed", "Closed"],
     planningEditable: ["Draft", "Planned"],
-    reopenTo: ["Draft", "Planned"]
+    reopenTo: ["Draft", "Planned"],
+    // Before the order goes to the supplier: its lines may still be repriced or moved to another order.
+    staging: ["Draft", "Planned"]
   }
 });

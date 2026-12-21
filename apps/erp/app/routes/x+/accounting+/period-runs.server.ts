@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The two period runs on one engine — revenue recognition and lease runs
-// (spec `.ai/specs/2026-10-11-lessee-leases.md` §6) — share their list loader
+// (spec `.ai/specs/implemented/2026-10-11-lessee-leases.md` §6) — share their list loader
 // and their "New run" action. Each takes the run type.
 
 import { respond } from "@carbon/api/carbon.server";

@@ -175,7 +175,7 @@ test("memo journal insertion failure rolls back header, lines and sequence", asy
       memoId,
       userId: `${company.companyId}-missing-user`
     })
-  ).rejects.toThrow("foreign key");
+  ).rejects.toMatchObject({ code: "23503" }); // foreign_key_violation
   expect(
     (
       await db

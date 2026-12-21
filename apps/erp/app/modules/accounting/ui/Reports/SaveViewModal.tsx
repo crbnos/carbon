@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   HStack,
@@ -15,11 +16,14 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect } from "react";
-import { useFetcher } from "react-router";
 import { Hidden, Input, Select, Submit } from "~/components/Form";
 import { useUser } from "~/hooks";
-import type { AnalyticsReportKey, PivotState } from "../../accounting.models";
+import type {
+  AnalyticsReportKey,
+  CloseReportKey,
+  CloseReportView,
+  PivotState
+} from "../../accounting.models";
 import {
   reportViewValidator,
   reportViewVisibilities
@@ -27,9 +31,9 @@ import {
 import type { ReportView } from "../../types";
 
 type SaveViewModalProps = {
-  reportKey: AnalyticsReportKey;
-  /** The current pivot state — saved as the view's config */
-  state: PivotState;
+  reportKey: AnalyticsReportKey | CloseReportKey;
+  /** The report's current state — saved as the view's config */
+  state: PivotState | CloseReportView;
   /** The active saved view, if any. Editable only when owned by the current user. */
   view?: ReportView;
   open?: boolean;
@@ -61,21 +65,11 @@ const SaveViewBody = ({
 }: Omit<SaveViewModalProps, "open">) => {
   const { t } = useLingui();
   const { id: userId } = useUser();
-  const fetcher = useFetcher<{ fieldErrors?: Record<string, string> }>();
+  const fetcher = useAction({ onSuccess: () => onClose() });
 
   // Only the owner edits (RLS enforces this server-side too); a shared view
   // someone else created is saved as a new view instead.
   const isEditing = !!view && view.createdBy === userId;
-
-  useEffect(() => {
-    if (
-      fetcher.state === "loading" &&
-      fetcher.data != null &&
-      !fetcher.data.fieldErrors
-    ) {
-      onClose();
-    }
-  }, [fetcher.state, fetcher.data, onClose]);
 
   const visibilityOptions = reportViewVisibilities.map((visibility) => ({
     value: visibility,

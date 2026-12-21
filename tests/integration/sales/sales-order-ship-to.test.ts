@@ -5,7 +5,7 @@
 // The sales order PDF prints its Ship To from the `salesOrderLocations` view:
 // the drop-ship location when the order drop-ships, and nothing otherwise.
 //
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 
 /** Two sites of the fixture's customer, one order per drop-ship setting
@@ -19,7 +19,7 @@ async function shipToFixture(company: Company) {
     dropShip: `${company.prefix}-so-drop`,
     dropShipNoSite: `${company.prefix}-so-drop-no-site`
   };
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const addresses = await trx
       .insertInto("address")
       .values([

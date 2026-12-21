@@ -18,6 +18,7 @@ import {
   CardTitle,
   Copy,
   HStack,
+  LabelWithHelp,
   Modal,
   ModalBody,
   ModalContent,
@@ -141,35 +142,29 @@ export default function PeopleSettingsRoute() {
               <VStack className="items-start" spacing={1}>
                 <HStack className="items-center gap-2 max-md:flex-wrap">
                   <span className="font-medium">
-                    {(companySettings as any).consoleEnabled ? (
-                      <Trans>Console mode is enabled</Trans>
-                    ) : (
-                      <Trans>Console mode is disabled</Trans>
-                    )}
+                    <LabelWithHelp
+                      termId={undefined}
+                      text={t`When on, operators share shop floor terminals and sign in with a PIN.`}
+                      variant="inline"
+                    >
+                      {t`Use console mode`}
+                    </LabelWithHelp>
                   </span>
                   <Badge variant="yellow" className="max-md:shrink-0">
                     <Trans>Beta</Trans>
                   </Badge>
                 </HStack>
-
-                <span className="text-sm text-muted-foreground">
-                  {consoleGated ? (
+                {consoleGated && (
+                  <span className="text-sm text-muted-foreground">
                     <Trans>Available on the Business plan</Trans>
-                  ) : (companySettings as any).consoleEnabled ? (
-                    <Trans>
-                      Operators can use shared workstations with PIN
-                      authentication.
-                    </Trans>
-                  ) : (
-                    <Trans>Enable to allow shared workstation mode.</Trans>
-                  )}
-                </span>
+                  </span>
+                )}
               </VStack>
               {consoleGated ? (
                 <UpgradeOverlayUpgradeButton />
               ) : (
                 <Switch
-                  aria-label={t`Console Mode`}
+                  aria-label={t`Use console mode`}
                   checked={(companySettings as any).consoleEnabled ?? false}
                   onCheckedChange={handleConsoleToggle}
                   disabled={isToggling}
@@ -207,10 +202,7 @@ export default function PeopleSettingsRoute() {
                   <Copy text={generatedPin} />
                 </div>
                 <p className="text-xs text-muted-foreground text-center">
-                  <Trans>
-                    This PIN will not be shown again. You will need it to exit
-                    console mode on MES terminals.
-                  </Trans>
+                  <Trans>This PIN will not be shown again.</Trans>
                 </p>
               </VStack>
             </ModalBody>

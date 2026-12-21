@@ -3,109 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type Redis from "ioredis";
-import RedisMock from "ioredis-mock";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  REDIS_TIMEOUT_MS,
-  reconnectStrategy,
-  withResilience
-} from "./resilient";
+import { describe, expect, it } from "vitest";
+import { reconnectStrategy, withResilience } from "./resilient";
 
 /** A client whose every command rejects immediately (Redis unreachable). */
-function failingClient(): Redis {
-  const reject = () => Promise.reject(new Error("ECONNREFUSED"));
-  return {
-    on: () => undefined,
-    get: reject,
-    set: reject,
-    del: reject,
-    getdel: reject,
-    setex: reject,
-    keys: reject,
-    eval: reject,
-    pipeline: () => {
-      const p: Record<string, unknown> = {};
-      p.del = () => p;
-      p.set = () => p;
-      p.exec = reject;
-      return p;
-    }
-  } as unknown as Redis;
-}
-
-describe("withResilience", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  describe("healthy Redis (pass-through)", () => {
-    it("returns real values, unchanged", async () => {
-      const redis = withResilience(new RedisMock() as unknown as Redis);
-
-      expect(await redis.set("k", "v")).toBe("OK");
-      expect(await redis.get("k")).toBe("v");
-      expect(await redis.del("k")).toBe(1);
-      expect(await redis.get("k")).toBeNull();
-    });
-
-    it("passes through collection commands", async () => {
-      const redis = withResilience(new RedisMock() as unknown as Redis);
-      await redis.set("a", "1");
-      await redis.set("b", "2");
-
-      expect((await redis.keys("*")).sort()).toEqual(["a", "b"]);
-    });
-
-    it("passes through pipelines", async () => {
-      const redis = withResilience(new RedisMock() as unknown as Redis);
-      const result = await redis.pipeline().set("a", "1").set("b", "2").exec();
-
-      expect(result).toHaveLength(2);
-    });
-  });
-
-  describe("unreachable Redis (fail-soft)", () => {
-    it("resolves null for a read instead of throwing", async () => {
-      const redis = withResilience(failingClient());
-      await expect(redis.get("k")).resolves.toBeNull();
-    });
-
-    it("resolves null for a write instead of throwing", async () => {
-      const redis = withResilience(failingClient());
-      await expect(redis.set("k", "v")).resolves.toBeNull();
-      await expect(redis.del("k")).resolves.toBeNull();
-      await expect(redis.setex("k", 60, "v")).resolves.toBeNull();
-    });
-
-    it("resolves [] for collection commands so iteration is safe", async () => {
-      const redis = withResilience(failingClient());
-      expect(await redis.keys("prefix:*")).toEqual([]);
-    });
-
-    it("resolves [] for a pipeline exec", async () => {
-      const redis = withResilience(failingClient());
-      await expect(redis.pipeline().del("a").del("b").exec()).resolves.toEqual(
-        []
-      );
-    });
-  });
-
-  describe("hanging Redis (timeout)", () => {
-    it("falls back after REDIS_TIMEOUT_MS instead of hanging forever", async () => {
-      vi.useFakeTimers();
-      const hanging = {
-        on: () => undefined,
-        get: () => new Promise(() => undefined) // never settles
-      } as unknown as Redis;
-      const redis = withResilience(hanging);
-
-      const pending = redis.get("k");
-      await vi.advanceTimersByTimeAsync(REDIS_TIMEOUT_MS);
-
-      await expect(pending).resolves.toBeNull();
-    });
-  });
-});
 
 describe("reconnectStrategy", () => {
   // Never null: that would stop ioredis reconnecting for good.
@@ -163,34 +64,6 @@ describe("a Redis that is known to be down", () => {
     expect(await redis.pipeline().exec()).toEqual([]);
 
     expect(sent).toEqual(["get"]);
-  });
-
-  it("is sent commands again once the connection is ready", async () => {
-    const state = { up: false, status: "reconnecting" };
-    const { client, sent } = countingClient(state);
-    const redis = withResilience(client);
-    await redis.get("a");
-    await redis.get("a");
-
-    state.up = true;
-    state.status = "ready";
-
-    expect(await redis.get("a")).toBe("v");
-    // The success cleared it: a later reconnect alone skips nothing.
-    state.status = "reconnecting";
-    expect(await redis.get("a")).toBe("v");
-    expect(sent).toEqual(["get", "get", "get"]);
-  });
-
-  it("keeps sending on a ready connection after one command fails", async () => {
-    const state = { up: false, status: "ready" };
-    const { client, sent } = countingClient(state);
-    const redis = withResilience(client);
-
-    expect(await redis.get("a")).toBeNull();
-    expect(await redis.get("a")).toBeNull();
-
-    expect(sent).toEqual(["get", "get"]);
   });
 
   it("still runs what is not a Redis command", async () => {

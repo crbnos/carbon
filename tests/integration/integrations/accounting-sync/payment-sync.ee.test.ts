@@ -15,7 +15,7 @@ import {
   upsertAccountMappings,
   upsertLocalPaymentDraft
 } from "@carbon/ee/accounting";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import {
   type InvoicedCompany,
@@ -194,7 +194,7 @@ async function mappings(f: InvoicedCompany, entityType = "payment") {
 /** An open USD 100 invoice. */
 async function usdInvoice(f: InvoicedCompany) {
   const id = await f.invoice({ rate: 1 });
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("salesInvoice")
       .set({ currencyCode: "USD" })
@@ -239,7 +239,7 @@ async function postedReceipt(f: InvoicedCompany, invoiceIds: string[]) {
     rate: 1,
     noApplication: true
   });
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("payment")
       .set({ currencyCode: "USD" })
@@ -267,7 +267,7 @@ async function postedReceipt(f: InvoicedCompany, invoiceIds: string[]) {
 }
 
 async function voidReceipt(f: InvoicedCompany, id: string) {
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("payment")
       .set({ status: "Voided", voidedAt: "2026-09-08T00:00:00Z" })

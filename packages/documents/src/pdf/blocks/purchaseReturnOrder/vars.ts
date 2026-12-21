@@ -20,7 +20,7 @@ export function buildPurchaseReturnOrderVars(
     | "shipFromAddress"
     | "company"
     | "currencyCode"
-    | "locale"
+    | "formats"
     | "numberFormatter"
   >
 ): Record<MergeToken<"purchaseReturnOrder">, string> {

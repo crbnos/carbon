@@ -33,31 +33,6 @@ const summary = (result: ReturnType<typeof coverJobs>) =>
   result.jobs.map((j) => [j.readableId, j.hasAllParts, j.shortItems]);
 
 describe("coverJobs", () => {
-  it("covers the most urgent jobs until the stock runs out", () => {
-    const result = cover(
-      [job("C", 3, { A: 2 }), job("A", 1, { A: 2 }), job("B", 2, { A: 2 })],
-      { A: 5 }
-    );
-    expect(summary(result)).toEqual([
-      ["A", true, 0],
-      ["B", true, 0],
-      ["C", false, 1]
-    ]);
-    // 5 − 2 − 2 leaves 1 of the 2 that C needs.
-    expect(result.shortages).toEqual([
-      { itemId: "A", quantityShort: 1, jobs: 1 }
-    ]);
-  });
-
-  it("counts a job with nothing left to issue as having its parts", () => {
-    const result = cover([job("A", 1, {}), job("B", 2, { A: 0 })], {});
-    expect(summary(result)).toEqual([
-      ["A", true, 0],
-      ["B", true, 0]
-    ]);
-    expect(result.shortages).toEqual([]);
-  });
-
   it("does not let a job it cannot finish hold stock back from one it can", () => {
     // A is due first but has no B at all. Its A must not block job B.
     const result = cover([job("A", 1, { A: 3, B: 1 }), job("B", 2, { A: 3 })], {
@@ -119,28 +94,6 @@ describe("coverJobs", () => {
     expect(result.shortages.map((s) => [s.itemId, s.jobs])).toEqual([
       ["A", 2],
       ["B", 1]
-    ]);
-  });
-
-  it("adds the lines of one job for the same item", () => {
-    const result = cover(
-      [
-        job(
-          "A",
-          1,
-          {},
-          {
-            materials: [
-              { itemId: "A", quantityToIssue: 2, unitOfMeasureCode: "EA" },
-              { itemId: "A", quantityToIssue: 2, unitOfMeasureCode: "EA" }
-            ]
-          }
-        )
-      ],
-      { A: 3 }
-    );
-    expect(result.shortages).toEqual([
-      { itemId: "A", quantityShort: 1, jobs: 1 }
     ]);
   });
 

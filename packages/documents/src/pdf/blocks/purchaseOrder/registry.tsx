@@ -44,6 +44,7 @@ export const purchaseOrderBlockRegistry: Partial<
           { label: "subtotal", value: "subtotalValue", always: true },
           { label: "shipping", value: "shippingValue" }
         ]}
+        formats={data.formats}
         labelWidth="w-[87%]"
         valueWidth="w-[13%]"
       />

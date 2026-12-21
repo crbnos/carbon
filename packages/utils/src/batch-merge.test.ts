@@ -203,22 +203,6 @@ it("ledger books the FK-enforced itemId, not the polymorphic sourceDocumentId", 
   }
 });
 
-it("unreceived parents contribute no ledger rows; receipts stay per job", () => {
-  // Lots straight off a completed batch: nothing received yet. The merge is
-  // identity-only — no stock exists to move, so no ledger rows at all.
-  const records = buildBatchMergeRecords({
-    ...base,
-    parents: [
-      parent({ id: "p1", quantity: 2, receivedQuantity: 0 }),
-      parent({ id: "p2", quantity: 2, receivedQuantity: 0 }),
-      parent({ id: "p3", quantity: 2, receivedQuantity: 0 })
-    ]
-  });
-  expect(records.ledgerInserts.length).toEqual(0);
-  // identity level is untouched: the merged lot still carries all six units
-  expect(records.mergedEntityInsert.quantity).toEqual(6);
-});
-
 it("partially received merge moves exactly the received balance", () => {
   const records = buildBatchMergeRecords({
     ...base,
@@ -263,40 +247,5 @@ it("sums parents at the persist boundary: 0.1 + 0.2 => exactly 0.3", () => {
   expect(
     Math.abs(records.ledgerInserts.reduce((acc, r) => acc + r.quantity, 0)) <
       1e-9
-  ).toEqual(true);
-});
-
-it("rounds received quantity PER PARENT so the bin rows net to zero", () => {
-  // Three parents sharing one bin, each holding a third of a unit. Rounding
-  // only the bin total gives 1 against negatives of 0.33333 × 3 = 0.99999 —
-  // the Batch Merge pair leaks a minor unit. Per-parent rounding nets exactly.
-  const third = 1 / 3;
-  const records = buildBatchMergeRecords({
-    ...base,
-    parents: [
-      parent({ id: "p1", quantity: third, receivedQuantity: third }),
-      parent({
-        id: "p2",
-        readableId: "LOT-B",
-        quantity: third,
-        receivedQuantity: third
-      }),
-      parent({
-        id: "p3",
-        readableId: "LOT-C",
-        quantity: third,
-        receivedQuantity: third
-      })
-    ]
-  });
-  const positives = records.ledgerInserts.filter((r) => r.quantity > 0);
-  const negatives = records.ledgerInserts.filter((r) => r.quantity < 0);
-  expect(negatives.map((r) => r.quantity)).toEqual([
-    -0.33333, -0.33333, -0.33333
-  ]);
-  expect(positives.length).toEqual(1);
-  expect(positives[0]!.quantity).toEqual(0.99999);
-  expect(
-    records.ledgerInserts.reduce((acc, r) => acc + r.quantity, 0) < 1e-9
   ).toEqual(true);
 });

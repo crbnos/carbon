@@ -9,7 +9,7 @@ import {
   type DocumentEdit,
   type ValueCollector
 } from "@carbon/documents/template";
-import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import { renderToStream } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -28,13 +28,11 @@ export async function renderStockTransferPdf(
   {
     companyId,
     stockTransferId: id,
-    locale,
     edit,
     valueCollector
   }: {
     companyId: string;
     stockTransferId: string;
-    locale: string;
     /** Draft edits to preview; omitted, the saved ones are read. */
     edit?: DocumentEdit | null;
     valueCollector?: ValueCollector;
@@ -84,7 +82,7 @@ export async function renderStockTransferPdf(
     throw new Error("Failed to load location");
   }
 
-  const templateConfig = await getPrintedTemplate(
+  const { template: templateConfig, formats } = await getPrintedDocument(
     client,
     { companyId, documentType: "stockTransfer", documentId: id },
     edit
@@ -134,7 +132,7 @@ export async function renderStockTransferPdf(
       stockTransfer={stockTransfer.data}
       stockTransferLines={stockTransferLines.data ?? []}
       location={location.data}
-      locale={locale}
+      formats={formats}
       meta={{
         author: "Carbon",
         keywords: "stock transfer",

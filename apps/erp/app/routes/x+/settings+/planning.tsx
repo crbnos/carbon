@@ -15,22 +15,26 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { z } from "zod";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggleGroup } from "~/components/SettingToggle";
 import {
   forecastConsumptionValidator,
   mrpScheduleValidator,
   planningHorizonValidator,
+  planningWeekStartDayValidator,
   rescheduleToleranceValidator,
   settingsToggle
 } from "~/modules/settings/settings.models";
 import { getItemPostingGroupResponsibilities } from "~/modules/settings/settings.service";
 import {
-  CalendarWeeksCard,
+  CalendarWeeksToggle,
   ForecastConsumptionCard,
   MrpScheduleCard,
   PlanningHorizonCard,
-  PlanningPurchaseOrderApprovalCard,
+  PlanningPurchaseOrderApprovalToggle,
+  ReorderPointFromStockToggle,
   RescheduleToleranceCard,
-  ResponsibleEmployeeCard
+  ResponsibleEmployeeCard,
+  WeekStartDayCard
 } from "~/modules/settings/ui/Planning";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -104,6 +108,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     skipApprovalForPlanningPurchaseOrders:
       companySettings.data.skipApprovalForPlanningPurchaseOrders ?? true,
     useCalendarWeeks: companySettings.data.useCalendarWeeks ?? false,
+    planningWeekStartDay: companySettings.data.planningWeekStartDay ?? "Sunday",
+    planReorderPointItemsFromStock:
+      companySettings.data.planReorderPointItemsFromStock ?? false,
     locations: locations.data ?? [],
     itemGroups: itemGroups.data ?? [],
     responsibilities: responsibilities.data ?? []
@@ -156,6 +163,10 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
     "skipApprovalForPlanningPurchaseOrders"
   ),
   settingsToggle("setCalendarWeeks", "useCalendarWeeks"),
+  planningWeekStartDayValidator
+    .extend({ intent: z.literal("setWeekStartDay") })
+    .transform(({ planningWeekStartDay }) => ({ planningWeekStartDay })),
+  settingsToggle("setReorderPointFromStock", "planReorderPointItemsFromStock"),
   rescheduleToleranceValidator
     .extend({ intent: z.literal("setTolerance") })
     .transform(({ days }) => ({ rescheduleToleranceDays: days })),
@@ -192,6 +203,8 @@ export default function PlanningSettingsRoute() {
     mrpRunTime,
     skipApprovalForPlanningPurchaseOrders,
     useCalendarWeeks,
+    planningWeekStartDay,
+    planReorderPointItemsFromStock,
     locations,
     itemGroups,
     responsibilities
@@ -221,12 +234,20 @@ export default function PlanningSettingsRoute() {
           backwardPeriods={forecastConsumptionBackwardPeriods}
           forwardPeriods={forecastConsumptionForwardPeriods}
         />
-        <CalendarWeeksCard useCalendarWeeks={useCalendarWeeks} />
-        <PlanningPurchaseOrderApprovalCard
-          skipApprovalForPlanningPurchaseOrders={
-            skipApprovalForPlanningPurchaseOrders
-          }
-        />
+        <SettingToggleGroup>
+          <ReorderPointFromStockToggle
+            planReorderPointItemsFromStock={planReorderPointItemsFromStock}
+          />
+          <CalendarWeeksToggle useCalendarWeeks={useCalendarWeeks} />
+        </SettingToggleGroup>
+        <WeekStartDayCard planningWeekStartDay={planningWeekStartDay} />
+        <SettingToggleGroup>
+          <PlanningPurchaseOrderApprovalToggle
+            skipApprovalForPlanningPurchaseOrders={
+              skipApprovalForPlanningPurchaseOrders
+            }
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Ownership</Trans>

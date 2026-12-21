@@ -59,6 +59,7 @@ export { pickingListLineStatus } from "./pickingListLine";
 export { plannedOrderStatus } from "./plannedOrder";
 export { planningActionStatus } from "./planningAction";
 export { procedureStatus } from "./procedure";
+export { productionRecordStatus } from "./productionRecord";
 export { projectStatus } from "./project";
 export { projectBillableItemStatus } from "./projectBillableItem";
 export { projectBorrowStatus } from "./projectBorrow";
@@ -71,6 +72,7 @@ export {
   purchaseOrderForceDeleteRequestPurchaseOrderStatus,
   purchaseOrderForceDeleteRequestStatus
 } from "./purchaseOrderForceDeleteRequest";
+export { purchaseRequisitionStatus } from "./purchaseRequisition";
 export { purchaseReturnOrderStatus } from "./purchaseReturnOrder";
 export { purchasingRfqStatus } from "./purchasingRfq";
 export { qualityDocumentStatus } from "./qualityDocument";

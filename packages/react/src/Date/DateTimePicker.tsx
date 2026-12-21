@@ -27,7 +27,7 @@ import {
 } from "../Popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../Tooltip";
 import { FieldButton } from "./components/Button";
-import { Calendar } from "./components/Calendar";
+import { Calendar, focusCalendarDay } from "./components/Calendar";
 import DateField from "./components/DateField";
 import { dateTimePickerOptions } from "./dateTimePickerOptions";
 import { TimeCombobox } from "./TimeCombobox";
@@ -145,22 +145,26 @@ const DateTimePicker = (
                 </div>
                 {/* Anchor (not Trigger) so the calendar button isn't wrapped
                     in a second <button>; react-aria's buttonProps open it. */}
+                {/* A DOM element as InputGroup's child: it passes
+                    isFirstChild, isInvalid and the like to a component child,
+                    and PopoverAnchor would put them on its div. */}
                 {props.withButton !== false && (
-                  <PopoverAnchor asChild>
-                    <div
-                      ref={anchorRef}
-                      className={cn(
-                        "flex-shrink-0 -mr-px",
-                        props.size === "sm" ? "mt-[-3px]" : "-mt-px"
-                      )}
-                    >
-                      <FieldButton
-                        {...buttonProps}
-                        isPressed={state.isOpen}
-                        size={props.size}
-                      />
-                    </div>
-                  </PopoverAnchor>
+                  <div
+                    className={cn(
+                      "flex-shrink-0 -mr-px",
+                      props.size === "sm" ? "mt-[-3px]" : "-mt-px"
+                    )}
+                  >
+                    <PopoverAnchor asChild>
+                      <div ref={anchorRef}>
+                        <FieldButton
+                          {...buttonProps}
+                          isPressed={state.isOpen}
+                          size={props.size}
+                        />
+                      </div>
+                    </PopoverAnchor>
+                  </div>
                 )}
               </InputGroup>
             </>
@@ -169,6 +173,7 @@ const DateTimePicker = (
         <PopoverContent
           align="end"
           {...dialogProps}
+          onOpenAutoFocus={focusCalendarDay}
           onInteractOutside={() => {
             closedFromOutside.current = true;
           }}

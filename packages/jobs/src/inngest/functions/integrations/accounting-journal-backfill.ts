@@ -59,9 +59,9 @@ export const accountingJournalBackfillFunction = inngest.createFunction(
     retries: 3,
     // One at a time per company: two runs would page the same journals and
     // race on the same idempotency keys.
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/accounting-journal-backfill" }
   },
-  { event: "carbon/accounting-journal-backfill" },
   async ({ event, step, runId }) => {
     const payload = JournalBackfillPayloadSchema.parse(event.data);
 

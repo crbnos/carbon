@@ -150,7 +150,7 @@ Status legend: **canonical** = default choice · **niche** = right for one job �
 
 ### Titles
 
-Page title → `Heading` (serif sizes) / `Table title`; record ID → `Heading size="h4"`; card title → `CardTitle`; eyebrow → `Subheading`; settings group → `SettingsSectionHeader`.
+Page title → `Heading` (`font-headline` sizes) / `Table title`; record ID → `Heading size="h4"`; card title → `CardTitle`; eyebrow → `Subheading`; settings group → `SettingsSectionHeader`.
 
 ## 4. Variant semantics
 

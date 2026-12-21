@@ -80,6 +80,14 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
     permission: "sales.customers",
     match: { table: "customer", operation: "UPDATE", field: "salesContactId" }
   },
+  "inventory.kanbanReplenished": {
+    outputs: {
+      stockTransfer: { kind: "entity", of: "stockTransfer" },
+      kanban: { kind: "entity", of: "kanban" }
+    },
+    permission: "inventory.stockTransfers",
+    match: { moment: "inventory.kanbanReplenished" }
+  },
   "inventory.receiptPosted": {
     outputs: {
       receipt: { kind: "entity", of: "receipt" },
@@ -335,6 +343,38 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
     },
     permission: "production.jobs",
     match: { table: "job", operation: "UPDATE", field: "status" }
+  },
+  "materialRequest.created": {
+    outputs: { record: { kind: "entity", of: "materialRequest" } },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "INSERT" }
+  },
+  "materialRequest.deleted": {
+    outputs: { record: { kind: "entity", of: "materialRequest" } },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "DELETE" }
+  },
+  "materialRequest.locationId.changed": {
+    outputs: {
+      record: { kind: "entity", of: "materialRequest" },
+      before: { kind: "entity", of: "materialRequest" },
+      after: { kind: "entity", of: "materialRequest" }
+    },
+    permission: "inventory.pickingLists",
+    match: {
+      table: "materialRequest",
+      operation: "UPDATE",
+      field: "locationId"
+    }
+  },
+  "materialRequest.status.changed": {
+    outputs: {
+      record: { kind: "entity", of: "materialRequest" },
+      before: { kind: "entity", of: "materialRequest" },
+      after: { kind: "entity", of: "materialRequest" }
+    },
+    permission: "inventory.pickingLists",
+    match: { table: "materialRequest", operation: "UPDATE", field: "status" }
   },
   "nonConformance.assignee.changed": {
     outputs: {
@@ -888,6 +928,43 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
     permission: "inventory.shipments",
     match: { table: "shipment", operation: "UPDATE", field: "trackingNumber" }
   },
+  "stockTransfer.assignee.changed": {
+    outputs: {
+      record: { kind: "entity", of: "stockTransfer" },
+      before: { kind: "entity", of: "stockTransfer" },
+      after: { kind: "entity", of: "stockTransfer" }
+    },
+    permission: "inventory.stockTransfers",
+    match: { table: "stockTransfer", operation: "UPDATE", field: "assignee" }
+  },
+  "stockTransfer.created": {
+    outputs: { record: { kind: "entity", of: "stockTransfer" } },
+    permission: "inventory.stockTransfers",
+    match: { table: "stockTransfer", operation: "INSERT" }
+  },
+  "stockTransfer.deleted": {
+    outputs: { record: { kind: "entity", of: "stockTransfer" } },
+    permission: "inventory.stockTransfers",
+    match: { table: "stockTransfer", operation: "DELETE" }
+  },
+  "stockTransfer.locationId.changed": {
+    outputs: {
+      record: { kind: "entity", of: "stockTransfer" },
+      before: { kind: "entity", of: "stockTransfer" },
+      after: { kind: "entity", of: "stockTransfer" }
+    },
+    permission: "inventory.stockTransfers",
+    match: { table: "stockTransfer", operation: "UPDATE", field: "locationId" }
+  },
+  "stockTransfer.status.changed": {
+    outputs: {
+      record: { kind: "entity", of: "stockTransfer" },
+      before: { kind: "entity", of: "stockTransfer" },
+      after: { kind: "entity", of: "stockTransfer" }
+    },
+    permission: "inventory.stockTransfers",
+    match: { table: "stockTransfer", operation: "UPDATE", field: "status" }
+  },
   "supplier.accountManagerId.changed": {
     outputs: {
       record: { kind: "entity", of: "supplier" },
@@ -1021,7 +1098,9 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     mpn: { kind: "primitive", of: "string" },
     revisionStatus: { kind: "primitive", of: "string" },
     changeOrderId: { kind: "primitive", of: "string" },
-    taxable: { kind: "primitive", of: "boolean" }
+    taxable: { kind: "primitive", of: "boolean" },
+    looseKit: { kind: "primitive", of: "boolean" },
+    operatorPicksScrapReplacement: { kind: "primitive", of: "boolean" }
   },
   job: {
     id: { kind: "primitive", of: "string" },
@@ -1068,7 +1147,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     consumeToProject: { kind: "primitive", of: "boolean" },
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
-    customerContractLineId: { kind: "primitive", of: "string" }
+    customerContractLineId: { kind: "primitive", of: "string" },
+    createdByMrp: { kind: "primitive", of: "boolean" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },
@@ -1118,6 +1198,26 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     projectedCompletionAt: { kind: "primitive", of: "date" },
     jobOperationBatchId: { kind: "primitive", of: "string" }
   },
+  kanban: {
+    id: { kind: "primitive", of: "string" },
+    itemId: { kind: "entity", of: "item" },
+    replenishmentSystem: { kind: "primitive", of: "string" },
+    quantity: { kind: "primitive", of: "number" },
+    locationId: { kind: "entity", of: "location" },
+    storageUnitId: { kind: "primitive", of: "string" },
+    supplierId: { kind: "primitive", of: "string" },
+    purchaseUnitOfMeasureCode: { kind: "primitive", of: "string" },
+    conversionFactor: { kind: "primitive", of: "number" },
+    autoRelease: { kind: "primitive", of: "boolean" },
+    createdAt: { kind: "primitive", of: "date" },
+    createdBy: { kind: "entity", of: "user" },
+    autoStartJob: { kind: "primitive", of: "boolean" },
+    completedBarcodeOverride: { kind: "primitive", of: "string" },
+    jobId: { kind: "entity", of: "job" },
+    fromStorageUnitId: { kind: "primitive", of: "string" },
+    replenishmentLevel: { kind: "primitive", of: "number" },
+    kanbanId: { kind: "primitive", of: "string" }
+  },
   location: {
     id: { kind: "primitive", of: "string" },
     name: { kind: "primitive", of: "string" },
@@ -1139,6 +1239,25 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     inspectionStorageUnitId: { kind: "primitive", of: "string" },
     rejectedStorageUnitId: { kind: "primitive", of: "string" },
     planningTimeFenceDays: { kind: "primitive", of: "number" }
+  },
+  materialRequest: {
+    id: { kind: "primitive", of: "string" },
+    locationId: { kind: "entity", of: "location" },
+    workCenterId: { kind: "primitive", of: "string" },
+    jobOperationId: { kind: "entity", of: "jobOperation" },
+    itemId: { kind: "entity", of: "item" },
+    note: { kind: "primitive", of: "string" },
+    status: { kind: "primitive", of: "string" },
+    resolvedBy: { kind: "entity", of: "user" },
+    resolvedAt: { kind: "primitive", of: "date" },
+    createdBy: { kind: "entity", of: "user" },
+    createdAt: { kind: "primitive", of: "date" },
+    quantity: { kind: "primitive", of: "number" },
+    jobMaterialId: { kind: "primitive", of: "string" },
+    storageUnitId: { kind: "primitive", of: "string" },
+    deliveredQuantity: { kind: "primitive", of: "number" },
+    dismissedReason: { kind: "primitive", of: "string" },
+    parentTrackedEntityId: { kind: "primitive", of: "string" }
   },
   nonConformance: {
     id: { kind: "primitive", of: "string" },
@@ -1318,7 +1437,10 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     sentAt: { kind: "primitive", of: "date" },
     sentTo: { kind: "primitive", of: "string" },
     sendError: { kind: "primitive", of: "string" },
-    customerContractId: { kind: "primitive", of: "string" }
+    customerContractId: { kind: "primitive", of: "string" },
+    sendQueuedAt: { kind: "primitive", of: "date" },
+    sendVia: { kind: "primitive", of: "string" },
+    automateOn: { kind: "primitive", of: "date" }
   },
   salesOrder: {
     id: { kind: "primitive", of: "string" },
@@ -1371,6 +1493,20 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     supplierId: { kind: "primitive", of: "string" },
     supplierInteractionId: { kind: "primitive", of: "string" },
     externalDocumentId: { kind: "primitive", of: "string" }
+  },
+  stockTransfer: {
+    id: { kind: "primitive", of: "string" },
+    stockTransferId: { kind: "primitive", of: "string" },
+    locationId: { kind: "entity", of: "location" },
+    status: { kind: "primitive", of: "string" },
+    completedAt: { kind: "primitive", of: "date" },
+    createdAt: { kind: "primitive", of: "date" },
+    createdBy: { kind: "entity", of: "user" },
+    notes: { kind: "primitive", of: "string" },
+    assignee: { kind: "entity", of: "user" },
+    tags: { kind: "list", of: { kind: "primitive", of: "string" } },
+    kanbanId: { kind: "entity", of: "kanban" },
+    receiptId: { kind: "entity", of: "receipt" }
   },
   supplier: {
     id: { kind: "primitive", of: "string" },
@@ -1427,7 +1563,9 @@ export const WORKFLOW_ENTITY_PAGES: Record<string, EventPermission> = {
   ],
   job: "production.jobs",
   jobOperation: "production.jobs",
+  kanban: "inventory.kanbans",
   location: "resources.locations",
+  materialRequest: "inventory.pickingLists",
   nonConformance: "quality.issues",
   nonConformanceType: "quality.issueTypes",
   purchaseInvoice: "invoicing.purchaseInvoices",
@@ -1437,6 +1575,7 @@ export const WORKFLOW_ENTITY_PAGES: Record<string, EventPermission> = {
   salesInvoice: "invoicing.salesInvoices",
   salesOrder: "sales.salesOrders",
   shipment: "inventory.shipments",
+  stockTransfer: "inventory.stockTransfers",
   supplier: "purchasing.suppliers",
   user: "users.accounts"
 };
@@ -1532,6 +1671,8 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
       "Waiting"
     ]
   },
+  kanban: { replenishmentSystem: ["Buy", "Make", "Transfer"] },
+  materialRequest: { status: ["Open", "Resolved", "Dismissed", "Cancelled"] },
   nonConformance: {
     source: ["Internal", "External"],
     status: ["Registered", "In Progress", "Closed"],
@@ -1644,6 +1785,7 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
     ],
     status: ["Draft", "Pending", "Posted", "Voided"]
   },
+  stockTransfer: { status: ["Draft", "Released", "In Progress", "Completed"] },
   supplier: {
     supplierStatus: ["Active", "Inactive", "Pending", "Rejected"],
     partNumberDisplay: [

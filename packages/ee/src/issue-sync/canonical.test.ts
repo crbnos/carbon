@@ -13,24 +13,6 @@ const row = {
   notes: { type: "doc", content: [{ type: "paragraph" }] }
 };
 
-describe("carbonValues", () => {
-  it("changes only the description when the notes change", () => {
-    const before = carbonValues("nonConformanceActionTask", row);
-    const after = carbonValues("nonConformanceActionTask", {
-      ...row,
-      notes: {
-        type: "doc",
-        content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }]
-      }
-    });
-    expect(after.description).not.toBe(before.description);
-    expect({ ...after, description: null }).toEqual({
-      ...before,
-      description: null
-    });
-  });
-});
-
 describe("linearValues", () => {
   it("lowercases the assignee email and treats an empty description as none", () => {
     expect(

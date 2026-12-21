@@ -5,10 +5,8 @@
 import type { Database } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import type { Kysely } from "kysely";
+import { DEFAULT_LEAD_TIME_DAYS } from "../mrp/supply-date.ts";
 import { loadActiveBomLines } from "./active-bom.ts";
-
-/** Same fallback MRP uses when an item has no itemReplenishment.leadTime. */
-export const DEFAULT_LEAD_TIME_DAYS = 7;
 
 export type LeadTimeItem = {
   /** itemReplenishment.leadTime: a Buy item's purchase time, a Make item's own build time */

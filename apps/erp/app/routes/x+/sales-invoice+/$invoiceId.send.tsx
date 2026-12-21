@@ -5,13 +5,24 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
+import { salesInvoiceSendValidator } from "~/modules/invoicing/invoicing.models";
 
-/** Re-sends a posted invoice whose send failed. */
+/**
+ * Sends a posted invoice: the Send dialog emails the contact, CC and BCC it
+ * chose; Stripe's Send names no one.
+ */
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator().request(args, { params: ["invoiceId"] });
+  const input = await validator(salesInvoiceSendValidator).request(args, {
+    params: ["invoiceId"]
+  });
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
+  // The dialog's CC and BCC replace the defaults: none posted is none chosen.
+  const chosen = input.data.via === "Email" ? [] : undefined;
   return api.invoicing.sendSalesInvoice({
+    ...input.data,
+    cc: input.data.cc ?? chosen,
+    bcc: input.data.bcc ?? chosen,
     invoiceId: input.params.invoiceId
   });
 }

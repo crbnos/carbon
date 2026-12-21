@@ -7,7 +7,8 @@
 // item's receipt assignment to it.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import { withRefusedWrites } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -30,7 +31,7 @@ const WORK_INSTRUCTION = {
 
 async function activePlan(company: Company) {
   const id = `${company.prefix}-plan`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("inspectionDocument")
       .values({
@@ -99,7 +100,7 @@ async function activePlan(company: Company) {
 /** A lot inspected against `planId`, with one reading of its characteristic. */
 async function inspectedLot(company: Company, planId: string) {
   const lotId = `${company.prefix}-lot`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("inspection")
       .values({
@@ -257,7 +258,7 @@ test("a new version keeps the order of the characteristics it copies", async ({
     ["2", "2026-01-05 08:00:00.000003+00"],
     ["Angle", "2026-01-05 08:00:00.000004+00"]
   ] as const;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("inspectionDocument")
       .values({
@@ -443,7 +444,7 @@ test("renaming an Active version is refused and the name stays", async ({
     }
   );
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   const plan = await db
     .selectFrom("inspectionDocument")
     .select("name")
@@ -481,7 +482,7 @@ test("the characteristics one save creates keep the order they were sent in", as
     }
   });
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   const saved = await db
     .selectFrom("inspectionFeature")
     .select("label")
@@ -491,5 +492,53 @@ test("the characteristics one save creates keep the order they were sent in", as
     .orderBy("label")
     .execute();
   expect(saved.map((row) => row.label)).toEqual(["1", ...sent]);
-  expect(result.data?.features.map((row) => row.label)).toEqual(["1", ...sent]);
+  expect(result.unwrap().features.map((row) => row.label)).toEqual([
+    "1",
+    ...sent
+  ]);
+});
+
+test("a new version whose copy fails part-way leaves no Draft behind", async ({
+  company
+}) => {
+  const v0 = await activePlan(company);
+
+  // The copy's balloons are refused; the original's stay readable.
+  const result = await withRefusedWrites(
+    company.db,
+    "balloon",
+    sql`"inspectionDocumentId" <> ${sql.lit(v0)}`,
+    () =>
+      quality.createInspectionDocumentVersion(serviceContext(company), {
+        copyFromId: v0
+      })
+  );
+
+  expect(result).toBeRefused({
+    category: "internal",
+    message: "Failed to create a new version"
+  });
+  expect(await versions(company)).toEqual([
+    { id: v0, version: 0, status: "Active", rootInspectionDocumentId: null }
+  ]);
+});
+
+test("another company's plan gets no new version", async ({
+  company,
+  otherCompany
+}) => {
+  const theirs = await activePlan(otherCompany);
+
+  const result = await quality.createInspectionDocumentVersion(
+    serviceContext(company),
+    { copyFromId: theirs }
+  );
+
+  expect(result).toBeRefused({
+    category: "notFound",
+    message: "Inspection plan not found"
+  });
+  expect(await versions(otherCompany)).toEqual([
+    { id: theirs, version: 0, status: "Active", rootInspectionDocumentId: null }
+  ]);
 });

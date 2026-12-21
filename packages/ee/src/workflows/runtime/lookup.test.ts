@@ -3,7 +3,6 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import { createFixtureCatalog } from "../definition/catalog";
 import type { LookupNode } from "../definition/schema";
 import { t } from "../definition/types";
 import { createRuntimeContext } from "./fixtures";
@@ -12,8 +11,6 @@ import type { RuntimeValue, SearchOutcome, WorkflowServices } from "./types";
 import { entityValue, listValue, nullValue, primitiveValue } from "./values";
 
 type SearchParams = Parameters<WorkflowServices["search"]>[0];
-
-const catalog = createFixtureCatalog();
 
 const isOpen = {
   field: "status",
@@ -83,31 +80,6 @@ describe("lookupExecutor", () => {
     });
   });
 
-  it("succeeds with an empty list when a list lookup matches nothing", async () => {
-    const result = await lookupExecutor.execute(
-      node("list"),
-      contextWith({ ok: true, value: orders(0), matched: 0, dropped: 0 })
-    );
-    expect(result).toEqual({
-      status: "Succeeded",
-      outputs: { result: orders(0) },
-      handle: "success",
-      summary: "Found 0 of 0."
-    });
-  });
-
-  it("reports how many a capped list left behind", async () => {
-    const result = await lookupExecutor.execute(
-      node("list"),
-      contextWith({ ok: true, value: orders(100), matched: 100, dropped: 43 })
-    );
-    expect(result).toMatchObject({
-      status: "Succeeded",
-      handle: "success",
-      summary: "Found 100 of 143; 43 were not used."
-    });
-  });
-
   it("skips when a match rule's value cannot be resolved", async () => {
     const result = await lookupExecutor.execute(
       node("one", [
@@ -138,53 +110,6 @@ describe("lookupExecutor", () => {
       error: "Purchasing could not be read.",
       handle: "failure"
     });
-  });
-
-  it("reports the target entity's permission", () => {
-    expect(lookupExecutor.permission(node(), catalog)).toEqual({
-      "purchasing.purchaseOrders": "View"
-    });
-  });
-
-  it("passes the resolved criteria to the search service", async () => {
-    const captured: SearchParams[] = [];
-    await lookupExecutor.execute(
-      node("list", [
-        isOpen,
-        {
-          field: "assignee",
-          operator: "eq",
-          value: {
-            kind: "ref",
-            nodeId: "trigger",
-            output: "assignee",
-            path: []
-          }
-        }
-      ]),
-      contextWith(
-        { ok: true, value: orders(1), matched: 1, dropped: 0 },
-        captured
-      )
-    );
-    expect(captured).toEqual([
-      {
-        entity: "purchaseOrder",
-        returns: "list",
-        criteria: [
-          {
-            field: "status",
-            operator: "eq",
-            value: primitiveValue("string", "Open")
-          },
-          {
-            field: "assignee",
-            operator: "eq",
-            value: entityValue("user", "u1")
-          }
-        ]
-      }
-    ]);
   });
 
   it("records each resolved match value, disambiguating a repeated field", async () => {

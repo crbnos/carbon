@@ -836,7 +836,7 @@ export default function MESTimesheetPage() {
                     }
                   }}
                   className={cn(
-                    "flex min-h-16 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-16 shrink-0 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
                     isSelected && "border-primary bg-accent/50"
                   )}
                 >
@@ -1125,7 +1125,7 @@ function ServiceRowCard({
         }
       }}
       className={cn(
-        "flex min-h-16 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
+        "flex min-h-16 shrink-0 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
         isSelected && "border-primary bg-accent/50"
       )}
     >

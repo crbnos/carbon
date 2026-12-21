@@ -85,6 +85,15 @@ export type BomExplosionInput = {
    * `allowCommonSupplyForProjects` off. Absent: every item may draw.
    */
   commonSurplusBlocked?: Set<string>;
+  /**
+   * Location-item keys (`makeLocationItemKey`, common segment) planned from
+   * stock levels alone: their common gross demand nets nothing and reaches
+   * no `planSupply`, so only a buffer policy orders for them. The demand
+   * stays in `grossDemand`, and their own planned orders still explode. A
+   * key `planSupply` does not plan keeps netting its demand. Absent: every
+   * key nets its demand.
+   */
+  demandExcluded?: Set<string>;
   /** How many periods a common surplus looks ahead. Absent: every period. */
   horizonPeriods?: number;
   /**
@@ -366,6 +375,7 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
 
   const segmentBomByItem = input.segmentBomByItem;
   const commonSurplusBlocked = input.commonSurplusBlocked ?? new Set<string>();
+  const demandExcluded = input.demandExcluded ?? new Set<string>();
   const horizonPeriods = input.horizonPeriods ?? periods.length;
   const commonSurplusDraws = new Map<string, number>();
   const groupSegments = input.groupSegments ?? new Set<string>();
@@ -446,6 +456,8 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
       replenishmentSystemByItem.get(itemId)
     );
     const invKey = makeLocationItemKey(locationId, itemId, segmentId);
+    const excluded = isCommon && demandExcluded.has(invKey);
+    const grossAt = (periodKey: string) => grossDemand.get(periodKey) ?? 0;
     // Running balance for this (location, item) across the planning
     // horizon: starts at on-hand, +supply as each period passes,
     // −demand as we hit it. Floored at 0 because any shortfall is
@@ -454,18 +466,17 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
 
     // MRP v2: a common key with no Consume First redirect may plan its supply
     // through the hook. It sees the whole horizon at once, as lot sizes and
-    // buffers need.
+    // buffers need. An item planned from stock alone shows it no demand.
     const planned =
       planSupply && isCommon && !consumeFirstRedirect.has(itemId)
         ? planSupply({
             locationId,
             itemId,
             segmentId,
-            grossByPeriod: periods.map(
-              (period) =>
-                grossDemand.get(
-                  makeKey(locationId, period.id, itemId, segmentId)
-                ) ?? 0
+            grossByPeriod: periods.map((period) =>
+              excluded
+                ? 0
+                : grossAt(makeKey(locationId, period.id, itemId, segmentId))
             ),
             supplyByPeriod: periods.map(
               (period) =>
@@ -478,12 +489,20 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
           })
         : null;
 
+    // Only a key the hook plans is planned from stock alone: its gross stays
+    // in `grossDemand` for the demand rows, but nothing nets against it. A key
+    // the hook leaves alone (a Consume First redirect, a superseded item, one
+    // built inline as Make to Order) orders nothing of its own, so its demand
+    // still nets, redirects and explodes, or its children never see it.
+    const grossOf = (periodKey: string) =>
+      excluded && planned ? 0 : grossAt(periodKey);
+
     for (const [index, period] of periods.entries()) {
       const periodKey = makeKey(locationId, period.id, itemId, segmentId);
       running += jobSupply.get(periodKey) ?? 0;
       running += draws?.get(index) ?? 0;
 
-      const grossQty = grossDemand.get(periodKey) ?? 0;
+      const grossQty = grossOf(periodKey);
       if (grossQty <= 0) continue;
 
       const redirect = isCommon ? consumeFirstRedirect.get(itemId) : undefined;

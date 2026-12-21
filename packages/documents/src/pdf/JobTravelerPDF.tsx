@@ -83,7 +83,7 @@ function buildData(props: PageContentProps, template: DocumentTemplate) {
       ? dt("salesOrderPrefix")
       : undefined,
     company: props.company,
-    locale: props.locale,
+    formats: props.formats,
     job: props.job,
     jobOperations: props.jobOperations,
     customer: props.customer,
@@ -139,7 +139,7 @@ const JobTravelerPDF = ({
   item,
   batchNumber,
   bomId,
-  locale,
+  formats,
   meta,
   notes,
   thumbnail,
@@ -160,7 +160,7 @@ const JobTravelerPDF = ({
       jobOperations,
       batchNumber,
       methodRevision: jobMakeMethod?.version?.toString(),
-      locale
+      formats
     })
   );
   const chrome = documentChrome({
@@ -186,7 +186,7 @@ const JobTravelerPDF = ({
         item={item}
         batchNumber={batchNumber}
         bomId={bomId}
-        locale={locale}
+        formats={formats}
         notes={notes}
         thumbnail={thumbnail}
         includeMaterials={includeMaterials}

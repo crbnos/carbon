@@ -24,13 +24,13 @@ import type {
  * - From 40rem: one row — number, account & details, debit, credit, delete.
  *   Each amount column is up to 176px, room for "$12,345,678.00" in the mono
  *   input font (~118px) plus padding; grid fills a fixed maximum before a 1fr
- *   track gets the rest, so the account gives way, never below 10rem.
+ *   track gets the rest, so the account gives way, never below 12.5rem.
  * - Narrower: the account & details span the row, and debit and credit sit
  *   side by side beneath them, each labelled. A single row there leaves the
  *   account a sliver and clips everything in it.
  */
 export const journalLineGridClassName =
-  "grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_32px] gap-x-3 gap-y-2 @min-[40rem]:grid-cols-[auto_minmax(10rem,1fr)_minmax(0,176px)_minmax(0,176px)_32px] @min-[40rem]:gap-3";
+  "grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_32px] gap-x-3 gap-y-2 @min-[40rem]:grid-cols-[auto_minmax(12.5rem,1fr)_minmax(0,176px)_minmax(0,176px)_32px] @min-[40rem]:gap-3";
 
 /** Where each cell sits in `journalLineGridClassName`, narrow then wide. */
 export const journalLineCell = {

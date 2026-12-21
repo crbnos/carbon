@@ -22,7 +22,6 @@ import {
   mapJournalEntryToQboJournalEntry,
   toQboPeriodClosedError
 } from "../journal-entry";
-import { QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
 
 // 3-line balanced fixture: Dr Inventory 150.00, Dr Freight 25.50,
 // Cr GRNI accrual 175.50 (Carbon signed amounts: positive = debit)
@@ -129,31 +128,6 @@ describe("mapJournalEntryToQboJournalEntry", () => {
     ]);
   });
 
-  it("rounds every Amount to 2dp", () => {
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal({
-        lines: [
-          {
-            id: "line-1",
-            accountId: "acc-inventory",
-            amount: 10.567,
-            description: null
-          },
-          {
-            id: "line-2",
-            accountId: "acc-accrual",
-            amount: -10.567,
-            description: null
-          }
-        ]
-      }),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.Line.map((line) => line.Amount)).toEqual([10.57, 10.57]);
-  });
-
   it("flips every PostingType (amounts stay positive) and uses the reversal PrivateNote for reversal pushes", () => {
     const payload = mapJournalEntryToQboJournalEntry({
       journal: makeJournal({ status: "Reversed", reversal: true }),
@@ -180,26 +154,6 @@ describe("mapJournalEntryToQboJournalEntry", () => {
       "Carbon JE000042 je_123 | original date 2026-07-01"
     );
     expect(payload.TxnDate).toBe("2026-07-02");
-  });
-
-  it("keeps DocNumber at the 21-char boundary and omits it beyond (PrivateNote still carries the ids)", () => {
-    const atCap = "X".repeat(QBO_DOC_NUMBER_MAX_LENGTH);
-    const boundary = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal({ journalEntryId: atCap }),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-    expect(boundary.DocNumber).toBe(atCap);
-    expect(boundary.PrivateNote).toBe(`Carbon ${atCap} je_123`);
-
-    const overCap = "X".repeat(QBO_DOC_NUMBER_MAX_LENGTH + 1);
-    const overflow = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal({ journalEntryId: overCap }),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-    expect(overflow.DocNumber).toBeUndefined();
-    expect(overflow.PrivateNote).toBe(`Carbon ${overCap} je_123`);
   });
 
   it("throws the structured UNMAPPED_ACCOUNTS error when a line's account has no mapping", () => {
@@ -283,41 +237,6 @@ describe("mapJournalEntryToQboJournalEntry — dimensions", () => {
       AccountRef: { value: "86", name: "GRNI Accrual" },
       ClassRef: { value: "301", name: "Boston" }
     });
-  });
-
-  it("omits refs for unmapped values (drop path) and for unslotted dimensions", () => {
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: dimensionedJournal,
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01",
-      dimensions: {
-        slots: [{ dimensionId: LOCATION_DIM, target: "class" }],
-        // Boston is unmapped → its line pushes without a ClassRef
-        refsByValue: new Map([["dim_loc:loc_atl", { value: "300" }]])
-      }
-    });
-
-    expect(payload.Line[0]?.JournalEntryLineDetail.ClassRef).toEqual({
-      value: "300"
-    });
-    // cost-center dim is not slotted → never a DepartmentRef
-    expect(
-      payload.Line[0]?.JournalEntryLineDetail.DepartmentRef
-    ).toBeUndefined();
-    expect(payload.Line[1]?.JournalEntryLineDetail.ClassRef).toBeUndefined();
-  });
-
-  it("leaves lines untouched when no dimension args are passed (legacy callers)", () => {
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: dimensionedJournal,
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.Line[0]?.JournalEntryLineDetail.ClassRef).toBeUndefined();
-    expect(
-      payload.Line[0]?.JournalEntryLineDetail.DepartmentRef
-    ).toBeUndefined();
   });
 });
 

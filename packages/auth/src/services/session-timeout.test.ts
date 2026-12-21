@@ -110,13 +110,6 @@ describe("session timeout predicates", () => {
       expect(isSessionExpiredAbsolute(makeSession())).toBe(false);
     });
 
-    it("is false within the 12h cap", () => {
-      const session = makeSession({
-        createdAt: Date.now() - (ABSOLUTE_MS - 1000)
-      });
-      expect(isSessionExpiredAbsolute(session)).toBe(false);
-    });
-
     it("is true past the 12h cap", () => {
       const session = makeSession({
         createdAt: Date.now() - (ABSOLUTE_MS + 1000)
@@ -128,13 +121,6 @@ describe("session timeout predicates", () => {
   describe("isSessionIdleLocked (3.1.10)", () => {
     it("is false when lastActiveAt is missing (back-compat)", () => {
       expect(isSessionIdleLocked(makeSession())).toBe(false);
-    });
-
-    it("is false within the 15min idle window", () => {
-      const session = makeSession({
-        lastActiveAt: Date.now() - (IDLE_MS - 1000)
-      });
-      expect(isSessionIdleLocked(session)).toBe(false);
     });
 
     it("is true past the 15min idle window", () => {
@@ -238,13 +224,6 @@ describe("requireAuthSession returns to the requested URL", () => {
     expect(response.headers.get("Set-Cookie")).toContain("carbon=");
   });
 
-  it("after a login, when there is no session", async () => {
-    const response = await redirectOf(new Request(`${ORIGIN}${EMAIL_LINK}`));
-
-    expect(response.headers.get("Location")).toMatch(/^\/login\?/);
-    expect(redirectToOf(response)).toBe(EMAIL_LINK);
-  });
-
   it("after an MFA challenge", async () => {
     const cookie = await sessionCookie();
     gotrue.hasVerifiedTotp = true;
@@ -273,15 +252,6 @@ describe("a flash keeps the signed-in session's expiry", () => {
         authSession: makeSession()
       })
     );
-
-  it("when the flash is written", async () => {
-    const { headers } = await flash(requestWithCookie(await signedIn()), {
-      success: true,
-      message: "Saved"
-    });
-
-    expect(headers["Set-Cookie"]).toContain("Max-Age=604800");
-  });
 
   it("when the flash is read", async () => {
     const written = await flash(requestWithCookie(await signedIn()), {

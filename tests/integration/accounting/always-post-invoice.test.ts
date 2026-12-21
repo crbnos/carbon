@@ -15,10 +15,10 @@ import {
   type Company,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { postSuppliesInvoice } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -37,7 +37,7 @@ async function draftSalesInvoice(
   } = {}
 ): Promise<string> {
   const invoiceId = `${company.prefix}-sales-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -84,7 +84,7 @@ async function draftSalesInvoice(
  *  the group. */
 async function makeIntercompany(f: Company) {
   const partnerId = `${f.prefix}-partner`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const company = await trx
       .selectFrom("company")
       .select("companyGroupId")

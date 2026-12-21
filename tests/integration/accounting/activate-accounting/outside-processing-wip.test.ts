@@ -16,7 +16,7 @@ import {
   type UnbookedCompany,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -29,7 +29,7 @@ import { invokePosting } from "~/modules/shared/shared.service";
 async function outsideReceiptBeforeCutover(company: UnbookedCompany) {
   const jobId = `${company.prefix}-job`;
   const purchaseOrderId = `${company.prefix}-po`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("job")
       .values({

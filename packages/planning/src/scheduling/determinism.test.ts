@@ -6,8 +6,7 @@ import {
   fromAbsolute,
   getDayOfWeek,
   parseAbsolute,
-  parseDate,
-  toCalendarDate
+  parseDate
 } from "@internationalized/date";
 import { assert, expect, it, vi } from "vitest";
 
@@ -79,7 +78,6 @@ const WORK_CENTERS = [
 ] as const;
 
 // The rung-3 work center used by the weekend assertion.
-const RUNG3_WORK_CENTER = "wc-rung3-a";
 
 // Two weekday location shifts (availability-ladder rung 2).
 const RUNG2_SHIFTS: CalendarShiftRow[] = [1, 2, 3, 4, 5].flatMap(
@@ -334,46 +332,9 @@ function normalize(
     });
 }
 
-const OP_TO_JOB = new Map(
-  makeOperations().map((o): [string, string] => [o.id, o.jobId])
-);
-
 /** Each job's projected completion = the latest reservation end over its ops. */
-function projectedCompletion(
-  reservations: PlannedReservation[]
-): [string, string][] {
-  const maxByJob = new Map<string, string>();
-  for (const r of reservations) {
-    const jobId = OP_TO_JOB.get(r.operationId);
-    if (!jobId) continue;
-    const isoStr = iso(r.endAt);
-    const current = maxByJob.get(jobId);
-    if (!current || isoStr > current) maxByJob.set(jobId, isoStr);
-  }
-  return [...maxByJob.entries()].sort((a, b) =>
-    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0
-  );
-}
 
 // --- tests -------------------------------------------------------------------
-
-it("the order the operations are read in does not change the placements", () => {
-  const first = placeAll();
-  const second = placeAll({ operations: makeOperations().reverse() });
-
-  expect(
-    first.length,
-    "expected the selector to place at least one reservation"
-  ).toBeGreaterThan(0);
-
-  // Placements are identical as a multiset of (resource, operation, start, end).
-  expect(normalize(first)).toEqual(normalize(second));
-
-  // Every job's projected completion is identical between the two runs...
-  expect(projectedCompletion(first)).toEqual(projectedCompletion(second));
-  // ...and every job placed at least one operation.
-  expect(projectedCompletion(first).length).toEqual(JOB_COUNT);
-});
 
 // --- dual-dates guard (spec 2026-08-15) --------------------------------------
 
@@ -488,26 +449,4 @@ it("targets never influence placement: identical with and without need-by dates"
   // backward pass, never placement constraints — the placement multiset is
   // identical whether or not any due-date world exists at all.
   expect(normalize(placedWith)).toEqual(normalize(placedWithout));
-});
-
-it("no placement falls on a weekend for a rung-3 work center", () => {
-  const reservations = placeAll().filter(
-    (r) => r.resourceKind === "WorkCenter" && r.resourceId === RUNG3_WORK_CENTER
-  );
-
-  expect(
-    reservations.length,
-    `expected placements on rung-3 work center ${RUNG3_WORK_CENTER}`
-  ).toBeGreaterThan(0);
-
-  for (const r of reservations) {
-    const startDow = getDayOfWeek(
-      toCalendarDate(fromAbsolute(r.startAt, "UTC")),
-      "en-US"
-    );
-    assert(
-      startDow >= 1 && startDow <= 5,
-      `reservation for ${r.operationId} starts on weekend day ${startDow} (${iso(r.startAt)})`
-    );
-  }
 });

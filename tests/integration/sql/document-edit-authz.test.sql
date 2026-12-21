@@ -22,7 +22,10 @@ DECLARE
   sales text := gen_random_uuid()::text;      -- sales rights, no invoicing rights
   invoicing text := gen_random_uuid()::text;  -- invoicing rights, no sales rights
   plain text := gen_random_uuid()::text;      -- an employee with no rights
+  production text := gen_random_uuid()::text; -- production rights only
   other text := gen_random_uuid()::text;      -- an employee of company B
+  rentals text := gen_random_uuid()::text;    -- Rental Agreements page at View only
+  quotes text := gen_random_uuid()::text;     -- Quotes page at View only
   n int;
 BEGIN
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Edit authz ' || id(), 'system') RETURNING id INTO grp;
@@ -32,20 +35,31 @@ BEGIN
     VALUES ('Edit B', grp, 'USD', 'America/New_York') RETURNING id INTO company_b;
   INSERT INTO "user" (id, email) VALUES
     (sales, sales || '@authz.invalid'), (invoicing, invoicing || '@authz.invalid'),
-    (plain, plain || '@authz.invalid'), (other, other || '@authz.invalid');
+    (plain, plain || '@authz.invalid'), (other, other || '@authz.invalid'),
+    (production, production || '@authz.invalid'),
+    (rentals, rentals || '@authz.invalid'), (quotes, quotes || '@authz.invalid');
   INSERT INTO "userToCompany" ("userId", "companyId", role) VALUES
     (sales, company_a, 'employee'), (invoicing, company_a, 'employee'),
-    (plain, company_a, 'employee'), (other, company_b, 'employee');
+    (plain, company_a, 'employee'), (other, company_b, 'employee'),
+    (production, company_a, 'employee'),
+    (rentals, company_a, 'employee'), (quotes, company_a, 'employee');
   -- Module grants: each covers every page of its module.
   INSERT INTO permission ("companyId", "userId", module, level, "createdBy") VALUES
     (company_a, sales, 'Sales', 'Edit', 'system'),
     (company_a, invoicing, 'Invoicing', 'Edit', 'system'),
+    (company_a, production, 'Production', 'View', 'system'),
     (company_b, other, 'Sales', 'View', 'system'),
     (company_b, other, 'Invoicing', 'View', 'system');
+  -- Page grants: each covers only its own page.
+  INSERT INTO permission ("companyId", "userId", module, page, level, "createdBy") VALUES
+    (company_a, rentals, 'Sales', 'sales.rentalAgreements', 'View', 'system'),
+    (company_a, quotes, 'Sales', 'sales.quotes', 'View', 'system');
   INSERT INTO "documentEdit" ("companyId", "documentType", "documentId", "createdBy") VALUES
     (company_a, 'salesInvoice', 'invoice', 'system'),
     (company_a, 'quote', 'quote', 'system'),
-    (company_a, 'stockTransfer', 'transfer', 'system');
+    (company_a, 'stockTransfer', 'transfer', 'system'),
+    (company_a, 'productionRecord', 'job', 'system'),
+    (company_a, 'rentalAgreementInvoice', 'agreement', 'system');
 
   EXECUTE 'SET LOCAL ROLE authenticated';
 
@@ -66,6 +80,32 @@ BEGIN
   PERFORM pg_temp.act_as(other);
   SELECT count(*) INTO n FROM "documentEdit";
   IF n <> 0 THEN RAISE EXCEPTION 'another company must read nothing, read %', n; END IF;
+
+  PERFORM pg_temp.act_as(production);
+  SELECT count(*) INTO n FROM "documentEdit" WHERE "documentType" = 'productionRecord';
+  IF n <> 1 THEN RAISE EXCEPTION 'production_view must read a production record''s edit, read %', n; END IF;
+  SELECT count(*) INTO n FROM "documentEdit" WHERE "documentType" = 'salesInvoice';
+  IF n <> 0 THEN RAISE EXCEPTION 'production_view must not read an invoice''s edit, read %', n; END IF;
+
+  PERFORM pg_temp.act_as(invoicing);
+  SELECT count(*) INTO n FROM "documentEdit" WHERE "documentType" = 'productionRecord';
+  IF n <> 0 THEN RAISE EXCEPTION 'invoicing_view must not read a production record''s edit, read %', n; END IF;
+
+  PERFORM pg_temp.act_as(rentals);
+  SELECT count(*) INTO n FROM "documentEdit" WHERE "documentType" = 'rentalAgreementInvoice';
+  IF n <> 1 THEN RAISE EXCEPTION 'sales.rentalAgreements_view must read an agreement''s invoice edit, read %', n; END IF;
+
+  PERFORM pg_temp.act_as(quotes);
+  SELECT count(*) INTO n FROM "documentEdit" WHERE "documentType" = 'rentalAgreementInvoice';
+  IF n <> 0 THEN RAISE EXCEPTION 'sales.quotes_view must not read an agreement''s invoice edit, read %', n; END IF;
+
+  PERFORM pg_temp.act_as(invoicing);
+  SELECT count(*) INTO n FROM "documentEdit" WHERE "documentType" = 'rentalAgreementInvoice';
+  IF n <> 0 THEN RAISE EXCEPTION 'invoicing_view must not read an agreement''s invoice edit, read %', n; END IF;
+
+  PERFORM pg_temp.act_as(sales);
+  SELECT count(*) INTO n FROM "documentEdit" WHERE "documentType" = 'rentalAgreementInvoice';
+  IF n <> 1 THEN RAISE EXCEPTION 'sales at Edit must read an agreement''s invoice edit, read %', n; END IF;
 
   -- Nobody writes through the API, whatever their rights.
   PERFORM pg_temp.act_as(sales);

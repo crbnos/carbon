@@ -36,6 +36,7 @@ import { ChangeNotice } from "./records/items/change-notice.ts";
 import { ItemPostingGroup } from "./records/items/item-posting-group.ts";
 import { Part } from "./records/items/part.ts";
 import { Service } from "./records/items/service.ts";
+import { UnitOfMeasure } from "./records/items/unit-of-measure.ts";
 import { setUpCompany, signIn, signUp } from "./records/onboarding.ts";
 import { assemblyInstructions } from "./records/production/assembly-instruction.ts";
 import { DemandForecast } from "./records/production/demand-forecast.ts";
@@ -128,6 +129,7 @@ function bindRecords(context: Context) {
     supplierQuote: bindCreate(SupplierQuote, context),
     supplierType: bindCreate(SupplierType, context),
     training: bindCreate(Training, context),
+    unitOfMeasure: bindCreate(UnitOfMeasure, context),
     warehouseTransfer: bindCreate(WarehouseTransfer, context),
     workCenter: bindCreate(WorkCenter, context)
   };

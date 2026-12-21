@@ -73,6 +73,7 @@ export default function WorkCenterRoute() {
   const initialValues = {
     id: workCenter?.id ?? undefined,
     alwaysOn: workCenter?.alwaysOn ?? false,
+    oneJobAtATime: workCenter?.oneJobAtATime ?? false,
     defaultStandardFactor: workCenter?.defaultStandardFactor ?? "Minutes/Piece",
     departmentId: workCenter?.departmentId ?? undefined,
     description: workCenter?.description ?? "",
