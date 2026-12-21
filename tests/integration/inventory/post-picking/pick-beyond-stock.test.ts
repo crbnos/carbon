@@ -14,6 +14,7 @@ import {
   USER
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
+import { handlesOf } from "@tests/helpers/handles";
 import { createBin, createPickingList } from "@tests/helpers/picking";
 import {
   backendPid,
@@ -23,6 +24,8 @@ import {
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { pickPickingListLineChecked } from "~/modules/inventory/inventory.server";
+import { postPicking } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 type Line = { pickingListId: string; pickingListLineId: string };
 
@@ -73,6 +76,41 @@ async function pick(
     : null;
 }
 
+/** Picks every line up to its quantity together, as one scan in the MES does:
+ *  the refusal, or null when it posted. */
+async function scan(company: Company, lines: Line[], quantities: number[]) {
+  const picked = await invokePosting(
+    handlesOf(company.ctx),
+    "post-picking",
+    {
+      type: "inventoryLines",
+      pickingListId: lines[0]!.pickingListId,
+      locationId: company.locationId,
+      picks: lines.map(({ pickingListLineId }, index) => ({
+        pickingListLineId,
+        quantity: quantities[index]!,
+        expectedPicked: 0
+      }))
+    },
+    postPicking
+  );
+  return picked.error?.message ?? null;
+}
+
+async function createProject(company: Company) {
+  const projectId = `${company.prefix}-project`;
+  await company.db
+    .insertInto("project")
+    .values({
+      id: projectId,
+      name: "Apollo",
+      companyId: company.companyId,
+      createdBy: USER
+    })
+    .execute();
+  return projectId;
+}
+
 /** On hand by storage unit name. */
 async function onHand(company: Company) {
   const rows = await company.db
@@ -119,6 +157,17 @@ test("a pick beyond stock takes the shelf below zero by default", async ({
     status: "Picked",
     picked: 6
   });
+});
+
+test("a scan of several lines beyond stock takes the shelf below zero by default", async ({
+  company
+}) => {
+  const { shelf, lines } = await listFor(company, [2, 3]);
+  await stockPart(company, 4, undefined, shelf);
+
+  expect(await scan(company, lines, [2, 3])).toBeNull();
+
+  expect(await onHand(company)).toEqual({ shelf: -1, lineside: 5 });
 });
 
 describe("when the company prevents picking beyond stock", () => {
@@ -177,6 +226,52 @@ describe("when the company prevents picking beyond stock", () => {
     expect(await onHand(company)).toEqual({ shelf: 2, lineside: 4 });
   });
 
+  test("a scan of several lines that needs more than there is, picks none of them", async ({
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [2, 3]);
+    await stockPart(company, 4, undefined, shelf);
+
+    expect(await scan(company, lines, [2, 3])).toBe(
+      refusal(company, 4, 5).message
+    );
+
+    expect(await onHand(company)).toEqual({ shelf: 4 });
+    for (const line of lines) {
+      expect(await lineOf(company, line)).toEqual({
+        status: "Pending",
+        picked: 0
+      });
+    }
+  });
+
+  test("a scan of several lines may take all there is, each project's share from its own stock", async ({
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [2, 3]);
+    const projectId = await createProject(company);
+    await stockPart(company, 3, undefined, shelf);
+    await company.db
+      .updateTable("itemLedger")
+      .set({ projectId })
+      .where("itemId", "=", company.partId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await company.db
+      .updateTable("pickingListLine")
+      .set({ projectId })
+      .where("id", "=", lines[1]!.pickingListLineId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await stockPart(company, 2, undefined, shelf);
+
+    expect(await scan(company, lines, [2, 3])).toBeNull();
+
+    expect(await onHand(company)).toEqual({ shelf: 0, lineside: 5 });
+  });
+
   test("stock in a non-nettable storage unit does not count", async ({
     as,
     company
@@ -206,16 +301,7 @@ describe("when the company prevents picking beyond stock", () => {
     await preventNegativePicking(company);
     const { shelf, lines } = await listFor(company, [2]);
     await stockPart(company, 5, undefined, shelf);
-    const projectId = `${company.prefix}-project`;
-    await company.db
-      .insertInto("project")
-      .values({
-        id: projectId,
-        name: "Apollo",
-        companyId: company.companyId,
-        createdBy: USER
-      })
-      .execute();
+    const projectId = await createProject(company);
     await company.db
       .updateTable("itemLedger")
       .set({ projectId })

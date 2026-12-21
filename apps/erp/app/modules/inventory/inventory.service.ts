@@ -28518,6 +28518,9 @@ async function pickUntrackedLine(
     pickingListLineId: string;
     pickingListId: string;
     quantity: number;
+    /** What this pick and the later ones of its scan take from the same stock:
+     *  a refusal names the count the picker took, not one kit's share of it. */
+    scanQuantity?: number;
     locationId: string;
     userId: string;
     companyId: string;
@@ -28528,6 +28531,7 @@ async function pickUntrackedLine(
     pickingListId,
     pickingListLineId,
     quantity,
+    scanQuantity = quantity,
     locationId,
     userId,
     companyId,
@@ -28568,7 +28572,7 @@ async function pickUntrackedLine(
     companyId,
     itemId: line.itemId,
     bins: nettableBins,
-    quantity
+    quantity: scanQuantity
   });
   const sourceStorageUnitId = chooseSourceBin({
     bins: nettableBins,
@@ -28810,11 +28814,23 @@ export async function postPicking(
             });
           }
         }
-        for (const pick of picks) {
+        for (const [index, pick] of picks.entries()) {
+          const line = byId.get(pick.pickingListLineId)!;
+          const scanQuantity = picks
+            .slice(index)
+            .filter(({ pickingListLineId }) => {
+              const later = byId.get(pickingListLineId)!;
+              return (
+                later.itemId === line.itemId &&
+                later.projectId === line.projectId
+              );
+            })
+            .reduce((sum, later) => sum + later.quantity, 0);
           await pickUntrackedLine(trx, {
             pickingListLineId: pick.pickingListLineId,
             pickingListId,
             quantity: pick.quantity,
+            scanQuantity,
             locationId,
             userId,
             companyId,
