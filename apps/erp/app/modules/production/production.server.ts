@@ -2241,8 +2241,8 @@ export const deleteJobs = defineServiceFn({
  * Change the item that jobs make and pull their method again from it.
  *
  * @remarks
- * Refused when any job is locked or its method has production, a supplier
- * invoice or a picking list recorded against it, and for a Make to Asset job when the new
+ * Refused when any job is locked, has received output or has production, a supplier
+ * invoice or a picking list recorded against its method, and for a Make to Asset job when the new
  * item cannot complete to the asset (`makeToAssetItemError`, judged at the
  * item's lot size when it has one). Then each job takes the item's unit of
  * measure and model, its lot size as the quantity (when it has one) and the
@@ -2261,17 +2261,14 @@ export const setJobItem = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const jobs = await service.readUnlockedJobs(ctx, ids);
     if (isServiceError(jobs)) return jobs;
-    const refused = await service.jobMethodReplacementRefusal(
-      ctx,
-      { jobIds: ids },
-      { billOfMaterial: true, billOfProcess: true }
-    );
-    if (refused) return refused;
+    if (jobs.length !== new Set(ids).size)
+      return new NotFoundRefusal({ message: "Job not found" });
+    const jobIds = jobs.map((job) => job.id);
 
     const [item, manufacturing] = await Promise.all([
       client
         .from("item")
-        .select("unitOfMeasureCode, modelUploadId, itemTrackingType")
+        .select("id, unitOfMeasureCode, modelUploadId, itemTrackingType")
         .eq("id", itemId)
         .eq("companyId", companyId)
         .maybeSingle(),
@@ -2300,15 +2297,34 @@ export const setJobItem = defineServiceFn({
       if (itemError) return new RuleRefusal({ message: itemError });
     }
 
+    // A receipt can commit after the picker opened. Check under its job
+    // lock, and change the job and root method together or neither.
+    const target = item.data;
     const updatedAt = datetime.timestamp();
-    const [itemUpdate, makeMethodUpdate] = await Promise.all([
-      client
-        .from("job")
-        .update({
-          itemId,
-          unitOfMeasureCode: item.data.unitOfMeasureCode ?? "EA",
+    const written = await ctx.transaction(async (tx) => {
+      const db = tx.asSystem.pg;
+      const current = await db
+        .selectFrom("job")
+        .select(["id", "status", "quantityReceivedToInventory"])
+        .where("id", "in", jobIds)
+        .where("companyId", "=", companyId)
+        .orderBy("id")
+        .forUpdate()
+        .execute();
+      if (
+        current.length !== jobIds.length ||
+        current.some((job) => isJobLocked(job.status))
+      )
+        return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+      const refused = await service.jobItemChangeRefusal(tx, current);
+      if (refused) return refused;
+      await db
+        .updateTable("job")
+        .set({
+          itemId: target.id,
+          unitOfMeasureCode: target.unitOfMeasureCode ?? "EA",
           quantity: lotSize === 0 ? undefined : lotSize,
-          modelUploadId: item.data.modelUploadId ?? null,
+          modelUploadId: target.modelUploadId ?? null,
           scrapQuantity: scrapAllowance(
             lotSize,
             manufacturing.data?.scrapPercentage ?? 0
@@ -2316,20 +2332,20 @@ export const setJobItem = defineServiceFn({
           updatedBy: userId,
           updatedAt
         })
-        .in("id", ids)
-        .eq("companyId", companyId),
-      client
-        .from("jobMakeMethod")
-        .update({ itemId, updatedBy: userId, updatedAt })
-        .in("jobId", ids)
-        .is("parentMaterialId", null)
-        .eq("companyId", companyId)
-    ]);
-    const failed = itemUpdate.error ?? makeMethodUpdate.error;
-    if (failed)
-      return new InternalFailure({ message: failed.message, cause: failed });
+        .where("id", "in", jobIds)
+        .where("companyId", "=", companyId)
+        .execute();
+      await db
+        .updateTable("jobMakeMethod")
+        .set({ itemId: target.id, updatedBy: userId, updatedAt })
+        .where("jobId", "in", jobIds)
+        .where("parentMaterialId", "is", null)
+        .where("companyId", "=", companyId)
+        .execute();
+    });
+    if (written.isErr()) return written.error;
 
-    for (const id of ids) {
+    for (const id of jobIds) {
       const method = await service.upsertJobMethod(
         ctx.asSystem.supabase,
         ctx.asSystem.pg,
@@ -2748,8 +2764,10 @@ const customFieldsInput = z
  * Save a job's item, quantities, dates, deadline, location, unit of measure, customer, model and Make to Asset target.
  *
  * @remarks
- * Refused when the job is locked. The asset class or asset must be this
- * company's, and the item must be able to complete to it
+ * Refused when the job is locked. Changing the finished item also requires
+ * that the job has no receipts and its method can still be replaced.
+ * The asset class or asset must belong to this company, and the item
+ * must be able to complete to it
  * (`makeToAssetItemError`). The charge number is checked as in `createJob`. A
  * job that consumes to its project is checked against the project's budget:
  * its new amount is quantity × the item's unit cost less the job's cost
@@ -2774,6 +2792,11 @@ export const updateJobDetails = defineServiceFn({
     if (isServiceError(jobs)) return jobs;
     if (jobs.length === 0)
       return new NotFoundRefusal({ message: "Job not found" });
+
+    if (job.itemId !== jobs[0]!.itemId) {
+      const refused = await service.jobItemChangeRefusal(ctx, jobs);
+      if (refused) return refused;
+    }
 
     const owned = await service.requireOwnRecords(ctx, [
       ["fixedAssetClass", job.fixedAssetClassId, "fixed asset class"],

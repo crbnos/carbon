@@ -20,7 +20,6 @@ cd tests && pnpm exec vitest list integration/planning
 - An expedite what-if simulates and writes nothing (`runExpediteWhatIf`).
 - Without `deps` a run plans no group segment and writes no peg (`runMrp`, `MrpDeps`).
 - The delivery date check writes nothing; the caller stores the result (`checkDeliveryDates`).
-- The buildable read takes an item's open jobs from `job`, not from the `openProductionOrders` view, which leaves out a job made for a sales order (`loadBuildable`).
 - The worklist is written only after the plan's own transaction commits, in the same retried attempt (`generatePlanningActions`).
 
 ## Where to start reading
@@ -30,7 +29,7 @@ cd tests && pnpm exec vitest list integration/planning
 - A run racing a person's change: `retryOnPlannedOrderChange` (`packages/planning/src/mrp/planned-order-write.ts`).
 - Scheduling a location: `runLocationSchedule` (`packages/planning/src/scheduling/run-schedule.ts`).
 - May this date be promised: `decideDeliveryDate` (`packages/planning/src/promising/delivery-date-check.ts`).
-- How many can be made now: `computeBuildable` (`packages/planning/src/promising/buildable.ts`).
+- How many can be made now — `computeBuildable` (`packages/planning/src/promising/buildable.ts`). `loadBuildable` reads `job` to include make-to-order jobs. `util.job_remaining_supply` also serves inventory and `openSalesOrderLines`.
 
 ## Domain terms
 

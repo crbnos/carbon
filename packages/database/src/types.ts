@@ -113967,6 +113967,15 @@ export type Database = {
         };
         Returns: undefined;
       };
+      check_received_job_item: {
+        Args: {
+          p_new: Json;
+          p_old: Json;
+          p_operation: string;
+          p_table: string;
+        };
+        Returns: undefined;
+      };
       check_row_identity_change: {
         Args: {
           p_new: Json;

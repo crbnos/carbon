@@ -3943,10 +3943,17 @@ export async function getJobReceiptHolds(
           )
         )
     )
-    .innerJoin("unitQualityHold as hold", (join) =>
-      join
-        .onRef("hold.trackedEntityId", "=", "unit.id")
-        .onRef("hold.companyId", "=", "unit.companyId")
+    .innerJoin(
+      sql<
+        Pick<
+          KyselyDatabase["unitQualityHold"],
+          "companyId" | "trackedEntityId" | "issueNumber" | "disposition"
+        >
+      >`util.job_receipt_holds`.as("hold"),
+      (join) =>
+        join
+          .onRef("hold.trackedEntityId", "=", "unit.id")
+          .onRef("hold.companyId", "=", "unit.companyId")
     )
     .select(["unit.id", "unit.readableId as serial"])
     .select([
@@ -17109,7 +17116,7 @@ export async function readUnlockedJobs(ctx: ServiceContext, ids: string[]) {
   const jobs = await ctx.asCaller.supabase
     .from("job")
     .select(
-      "id, status, quantity, fixedAssetClassId, fixedAssetId, dueDate, deadlineType, locationId, consumeToProject, receiveToProjectStock"
+      "id, itemId, status, quantity, quantityReceivedToInventory, fixedAssetClassId, fixedAssetId, dueDate, deadlineType, locationId, consumeToProject, receiveToProjectStock"
     )
     .in("id", ids)
     .eq("companyId", ctx.company.id);
@@ -17462,6 +17469,25 @@ async function methodReplacementBlocker(
     return "Material has been issued to this job, so its bill of material cannot be replaced";
   }
   return null;
+}
+
+/** Both the details form and the item picker must preserve the history of
+ *  the job's original output, including receipts without a floor report. */
+export async function jobItemChangeRefusal(
+  ctx: ServiceContext,
+  jobs: { id: string; quantityReceivedToInventory: number }[]
+): Promise<ServiceError | null> {
+  if (jobs.some((job) => job.quantityReceivedToInventory > 0)) {
+    return new RuleRefusal({
+      message:
+        "This job has already received units into inventory. Its finished item cannot change."
+    });
+  }
+  return jobMethodReplacementRefusal(
+    ctx,
+    { jobIds: jobs.map((job) => job.id) },
+    { billOfMaterial: true, billOfProcess: true }
+  );
 }
 
 /** The check before Get Method runs, as a refusal the caller can show. */

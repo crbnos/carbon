@@ -181,7 +181,12 @@ BEGIN
       RAISE EXCEPTION 'The final operations do not identify the serials for every completed unit';
     END IF;
 
-    IF COALESCE(v_quantity_complete, 0) = 0 THEN
+    -- A reopened job can have received more than the operations now show.
+    -- Apply that floor before either zero fallback. Neither the plan nor
+    -- an all-scrap outcome can replace an actual receipt.
+    v_quantity_complete := GREATEST(v_quantity_complete, COALESCE(v_quantity_received, 0));
+
+    IF v_quantity_complete = 0 THEN
       -- The zero fallback exists for the quantity-less Finish flow (no
       -- productionQuantity ever recorded). When the job DID record scrap or
       -- rework, zero completions is a real outcome (e.g. a fully-scrapped
@@ -207,11 +212,6 @@ BEGIN
         RETURN;
       END IF;
     END IF;
-
-    -- A reopened job may already have received more than its operations now
-    -- report. complete_job_to_inventory refuses a quantity below what was
-    -- received, and refusing here would block the Done update itself.
-    v_quantity_complete := GREATEST(v_quantity_complete, COALESCE(v_quantity_received, 0));
 
     PERFORM util.receive_job_output(
       p_job_id := p_new->>'jobId',

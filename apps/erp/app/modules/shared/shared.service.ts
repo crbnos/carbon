@@ -18930,7 +18930,15 @@ export type AverageCostChange = {
  */
 export async function applyAverageCostChanges(
   trx: Transaction<DB>,
-  { companyId, changes }: { companyId: string; changes: AverageCostChange[] }
+  {
+    companyId,
+    changes,
+    restorePostedValue = false
+  }: {
+    companyId: string;
+    changes: AverageCostChange[];
+    restorePostedValue?: boolean;
+  }
 ): Promise<void> {
   const byItem = new Map<string, { quantity: number; value: number }>();
   for (const change of changes) {
@@ -18970,14 +18978,16 @@ export async function applyAverageCostChanges(
   const updates = averageCosts.flatMap((row) => {
     const unitCost = Number(row.unitCost ?? 0);
     const change = byItem.get(row.itemId)!;
-    const next = round(
-      movingAverageUnitCost({
-        onHand: onHandByItem.get(row.itemId) ?? 0,
-        unitCost,
-        quantity: change.quantity,
-        value: change.value
-      })
-    );
+    const average = movingAverageUnitCost({
+      onHand: onHandByItem.get(row.itemId) ?? 0,
+      unitCost,
+      quantity: change.quantity,
+      value: change.value
+    });
+    // A void restores a value already posted to the ledger. As on a job
+    // receipt, keep that quotient until relief rounds the amount. Rounding
+    // 2,000 / 15 here would leave 0.00005 behind on the next shipment.
+    const next = restorePostedValue ? average : round(average);
     return equals(next, unitCost) ? [] : [{ itemId: row.itemId, next }];
   });
   if (updates.length === 0) return;

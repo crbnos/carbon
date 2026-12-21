@@ -49,6 +49,7 @@ import type {
   KyselyTx
 } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
+import { isCostRelief } from "@carbon/database/cost-relief";
 import {
   classify,
   DatabaseError,
@@ -25526,6 +25527,57 @@ export async function postShipment(
 
               // Reversing rows: a sales shipment drew common stock.
               if (itemLedgerInserts.length > 0) {
+                // Return exactly the value the shipment relieved, even if a
+                // later receipt changed the unit cost. Keep the original
+                // relief intact and open a new layer for the returned stock.
+                const relief = await trx
+                  .selectFrom("costLedger")
+                  .select([
+                    "itemId",
+                    "quantity",
+                    "cost",
+                    "nominalCost",
+                    "itemLedgerType",
+                    "projectId"
+                  ])
+                  .where("companyId", "=", companyId)
+                  .where("documentType", "=", "Sales Shipment")
+                  .where("documentId", "=", shipmentId)
+                  .where("itemId", "in", [
+                    ...new Set(itemLedgerInserts.map((row) => row.itemId))
+                  ])
+                  .where(isCostRelief)
+                  .$narrowType<{ itemId: string }>()
+                  .execute();
+                await applyAverageCostChanges(trx, {
+                  companyId,
+                  restorePostedValue: true,
+                  changes: relief.map(({ itemId, quantity, cost }) => ({
+                    itemId,
+                    quantity: -quantity,
+                    value: -cost
+                  }))
+                });
+                for (const rows of chunked(relief)) {
+                  await trx
+                    .insertInto("costLedger")
+                    .values(
+                      rows.map((row) => ({
+                        ...row,
+                        costLedgerType: "Direct Cost" as const,
+                        adjustment: false,
+                        documentType: "Sales Shipment" as const,
+                        documentId: shipmentId,
+                        quantity: -row.quantity,
+                        cost: -row.cost,
+                        nominalCost: -row.nominalCost,
+                        remainingQuantity: -row.quantity,
+                        postingDate: today,
+                        companyId
+                      }))
+                    )
+                    .execute();
+                }
                 await trx
                   .insertInto("itemLedger")
                   .values(withStripe(itemLedgerInserts, null))
