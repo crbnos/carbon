@@ -110,10 +110,9 @@ export async function test(options: TestOptions): Promise<void> {
   const root = await getWorktreeRoot();
   intro("Carbon · test");
   const running: Running = { stacks: [], processes: [], containers: [] };
-  const interrupted = async () => {
+  const interrupted = () => {
     log("stopping");
-    await stopAll(running);
-    process.exit(130);
+    void stopAll(running).finally(() => process.exit(130));
   };
   process.once("SIGINT", interrupted);
   process.once("SIGTERM", interrupted);

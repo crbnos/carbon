@@ -189,7 +189,7 @@ export const Email = defineIntegration({
           if (v === "false") return false;
           return v;
         }, z.boolean())
-        .default(false)
+        .prefault(false)
     }),
     z.object({
       provider: z.literal("gmail"),

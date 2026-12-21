@@ -174,13 +174,18 @@ export async function action({ request }: ActionFunctionArgs) {
 
     switch (payload.data.type) {
       case "shortcut":
-        return handleShortcut(payload.data, companyId, slackToken, serviceRole);
+        return await handleShortcut(
+          payload.data,
+          companyId,
+          slackToken,
+          serviceRole
+        );
 
       case "block_actions":
-        return handleBlockActions(payload.data, companyId, slackToken);
+        return await handleBlockActions(payload.data, companyId, slackToken);
 
       case "view_submission":
-        return handleViewSubmission(payload.data, companyId);
+        return await handleViewSubmission(payload.data, companyId);
 
       case "view_closed":
         return { ok: true };

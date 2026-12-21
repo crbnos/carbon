@@ -3,7 +3,7 @@
   "type": "module",
   "devDependencies": {
     "oxfmt": "0.79.0",
-    "oxlint": "1.94.0",
+    "oxlint": "catalog:",
     "@lingui/cli": "catalog:",
     "@opentelemetry/semantic-conventions": "1.40.0",
     "@react-router/dev": "catalog:",
@@ -24,6 +24,7 @@
     "supabase": "catalog:",
     "tinyglobby": "catalog:",
     "@oxc-node/cli": "catalog:",
+    "tsrs": "catalog:",
     "turbo": "2.11.13",
     "typescript": "catalog:",
     "vite": "catalog:",

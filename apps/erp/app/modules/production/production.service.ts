@@ -1666,7 +1666,7 @@ export type JobProjectCharge = NonNullable<
 // in `~/services/database.server` (getDatabaseClient) and passed in as `db` by
 // the route action — NEVER constructed here. This module is also bundled for the
 // browser (imported by client components via the module barrel), so it must not
-// pull in `pg`/`kysely`. Enforced by the no-db-client-in-service conformance check.
+// pull in `pg`/`kysely`. Enforced by the no-db-client-in-service lint rule.
 
 /**
  * Read-only "best case" what-if: runs the job first in its location's schedule

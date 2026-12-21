@@ -813,7 +813,7 @@ The root `AGENTS.md` contains the complete rules. Key constraints:
 - **Never chain `supabase-js` writes and call it a transaction.** Use a Kysely one (`ctx.transaction`), or an RPC.
 - **Never query inside a loop.** Collect the ids and make one `.in()` call.
 - **One `{module}.server.ts`, one `{module}.service.ts` and one `{module}.models.ts` per module.** No barrel files; don't scatter them.
-- **A route writes through a service function**, called through `authorize(request)`, never with a `.from(...)` or Kysely write of its own. The `route-action-shape` check enforces this.
+- **A route writes through a service function**, called through `authorize(request)`, never with a `.from(...)` or Kysely write of its own. The `carbon/route-action-shape` lint rule enforces this.
 - **Run `pnpm run generate:types` after any migration, before typechecking.**
 
 Useful commands:

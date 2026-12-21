@@ -98,9 +98,6 @@ A popover-based dropdown with a scroll area, used in a drawer or dialog, stops `
 - Never write a combo string literal at a call site, or give two items in one menu the same key.
 - Never hand-roll a document keydown listener. `useShortcutKeys` and `useShortcutKeyMap` go through react-hotkeys-hook.
 - Never start a scale at 0; start at 0.95 with opacity.
-- Never use `ease-in` on UI, or hand-type `ease-[cubic-bezier(...)]`.
-- Never use `text-wrap-balance` or `text-wrap-pretty`.
-- Never use `framer-motion`.
 - Never give a card's list its own scroll region (`max-h-*` + `overflow-y-auto` in `CardContent`, BoM/BoP cards). The page is the one scroll surface; collapse or paginate a long list.
 - Never put an @container element inside VStack/HStack or another items-start or w-fit parent without w-full: containment gives it no intrinsic width, so it renders zero wide.
 - Never pass a bare useNumberFormatter() (or an inline options object) into a useMemo/useCallback dep list: react-aria memoizes on the options object, so every render rebuilds the columns.
@@ -109,9 +106,11 @@ A popover-based dropdown with a scroll area, used in a drawer or dialog, stops `
 ## Enforced by a check
 
 - `no-unmounting-dialog`: a dialog stays mounted and closes through its `open` prop.
-- `no-noop-open-change`: a dialog that cannot be dismissed omits `onOpenChange`.
-- `no-literal-test-id`: a `data-testid` comes from `getTestId`.
+- `carbon/no-noop-open-change`: a dialog that cannot be dismissed omits `onOpenChange`.
+- `carbon/banned-classes`: no `ease-in`, no hand-typed `ease-[cubic-bezier(...)]`, no `text-wrap-balance` or `text-wrap-pretty`.
+- `carbon/no-literal-test-id`: a `data-testid` comes from `getTestId`.
 - `unused-test-id`: every `TestRegistry` name is on an element and used by a browser test.
+- `no-restricted-imports` (oxlint): motion comes from `motion/react`, never `framer-motion`.
 - oxlint: `jsx-a11y/click-events-have-key-events`, `jsx-a11y/no-static-element-interactions`, `react/button-has-type`.
 
 ## Copy from

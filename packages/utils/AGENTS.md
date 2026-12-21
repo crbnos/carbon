@@ -54,7 +54,7 @@ cd packages/utils && pnpm exec vitest list
 - @carbon/env — depends on this package, so code here reads `process.env` itself when it must (`TRUSTED_PROXIES`).
 - @carbon/react — holds the browser half of mode, theme and text size (`useMode`, `useThemeValue`, `useUiScale`). This package holds the cookie and color math.
 - @carbon/ee — the workflow definition types import `Operator`.
-- erp, mes — register Vercel's `waitUntil` with `onBackground` in `entry.server.tsx`. The checks `no-raw-redirect`, `no-raw-forwarded-headers` and `no-raw-rounding` send app code to the helpers here.
+- erp, mes — register Vercel's `waitUntil` with `onBackground` in `entry.server.tsx`. Lint (`no-restricted-imports` for `redirect`, `carbon/no-raw-forwarded-headers`) and the `no-raw-rounding` check send app code to the helpers here.
 
 ## Typecheck
 

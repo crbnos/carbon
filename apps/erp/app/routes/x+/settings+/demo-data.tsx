@@ -264,7 +264,7 @@ export default function DemoDataRoute() {
   // writes, so a faster poll would only re-read the same row.
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(() => revalidator.revalidate(), 2500);
+    const id = setInterval(() => void revalidator.revalidate(), 2500);
     return () => clearInterval(id);
   }, [active, revalidator]);
 

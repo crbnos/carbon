@@ -2247,7 +2247,7 @@ export async function unpackBackupArchive(
       const chunks: Buffer[] = [];
       stream.on("data", (c: Buffer) => chunks.push(c));
       stream.on("error", next);
-      stream.on("end", async () => {
+      const store = async () => {
         try {
           const rel = header.name;
           // Reject path traversal; only land files inside this backup's folder.
@@ -2277,7 +2277,8 @@ export async function unpackBackupArchive(
         } catch (err) {
           next(err as Error);
         }
-      });
+      };
+      stream.on("end", () => void store());
     });
     extract.on("finish", resolve);
     extract.on("error", reject);
@@ -3078,13 +3079,10 @@ const PIECE_HEALTHY_CACHE_TTL = 300;
 
 export async function clearCustomFieldsCache(companyId?: string) {
   const keys = companyId ? `customFields:${companyId}:*` : "customFields:*";
-  redis.keys(keys).then(function (keys) {
-    const pipeline = redis.pipeline();
-    keys.forEach(function (key) {
-      pipeline.del(key);
-    });
-    return pipeline.exec();
-  });
+  const cached = await redis.keys(keys);
+  const pipeline = redis.pipeline();
+  for (const key of cached) pipeline.del(key);
+  await pipeline.exec();
 }
 
 export async function clearCompanyIntegrationCache(
@@ -3285,7 +3283,7 @@ export async function deleteCustomField(
   companyId: string
 ) {
   try {
-    clearCustomFieldsCache(companyId);
+    await clearCustomFieldsCache(companyId);
   } finally {
     return requireAffected(
       client
@@ -3597,7 +3595,7 @@ export async function upsertCustomField(
       })
 ) {
   try {
-    clearCustomFieldsCache();
+    await clearCustomFieldsCache();
   } finally {
     if ("createdBy" in customField) {
       const sortOrders = await client
@@ -3640,7 +3638,7 @@ export async function updateCustomFieldsSortOrder(
   }[]
 ) {
   try {
-    clearCustomFieldsCache();
+    await clearCustomFieldsCache();
   } finally {
     const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
       client.from("customField").update({ sortOrder, updatedBy }).eq("id", id)

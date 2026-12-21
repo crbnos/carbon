@@ -7431,7 +7431,10 @@ async function fileAndSendPostedSalesInvoice(
         invoiceId,
         error: upload.error
       });
-      return fail("Failed to upload file", "Failed to upload the invoice PDF");
+      return await fail(
+        "Failed to upload file",
+        "Failed to upload the invoice PDF"
+      );
     }
 
     const recorded = await upsertDocument(serviceRole, {
@@ -7451,7 +7454,7 @@ async function fileAndSendPostedSalesInvoice(
         invoiceId,
         error: recorded.error
       });
-      return fail(
+      return await fail(
         "Failed to create document",
         "Failed to record the invoice PDF"
       );
