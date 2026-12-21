@@ -524,6 +524,9 @@ msgstr "Zaten toplandı"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin."
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "Aynı anda başka bir değişiklik kaydedildi. Tekrar deneyin."
 
@@ -773,6 +776,9 @@ msgstr "Oturum açarak <0>Hizmet Şartları</0> ve <1>Gizlilik Politikası</1>'n
 
 msgid "By?"
 msgstr "Tarafından?"
+
+msgid "Camera Scanning"
+msgstr "Kamerayla Tarama"
 
 msgid "Cancel"
 msgstr "İptal"
@@ -1623,6 +1629,9 @@ msgstr "Açıklamayı gizle"
 msgid "Hide drawing"
 msgstr "Teknik resmi gizle"
 
+msgid "Hold the label inside the frame."
+msgstr "Etiketi çerçevenin içinde tutun."
+
 msgid "Hours"
 msgstr "Saat"
 
@@ -1930,6 +1939,9 @@ msgstr "Ürün detayları yükleniyor..."
 msgid "Loading parts..."
 msgstr "Parçalar yükleniyor..."
 
+msgid "Loading the code reader"
+msgstr "Kod okuyucu yükleniyor"
+
 msgid "Loading. There's no need to scan again."
 msgstr "Yükleniyor. Tekrar taramanıza gerek yok."
 
@@ -2121,6 +2133,9 @@ msgstr "Daha fazla seçenek"
 msgid "More options for {0}"
 msgstr "{0} için diğer seçenekler"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "Çerçevede birden fazla kod var. İçinde yalnızca bir kod tutun."
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "Birden fazla adet bu seri numarasına sahip. Birini seçin."
 
@@ -2231,6 +2246,9 @@ msgstr "Göz yok"
 
 msgid "No bin at this location holds this part."
 msgstr "Bu lokasyondaki hiçbir göz bu parçayı tutmuyor."
+
+msgid "No camera was found."
+msgstr "Kamera bulunamadı."
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
@@ -3340,11 +3358,18 @@ msgstr "{partName} tara"
 msgid "Scan a bin label to choose it"
 msgstr "Seçmek için bir göz etiketini tara"
 
+msgid "Scan a code"
+msgstr "Kod tara"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk örnek sütununu eklemek için izlenen bir varlığı tarayın."
 
 msgid "Scan any item on the list to pick it."
 msgstr "Toplamak için listedeki herhangi bir stok kartını tarayın."
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "Parti numarası {0} kamerayla tara"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Aldığınız her birini tarayın. {job} iş emrine gider: istasyonda taranacak bir şey yok."
@@ -3381,6 +3406,10 @@ msgstr "Bu lottan izlenen bir varlığı tarayın veya seçin, onu bir örnek s�
 
 msgid "Scan received"
 msgstr "Tarama alındı"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "Seri numarası {0} kamerayla tara"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Aldığınız her lotun parti etiketini tarayın"
@@ -4021,11 +4050,20 @@ msgstr "Carbon'da kullanılan vurgu rengi."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verip tekrar deneyin veya bunun yerine bir dosya seçin."
 
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "Tarayıcı kamerayı engelledi. Tarayıcı veya cihaz ayarlarından kamera erişimine izin verip tekrar deneyin."
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "Kamera görüntü göndermiyor. Tekrar deneyin."
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "Kamera görüntü göndermiyor. Çıkarıp yeniden takın ve tekrar deneyin ya da bunun yerine bir dosya seçin."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "Kod okuyucu yüklenemedi. Bağlantıyı kontrol edip tekrar deneyin."
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Bu işlem için tamamlanan miktar, gerekli miktar olan {targetQuantity}'dan azdır."
@@ -4185,6 +4223,9 @@ msgstr "Bu lot'un süresi doldu ve toplanamaz."
 
 msgid "This marks the dispatch as completed."
 msgstr "Bu bakım emrini Tamamlandı olarak işaretler."
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "Bu sayfa kamerayı kullanamaz. HTTPS üzerinden sunulmalıdır."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Bu sayfa kamerayı kullanamaz. HTTPS üzerinden sunulmalıdır. Bunun yerine bir dosya seçin."

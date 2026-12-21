@@ -107,7 +107,8 @@
     "vite": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:",
-    "zod-form-data": "catalog:"
+    "zod-form-data": "catalog:",
+    "zxing-wasm": "3.1.9"
   },
   "private": true,
   "scripts": {

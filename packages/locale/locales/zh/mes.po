@@ -524,6 +524,9 @@ msgstr "已拣货"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "其他应用正在使用摄像头。请关闭该应用后重试。"
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "另一项更改同时已保存。请重试。"
 
@@ -773,6 +776,9 @@ msgstr "登录即表示您同意<0>服务条款</0>和<1>隐私政策。</1>"
 
 msgid "By?"
 msgstr "谁？"
+
+msgid "Camera Scanning"
+msgstr "摄像头扫描"
 
 msgid "Cancel"
 msgstr "取消"
@@ -1623,6 +1629,9 @@ msgstr "隐藏描述"
 msgid "Hide drawing"
 msgstr "隐藏图纸"
 
+msgid "Hold the label inside the frame."
+msgstr "请将标签置于框内。"
+
 msgid "Hours"
 msgstr "小时"
 
@@ -1930,6 +1939,9 @@ msgstr "正在加载物料详情..."
 msgid "Loading parts..."
 msgstr "正在加载零件…"
 
+msgid "Loading the code reader"
+msgstr "正在加载扫码器"
+
 msgid "Loading. There's no need to scan again."
 msgstr "正在加载，无需再次扫码。"
 
@@ -2121,6 +2133,9 @@ msgstr "更多选项"
 msgid "More options for {0}"
 msgstr "{0} 的更多选项"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "框内有多个码。请只将一个码置于框内。"
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "多个件具有此序列号。选择一个。"
 
@@ -2231,6 +2246,9 @@ msgstr "无料箱"
 
 msgid "No bin at this location holds this part."
 msgstr "此地点的料箱中没有该零件。"
+
+msgid "No camera was found."
+msgstr "未找到摄像头。"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "未找到摄像头。请改为选择文件。"
@@ -3340,11 +3358,18 @@ msgstr "扫描 {partName}"
 msgid "Scan a bin label to choose it"
 msgstr "扫码料箱标签以选择"
 
+msgid "Scan a code"
+msgstr "扫码"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
 
 msgid "Scan any item on the list to pick it."
 msgstr "扫码清单中的任意物料即可拣货。"
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "用摄像头扫描生产批次号 {0}"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "取用的每一件都要扫码。它将进入 {job}：工位本身没有可扫的内容。"
@@ -3381,6 +3406,10 @@ msgstr "从此批次中扫码或选择追踪实体并将其添加为样本列，
 
 msgid "Scan received"
 msgstr "已收到扫码"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "用摄像头扫描序列号 {0}"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "取用的每个批次都要扫描其生产批次标签"
@@ -4021,11 +4050,20 @@ msgstr "整个 Carbon 中使用的强调色。"
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "浏览器已阻止摄像头。请在地址栏中允许摄像头访问后重试，或改为选择文件。"
 
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "浏览器阻止了摄像头。请在浏览器或设备设置中允许使用摄像头，然后重试。"
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "摄像头没有传送画面。请重试。"
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "摄像头没有传送画面。请拔下后重新插入再试，或改为选择文件。"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "更改及其原因保存在时间表的历史记录中。"
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "扫码器无法加载。请检查网络连接后重试。"
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "此工序的完成数量小于所需数量 {targetQuantity}。"
@@ -4185,6 +4223,9 @@ msgstr "此批次已过期，无法拣货。"
 
 msgid "This marks the dispatch as completed."
 msgstr "这将标记维护工单为已完成。"
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "此页面无法使用摄像头。页面必须通过 HTTPS 提供。"
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "此页面无法使用摄像头。页面必须通过 HTTPS 提供。请改为选择文件。"

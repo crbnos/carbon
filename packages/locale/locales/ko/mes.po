@@ -524,6 +524,9 @@ msgstr "이미 피킹 완료"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다시 시도하거나 대신 파일을 선택하세요."
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다시 시도하세요."
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "다른 변경 사항이 동시에 저장되었습니다. 다시 시도하세요."
 
@@ -773,6 +776,9 @@ msgstr "로그인하면 <0>서비스 약관</0> 및 <1>개인정보 처리방침
 
 msgid "By?"
 msgstr "누가?"
+
+msgid "Camera Scanning"
+msgstr "카메라 스캔"
 
 msgid "Cancel"
 msgstr "취소"
@@ -1623,6 +1629,9 @@ msgstr "설명 숨기기"
 msgid "Hide drawing"
 msgstr "도면 숨기기"
 
+msgid "Hold the label inside the frame."
+msgstr "라벨을 프레임 안에 맞추세요."
+
 msgid "Hours"
 msgstr "시간"
 
@@ -1930,6 +1939,9 @@ msgstr "품목 세부정보를 불러오는 중..."
 msgid "Loading parts..."
 msgstr "부품을 불러오는 중..."
 
+msgid "Loading the code reader"
+msgstr "코드 리더를 불러오는 중"
+
 msgid "Loading. There's no need to scan again."
 msgstr "로드 중입니다. 다시 스캔할 필요가 없습니다."
 
@@ -2121,6 +2133,9 @@ msgstr "추가 옵션"
 msgid "More options for {0}"
 msgstr "{0} 추가 옵션"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "프레임 안에 코드가 두 개 이상 있습니다. 코드 하나만 프레임 안에 맞추세요."
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "이 일련번호를 가진 여러 개가 있습니다. 하나를 선택하세요."
 
@@ -2231,6 +2246,9 @@ msgstr "빈 없음"
 
 msgid "No bin at this location holds this part."
 msgstr "이 사업장의 빈 중 이 부품을 보관하는 빈이 없습니다."
+
+msgid "No camera was found."
+msgstr "카메라를 찾을 수 없습니다."
 
 msgid "No camera was found. Choose a file instead."
 msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
@@ -3340,11 +3358,18 @@ msgstr "{partName} 스캔"
 msgid "Scan a bin label to choose it"
 msgstr "빈 라벨을 스캔해 선택하세요"
 
+msgid "Scan a code"
+msgstr "코드 스캔"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "첫 번째 샘플 열을 추가하려면 추적 대상을 스캔하세요."
 
 msgid "Scan any item on the list to pick it."
 msgstr "목록의 품목을 하나 스캔하여 피킹하세요."
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "카메라로 배치 번호 {0} 스캔"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "꺼내는 항목마다 스캔하세요. {job}에 들어가며, 작업대에서는 스캔할 것이 없습니다."
@@ -3381,6 +3406,10 @@ msgstr "이 로트에서 추적 대상을 스캔하거나 선택하여 샘플 �
 
 msgid "Scan received"
 msgstr "스캔을 받았습니다"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "카메라로 시리얼 번호 {0} 스캔"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "꺼내는 각 로트의 배치 라벨을 스캔하세요."
@@ -4021,11 +4050,20 @@ msgstr "Carbon 전체에서 사용되는 강조 색상입니다."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "브라우저가 카메라를 차단했습니다. 주소 표시줄에서 카메라 액세스를 허용하고 다시 시도하거나 대신 파일을 선택하세요."
 
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "브라우저가 카메라를 차단했습니다. 브라우저 또는 기기 설정에서 카메라 접근을 허용한 후 다시 시도하세요."
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "카메라에서 화면이 전송되지 않습니다. 다시 시도하세요."
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "카메라에서 화면이 전송되지 않습니다. 카메라를 뽑았다가 다시 연결한 후 다시 시도하거나 대신 파일을 선택하세요."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다."
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "코드 리더를 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요."
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "이 공정작업의 완료 수량이 필요 수량 {targetQuantity}보다 적습니다."
@@ -4185,6 +4223,9 @@ msgstr "로트가 만료되었으며 피킹할 수 없습니다."
 
 msgid "This marks the dispatch as completed."
 msgstr "이것은 유지보수 지시를 완료로 표시합니다."
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "이 페이지에서는 카메라를 사용할 수 없습니다. HTTPS로 제공되어야 합니다."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "이 페이지에서는 카메라를 사용할 수 없습니다. HTTPS로 제공되어야 합니다. 대신 파일을 선택하세요."

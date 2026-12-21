@@ -524,6 +524,9 @@ msgstr "Bereits kommissioniert"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Eine andere App verwendet die Kamera. Schließen Sie sie und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "Eine andere App verwendet die Kamera. Schließen Sie sie und versuchen Sie es erneut."
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "Gleichzeitig wurde eine andere Änderung gespeichert. Versuchen Sie es erneut."
 
@@ -773,6 +776,9 @@ msgstr "Mit der Anmeldung stimmen Sie den <0>Nutzungsbedingungen</0> und der <1>
 
 msgid "By?"
 msgstr "Von?"
+
+msgid "Camera Scanning"
+msgstr "Kamera-Scan"
 
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -1623,6 +1629,9 @@ msgstr "Beschreibung ausblenden"
 msgid "Hide drawing"
 msgstr "Zeichnung ausblenden"
 
+msgid "Hold the label inside the frame."
+msgstr "Halten Sie das Etikett in den Rahmen."
+
 msgid "Hours"
 msgstr "Stunden"
 
@@ -1930,6 +1939,9 @@ msgstr "Artikeldetails werden geladen..."
 msgid "Loading parts..."
 msgstr "Teile werden geladen..."
 
+msgid "Loading the code reader"
+msgstr "Code-Leser wird geladen"
+
 msgid "Loading. There's no need to scan again."
 msgstr "Wird geladen. Sie müssen nicht erneut scannen."
 
@@ -2121,6 +2133,9 @@ msgstr "Weitere Optionen"
 msgid "More options for {0}"
 msgstr "Weitere Optionen für {0}"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "Mehr als ein Code ist im Rahmen. Halten Sie nur einen Code hinein."
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "Mehr als eine Einheit hat diese Seriennummer. Wählen Sie eine aus."
 
@@ -2231,6 +2246,9 @@ msgstr "Kein Lagerplatz"
 
 msgid "No bin at this location holds this part."
 msgstr "Kein Lagerplatz an diesem Standort enthält dieses Teil."
+
+msgid "No camera was found."
+msgstr "Keine Kamera gefunden."
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Keine Kamera gefunden. Wählen Sie stattdessen eine Datei."
@@ -3340,11 +3358,18 @@ msgstr "{partName} scannen"
 msgid "Scan a bin label to choose it"
 msgstr "Scannen Sie ein Lagerplatz-Etikett, um ihn auszuwählen"
 
+msgid "Scan a code"
+msgstr "Code scannen"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scannen Sie eine Verfolgte Einheit, um die erste Probenspalte hinzuzufügen."
 
 msgid "Scan any item on the list to pick it."
 msgstr "Scannen Sie einen beliebigen Artikel auf der Liste, um ihn zu kommissionieren."
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "Losnummer {0} mit der Kamera scannen"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Scanne jedes Stück, das du entnimmst. Es geht in {job}: Die Station hat nichts zu scannen."
@@ -3381,6 +3406,10 @@ msgstr "Scannen oder wählen Sie eine Verfolgte Einheit aus dieser Charge, um si
 
 msgid "Scan received"
 msgstr "Scan empfangen"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "Seriennummer {0} mit der Kamera scannen"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Scanne das Losetikett jeder Charge, die du entnimmst."
@@ -4021,11 +4050,20 @@ msgstr "Die in Carbon verwendete Akzentfarbe."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Der Browser hat die Kamera blockiert. Erlauben Sie den Kamerazugriff in der Adressleiste und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
 
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "Der Browser hat die Kamera blockiert. Erlauben Sie den Kamerazugriff in den Browser- oder Geräteeinstellungen und versuchen Sie es erneut."
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "Die Kamera sendet kein Bild. Versuchen Sie es erneut."
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "Die Kamera sendet kein Bild. Ziehen Sie sie ab, schließen Sie sie wieder an und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Die Änderung und ihr Grund werden im Verlauf des Zeitblatts gespeichert."
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "Der Code-Leser konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut."
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Die abgeschlossene Menge für diesen Arbeitsgang ist geringer als die erforderliche Menge von {targetQuantity}."
@@ -4185,6 +4223,9 @@ msgstr "Dieses Los ist abgelaufen und kann nicht entnommen werden."
 
 msgid "This marks the dispatch as completed."
 msgstr "Dies markiert den Instandhaltungsauftrag als fertiggestellt."
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "Diese Seite kann die Kamera nicht verwenden. Sie muss über HTTPS bereitgestellt werden."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Diese Seite kann die Kamera nicht verwenden. Sie muss über HTTPS bereitgestellt werden. Wählen Sie stattdessen eine Datei."

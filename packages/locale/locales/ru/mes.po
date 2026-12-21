@@ -524,6 +524,9 @@ msgstr "Уже отобрано"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Камера используется другим приложением. Закройте его и повторите попытку или выберите файл."
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "Камера используется другим приложением. Закройте его и повторите попытку."
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "Одновременно было сохранено другое изменение. Попробуйте ещё раз."
 
@@ -773,6 +776,9 @@ msgstr "Выполняя вход, вы соглашаетесь с <0>Усло�
 
 msgid "By?"
 msgstr "Кем?"
+
+msgid "Camera Scanning"
+msgstr "Сканирование камерой"
 
 msgid "Cancel"
 msgstr "Отмена"
@@ -1623,6 +1629,9 @@ msgstr "Скрыть описание"
 msgid "Hide drawing"
 msgstr "Скрыть чертёж"
 
+msgid "Hold the label inside the frame."
+msgstr "Держите этикетку внутри рамки."
+
 msgid "Hours"
 msgstr "Часы"
 
@@ -1930,6 +1939,9 @@ msgstr "Загрузка данных номенклатуры..."
 msgid "Loading parts..."
 msgstr "Загрузка деталей..."
 
+msgid "Loading the code reader"
+msgstr "Загрузка считывателя кодов"
+
 msgid "Loading. There's no need to scan again."
 msgstr "Загрузка. Повторно сканировать не нужно."
 
@@ -2121,6 +2133,9 @@ msgstr "Дополнительные действия"
 msgid "More options for {0}"
 msgstr "Дополнительные параметры для {0}"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "В рамке больше одного кода. Держите в ней только один код."
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "Более одной единицы имеет этот серийный номер. Выберите одну."
 
@@ -2231,6 +2246,9 @@ msgstr "Нет ячейки"
 
 msgid "No bin at this location holds this part."
 msgstr "На этой площадке ни одна ячейка не содержит эту деталь."
+
+msgid "No camera was found."
+msgstr "Камера не найдена."
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Камера не найдена. Выберите файл."
@@ -3340,11 +3358,18 @@ msgstr "Сканировать {partName}"
 msgid "Scan a bin label to choose it"
 msgstr "Сканируйте этикетку ячейки, чтобы выбрать её"
 
+msgid "Scan a code"
+msgstr "Сканировать код"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Сканировать отслеживаемый объект, чтобы добавить первый столбец образца."
 
 msgid "Scan any item on the list to pick it."
 msgstr "Отсканируйте любую номенклатуру из списка, чтобы отобрать её."
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "Сканировать номер серии {0} камерой"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Сканируйте каждую взятую единицу. Она пойдёт в {job}: на станции нечего сканировать."
@@ -3381,6 +3406,10 @@ msgstr "Сканировать или выбрать отслеживаемый 
 
 msgid "Scan received"
 msgstr "Скан получен"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "Сканировать серийный номер {0} камерой"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Сканируйте этикетку серии для каждой взятой партии"
@@ -4021,11 +4050,20 @@ msgstr "Цвет акцента, используемый во всём Carbon."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в адресной строке и повторите попытку или выберите файл."
 
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в настройках браузера или устройства и повторите попытку."
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "Камера не передаёт изображение. Повторите попытку."
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "Камера не передаёт изображение. Отключите её, подключите снова и повторите попытку или выберите файл."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Изменение и его причина хранятся в истории таблицы учёта рабочего времени."
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "Не удалось загрузить считыватель кодов. Проверьте подключение и повторите попытку."
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Количество готовой продукции по этой операции меньше требуемого количества {targetQuantity}."
@@ -4185,6 +4223,9 @@ msgstr "Срок этой партии истек, и она не может б�
 
 msgid "This marks the dispatch as completed."
 msgstr "Это отмечает заявку на техобслуживание как завершённую."
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "Эта страница не может использовать камеру. Она должна открываться по HTTPS."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Эта страница не может использовать камеру. Она должна открываться по HTTPS. Выберите файл."

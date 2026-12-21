@@ -81,6 +81,7 @@ import {
   useNavigate
 } from "react-router";
 import { AppSidebar } from "#/components";
+import { CameraScanHost } from "#/components/CameraScan/CameraScanHost";
 import { ConsolePill } from "#/components/ConsolePill";
 import { IdleTimerCheck } from "#/components/IdleTimerCheck";
 import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
@@ -746,6 +747,7 @@ export default function AuthenticatedRoute() {
                         </Await>
                       </Suspense>
                     )}
+                    <CameraScanHost locked={isIdle} />
                     {scanPending && <ScanPendingOverlay />}
                     <IdleTimerCheck {...idleCheck} />
                     {consoleMode && !pinnedInUser && (

@@ -43,6 +43,7 @@ import { Form, useLocation } from "react-router";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
+import { CameraScanSheetSwitch } from "./CameraScan/CameraScanSwitch";
 import { useUserNav } from "./UserNav";
 
 type Screen =
@@ -391,6 +392,7 @@ export function MoreSheet({
                     }}
                   />
                 )}
+                <CameraScanSheetSwitch />
                 {!user.isOperatorPinnedIn && (
                   <>
                     {consoleEnabled && (

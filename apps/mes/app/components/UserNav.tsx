@@ -43,6 +43,7 @@ import {
   LuUsers
 } from "react-icons/lu";
 import { useFetcher, useNavigation, useSubmit } from "react-router";
+import { CameraScanMenuSwitch } from "#/components/CameraScan/CameraScanSwitch";
 import { useUser } from "#/hooks";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import type { action } from "#/root";
@@ -314,6 +315,7 @@ export function UserNav({
               <Trans>Appearance</Trans>
             </DropdownMenuItem>
           )}
+          <CameraScanMenuSwitch />
           {!isOperatorPinnedIn && (
             <>
               {consoleEnabled && (
