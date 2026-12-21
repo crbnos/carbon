@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
 import { flowInputOf } from "./flow-input";
-import { buildModel, deleteRows, setFields } from "./state/model";
+import { buildModel, deleteRows, type RowKey, setFields } from "./state/model";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -71,6 +71,7 @@ const head: MethodDocument = {
         jobMakeMethodId: "jmm",
         jobOperationId: null,
         itemId: "GLUE",
+        itemType: "Part",
         quantity: 2,
         methodType: "Pull from Inventory",
         order: 2
@@ -85,7 +86,15 @@ const head: MethodDocument = {
   rework: [],
   childMethods: { sub: "jmm-sub" },
   labels: {
-    items: {},
+    items: {
+      GLUE: {
+        readableIdWithRevision: "GLUE",
+        name: "Glue",
+        unitOfMeasureCode: "EA",
+        itemTrackingType: "Batch",
+        looseKit: false
+      }
+    },
     processes: {},
     workCenters: {},
     procedures: {},
@@ -93,8 +102,8 @@ const head: MethodDocument = {
   }
 };
 
-const OP10 = "operation:L-op10";
-const OP20 = "operation:L-op20";
+const OP10 = "operation:L-op10" as RowKey;
+const OP20 = "operation:L-op20" as RowKey;
 
 const input = (edit?: (model: ReturnType<typeof buildModel>) => void) => {
   const model = buildModel(head);
@@ -204,14 +213,28 @@ describe("flowInputOf", () => {
     ]);
   });
 
-  it("lists the parts in a saved kit line, and none on any other line", () => {
-    const model = buildModel(head);
-    const { operations, unassignedParts } = flowInputOf(model, {
+  it("lists the parts in a saved kit line and the operations that use them, and none on any other line", () => {
+    const kitHead: MethodDocument = {
       ...head,
+      materialUses: [
+        {
+          id: "u1",
+          kitMaterialId: "sub",
+          itemId: "GLUE",
+          stepId: "s20",
+          quantity: 1
+        }
+      ],
       kitContents: new Map([["sub", new Map([["GLUE", 2]])]])
-    });
+    };
+    const { operations, unassignedParts } = flowInputOf(
+      buildModel(kitHead),
+      kitHead
+    );
     expect(operations[1]!.parts[0]!.kitItemIds).toEqual(["GLUE"]);
+    expect(operations[1]!.parts[0]!.usedAt).toEqual([OP20]);
     expect(unassignedParts[0]!.kitItemIds).toEqual([]);
+    expect(unassignedParts[0]!.usedAt).toEqual([]);
   });
 
   it("names the operation a correction goes back to by its flow key", () => {

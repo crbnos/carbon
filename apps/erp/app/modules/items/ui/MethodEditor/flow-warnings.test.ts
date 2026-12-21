@@ -34,7 +34,14 @@ const part = (name: string, itemId: string): FlowPart => ({
   quantity: 1,
   methodType: "Pull from Inventory",
   childMethodId: null,
-  kitItemIds: []
+  kitItemIds: [],
+  consumption: {
+    source: { type: "pick", storageUnitIds: [] },
+    tracking: "Inventory",
+    consumption: { type: "backflush" },
+    at: null
+  },
+  usedAt: []
 });
 
 const listStep = {

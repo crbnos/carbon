@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MethodFlowCorrection } from "../../items.utils";
-import type { FlowInput, FlowOperation } from "./flow-input";
+import type { FlowInput, FlowOperation, FlowPart } from "./flow-input";
 import { type FlowEdge, layoutMethodFlow } from "./flow-layout";
 import type { RowKey } from "./state/model";
 
@@ -548,6 +548,31 @@ describe("layoutMethodFlow", () => {
         (e) => e.source.startsWith("ghost:") || e.target.startsWith("ghost:")
       )
     ).toBe(false);
+  });
+
+  // A kit issued at one operation carries its parts to the steps that use them.
+  it("draws one use line from a kit's box to each later box that uses its parts, none to its own", () => {
+    const kit: FlowPart = {
+      key: "material:kit" as RowKey,
+      itemId: "KIT",
+      quantity: 1,
+      methodType: "Make to Order",
+      childMethodId: null,
+      kitItemIds: ["BOLT", "NUT"],
+      consumption: {
+        source: { type: "make", issuesPartsHere: true },
+        tracking: "Inventory",
+        consumption: { type: "made" },
+        at: { operationId: "operation:op10", byDefault: false }
+      },
+      usedAt: ["operation:op10", "operation:op30"] as RowKey[]
+    };
+    const result = layout({
+      operations: [op("op10", { parts: [kit] }), op("op20"), op("op30")]
+    });
+    expect(edgesOf(result, "use")).toEqual([
+      { source: "op:operation:op10", target: "op:operation:op30", label: null }
+    ]);
   });
 
   it("draws an empty method as no nodes", () => {

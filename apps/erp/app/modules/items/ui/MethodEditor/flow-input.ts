@@ -3,11 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import {
+  type MaterialConsumption,
+  materialConsumption
+} from "@carbon/lib/production/consumption";
 import type {
   MethodDocument,
   MethodFlowCorrection,
   MethodReworkRun
 } from "../../items.utils";
+import { storageUnitIdsOf } from "./materials-list";
 import {
   EMPTY_KEYS,
   groupKey,
@@ -43,6 +48,10 @@ export type FlowPart = {
   childMethodId: string | null;
   /** A saved kit line's parts, by item id; empty for any other line. */
   kitItemIds: string[];
+  /** How and where the floor consumes it. */
+  consumption: MaterialConsumption;
+  /** The operations whose steps hold a point of use of a kit line's parts; empty for any other line. */
+  usedAt: RowKey[];
 };
 
 export type FlowOperation = {
@@ -87,7 +96,7 @@ const numberOrNull = (value: unknown) =>
     : Number(value);
 const idOrNull = (value: unknown) =>
   typeof value === "string" && value !== "" ? value : null;
-
+/** A make method holds a bin per location; a job or quote line holds one. */
 /**
  * PURE. The method as the flow draws it, from the editor's model: the
  * operations in order with the user's edits laid over the saved values, and
@@ -97,7 +106,7 @@ export function flowInputOf(
   model: MethodModel,
   head: Pick<
     MethodDocument,
-    "corrections" | "rework" | "childMethods" | "kitContents"
+    "corrections" | "rework" | "childMethods" | "kitContents" | "labels"
   >
 ): FlowInput {
   const values = (key: RowKey) =>
@@ -111,19 +120,46 @@ export function flowInputOf(
   // Off rows are left off jobs and quotes, so the flow leaves them out too.
   // An off operation keeps its number: the others' numbers do not shift.
   const isOn = (key: RowKey) => values(key).active !== false;
+  const allOperations =
+    model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  // A line with no operation is consumed at the first operation the floor runs.
+  const firstOperation = allOperations.find(isOn) ?? null;
 
-  const part = (key: RowKey): FlowPart => {
+  // The operations that use each kit line's parts, by the kit line's key.
+  const usedAt = new Map<RowKey, Set<RowKey>>();
+  for (const opKey of allOperations.filter(isOn))
+    for (const stepKey of childrenOf(opKey, "step").filter(isOn))
+      for (const { kit } of model.uses.get(stepKey) ?? []) {
+        const ops = usedAt.get(kit);
+        if (ops) ops.add(opKey);
+        else usedAt.set(kit, new Set([opKey]));
+      }
+
+  const part = (key: RowKey, operation: RowKey | null): FlowPart => {
     const v = values(key);
     const id = model.rows.get(key)?.id ?? null;
+    const itemId = text(v.itemId);
     return {
       key,
-      itemId: text(v.itemId),
+      itemId,
       quantity: Number(v.quantity ?? 0),
       methodType: text(v.methodType),
       childMethodId:
         idOrNull(v.materialMakeMethodId) ??
         (id ? (head.childMethods[id] ?? null) : null),
-      kitItemIds: id ? [...(head.kitContents.get(id)?.keys() ?? [])] : []
+      kitItemIds: id ? [...(head.kitContents.get(id)?.keys() ?? [])] : [],
+      consumption: materialConsumption(
+        {
+          itemType: text(v.itemType),
+          methodType: text(v.methodType),
+          itemTrackingType: head.labels.items[itemId]?.itemTrackingType ?? null,
+          kit: !!v.kit,
+          storageUnitIds: storageUnitIdsOf(v),
+          operationId: operation
+        },
+        firstOperation
+      ),
+      usedAt: [...(usedAt.get(key) ?? [])]
     };
   };
 
@@ -168,13 +204,11 @@ export function flowInputOf(
         }),
       parameterCount: childrenOf(key, "parameter").length,
       toolCount: childrenOf(key, "tool").length,
-      parts: childrenOf(key, "material").map(part),
+      parts: childrenOf(key, "material").map((p) => part(p, key)),
       change: rowChange(model, key)
     };
   };
 
-  const allOperations =
-    model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
   const operations = allOperations
     .filter(isOn)
     .map((key) =>
@@ -226,7 +260,7 @@ export function flowInputOf(
 
   return {
     operations,
-    unassignedParts: childrenOf(null, "material").map(part),
+    unassignedParts: childrenOf(null, "material").map((p) => part(p, null)),
     corrections,
     rework: head.rework,
     deleted,

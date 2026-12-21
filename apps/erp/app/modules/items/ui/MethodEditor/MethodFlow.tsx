@@ -245,7 +245,9 @@ const HANDLES: Partial<Record<FlowEdge["kind"], Handles>> = {
   result: { sourceHandle: "down", targetHandle: "in" },
   exit: { sourceHandle: "up", targetHandle: "below" },
   rework: { sourceHandle: "down" },
-  reject: { sourceHandle: "up", targetHandle: "below" }
+  reject: { sourceHandle: "up", targetHandle: "below" },
+  // Over the boxes, clear of the main line and the lanes below it.
+  use: { sourceHandle: "up", targetHandle: "above" }
 };
 
 /** The warnings a box shows: its operation's, its step's or its correction's. */

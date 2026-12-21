@@ -77,7 +77,15 @@ export type FlowEdge = {
   id: string;
   source: string;
   target: string;
-  kind: "main" | "result" | "other" | "return" | "exit" | "reject" | "rework";
+  kind:
+    | "main"
+    | "result"
+    | "other"
+    | "return"
+    | "exit"
+    | "reject"
+    | "rework"
+    | "use";
   label: FlowEdgeLabel | null;
 };
 
@@ -280,6 +288,20 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
       0
     );
   });
+
+  // A kit's parts go from the box that issues the kit to each box that uses
+  // them: one line per pair of boxes, whichever parts it carries.
+  for (const op of main)
+    for (const part of op.parts)
+      for (const target of part.usedAt)
+        if (target !== op.key && byKey.has(target))
+          edge({
+            id: `use:${op.key}:${target}`,
+            source: opId(op.key),
+            target: opId(target),
+            kind: "use",
+            label: null
+          });
 
   // The entry of the column after an operation's: where Continue goes.
   const entryAfter = (operationKey: string) => {

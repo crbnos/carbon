@@ -35,7 +35,8 @@ import type { FlowEdge, FlowEdgeLabel } from "./flow-layout";
  *   rises in the gutter left of the column, turns into the gap between the
  *   two, and enters the operation from below: never across the box under it.
  *   `step` sets several of them apart, the nearest card innermost.
- * Without one, xyflow's step path.
+ * Without one, xyflow's step path: a kit's `use` line arches over the
+ * boxes, from its box's top to the top of each box that uses its parts.
  */
 export type Around = { gutterX: number; nextTop: number; step: number };
 
@@ -266,7 +267,7 @@ export function useFlowEdgeLabel(): (label: FlowEdgeLabel) => ReactNode {
 }
 
 // The line style carries the meaning, so it reads in light and dark themes.
-const DOTTED = new Set<FlowEdge["kind"]>(["exit", "reject"]);
+const DOTTED = new Set<FlowEdge["kind"]>(["exit", "reject", "use"]);
 
 function FlowArrowImpl({
   id,
@@ -284,7 +285,9 @@ function FlowArrowImpl({
   const explain = useFlowEdgeExplanation();
   // Level ends: a straight line. A step path wants room to lead out and in,
   // and in the short gap before a decision point it doubles back on itself.
-  const level = Math.abs(sourceY - targetY) < 2 && targetX > sourceX;
+  // A kit's line runs top to top: level, it would run along the boxes' tops.
+  const level =
+    d.kind !== "use" && Math.abs(sourceY - targetY) < 2 && targetX > sourceX;
   const [path, labelX, labelY] = d.route
     ? routed(d.route, sourceX, sourceY, targetX, targetY)
     : level
