@@ -64,6 +64,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
 import { canWriteField } from "../../items.utils";
+import { MaterialsView } from "./MaterialsView";
 import { MethodFlow } from "./MethodFlow";
 import { nextSelection, useSelection } from "./selection";
 import {
@@ -93,7 +94,6 @@ import {
   rowsListedUnder,
   savedOperationLabel
 } from "./state/model";
-import { WhereUsed } from "./WhereUsed";
 
 /**
  * One grid for the whole list: the name, then a part's or tool's place and
@@ -123,17 +123,23 @@ const GROUP_RAIL =
 const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
+const MATERIALS = "materials";
+/** The Materials tab's old name: `MaterialsView` opens it on Grid. */
 const WHERE_USED = "where-used";
 const FLOW = "flow";
-type ListView = "operations" | typeof WHERE_USED | typeof FLOW;
-const LIST_VIEWS: readonly string[] = [WHERE_USED, FLOW];
+type ListView = "operations" | typeof MATERIALS | typeof FLOW;
+const LIST_VIEWS: readonly string[] = [MATERIALS, FLOW];
 
-/** The list pane's view lives in the URL (`?view=where-used`, `?view=flow`), beside the selection. */
+/** The list pane's view lives in the URL (`?view=materials`, `?view=flow`), beside the selection. */
 function useListView() {
   const [params, setParams] = useSearchParams();
   const raw = params.get(VIEW);
   const view: ListView =
-    raw && LIST_VIEWS.includes(raw) ? (raw as ListView) : "operations";
+    raw === WHERE_USED
+      ? MATERIALS
+      : raw && LIST_VIEWS.includes(raw)
+        ? (raw as ListView)
+        : "operations";
   const setView = useCallback(
     (next: ListView) =>
       setParams(
@@ -171,8 +177,8 @@ function ViewSwitch({
       <ToggleGroupItem value="operations">
         <Trans>Operations</Trans>
       </ToggleGroupItem>
-      <ToggleGroupItem value={WHERE_USED}>
-        <Trans>Where used</Trans>
+      <ToggleGroupItem value={MATERIALS}>
+        <Trans>Materials</Trans>
       </ToggleGroupItem>
       <ToggleGroupItem value={FLOW}>
         <Trans>Flow</Trans>
@@ -796,15 +802,17 @@ export function MethodTree({
     );
   }
 
-  if (view === WHERE_USED) {
+  if (view === MATERIALS) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
-          {toolbar}
-          <ViewSwitch view={view} onChange={setView} />
-        </div>
-        <WhereUsed isDisabled={isDisabled} />
-      </div>
+      <MaterialsView
+        isDisabled={isDisabled}
+        header={
+          <>
+            {toolbar}
+            <ViewSwitch view={view} onChange={setView} />
+          </>
+        }
+      />
     );
   }
 
