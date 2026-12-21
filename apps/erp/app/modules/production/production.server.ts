@@ -6270,7 +6270,7 @@ export const createProductionQuantity = defineServiceFn({
     // Read first: a failed read must not leave an approval behind.
     const writer =
       quantity.type === "Scrap"
-        ? await service.scrapQuantityClient(ctx)
+        ? (await service.scrapQuantityWriter(ctx)).client
         : ctx.asCaller.supabase;
     // A scrap approval rule: only an approver at the scrap's tier records it.
     const approval =
@@ -6350,7 +6350,10 @@ export const updateProductionQuantity = defineServiceFn({
     // Scrap added by a correction meets the scrap approval rules for the
     // added quantity: raised, turned into scrap, or moved to an operation.
     let approval: { scrapRequestId: string | null } = { scrapRequestId: null };
-    let writer = ctx.asCaller.supabase;
+    let writer = {
+      ruled: false,
+      client: ctx.asCaller.supabase
+    };
     // What the row held when the added scrap was valued.
     let expected:
       | { type: string; quantity: number; jobOperationId: string }
@@ -6361,7 +6364,9 @@ export const updateProductionQuantity = defineServiceFn({
         ? await refuseUnlessOwned(ctx, "scrapReason", { id: scrapReasonId })
         : null;
       if (reasonRefusal) return reasonRefusal;
-      writer = await service.scrapQuantityClient(ctx);
+      writer = await service.scrapQuantityWriter(ctx);
+    }
+    if (writer.ruled) {
       const current = await ctx.asCaller.supabase
         .from("productionQuantity")
         .select("type, quantity, jobOperationId")
@@ -6405,7 +6410,7 @@ export const updateProductionQuantity = defineServiceFn({
     }
 
     const update = await service.upsertProductionQuantity(
-      writer,
+      writer.client,
       {
         ...quantity,
         id,

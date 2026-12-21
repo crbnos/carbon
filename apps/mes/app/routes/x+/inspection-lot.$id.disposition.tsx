@@ -9,6 +9,7 @@ import { flash } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
 import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
+import { hasEnabledScrapRule } from "@carbon/ee/approvals/scrap.server";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -264,11 +265,23 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   const postsScrap = scrapTotal > 0 && Boolean(scrapReasonId);
-  // The scrap row goes in as the system (a scrap rule refuses it from an API
-  // role), so the production permission the row's policy asked is checked
-  // here, before the lot closes.
+  // While a scrap rule is on, the database refuses a Scrap row from an API
+  // role. The row then goes in as the system, and the production permission
+  // its policy asks is checked here, before the lot closes. With no rule it is
+  // the caller's own write.
+  let scrapRuled = false;
+  if (postsScrap) {
+    try {
+      scrapRuled = await hasEnabledScrapRule(serviceRole, companyId);
+    } catch (err) {
+      return fail(
+        err,
+        "Could not check whether this scrap needs approval. Try again."
+      );
+    }
+  }
   if (
-    postsScrap &&
+    scrapRuled &&
     !holdsGate(permissions, { "production.jobs": "Create" }, companyId)
   ) {
     return fail(null, "You do not have permission to record scrap");
@@ -349,9 +362,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
 
     if (postsScrap && scrapReasonId) {
-      // The service role: the database refuses a Scrap row from an API role
-      // while a scrap rule is on.
-      const scrapResult = await insertScrapQuantity(serviceRole, {
+      const scrapClient = scrapRuled ? serviceRole : client;
+      const scrapResult = await insertScrapQuantity(scrapClient, {
         jobOperationId: state.jobOperationId,
         quantity: scrapTotal,
         scrapReasonId,

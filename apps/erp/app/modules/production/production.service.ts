@@ -5826,15 +5826,20 @@ async function approveErpScraps(
 }
 
 /**
- * The client a Scrap row is written with. While a scrap rule is enabled the
+ * How a Scrap row is written. While a scrap rule is enabled (`ruled`) the
  * database refuses one from an API role, so it goes in as the system after
  * `approveErpScrap`. With no rule the caller writes it like any other row,
  * which keeps the row's workflow run tag.
  */
-export async function scrapQuantityClient(ctx: ServiceContext) {
-  return (await hasEnabledScrapRule(ctx.asSystem.supabase, ctx.company.id))
-    ? ctx.asSystem.supabase
-    : ctx.asCaller.supabase;
+export async function scrapQuantityWriter(ctx: ServiceContext) {
+  const ruled = await hasEnabledScrapRule(
+    ctx.asSystem.supabase,
+    ctx.company.id
+  );
+  return {
+    ruled,
+    client: ruled ? ctx.asSystem.supabase : ctx.asCaller.supabase
+  };
 }
 
 /**

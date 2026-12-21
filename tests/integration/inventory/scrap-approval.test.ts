@@ -1213,6 +1213,31 @@ describe("scrap approval", () => {
     expect(authority.error?.code).toBe("forbidden");
   });
 
+  // With no rule there is nothing to value, so the correction is one write by
+  // the caller, as it was before scrap rules.
+  test("corrects scrap without reading the row first when no rule is on", async () => {
+    await scrapRules();
+    const row = {
+      jobOperationId: job.operationId,
+      type: "Scrap" as const,
+      scrapReasonId: await newScrapReason("no rule"),
+      quantity: 1
+    };
+    const user = userActor(people.operator);
+    const created = await createProductionQuantity(contextFor(user), row);
+    const requests: string[] = [];
+    const watching = clientRefusing(({ method, path }) => {
+      if (path === "productionQuantity") requests.push(method);
+      return false;
+    });
+    const corrected = await updateProductionQuantity(
+      contextFor(user, watching),
+      { ...row, id: created.unwrap()!.id, quantity: 3 }
+    );
+    expect(errorOf(corrected)).toBeNull();
+    expect(requests).toEqual(["PATCH"]);
+  });
+
   test("refuses a scrap correction when the quantity changed after it was read", async () => {
     await approverOnlyRules(0);
     const scrapReasonId = await newScrapReason("correction");

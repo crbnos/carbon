@@ -115,7 +115,7 @@ The approver is on the floor, so the sign-off happens in the same request as the
 | ERP and API scrap | An approver records it on their own authority; everyone else is refused; an API key is refused | No tablet and no second person at a desk. This is asymmetric with the tablet, where an approver who scraps needs a second approver. |
 | Gate placement | MES routes and ERP service functions; the decisions live in `@carbon/ee` | Matches the purchase order finalize gate. A PIN never enters a posting payload: the `issue` posting logs its payload. |
 | Direct writes | An interceptor refuses them from API roles while any `scrap` rule is enabled | The database does not value scrap, so the guard ignores tiers. Server paths write as the service role after the approval. With no rule, direct writes behave as before. |
-| Qty. Scrapped on the job Operations table | Read-only for every company | A typed total has no reason, no sign-off and no `productionQuantity` row. The job's Quantities tab stays the correction path. |
+| Qty. Scrapped on the job Operations table | Read-only while a scrap rule is enabled | A typed total has no reason, no sign-off and no `productionQuantity` row, and the interceptor refuses it. The job's Quantities tab is the correction path. With no rule the column stays editable. |
 | Order of writes | Record, then post, then mark posted | Every posted scrap that needed approval has a record. A crash leaves a record with `postedAt` null, never an unrecorded scrap. |
 | Approver PIN | The console PIN (`employeePin`) | Reuses the bcrypt table. Set Console PIN on Users → Employees now also shows when a scrap rule is enabled, with console mode off. |
 | PIN guessing | The console pin-in budgets, shared | A guess at either surface counts at both: 5 per person and 30 per terminal in 15 minutes. |
@@ -190,7 +190,7 @@ CREATE TABLE "scrapRequest" (
 - MES scrap dialogs: an "Approval needed" step with the estimated value, the approvers and a
   four-digit PIN pad. The submit button reads "Approve and Log Scrap", "Approve and Scrap",
   "Approve and Complete", "Approve and Reject Lot" or "Approve and Record Partial".
-- ERP job Operations table: Qty. Scrapped is read-only.
+- ERP job Operations table: Qty. Scrapped is read-only while a scrap rule is enabled.
 - ERP Settings → Approval Rules: a Scrap card with tiers ("Minimum Scrap Value").
 - ERP Production → Scrap Approvals: a table page, the Unattributed Time archetype.
 - ERP Users → Employees: Set Console PIN also when a scrap rule is enabled.
