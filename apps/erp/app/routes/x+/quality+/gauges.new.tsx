@@ -28,7 +28,9 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.quality.insertGauge({
     ...gauge,
     gaugeId: gauge.gaugeId || undefined,
-    customFields: input.formData ? setCustomFields(input.formData) : undefined
+    customFields: input.formData
+      ? setCustomFields(input.formData, { isCreate: true })
+      : undefined
   });
   if (result.error || !result.data) {
     return respond(args.request, result).redirect(path.to.gauges, {

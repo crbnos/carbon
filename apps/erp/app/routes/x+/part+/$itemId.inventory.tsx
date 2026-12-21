@@ -23,7 +23,7 @@ import {
   type shelfLifeModes
 } from "~/modules/items/items.models";
 import {
-  upsertPickMethod,
+  initializePickMethod,
   upsertPickMethodWithShelfLife
 } from "~/modules/items/items.service";
 import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
@@ -98,12 +98,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getItemStorageUnitQuantities(client, itemId, companyId, locationId)
     ]);
 
-  if (partInventory.error || !partInventory.data) {
-    const insertPickMethod = await upsertPickMethod(client, {
+  if (!partInventory.error && !partInventory.data) {
+    const insertPickMethod = await initializePickMethod(client, {
       itemId,
       companyId,
       locationId,
-      customFields: {},
       createdBy: userId
     });
 
@@ -118,15 +117,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
 
     partInventory = await api.items.getPickMethod({ itemId, locationId });
-    if (partInventory.error || !partInventory.data) {
-      throw redirect(
-        path.to.part(itemId),
-        await flash(
-          request,
-          error(partInventory.error, "Failed to load part inventory")
-        )
-      );
-    }
+  }
+
+  if (partInventory.error || !partInventory.data) {
+    throw redirect(
+      path.to.part(itemId),
+      await flash(
+        request,
+        error(partInventory.error, "Failed to load part inventory")
+      )
+    );
   }
 
   if (quantities.error) {
