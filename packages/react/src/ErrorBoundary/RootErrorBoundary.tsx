@@ -5,7 +5,11 @@
 import { getLogger } from "@carbon/logger";
 import { useEffect } from "react";
 import { isRouteErrorResponse, useNavigate } from "react-router";
-import { ErrorScreen, type ErrorScreenProps } from "./ErrorScreen";
+import {
+  type ErrorAction,
+  ErrorScreen,
+  type ErrorScreenProps
+} from "./ErrorScreen";
 import { isNetworkError } from "./routeErrorCopy";
 import { useNetworkRetry } from "./useNetworkRetry";
 
@@ -30,8 +34,19 @@ const logger = getLogger("react", "error-boundary");
  *   3. A request that never reached the server (offline, asleep): it retries
  *      on its own once the connection or the tab is back.
  *   4. Anything else that got thrown (strings, unknown values).
+ *
+ * With `logoutAction`, a screen for an error the server answered also offers
+ * "sign out", posting there: when the app shell itself fails, retry and home
+ * load it again and fail. A 503 or an unreachable server has none: the server
+ * refuses the sign-out or never gets it, and the screen retries instead.
  */
-export function RootErrorBoundary({ error }: { error: unknown }) {
+export function RootErrorBoundary({
+  error,
+  logoutAction
+}: {
+  error: unknown;
+  logoutAction?: string;
+}) {
   const navigate = useNavigate();
   const { offline, unavailable, retry } = useNetworkRetry(error);
 
@@ -50,7 +65,17 @@ export function RootErrorBoundary({ error }: { error: unknown }) {
     error,
     offline || unavailable ? retry : () => navigate(0)
   );
-  return <ErrorScreen {...config} />;
+  const serverDown =
+    offline || (isRouteErrorResponse(error) && error.status === 503);
+  // English like the other labels: this renders outside the LocaleProvider.
+  const actions: ErrorAction[] =
+    logoutAction && !serverDown
+      ? [
+          ...config.actions,
+          { label: "sign out", formAction: logoutAction, variant: "ghost" }
+        ]
+      : config.actions;
+  return <ErrorScreen {...config} actions={actions} />;
 }
 
 function resolveConfig(error: unknown, retry: () => void): ErrorScreenProps {

@@ -8,6 +8,7 @@ import { serialNumberTimings } from "@carbon/database/serial-number-timing";
 import { stepOrderPolicies } from "@carbon/database/step-order-policy";
 import {
   blockSchema,
+  DEFAULT_DOCUMENT_SETTINGS,
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
@@ -1137,6 +1138,28 @@ export const documentTemplateValidator = zfd.formData({
     sectionConfigSchema,
     "Invalid header config"
   ).optional()
+});
+
+/**
+ * The draft a template preview prints. Settings or a header config that do not
+ * match their schema print the defaults: the preview must keep drawing while
+ * the editor's draft is mid-change. Text that is not JSON is refused.
+ */
+export const documentTemplatePreviewValidator = zfd.formData({
+  blocks: jsonField(z.array(blockSchema), "Invalid document template blocks"),
+  theme: jsonField(themeSchema, "Invalid document theme"),
+  settings: jsonField(
+    documentSettingsSchema.catch(() => ({ ...DEFAULT_DOCUMENT_SETTINGS })),
+    "Invalid document settings"
+  ),
+  headerSectionId: zfd.text(z.string().optional()),
+  footerSectionId: zfd.text(z.string().optional()),
+  headerConfig: jsonField(
+    sectionConfigSchema.catch(() => ({})),
+    "Invalid header config"
+  ).optional(),
+  previewId: zfd.text(z.string().optional()),
+  labelSizeId: zfd.text(z.string().optional())
 });
 
 /** One document's draft as the editor holds it; the server keeps only what differs. */

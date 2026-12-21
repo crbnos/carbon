@@ -380,7 +380,7 @@ describe("DOCUMENT_PDFS", () => {
   );
 
   // Every text gets a word of its own, and each must print. A block that prints a
-  // literal instead shows up in this list, whatever the text's kind. What the list
+  // literal instead shows up in this list, whatever the text's role. What the list
   // holds today needs data no sample has: read it before updating it.
   it.each(pageDocuments)(
     "prints every text of the %s catalog it reaches",

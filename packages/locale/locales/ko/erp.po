@@ -2194,6 +2194,9 @@ msgstr "송장 전기일과 같은 날짜로 작성된 전표는 해당 라인�
 msgid "A kanban creates a stock transfer"
 msgstr "칸반이 재고 이송을 생성함"
 
+msgid "A label and a value"
+msgstr "라벨과 값"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "노무 범주는 그 안의 사람들의 비용과 청구 요금을 설정합니다."
 
@@ -2851,6 +2854,12 @@ msgstr "흡수"
 msgid "Academy"
 msgstr "아카데미"
 
+msgid "Accent"
+msgstr "강조색"
+
+msgid "Accent text"
+msgstr "강조 텍스트"
+
 msgid "Accept"
 msgstr "수락"
 
@@ -3125,6 +3134,9 @@ msgstr "완료 시 조치"
 
 msgid "Action Status"
 msgstr "조치 상태"
+
+msgid "Action Tasks"
+msgstr "조치 작업"
 
 msgid "Action Type"
 msgstr "조치 유형"
@@ -3415,6 +3427,9 @@ msgstr "인증 앱 추가"
 
 msgid "Add Back to Report"
 msgstr "보고서에 다시 추가"
+
+msgid "Add block"
+msgstr "블록 추가"
 
 msgid "Add Calibration Record"
 msgstr "교정 기록 추가"
@@ -3876,6 +3891,12 @@ msgstr "주소 라인1"
 
 msgid "Address line2"
 msgstr "주소 라인2"
+
+msgid "Addresses & Details"
+msgstr "주소 및 상세 정보"
+
+msgid "Addresses, values, item details"
+msgstr "주소, 값, 품목 상세"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "자산이 청구되지 않은 원가를 추가합니다. 예를 들어, 비용을 기록하지 않은 작업 지시의 노무와 자재입니다. 이 금액은 지출된 계정에서 자산으로 기입됩니다: 이전 연도의 이익잉여금 또는 올해의 노무 또는 자재 비용입니다."
@@ -4666,6 +4687,9 @@ msgstr "지금부터 초안으로 작성되는 송장에 적용됩니다"
 msgid "Applies to Projects"
 msgstr "프로젝트에 적용됨"
 
+msgid "Applies to the whole document."
+msgstr "문서 전체에 적용됩니다."
+
 msgid "Apply"
 msgstr "적용"
 
@@ -4736,6 +4760,9 @@ msgstr "배분됨"
 
 msgid "Approaching {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB cap."
 msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB}MB 한도에 근접했습니다."
+
+msgid "Approval"
+msgstr "승인"
 
 msgid "Approval Date"
 msgstr "승인일"
@@ -5918,6 +5945,9 @@ msgstr "메뉴로 돌아가기"
 msgid "Back to Missing Time"
 msgstr "누락된 시간으로 돌아가기"
 
+msgid "Back to templates"
+msgstr "템플릿으로 돌아가기"
+
 msgid "Back to traceability"
 msgstr "추적성으로 돌아가기"
 
@@ -6439,8 +6469,17 @@ msgstr "보드"
 msgid "Body"
 msgstr "본문"
 
+msgid "Body font"
+msgstr "본문 글꼴"
+
 msgid "Body for the email you want to send"
 msgstr "보낼 이메일의 본문"
+
+msgid "Body section"
+msgstr "본문 섹션"
+
+msgid "Body text"
+msgstr "본문 텍스트"
 
 msgid "Body Type"
 msgstr "본문 유형"
@@ -6528,6 +6567,9 @@ msgstr "두 테스트 모두 통과합니다. 미지원(§41(d)(4)(H)) 검토"
 
 msgid "Bottleneck"
 msgstr "병목"
+
+msgid "Bottom"
+msgstr "하단"
 
 msgid "Branch an editable copy of this version that you can change and publish."
 msgstr "이 버전의 편집 가능한 복사본을 분기하여 변경 및 게시할 수 있습니다."
@@ -7213,6 +7255,12 @@ msgstr "참조 이메일"
 
 msgid "Ceiling"
 msgstr "상한"
+
+msgid "Center"
+msgstr "가운데"
+
+msgid "Centered"
+msgstr "가운데 정렬"
 
 msgid "Cert Version"
 msgstr "인증 버전"
@@ -9627,6 +9675,9 @@ msgstr "생성 및 스냅샷"
 msgid "Create a change notice for the new revision and open it"
 msgstr "새 리비전에 대한 변경 통지를 생성하고 엽니다."
 
+msgid "Create a custom field"
+msgstr "사용자 정의 필드 생성"
+
 msgid "Create a job"
 msgstr "작업 생성"
 
@@ -9656,6 +9707,9 @@ msgstr "새 견적 ID로 견적을 생성합니다"
 
 msgid "Create a sales order"
 msgstr "수주를 생성합니다."
+
+msgid "Create a shared section"
+msgstr "공유 섹션 생성"
 
 msgid "Create Account"
 msgstr "계정 생성"
@@ -10052,10 +10106,16 @@ msgstr "적용된 크레딧"
 msgid "Critical"
 msgstr "심각"
 
+msgid "Crop"
+msgstr "자르기"
+
 #. placeholder {0}: round(c.x * 100, 0)
 #. placeholder {1}: round(c.y * 100, 0)
 msgid "Crop area: {0}% from left, {1}% from top. Arrow keys move it."
 msgstr "자르기 영역: 왼쪽에서 {0}%, 위에서 {1}%. 화살표 키로 이동합니다."
+
+msgid "Crop logo"
+msgstr "로고 자르기"
 
 #. placeholder {0}: round(c.width * 100, 0)
 #. placeholder {1}: round(c.height * 100, 0)
@@ -10166,6 +10226,9 @@ msgid "Custom field"
 msgstr "사용자 정의 필드"
 
 msgid "Custom Field"
+msgstr "사용자 정의 필드"
+
+msgid "Custom fields"
 msgstr "사용자 정의 필드"
 
 msgid "Custom Fields"
@@ -11257,6 +11320,9 @@ msgstr "수주 삭제"
 msgid "Delete Schedule"
 msgstr "일정 삭제"
 
+msgid "Delete section"
+msgstr "섹션 삭제"
+
 msgid "Delete Selected"
 msgstr "선택 삭제"
 
@@ -11924,6 +11990,9 @@ msgstr "배치 해제"
 msgid "Dissolving {0} returns its {memberCount} operations to the schedule un-run and deletes the batch. A batch with recorded production must be completed instead."
 msgstr "배치 {0}를 해제하면 {memberCount}개의 공정을 미실행 상태로 일정에 반환하고 배치를 삭제합니다. 기록된 생산이 있는 배치는 대신 완료되어야 합니다."
 
+msgid "Divider line"
+msgstr "구분선"
+
 msgid "Doc-Backed"
 msgstr "문서 기반"
 
@@ -12113,6 +12182,9 @@ msgstr "드래그 핸들"
 
 msgid "Drag steps here to build them on their own."
 msgstr "단계를 여기로 드래그하여 독립적으로 빌드하세요."
+
+msgid "Drag the box to move it, drag the bottom-right handle to resize."
+msgstr "상자를 드래그하여 이동하고, 오른쪽 아래 핸들을 드래그하여 크기를 조정하세요."
 
 msgid "Drag the red waypoints in the viewer"
 msgstr "뷰어에서 빨간 경유점을 드래그합니다"
@@ -12631,6 +12703,9 @@ msgstr "원가 센터 편집"
 msgid "Edit Count"
 msgstr "수량 편집"
 
+msgid "Edit crop"
+msgstr "자르기 편집"
+
 msgid "Edit Currency"
 msgstr "통화 편집"
 
@@ -12691,6 +12766,9 @@ msgstr "고장 모드 편집"
 msgid "Edit Fixed Asset"
 msgstr "고정자산 편집"
 
+msgid "Edit footer section"
+msgstr "바닥글 섹션 편집"
+
 msgid "Edit Funding"
 msgstr "자금 조달 편집"
 
@@ -12702,6 +12780,9 @@ msgstr "계측기 유형 편집"
 
 msgid "Edit Group"
 msgstr "그룹 편집"
+
+msgid "Edit header section"
+msgstr "머리글 섹션 편집"
 
 msgid "Edit Holiday"
 msgstr "휴일 편집"
@@ -12883,6 +12964,9 @@ msgstr "일정 편집"
 
 msgid "Edit Scheduled Maintenance"
 msgstr "예정된 유지보수 편집"
+
+msgid "Edit section"
+msgstr "섹션 편집"
 
 msgid "Edit Sequence"
 msgstr "채번 규칙 편집"
@@ -13149,6 +13233,9 @@ msgstr "비어 있으면 모든 품목과 일치"
 
 msgid "Empty list"
 msgstr "빈 목록"
+
+msgid "Empty space"
+msgstr "빈 공간"
 
 msgid "Empty work centers"
 msgstr "빈 작업장"
@@ -14551,6 +14638,9 @@ msgstr "필드 정보"
 msgid "Field Mapping"
 msgstr "필드 매핑"
 
+msgid "Field name"
+msgstr "필드 이름"
+
 msgid "Fields"
 msgstr "필드"
 
@@ -14917,6 +15007,9 @@ msgstr "글꼴"
 msgid "Footer"
 msgstr "바닥글"
 
+msgid "Footer is hidden — turn it on with the eye toggle to apply these."
+msgstr "바닥글이 숨겨져 있습니다. 적용하려면 눈 아이콘 토글로 켜세요."
+
 msgid "For <0/>"
 msgstr "대상 <0/>"
 
@@ -14998,6 +15091,9 @@ msgstr "Form 6765 Section G"
 
 msgid "Format"
 msgstr "형식"
+
+msgid "Formatted text with merge fields"
+msgstr "병합 필드가 포함된 서식 텍스트"
 
 msgid "Formula"
 msgstr "공식"
@@ -15145,6 +15241,9 @@ msgstr "전체 이름"
 
 msgid "Full setup and migrations"
 msgstr "완전한 셋업 및 마이그레이션"
+
+msgid "Full width"
+msgstr "전체 너비"
 
 msgid "Full Year"
 msgstr "연도 전체"
@@ -15707,14 +15806,32 @@ msgstr "충돌 있음"
 msgid "Has operations that can't be scheduled"
 msgstr "일정을 짤 수 없는 공정이 있습니다"
 
+msgid "Header"
+msgstr "머리글"
+
+msgid "Header layout"
+msgstr "머리글 레이아웃"
+
 msgid "Headers"
 msgstr "헤더"
+
+msgid "Heading"
+msgstr "제목"
+
+msgid "Heading (optional)"
+msgstr "제목 (선택)"
 
 msgid "Heading {level}"
 msgstr "제목 {level}"
 
+msgid "Headings"
+msgstr "제목"
+
 msgid "Healthy"
 msgstr "정상"
+
+msgid "Height (pt)"
+msgstr "높이 (pt)"
 
 msgid "Help"
 msgstr "도움말"
@@ -15770,8 +15887,17 @@ msgstr "문서 및 활동 숨기기"
 msgid "Hide drawing"
 msgstr "도면 숨기기"
 
+msgid "Hide Footer"
+msgstr "바닥글 숨기기"
+
+msgid "Hide Header"
+msgstr "머리글 숨기기"
+
 msgid "Hide lines"
 msgstr "라인 숨기기"
+
+msgid "Hide logo"
+msgstr "로고 숨기기"
 
 msgid "Hide menu"
 msgstr "메뉴 숨기기"
@@ -16173,6 +16299,9 @@ msgstr "아이디어, 제안, 또는 문제가 있으신가요?"
 
 msgid "Idempotency key"
 msgstr "멱등성 키"
+
+msgid "Identification"
+msgstr "식별 정보"
 
 msgid "Identifier"
 msgstr "식별자"
@@ -17194,6 +17323,9 @@ msgstr "발행일"
 msgid "Issue description"
 msgstr "이슈 설명"
 
+msgid "Issue Details"
+msgstr "부적합 상세"
+
 msgid "Issue material"
 msgstr "불출 자재"
 
@@ -17413,6 +17545,9 @@ msgstr "품목 범위"
 msgid "item shelf life rules"
 msgstr "품목 보존 기간 규칙"
 
+msgid "Item text"
+msgstr "품목 텍스트"
+
 msgid "Item Type"
 msgstr "품목 유형"
 
@@ -17494,6 +17629,9 @@ msgstr "작업 원가 집계는 <0/>부터 시작"
 
 msgid "Job cost starts when accounting is set up"
 msgstr "회계 설정 시 작업 원가 집계가 시작됨"
+
+msgid "Job Details"
+msgstr "작업 지시 상세"
 
 msgid "Job ID"
 msgstr "작업 ID"
@@ -17733,6 +17871,9 @@ msgstr "키"
 msgid "Key"
 msgstr "키"
 
+msgid "Key-Value List"
+msgstr "키-값 목록"
+
 msgid "Keyboard shortcuts"
 msgstr "키보드 단축키"
 
@@ -17754,9 +17895,18 @@ msgstr "라벨"
 msgid "Label"
 msgstr "라벨"
 
+msgid "Label (optional)"
+msgstr "레이블 (선택)"
+
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "레이블 {0}"
+
+msgid "Label / value rows"
+msgstr "레이블 / 값 행"
+
+msgid "Label printers always print the logo in black & white."
+msgstr "라벨 프린터는 항상 로고를 흑백으로 인쇄합니다."
 
 msgid "Label size"
 msgstr "라벨 사이즈"
@@ -18396,6 +18546,9 @@ msgstr "라인 품목 ID"
 msgid "Line items"
 msgstr "라인 품목"
 
+msgid "Line Items"
+msgstr "라인 항목"
+
 msgid "Line Non-Taxable Add-On"
 msgstr "라인 비과세 애드온"
 
@@ -18428,6 +18581,9 @@ msgstr "라인 유형"
 
 msgid "Line unpicked"
 msgstr "라인 미피킹"
+
+msgid "Line-items header bar"
+msgstr "라인 항목 머리글 막대"
 
 msgid "Linear Team"
 msgstr "Linear 팀"
@@ -18714,6 +18870,9 @@ msgstr "로그인 또는 새 계정 생성"
 
 msgid "Logo"
 msgstr "로고"
+
+msgid "Logo is hidden — turn it on with the eye toggle in the list."
+msgstr "로고가 숨겨져 있습니다 — 목록의 눈 아이콘 토글로 표시하세요."
 
 msgid "Logo removed successfully"
 msgstr "로고가 삭제되었습니다"
@@ -19047,6 +19206,9 @@ msgstr "관리"
 msgid "Manage authentication and sign-in requirements for your company."
 msgstr "회사의 인증 및 로그인 요구사항을 관리합니다."
 
+msgid "Manage custom fields"
+msgstr "사용자 정의 필드 관리"
+
 msgid "Manage how shelf life is tracked, computed, and enforced across inventory."
 msgstr "보존 기간이 재고 전체에서 어떻게 추적, 계산 및 적용되는지 관리합니다."
 
@@ -19132,6 +19294,9 @@ msgstr "매핑된 장치"
 
 msgid "Mapped values"
 msgstr "매핑된 값"
+
+msgid "Mark"
+msgstr "표시"
 
 #. placeholder {0}: i18n._(step.gate)
 msgid "Mark \"{0}\" as passed?"
@@ -19776,6 +19941,9 @@ msgstr "귀사가 받아야 할 금액"
 
 msgid "Money you owe"
 msgstr "귀사가 지급해야 할 금액"
+
+msgid "Mono"
+msgstr "고정폭"
 
 msgid "Month"
 msgstr "월"
@@ -20631,6 +20799,9 @@ msgstr "신규 수주 라인"
 msgid "New Scheduled Maintenance"
 msgstr "새 예정된 유지보수"
 
+msgid "New section"
+msgstr "새 섹션"
+
 msgid "New Serial Number"
 msgstr "새 시리얼 번호"
 
@@ -20639,6 +20810,9 @@ msgstr "새 서비스"
 
 msgid "New Service Job"
 msgstr "새 서비스 작업 지시"
+
+msgid "New shared section"
+msgstr "새 공유 섹션"
 
 msgid "New Shift"
 msgstr "신규 교대조"
@@ -21074,6 +21248,9 @@ msgstr "회사가 없습니다"
 
 msgid "No companies match \"{query}\""
 msgstr "일치하는 회사가 없습니다 「{query}」"
+
+msgid "No company logo set — upload one in company settings to crop it."
+msgstr "회사 로고가 설정되지 않았습니다 — 자르려면 회사 설정에서 로고를 업로드하세요."
 
 msgid "No completed jobs within range"
 msgstr "범위 내에 완료된 작업 지시가 없습니다"
@@ -21816,6 +21993,9 @@ msgstr "서비스 작업 지시가 없습니다"
 
 msgid "No services yet. Add the services this contract bills."
 msgstr "아직 서비스가 없습니다. 이 계약의 송장 관리 서비스를 추가합니다."
+
+msgid "No shared sections yet."
+msgstr "아직 공유 섹션이 없습니다."
 
 msgid "No shifts configured — assuming Mon–Fri, 8h days"
 msgstr "구성된 교대조가 없습니다. 월–금, 8시간으로 가정합니다"
@@ -22907,6 +23087,9 @@ msgstr "죄송합니다! 접근하려는 링크가 만료되었거나 더 이상
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "이런! 접근하려는 링크가 유효하지 않습니다."
 
+msgid "Opacity (%)"
+msgstr "불투명도 (%)"
+
 msgid "Open"
 msgstr "열림"
 
@@ -23098,6 +23281,9 @@ msgstr "미결 수주"
 
 msgid "Open Scheduled"
 msgstr "미결 예약 정비"
+
+msgid "Open section library"
+msgstr "섹션 라이브러리 열기"
 
 msgid "Open service job"
 msgstr "서비스 작업 지시 열기"
@@ -23669,6 +23855,24 @@ msgstr "페이지"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "{documentPageCount}페이지 중 {pdfViewPage}페이지"
+
+msgid "Page 1"
+msgstr "페이지 1"
+
+msgid "Page 1 of 3"
+msgstr "페이지 1 / 3"
+
+msgid "Page break"
+msgstr "페이지 나누기"
+
+msgid "Page footer"
+msgstr "페이지 바닥글"
+
+msgid "Page header"
+msgstr "페이지 머리글"
+
+msgid "Page numbers"
+msgstr "페이지 번호"
 
 msgid "Paid"
 msgstr "지급됨"
@@ -25056,6 +25260,9 @@ msgstr "{0} 라벨 인쇄"
 msgid "Print batch list"
 msgstr "배치 목록 인쇄"
 
+msgid "Print in black & white"
+msgstr "흑백으로 인쇄"
+
 msgid "Print job deleted"
 msgstr "인쇄 작업 삭제됨"
 
@@ -25087,6 +25294,9 @@ msgstr "작업 지시의 마지막 공정이 완료 처리되면 이 품목의 �
 
 msgid "Print travelers at the pick"
 msgstr "피킹 시 작업 이동표 인쇄"
+
+msgid "Printed before the value, e.g. “{printedName}: …”."
+msgstr "값 앞에 인쇄됩니다. 예: “{printedName}: …”."
 
 msgid "Printed on every invoice"
 msgstr "모든 송장에 인쇄됩니다"
@@ -25123,6 +25333,9 @@ msgstr "인쇄 내용"
 
 msgid "Prints each document's own notes. The preview shows sample notes. Edit them on the document itself."
 msgstr "각 문서의 고유 메모를 인쇄합니다. 미리보기에는 샘플 메모가 표시됩니다. 메모는 문서 자체에서 편집하세요."
+
+msgid "Prints once the order is approved."
+msgstr "주문이 승인되면 인쇄됩니다."
 
 msgid "Priorities"
 msgstr "우선순위"
@@ -26814,6 +27027,12 @@ msgstr "등록됨"
 msgid "Registration failed"
 msgstr "등록 실패"
 
+msgid "Registration line"
+msgstr "등록 정보 줄"
+
+msgid "Registration number"
+msgstr "등록 번호"
+
 msgid "Registration Number"
 msgstr "등록 번호"
 
@@ -27536,6 +27755,9 @@ msgstr "승인 요청"
 msgid "Request date"
 msgstr "요청 날짜"
 
+msgid "Request for Quote"
+msgstr "견적 요청"
+
 msgid "Request Force Delete"
 msgstr "요청 강제 삭제"
 
@@ -27638,6 +27860,9 @@ msgstr "2단계 인증 필수"
 
 msgid "Required"
 msgstr "필수"
+
+msgid "Required — always shown"
+msgstr "필수 — 항상 표시"
 
 msgid "Required Action"
 msgstr "필수 조치"
@@ -28051,6 +28276,9 @@ msgstr "반품"
 msgid "Returns:"
 msgstr "반환 값:"
 
+msgid "Reusable rich-text blocks referenced across your documents. Edit once — every document updates."
+msgstr "여러 문서에서 참조하는 재사용 가능한 리치 텍스트 블록입니다. 한 번 편집하면 모든 문서가 업데이트됩니다."
+
 msgid "Rev {revision}"
 msgstr "Rev {revision}"
 
@@ -28270,6 +28498,9 @@ msgstr "검토자"
 msgid "Reviewer"
 msgstr "검토자"
 
+msgid "Reviewers"
+msgstr "검토자"
+
 msgid "Revision"
 msgstr "리비전"
 
@@ -28338,6 +28569,9 @@ msgid "RFQs"
 msgstr "RFQ"
 
 msgid "Rich text"
+msgstr "리치 텍스트"
+
+msgid "Rich Text"
 msgstr "리치 텍스트"
 
 msgid "Ride Carbon dimensions along on pushed journals. Each slot maps one Carbon dimension to one provider analytics target; the value mapping below pairs individual dimension values with provider options."
@@ -28803,6 +29037,9 @@ msgstr "샌드박스"
 
 msgid "Sandbox Recipients"
 msgstr "샌드박스 수신자"
+
+msgid "Sans"
+msgstr "산세리프"
 
 msgid "Satisfied by"
 msgstr "충족 대상"
@@ -29362,6 +29599,9 @@ msgstr "섹션 E 라인 38, 임원 급여 QREs: {0}"
 
 msgid "Section saved"
 msgstr "섹션 저장됨"
+
+msgid "Section titles (BILL TO, NOTES…)"
+msgstr "섹션 제목 (BILL TO, NOTES…)"
 
 msgid "Secure your account with 2FA"
 msgstr "2FA로 계정 보호"
@@ -30011,6 +30251,9 @@ msgstr "{partNumber}의 시리얼 번호"
 msgid "Series"
 msgstr "시리즈"
 
+msgid "Serif"
+msgstr "세리프"
+
 msgid "service"
 msgstr "서비스"
 
@@ -30175,6 +30418,9 @@ msgstr "회계연도를 설정하세요."
 msgid "Set the job's bill rate first."
 msgstr "먼저 작업 지시의 청구 요금을 설정합니다."
 
+msgid "Set the logo from the Logo item under Header."
+msgstr "머리글 아래의 로고 항목에서 로고를 설정하세요."
+
 msgid "Set the Migration Clearing account to an active Equity account that is not a group."
 msgstr "이관 정산 계정을 그룹이 아닌 활성 자본 계정으로 설정하세요."
 
@@ -30334,8 +30580,14 @@ msgstr "공유됨"
 msgid "Shared channel"
 msgstr "공유 채널"
 
+msgid "Shared Section"
+msgstr "공유 섹션"
+
 msgid "Shared Section (deleted)"
 msgstr "공유 섹션 (삭제됨)"
+
+msgid "Shared sections"
+msgstr "공유 섹션"
 
 msgid "Shared Sections"
 msgstr "공유 섹션"
@@ -30663,6 +30915,9 @@ msgstr "블록 표시"
 msgid "Show calculation"
 msgstr "계산 표시"
 
+msgid "Show company address"
+msgstr "회사 주소 표시"
+
 msgid "Show customer IDs"
 msgstr "고객 ID 표시"
 
@@ -30671,6 +30926,12 @@ msgstr "세부 정보 표시"
 
 msgid "Show details for {lineName}"
 msgstr "{lineName} 세부 정보 보기"
+
+msgid "Show document number"
+msgstr "문서 번호 표시"
+
+msgid "Show document title"
+msgstr "문서 제목 표시"
 
 msgid "Show documents and activity"
 msgstr "세부 사항 표시"
@@ -30684,6 +30945,12 @@ msgstr "소요 시간 표시"
 msgid "Show fewer"
 msgstr "간략히 보기"
 
+msgid "Show Footer"
+msgstr "바닥글 표시"
+
+msgid "Show Header"
+msgstr "머리글 표시"
+
 msgid "Show item IDs on lines"
 msgstr "라인에 품목 ID 표시"
 
@@ -30692,6 +30959,9 @@ msgstr "키보드 단축키 표시"
 
 msgid "Show lines"
 msgstr "라인 표시"
+
+msgid "Show logo"
+msgstr "로고 표시"
 
 msgid "Show menu"
 msgstr "메뉴 표시"
@@ -30720,6 +30990,9 @@ msgstr "QR 코드 표시"
 msgid "Show raw"
 msgstr "원본 표시"
 
+msgid "Show signature"
+msgstr "서명 표시"
+
 msgid "Show summary"
 msgstr "요약 표시"
 
@@ -30737,6 +31010,9 @@ msgstr "이 항목의 변경 사항 표시"
 
 msgid "Show the items on {label}"
 msgstr "{label}의 항목 표시"
+
+msgid "Show thumbnails"
+msgstr "썸네일 표시"
 
 msgid "Show trailing zeros"
 msgstr "끝자리 0 표시"
@@ -30785,6 +31061,15 @@ msgstr "생성된 PDF의 모든 페이지 배경에 옅게 표시됩니다"
 
 msgid "Shown at the bottom of every page."
 msgstr "모든 페이지 하단에 표시됩니다."
+
+msgid "Shown in the header of every document."
+msgstr "모든 문서의 머리글에 표시됩니다."
+
+msgid "Shown on {registrationDocuments} documents."
+msgstr "{registrationDocuments} 문서에 표시됩니다."
+
+msgid "Shown on the tax row, e.g. \"VAT 15%\"."
+msgstr "세금 행에 표시됩니다. 예: “VAT 15%”."
 
 msgid "Shown to the customer on the invoice"
 msgstr "송장에서 고객에게 표시"
@@ -30896,6 +31181,9 @@ msgstr "사이트, 위치, 작업장, 사용자, 공급업체, 회사 설정 —
 
 msgid "Size"
 msgstr "사이즈"
+
+msgid "Size (% of width)"
+msgstr "크기(너비의 %)"
 
 msgid "Sizes"
 msgstr "사이즈"
@@ -31045,9 +31333,6 @@ msgstr "문제가 발생했습니다"
 msgid "Something went wrong. Please try again."
 msgstr "문제가 발생했습니다. 다시 시도해 주세요."
 
-msgid "Soon"
-msgstr "곧"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "모든 자재의 가장 빠른 유통기한이 완제품을 결정합니다."
 
@@ -31137,6 +31422,12 @@ msgstr "소싱 유형"
 
 msgid "SP Metadata URL"
 msgstr "SP 메타데이터 URL"
+
+msgid "Space, divider, or page break"
+msgstr "여백, 구분선 또는 페이지 나눔"
+
+msgid "Spacer / Divider"
+msgstr "여백 / 구분선"
 
 msgid "Span"
 msgstr "범위"
@@ -31670,6 +31961,9 @@ msgstr "Stripe에는 아직 이 Carbon 고객을 위한 고객이 없습니다. 
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "이 Carbon 고객에 대한 Stripe 고객이 아직 없습니다. 전기하면 연결된 계정에 생성됩니다."
+
+msgid "Striped rows"
+msgstr "줄무늬 행"
 
 msgid "Structure"
 msgstr "구조"
@@ -32570,6 +32864,9 @@ msgstr "세금 ID"
 msgid "Tax Information"
 msgstr "세금 정보"
 
+msgid "Tax label"
+msgstr "세금 라벨"
+
 msgid "Tax ledger"
 msgstr "세금 원장"
 
@@ -32748,6 +33045,9 @@ msgstr "종료 위약금"
 msgid "Terms"
 msgstr "약관"
 
+msgid "Terms & Conditions"
+msgstr "약관 및 조건"
+
 msgid "Terms and Privacy"
 msgstr "이용약관 및 개인정보처리방침"
 
@@ -32780,6 +33080,12 @@ msgstr "텍스트"
 
 msgid "Text color"
 msgstr "텍스트 색상"
+
+msgid "Text field"
+msgstr "텍스트 필드"
+
+msgid "Text on the accent bar"
+msgstr "강조 막대의 텍스트"
 
 msgid "Text size"
 msgstr "글자 크기"
@@ -33375,6 +33681,9 @@ msgstr "다음 라인 항목에 가격 또는 리드타임이 누락되었습니
 msgid "The following tasks are not done yet:"
 msgstr "다음 작업이 아직 완료되지 않았습니다:"
 
+msgid "The footer is shared by every document."
+msgstr "바닥글은 모든 문서가 공유합니다."
+
 msgid "The forms and shapes your raw materials come in"
 msgstr "원자재가 공급되는 형태와 모양"
 
@@ -33404,6 +33713,12 @@ msgstr "자재를 분류하는 등급"
 
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "이 계정이 합산되는 그룹 계정으로, 유형·분류·재무제표 표시 위치를 결정합니다."
+
+msgid "The header is shared by every document — same logo, fields, and banner everywhere."
+msgstr "머리글은 모든 문서가 공유합니다. 로고, 필드, 배너가 모든 곳에서 동일하게 적용됩니다."
+
+msgid "The header section isn't available yet — save the template first."
+msgstr "머리글 섹션은 아직 사용할 수 없습니다. 먼저 템플릿을 저장하세요."
 
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "이 작업장에서 작업자 노무의 시간당 원가이며, 기록된 노무 시간과 합산하여 작업 지시의 재공품에 노무 원가를 부과합니다."
@@ -35413,6 +35728,9 @@ msgstr "공구"
 msgid "Tools"
 msgstr "공구"
 
+msgid "Top"
+msgstr "상단"
+
 msgid "Top level"
 msgstr "최상위 수준"
 
@@ -35421,6 +35739,9 @@ msgstr "페이지 상단"
 
 msgid "Top-level classification (asset / liability / equity / revenue / expense); set only on root groups, inherited by children."
 msgstr "최상위 분류 (자산 / 부채 / 자본 / 매출 / 비용); 루트 그룹에만 설정되며 자식이 상속합니다."
+
+msgid "Top-right"
+msgstr "오른쪽 상단"
 
 msgid "Topic"
 msgstr "주제"
@@ -35594,6 +35915,9 @@ msgstr "추적 대상 ID, 시리얼 또는 배치"
 msgid "Tracking"
 msgstr "추적"
 
+msgid "Tracking Label"
+msgstr "추적 라벨"
+
 msgid "Tracking method"
 msgstr "추적 방법"
 
@@ -35761,6 +36085,9 @@ msgstr "트리거된 사람/것"
 
 msgid "Triggers"
 msgstr "트리거"
+
+msgid "Truncate to one line"
+msgstr "한 줄로 자르기"
 
 msgid "Try a different name."
 msgstr "다른 이름을 시도하세요."
@@ -36467,6 +36794,9 @@ msgstr "업로드"
 
 msgid "Upload a PDF first"
 msgstr "먼저 PDF를 업로드하세요"
+
+msgid "Upload a watermark logo in Logos to see it."
+msgstr "로고에서 워터마크 로고를 업로드하면 여기에 표시됩니다."
 
 msgid "Upload chart"
 msgstr "계정과목표 업로드"
@@ -37284,6 +37614,9 @@ msgstr "시청"
 
 msgid "Watch full video"
 msgstr "전체 동영상 보기"
+
+msgid "Watermark"
+msgstr "워터마크"
 
 msgid "WBS code"
 msgstr "WBS 코드"
@@ -38115,6 +38448,9 @@ msgstr "주"
 msgid "Won"
 msgstr "수주"
 
+msgid "Wordmark"
+msgstr "워드마크"
+
 msgid "Wordmark Dark Mode"
 msgstr "워드마크 다크 모드"
 
@@ -38234,6 +38570,9 @@ msgstr "엄격 백플러시가 켜져 있을 때만 작동합니다."
 
 msgid "Worst Performing Machines"
 msgstr "성능이 가장 낮은 기계"
+
+msgid "Wrap to new lines"
+msgstr "새 줄로 감싸기"
 
 msgid "Write"
 msgstr "작성"
@@ -38552,6 +38891,9 @@ msgstr "팀 구성, 조직, 권한."
 
 msgid "Your vendor list"
 msgstr "공급업체 목록"
+
+msgid "Your watermark logo (set in Logos), faint behind the document."
+msgstr "워터마크 로고(로고에서 설정)가 문서 뒤에 옅게 표시됩니다."
 
 msgid "yourself"
 msgstr "본인"

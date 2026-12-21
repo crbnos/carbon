@@ -121,14 +121,14 @@ describe("findPrintedText", () => {
       line(["Total (USD)", 20], " ", ["110.00", 60])
     ];
     const hit = findPrintedText(rows, { line: 2, run: 2 }, [
-      { scope: "lines", key: "number", text: "#", kind: "column" },
-      { scope: "lines", key: "unitPrice", text: "Unit Price", kind: "column" },
-      { scope: "lines", key: "total", text: "Total ({c})", kind: "text" },
+      { scope: "lines", key: "number", text: "#", role: "column" },
+      { scope: "lines", key: "unitPrice", text: "Unit Price", role: "column" },
+      { scope: "lines", key: "total", text: "Total ({c})", role: "text" },
       {
         scope: "lines",
         key: "totalValue",
         text: "{t}",
-        kind: "value",
+        role: "value",
         of: "total"
       }
     ]);
@@ -183,48 +183,48 @@ describe("a click with the record's values", () => {
         scope: "document",
         key: "title",
         text: "Purchase Order",
-        kind: "heading"
+        role: "heading"
       },
       {
         scope: "document",
         key: "documentNumber",
         text: "{order.number}",
-        kind: "field"
+        role: "field"
       },
-      { scope: "parties", key: "supplier", text: "Supplier", kind: "heading" },
-      { scope: "parties", key: "name", text: "{supplier.name}", kind: "field" },
+      { scope: "parties", key: "supplier", text: "Supplier", role: "heading" },
+      { scope: "parties", key: "name", text: "{supplier.name}", role: "field" },
       {
         scope: "parties",
         key: "address",
         text: "{supplier.addressLine1}",
-        kind: "field"
+        role: "field"
       },
       {
         scope: "parties",
         key: "supplierContact",
         text: "Contact: {supplier.contactName}",
-        kind: "field"
+        role: "field"
       },
       {
         scope: "parties",
         key: "buyerContact",
         text: "Contact: {buyer.name}",
-        kind: "field"
+        role: "field"
       },
-      { scope: "parties", key: "taxLabel", text: "Tax:", kind: "text" },
+      { scope: "parties", key: "taxLabel", text: "Tax:", role: "text" },
       {
         scope: "parties",
         key: "taxValue",
         text: "{supplier.contactName}",
-        kind: "value",
+        role: "value",
         of: "taxLabel"
       },
-      { scope: "lines", key: "item", text: "Item", kind: "text" },
+      { scope: "lines", key: "item", text: "Item", role: "text" },
       {
         scope: "lines",
         key: "itemCell",
         text: "{line.description}",
-        kind: "value",
+        role: "value",
         of: "item",
         row: "line"
       },
@@ -232,11 +232,11 @@ describe("a click with the record's values", () => {
         scope: "lines",
         key: "detailsCell",
         text: "{line.details}",
-        kind: "value",
+        role: "value",
         of: "item",
         row: "line"
       },
-      { scope: "lines", key: "qty", text: "Qty", kind: "column" }
+      { scope: "lines", key: "qty", text: "Qty", role: "column" }
     ],
     collected
   );
@@ -254,7 +254,7 @@ describe("a click with the record's values", () => {
         { line: 1, run: 2 },
         [
           ...filled,
-          { scope: "parties", key: "order", text: "Order", kind: "text" }
+          { scope: "parties", key: "order", text: "Order", role: "text" }
         ]
       )?.key
     ).toBe("order");
@@ -273,12 +273,12 @@ describe("a click with the record's values", () => {
   it("finds a value cut short for its cell", () => {
     const cut = fillPrintedTexts(
       [
-        { scope: "lines", key: "item", text: "Item", kind: "text" },
+        { scope: "lines", key: "item", text: "Item", role: "text" },
         {
           scope: "lines",
           key: "itemCell",
           text: "{line.id}",
-          kind: "value",
+          role: "value",
           of: "item",
           row: "line"
         },
@@ -286,11 +286,11 @@ describe("a click with the record's values", () => {
           scope: "lines",
           key: "detailsCell",
           text: "{line.details}",
-          kind: "value",
+          role: "value",
           of: "item",
           row: "line"
         },
-        { scope: "lines", key: "qty", text: "Qty", kind: "column" }
+        { scope: "lines", key: "qty", text: "Qty", role: "column" }
       ],
       {
         document: {},
@@ -318,9 +318,9 @@ describe("a click with the record's values", () => {
 
   it("stays in a block that repeats, past a text printed later in it", () => {
     const texts: PrintedText[] = [
-      { scope: "links", key: "supplier", text: "Supplier:", kind: "text" },
-      { scope: "tasks", key: "supplier", text: "Supplier:", kind: "text" },
-      { scope: "tasks", key: "done", text: "Done:", kind: "text" }
+      { scope: "links", key: "supplier", text: "Supplier:", role: "text" },
+      { scope: "tasks", key: "supplier", text: "Supplier:", role: "text" },
+      { scope: "tasks", key: "done", text: "Done:", role: "text" }
     ];
     const lines = [line("Done:"), line("Supplier:")];
     expect(findPrintedText(lines, { line: 1, run: 0 }, texts)?.scope).toBe(
@@ -330,9 +330,9 @@ describe("a click with the record's values", () => {
 
   it("does not take words in a cell for a column with the same words", () => {
     const texts: PrintedText[] = [
-      { scope: "lines", key: "column", text: "Fees", kind: "column" },
-      { scope: "lines", key: "qty", text: "Qty", kind: "column" },
-      { scope: "lines", key: "cell", text: "Fees", kind: "text" }
+      { scope: "lines", key: "column", text: "Fees", role: "column" },
+      { scope: "lines", key: "qty", text: "Qty", role: "column" },
+      { scope: "lines", key: "cell", text: "Fees", role: "text" }
     ];
     const lines = [line("Qty"), line("Fees"), line("Fees")];
     expect(findPrintedText(lines, { line: 1, run: 0 }, texts)?.key).toBe(
@@ -356,7 +356,7 @@ describe("what the header prints from its own options", () => {
       scope: "document",
       key: "title",
       text: "Return Merchandise Authorization",
-      kind: "heading"
+      role: "heading"
     }
   ];
   const clicked = { line: 0, run: 0 };
@@ -374,7 +374,7 @@ describe("what the header prints from its own options", () => {
         scope: "parties",
         key: "to",
         text: "Supplier",
-        kind: "heading" as const
+        role: "heading" as const
       }
     ];
     const lines = [line("Acme Inc"), line("SUPPLIER")];
@@ -386,12 +386,12 @@ describe("what the header prints from its own options", () => {
 describe("a click near a text it did not print", () => {
   it("says so, and a section's paragraph opens its panel without a caret", () => {
     const texts: PrintedText[] = [
-      { scope: "notes", key: "notes", text: "Notes", kind: "heading" },
+      { scope: "notes", key: "notes", text: "Notes", role: "heading" },
       {
         scope: "shared",
         key: "content",
         text: "Ship by air.",
-        kind: "text",
+        role: "text",
         isSection: true
       }
     ];
@@ -421,7 +421,7 @@ describe("a click on a value a document prints as recorded", () => {
         scope: "recordIdentification",
         key: "item",
         text: "Item",
-        kind: "field"
+        role: "field"
       }
     ];
     const lines = [line("Item", ["SAT-1000 Smallsat Bus", 30])];
@@ -447,13 +447,13 @@ describe("a click on a value a document prints as recorded", () => {
 
 describe("findFooterText", () => {
   const footer: PrintedText[] = [
-    { scope: "document", key: "page", text: "Page", kind: "text" },
-    { scope: "document", key: "of", text: "of", kind: "text" },
+    { scope: "document", key: "page", text: "Page", role: "text" },
+    { scope: "document", key: "of", text: "of", role: "text" },
     {
       scope: "document",
       key: "issueNumber",
       text: "Issue #{issue.number}",
-      kind: "text",
+      role: "text",
       printed: ["Issue #NCR-1"]
     }
   ];
