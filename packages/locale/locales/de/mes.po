@@ -4239,7 +4239,7 @@ msgid "This sample was removed"
 msgstr "Diese Probe wurde entfernt"
 
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "Der Materialwert dieses Ausschusses liegt bei etwa <0>{value}</0. Ein Genehmiger muss seine PIN eingeben, bevor der Ausschuss erfasst wird."
+msgstr "Der Materialwert dieses Ausschusses liegt bei etwa <0>{value}</0>. Ein Genehmiger muss seine PIN eingeben, bevor der Ausschuss erfasst wird."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Dies stoppt Ihre Uhr und bucht die Zeit des Fertigungsauftrags. Der Fertigungsauftrag kann sich nicht mehr ändern."
