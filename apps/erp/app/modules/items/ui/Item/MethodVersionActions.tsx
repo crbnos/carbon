@@ -1,0 +1,520 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import type { Database } from "@carbon/database";
+import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { makeMethodStatus } from "@carbon/database/lifecycle";
+import { Submit, ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
+import {
+  Alert,
+  AlertTitle,
+  afterDialogCloses,
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+  IconButton,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+  useDisclosure,
+  VStack
+} from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useState } from "react";
+import {
+  LuCirclePlus,
+  LuCopy,
+  LuEllipsis,
+  LuGitPullRequestArrow,
+  LuRocket,
+  LuStar,
+  LuTriangleAlert
+} from "react-icons/lu";
+import { Hidden } from "~/components/Form";
+import { usePermissions } from "~/hooks";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
+import { makeMethodVersionValidator } from "../../items.models";
+import type { ChangeNoticeForItem } from "../../items.service";
+import type { MethodChangeSize } from "../../items.utils";
+import { CreateChangeNoticeModal, ItemChangeNoticeLock } from "../ChangeNotice";
+import {
+  useMethodRelease,
+  useMethodReleases
+} from "../MethodEditor/release-requests";
+import { methodVersionName } from "../MethodEditor/version-name";
+import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
+import { ReleaseDialog } from "./ReleaseDialog";
+import { RolloutDialog } from "./RolloutDialog";
+
+/** One version of an item's method, and for a Draft what making it Active would release (`getMakeMethods`). */
+export type MethodVersionRow = {
+  id: string;
+  /** Identity only (URLs, the database): screens name a version by its label. */
+  version: number;
+  status: Database["public"]["Enums"]["makeMethodStatus"];
+  versionLabel?: string | null;
+  nextRelease?: { versionLabel: string; changeSize: MethodChangeSize } | null;
+};
+
+/** Open change notices that own the item: they lock its version actions. */
+export type ChangeNoticeLockState = {
+  changeNotices: ChangeNoticeForItem[];
+  isLocked: boolean;
+};
+
+/**
+ * The item's versions as its pages show them: names, pending release
+ * requests, and what the user may do to each under the item's approval rule.
+ */
+export function useMethodVersions<T extends MethodVersionRow>({
+  itemId,
+  makeMethods,
+  currentMethodId
+}: {
+  itemId: string;
+  makeMethods: readonly T[];
+  currentMethodId?: string;
+}) {
+  const current =
+    makeMethods.find((m) => m.id === currentMethodId) ?? makeMethods[0];
+
+  // Under an approval rule, only its approvers make a version Active; anyone
+  // else with Edit requests the release of a Draft. The rule is the item's,
+  // so one Draft's read answers for all.
+  const releaseDraft =
+    current?.status === "Draft"
+      ? current
+      : makeMethods.find((m) => m.status === "Draft");
+  // With no Draft, the version shown answers who may restore an Archived one.
+  const release = useMethodRelease(releaseDraft?.id ?? current?.id ?? null);
+  // A version list read straight from the table has no `nextRelease`: the
+  // Draft's release read names the label it takes.
+  const nameOf = (method: MethodVersionRow) =>
+    methodVersionName(
+      method.status === "Draft" &&
+        method.nextRelease === undefined &&
+        method.id === releaseDraft?.id &&
+        release.data
+        ? {
+            ...method,
+            nextRelease: { versionLabel: release.data.versionLabel }
+          }
+        : method
+    );
+  const notApprover =
+    release.data?.approval.required === true &&
+    !release.data.approval.canApprove;
+  // Drafts waiting on an approver: one release request each.
+  const releases = useMethodReleases(itemId);
+  const releasePending = new Set(
+    (releases.data ?? [])
+      .filter((r) => r.status === "Pending")
+      .map((r) => r.makeMethodId)
+  );
+  /** A non-approver requests a Draft's release; an Archived version only an approver restores. */
+  const activeAction = (method: MethodVersionRow) =>
+    // Until the rule is read, offer neither: the server refuses a non-approver.
+    !release.data
+      ? null
+      : !notApprover
+        ? ("activate" as const)
+        : method.status === "Draft" && !releasePending.has(method.id)
+          ? ("request" as const)
+          : null;
+
+  // New Version releases an item's only Draft first: under a rule, only an
+  // approver may (`createMakeMethodVersion` refuses anyone else).
+  const releasesOnlyDraft =
+    makeMethods.length === 1 && makeMethods[0]?.status === "Draft";
+  const newVersionBlocked = releasesOnlyDraft && (!release.data || notApprover);
+
+  return {
+    current,
+    nameOf,
+    notApprover,
+    releasePending,
+    activeAction,
+    newVersionBlocked,
+    newestFirst: makeMethods.toSorted((a, b) => b.version - a.version)
+  };
+}
+
+/**
+ * The version actions of an item's method, on the version shown: new and
+ * duplicate versions, its release (Make Active, or a request under an approval
+ * rule), rolling it out to open jobs, and a new change notice. A ⋯ menu with
+ * its dialogs.
+ */
+export function MethodVersionActions({
+  itemId,
+  type,
+  makeMethods,
+  currentMethodId,
+  changeNoticeLock,
+  beforeAction
+}: {
+  itemId: string;
+  type: ItemType;
+  makeMethods: readonly MethodVersionRow[];
+  currentMethodId: string;
+  changeNoticeLock: ChangeNoticeLockState;
+  /** Runs before a dialog opens: the editor saves its draft, so a copy or a release takes it. */
+  beforeAction?: () => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const permissions = usePermissions();
+  const page = ITEM_TYPE_PAGES[type];
+  const {
+    current,
+    nameOf,
+    notApprover,
+    releasePending,
+    activeAction,
+    newVersionBlocked,
+    newestFirst
+  } = useMethodVersions({ itemId, makeMethods, currentMethodId });
+
+  const newVersionModal = useDisclosure();
+  const changeNoticeModal = useDisclosure();
+  const activeMethodModal = useDisclosure();
+  const rolloutModal = useDisclosure();
+  // The version New Version copies: the one shown, or one chosen to duplicate.
+  const [copyFrom, setCopyFrom] = useState<MethodVersionRow | null>(null);
+
+  if (!current) return null;
+
+  const { changeNotices, isLocked } = changeNoticeLock;
+  const canCreate = !!page && permissions.has({ [page]: "Create" });
+  const canEdit = !!page && permissions.has({ [page]: "Edit" });
+  const canCreateChangeNotice =
+    (type === "Part" || type === "Tool") &&
+    permissions.has({ "parts.changeNotices": "Create" });
+  const action = activeAction(current);
+  const versionBlocked = !canCreate || isLocked || newVersionBlocked;
+
+  const openWith = async (open: () => void) => {
+    await beforeAction?.();
+    open();
+  };
+  const openNewVersion = (from: MethodVersionRow) =>
+    openWith(() => {
+      setCopyFrom(from);
+      newVersionModal.onOpen();
+    });
+  const source = copyFrom ?? current;
+  const maxVersion = Math.max(...makeMethods.map((m) => m.version));
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            variant="secondary"
+            aria-label={t`Version actions`}
+            icon={<LuEllipsis />}
+          />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-[240px]">
+          <ItemChangeNoticeLock
+            changeNotices={changeNotices}
+            isLocked={isLocked}
+          >
+            <DropdownMenuItem
+              disabled={versionBlocked}
+              onClick={() => openNewVersion(current)}
+            >
+              <DropdownMenuIcon icon={<LuCirclePlus />} />
+              <Trans>New Version</Trans>
+            </DropdownMenuItem>
+          </ItemChangeNoticeLock>
+          {newestFirst.length > 1 && (
+            <ItemChangeNoticeLock
+              changeNotices={changeNotices}
+              isLocked={isLocked}
+            >
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger disabled={versionBlocked}>
+                  <DropdownMenuIcon icon={<LuCopy />} />
+                  <Trans>Duplicate Version</Trans>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuSubContent>
+                    {newestFirst.map((method) => (
+                      <DropdownMenuItem
+                        key={method.id}
+                        onClick={() => openNewVersion(method)}
+                      >
+                        <span className="flex items-center gap-2">
+                          <VersionName name={nameOf(method)} />
+                          <MakeMethodVersionStatus status={method.status} />
+                        </span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuPortal>
+              </DropdownMenuSub>
+            </ItemChangeNoticeLock>
+          )}
+          <DropdownMenuSeparator />
+          <ItemChangeNoticeLock
+            changeNotices={changeNotices}
+            isLocked={isLocked}
+            reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
+          >
+            <DropdownMenuItem
+              disabled={
+                !makeMethodStatus.next(current.status).includes("Active") ||
+                isLocked ||
+                action === null ||
+                !canEdit
+              }
+              onClick={() => openWith(activeMethodModal.onOpen)}
+            >
+              <DropdownMenuIcon icon={<LuStar />} />
+              <span className="flex flex-col">
+                {action === "request" ? (
+                  <Trans>Request Release</Trans>
+                ) : (
+                  <Trans>Set as Active Version</Trans>
+                )}
+                <ActiveVersionNote
+                  notApprover={notApprover}
+                  isDraft={current.status === "Draft"}
+                  isPending={releasePending.has(current.id)}
+                />
+              </span>
+            </DropdownMenuItem>
+          </ItemChangeNoticeLock>
+          {current.status === "Active" && (
+            <DropdownMenuItem
+              disabled={!permissions.has({ "production.jobs": "View" })}
+              onClick={rolloutModal.onOpen}
+            >
+              <DropdownMenuIcon icon={<LuRocket />} />
+              <Trans>Roll Out to Jobs</Trans>
+            </DropdownMenuItem>
+          )}
+          {canCreateChangeNotice && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={changeNoticeModal.onOpen}>
+                <DropdownMenuIcon icon={<LuGitPullRequestArrow />} />
+                <Trans>New Change Notice</Trans>
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <NewVersionModal
+        open={newVersionModal.isOpen}
+        onClose={() => {
+          newVersionModal.onClose();
+          // After it has closed: its text names the version copied.
+          afterDialogCloses(() => setCopyFrom(null));
+        }}
+        currentMethodId={current.id}
+        copyFromId={source.id}
+        copyFromName={nameOf(source)}
+        // The item's only version becomes Active when the new Draft is made.
+        activatesSource={makeMethods.length === 1}
+        nextVersion={maxVersion + 1}
+      />
+
+      <ReleaseDialog
+        open={activeMethodModal.isOpen}
+        mode={action === "request" ? "request" : "activate"}
+        makeMethodId={current.id}
+        methodToReplace={current.id}
+        name={nameOf(current)}
+        nextRelease={current.nextRelease}
+        onClose={activeMethodModal.onClose}
+      />
+
+      <RolloutDialog
+        key={current.id}
+        open={rolloutModal.isOpen}
+        makeMethodId={current.id}
+        versionLabel={current.versionLabel ?? null}
+        canUpgrade={permissions.has({ "production.jobs": "Edit" })}
+        onClose={rolloutModal.onClose}
+      />
+
+      <CreateChangeNoticeModal
+        itemId={itemId}
+        open={changeNoticeModal.isOpen}
+        onClose={changeNoticeModal.onClose}
+      />
+    </>
+  );
+}
+
+function NewVersionModal({
+  open,
+  onClose,
+  currentMethodId,
+  copyFromId,
+  copyFromName,
+  activatesSource,
+  nextVersion
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The version shown: the new one replaces it in the URL. */
+  currentMethodId: string;
+  copyFromId: string;
+  copyFromName: string | null;
+  activatesSource: boolean;
+  nextVersion: number;
+}) {
+  // A refusal is toasted; success redirects to the new Draft.
+  const fetcher = useAction();
+  return (
+    <Modal open={open} onOpenChange={(next) => !next && onClose()}>
+      <ModalContent>
+        <ValidatedForm
+          method="post"
+          fetcher={fetcher}
+          action={`${path.to.newMakeMethodVersion}?methodToReplace=${currentMethodId}`}
+          validator={makeMethodVersionValidator}
+          defaultValues={{
+            copyFromId,
+            activeVersionId: activatesSource ? copyFromId : undefined,
+            version: nextVersion
+          }}
+          onSubmit={onClose}
+        >
+          <ModalHeader>
+            <ModalTitle>
+              <Trans>New Version</Trans>
+            </ModalTitle>
+            <ModalDescription>
+              <Trans>Create a new version of the manufacturing method</Trans>
+            </ModalDescription>
+          </ModalHeader>
+          <ModalBody>
+            <Hidden name="copyFromId" value={copyFromId} />
+            <Hidden
+              name="activeVersionId"
+              value={activatesSource ? copyFromId : undefined}
+            />
+            {/* Identity only: the new Draft is named by the label it takes when made Active. */}
+            <Hidden name="version" value={nextVersion} />
+            <VStack spacing={4}>
+              <p className="text-sm text-muted-foreground">
+                {copyFromName ? (
+                  <Trans>
+                    The new version is a Draft copy of {copyFromName}.
+                  </Trans>
+                ) : (
+                  <Trans>
+                    The new version is a Draft copy of this version.
+                  </Trans>
+                )}
+              </p>
+              {activatesSource && (
+                <Alert variant="warning">
+                  <LuTriangleAlert className="h-4 w-4" />
+                  <AlertTitle>
+                    <Trans>
+                      This will set the current version of the make method to{" "}
+                      <MakeMethodVersionStatus status="Active" /> making it
+                      read-only.
+                    </Trans>
+                  </AlertTitle>
+                </Alert>
+              )}
+            </VStack>
+          </ModalBody>
+          <ModalFooter>
+            <Button onClick={onClose} variant="secondary">
+              <Trans>Cancel</Trans>
+            </Button>
+            <Submit>
+              <Trans>Create Version</Trans>
+            </Submit>
+          </ModalFooter>
+        </ValidatedForm>
+      </ModalContent>
+    </Modal>
+  );
+}
+
+/**
+ * A version's name (`v1.1.0`); a Draft of another item, whose next label is
+ * not read, has none and shows its status alone.
+ */
+export function VersionName({ name }: { name: string | null }) {
+  if (!name) return null;
+  return <Badge variant="outline">{name}</Badge>;
+}
+
+// Why Make Active is not offered, under the menu item's label.
+function ActiveVersionNote({
+  notApprover,
+  isDraft,
+  isPending
+}: {
+  notApprover: boolean;
+  isDraft: boolean;
+  isPending: boolean;
+}) {
+  if (!notApprover) return null;
+  return (
+    <span className="text-xs text-muted-foreground">
+      {!isDraft ? (
+        <Trans>Only an approver of this item can make it active.</Trans>
+      ) : isPending ? (
+        <Trans>An approver of this item decides the release.</Trans>
+      ) : (
+        <Trans>An approver of this item decides.</Trans>
+      )}
+    </span>
+  );
+}
+
+// Why the active version can't change: the lock's default wording is about
+// creating new versions, which is not what Make Active does.
+function ActiveVersionLockReason({
+  changeNotices
+}: {
+  changeNotices: ChangeNoticeForItem[];
+}) {
+  const ids = changeNotices.map((co) => co.changeOrderId).join(", ");
+  if (changeNotices.length === 0) {
+    return (
+      <Trans>
+        Change notices could not be loaded, so the active version cannot be
+        changed. Reload to try again.
+      </Trans>
+    );
+  }
+  if (changeNotices.length === 1) {
+    return (
+      <Trans>
+        Open in change notice {ids}. Release it to change the active version.
+      </Trans>
+    );
+  }
+  return (
+    <Trans>
+      Open in change notices {ids}. Release them to change the active version.
+    </Trans>
+  );
+}

@@ -10258,7 +10258,7 @@ msgid "Create a new version"
 msgstr "새 버전을 생성합니다."
 
 msgid "Create a new version of the manufacturing method"
-msgstr ""
+msgstr "제조 방법의 새 버전 생성"
 
 msgid "Create a purchase order"
 msgstr "발주서를 생성합니다."
@@ -24249,7 +24249,7 @@ msgid "Open menu"
 msgstr "메뉴 열기"
 
 msgid "Open method"
-msgstr ""
+msgstr "방법 열기"
 
 msgid "Open My Time"
 msgstr "내 시간 열기"
@@ -35368,10 +35368,10 @@ msgid "The net investment is more than the fair value"
 msgstr "순투자액이 공정 가치보다 많습니다."
 
 msgid "The new version is a Draft copy of {copyFromName}."
-msgstr ""
+msgstr "새 버전은 {copyFromName}의 초안 사본입니다."
 
 msgid "The new version is a Draft copy of this version."
-msgstr ""
+msgstr "새 버전은 이 버전의 초안 사본입니다."
 
 msgid "The new version number of the document"
 msgstr "문서의 새 버전 번호"
@@ -36881,7 +36881,7 @@ msgid "This will set +{hoursInput}h of overtime for everyone assigned that week.
 msgstr "이는 그 주에 배치된 모든 사람을 위해 +{hoursInput}h의 초과 근무를 설정합니다."
 
 msgid "This will set the current version of the make method to <0/> making it read-only."
-msgstr ""
+msgstr "이렇게 하면 생산 방법의 현재 버전이 <0/> 상태로 설정되어 읽기 전용이 됩니다."
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "이것은 생산 방법의 현재 버전을 활성으로 설정하여 읽기 전용으로 만듭니다."
@@ -38801,7 +38801,7 @@ msgid "Version {version} confirmed"
 msgstr "버전 {version} 확정됨"
 
 msgid "Version actions"
-msgstr ""
+msgstr "버전 작업"
 
 msgid "Version published"
 msgstr "버전이 게시되었습니다"

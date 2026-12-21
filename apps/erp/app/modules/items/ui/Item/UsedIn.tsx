@@ -658,12 +658,7 @@ function getUseInLink(
       if (!child.documentId) return "#";
       return path.to.maintenanceDispatch(child.documentId);
     case "methodMaterials":
-      if (!child.documentId || !child.itemType) return "#";
-      return getPathToMakeMethod(
-        child.itemType,
-        child.documentParentId!,
-        child.documentId
-      );
+      return getPathToMakeMethod(child.documentId);
     case "purchaseOrderLines":
       if (!child.documentId) return "#";
       return path.to.purchaseOrder(child.documentId);

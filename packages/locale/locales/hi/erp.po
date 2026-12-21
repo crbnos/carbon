@@ -10258,7 +10258,7 @@ msgid "Create a new version"
 msgstr "एक नया संस्करण बनाएं"
 
 msgid "Create a new version of the manufacturing method"
-msgstr ""
+msgstr "निर्माण विधि का नया संस्करण बनाएँ"
 
 msgid "Create a purchase order"
 msgstr "एक क्रय आदेश बनाएँ"
@@ -24249,7 +24249,7 @@ msgid "Open menu"
 msgstr "मेनू खोलें"
 
 msgid "Open method"
-msgstr ""
+msgstr "विधि खोलें"
 
 msgid "Open My Time"
 msgstr "मेरा समय खोलें"
@@ -35368,10 +35368,10 @@ msgid "The net investment is more than the fair value"
 msgstr "शुद्ध निवेश उचित मूल्य से अधिक है"
 
 msgid "The new version is a Draft copy of {copyFromName}."
-msgstr ""
+msgstr "नया संस्करण {copyFromName} की ड्राफ्ट प्रति है।"
 
 msgid "The new version is a Draft copy of this version."
-msgstr ""
+msgstr "नया संस्करण इस संस्करण की ड्राफ्ट प्रति है।"
 
 msgid "The new version number of the document"
 msgstr "दस्तावेज़ का नया संस्करण संख्या"
@@ -36881,7 +36881,7 @@ msgid "This will set +{hoursInput}h of overtime for everyone assigned that week.
 msgstr "यह +{hoursInput}h अतिरिक्त समय उस सप्ताह सभी नियुक्त कर्मचारियों के लिए सेट करेगा।"
 
 msgid "This will set the current version of the make method to <0/> making it read-only."
-msgstr ""
+msgstr "इससे निर्माण विधि का वर्तमान संस्करण <0/> पर सेट हो जाएगा और वह केवल-पढ़ने योग्य हो जाएगा।"
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "यह निर्माण विधि के वर्तमान संस्करण को सक्रिय सेट करेगा, इसे पढ़ने के लिए केवल बनाता है।"
@@ -38801,7 +38801,7 @@ msgid "Version {version} confirmed"
 msgstr "संस्करण {version} की पुष्टि की गई"
 
 msgid "Version actions"
-msgstr ""
+msgstr "संस्करण क्रियाएँ"
 
 msgid "Version published"
 msgstr "संस्करण प्रकाशित हुआ"

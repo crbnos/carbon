@@ -78,8 +78,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  // The Draft's method at a glance, as on the item's page; a configurable
+  // item keeps the configuration editor, which reads the method's rows.
+  const makeMethod = draft.data?.makeMethod;
+  const methodSummary =
+    makeMethod && !draft.data?.configurable
+      ? await api.items.getMethodSummary({
+          root: { type: "make", id: makeMethod.id }
+        })
+      : null;
+  // Reading it needs View on the item's page: without it, the method cards show.
+  if (methodSummary?.error)
+    logger.error("Failed to load the change notice item's method summary", {
+      changeNoticeId: id,
+      affectedId,
+      error: methodSummary.error
+    });
+
   return {
-    draft: draft.data satisfies Omit<AffectedItemDraft, "diff"> | null
+    draft: draft.data satisfies Omit<AffectedItemDraft, "diff"> | null,
+    methodSummary: methodSummary?.data ?? null
   };
 }
 
@@ -92,7 +110,7 @@ export default function ChangeNoticeAffectedItemRoute() {
   const { id, affectedId } = useParams();
   if (!id) throw new Error("Could not find id");
 
-  const { draft } = useLoaderData<typeof loader>();
+  const { draft, methodSummary } = useLoaderData<typeof loader>();
   const routeData = useRouteData<{
     changeNotice: ChangeNotice;
     affectedItems: AffectedItemListEntry[];
@@ -124,6 +142,7 @@ export default function ChangeNoticeAffectedItemRoute() {
         key={affected.affectedItem.id}
         changeOrderId={id}
         affected={affected}
+        methodSummary={methodSummary}
         isDisabled={isDisabled}
         disabledReason={disabledReason}
       />

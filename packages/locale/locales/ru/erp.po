@@ -10258,7 +10258,7 @@ msgid "Create a new version"
 msgstr "Создать новую версию"
 
 msgid "Create a new version of the manufacturing method"
-msgstr ""
+msgstr "Создать новую версию метода производства"
 
 msgid "Create a purchase order"
 msgstr "Создать заказ поставщику"
@@ -24249,7 +24249,7 @@ msgid "Open menu"
 msgstr "Открыть меню"
 
 msgid "Open method"
-msgstr ""
+msgstr "Открыть метод"
 
 msgid "Open My Time"
 msgstr "Открыть мое время"
@@ -35368,10 +35368,10 @@ msgid "The net investment is more than the fair value"
 msgstr "Чистые инвестиции превышают справедливую стоимость"
 
 msgid "The new version is a Draft copy of {copyFromName}."
-msgstr ""
+msgstr "Новая версия — это копия в статусе «Черновик» версии {copyFromName}."
 
 msgid "The new version is a Draft copy of this version."
-msgstr ""
+msgstr "Новая версия — это копия в статусе «Черновик» данной версии."
 
 msgid "The new version number of the document"
 msgstr "Новый номер версии документа"
@@ -36881,7 +36881,7 @@ msgid "This will set +{hoursInput}h of overtime for everyone assigned that week.
 msgstr "Это установит +{hoursInput}ч переработки для всех рабочих этой недели."
 
 msgid "This will set the current version of the make method to <0/> making it read-only."
-msgstr ""
+msgstr "Это установит текущую версию метода производства в статус <0/> и сделает её доступной только для чтения."
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "Это установит текущую версию метода производства в активный, сделав его доступным только для чтения."
@@ -38801,7 +38801,7 @@ msgid "Version {version} confirmed"
 msgstr "Версия {version} подтверждена"
 
 msgid "Version actions"
-msgstr ""
+msgstr "Действия с версией"
 
 msgid "Version published"
 msgstr "Версия опубликована"

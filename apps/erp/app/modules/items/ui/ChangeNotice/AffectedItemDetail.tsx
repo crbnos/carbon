@@ -26,13 +26,17 @@ import {
   supersessionModeMeta,
   supersessionModes
 } from "../../items.models";
-import type { ChangeNoticeAffectedItemWithLabel } from "../../items.service";
+import type {
+  ChangeNoticeAffectedItemWithLabel,
+  MethodSummary as MethodSummaryData
+} from "../../items.service";
 import {
   BillOfMaterial,
   BillOfProcess,
   ItemDocuments,
   SupplierParts
 } from "../Item";
+import { MethodSummary } from "../MethodEditor/MethodSummary";
 import PartProperties from "../Parts/PartProperties";
 import type { AffectedItemDraft } from "./affectedItem.types";
 import ChangeNoticeDiffViewer from "./ChangeNoticeDiffViewer";
@@ -62,11 +66,14 @@ const changeTypeOptions = changeNoticeChangeTypes.map((c) => ({
 export default function AffectedItemDetail({
   changeOrderId,
   affected,
+  methodSummary,
   isDisabled,
   disabledReason
 }: {
   changeOrderId: string;
   affected: AffectedItemDraft;
+  /** The Draft's method at a glance; null for a configurable item, which keeps the configuration editor. */
+  methodSummary: MethodSummaryData | null;
   isDisabled: boolean;
   // Why the change notice is locked, surfaced by the read-only affordances.
   disabledReason?: string;
@@ -250,9 +257,16 @@ export default function AffectedItemDetail({
         />
       )}
 
-      {/* Bill of Materials + Bill of Process — each renders its own card. */}
+      {/* The Draft's method, edited in the method editor. A configurable
+          item keeps the Bill of Materials and Bill of Process cards. */}
       {showBomBop &&
-        (affected.makeMethod ? (
+        (affected.makeMethod && methodSummary ? (
+          <MethodSummary
+            root={{ type: "make", id: affected.makeMethod.id }}
+            summary={methodSummary}
+            isDisabled={isDisabled}
+          />
+        ) : affected.makeMethod ? (
           <>
             <BillOfProcess
               key={`bop:${affected.makeMethod.id}`}

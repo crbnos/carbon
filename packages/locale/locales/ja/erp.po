@@ -10258,7 +10258,7 @@ msgid "Create a new version"
 msgstr "新しいバージョンを作成"
 
 msgid "Create a new version of the manufacturing method"
-msgstr ""
+msgstr "製造方法の新しいバージョンを作成"
 
 msgid "Create a purchase order"
 msgstr "発注書を作成"
@@ -24249,7 +24249,7 @@ msgid "Open menu"
 msgstr "メニューを開く"
 
 msgid "Open method"
-msgstr ""
+msgstr "製造方法を開く"
 
 msgid "Open My Time"
 msgstr "マイタイムを表示"
@@ -35368,10 +35368,10 @@ msgid "The net investment is more than the fair value"
 msgstr "正味投資額が公正価値を超えています"
 
 msgid "The new version is a Draft copy of {copyFromName}."
-msgstr ""
+msgstr "新しいバージョンは{copyFromName}の下書きコピーです。"
 
 msgid "The new version is a Draft copy of this version."
-msgstr ""
+msgstr "新しいバージョンはこのバージョンの下書きコピーです。"
 
 msgid "The new version number of the document"
 msgstr "文書の新しいバージョン番号"
@@ -36881,7 +36881,7 @@ msgid "This will set +{hoursInput}h of overtime for everyone assigned that week.
 msgstr "その週のクルーの全員に+{hoursInput}時間の残業を設定します。"
 
 msgid "This will set the current version of the make method to <0/> making it read-only."
-msgstr ""
+msgstr "これにより、製造方法の現在のバージョンが<0/>に設定され、読み取り専用になります。"
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "これにより、製造方法の現在のバージョンがアクティブに設定され、読み取り専用になります。"
@@ -38801,7 +38801,7 @@ msgid "Version {version} confirmed"
 msgstr "バージョン {version} 確定済"
 
 msgid "Version actions"
-msgstr ""
+msgstr "バージョンの操作"
 
 msgid "Version published"
 msgstr "バージョンを公開済にしました"

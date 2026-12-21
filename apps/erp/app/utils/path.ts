@@ -1868,8 +1868,6 @@ export const path = {
     maintenanceSchedule: (id: string) =>
       generatePath(`${x}/resources/scheduled-maintenance/${id}`),
     maintenanceSchedules: `${x}/resources/scheduled-maintenance`,
-    makeMethodGet: `${x}/items/methods/get`,
-    makeMethodSave: `${x}/items/methods/save`,
     manualPrint: `${x}/print`,
     markTrainingComplete: `${x}/resources/assignments/complete`,
     markTrainingIncomplete: `${x}/resources/assignments/uncomplete`,

@@ -67,10 +67,9 @@ const BoMExplorer = ({
   const getNodePath = (node: FlatTreeItem<Method>) =>
     node.data.isRoot
       ? getRootLink(itemType, itemId, methodId)
-      : getMaterialLink(
-          itemType,
-          itemId,
-          methodId,
+      : // A made part opens its own method; a bought one, the method using it.
+        path.to.method(
+          "make",
           node.data.replenishmentSystem !== "Buy"
             ? node.data.materialMakeMethodId
             : node.data.makeMethodId
@@ -216,24 +215,6 @@ function getRootLink(itemType: ItemType, itemId: string, methodId: string) {
       return `${path.to.toolDetails(itemId)}?methodId=${methodId}`;
     case "Service":
       return `${path.to.serviceDetails(itemId)}?methodId=${methodId}`;
-    default:
-      throw new Error(`Unimplemented BoMExplorer itemType: ${itemType}`);
-  }
-}
-
-function getMaterialLink(
-  itemType: ItemType,
-  itemId: string,
-  methodId: string,
-  makeMethodId: string
-) {
-  switch (itemType) {
-    case "Part":
-      return `${path.to.partMake(itemId, makeMethodId)}?methodId=${methodId}`;
-    case "Tool":
-      return `${path.to.toolMake(itemId, makeMethodId)}?methodId=${methodId}`;
-    case "Service":
-      return `${path.to.serviceMake(itemId, makeMethodId)}?methodId=${methodId}`;
     default:
       throw new Error(`Unimplemented BoMExplorer itemType: ${itemType}`);
   }

@@ -21,8 +21,17 @@ import { LuArrowLeft } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { usePermissions } from "~/hooks";
-import { methodRootValidator } from "~/modules/items/items.models";
-import { getRevisionLock } from "~/modules/items/items.service";
+import {
+  canEditChangeNoticeEngineering,
+  changeNoticeLockedMessage,
+  isChangeNoticeOpen,
+  methodRootValidator
+} from "~/modules/items/items.models";
+import {
+  type ChangeNoticeForItem,
+  findChangeNoticesForItemOnce,
+  getRevisionLock
+} from "~/modules/items/items.service";
 import {
   type MethodDocumentJson,
   methodDocumentFromJson
@@ -36,12 +45,16 @@ import {
   ReleaseRequestsButton
 } from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
-import { VersionPicker } from "~/modules/items/ui/MethodEditor/VersionPicker";
+import {
+  VersionActions,
+  VersionPicker
+} from "~/modules/items/ui/MethodEditor/VersionPicker";
 import { Workspace } from "~/modules/items/ui/MethodEditor/Workspace";
 import {
   JobLiveProvider,
   jobMethodPanels
 } from "~/modules/production/ui/Jobs/JobMethodPanels";
+import type { ItemType } from "~/modules/shared/types";
 import type { Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
@@ -123,16 +136,41 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? api.items.getMakeMethods({ itemId: document.data.root.itemId })
       : null;
 
-  // Hints only: a commit refuses a released method or one a change notice owns.
+  // Hints only: a commit refuses a released method, and a change notice's
+  // Draft once the notice is past engineering (`methodNotEditable`).
   let lockReason: "released" | "changeNotice" | null = null;
+  let changeNoticeLock: string | null = null;
+  // Open change notices on a part or tool lock its version actions, as on
+  // the item's page (`useItemOpenChangeNotices`).
+  let openChangeNotices: ChangeNoticeForItem[] = [];
+  let changeNoticesUnavailable = false;
   if (root.type === "make") {
-    const [revisionLock, makeMethod] = await Promise.all([
-      getRevisionLock(client, { itemId: document.data.root.itemId, companyId }),
-      api.items.getMakeMethodById({ makeMethodId: root.id })
+    const itemId = document.data.root.itemId;
+    const itemType = document.data.root.itemType;
+    const [revisionLock, makeMethod, changeNotices] = await Promise.all([
+      getRevisionLock(client, { itemId, companyId }),
+      api.items.getMakeMethodById({ makeMethodId: root.id }),
+      findChangeNoticesForItemOnce(client, { itemId, companyId })
     ]);
+    if (itemType === "Part" || itemType === "Tool") {
+      openChangeNotices = (changeNotices.data ?? []).filter((co) =>
+        isChangeNoticeOpen(co.status)
+      );
+      // Fail closed: a lookup that failed can't prove the item is free.
+      changeNoticesUnavailable = !!changeNotices.error;
+    }
+    const owner = makeMethod.data?.changeOrderId;
     if (getReleaseLockFlags(revisionLock).isReleaseLocked)
       lockReason = "released";
-    else if (makeMethod.data?.changeOrderId) lockReason = "changeNotice";
+    else if (owner) {
+      // The notice's Draft is edited here until the notice locks engineering.
+      // A pending approval also locks it; the commit refuses that one.
+      const status = changeNotices.data?.find((co) => co.id === owner)?.status;
+      if (!canEditChangeNoticeEngineering(status)) {
+        lockReason = "changeNotice";
+        changeNoticeLock = status ? changeNoticeLockedMessage(status) : null;
+      }
+    }
   }
 
   const makeMethods = await versions;
@@ -175,6 +213,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         : undefined
     },
     lockReason,
+    changeNoticeLock,
+    openChangeNotices,
+    changeNoticesUnavailable,
     versions: (makeMethods?.data ?? []).map(
       ({ id, version, status, versionLabel, nextRelease }) => ({
         id,
@@ -197,6 +238,9 @@ export default function MethodRoute() {
     document,
     draft,
     lockReason,
+    changeNoticeLock,
+    openChangeNotices,
+    changeNoticesUnavailable,
     jobLive,
     approval,
     versions,
@@ -228,7 +272,8 @@ export default function MethodRoute() {
   ) : lockReason === "released" ? (
     t`This revision is released to production. Make a new revision to change it.`
   ) : lockReason === "changeNotice" ? (
-    t`A change notice owns this method. Change it through the notice.`
+    (changeNoticeLock ??
+    t`A change notice owns this method. Change it through the notice.`)
   ) : lockedStatus ? (
     root.type === "make" ? (
       t`This version is ${head.status}, so it is read only. Make a new version to change it.`
@@ -256,7 +301,20 @@ export default function MethodRoute() {
         }
         status={
           versions.length > 0 ? (
-            <VersionPicker versions={versions} current={root.id} />
+            <span className="flex items-center gap-1">
+              <VersionPicker versions={versions} current={root.id} />
+              <VersionActions
+                itemId={head.itemId}
+                type={head.itemType as ItemType}
+                versions={versions}
+                current={root.id}
+                changeNoticeLock={{
+                  changeNotices: openChangeNotices,
+                  isLocked:
+                    openChangeNotices.length > 0 || changeNoticesUnavailable
+                }}
+              />
+            </span>
           ) : (
             <Badge variant="secondary">{head.status}</Badge>
           )

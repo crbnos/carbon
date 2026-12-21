@@ -10258,7 +10258,7 @@ msgid "Create a new version"
 msgstr "创建新版本"
 
 msgid "Create a new version of the manufacturing method"
-msgstr ""
+msgstr "创建制造方法的新版本"
 
 msgid "Create a purchase order"
 msgstr "创建采购订单"
@@ -24249,7 +24249,7 @@ msgid "Open menu"
 msgstr "打开菜单"
 
 msgid "Open method"
-msgstr ""
+msgstr "打开方法"
 
 msgid "Open My Time"
 msgstr "打开我的时间表"
@@ -35368,10 +35368,10 @@ msgid "The net investment is more than the fair value"
 msgstr "净投资超过公允价值"
 
 msgid "The new version is a Draft copy of {copyFromName}."
-msgstr ""
+msgstr "新版本是 {copyFromName} 的草稿副本。"
 
 msgid "The new version is a Draft copy of this version."
-msgstr ""
+msgstr "新版本是本版本的草稿副本。"
 
 msgid "The new version number of the document"
 msgstr "文件的新版本号"
@@ -36881,7 +36881,7 @@ msgid "This will set +{hoursInput}h of overtime for everyone assigned that week.
 msgstr "这将为该周所有组员设置 +{hoursInput} 小时加班。"
 
 msgid "This will set the current version of the make method to <0/> making it read-only."
-msgstr ""
+msgstr "这将把制造方法的当前版本设置为 <0/>，并使其变为只读。"
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "这会将制造方法的当前版本设置为启用，使其成为只读。"
@@ -38801,7 +38801,7 @@ msgid "Version {version} confirmed"
 msgstr "版本 {version} 已确认"
 
 msgid "Version actions"
-msgstr ""
+msgstr "版本操作"
 
 msgid "Version published"
 msgstr "版本已发布"

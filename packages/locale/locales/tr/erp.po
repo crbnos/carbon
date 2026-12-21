@@ -10258,7 +10258,7 @@ msgid "Create a new version"
 msgstr "Yeni bir sürüm oluşturun"
 
 msgid "Create a new version of the manufacturing method"
-msgstr ""
+msgstr "Üretim yönteminin yeni bir sürümünü oluştur"
 
 msgid "Create a purchase order"
 msgstr "Satın alma siparişi oluştur"
@@ -24249,7 +24249,7 @@ msgid "Open menu"
 msgstr "Menüyü aç"
 
 msgid "Open method"
-msgstr ""
+msgstr "Yöntemi aç"
 
 msgid "Open My Time"
 msgstr "Zamanımı Göster"
@@ -35368,10 +35368,10 @@ msgid "The net investment is more than the fair value"
 msgstr "Net yatırım, adil değerden daha fazladır"
 
 msgid "The new version is a Draft copy of {copyFromName}."
-msgstr ""
+msgstr "Yeni sürüm, {copyFromName} sürümünün bir Taslak kopyasıdır."
 
 msgid "The new version is a Draft copy of this version."
-msgstr ""
+msgstr "Yeni sürüm, bu sürümün bir Taslak kopyasıdır."
 
 msgid "The new version number of the document"
 msgstr "Belgenin yeni sürüm numarası"
@@ -36881,7 +36881,7 @@ msgid "This will set +{hoursInput}h of overtime for everyone assigned that week.
 msgstr "Bu, o hafta görevli herkes için +{hoursInput}h fazla mesai ayarlayacak."
 
 msgid "This will set the current version of the make method to <0/> making it read-only."
-msgstr ""
+msgstr "Bu işlem, üretim yönteminin geçerli sürümünü <0/> olarak ayarlayacak ve salt okunur hale getirecektir."
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "Bu, üretim yönteminin mevcut sürümünü Etkin olarak ayarlayacak ve salt okunur hale getirecektir."
@@ -38801,7 +38801,7 @@ msgid "Version {version} confirmed"
 msgstr "Sürüm {version} teyit edildi"
 
 msgid "Version actions"
-msgstr ""
+msgstr "Sürüm işlemleri"
 
 msgid "Version published"
 msgstr "Sürüm yayınlandı"

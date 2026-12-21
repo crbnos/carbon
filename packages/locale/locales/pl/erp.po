@@ -10258,7 +10258,7 @@ msgid "Create a new version"
 msgstr "Utwórz nową wersję"
 
 msgid "Create a new version of the manufacturing method"
-msgstr ""
+msgstr "Utwórz nową wersję metody produkcji"
 
 msgid "Create a purchase order"
 msgstr "Utwórz zamówienie zakupu"
@@ -24249,7 +24249,7 @@ msgid "Open menu"
 msgstr "Otwórz menu"
 
 msgid "Open method"
-msgstr ""
+msgstr "Otwórz metodę produkcji"
 
 msgid "Open My Time"
 msgstr "Otwórz Mój czas"
@@ -35368,10 +35368,10 @@ msgid "The net investment is more than the fair value"
 msgstr "Inwestycja netto jest wyższa niż uczciwa wartość"
 
 msgid "The new version is a Draft copy of {copyFromName}."
-msgstr ""
+msgstr "Nowa wersja jest kopią wersji roboczej {copyFromName}."
 
 msgid "The new version is a Draft copy of this version."
-msgstr ""
+msgstr "Nowa wersja jest kopią wersji roboczej tej wersji."
 
 msgid "The new version number of the document"
 msgstr "Nowy numer wersji dokumentu"
@@ -36881,7 +36881,7 @@ msgid "This will set +{hoursInput}h of overtime for everyone assigned that week.
 msgstr "To ustawi +{hoursInput}h nadgodzin dla wszystkich przydzielonych pracowników w tym tygodniu."
 
 msgid "This will set the current version of the make method to <0/> making it read-only."
-msgstr ""
+msgstr "To ustawi bieżącą wersję metody produkcji na <0/>, czyniąc ją tylko do odczytu."
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "Spowoduje to ustawienie bieżącej wersji metody produkcji na Aktywny, czyniąc ją tylko do odczytu."
@@ -38801,7 +38801,7 @@ msgid "Version {version} confirmed"
 msgstr "Wersja {version} potwierdzona"
 
 msgid "Version actions"
-msgstr ""
+msgstr "Działania na wersjach"
 
 msgid "Version published"
 msgstr "Opublikowano wersję"

@@ -139,8 +139,8 @@ A Draft version is a work copy: anyone who can edit the item saves changes to it
 
 An approval rule for **"Method Changes"** gates that step. A rule can name one item, or leave the item empty to cover every item. A rule on the item wins over the rule for every item.
 
-- **An approver** chooses **"Make Active"** in the version menu, as without a rule.
-- **Anyone else** chooses **"Request release"**. The dialog says which label the version takes and how big the change is, such as **"Releases v1.1.0, a Minor change"**, and asks what changed and why. The approvers are notified.
+- **An approver** chooses **"Set as Active Version"** in the version actions (the ⋯ beside the version in the method editor), as without a rule.
+- **Anyone else** chooses **"Request Release"** there. The dialog says which label the version takes and how big the change is, such as **"Releases v1.1.0, a Minor change"**, and asks what changed and why. The approvers are notified.
 
 While a release is waiting, the Draft is locked, so the approver approves exactly what was asked for. The person who asked can **"Withdraw"** the request to edit again.
 
@@ -170,7 +170,7 @@ When the new version is only a Patch, Carbon upgrades the open jobs made from th
 
 ## Rolling a version out to jobs
 
-Making a new version Active does not change jobs already made from an older one. To bring them up to date, open the version menu, point at the Active version, and choose **"Roll Out to Jobs"**. Carbon lists the item's open jobs made from an older version, with what an upgrade would change on each:
+Making a new version Active does not change jobs already made from an older one. To bring them up to date, open the Active version in the method editor, open the version actions (the ⋯ beside the version), and choose **"Roll Out to Jobs"**. Carbon lists the item's open jobs made from an older version, with what an upgrade would change on each:
 
 - **"Ready"**: nothing has been recorded on the job's method yet.
 - **"Ready, work recorded"**: the upgrade does not touch the recorded work.
