@@ -27712,6 +27712,9 @@ msgstr "用工单的当前数据替换已评审的快照。"
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "替换PDF将移除此文件上的所有气泡位置。特性行及其值保持不变；您可以在新绘图上重新放置气泡。"
 
+msgid "Replenish"
+msgstr "补货"
+
 msgid "Replenishment"
 msgstr "补货"
 

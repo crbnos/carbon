@@ -27712,6 +27712,9 @@ msgstr "검토된 스냅샷을 작업 지시의 현재 데이터로 바꿉니다
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF를 교체하면 이 문서의 모든 풍선 배치가 제거됩니다. 특성 행과 해당 값은 유지되며, 새 도면에서 풍선을 다시 배치할 수 있습니다."
 
+msgid "Replenish"
+msgstr "보충"
+
 msgid "Replenishment"
 msgstr "보충"
 

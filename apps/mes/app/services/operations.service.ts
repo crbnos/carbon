@@ -818,6 +818,22 @@ export async function getJobOperationForCompany(
     .maybeSingle();
 }
 
+/** What a scanned start or end link names, for the operator to confirm. */
+export async function getScannedOperation(
+  client: SupabaseClient<Database>,
+  operationId: string,
+  companyId: string
+) {
+  return client
+    .from("jobOperation")
+    .select(
+      "id, description, job(jobId), jobMakeMethod(item(readableIdWithRevision, name))"
+    )
+    .eq("id", operationId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
 /**
  * The steps recorded for one serial unit, over every operation of its make
  * method in routing order. A record names its unit only by position in the

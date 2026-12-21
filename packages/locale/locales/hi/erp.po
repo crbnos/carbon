@@ -27712,6 +27712,9 @@ msgstr "समीक्षित स्नैपशॉट को जॉब क�
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF को बदलने से इस दस्तावेज़ पर सभी बैलून प्लेसमेंट हटा दिए जाते हैं। विशेषता पंक्तियां और उनके मान रहते हैं; आप नए चित्र पर फिर से बैलून रख सकते हैं।"
 
+msgid "Replenish"
+msgstr "पुनःपूर्ति करें"
+
 msgid "Replenishment"
 msgstr "पुनःपूर्ति"
 

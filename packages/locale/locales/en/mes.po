@@ -3857,11 +3857,20 @@ msgstr "Start correction"
 msgid "Start Job"
 msgstr "Start Job"
 
+msgid "Start Labor"
+msgstr "Start Labor"
+
+msgid "Start Machine"
+msgstr "Start Machine"
+
 msgid "Start maintenance"
 msgstr "Start maintenance"
 
 msgid "Start or pause the operation"
 msgstr "Start or pause the operation"
+
+msgid "Start Setup"
+msgstr "Start Setup"
 
 msgid "Start work"
 msgstr "Start work"

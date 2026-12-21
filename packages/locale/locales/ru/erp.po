@@ -27712,6 +27712,9 @@ msgstr "Заменяет проверенный снимок текущими д
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Замена PDF удаляет все размещения выносок на этом документе. Строки характеристик и их значения остаются; вы можете разместить выноски снова на новом чертеже."
 
+msgid "Replenish"
+msgstr "Пополнить"
+
 msgid "Replenishment"
 msgstr "Пополнение"
 

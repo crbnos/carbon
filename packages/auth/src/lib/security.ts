@@ -59,8 +59,9 @@ export function isCrossOriginRequestAllowed(
 
 /**
  * A top-level navigation started on another site. A loader that writes on GET
- * (the kanban QR flow, MES start/end) refuses these: a scanned QR code or typed
- * URL is `none`, and the ERP→MES redirect is `same-site`.
+ * writes nothing for these. A typed URL is `none` and the ERP→MES redirect is
+ * `same-site`, but a code scanned with a phone's camera or lens app arrives
+ * as `cross-site`, so a link printed on paper confirms instead of refusing.
  */
 export function isCrossSiteNavigation(headers: HeaderReader): boolean {
   return headers.get("sec-fetch-site") === "cross-site";

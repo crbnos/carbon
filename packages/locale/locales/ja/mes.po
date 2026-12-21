@@ -3857,11 +3857,20 @@ msgstr "修正を開始"
 msgid "Start Job"
 msgstr "製造指図を開始"
 
+msgid "Start Labor"
+msgstr "労務を開始"
+
+msgid "Start Machine"
+msgstr "機械を開始"
+
 msgid "Start maintenance"
 msgstr "保全を開始"
 
 msgid "Start or pause the operation"
 msgstr "工程を開始 / 一時停止"
+
+msgid "Start Setup"
+msgstr "段取りを開始"
 
 msgid "Start work"
 msgstr "作業開始"

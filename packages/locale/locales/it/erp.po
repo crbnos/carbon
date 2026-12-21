@@ -27712,6 +27712,9 @@ msgstr "Sostituisce l'istantanea revisionata con i dati attuali dell'ordine di p
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "La sostituzione del PDF rimuove tutti i posizionamenti dei palloni su questo documento. Le righe caratteristiche e i loro valori rimangono; puoi posizionare di nuovo i palloni sul nuovo disegno."
 
+msgid "Replenish"
+msgstr "Rifornisci"
+
 msgid "Replenishment"
 msgstr "Rifornimento"
 

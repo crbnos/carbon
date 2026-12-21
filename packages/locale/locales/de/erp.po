@@ -27712,6 +27712,9 @@ msgstr "Ersetzt die geprüfte Momentaufnahme durch die aktuellen Daten des Ferti
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Das Ersetzen der PDF entfernt alle Anmerkungsplatzierungen. Merkmalzeilen und ihre Werte bleiben erhalten. Sie können Anmerkungen auf der neuen Zeichnung erneut platzieren."
 
+msgid "Replenish"
+msgstr "Auffüllen"
+
 msgid "Replenishment"
 msgstr "Nachschub"
 
