@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# gecikmiş} other {# gecikmiş}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parametre} other {# parametreler}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# parça yerleştirilmedi: set ile çıkış yapıldı, hiçbir adımda kullanılmıyor} other {# parça yerleştirilmedi: set ile çıkış yapıldı, hiçbir adımda kullanılmıyor}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# parça eksik} other {# parça eksik}}"
@@ -2982,6 +2986,9 @@ msgstr "Bir adım, bağlı olduğu adımlar bitti veya iptal edildi olduğunda b
 
 msgid "A step needs a name."
 msgstr "Bir adım bir ada ihtiyaç duyuyor."
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "Op {op} üzerindeki bir adım bu parçayı kullanıyor, ancak parça o operasyonda değil. Parça oraya taşınana kadar yöntem kaydedilemez."
 
 msgid "A step result decides the path"
 msgstr "Bir adım sonucu yolu belirler"
@@ -20955,6 +20962,9 @@ msgstr "Başka bir depolama birimine taşı"
 
 msgid "Move to Group"
 msgstr "Gruba Taşı"
+
+msgid "Move to Op {op}"
+msgstr "Op {op}'e taşı"
 
 msgid "Move to operation"
 msgstr "Operasyona taşı"

@@ -636,12 +636,16 @@ function PullFrom({
   const bins = (row.values.storageUnitIds ?? {}) as Record<string, string>;
   return (
     <>
-      <Location
-        name="locationId"
-        label={t`Pull from location`}
-        value={locationId}
-        onChange={(picked) => onLocationChange(picked?.value as string)}
-      />
+      {/* No Field: the location is no column of the line, it only picks the
+          bin shown. The wrapper is Field's, so the label sits beside it too. */}
+      <div className="flex min-w-0 flex-col gap-1">
+        <Location
+          name="locationId"
+          label={t`Pull from location`}
+          value={locationId}
+          onChange={(picked) => onLocationChange(picked?.value as string)}
+        />
+      </div>
       <Field name="storageUnitIds" label={t`Storage unit`}>
         <StorageUnit
           name="storageUnitId"

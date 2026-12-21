@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# en retard} other {# en retard}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# paramètre} other {# paramètres}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# pièce non placée : sortie avec le kit, utilisée à aucune étape} other {# pièces non placées : sorties avec le kit, utilisées à aucune étape}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# pièce manquante} other {# pièces manquantes}}"
@@ -2982,6 +2986,9 @@ msgstr "Une étape ne peut démarrer que lorsque les étapes dont elle dépend s
 
 msgid "A step needs a name."
 msgstr "Une étape doit avoir un nom."
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "Une étape de l’Opé {op} utilise cette pièce, mais la pièce n’est pas sur cette opération. La méthode ne peut pas être enregistrée tant qu’elle n’y est pas."
 
 msgid "A step result decides the path"
 msgstr "Le résultat d'une étape détermine le chemin"
@@ -20955,6 +20962,9 @@ msgstr "Déplacer vers une autre unité de stockage"
 
 msgid "Move to Group"
 msgstr "Déplacer vers le groupe"
+
+msgid "Move to Op {op}"
+msgstr "Déplacer vers l’Opé {op}"
 
 msgid "Move to operation"
 msgstr "Déplacer vers l'opération"

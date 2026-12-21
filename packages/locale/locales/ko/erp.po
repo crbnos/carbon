@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# 기한 초과} other {# 기한 초과}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# 매개변수} other {# 매개변수}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {부품 #개 미배치: 키트와 함께 불출, 어떤 단계에서도 사용되지 않음} other {부품 #개 미배치: 키트와 함께 불출, 어떤 단계에서도 사용되지 않음}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {부품 #개 부족} other {부품 #개 부족}}"
@@ -2982,6 +2986,9 @@ msgstr "단계는 선행 단계가 완료되거나 취소되어야만 시작할 
 
 msgid "A step needs a name."
 msgstr "단계에 이름이 필요합니다."
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "공정 {op}의 단계가 이 부품을 사용하지만 부품이 해당 공정에 있지 않습니다. 부품을 옮기기 전까지 방법을 저장할 수 없습니다."
 
 msgid "A step result decides the path"
 msgstr "단계 결과에 따라 경로가 결정됩니다"
@@ -20955,6 +20962,9 @@ msgstr "다른 보관 단위로 이동"
 
 msgid "Move to Group"
 msgstr "그룹으로 이동"
+
+msgid "Move to Op {op}"
+msgstr "공정 {op}(으)로 이동"
 
 msgid "Move to operation"
 msgstr "공정으로 이동"

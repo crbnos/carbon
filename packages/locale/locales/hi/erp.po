@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# अतिदेय} other {# अतिदेय}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# पैरामीटर} other {# पैरामीटर}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# पार्ट नहीं रखा गया: किट के साथ निर्गत, किसी चरण में उपयोग नहीं} other {# पार्ट नहीं रखे गए: किट के साथ निर्गत, किसी चरण में उपयोग नहीं}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# पार्ट कम} other {# पार्ट्स कम}}"
@@ -2982,6 +2986,9 @@ msgstr "कोई चरण तभी शुरू हो सकता है �
 
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "ऑपरेशन {op} का एक चरण इस पार्ट का उपयोग करता है, लेकिन पार्ट उस ऑपरेशन पर नहीं है। जब तक वह वहाँ न हो, विधि सहेजी नहीं जा सकती।"
 
 msgid "A step result decides the path"
 msgstr "एक चरण का परिणाम मार्ग तय करता है"
@@ -20955,6 +20962,9 @@ msgstr "दूसरी भंडारण इकाई में स्था�
 
 msgid "Move to Group"
 msgstr "समूह में ले जाएँ"
+
+msgid "Move to Op {op}"
+msgstr "ऑपरेशन {op} पर ले जाएँ"
 
 msgid "Move to operation"
 msgstr "ऑपरेशन में स्थानांतरित करें"

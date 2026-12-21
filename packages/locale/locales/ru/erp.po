@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# просрочено} other {# просрочено}}
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# параметр} other {# параметры}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# деталь не размещена: выдана с комплектом, не используется ни на одном шаге} other {# деталей не размещено: выданы с комплектом, не используются ни на одном шаге}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# деталь в дефиците} few {# детали в дефиците} many {# деталей в дефиците} other {# детали в дефиците}}"
@@ -2982,6 +2986,9 @@ msgstr "Шаг можно начать, только когда шаги, от �
 
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "Шаг операции {op} использует эту деталь, но деталь не относится к этой операции. Метод нельзя сохранить, пока она не будет перенесена."
 
 msgid "A step result decides the path"
 msgstr "Результат шага определяет путь"
@@ -20955,6 +20962,9 @@ msgstr "Переместить в другую единицу хранения"
 
 msgid "Move to Group"
 msgstr "Переместить в группу"
+
+msgid "Move to Op {op}"
+msgstr "Перенести в опер. {op}"
 
 msgid "Move to operation"
 msgstr "Переместить в операцию"

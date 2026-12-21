@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# 个已逾期} other {# 个已逾期}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# 参数} other {# 参数}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# 个零件未放置：随套件领用，未用于任何步骤} other {# 个零件未放置：随套件领用，未用于任何步骤}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {缺 # 个零件} other {缺 # 个零件}}"
@@ -2982,6 +2986,9 @@ msgstr "只有当其依赖的步骤已完成或已取消时，步骤才能开始
 
 msgid "A step needs a name."
 msgstr "步骤需要一个名称。"
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "工序 {op} 的一个步骤使用此零件，但零件不在该工序上。在移过去之前，方法无法保存。"
 
 msgid "A step result decides the path"
 msgstr "步骤结果决定路径"
@@ -20955,6 +20962,9 @@ msgstr "移动到其他存储单元"
 
 msgid "Move to Group"
 msgstr "移动到组"
+
+msgid "Move to Op {op}"
+msgstr "移到工序 {op}"
 
 msgid "Move to operation"
 msgstr "移至工序"

@@ -23,6 +23,7 @@ import {
   operationLabels,
   operationNumbers,
   operationSequences,
+  partsOffOperation,
   placeRow,
   redoCommand,
   removeKitUse,
@@ -634,6 +635,29 @@ describe("step links", () => {
     );
     const saved = toChangeset(m);
     expect(toChangeset(loadModel(doc(), saved, lineage))).toEqual(saved);
+  });
+});
+
+describe("partsOffOperation", () => {
+  it("names a part linked to a step off its operation, until it moves there", () => {
+    const m = buildModel({
+      ...doc(),
+      materialSteps: [{ materialId: "m2", stepId: "s1", quantity: 1 }]
+    });
+    expect(partsOffOperation(m)).toEqual(
+      new Map([
+        ["material:m2", { operation: "operation:o10", step: "step:s1" }]
+      ])
+    );
+    run(
+      placeRow(m, "material:m2", {
+        to: "operation:o10",
+        step: "step:s1",
+        from: "step:s1",
+        after: false
+      })
+    );
+    expect(partsOffOperation(m)).toEqual(new Map());
   });
 });
 

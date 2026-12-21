@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# po terminie} other {# po terminie}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parametr} other {# parametrów}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# część nieprzypisana: wydana z zestawem, nieużyta w żadnym kroku} other {# części nieprzypisanych: wydanych z zestawem, nieużytych w żadnym kroku}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# część w niedoborze} few {# części w niedoborze} many {# części w niedoborze} other {# części w niedoborze}}"
@@ -2982,6 +2986,9 @@ msgstr "Krok może zostać uruchomiony dopiero wtedy, gdy kroki, od których zal
 
 msgid "A step needs a name."
 msgstr "Krok wymaga nazwy."
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "Krok w Op {op} używa tej części, ale część nie jest w tej operacji. Metody nie można zapisać, dopóki tam nie będzie."
 
 msgid "A step result decides the path"
 msgstr "Wynik kroku decyduje o ścieżce"
@@ -20955,6 +20962,9 @@ msgstr "Przenieś do innej jednostki magazynowej"
 
 msgid "Move to Group"
 msgstr "Przenieś do grupy"
+
+msgid "Move to Op {op}"
+msgstr "Przenieś do Op {op}"
 
 msgid "Move to operation"
 msgstr "Przenieś do operacji"

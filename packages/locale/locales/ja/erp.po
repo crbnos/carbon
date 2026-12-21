@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# 期限超過} other {# 期限超過}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# パラメータ} other {# パラメータ}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# 個の部品が未配置：キットと一緒に出庫、どのステップでも使用しない} other {# 個の部品が未配置：キットと一緒に出庫、どのステップでも使用しない}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {部品 # 点が不足} other {部品 # 点が不足}}"
@@ -2982,6 +2986,9 @@ msgstr "依存するステップがすべて完了またはキャンセル済の
 
 msgid "A step needs a name."
 msgstr "ステップには名前が必要です。"
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "工程 {op} のステップがこの部品を使用していますが、部品はその工程にありません。部品をその工程に移すまで製法を保存できません。"
 
 msgid "A step result decides the path"
 msgstr "ステップの結果で経路が決まります"
@@ -20955,6 +20962,9 @@ msgstr "別の保管ユニットへ移動"
 
 msgid "Move to Group"
 msgstr "グループに移動"
+
+msgid "Move to Op {op}"
+msgstr "工程 {op} に移動"
 
 msgid "Move to operation"
 msgstr "工程へ移動"

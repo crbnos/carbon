@@ -71,6 +71,7 @@ import {
   IssuedQuantity,
   MaterialFactsProvider,
   MaterialMarks,
+  OffOperationFix,
   useMaterialFacts
 } from "./MaterialFacts";
 import type { KitPart } from "./materials-list";
@@ -119,9 +120,12 @@ const ROW = "col-span-full grid grid-cols-subgrid items-center";
 const NAME = "col-span-2 min-w-0";
 /** The unsaved change keeps its column whatever the row shows before it. */
 const CHANGE = "col-start-3 pl-3";
-/** A part's or tool's place and quantity: dropped on a narrow pane. */
+/**
+ * A part's or tool's place and quantity: dropped on a narrow pane. It steps
+ * left from the row's Copy and Delete while they show, so they never cover it.
+ */
 const META =
-  "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden";
+  "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-16 group-focus-within/row:pr-16";
 /** Each row's left: the drag grip's own space, clear of the selection bar and the rails. */
 const GUTTER = "pl-5 pr-3";
 /** An operation's rail, through its chevron, its steps and its add row. */
@@ -1542,6 +1546,7 @@ const Material = memo(function Material({
           selected={selected}
         />
         <span className={META}>
+          <OffOperationFix materialKey={materialKey} />
           {kitParts && (
             <button
               type="button"
@@ -1577,41 +1582,77 @@ const Material = memo(function Material({
         </span>
         <ChangeMark rowKey={materialKey} />
       </TreeRow>
-      {kitParts &&
-        kitOpen &&
-        kitParts.map((part) => (
-          <KitPartLines key={part.itemId} part={part} place={place} />
-        ))}
+      {kitParts && kitOpen && <KitPartLines parts={kitParts} place={place} />}
     </>
   );
 });
 
-/** A kit part under its kit: each step that uses it, and what no step uses. */
-function KitPartLines({ part, place }: { part: KitPart; place: LinePlace }) {
+/**
+ * A kit's parts under it: each point of use in operation and step order, then
+ * what a used part has left over, then one line for the parts no step uses,
+ * which opens to list them.
+ */
+function KitPartLines({
+  parts,
+  place
+}: {
+  parts: KitPart[];
+  place: LinePlace;
+}) {
   const labels = useLabels();
   const operations = useMaterialFacts()?.operations;
   const formatQuantity = useQuantityFormatter();
+  const [unusedOpen, setUnusedOpen] = useState(false);
+  const uses = parts.flatMap((part) => part.uses.map((use) => ({ part, use })));
   const steps = useMethodEditor(
     useShallow((s) =>
-      part.uses.map((use) => {
+      uses.flatMap(({ use }) => {
         const row = s.model.rows.get(use.step);
-        return row
-          ? text(rowValues(row, s.model.edits.get(use.step)).name)
-          : "";
+        const values = row ? rowValues(row, s.model.edits.get(use.step)) : null;
+        return [text(values?.name), Number(values?.sortOrder ?? 0)];
       })
     )
   );
-  const id = labels.items[part.itemId]?.readableIdWithRevision ?? "…";
-  const unplaced = formatQuantity(part.unplaced);
+  // The operations' labels are in the operations' order.
+  const opOrder = new Map(
+    [...(operations?.keys() ?? [])].map((key, i) => [key, i])
+  );
+  const rank = (op: RowKey | null) =>
+    (op ? opOrder.get(op) : undefined) ?? Infinity;
+  const placed = uses
+    .map((line, i) => ({
+      ...line,
+      name: steps[i * 2] as string,
+      sort: steps[i * 2 + 1] as number
+    }))
+    .sort(
+      (a, b) => rank(a.use.operation) - rank(b.use.operation) || a.sort - b.sort
+    );
+  const leftOver = parts.filter((p) => p.uses.length > 0 && p.unplaced > 0);
+  const unused = parts.filter((p) => p.uses.length === 0);
+  const idOf = (part: KitPart) =>
+    labels.items[part.itemId]?.readableIdWithRevision ?? "…";
+  const notPlaced = (part: KitPart, tone?: string) => (
+    <SubLine key={`unplaced:${part.itemId}`} place={place} tone={tone}>
+      <span className="shrink-0 font-mono text-foreground">{idOf(part)}</span>
+      <span className="shrink-0 tabular-nums">
+        ×{formatQuantity(part.unplaced)}
+      </span>
+      <span className="truncate">
+        <Trans>not placed: issued with the kit, used at no step</Trans>
+      </span>
+    </SubLine>
+  );
   return (
     <>
-      {part.uses.map((use, i) => {
+      {placed.map(({ part, use, name }) => {
         const op = use.operation ? (operations?.get(use.operation) ?? "") : "";
-        const name = steps[i];
         const quantity = formatQuantity(use.quantity);
         return (
-          <SubLine key={use.step} place={place}>
-            <span className="shrink-0 font-mono text-foreground">{id}</span>
+          <SubLine key={`${part.itemId}:${use.step}`} place={place}>
+            <span className="shrink-0 font-mono text-foreground">
+              {idOf(part)}
+            </span>
             <span className="shrink-0 tabular-nums">×{quantity}</span>
             <span className="truncate">
               <Trans>
@@ -1621,15 +1662,33 @@ function KitPartLines({ part, place }: { part: KitPart; place: LinePlace }) {
           </SubLine>
         );
       })}
-      {part.unplaced > 0 && (
-        <SubLine place={place} tone={part.uses.length ? "text-amber-600" : ""}>
-          <span className="shrink-0 font-mono text-foreground">{id}</span>
-          <span className="shrink-0 tabular-nums">×{unplaced}</span>
-          <span className="truncate">
-            <Trans>not placed: issued with the kit, used at no step</Trans>
-          </span>
+      {leftOver.map((part) => notPlaced(part, "text-amber-600"))}
+      {unused.length > 0 && (
+        <SubLine place={place}>
+          <button
+            type="button"
+            aria-expanded={unusedOpen}
+            onClick={() => setUnusedOpen((o) => !o)}
+            className="flex min-w-0 items-center gap-1.5 rounded px-1 -mx-1 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <LuChevronRight
+              aria-hidden
+              className={cn(
+                "size-3.5 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                unusedOpen && "rotate-90"
+              )}
+            />
+            <span className="truncate">
+              <Plural
+                value={unused.length}
+                one="# part not placed: issued with the kit, used at no step"
+                other="# parts not placed: issued with the kit, used at no step"
+              />
+            </span>
+          </button>
         </SubLine>
       )}
+      {unusedOpen && unused.map((part) => notPlaced(part))}
     </>
   );
 }

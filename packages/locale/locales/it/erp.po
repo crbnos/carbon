@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# scaduto} other {# scaduti}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parametro} other {# parametri}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# componente non posizionato: scaricato con il kit, non usato in nessun passo} other {# componenti non posizionati: scaricati con il kit, non usati in nessun passo}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# componente in carenza} other {# componenti in carenza}}"
@@ -2982,6 +2986,9 @@ msgstr "Un passo può iniziare solo quando i passi da cui dipende sono fatti o a
 
 msgid "A step needs a name."
 msgstr "Un passaggio ha bisogno di un nome."
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "Un passo dell’Op {op} usa questo componente, ma il componente non è su quell’operazione. Il metodo non può essere salvato finché non lo è."
 
 msgid "A step result decides the path"
 msgstr "L'esito di un passo decide il percorso"
@@ -20955,6 +20962,9 @@ msgstr "Sposta in un'altra unità di stoccaggio"
 
 msgid "Move to Group"
 msgstr "Sposta in Gruppo"
+
+msgid "Move to Op {op}"
+msgstr "Sposta all’Op {op}"
 
 msgid "Move to operation"
 msgstr "Sposta all'operazione"

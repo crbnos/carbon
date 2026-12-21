@@ -476,6 +476,29 @@ function stepsLinkedTo(m: MethodModel, target: RowKey): RowKey[] {
   return steps;
 }
 
+/**
+ * PURE. Each part linked to a step on another operation than its own, or with
+ * none: its first such step and that step's operation. The commit refuses such a part
+ * (`part_off_operation`), so the editor offers to move it there.
+ */
+export function partsOffOperation(
+  m: MethodModel
+): Map<RowKey, { operation: RowKey; step: RowKey }> {
+  const off = new Map<RowKey, { operation: RowKey; step: RowKey }>();
+  for (const [step, list] of m.links) {
+    if (isGone(m, step)) continue;
+    const operation = m.parent.get(step) ?? null;
+    if (!operation) continue;
+    for (const link of list) {
+      if (link.entity !== "materialStep" || isGone(m, link.target)) continue;
+      if (off.has(link.target)) continue;
+      if ((m.parent.get(link.target) ?? null) !== operation)
+        off.set(link.target, { operation, step });
+    }
+  }
+  return off;
+}
+
 function linkIn(tx: Recorder, m: MethodModel, step: RowKey, link: StepLink) {
   const list = m.links.get(step) ?? EMPTY_LINKS;
   const i = list.findIndex((l) => sameLink(l, link));

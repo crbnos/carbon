@@ -17,12 +17,13 @@ import {
   LuFactory,
   LuMinus,
   LuNetwork,
-  LuScanLine
+  LuScanLine,
+  LuTriangleAlert
 } from "react-icons/lu";
 import { useQuantityFormatter } from "~/hooks";
 import { buildMaterialsList, type MaterialRow } from "./materials-list";
 import { useLabels, useMethodEditor } from "./state/hooks";
-import { operationLabels, type RowKey } from "./state/model";
+import { operationLabels, partsOffOperation, type RowKey } from "./state/model";
 import {
   useBinNames,
   useConsumptionLabel,
@@ -41,6 +42,8 @@ type MaterialFacts = {
   kitUses: ReadonlyMap<RowKey, StepKitUse[]>;
   /** "1", "1a": each operation's label. */
   operations: ReadonlyMap<RowKey, string>;
+  /** Each part linked to a step off its own operation: that step and its operation. */
+  offOperation: ReadonlyMap<RowKey, { operation: RowKey; step: RowKey }>;
   onOpenChild: (childMethodId: string) => void;
 };
 
@@ -91,6 +94,7 @@ export function MaterialFactsProvider({
       rows,
       kitUses,
       operations: operationLabels(model),
+      offOperation: partsOffOperation(model),
       onOpenChild
     };
   }, [model, kitContents, childMethods, recorded, labels, onOpenChild]);
@@ -171,19 +175,25 @@ export function MaterialMarks({ row }: { row: MaterialRow }) {
   const { source, tracking, consumption, at } = row.consumption;
   const operation = at ? (facts?.operations.get(at.operationId) ?? "") : null;
   const sourceText = sourceLabel(source);
+  const consumptionLabel = useConsumptionLabel();
   const bins =
     source.type === "pick" ? binNames(source.storageUnitIds).join(", ") : "";
+  const flow = source.type === "make" && !!row.childMethodId;
   return (
     <>
-      {source.type === "make" && row.childMethodId ? (
+      {flow ? (
+        // A part made in this job: its words open its own method's flow.
         <button
           type="button"
           onClick={() => facts?.onOpenChild(row.childMethodId!)}
-          aria-label={t`Open flow`}
+          aria-label={`${consumptionLabel(consumption.type, operation)} · ${t`Open flow`}`}
           title={`${sourceText} · ${t`Open flow`}`}
-          className="grid size-6 shrink-0 place-items-center rounded text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <LuNetwork className="size-3.5" />
+          <LuNetwork className="size-3.5 shrink-0" />
+          <span aria-hidden className="text-xs @max-[44rem]:hidden">
+            {consumptionLabel(consumption.type, null)}
+          </span>
         </button>
       ) : source.type === "buy" ? (
         <span className="shrink-0 text-xs">
@@ -199,13 +209,15 @@ export function MaterialMarks({ row }: { row: MaterialRow }) {
           {tracking === "Batch" ? <Trans>Batch</Trans> : <Trans>Serial</Trans>}
         </Badge>
       )}
-      <ConsumptionMark
-        type={consumption.type}
-        operation={operation}
-        note={at?.byDefault ? t`(first operation, none set)` : undefined}
-        showWords
-        className={cn(at?.byDefault && "text-amber-600")}
-      />
+      {!flow && (
+        <ConsumptionMark
+          type={consumption.type}
+          operation={operation}
+          note={at?.byDefault ? t`(first operation, none set)` : undefined}
+          showWords
+          className={cn(at?.byDefault && "text-amber-600")}
+        />
+      )}
     </>
   );
 }
@@ -237,5 +249,42 @@ export function IssuedQuantity({ row }: { row: MaterialRow }) {
         </Trans>
       )}
     </span>
+  );
+}
+
+/**
+ * A part linked to a step on another operation than its own: the save refuses
+ * it, so this says where the step is and moves the part there.
+ */
+export function OffOperationFix({ materialKey }: { materialKey: RowKey }) {
+  const { t } = useLingui();
+  const facts = useMaterialFacts();
+  const place = useMethodEditor((s) => s.place);
+  const off = facts?.offOperation.get(materialKey);
+  if (!off) return null;
+  const op = facts?.operations.get(off.operation) ?? "";
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() =>
+            place(materialKey, {
+              to: off.operation,
+              step: off.step,
+              from: off.step,
+              after: false
+            })
+          }
+          className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-xs text-amber-600 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <LuTriangleAlert aria-hidden className="size-3.5 shrink-0" />
+          <Trans>Move to Op {op}</Trans>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {t`A step on Op ${op} uses this part, but the part is not on that operation. The method cannot be saved until it is.`}
+      </TooltipContent>
+    </Tooltip>
   );
 }

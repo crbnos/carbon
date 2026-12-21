@@ -231,6 +231,10 @@ msgstr "{0, plural, one {# overdue} other {# overdue}}"
 msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parameter} other {# parameters}}"
 
+#. placeholder {0}: unused.length
+msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgstr "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# part short} other {# parts short}}"
@@ -2982,6 +2986,9 @@ msgstr "A step can start only when the steps it depends on are done or canceled.
 
 msgid "A step needs a name."
 msgstr "A step needs a name."
+
+msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
+msgstr "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 
 msgid "A step result decides the path"
 msgstr "A step result decides the path"
@@ -20955,6 +20962,9 @@ msgstr "Move to Another Storage Unit"
 
 msgid "Move to Group"
 msgstr "Move to Group"
+
+msgid "Move to Op {op}"
+msgstr "Move to Op {op}"
 
 msgid "Move to operation"
 msgstr "Move to operation"
