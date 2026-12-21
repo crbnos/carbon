@@ -6,12 +6,13 @@
 
 SET lock_timeout = '5s';
 
+ALTER TABLE "purchaseRequisition"
+  DROP CONSTRAINT IF EXISTS "purchaseRequisition_ordered_check";
+
 UPDATE "purchaseRequisition"
 SET "status" = 'Ordered'
 WHERE "status" = 'Open' AND "purchaseOrderLineId" IS NOT NULL;
 
-ALTER TABLE "purchaseRequisition"
-  DROP CONSTRAINT IF EXISTS "purchaseRequisition_ordered_check";
 ALTER TABLE "purchaseRequisition"
   ADD CONSTRAINT "purchaseRequisition_ordered_check"
   CHECK (("status" = 'Ordered') = ("purchaseOrderLineId" IS NOT NULL)) NOT VALID;
