@@ -1,8 +1,8 @@
 -- An employee's role must belong to the employee's company.
 -- NOT VALID: it refuses every new or changed cross-company assignment and
 -- tolerates the rows still on the manual-fix list. This migration only takes
--- the short locks; 20261221190006 builds the employee index concurrently and
--- 20261221190007 validates the key, each in its own transaction.
+-- the short locks; 20261221190004 builds the employee index concurrently and
+-- 20261221190005 validates the key, each in its own transaction.
 -- The composite key replaces the single-column key under the same name,
 -- employee_employeeTypeId_fkey: app versions still serving during the deploy
 -- embed employeeType!employee_employeeTypeId_fkey, and two keys between the

@@ -26,7 +26,7 @@ BEGIN
         RETURNING si.*
       )
       INSERT INTO util."migrationDeletedRow" ("migration", "tableName", "row")
-      SELECT '20261221190009_search-index-pageless-items', %1$L, to_jsonb(removed) - 'searchVector'
+      SELECT '20261221190006_search-index-pageless-items', %1$L, to_jsonb(removed) - 'searchVector'
       FROM removed
     $sql$, company."tableName", company."companyId");
     GET DIAGNOSTICS deleted = ROW_COUNT;
