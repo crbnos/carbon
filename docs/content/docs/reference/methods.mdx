@@ -41,6 +41,22 @@ A **Make to Order** item inside a bill of materials is one of two things:
 | Components | consumed by the subassembly job | issued together into the parent job |
 | Use when | the thing is genuinely manufactured | a group of parts always goes in as a set |
 
+On the part's side panel, **"Issue its parts into this job"** makes a Make to Order line a kit. An item set as a loose kit shows **"Loose kit: a tote of parts"**.
+
+## How each part is consumed
+
+The part's side panel, the **"Materials"** list and the flow say how the shop floor consumes each part. Carbon works it out from the part's source, the item's tracking and the item type. You do not set it.
+
+| Consumed | When it applies | What the floor does |
+| --- | --- | --- |
+| **Scan at Op N** | The item is Serial or Batch tracked | The operator scans the lot or serial at Op N. Op N records no output until then. |
+| **Backflush at Op N** | Any other part pulled from stock or bought to order | Carbon draws stock as Op N records units. A step linked to the part draws its share when the step is recorded. Job completion draws what is left. |
+| **Made in this job** | Make to Order | Its own method makes it in the job. No stock is drawn. |
+| **No stock movement** | The item is Non-Inventory | Carbon marks it issued and moves no stock. |
+| **Not issued** | The item type is not Material, Part or Consumable | It is not issued to a job. |
+
+A part with no operation is consumed at the first operation, by the same rules. In the side panel, **"Method type"** on a part is named **"Source"**.
+
 ## Get Method
 
 When you create a job, **Get Method** copies the part's method into a job-specific record. Changes to that copy do not modify the part master. If an approved change is pushed back to the master, later jobs inherit it.
@@ -64,7 +80,8 @@ With [strict backflush](/docs/reference/strict-backflush) on, a version cannot b
 - **A step moves with what it uses.** Drag a step to another operation, or select it and use **"Move to operation"** in the side panel. The parts and tools that only this step uses go with it, and keep their history. A part or tool that another step also uses stays where it is, and the moved step stops using it. If the new operation already has the same tool, the step uses that tool.
 - **Make an operation or step invisible** to try a different way without deleting it. Choose **"Make invisible"** (the eye icon) on the row, in its ⋯ menu, or with the eye icon at the top of the side panel. An invisible row stays on the method, greyed and marked **"Invisible"**, and keeps its number. A job or quote made from the method leaves it out, with the parts and tools listed on an invisible operation and those that only invisible steps use. **"Make visible"** brings it back. Only a Draft version of a part's method has the switch.
 - **Run operations at the same time.** Choose **"Run alongside Op 8"** in an operation's ⋯ menu, or **"Alongside"** under its name in the side panel, to run it at the same time as the operation before it. Operations that run together share a number with a letter (Op 8a, Op 8b), and the list joins them under **"Run together"**. The next operation, Op 9, starts when all of them are done; jobs are scheduled the same way. **"Add operation alongside"** adds a new one beside it. **"In sequence"** puts it back after the operations before it.
-- **"Where used"** switches the list to each part and tool against the operations that use it. Drag a cell to move the part to another operation.
+- **"Materials"** switches the list to each part under the operation that consumes it, with where it comes from, how it is tracked, how it is consumed and the steps that use it. A part with no operation is listed under the first operation, marked **"(first operation, none set)"**. A kit opens to its parts and the steps that use them; a part placed at no step reads **"not placed: issued with the kit, used at no step"**. On a job, each line also shows how much was issued and the lots and serials consumed. **"Grid"** shows each part and tool against the operations that use it; drag a cell to move the part to another operation.
+- **Name the kit parts a step uses.** In a step's side panel, **"Kit parts used here"** adds a part from a kit issued at or before the step's operation, with how many it uses. The operator sees the part at that step. Stock still moves with the kit, at the kit's operation.
 - **"Shop floor preview"** shows the operator screen in place of the list, with sample data you can click through. It shows the operation of the row you select, and it changes as you type in the panel on the right. Click **"Shop floor preview"** again, or **"Operations"**, to go back to the list.
 
 <Callout type="warn" title="Someone else saved while you edited">
@@ -80,7 +97,7 @@ Each save is checked against the method you started from. If another person save
 Each box shows one operation, with its four sides named as in IDEF0:
 
 - **"Controls"**: the steps, by type, the parameters and the procedure.
-- **"Parts"**: the parts the operation issues, with quantity. A Make part with a method of its own has an open-flow button that opens that method's flow. **"Back"** returns to the flow you came from.
+- **"Parts"**: the parts the operation issues, with quantity and a mark for how each is consumed (hover it for the words). A kit draws a dotted line to each later operation that uses its parts. A Make part with a method of its own has an open-flow button that opens that method's flow. **"Back"** returns to the flow you came from.
 - **"Where"**: the work center. For Outside Processing, **"Supplier"** shows the supplier process.
 - The tools the operation uses.
 

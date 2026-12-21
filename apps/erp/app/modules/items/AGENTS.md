@@ -33,7 +33,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Change notice stages and release: `setChangeNoticeStatus` (`items.server.ts`), then `applyChangeNotice` (`items.service.ts`).
 - What a change notice changes: `diffMethod` (`items.utils.ts`).
 - A change to any method row: `commitMethodChange` (`items.service.ts`); see `docs/method-commits.md`.
-- Editing a method in the app: `ui/MethodEditor/Workspace.tsx` on `/x/method/{make|quote|job}/{id}`, with its state in `ui/MethodEditor/state/`; see `docs/method-commits.md`. The Flow view draws the routing: `MethodFlow.tsx` over `flow-input.ts`, `flow-layout.ts` and `flow-warnings.ts`.
+- Editing a method in the app: `ui/MethodEditor/Workspace.tsx` on `/x/method/{make|quote|job}/{id}`, with its state in `ui/MethodEditor/state/`; see `docs/method-commits.md`. The Flow view draws the routing: `MethodFlow.tsx` over `flow-input.ts`, `flow-layout.ts` and `flow-warnings.ts`. The Materials tab (`MaterialsView.tsx` over `materials-list.ts`) and the part panel say how each part is consumed with `materialConsumption` (`@carbon/lib/production/consumption`); its words live in `useConsumptionLabel.ts`.
 - Approvals: a version's release (`requestMethodRelease`), a job method change (`submitMethodChange`); see `docs/method-commits.md`.
 
 ## Domain terms

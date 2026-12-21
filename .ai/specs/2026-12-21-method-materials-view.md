@@ -98,7 +98,7 @@ If `at.byDefault` is true, the label adds "(first operation, none set)". The exi
 
 The Materials tab replaces the Where used tab of the list pane. It keeps the Where used grid as a **Grid** toggle inside the tab.
 
-The default **List** groups parts by the operation that consumes them, in routing order. Operations that run together keep their labels (Op 1a, Op 1b). A last group holds lines with no operation, under "First operation, by default".
+The default **List** groups parts by the operation that consumes them, in routing order. Operations that run together keep their labels (Op 1a, Op 1b). A line with no operation is listed last under the first operation that is on, and its Consumed label adds "(first operation, none set)".
 
 Each part row shows 6 columns:
 
@@ -272,3 +272,4 @@ Archetype: the document workspace (`carbon-design`, `page-archetypes.md`), the s
 ## Changelog
 
 - 2026-12-21: Created after the open questions were answered.
+- 2026-12-21: Built. A line with no operation is listed under the first operation, not in its own group. The Materials tab reads "Pick from stock" for every picked part, because the editor's labels have no bin names; the part panel names the bin. A Make to Order row in the tab does not yet link to its own method's flow; the Flow view keeps its "Open flow" link.
