@@ -7,7 +7,8 @@ import {
   holdsGate,
   type PageGate,
   type PageId,
-  pageById
+  pageById,
+  Permissions
 } from "@carbon/database/access";
 import { path } from "#/utils/path";
 
@@ -42,6 +43,11 @@ export const QUEUES = {
 } as const satisfies Record<string, { to: string; gate: PageGate }>;
 
 export type QueueKey = keyof typeof QUEUES;
+
+/** A write from a queue's screens: the queue's own gate, with the postings' gates the write runs. */
+export function queueWriteGate(key: QueueKey, ...gates: PageGate[]): PageGate {
+  return Permissions.all(QUEUES[key].gate, ...gates);
+}
 
 /** Every queue key, in rail order. */
 export const QUEUE_KEYS = Object.keys(QUEUES) as QueueKey[];

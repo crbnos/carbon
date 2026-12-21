@@ -458,6 +458,15 @@ describe("traceability correction", () => {
       ).toBeRefused({ category: "forbidden" });
     }
     expect((await issued(s)).counted).toEqual([0, 0]);
+    // Nor does View on the module's other pages read the unit's history.
+    const read = (level: string[]) =>
+      production.getUnitTraceability(employee(level), {
+        trackedEntityId: s.unitId
+      });
+    expect(await read([])).toBeRefused({ category: "forbidden" });
+    expect(await read(["view"])).toBeOk(
+      expect.objectContaining({ events: [] })
+    );
   });
 
   test("both corrections need a reason, and the job's audit log names it and who", async () => {

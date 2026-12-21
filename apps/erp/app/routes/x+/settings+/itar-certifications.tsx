@@ -6,6 +6,7 @@ import { CONTROLLED_ENVIRONMENT, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -51,9 +52,10 @@ async function getLastLoginByUserId(): Promise<Map<string, string | null>> {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "settings.itarCertifications": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Settings.ItarCertifications.View
+  );
 
   // Controlled environments only. Home, not Settings: Settings opens on the
   // first page the person can view, which may be this one, and loops.

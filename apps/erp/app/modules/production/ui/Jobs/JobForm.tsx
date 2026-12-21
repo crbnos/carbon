@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { scrapAllowance } from "@carbon/database/precision";
 import { InputControlled, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
@@ -62,16 +63,16 @@ import type {
   ConfigurationParameter,
   ConfigurationParameterGroup
 } from "~/modules/items/types";
-import type { ItemType, MethodItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
-import type { jobStatus } from "../../production.models";
+import type { jobStatus } from "~/modules/production/production.models";
 import {
   bulkJobValidator,
   deadlineRequiresDueDate,
   deadlineTypes,
   isJobLocked,
   jobValidator
-} from "../../production.models";
+} from "~/modules/production/production.models";
+import type { ItemType, MethodItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import { getDeadlineIcon } from "./Deadline";
 
 type JobFormValues = z.infer<typeof jobValidator> & {
@@ -743,8 +744,10 @@ const JobForm = ({
                           (requiresConfiguration && !isConfigured) ||
                           isDisabled ||
                           (isEditing
-                            ? !permissions.has({ "production.jobs": "Edit" })
-                            : !permissions.has({ "production.jobs": "Create" }))
+                            ? !permissions.has(Permissions.Production.Jobs.Edit)
+                            : !permissions.has(
+                                Permissions.Production.Jobs.Create
+                              ))
                         }
                       >
                         Save
@@ -911,7 +914,7 @@ const JobForm = ({
                       isDisabled={
                         (requiresConfiguration && !isConfigured) ||
                         isDisabled ||
-                        !permissions.has({ "production.jobs": "Create" })
+                        !permissions.has(Permissions.Production.Jobs.Create)
                       }
                       withBlocker={false}
                     >

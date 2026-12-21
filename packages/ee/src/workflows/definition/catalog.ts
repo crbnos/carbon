@@ -7,7 +7,8 @@ import {
   type Gate,
   type GateLevel,
   type PageGate,
-  type PageId
+  type PageId,
+  Permissions
 } from "@carbon/database/access";
 import { t, type ValueType } from "./types";
 
@@ -254,28 +255,28 @@ const FIXTURE_ENTITIES: CatalogEntity[] = [
       status: t.string,
       assignee: t.entity("user")
     },
-    permission: { "purchasing.purchaseOrders": "View" },
+    permission: Permissions.Purchasing.PurchaseOrders.View,
     display: ["purchaseOrderId"]
   },
   {
     name: "user",
     properties: { email: t.string, manager: t.entity("user") },
-    permission: { "users.accounts": "View" }
+    permission: Permissions.Users.Accounts.View
   },
   {
     name: "part",
     properties: { name: t.string, unitPrice: t.number },
-    permission: { "parts.parts": "View" }
+    permission: Permissions.Parts.Parts.View
   },
   {
     name: "job",
     properties: { name: t.string, dueDate: t.date },
-    permission: { "production.jobs": "View" }
+    permission: Permissions.Production.Jobs.View
   },
   {
     name: "issue",
     properties: { title: t.string },
-    permission: { "quality.issues": "View" }
+    permission: Permissions.Quality.Issues.View
   }
 ];
 
@@ -288,7 +289,7 @@ const FIXTURE_ACTIONS: CatalogAction[] = [
     },
     outputs: {},
     batchable: true,
-    permission: { "users.accounts": "View" }
+    permission: Permissions.Users.Accounts.View
   },
   {
     id: "updatePart",
@@ -298,7 +299,7 @@ const FIXTURE_ACTIONS: CatalogAction[] = [
     },
     outputs: { part: t.entity("part") },
     batchable: true,
-    permission: { "parts.parts": "Edit" }
+    permission: Permissions.Parts.Parts.Edit
   },
   {
     // Two entity inputs, so a list can be wired to each — the shape that makes
@@ -310,14 +311,14 @@ const FIXTURE_ACTIONS: CatalogAction[] = [
     },
     outputs: { part: t.entity("part") },
     batchable: true,
-    permission: { "parts.parts": "Edit" }
+    permission: Permissions.Parts.Parts.Edit
   },
   {
     id: "createIssue",
     inputs: { title: { type: t.string, required: true } },
     outputs: { issue: t.entity("issue") },
     batchable: false,
-    permission: { "quality.issues": "Create" }
+    permission: Permissions.Quality.Issues.Create
   },
   {
     id: "alertSomeone",
@@ -337,7 +338,7 @@ const FIXTURE_ACTIONS: CatalogAction[] = [
     },
     outputs: {},
     batchable: false,
-    permission: { "users.accounts": "View" },
+    permission: Permissions.Users.Accounts.View,
     requireOneOf: [["user", "role"]]
   },
   {
@@ -360,7 +361,7 @@ const FIXTURE_ACTIONS: CatalogAction[] = [
     },
     outputs: { status: t.number },
     batchable: true,
-    permission: { "workflows.workflows": "Edit" }
+    permission: Permissions.Workflows.Workflows.Edit
   }
 ];
 
@@ -370,7 +371,7 @@ const FIXTURE_OPERATIONS: CatalogOperation[] = [
     entity: "job",
     inputs: { job: { type: t.entity("job"), required: true } },
     output: t.number,
-    permission: { "production.jobs": "View" }
+    permission: Permissions.Production.Jobs.View
   }
 ];
 

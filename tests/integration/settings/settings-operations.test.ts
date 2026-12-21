@@ -7,6 +7,7 @@
 // rows. The writes a page makes past RLS are in settings-scoping.test.ts, and
 // one record's custom fields in record-custom-fields.test.ts.
 
+import { Permissions } from "@carbon/database/access";
 import { redis } from "@carbon/kv";
 import {
   BUILT_IN_SECTION_IDS,
@@ -486,7 +487,7 @@ describe("a printer route", () => {
     // A caller RLS refuses the delete, without an error.
     await settings.removePrinterRoute(
       as.employee(PRINTING, {
-        caller: await keyCaller(company, { "settings.printing": "View" })
+        caller: await keyCaller(company, Permissions.Settings.Printing.View)
       }),
       { id }
     );

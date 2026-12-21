@@ -9,7 +9,7 @@ import {
   workflowDefinitionSchema
 } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
-import type { BuilderEdge, BuilderNode } from "../../types";
+import type { BuilderEdge, BuilderNode } from "~/modules/workflows/types";
 import {
   canConnect,
   createNode,

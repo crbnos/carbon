@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useLingui } from "@lingui/react/macro";
-import type { RecordPickerProps } from "../fields/recordPickers";
-import { RECORD_PICKERS } from "../fields/recordPickers";
-import { SearchRecordPicker } from "../fields/SearchRecordPicker";
+import type { RecordPickerProps } from "~/modules/workflows/ui/Builder/fields/recordPickers";
+import { RECORD_PICKERS } from "~/modules/workflows/ui/Builder/fields/recordPickers";
+import { SearchRecordPicker } from "~/modules/workflows/ui/Builder/fields/SearchRecordPicker";
 
 type TestRecordPickerProps = RecordPickerProps & {
   workflowId: string;

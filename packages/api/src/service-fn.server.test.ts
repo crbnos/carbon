@@ -2,19 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Result as QueryResult,
   toDatabaseError
 } from "@carbon/database/postgrest";
+import {
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError
+} from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
-import {
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal
-} from "./refusal";
 import {
   type Actor,
   createServiceContext,
@@ -57,10 +58,9 @@ const ctx = contextWith();
 describe("defineServiceFn", () => {
   const divide = defineServiceFn({
     input: z.object({ by: z.number().default(2) }),
-    permission: { "production.jobs": "View" },
+    permission: Permissions.Production.Jobs.View,
     async run(ctx, { by }) {
-      if (by === 0)
-        return new RuleRefusal({ message: "Cannot divide by zero" });
+      if (by === 0) return new RuleError({ message: "Cannot divide by zero" });
       if (by < 0) throw new Error("negative");
       return { result: 10 / by };
     }
@@ -77,9 +77,9 @@ describe("defineServiceFn", () => {
   it("gives a posting's failure of ours, which has no message, the generic one", async () => {
     const failing = defineServiceFn({
       input: z.object({}),
-      permission: { "production.jobs": "View" },
+      permission: Permissions.Production.Jobs.View,
       async run() {
-        return new InternalFailure({ message: "" });
+        return new InternalError({ message: "" });
       }
     });
     const { error } = toResult(await failing(ctx, {}));
@@ -98,14 +98,14 @@ describe("defineServiceFn", () => {
 describe("the gate", () => {
   const accountingDelete = defineServiceFn({
     input: z.object({}),
-    permission: { "accounting.journalEntries": "Full" },
+    permission: Permissions.Accounting.JournalEntries.Full,
     async run() {
       return "deleted";
     }
   });
   const outerOfAccounting = defineServiceFn({
     input: z.object({}),
-    permission: { "production.jobs": "View" },
+    permission: Permissions.Production.Jobs.View,
     async run(ctx) {
       return accountingDelete(ctx, {});
     }
@@ -155,7 +155,7 @@ describe("toResult", () => {
 
 describe("toPublicResult", () => {
   it("sends an internal error as a generic message, without its cause's text", () => {
-    const error = new InternalFailure({
+    const error = new InternalError({
       message: "Failed to update the task",
       cause: {
         code: "P0001",
@@ -174,7 +174,7 @@ describe("toPublicResult", () => {
   });
 
   it("keeps a refusal's own message", () => {
-    const error = new RuleRefusal({
+    const error = new RuleError({
       message: "Issue has been closed already. Unable to make changes"
     });
     expect(toPublicResult(QueryResult.err(error))).toEqual({
@@ -195,7 +195,7 @@ describe("an internal failure's reason", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to update the purchase order",
           cause: cause
         });
@@ -356,7 +356,7 @@ describe("a body whose Kysely query throws", () => {
 
 describe("transactionFailure", () => {
   it("gives back a refusal its body throws, not an internal failure", () => {
-    const thrown = new NotFoundRefusal({ message: "Saved view not found" });
+    const thrown = new NotFoundError({ message: "Saved view not found" });
     expect(transactionFailure(thrown)).toBe(thrown);
   });
 });
@@ -376,5 +376,37 @@ describe("dataOrThrow", () => {
         error: { category: "internal", message: "Something went wrong" }
       })
     ).toThrow("Something went wrong");
+  });
+});
+
+describe("the needsAccess reason", () => {
+  const user: Actor = {
+    type: "user",
+    role: "employee",
+    userId: "user-1",
+    permissions: productionView
+  };
+  const needs = (page: string, level: string) => ({
+    code: "needsAccess",
+    values: { pages: [{ page, level }], match: "all" }
+  });
+
+  it("names the page the author wrote, not the pages its read widens to", async () => {
+    const getPart = defineServiceFn({
+      input: z.object({}),
+      permission: Permissions.Parts.Parts.View,
+      async run() {
+        return "part";
+      }
+    });
+    const { error } = toResult(await getPart(contextWith(user), {}));
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual(needs("parts.parts", "View"));
+  });
+});
+
+describe("ctx.lacks", () => {
+  it("gives null for a gate the actor holds", () => {
+    expect(ctx.lacks(Permissions.Production.Jobs.View)).toBeNull();
   });
 });

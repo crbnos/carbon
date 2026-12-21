@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
@@ -12,7 +13,7 @@ import { path } from "~/utils/path";
  * this namespace only hosts the full-screen report pages.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "accounting.reporting": "View" });
+  await authorize(request, Permissions.Accounting.Reporting.View);
   throw redirect(path.to.reports);
 }
 

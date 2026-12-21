@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -21,7 +22,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "service.jobs": "View" });
+  const { api } = await authorize(request, Permissions.Service.Jobs.View);
 
   const searchParams = new URL(request.url).searchParams;
   const search = searchParams.get("search");

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Select, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -23,11 +24,11 @@ import Assignee, { useOptimisticAssignment } from "~/components/Assignee";
 import { Process, Tags } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
 import { useTags } from "~/hooks/useTags";
+import { procedureStatus } from "~/modules/production/production.models";
+import type { Procedure } from "~/modules/production/types";
 import type { action } from "~/routes/x+/items+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { procedureStatus } from "../../production.models";
-import type { Procedure } from "../../types";
 import ProcedureStatus from "./ProcedureStatus";
 
 const ProcedureProperties = () => {
@@ -148,7 +149,7 @@ const ProcedureProperties = () => {
         table="procedure"
         value={assignee ?? ""}
         variant="inline"
-        isReadOnly={!permissions.has({ "production.procedures": "Edit" })}
+        isReadOnly={!permissions.has(Permissions.Production.Procedures.Edit)}
       />
 
       <ValidatedForm

@@ -33,8 +33,8 @@ import { useState } from "react";
 import { LuCheck, LuList, LuQrCode } from "react-icons/lu";
 import { Number as NumberInput } from "~/components/Form";
 import { useQuantityFormatter } from "~/hooks";
+import { assignBatchValidator } from "~/modules/inventory/inventory.models";
 import { path } from "~/utils/path";
-import { assignBatchValidator } from "../../inventory.models";
 
 /** A batch number the item already has at the location. */
 export type ExistingBatch = {

@@ -28,7 +28,7 @@ import {
 import { isCrossSiteNavigation } from "../lib/security";
 import type { AuthSession, Result } from "../types";
 import { authCookieName, getCookieDomain } from "../utils/cookie";
-import { getCurrentPath, isGet, makeRedirectToFromHere } from "../utils/http";
+import { getCurrentPath, makeRedirectToFromHere } from "../utils/http";
 import { path } from "../utils/path";
 import {
   logAuthEvent,
@@ -122,6 +122,63 @@ async function endBrowserPush(request: Request) {
   return pushEndpointCookie.serialize("", { maxAge: 0 });
 }
 
+// Console mode belongs to the browser: this cookie outlives every sign-out, and only
+// console.toggle and the MES middleware (console mode off for the company) clear it.
+const consoleDeviceCookie = createCookie(
+  authCookieName("carbon-console-device"),
+  {
+    ...signedCookieOptions,
+    // Browsers cap a cookie's lifetime at 400 days.
+    maxAge: 60 * 60 * 24 * 365
+  }
+);
+
+const CONSOLE_DEVICE_RENEW_MS = 1000 * 60 * 60 * 24 * 30;
+
+type ConsoleDevice = { companyId: string; issuedAt: number | null };
+
+export function setConsoleDevice(companyId: string) {
+  return consoleDeviceCookie.serialize({ companyId, issuedAt: Date.now() });
+}
+
+export function clearConsoleDevice() {
+  return consoleDeviceCookie.serialize("", { maxAge: 0 });
+}
+
+async function readConsoleDevice(
+  request: Request
+): Promise<ConsoleDevice | null> {
+  const value = await consoleDeviceCookie.parse(request.headers.get("Cookie"));
+  // A cookie set before the issue time was stored holds the company alone.
+  if (typeof value === "string") {
+    return value ? { companyId: value, issuedAt: null } : null;
+  }
+  if (value && typeof value.companyId === "string" && value.companyId) {
+    return {
+      companyId: value.companyId,
+      issuedAt: typeof value.issuedAt === "number" ? value.issuedAt : null
+    };
+  }
+  return null;
+}
+
+/** The company this browser is a console terminal for, or null (none, or not signed by us). */
+export async function consoleDeviceCompany(
+  request: Request
+): Promise<string | null> {
+  return (await readConsoleDevice(request))?.companyId ?? null;
+}
+
+/** Not on every read: a read in flight while leaving console mode would write the cookie back. */
+export async function consoleDeviceNeedsRenewal(
+  request: Request,
+  companyId: string
+): Promise<boolean> {
+  const device = await readConsoleDevice(request);
+  if (device?.companyId !== companyId || device.issuedAt === null) return true;
+  return Date.now() - device.issuedAt > CONSOLE_DEVICE_RENEW_MS;
+}
+
 export async function setAuthSession(
   request: Request,
   {
@@ -133,7 +190,16 @@ export async function setAuthSession(
   const session = await getSession(request);
 
   if (authSession !== undefined) {
-    session.set(SESSION_KEY, authSession);
+    // Every sign-in mints its session here, so none on this company's terminal starts outside console mode.
+    const deviceCompany = authSession
+      ? await consoleDeviceCompany(request)
+      : null;
+    session.set(
+      SESSION_KEY,
+      authSession && deviceCompany === authSession.companyId
+        ? { ...authSession, console: deviceCompany }
+        : authSession
+    );
     // Issuing (or clearing) a full session always ends any in-flight MFA
     // challenge — the pending tokens are single-purpose.
     session.unset(MFA_SESSION_KEY);
@@ -499,7 +565,7 @@ export async function refreshAuthSession(
     });
   }
 
-  if (isGet(request)) {
+  if (request.method === "GET") {
     const sessionCookie = await setAuthSession(request, {
       authSession: refreshedAuthSession
     });
@@ -560,11 +626,20 @@ export async function updateCompanySession(
 
   // No claims clear: the cache holds one field per company, and a switch
   // changes no grant or membership.
+  if (authSession?.console && authSession.console !== companyId) {
+    // A terminal stays in its company: leaving console mode takes the
+    // station's PIN, and a switch away would leave it without one.
+    return sessionStorage.commitSession(session, { maxAge: SESSION_MAX_AGE });
+  }
   if (authSession !== undefined) {
+    // Switching into the company this browser is a terminal for enters console
+    // mode, as a sign-in into it does.
+    const deviceCompany = await consoleDeviceCompany(request);
     session.set(SESSION_KEY, {
       ...authSession,
       companyId,
-      companyGroupId
+      companyGroupId,
+      ...(deviceCompany === companyId ? { console: companyId } : {})
     });
   }
 

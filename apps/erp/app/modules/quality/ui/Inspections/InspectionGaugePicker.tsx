@@ -24,7 +24,7 @@ import {
   LuTriangleAlert,
   LuX
 } from "react-icons/lu";
-import { GaugeCalibrationStatus } from "../Gauge/GaugeStatus";
+import { GaugeCalibrationStatus } from "~/modules/quality/ui/Gauge/GaugeStatus";
 
 /** A row of the `gauges` view (every column is nullable on a view). */
 export type GaugeOption = {

@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import type { ApprovalRule } from "@carbon/ee/approvals";
 import {
   type ApprovalDocumentType,
@@ -65,7 +66,7 @@ const ApprovalRuleForm = ({
     [people]
   );
   const isEditing = !!rule?.id;
-  const isDisabled = !permissions.has({ "settings.approvalRules": "Edit" });
+  const isDisabled = !permissions.has(Permissions.Settings.ApprovalRules.Edit);
   const effectiveDocumentType = rule?.documentType || documentType;
   const defaultValues = rule
     ? {

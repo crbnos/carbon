@@ -5,6 +5,7 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getDatabaseErrorMessage } from "@carbon/utils/errors";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -13,7 +14,7 @@ import { deleteGauge } from "~/modules/quality/quality.service";
 import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, { "quality.gauges": "Full" });
+  const { client } = await authorize(request, Permissions.Quality.Gauges.Full);
 
   const { id } = params;
 

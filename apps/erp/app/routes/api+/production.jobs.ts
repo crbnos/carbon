@@ -4,11 +4,12 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { jobStatus } from "~/modules/production/production.models";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "production.jobs": "View" });
+  const { api } = await authorize(request, Permissions.Production.Jobs.View);
 
   const url = new URL(request.url);
   const statuses = url.searchParams

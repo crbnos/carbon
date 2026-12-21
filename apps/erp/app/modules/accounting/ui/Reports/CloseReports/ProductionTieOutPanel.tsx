@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ProductionTieOut } from "../../../accounting.utils";
+import type { ProductionTieOut } from "~/modules/accounting/accounting.utils";
 import type { CloseReportLink } from "./closeReportLinks";
 import ReportNotice from "./ReportNotice";
 import { TieOutAccounts, TieOutFigures, TieOutPanel } from "./TieOut";

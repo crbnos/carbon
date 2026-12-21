@@ -6,6 +6,7 @@
 // `~/modules/inventory/ui/StorageRules/StorageRulesGroups` minus the targetType
 // split; permission checks use `sales`.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Accordion,
   AccordionContent,
@@ -99,7 +100,7 @@ const SalesRulesGroups = memo(({ rules }: SalesRulesGroupsProps) => {
   const { t } = useLingui();
   const [params] = useUrlParams();
   const permissions = usePermissions();
-  const canCreate = permissions.has({ "sales.salesRules": "Create" });
+  const canCreate = permissions.has(Permissions.Sales.SalesRules.Create);
 
   return (
     <ScrollArea className="w-full h-[calc(100dvh-var(--topbar-height)-var(--content-inset))] bg-card">
@@ -173,8 +174,8 @@ const SalesRuleCard = memo(({ rule }: { rule: SalesRuleListItem }) => {
   const permissions = usePermissions();
   const deleteDisclosure = useDisclosure();
 
-  const canEdit = permissions.has({ "sales.salesRules": "Edit" });
-  const canDelete = permissions.has({ "sales.salesRules": "Full" });
+  const canEdit = permissions.has(Permissions.Sales.SalesRules.Edit);
+  const canDelete = permissions.has(Permissions.Sales.SalesRules.Full);
   const { broadcastLabel, showAssignments } = ruleReach(rule, t);
   const surfaces =
     rule.surfaces && rule.surfaces.length > 0

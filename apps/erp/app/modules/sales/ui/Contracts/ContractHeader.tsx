@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -37,6 +38,7 @@ import DetailTopbar from "~/components/Layout/Navigation/DetailsTopbar";
 import { Confirm, ConfirmDelete } from "~/components/Modals";
 import { useCompanyToday, useDateFormatter, usePermissions } from "~/hooks";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
+import { contractAutomationGate } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
 import ContractAmendModal from "./ContractAmendModal";
 import ContractCancelModal from "./ContractCancelModal";
@@ -65,10 +67,9 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
   const id = contract.id!;
   const readableId = contract.customerContractId ?? "";
   const status = contract.status;
-  const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   // Invoicing now drafts sales invoices, as the route requires.
-  const canInvoice =
-    canUpdate && permissions.has({ "invoicing.salesInvoices": "Create" });
+  const canInvoice = permissions.has(contractAutomationGate);
 
   const isDraft = status === "Draft";
   const isActive = status === "Active";
@@ -159,7 +160,7 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
                   destructive
                   disabled={
                     !isDraft ||
-                    !permissions.has({ "sales.serviceContracts": "Full" })
+                    !permissions.has(Permissions.Sales.ServiceContracts.Full)
                   }
                   onClick={deleteDisclosure.onOpen}
                 >

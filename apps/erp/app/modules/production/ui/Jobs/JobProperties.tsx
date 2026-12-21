@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   DatePicker,
   InputControlled,
@@ -64,17 +65,17 @@ import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { usePermissions, useRouteData } from "~/hooks";
 import type { TrackedEntity } from "~/modules/inventory/types";
-import type { MethodItemType } from "~/modules/shared/types";
-import type { action } from "~/routes/x+/items+/update";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   deadlineRequiresDueDate,
   deadlineTypes,
   isJobLocked
-} from "../../production.models";
-import type { JobProjectCharge } from "../../production.service";
-import type { Job, JobMakeMethod } from "../../types";
+} from "~/modules/production/production.models";
+import type { JobProjectCharge } from "~/modules/production/production.service";
+import type { Job, JobMakeMethod } from "~/modules/production/types";
+import type { MethodItemType } from "~/modules/shared/types";
+import type { action } from "~/routes/x+/items+/update";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import { getDeadlineIcon } from "./Deadline";
 
 const JobProperties = () => {
@@ -237,7 +238,7 @@ const JobProperties = () => {
       ? optimisticAssignment
       : routeData?.job?.assignee;
 
-  const canUpdate = permissions.has({ "production.jobs": "Edit" });
+  const canUpdate = permissions.has(Permissions.Production.Jobs.Edit);
   const isLocked = isJobLocked(routeData?.job?.status);
   const isDisabled = !canUpdate || isLocked;
 
@@ -400,9 +401,9 @@ const JobProperties = () => {
                           />
                         </ValidatedForm>
                         {trackingType === "Serial" &&
-                          permissions.has({
-                            "production.traceabilityCorrections": "View"
-                          }) && (
+                          permissions.has(
+                            Permissions.Production.TraceabilityCorrections.View
+                          ) && (
                             <Button
                               asChild
                               isIcon

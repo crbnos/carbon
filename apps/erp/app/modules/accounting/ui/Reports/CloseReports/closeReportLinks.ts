@@ -4,14 +4,14 @@
 
 import { useCallback } from "react";
 import { useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type CloseReportKey,
   closeReportKeys,
   closeReportTabs,
   closeReportViewValidator
-} from "../../../accounting.models";
-import type { ReportView } from "../../../types";
+} from "~/modules/accounting/accounting.models";
+import type { ReportView } from "~/modules/accounting/types";
+import { path } from "~/utils/path";
 
 const reportPaths: Record<CloseReportKey, string> = {
   "sales-detail": path.to.salesDetailReport,

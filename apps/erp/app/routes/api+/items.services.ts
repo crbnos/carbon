@@ -5,11 +5,12 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.services": "View" });
+  const { api } = await authorize(request, Permissions.Parts.Services.View);
 
   const services = await api.items.getServicesList({});
   if (services.error) {

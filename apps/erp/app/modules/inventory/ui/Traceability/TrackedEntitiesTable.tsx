@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Badge, MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -308,7 +309,9 @@ const TrackedEntitiesTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.view}
-              disabled={!permissions.has({ "inventory.traceability": "View" })}
+              disabled={
+                !permissions.has(Permissions.Inventory.Traceability.View)
+              }
               onClick={() => {
                 navigate(
                   `${path.to.traceabilityGraph}?trackedEntityId=${row.id}`
@@ -321,7 +324,7 @@ const TrackedEntitiesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "inventory.trackedEntities": "Edit" }) ||
+                !permissions.has(Permissions.Inventory.TrackedEntities.Edit) ||
                 row.status === "Consumed"
               }
               onClick={() => editExpiry.open(row)}
@@ -332,7 +335,7 @@ const TrackedEntitiesTable = memo(
             {row.status === "Scrapped" && (
               <MenuItem
                 disabled={
-                  !permissions.has({ "inventory.quantities": "Edit" }) ||
+                  !permissions.has(Permissions.Inventory.Quantities.Edit) ||
                   !row.itemId
                 }
                 onClick={() => unscrap.open(row)}

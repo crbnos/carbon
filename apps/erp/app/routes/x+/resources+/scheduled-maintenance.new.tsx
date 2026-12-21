@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -14,9 +15,10 @@ import { getUserDefaults } from "~/modules/users/users.service";
 import { getParams, path, requestReferrer } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "resources.schedules": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Resources.Schedules.Create
+  );
 
   const defaults = await getUserDefaults(client, userId, companyId);
 

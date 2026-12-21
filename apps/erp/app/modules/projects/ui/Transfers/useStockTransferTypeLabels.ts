@@ -4,7 +4,7 @@
 
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import type { ProjectStockTransferType } from "../../projects.models";
+import type { ProjectStockTransferType } from "~/modules/projects/projects.models";
 
 /** The translated name of each project stock transfer type. */
 export function useStockTransferTypeLabels() {

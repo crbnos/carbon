@@ -6,6 +6,7 @@
 
 //
 import { createHash } from "node:crypto";
+import { Permissions } from "@carbon/database/access";
 import { redis } from "@carbon/kv";
 import { keyCaller } from "@tests/helpers/callers";
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
@@ -106,7 +107,7 @@ describe("revoking an API key", () => {
     const del = vi.spyOn(redis, "del").mockResolvedValue(1);
     const ctx = as.employee(
       { "settings.apiKeys": ["view", "create", "update"] },
-      { caller: await keyCaller(company, { "settings.apiKeys": "Edit" }) }
+      { caller: await keyCaller(company, Permissions.Settings.ApiKeys.Edit) }
     );
     const our = await seedKey(company);
     const their = await seedKey(otherCompany);

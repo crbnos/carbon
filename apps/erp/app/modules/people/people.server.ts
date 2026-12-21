@@ -2,16 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal
-} from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { Permissions } from "@carbon/database/access";
+import { InternalError, isServiceError, NotFoundError } from "@carbon/errors";
 import { z } from "zod";
+import {
+  employeeJobValidator,
+  timecardsViewGate
+} from "~/modules/people/people.models";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
-import { employeeJobValidator } from "./people.models";
 import * as service from "./people.service";
 
 /** Custom field values, as `setCustomFields` reads them off a form. */
@@ -51,7 +51,7 @@ const shiftInput = z.object({
  */
 export const createShift = defineServiceFn({
   input: shiftInput,
-  permission: { "people.shifts": "Create" },
+  permission: Permissions.People.Shifts.Create,
   async run(ctx, shift) {
     const created = await service.upsertShift(ctx.asCaller.supabase, {
       ...shift,
@@ -59,7 +59,7 @@ export const createShift = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create shift",
         cause: created.error
       });
@@ -91,7 +91,7 @@ export const createShift = defineServiceFn({
 export const updateShift = defineServiceFn({
   input: shiftInput.extend({ id: z.string().min(1) }),
   // The route gated on create; the write runs under the update policy.
-  permission: { "people.shifts": "Edit" },
+  permission: Permissions.People.Shifts.Edit,
   async run(ctx, shift) {
     const previous = await ctx.asCaller.supabase
       .from("shift")
@@ -100,7 +100,7 @@ export const updateShift = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update shift",
         cause: previous.error
       });
@@ -111,13 +111,12 @@ export const updateShift = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update shift",
         cause: updated.error
       });
     }
-    if (!updated.data)
-      return new NotFoundRefusal({ message: "Shift not found" });
+    if (!updated.data) return new NotFoundError({ message: "Shift not found" });
     // A shift moved to another location also changes the hours of the
     // stations it leaves behind, which the shift-scoped notice cannot see.
     const moved =
@@ -153,7 +152,7 @@ export const updatePersonJob = defineServiceFn({
     employeeId: z.string().min(1),
     customFields: customFieldValues.optional()
   }),
-  permission: { "people.employees": "Edit" },
+  permission: Permissions.People.Employees.Edit,
   async run(ctx, { employeeId, ...job }) {
     const updated = await service.updateEmployeeJob(
       ctx.asSystem.pg,
@@ -165,7 +164,7 @@ export const updatePersonJob = defineServiceFn({
       }
     );
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job",
         cause: updated.error
       });
@@ -187,7 +186,7 @@ export const updatePersonJob = defineServiceFn({
 /** Clock a person in. Refused when they are already clocked in. */
 export const clockInPerson = defineServiceFn({
   input: z.object({ employeeId: z.string().min(1) }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, { employeeId }) {
     const result = await service.clockIn(ctx.asCaller.supabase, {
       employeeId,
@@ -206,7 +205,7 @@ export const clockOutPerson = defineServiceFn({
     employeeId: z.string().min(1),
     note: z.string().optional()
   }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, { employeeId, note }) {
     const result = await service.clockOut(ctx.asCaller.supabase, {
       employeeId,
@@ -228,7 +227,7 @@ export const addPersonTimeCardEntry = defineServiceFn({
     clockIn: z.string().min(1),
     clockOut: z.string().optional()
   }),
-  permission: { "people.timecards": "Create" },
+  permission: Permissions.People.Timecards.Create,
   async run(ctx, entry) {
     const created = await service.createTimeCardEntry(ctx.asCaller.supabase, {
       employeeId: entry.employeeId,
@@ -238,7 +237,7 @@ export const addPersonTimeCardEntry = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to add entry",
         cause: created.error
       });
@@ -255,7 +254,7 @@ export const updatePersonTimeCardEntry = defineServiceFn({
     clockOut: z.string().optional(),
     note: z.string().optional()
   }),
-  permission: { "people.timecards": "Edit" },
+  permission: Permissions.People.Timecards.Edit,
   async run(ctx, entry) {
     const updated = await service.updateTimeCardEntry(ctx.asCaller.supabase, {
       entryId: entry.entryId,
@@ -265,7 +264,7 @@ export const updatePersonTimeCardEntry = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update entry",
         cause: updated.error
       });
@@ -277,14 +276,14 @@ export const updatePersonTimeCardEntry = defineServiceFn({
 /** Delete a time card entry. */
 export const deletePersonTimeCardEntry = defineServiceFn({
   input: z.object({ entryId: z.string().min(1) }),
-  permission: { "people.timecards": "Full" },
+  permission: Permissions.People.Timecards.Full,
   async run(ctx, { entryId }) {
     const deleted = await service.deleteTimeCardEntry(
       ctx.asCaller.supabase,
       entryId
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete entry",
         cause: deleted.error
       });
@@ -345,7 +344,7 @@ export const clockOutSelf = defineServiceFn({
  */
 export const deleteAttribute = defineServiceFn({
   input: z.looseObject({ attributeId: z.string() }),
-  permission: { "people.attributes": "Full" },
+  permission: Permissions.People.Attributes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -365,7 +364,7 @@ export const deleteAttribute = defineServiceFn({
  */
 export const deleteAttributeCategory = defineServiceFn({
   input: z.looseObject({ attributeCategoryId: z.string() }),
-  permission: { "people.attributes": "Full" },
+  permission: Permissions.People.Attributes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -388,7 +387,7 @@ export const deleteAttributeCategory = defineServiceFn({
  */
 export const deleteDepartment = defineServiceFn({
   input: z.looseObject({ departmentId: z.string() }),
-  permission: { "people.departments": "Full" },
+  permission: Permissions.People.Departments.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -409,7 +408,7 @@ export const deleteDepartment = defineServiceFn({
  */
 export const deleteHoliday = defineServiceFn({
   input: z.looseObject({ holidayId: z.string() }),
-  permission: { "people.holidays": "Full" },
+  permission: Permissions.People.Holidays.Full,
   async run(ctx, input) {
     const deleted = unwrap(
       ctx,
@@ -438,7 +437,7 @@ export const deleteHoliday = defineServiceFn({
  */
 export const deleteShift = defineServiceFn({
   input: z.looseObject({ shiftId: z.string() }),
-  permission: { "people.shifts": "Full" },
+  permission: Permissions.People.Shifts.Full,
   async run(ctx, input) {
     const deleted = unwrap(
       ctx,
@@ -462,7 +461,7 @@ export const deleteShift = defineServiceFn({
  */
 export const getAttribute = defineServiceFn({
   input: z.looseObject({ attributeId: z.string() }),
-  permission: { "people.attributes": "View" },
+  permission: Permissions.People.Attributes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -489,7 +488,7 @@ export const getAttributeCategories = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "people.attributes": "View" },
+  permission: Permissions.People.Attributes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -511,7 +510,7 @@ export const getAttributeCategories = defineServiceFn({
  */
 export const getAttributeCategory = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "people.attributes": "View" },
+  permission: Permissions.People.Attributes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -547,7 +546,7 @@ export const getAttributeDataTypes = defineServiceFn({
  */
 export const getDepartment = defineServiceFn({
   input: z.looseObject({ departmentId: z.string() }),
-  permission: { "people.departments": "View" },
+  permission: Permissions.People.Departments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -582,7 +581,7 @@ export const getDepartmentsList = defineServiceFn({
  */
 export const getDepartmentsTree = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "people.departments": "View" },
+  permission: Permissions.People.Departments.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -600,7 +599,7 @@ export const getDepartmentsTree = defineServiceFn({
  */
 export const getEmployeeJob = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { "people.employees": "View" },
+  permission: Permissions.People.Employees.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -622,7 +621,7 @@ export const getEmployeeJob = defineServiceFn({
  */
 export const getEmployeeSummary = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { "people.employees": "View" },
+  permission: Permissions.People.Employees.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -642,7 +641,7 @@ export const getEmployeeSummary = defineServiceFn({
  */
 export const getHoliday = defineServiceFn({
   input: z.looseObject({ holidayId: z.string() }),
-  permission: { "people.holidays": "View" },
+  permission: Permissions.People.Holidays.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -669,7 +668,7 @@ export const getHolidays = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "people.holidays": "View" },
+  permission: Permissions.People.Holidays.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -689,7 +688,7 @@ export const getHolidays = defineServiceFn({
  */
 export const getHolidayYears = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "people.holidays": "View" },
+  permission: Permissions.People.Holidays.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -717,7 +716,7 @@ export const getPeople = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "people.employees": "View" },
+  permission: Permissions.People.Employees.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -737,7 +736,7 @@ export const getPeople = defineServiceFn({
  */
 export const getShift = defineServiceFn({
   input: z.looseObject({ shiftId: z.string() }),
-  permission: { "people.shifts": "View" },
+  permission: Permissions.People.Shifts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -764,7 +763,7 @@ export const getShifts = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "people.shifts": "View" },
+  permission: Permissions.People.Shifts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -806,7 +805,7 @@ export const getShiftsList = defineServiceFn({
  */
 export const getEmployeeShifts = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "people.employees": "View" },
+  permission: Permissions.People.Employees.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -879,7 +878,7 @@ export const insertAttribute = defineServiceFn({
     listOptions: z.array(z.string()).optional(),
     canSelfManage: z.boolean()
   }),
-  permission: { "people.attributes": "Create" },
+  permission: Permissions.People.Attributes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -906,7 +905,7 @@ export const insertAttributeCategory = defineServiceFn({
     emoji: z.string().optional(),
     public: z.boolean()
   }),
-  permission: { "people.attributes": "Create" },
+  permission: Permissions.People.Attributes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -931,7 +930,7 @@ export const insertAttributeCategory = defineServiceFn({
  */
 export const insertEmployeeJob = defineServiceFn({
   input: z.looseObject({ id: z.string(), locationId: z.string() }),
-  permission: { "people.employees": "Create" },
+  permission: Permissions.People.Employees.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -961,7 +960,7 @@ export const updateAttribute = defineServiceFn({
     listOptions: z.array(z.string()).optional(),
     canSelfManage: z.boolean()
   }),
-  permission: { "people.attributes": "Edit" },
+  permission: Permissions.People.Attributes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -988,7 +987,7 @@ export const updateAttributeCategory = defineServiceFn({
     emoji: z.string().optional(),
     public: z.boolean()
   }),
-  permission: { "people.attributes": "Edit" },
+  permission: Permissions.People.Attributes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1015,7 +1014,7 @@ export const updateAttributeSortOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "people.attributes": "Edit" },
+  permission: Permissions.People.Attributes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1048,7 +1047,7 @@ export const createDepartment = defineServiceFn({
     parentDepartmentId: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "people.departments": "Create" },
+  permission: Permissions.People.Departments.Create,
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
@@ -1083,7 +1082,7 @@ export const updateDepartment = defineServiceFn({
       id: z.string().describe("The department to change.").optional()
     })
     .required({ id: true }),
-  permission: { "people.departments": "Edit" },
+  permission: Permissions.People.Departments.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1118,7 +1117,7 @@ export const createHoliday = defineServiceFn({
       .describe("Leave out. The new holiday gets its own id.")
       .optional()
   }),
-  permission: { "people.holidays": "Create" },
+  permission: Permissions.People.Holidays.Create,
   async run(ctx, input) {
     const saved = unwrap(
       ctx,
@@ -1158,7 +1157,7 @@ export const updateHoliday = defineServiceFn({
       id: z.string().describe("The holiday to change.").optional()
     })
     .required({ id: true }),
-  permission: { "people.holidays": "Edit" },
+  permission: Permissions.People.Holidays.Edit,
   async run(ctx, input) {
     const saved = unwrap(
       ctx,
@@ -1197,7 +1196,7 @@ export const createTimeCardEntry = defineServiceFn({
     clockOut: z.string().nullable().optional(),
     note: z.string().nullable().optional()
   }),
-  permission: { "people.timecards": "Create" },
+  permission: Permissions.People.Timecards.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1220,7 +1219,7 @@ export const createTimeCardEntry = defineServiceFn({
  */
 export const deleteTimeCardEntry = defineServiceFn({
   input: z.looseObject({ entryId: z.string() }),
-  permission: { "people.timecards": "Full" },
+  permission: Permissions.People.Timecards.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1241,7 +1240,7 @@ export const deleteTimeCardEntry = defineServiceFn({
  */
 export const getOpenClockEntry = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { "people.employees": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1261,7 +1260,7 @@ export const getOpenClockEntry = defineServiceFn({
  */
 export const getTimeCardEntry = defineServiceFn({
   input: z.looseObject({ entryId: z.string() }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1285,7 +1284,7 @@ export const getTimeCardEntries = defineServiceFn({
     from: z.string().optional(),
     to: z.string().optional()
   }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1315,7 +1314,7 @@ export const getTimecardEntries = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1346,7 +1345,7 @@ export const getPayrollPeriodTotals = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "people.payrollTotals": "View" },
+  permission: Permissions.People.PayrollTotals.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1377,7 +1376,7 @@ export const updateTimeCardEntry = defineServiceFn({
     clockOut: z.string().nullable().optional(),
     note: z.string().nullable().optional()
   }),
-  permission: { "people.timecards": "Edit" },
+  permission: Permissions.People.Timecards.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,

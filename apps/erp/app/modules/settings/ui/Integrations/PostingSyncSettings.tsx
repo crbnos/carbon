@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { PostingSourceFamily } from "@carbon/ee/accounting";
 import {
   ChoiceCardGroup,
@@ -188,7 +189,7 @@ export function PostingSyncSettings({
 }: PostingSyncSettingsProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "settings.integrations": "Edit" });
+  const canUpdate = permissions.has(Permissions.Settings.Integrations.Edit);
   const fetcher = useAction({
     onSuccess: () => toast.success(t`Updated posting sync settings`)
   });

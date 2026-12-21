@@ -14,12 +14,13 @@
 import { posting } from "@carbon/api/postings.server";
 import { type Database, fetchAllFromTable } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { EntitlementError } from "@carbon/errors";
 import { datetime } from "@carbon/utils/datetime";
 import { formatPercent, formatQuantity } from "@carbon/utils/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import type { z } from "zod";
-import { EntitlementError, requireEntitlement } from "../entitlements.server";
+import { requireEntitlement } from "../entitlements.server";
 import {
   type BurdenBillingAdjustment,
   burdenBillingAdjustments,
@@ -77,7 +78,7 @@ export async function upsertIndirectPool(
   }
 ) {
   const { companyId, userId, id, ...fields } = input;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const values = {
     name: fields.name,
@@ -115,7 +116,7 @@ export async function deleteIndirectPool(
   client: Client,
   { id, companyId }: { id: string; companyId: string }
 ) {
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const [rates, burden] = await Promise.all([
     client
@@ -154,7 +155,7 @@ export async function upsertIndirectPoolAccount(
   }
 ) {
   const { companyId, userId, id, ...fields } = input;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   // B2: the project accounts mix every project's labor and material, so a
   // pool base takes project cost from the project ledger instead.
@@ -207,7 +208,7 @@ export async function deleteIndirectPoolAccount(
   client: Client,
   { id, companyId }: { id: string; companyId: string }
 ) {
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
   return client
     .from("indirectPoolAccount")
     .delete()
@@ -258,7 +259,7 @@ export async function setIndirectRate(
   client: Client,
   entry: IndirectRateEntry
 ) {
-  await requireEntitlement(client, entry.companyId, FEATURE);
+  await requireEntitlement(entry.companyId, FEATURE);
   if (entry.rateType === "Actual") return refuse(INDIRECT_RATE_ACTUAL_REFUSED);
 
   return client
@@ -281,7 +282,7 @@ export async function upsertContractRateCeiling(
   }
 ) {
   const { companyId, userId, id, ...fields } = input;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   if (id) {
     return client
@@ -308,7 +309,7 @@ export async function deleteContractRateCeiling(
   client: Client,
   { id, companyId }: { id: string; companyId: string }
 ) {
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
   return client
     .from("customerContractRateCeiling")
     .delete()
@@ -328,7 +329,7 @@ export async function updateBurdenSettings(
   }
 ) {
   // `companySettings` has no audit columns, so `userId` is not written.
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   return client
     .from("companySettings")
     .update({
@@ -352,14 +353,13 @@ export async function updateBurdenSettings(
  */
 export async function computeIndirectRates(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   {
     companyId,
     userId,
     accountingPeriodId
   }: { companyId: string; userId: string; accountingPeriodId: string }
 ): Promise<{ data: PoolRateResult[]; error: null }> {
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const ratePeriod = await loadRatePeriod(db, {
     companyId,
@@ -642,7 +642,6 @@ async function upsertRateRun(
  */
 export async function computeProjectBurden(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   {
     companyId,
     userId,
@@ -663,7 +662,7 @@ export async function computeProjectBurden(
     }
   | { data: null; error: { message: string } }
 > {
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const ratePeriod = await loadRatePeriod(db, {
     companyId,
@@ -838,7 +837,6 @@ function burdenItemDescription(
  */
 export async function computeBurdenBilling(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   {
     companyId,
     userId,
@@ -851,7 +849,7 @@ export async function computeBurdenBilling(
     }
   | { data: null; error: { message: string } }
 > {
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const ratePeriod = await loadRatePeriod(db, {
     companyId,
@@ -1140,14 +1138,13 @@ async function runSteps(
  */
 export async function runIndirectRatePeriod(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   args: { companyId: string; userId: string; accountingPeriodId: string }
 ) {
-  await requireEntitlement(client, args.companyId, FEATURE);
+  await requireEntitlement(args.companyId, FEATURE);
   return runSteps(db, args, [
-    () => computeIndirectRates(db, client, args),
-    () => computeProjectBurden(db, client, args),
-    () => computeBurdenBilling(db, client, args)
+    () => computeIndirectRates(db, args),
+    () => computeProjectBurden(db, args),
+    () => computeBurdenBilling(db, args)
   ]);
 }
 
@@ -1158,7 +1155,6 @@ export async function runIndirectRatePeriod(
  */
 export async function runFinalTrueUp(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   args: {
     companyId: string;
     userId: string;
@@ -1166,17 +1162,17 @@ export async function runFinalTrueUp(
     accountingPeriodId: string;
   }
 ) {
-  await requireEntitlement(client, args.companyId, FEATURE);
+  await requireEntitlement(args.companyId, FEATURE);
   return runSteps(db, args, [
     () =>
-      computeProjectBurden(db, client, {
+      computeProjectBurden(db, {
         companyId: args.companyId,
         userId: args.userId,
         accountingPeriodId: args.accountingPeriodId,
         rateType: "Final",
         fiscalYear: args.fiscalYear
       }),
-    () => computeBurdenBilling(db, client, args)
+    () => computeBurdenBilling(db, args)
   ]);
 }
 

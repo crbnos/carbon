@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -17,7 +18,7 @@ const SUPPORTED_PRECISIONS = [2, 3, 4];
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { companyId } = await authorize(request, { "sales.quotes": "Edit" });
+  const { companyId } = await authorize(request, Permissions.Sales.Quotes.Edit);
 
   const { quoteId, lineId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");

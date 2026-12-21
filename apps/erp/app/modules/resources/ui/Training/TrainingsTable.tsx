@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   HStack,
@@ -212,7 +213,7 @@ const TrainingsTable = memo((props: TrainingsTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "resources.training": "Edit" })}
+            disabled={!permissions.has(Permissions.Resources.Training.Edit)}
             onClick={() => {
               navigate(`${path.to.training(row.id!)}`);
             }}
@@ -223,7 +224,7 @@ const TrainingsTable = memo((props: TrainingsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "resources.training": "Full" })}
+            disabled={!permissions.has(Permissions.Resources.Training.Full)}
             onClick={() => {
               flushSync(() => {
                 setSelectedTraining(row);
@@ -248,7 +249,7 @@ const TrainingsTable = memo((props: TrainingsTableProps) => {
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "resources.training": "Create" }) && (
+          permissions.has(Permissions.Resources.Training.Create) && (
             <New label={t`Training`} to={path.to.newTraining} />
           )
         }

@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { nanoid } from "nanoid";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -13,9 +14,10 @@ import { upsertQuoteLineAdditionalCharges } from "~/modules/sales/sales.service"
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { client, userId } = await authorize(request, {
-    "sales.quotes": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.Quotes.Edit
+  );
 
   const { lineId } = params;
   if (!lineId) throw new Error("Could not find lineId");

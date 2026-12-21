@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuCirclePlay } from "react-icons/lu";
@@ -35,7 +36,7 @@ const PickingListDocuments = () => {
     relatedItems?: Promise<RelatedItems>;
   }>(path.to.pickingList(pickingListId));
 
-  if (!permissions.has({ "production.jobs": "View" })) {
+  if (!permissions.has(Permissions.Production.Jobs.View)) {
     return <Empty className="py-12" />;
   }
 

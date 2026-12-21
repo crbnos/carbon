@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -14,9 +15,10 @@ import UnitTraceability from "~/modules/production/ui/Jobs/UnitTraceability";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "production.traceabilityCorrections": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Production.TraceabilityCorrections.View
+  );
   const { jobId, trackedEntityId } = params;
   if (!jobId || !trackedEntityId) throw new Error("Could not find the unit");
 

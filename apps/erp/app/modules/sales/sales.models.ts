@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
-import { anyOf, type PageGate } from "@carbon/database/access";
+import { Constants, type Database } from "@carbon/database";
+import { type PageGate, Permissions } from "@carbon/database/access";
 import {
   quoteStatus,
   rentalAgreementStatus,
@@ -33,17 +33,9 @@ import {
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import {
-  address,
-  contact,
-  contactEmailRequiredMessage,
-  contactNameOrEmailMessage,
-  hasContactEmail,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import { currencyCodes } from "../accounting/types";
-import { returnTypes } from "../service/service.models";
-import { inheritableInvoiceAutomations } from "../settings/settings.models";
+import { currencyCodes } from "~/modules/accounting/types";
+import { returnTypes } from "~/modules/service/service.models";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
 import {
   incoterms,
   itemType,
@@ -56,16 +48,24 @@ import {
   optionalTiptapDoc,
   standardFactorType,
   taxExemptionReasons
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
+import {
+  address,
+  contact,
+  contactEmailRequiredMessage,
+  contactNameOrEmailMessage,
+  hasContactEmail,
+  hasContactNameOrEmail
+} from "~/types/validators";
 import {
   priceOverrideScopeError,
   pricingRuleConfigurationPriceValidator
 } from "./sales.utils";
 
 /** View on either contracts list: both open the same contract page. */
-export const CONTRACT_READ_GATE = anyOf(
-  ["sales.serviceContracts", "sales.projectContracts"],
-  "View"
+export const CONTRACT_READ_GATE = Permissions.some(
+  Permissions.Sales.ServiceContracts.View,
+  Permissions.Sales.ProjectContracts.View
 );
 
 /** `gate` together with View on either contracts list. */
@@ -80,31 +80,31 @@ export const KPIs = [
   {
     key: "quoteCount",
     label: "Quotes",
-    gate: { "sales.quotes": "View" }
+    gate: Permissions.Sales.Quotes.View
   },
   {
     key: "rfqCount",
     label: "RFQs",
-    gate: { "sales.rfqs": "View" }
+    gate: Permissions.Sales.Rfqs.View
   },
   {
     key: "salesFunnel",
     label: "Sales Funnel",
-    gate: {
-      "sales.rfqs": "View",
-      "sales.quotes": "View",
-      "sales.salesOrders": "View"
-    }
+    gate: Permissions.all(
+      Permissions.Sales.Rfqs.View,
+      Permissions.Sales.Quotes.View,
+      Permissions.Sales.SalesOrders.View
+    )
   },
   {
     key: "salesOrderCount",
     label: "Sales Orders",
-    gate: { "sales.salesOrders": "View" }
+    gate: Permissions.Sales.SalesOrders.View
   },
   {
     key: "salesOrderRevenue",
     label: "Sales Revenue",
-    gate: { "sales.salesOrders": "View" }
+    gate: Permissions.Sales.SalesOrders.View
   }
   // {
   //   key: "turnaroundTime",
@@ -1566,9 +1566,56 @@ export const salesReturnOrderNextStepValidator = z.object({
   })
 });
 
+/** Scrap or Rework opens a quality Issue; the server and the menu read this one gate. */
+export const returnLineEscalateGate = Permissions.all(
+  Permissions.Sales.Returns.Edit,
+  Permissions.Quality.Issues.Create
+);
+
+/**
+ * A contract's invoices drafted or posted from the contract: confirming or
+ * switching a contract whose invoices post on their own, and its Invoice
+ * button, read this one gate.
+ */
+export const contractAutomationGate = Permissions.all(
+  Permissions.Sales.ServiceContracts.Edit,
+  Permissions.Invoicing.SalesInvoices.Create
+);
+
+/** The dispositions only `escalateReturnOrderLine` sets: each opens a quality Issue. */
+export const salesReturnEscalatedDispositions = ["Scrap", "Rework"] as const;
+
+type EscalatedDisposition = (typeof salesReturnEscalatedDispositions)[number];
+
+/** Whether only escalating the line to an Issue sets the disposition. */
+export function isEscalatedDisposition(
+  value: string
+): value is EscalatedDisposition {
+  return salesReturnEscalatedDispositions.some(
+    (disposition) => disposition === value
+  );
+}
+
+/** Every disposition `setSalesReturnOrderLineDisposition` sets: all but the escalated ones. */
+export const salesReturnSettableDispositions =
+  Constants.public.Enums.disposition.filter(
+    (
+      disposition
+    ): disposition is Exclude<
+      Database["public"]["Enums"]["disposition"],
+      EscalatedDisposition
+    > => !isEscalatedDisposition(disposition)
+  );
+
+/** The picker's dispositions a line takes directly, without an Issue. */
+const salesReturnDirectDispositions = [
+  "Pending",
+  "Return to Customer",
+  "Use As Is"
+] as const satisfies readonly (typeof salesReturnDispositionType)[number][];
+
 export const salesReturnOrderDispositionValidator = z.object({
-  lineId: z.string().min(1),
-  disposition: z.enum(salesReturnDispositionType, {
+  disposition: z.enum(salesReturnDirectDispositions, {
     error: "Disposition is required"
   })
 });

@@ -16,10 +16,10 @@ import { useNumberFormatter } from "@react-aria/i18n";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { LuDownload } from "react-icons/lu";
 import { useLocation } from "react-router";
+import { BROWSER_ROW_LIMIT } from "~/components/Table/infiniteRowsStore";
+import { selectExportColumns } from "~/components/Table/utils";
 import { useCustomers, useItems, usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { BROWSER_ROW_LIMIT } from "../infiniteRowsStore";
-import { selectExportColumns } from "../utils";
 import { useTableJobRefusalMessage } from "./SelectAllMatching";
 
 /** An infinite list's export: the rows the browser has not loaded yet. */

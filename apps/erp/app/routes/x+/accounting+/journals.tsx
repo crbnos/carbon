@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, RecordOutlet, VStack } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -59,7 +60,7 @@ export default function JournalEntriesRoute() {
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "accounting.journalEntries": "Create" }) && (
+          permissions.has(Permissions.Accounting.JournalEntries.Create) && (
             <NewJournalEntry />
           )
         }

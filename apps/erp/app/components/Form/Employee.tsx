@@ -6,9 +6,9 @@ import type { ComboboxProps } from "@carbon/form";
 import { Combobox, useField } from "@carbon/form";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
+import Avatar from "~/components/Avatar";
+import EmployeeAvatar from "~/components/EmployeeAvatar";
 import { type Person, usePeople } from "~/stores";
-import Avatar from "../Avatar";
-import EmployeeAvatar from "../EmployeeAvatar";
 import { useEmptyState } from "./emptyStates";
 
 type EmployeeSelectProps = Omit<

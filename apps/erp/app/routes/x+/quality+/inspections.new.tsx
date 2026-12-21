@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -13,7 +14,7 @@ import { newRecordMeta } from "~/utils/meta";
 export const meta = newRecordMeta("Inspection");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "quality.inspections": "Create" });
+  await authorize(request, Permissions.Quality.Inspections.Create);
   return null;
 }
 

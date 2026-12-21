@@ -4,28 +4,17 @@
 
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
+  batchOperationPermission,
   batchOperationsInput,
   postProductionEventInput,
+  postProductionEventPermission,
   type PostProductionEventResult,
   recalculateInput,
+  recalculateRequirementsPermission,
   rescheduleInput,
   triggerCorrectionInput,
   triggerReworkInput
 } from "@carbon/api/postings";
-import {
-  ConflictRefusal,
-  EntitlementRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  Refusal,
-  RuleRefusal,
-  refusal,
-  type ServiceError,
-  UnavailableRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import {
   type Database,
@@ -38,6 +27,7 @@ import {
   otherPlanningWeekIsoDay,
   type Json
 } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import {
   type Kysely,
@@ -144,7 +134,6 @@ import {
 } from "@carbon/database/supersession-pick";
 import { rewriteValueEditRowKeys } from "@carbon/documents/template";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import {
   deleteDemandProjections,
   upsertDemandProjections
@@ -152,6 +141,19 @@ import {
 import { planningGroupMrpDeps } from "@carbon/ee/pegging.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
+import {
+  ConflictError,
+  EntitlementError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  defineServiceError,
+  RuleError,
+  refusal,
+  type ServiceError,
+  UnavailableError,
+  ValidationError
+} from "@carbon/errors";
 import { storage } from "@carbon/files";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
@@ -267,10 +269,13 @@ import {
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
+import * as inventoryPostings from "~/modules/inventory/inventory.service";
+import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
 import {
   getUnreleasedChangeOrderItems,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
+import { getEmployeeJob } from "~/modules/people/people.service";
 import {
   chargeNumberError,
   checkProjectBudget,
@@ -282,7 +287,15 @@ import {
   moveActionPegsToSupply,
   pegMovesForSettledActions
 } from "~/modules/projects/projects.service";
+import { resolveJobConfiguration } from "~/modules/sales/sales.utils";
 import { copyDocumentEdit } from "~/modules/settings/settings.service";
+import {
+  normalizeOperationSourceIds,
+  type operationParameterValidator,
+  type operationStepSlideValidator,
+  type operationStepValidator,
+  type operationToolValidator
+} from "~/modules/shared/shared.models";
 import {
   assertCompanyRecords,
   attributesContain,
@@ -297,6 +310,7 @@ import {
   invokePosting,
   updateSortOrder
 } from "~/modules/shared/shared.service";
+import type { MethodType } from "~/modules/shared/types";
 import type { StorageItem } from "~/types";
 import { type Cursor, encodeCursor } from "~/utils/cursor";
 import { PAGE_SIZE } from "~/utils/pagination";
@@ -308,18 +322,6 @@ import {
   setGenericQueryFilters
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
-import * as inventoryPostings from "../inventory/inventory.service";
-import { getDefaultStorageUnitForJob } from "../inventory/inventory.utils";
-import { getEmployeeJob } from "../people/people.service";
-import { resolveJobConfiguration } from "../sales/sales.utils";
-import {
-  normalizeOperationSourceIds,
-  type operationParameterValidator,
-  type operationStepSlideValidator,
-  type operationStepValidator,
-  type operationToolValidator
-} from "../shared/shared.models";
-import type { MethodType } from "../shared/types";
 import {
   isBatchDissolvable,
   ACTIVE_JOB_STATUSES,
@@ -1066,7 +1068,7 @@ export async function deleteProductionQuantity(
     .where("op.companyId", "=", companyId)
     .executeTakeFirst();
   if (!quantity) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "The production quantity could not be found."
     });
   }
@@ -1079,9 +1081,9 @@ export async function deleteProductionQuantity(
     .forUpdate()
     .executeTakeFirst();
   if (!job)
-    return new NotFoundRefusal({ message: "The job could not be found." });
+    return new NotFoundError({ message: "The job could not be found." });
   if (isJobLocked(job.status))
-    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+    return new RuleError({ message: JOB_LOCKED_MESSAGE });
 
   // The serial completion posting writes the quantity and the unit's
   // "Complete" activity in one transaction, so both rows carry the same
@@ -1113,7 +1115,7 @@ export async function deleteProductionQuantity(
           .execute()
       : [];
   if (completions.length > 1) {
-    return new RuleRefusal({
+    return new RuleError({
       message:
         "This quantity matches more than one unit's completion. Correct it at the unit."
     });
@@ -1129,7 +1131,7 @@ export async function deleteProductionQuantity(
       .where("trackedEntityId", "=", completion.trackedEntityId)
       .executeTakeFirst();
     if (received) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "The unit this quantity completed is already received to inventory."
       });
@@ -1143,7 +1145,7 @@ export async function deleteProductionQuantity(
     .returning("id")
     .execute();
   if (deleted.length === 0) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: "The production quantity changed. Reload the page."
     });
   }
@@ -5974,7 +5976,7 @@ export async function assignJobSerialNumbers(
     "assign-serial-numbers",
     { jobId: args.jobId, at: args.at ?? "jobCreation" },
     assignSerialNumbers,
-    { as: assignSerialNumbersPermission }
+    { as: Permissions.Production.Jobs.Edit }
   );
   if (error) {
     logger.error("Failed to assign serial numbers", { error });
@@ -14797,32 +14799,27 @@ export async function readPlannedOrderForChange(
       .where("companyId", "=", ctx.company.id)
       .executeTakeFirst();
   } catch (err) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the planned order",
       cause: err
     });
   }
-  if (!row) return new NotFoundRefusal({ message: "Planned order not found" });
+  if (!row) return new NotFoundError({ message: "Planned order not found" });
   // The drawer lists one location's planned orders.
   if (row.locationId !== locationId) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: "This planned order is for another location."
     });
   }
   if (row.orderType === "Transfer") {
-    return new RuleRefusal({
+    return new RuleError({
       message: "A Transfer planned order cannot be changed"
     });
   }
-  if (!ctx.can(plannedOrderChangePages[row.orderType])) {
-    return new ForbiddenRefusal({
-      message: `Changing a ${row.orderType} planned order needs Edit on ${
-        row.orderType === "Make" ? "Production" : "Purchasing"
-      } → Material Planning`
-    });
-  }
+  const lacking = ctx.lacks(plannedOrderChangePages[row.orderType]);
+  if (lacking) return lacking;
   if (!isPlannedOrderEditable(row.status)) {
-    return new RuleRefusal({
+    return new RuleError({
       message: `This planned order is ${row.status}: change its ${
         row.orderType === "Make" ? "job" : "purchase order line"
       } instead`
@@ -16436,7 +16433,7 @@ export async function stampSupplierChoices(
       )
   ]);
   if (operations.error || supplierProcesses.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to save the supplier choice",
       cause: operations.error ?? supplierProcesses.error
     });
@@ -16451,12 +16448,12 @@ export async function stampSupplierChoices(
   for (const [operationId, supplierProcessId] of entries) {
     const processId = processOfOperation.get(operationId);
     if (!processId) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: `Operation ${operationId} does not belong to these jobs`
       });
     }
     if (processOfSupplierProcess.get(supplierProcessId) !== processId) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Selected supplier does not belong to the operation's process"
       });
     }
@@ -16476,7 +16473,7 @@ export async function stampSupplierChoices(
   );
   const failed = updates.find((update) => update.error)?.error;
   return failed
-    ? new InternalFailure({
+    ? new InternalError({
         message: "Failed to save the supplier choice",
         cause: failed
       })
@@ -16505,13 +16502,13 @@ export async function moveJobStatus(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error)
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the job",
       cause: job.error
     });
-  if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+  if (!job.data) return new NotFoundError({ message: "Job not found" });
   if (!from.includes(job.data.status))
-    return new RuleRefusal({ message: refusal });
+    return new RuleError({ message: refusal });
 
   const update = await updateJobStatus(ctx.asCaller.supabase, {
     id: jobId,
@@ -16521,13 +16518,13 @@ export async function moveJobStatus(
     fromStatuses: [...from]
   });
   if (update.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to update job status",
       cause: update.error
     });
   }
   if (!update.updated) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: "The job's status changed; reload the job"
     });
   }
@@ -16562,7 +16559,7 @@ export async function refuseForeignProductionEvent(
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (stored.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the time entry",
         cause: stored.error
       });
@@ -16576,14 +16573,14 @@ export async function refuseForeignProductionEvent(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (employee.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the employee",
       cause: employee.error
     });
   }
   return employee.data
     ? null
-    : new RuleRefusal({ message: "Choose an employee of this company" });
+    : new RuleError({ message: "Choose an employee of this company" });
 }
 
 /** Post an ended event's time to the GL; a skip or failure is the reason, not an error. */
@@ -16733,13 +16730,19 @@ export function floorWriteDeps(ctx: ServiceContext) {
 
 // The shop-floor refusals an API caller branches on; each `_tag`, the shared
 // write's own code, goes out as the error's `code`.
-class UnitRequired extends Refusal("UnitRequired", "rule") {}
-class UnitNotOpen extends Refusal("UnitNotOpen", "rule") {}
-class AbilityRequired extends Refusal("AbilityRequired", "forbidden") {}
-class RuleBlocked extends Refusal("RuleBlocked", "rule") {}
-class OverIssue extends Refusal("OverIssue", "conflict") {}
-class ScansRequired extends Refusal("ScansRequired", "rule") {}
-class OperatorRequired extends Refusal("OperatorRequired", "forbidden") {}
+class UnitRequired extends defineServiceError("UnitRequired", "rule") {}
+class UnitNotOpen extends defineServiceError("UnitNotOpen", "rule") {}
+class AbilityRequired extends defineServiceError(
+  "AbilityRequired",
+  "forbidden"
+) {}
+class RuleBlocked extends defineServiceError("RuleBlocked", "rule") {}
+class OverIssue extends defineServiceError("OverIssue", "conflict") {}
+class ScansRequired extends defineServiceError("ScansRequired", "rule") {}
+class OperatorRequired extends defineServiceError(
+  "OperatorRequired",
+  "forbidden"
+) {}
 
 const FLOOR_REFUSALS = {
   UnitRequired,
@@ -16772,7 +16775,7 @@ export function scanShortfallError(
   error: unknown
 ): ServiceError {
   return error
-    ? new InternalFailure({ message, cause: error })
+    ? new InternalError({ message, cause: error })
     : new ScansRequired({ message });
 }
 
@@ -16792,7 +16795,7 @@ export async function floorContext(
 ): Promise<ServiceContext> {
   if (ctx.actor.type === "user") {
     if (employeeId && employeeId !== ctx.actor.userId) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "Send employeeId only with an API key: a signed-in operator records as themselves"
       });
@@ -16818,13 +16821,13 @@ export async function floorContext(
     catch: (error) => error
   });
   if (employee.isErr()) {
-    throw new InternalFailure({
+    throw new InternalError({
       message: "Failed to read the employee",
       cause: employee.error
     });
   }
   if (!employee.value) {
-    throw new NotFoundRefusal({
+    throw new NotFoundError({
       message: "No active employee of this company has that employeeId"
     });
   }
@@ -16883,7 +16886,7 @@ export async function completeTrackedOperation(
   }
 ) {
   if (args.trackingType === "Serial" && args.quantity !== 1) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message:
         "A serial item is completed one unit at a time: send quantity 1 with the unit's trackedEntityId"
     });
@@ -16973,14 +16976,14 @@ export async function finishCompletedOperation(
     catch: (error) => error
   });
   if (finished.isErr()) {
-    throw new InternalFailure({
+    throw new InternalError({
       message:
         "The quantity is recorded, but the operation could not be finished",
       cause: finished.error
     });
   }
   if (!finished.value.ok) {
-    throw new RuleRefusal({
+    throw new RuleError({
       message: `The quantity is recorded, but the operation could not be finished: ${finished.value.message}`
     });
   }
@@ -17079,14 +17082,14 @@ export async function requireOwnRecords(
           .eq("companyId", ctx.company.id)
           .maybeSingle();
         if (row.error) {
-          return new InternalFailure({
+          return new InternalError({
             message: `Failed to verify the ${label}`,
             cause: row.error
           });
         }
         return row.data
           ? null
-          : new NotFoundRefusal({
+          : new NotFoundError({
               message: `The ${label} could not be found. It may have been deleted, or it belongs to another company.`
             });
       })
@@ -17107,13 +17110,13 @@ export async function readUnlockedJobs(ctx: ServiceContext, ids: string[]) {
     .in("id", ids)
     .eq("companyId", ctx.company.id);
   if (jobs.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the jobs",
       cause: jobs.error
     });
   }
   if (jobs.data.some((job) => isJobLocked(job.status))) {
-    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+    return new RuleError({ message: JOB_LOCKED_MESSAGE });
   }
   return jobs.data;
 }
@@ -17136,7 +17139,7 @@ export async function jobChargeNumberRefusal(
   }
 ): Promise<ServiceError | null> {
   const refusal = await chargeNumberError(client, ctx.company.id, job);
-  return refusal ? new ValidationRefusal({ message: refusal.message }) : null;
+  return refusal ? new ValidationError({ message: refusal.message }) : null;
 }
 
 /**
@@ -17181,7 +17184,7 @@ export async function jobBudgetCheck(
       : null
   ]);
   const charge = (job.quantity ?? 0) * Number(cost?.unitCost ?? 0);
-  const budget = await checkProjectBudget(db, ctx.asCaller.supabase, {
+  const budget = await checkProjectBudget(db, {
     companyId,
     source: "job",
     charges: [
@@ -17196,7 +17199,7 @@ export async function jobBudgetCheck(
   });
   if (budget.status === "block") {
     return {
-      refusal: new ConflictRefusal({ message: budget.message }),
+      refusal: new ConflictError({ message: budget.message }),
       note: ""
     };
   }
@@ -17266,13 +17269,13 @@ export async function requireJob(ctx: ServiceContext, jobId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error)
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the job",
       cause: job.error
     });
-  if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+  if (!job.data) return new NotFoundError({ message: "Job not found" });
   if (isJobLocked(job.data.status)) {
-    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+    return new RuleError({ message: JOB_LOCKED_MESSAGE });
   }
   return job.data;
 }
@@ -17469,7 +17472,7 @@ export async function jobMethodReplacementRefusal(
     scope,
     parts
   );
-  return message ? new RuleRefusal({ message: message }) : null;
+  return message ? new RuleError({ message: message }) : null;
 }
 
 /** The same check inside Get Method's transaction, under its row locks. */
@@ -17482,7 +17485,7 @@ async function refuseMethodReplacement(
   const message = await methodReplacementBlocker(trx, companyId, scope, parts, {
     lock: true
   });
-  if (message) throw new ValidationRefusal({ message: message });
+  if (message) throw new ValidationError({ message: message });
 }
 
 /**
@@ -17512,13 +17515,13 @@ export async function recalculateJob(
     )
   ]);
   if (quantities?.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to calculate job quantities",
       cause: quantities.error
     });
   }
   if (dependencies?.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to recalculate job operation dependencies",
       cause: dependencies.error
     });
@@ -17558,14 +17561,14 @@ export async function requireJobChildren(
   ]);
   const failed = method?.error ?? operation?.error;
   if (failed)
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the job",
       cause: failed
     });
   if (method && !method.data)
-    return new NotFoundRefusal({ message: "Make method not found" });
+    return new NotFoundError({ message: "Make method not found" });
   if (operation && !operation.data) {
-    return new NotFoundRefusal({ message: "Operation not found" });
+    return new NotFoundError({ message: "Operation not found" });
   }
   return null;
 }
@@ -17598,13 +17601,13 @@ export async function recalculateMaterialMethod(
       : null
   ]);
   if (requirements.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to recalculate job make method requirements",
       cause: requirements.error
     });
   }
   if (dependencyResult?.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to recalculate job operation dependencies",
       cause: dependencyResult.error
     });
@@ -17660,7 +17663,7 @@ export async function requireBoardReferences(
     companyId: ctx.company.id,
     refs
   });
-  return new NotFoundRefusal({ message: "Not found" });
+  return new NotFoundError({ message: "Not found" });
 }
 
 /** Tell the scheduler once per work center; with none, once, unscoped. */
@@ -17709,11 +17712,11 @@ export async function catchInternal<T>(
   ctx: ServiceContext,
   message: string,
   write: () => Promise<T>
-): Promise<T | InternalFailure> {
+): Promise<T | InternalError> {
   try {
     return await write();
   } catch (err) {
-    return new InternalFailure({ message: message, cause: err });
+    return new InternalError({ message: message, cause: err });
   }
 }
 
@@ -17730,14 +17733,14 @@ export async function readPlanningJob(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (target.error || !target.data) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "Job not found",
       cause: target.error
     });
   }
   // The drawer lists one location's jobs.
   if (target.data.locationId !== locationId) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: "This job is for another location."
     });
   }
@@ -17755,14 +17758,14 @@ export function changedPlanningActions(
   verb: "dismiss" | "reopen" | "assign"
 ) {
   if (result.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: `Failed to ${verb} planning actions`,
       cause: result.error
     });
   }
   const changed = result.data?.length ?? 0;
   if (changed === 0) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: `Nothing to ${verb} — these actions changed since the page loaded`
     });
   }
@@ -17782,15 +17785,15 @@ export async function readInstructionModel(ctx: ServiceContext, id: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (instruction.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the instruction",
       cause: instruction.error
     });
   }
   if (!instruction.data)
-    return new NotFoundRefusal({ message: "Instruction not found" });
+    return new NotFoundError({ message: "Instruction not found" });
   if (!instruction.data.modelUploadId) {
-    return new RuleRefusal({ message: "This instruction has no model" });
+    return new RuleError({ message: "This instruction has no model" });
   }
   return {
     modelUploadId: instruction.data.modelUploadId,
@@ -17800,7 +17803,7 @@ export async function readInstructionModel(ctx: ServiceContext, id: string) {
 
 /** The geometry service is down: no conversion or planning can start. */
 export const geometryServiceDown = (ctx: ServiceContext, work: string) =>
-  new UnavailableRefusal({
+  new UnavailableError({
     message: `The geometry service is unavailable — ${work} can't run right now.`
   });
 
@@ -17899,7 +17902,7 @@ export async function outsideProcessingToReceiveRefusal(
     .orderBy("po.purchaseOrderId")
     .execute();
   if (orders.length === 0) return null;
-  return new RuleRefusal({
+  return new RuleError({
     message: `Outside processing on ${orders.map((order) => order.purchaseOrderId).join(", ")} is still to receive. Receive it, or stop receiving the line, before closing the job.`
   });
 }
@@ -18121,10 +18124,6 @@ export const assignSerialNumbersInput = z.object({
  *
  * Idempotent: it no-ops when the seed is already numbered or already split.
  */
-export const assignSerialNumbersPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof assignSerialNumbersInput>>;
-
 export async function assignSerialNumbers(
   ctx: ServiceContext,
   raw: z.input<typeof assignSerialNumbersInput>
@@ -18141,7 +18140,7 @@ export async function assignSerialNumbers(
       .where("id", "=", jobId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!job) throw new NotFoundRefusal({ message: `Job ${jobId} not found` });
+    if (!job) throw new NotFoundError({ message: `Job ${jobId} not found` });
 
     // 2. Only serial/batch tracked items carry serial numbers
     const item = await trx
@@ -19721,7 +19720,7 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
     of(level: string) {
       const entry = byLevel.get(level);
       if (!entry?.target) {
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `${entry?.itemReadableId ?? level} has no make method that is not archived`
         });
       }
@@ -19943,7 +19942,7 @@ async function readSaveBackSource(
       method.data.parentMaterialId
     );
     if (tree.error || !tree.data[0])
-      throw new NotFoundRefusal({ message: "Job method tree not found" });
+      throw new NotFoundError({ message: "Job method tree not found" });
     let locationId: string | null = null;
     if (parts.billOfMaterial) {
       const job = await single(
@@ -19987,7 +19986,7 @@ async function readSaveBackSource(
     method.data.parentMaterialId
   );
   if (tree.error || !tree.data[0])
-    throw new NotFoundRefusal({ message: "Quote method tree not found" });
+    throw new NotFoundError({ message: "Quote method tree not found" });
   let locationId: string | null = null;
   if (parts.billOfMaterial && type === "quoteLineToItem") {
     const quote = await single(
@@ -20042,8 +20041,7 @@ async function saveBackMethod(
       .where("makeMethod.id", "=", args.targetId)
       .where("makeMethod.companyId", "=", companyId)
       .executeTakeFirst();
-    if (!target)
-      throw new NotFoundRefusal({ message: "Make method not found" });
+    if (!target) throw new NotFoundError({ message: "Make method not found" });
     if (target.requiresConfiguration)
       throw new Error("Cannot override method of configured item");
     const source = await readSaveBackSource(
@@ -20347,9 +20345,8 @@ export const getMethodInput = z.object({
 /** `newQuoteId` is set by quoteToQuote. */
 export type GetMethodResult = { success: boolean; newQuoteId?: string };
 
-export const getMethodPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof getMethodInput>>;
+export const getMethodPermission = Permissions.Production.Jobs
+  .Edit satisfies PermissionRule<z.output<typeof getMethodInput>>;
 
 /** Copies a method (BOM + BOP) between items, quotes and jobs, per `type`. */
 // Configuration rule fields name the rows they configure, joined by ":":
@@ -20856,7 +20853,7 @@ export async function getMethod(
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
       if (!methodTree)
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
 
       // The traversal below runs on a single transaction connection, so any
       // per-node or per-material query is O(tree) sequential roundtrips — on
@@ -22160,7 +22157,7 @@ export async function getMethod(
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
       if (!methodTree)
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
 
       // Loaded ONCE per request, before the transaction — as itemToJob does.
       // This read pages the company's whole itemSupersession table, and it used
@@ -22885,7 +22882,7 @@ export async function getMethod(
         throw new Error("Failed to get quote line");
       }
       if (!ownedQuoteLine.data) {
-        throw new NotFoundRefusal({ message: "Quote line not found" });
+        throw new NotFoundError({ message: "Quote line not found" });
       }
 
       const configurationCodeByField = configurationRules?.data?.reduce<
@@ -22950,7 +22947,7 @@ export async function getMethod(
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
       if (!methodTree)
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
 
       const getLaborAndOverheadRates = getRatesFromWorkCenters(
         workCenters?.data
@@ -23703,7 +23700,7 @@ export async function getMethod(
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
       if (!methodTree)
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
 
       const getLaborAndOverheadRates = getRatesFromWorkCenters(
         workCenters?.data
@@ -24218,7 +24215,7 @@ export async function getMethod(
       }
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree)
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
 
       // A process-only copy of a multi-level job cannot work: the sub-assembly
       // make methods only come into existence on the bill-of-material path, so
@@ -25448,7 +25445,7 @@ export async function getMethod(
 
       const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
       if (!quoteMethodTree)
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
 
       // Loaded ONCE per request, before the transaction — as itemToJob does.
       // This read pages the company's whole itemSupersession table, and it used
@@ -26055,7 +26052,7 @@ export async function getMethod(
       // targetQuoteId is written onto new rows and priced below; bind it to
       // the verified target line rather than trusting the body.
       if (targetQuoteMakeMethod.data.quoteId !== targetQuoteId) {
-        throw new NotFoundRefusal({ message: "Quote line not found" });
+        throw new NotFoundError({ message: "Quote line not found" });
       }
 
       if (
@@ -26076,7 +26073,7 @@ export async function getMethod(
 
       const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
       if (!quoteMethodTree)
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
 
       const quoteMaterialIdToQuoteMaterialId: Record<string, string> = {};
       const quoteMakeMethodIdToQuoteMakeMethodId: Record<string, string> = {};
@@ -26704,7 +26701,7 @@ export async function getMethod(
           const quoteMethodTree = quoteMethodTrees
             .data?.[0] as QuoteMethodTreeItem;
           if (!quoteMethodTree)
-            throw new NotFoundRefusal({ message: "Method tree not found" });
+            throw new NotFoundError({ message: "Method tree not found" });
 
           const quoteMaterialIdToQuoteMaterialId: Record<string, string> = {};
           const quoteMakeMethodIdToQuoteMakeMethodId: Record<string, string> =
@@ -28767,10 +28764,6 @@ async function recalculatePriorities(
   return prioritizedOps;
 }
 
-export const rescheduleJobPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof rescheduleInput>>;
-
 /**
  * Re-plans a job's operations: backward-schedules their dates from the job's due
  * date, flags conflicts, and recalculates priorities on the affected work centers.
@@ -28791,7 +28784,7 @@ export async function rescheduleJob(
     .where("id", "=", jobId)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!owned) throw new NotFoundRefusal({ message: "Job not found" });
+  if (!owned) throw new NotFoundError({ message: "Job not found" });
 
   rescheduleJobLogger.info("Starting a job reschedule", { jobId });
 
@@ -28920,10 +28913,6 @@ const postedNetKey = (lines: Awaited<ReturnType<typeof readPostedNet>>) =>
     .sort()
     .join(";");
 
-export const postProductionEventPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof postProductionEventInput>>;
-
 export const SHOP_LABOR_CATEGORY_REQUIRED =
   "Set a labor category on this person before they record project time";
 
@@ -28979,7 +28968,7 @@ export async function postProductionEvent(
     throw new Error("Failed to fetch production event");
   // Service-role client: a production event outside companyId is a 404.
   if (!productionEvent.data) {
-    throw new NotFoundRefusal({ message: "Production event not found" });
+    throw new NotFoundError({ message: "Production event not found" });
   }
 
   // Every event with a cost posts a journal: Provisional before the
@@ -29052,12 +29041,12 @@ export async function postProductionEvent(
           const hours =
             reverse || !isLabor ? 0 : round((event.duration ?? 0) / 3600);
           if (hours > 0 && !event.employeeId) {
-            throw new ValidationRefusal({
+            throw new ValidationError({
               message: SHOP_LABOR_EMPLOYEE_REQUIRED
             });
           }
           if (hours > 0 && !shopLabor.laborCategoryId) {
-            throw new ValidationRefusal({
+            throw new ValidationError({
               message: SHOP_LABOR_CATEGORY_REQUIRED
             });
           }
@@ -29138,7 +29127,7 @@ export async function postProductionEvent(
       .limit(1)
       .executeTakeFirst();
     if (superseded) {
-      throw new ValidationRefusal({ message: TIME_ENTRY_BEFORE_CUTOVER_ERROR });
+      throw new ValidationError({ message: TIME_ENTRY_BEFORE_CUTOVER_ERROR });
     }
   }
   const reversalLines = event.postedToGL
@@ -29364,7 +29353,7 @@ export async function postProductionEvent(
         postedNetKey(await readPostedNet(trx, companyId, eventReference)) !==
           postedNetKey(reversalLines))
     ) {
-      throw new ConflictRefusal({
+      throw new ConflictError({
         message: PRODUCTION_EVENT_POSTED_CONCURRENTLY_ERROR
       });
     }
@@ -29752,11 +29741,11 @@ async function syncShopTimesheet(
       const sameEmployee =
         wanted !== null &&
         certified.every((entry) => entry.employeeId === wanted.employeeId);
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: shopTimesheetPostedMessage(sameEmployee ? wanted.hours : 0)
       });
     }
-    throw new ValidationRefusal({ message: SHOP_TIMESHEET_SUBMITTED });
+    throw new ValidationError({ message: SHOP_TIMESHEET_SUBMITTED });
   }
 
   const [kept, ...rest] = open;
@@ -29804,9 +29793,6 @@ const recalculateRequirementsLogger = getLogger(
   "production",
   "recalculate"
 );
-export const recalculateRequirementsPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof recalculateInput>>;
 
 /** Re-derives a job's (or one make method's) material and operation quantities. */
 export async function recalculateRequirements(
@@ -29841,7 +29827,7 @@ export async function recalculateRequirements(
 
       // A make method outside companyId is a 404.
       if (!jobMakeMethod) {
-        throw new NotFoundRefusal({ message: "Job make method not found" });
+        throw new NotFoundError({ message: "Job make method not found" });
       }
 
       let parentQuantity = 1;
@@ -29885,7 +29871,7 @@ export async function recalculateRequirements(
 
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) {
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
       }
 
       await db.transaction().execute(async (trx) => {
@@ -29915,7 +29901,7 @@ export async function recalculateRequirements(
       ]);
 
       // A job outside companyId is a 404.
-      if (!job) throw new NotFoundRefusal({ message: "Job not found" });
+      if (!job) throw new NotFoundError({ message: "Job not found" });
 
       // Exactly one root make method, as `.single()` required before.
       const jobMakeMethod = jobMakeMethods[0];
@@ -29929,7 +29915,7 @@ export async function recalculateRequirements(
 
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) {
-        throw new NotFoundRefusal({ message: "Method tree not found" });
+        throw new NotFoundError({ message: "Method tree not found" });
       }
 
       await db.transaction().execute(async (trx) => {
@@ -30567,8 +30553,6 @@ async function cloneReworkOperations(
   };
 }
 
-export { triggerReworkPermission } from "@carbon/api/postings";
-
 /**
  * Sends a job back to an earlier operation: clones the operations from the
  * target up to where the problem was found, then reschedules the job.
@@ -30599,7 +30583,7 @@ export async function triggerRework(
   // 404, not 403: a job in another company must be indistinguishable from a
   // job that does not exist.
   if (!job || job.companyId !== body.companyId) {
-    throw new NotFoundRefusal({ message: "Job not found in this company" });
+    throw new NotFoundError({ message: "Job not found in this company" });
   }
 
   // The same holds for the two operation ids: triggerRework reads, clones and
@@ -30616,7 +30600,7 @@ export async function triggerRework(
     .where("companyId", "=", body.companyId)
     .execute();
   if (operations.length !== operationIds.length) {
-    throw new NotFoundRefusal({
+    throw new NotFoundError({
       message: "Job operation not found in this company"
     });
   }
@@ -30714,7 +30698,7 @@ async function assertUnitsOfMakeMethod(
     (ids.length !== args.quantity ||
       ids.length !== args.trackedEntityIds.length)
   ) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "Select one serial unit for each unit sent to rework"
     });
   }
@@ -30732,7 +30716,7 @@ async function assertUnitsOfMakeMethod(
         .execute()
     : [];
   if (units.length !== ids.length) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "A unit is not a unit of this operation's part on this job"
     });
   }
@@ -30756,14 +30740,12 @@ async function assertUnitsOfMakeMethod(
       .execute();
     const inScope = new Set(scope.map((row) => row.trackedEntityId));
     if (inScope.size > 0 && ids.some((id) => !inScope.has(id))) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "A unit is not part of this operation"
       });
     }
   }
 }
-
-export { triggerCorrectionPermission } from "@carbon/api/postings";
 
 /**
  * Sends units through one of the job's corrections: inserts the correction's
@@ -30787,7 +30769,7 @@ export async function triggerCorrection(
     .where("id", "=", input.jobId)
     .executeTakeFirst();
   if (!job || job.companyId !== companyId) {
-    throw new NotFoundRefusal({ message: "Job not found in this company" });
+    throw new NotFoundError({ message: "Job not found in this company" });
   }
 
   const triggeringOperation = await db
@@ -30798,7 +30780,7 @@ export async function triggerCorrection(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (!triggeringOperation) {
-    throw new NotFoundRefusal({
+    throw new NotFoundError({
       message: "Job operation not found in this company"
     });
   }
@@ -30811,10 +30793,10 @@ export async function triggerCorrection(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (!correction) {
-    throw new NotFoundRefusal({ message: "Correction not found on this job" });
+    throw new NotFoundError({ message: "Correction not found on this job" });
   }
   if (correction.jobMakeMethodId !== triggeringOperation.jobMakeMethodId) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "The correction belongs to another part of this job"
     });
   }
@@ -30830,7 +30812,7 @@ export async function triggerCorrection(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (makeMethod?.requiresSerialTracking) {
-      throw new ValidationRefusal({ message: "Choose the unit to correct" });
+      throw new ValidationError({ message: "Choose the unit to correct" });
     }
   }
   await assertCompanyRecords(
@@ -30851,7 +30833,7 @@ export async function triggerCorrection(
   const definition =
     correction.definition as unknown as JobCorrectionDefinition;
   if (definition?.version !== 1 || definition.operations.length === 0) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "The correction has no operations"
     });
   }
@@ -30901,7 +30883,7 @@ export async function triggerCorrection(
         (use) => Number(use.uses) >= correction.maxAttempts!
       );
       if (overLimit) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `This unit has used "${correction.name}" ${overLimit.uses} times, its limit. Scrap it or raise a quality issue.`
         });
       }
@@ -31504,7 +31486,7 @@ async function assertEligible(
     .where("companyId", "=", companyId)
     .execute();
   if (operations.length !== jobOperationIds.length) {
-    throw new NotFoundRefusal({ message: "One or more operations not found" });
+    throw new NotFoundError({ message: "One or more operations not found" });
   }
   const processId = expectedProcessId ?? operations[0]!.processId;
   const process = await trx
@@ -31789,7 +31771,7 @@ export function planBatchSerialRun(args: {
   );
   const scopedIds = new Set(units.map((unit) => unit.id));
   const ambiguousHistory = () =>
-    new ValidationRefusal({
+    new ValidationError({
       message:
         "Earlier production does not identify one serial for each completed unit. Review this operation's production and traceability before completing the batch."
     });
@@ -31842,7 +31824,7 @@ export function planBatchSerialRun(args: {
     member.quantity > balance ||
     member.scrapQuantity
   ) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message:
         (holds[0]
           ? `Serial units are on hold for issue ${holds[0].issueNumber}. `
@@ -32255,7 +32237,7 @@ async function recordEligibleBatchSerials(
  * A batch completed already: a duplicate submit landed. `alreadyCompleted` tells
  * MES to report the work done, not failed.
  */
-class BatchAlreadyCompleted extends Refusal(
+class BatchAlreadyCompleted extends defineServiceError(
   "BatchAlreadyCompleted",
   "conflict"
 )<{
@@ -32355,7 +32337,7 @@ async function completeBatch(
       .forUpdate()
       .executeTakeFirst();
     if (!batch)
-      throw new NotFoundRefusal({ message: `Batch ${batchId} was not found` });
+      throw new NotFoundError({ message: `Batch ${batchId} was not found` });
 
     if (batch.status === "Completed") {
       throw new BatchAlreadyCompleted({
@@ -32381,7 +32363,7 @@ async function completeBatch(
     const holdUnits = settings?.holdUnitsWithOpenIssues === true;
     const closed = findClosedBatchJob(jobs, memberIds, holdUnits);
     if (closed)
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Job ${closed.jobId} is ${closed.status}. Review the batch before completing it.`
       });
     // Phase 1 records the members' good quantity, which can finish them: step
@@ -32394,7 +32376,7 @@ async function completeBatch(
           .filter((m) => m.quantity > 0)
           .map((m) => m.jobOperationId)
       });
-      if (outOfOrder) throw new RuleRefusal({ message: outOfOrder });
+      if (outOfOrder) throw new RuleError({ message: outOfOrder });
     }
 
     // A member can name the serial its output belongs to. Check before
@@ -32527,7 +32509,7 @@ async function completeBatch(
       .where("companyId", "=", companyId)
       .execute();
     if (operations.length === 0)
-      throw new NotFoundRefusal({ message: "Batch not found or empty" });
+      throw new NotFoundError({ message: "Batch not found or empty" });
 
     // Reject dupes / unknown ids / omitted members — any would corrupt
     // quantities or material issue. Included AND excluded together must cover
@@ -32874,10 +32856,6 @@ async function completeBatch(
   };
 }
 
-export const batchOperationPermission = {
-  "production.batches": "Edit"
-} satisfies PermissionRule<z.output<typeof batchOperationsInput>>;
-
 /** Job-operation batches: create, change membership, release, dissolve and complete. */
 export async function batchOperation(
   ctx: ServiceContext,
@@ -33051,7 +33029,7 @@ export async function batchOperation(
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
           .executeTakeFirst();
-        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
+        if (!batch) throw new NotFoundError({ message: "Batch not found" });
         // Membership is mutable while the batch is staged (Planned) or on
         // the floor but unstarted (Active); the production-event check below
         // is what actually freezes it.
@@ -33136,7 +33114,7 @@ export async function batchOperation(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
+        if (!batch) throw new NotFoundError({ message: "Batch not found" });
         if (batch.status !== "Planned" && batch.status !== "Active") {
           throw new Error(
             `Cannot remove operations from a batch with status ${batch.status}`
@@ -33194,7 +33172,7 @@ export async function batchOperation(
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
           .executeTakeFirst();
-        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
+        if (!batch) throw new NotFoundError({ message: "Batch not found" });
         await assertCompanyRecords(
           trx,
           "workCenter",
@@ -33256,7 +33234,7 @@ export async function batchOperation(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
+        if (!batch) throw new NotFoundError({ message: "Batch not found" });
         if (batch.status !== "Planned") {
           throw new Error(`Cannot release a batch with status ${batch.status}`);
         }
@@ -33307,7 +33285,7 @@ export async function batchOperation(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
+        if (!batch) throw new NotFoundError({ message: "Batch not found" });
         if (batch.status !== "Active") {
           throw new Error(
             `Cannot unrelease a batch with status ${batch.status}`
@@ -33360,7 +33338,7 @@ export async function batchOperation(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
+        if (!batch) throw new NotFoundError({ message: "Batch not found" });
         if (!isBatchDissolvable(batch.status)) {
           throw new Error(
             `Cannot dissolve a batch with status ${batch.status}`
@@ -33551,7 +33529,7 @@ export async function demandProjectionFormWeeks(
  */
 export function forecastEntitlementRefusal(ctx: ServiceContext, err: unknown) {
   if (!(err instanceof EntitlementError)) throw err;
-  return new EntitlementRefusal({
+  return new EntitlementError({
     message: defaultUpgradeMessage(resolveRequirement({ feature: "FORECAST" }))
   });
 }
@@ -33628,7 +33606,7 @@ export async function planDemandProjections(
     { companyId: ctx.company.id, userId: ctx.auditUserId }
   );
   if ("refusal" in planned)
-    return new ValidationRefusal({ message: planned.refusal });
+    return new ValidationError({ message: planned.refusal });
   return planned.rows;
 }
 
@@ -33676,7 +33654,7 @@ export async function refuseDemandProjectionsOnOldWeeks(
       stale.map((week) => week.periodId)
     )
     .execute();
-  return new ConflictRefusal({
+  return new ConflictError({
     message:
       "The planning week start day changed during the save. Reload the forecast and check its weeks."
   });
@@ -33700,7 +33678,7 @@ export async function clearDemandProjections(
       futurePeriodIds: formWeeks.map((week) => week.id)
     });
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete demand forecasts",
         cause: deleted.error
       });
@@ -33734,7 +33712,7 @@ export async function writeDemandProjections(
       rows.map(({ weekStart: _weekStart, ...row }) => row)
     );
     if (written.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to save demand forecasts",
         cause: written.error
       });
@@ -33942,10 +33920,10 @@ export async function reviewProductionRecordVersion(
     .forNoKeyUpdate()
     .executeTakeFirst();
   if (!job) {
-    return new NotFoundRefusal({ message: "The job could not be found." });
+    return new NotFoundError({ message: "The job could not be found." });
   }
   if (!isProductionRecordReviewable(job.status)) {
-    return new RuleRefusal({
+    return new RuleError({
       message: "Review opens when the Job is completed."
     });
   }
@@ -33962,12 +33940,12 @@ export async function reviewProductionRecordVersion(
   const reason = args.correctionReason?.trim() || null;
 
   if (!reviewed && confirmed && reason === null) {
-    return new ValidationRefusal({ message: "A correction needs a reason." });
+    return new ValidationError({ message: "A correction needs a reason." });
   }
 
   const live = await loadProductionRecord(db, companyId, jobId, { timeZone });
   if (!live) {
-    return new NotFoundRefusal({ message: "The job could not be found." });
+    return new NotFoundError({ message: "The job could not be found." });
   }
 
   if (reviewed) {
@@ -33988,7 +33966,7 @@ export async function reviewProductionRecordVersion(
       .returning(["id"])
       .executeTakeFirst();
     if (!updated) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The production record changed. Reload the page."
       });
     }
@@ -34040,10 +34018,10 @@ export async function confirmProductionRecordVersion(
     .forNoKeyUpdate()
     .executeTakeFirst();
   if (!job) {
-    return new NotFoundRefusal({ message: "The job could not be found." });
+    return new NotFoundError({ message: "The job could not be found." });
   }
   if (!isProductionRecordReviewable(job.status)) {
-    return new RuleRefusal({
+    return new RuleError({
       message: "Confirm opens when the Job is completed."
     });
   }
@@ -34057,17 +34035,17 @@ export async function confirmProductionRecordVersion(
     .forUpdate()
     .executeTakeFirst();
   if (!record) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "The production record could not be found."
     });
   }
   if (record.status !== "Reviewed") {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: "Only a reviewed production record can be confirmed."
     });
   }
   if (record.snapshotHash !== expectedHash) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message:
         "The production record changed since you opened it. Reload the page."
     });
@@ -34075,7 +34053,7 @@ export async function confirmProductionRecordVersion(
 
   const live = await loadProductionRecord(db, companyId, jobId, { timeZone });
   if (!live || productionRecordChanged(record, live)) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: "The Job changed since the review. Review it again."
     });
   }
@@ -34114,7 +34092,7 @@ export async function confirmProductionRecordVersion(
     .returning(["id"])
     .executeTakeFirst();
   if (!confirmedRow) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message: "The production record changed. Reload the page."
     });
   }
@@ -34605,7 +34583,7 @@ export async function createPlannedJobs(
   const db = ctx.asSystem.pg;
 
   if (items.some((item) => item.orders.some((o) => o.existingId))) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "Existing jobs are changed from the Open Jobs list"
     });
   }
@@ -34637,7 +34615,7 @@ export async function createPlannedJobs(
       itemIds,
       error: ownedLocation.error ?? ownedItems.error
     });
-    return new NotFoundRefusal({ message: "Not found" });
+    return new NotFoundError({ message: "Not found" });
   }
   const readableIdByItem = new Map(
     ownedItems.data.map((item) => [
@@ -34669,7 +34647,7 @@ export async function createPlannedJobs(
       segmentIds: segments.unknownIds,
       error: segments.error
     });
-    return new NotFoundRefusal({ message: "Project not found" });
+    return new NotFoundError({ message: "Project not found" });
   }
 
   const createdJobs: { itemId: string; id: string; readableId: string }[] = [];
@@ -34720,8 +34698,7 @@ export async function createPlannedJobs(
     itemIds: items.flatMap((item) => (item.orders.length > 0 ? [item.id] : [])),
     companyId
   });
-  if (unreleased.error)
-    return new InternalFailure({ message: unreleased.error });
+  if (unreleased.error) return new InternalError({ message: unreleased.error });
   const heldByChangeNotice = new Map(
     unreleased.data.map((held) => [held.itemId, held])
   );
@@ -34972,7 +34949,7 @@ export async function createPlannedJobs(
     ...pastStartRefusalMessages(refusedOrders, readableIdOf, today)
   ];
   if (problems.length > 0 && processedItems === 0) {
-    return new RuleRefusal({
+    return new RuleError({
       message: nothingOrderedMessage("jobs", problems, errors.length === 0)
     });
   }

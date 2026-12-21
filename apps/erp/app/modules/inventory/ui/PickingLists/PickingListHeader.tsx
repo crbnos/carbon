@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -80,7 +81,7 @@ const PickingListHeader = () => {
 
   const isClosed = isPickingListLocked(status);
   const isSubmitting = statusFetcher.state !== "idle";
-  const canUpdate = permissions.has({ "inventory.pickingLists": "Edit" });
+  const canUpdate = permissions.has(Permissions.Inventory.PickingLists.Edit);
   const hasPickedLines = (routeData.pickingListLines ?? []).some(
     (l) => Number(l.quantityPicked ?? 0) > 0
   );
@@ -131,7 +132,7 @@ const PickingListHeader = () => {
               <DropdownMenuItem
                 disabled={
                   isSubmitting ||
-                  !permissions.has({ "inventory.pickingLists": "Full" })
+                  !permissions.has(Permissions.Inventory.PickingLists.Full)
                 }
                 onClick={() => submitStatus("Draft")}
               >
@@ -155,7 +156,7 @@ const PickingListHeader = () => {
               disabled={
                 status !== "Draft" ||
                 hasPickedLines ||
-                !permissions.has({ "inventory.pickingLists": "Full" }) ||
+                !permissions.has(Permissions.Inventory.PickingLists.Full) ||
                 !permissions.is("employee")
               }
               destructive

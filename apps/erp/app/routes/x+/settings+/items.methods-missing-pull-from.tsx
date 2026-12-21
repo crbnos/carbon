@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Drawer,
   DrawerBody,
@@ -23,9 +24,10 @@ import { path } from "~/utils/path";
 import { pageInMemory } from "~/utils/query";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "settings.items": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Settings.Items.View
+  );
 
   const methods = await getActiveMethodsMissingPullFrom(
     getDatabaseClient(),

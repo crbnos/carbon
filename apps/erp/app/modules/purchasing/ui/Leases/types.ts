@@ -9,7 +9,7 @@ import type {
   getLeasePayments,
   getLeaseRelatedDocuments,
   getLeaseSchedule
-} from "../../purchasing.service";
+} from "~/modules/purchasing/purchasing.service";
 
 type Enums = Database["public"]["Enums"];
 

@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getMountIntegration,
   readMountNcConfig,
@@ -29,9 +30,10 @@ export const config = {
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const integration = await getMountIntegration(client, companyId);
   const row = integration.data?.[0];

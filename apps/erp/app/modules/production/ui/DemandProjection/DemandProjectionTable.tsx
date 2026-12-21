@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Combobox,
   DropdownMenu,
@@ -35,9 +36,9 @@ import ItemThumbnail from "~/components/ItemThumbnail";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import type { DemandProjection } from "~/modules/production/types";
 import { usePlanningWeekLabel } from "~/modules/production/ui/Planning/usePlanningWeekLabel";
 import { path } from "~/utils/path";
-import type { DemandProjection } from "../../types";
 
 type DemandProjectionsTableProps = {
   data: DemandProjection[];
@@ -162,9 +163,9 @@ const DemandProjectionsTable = memo(
           id: "actions",
           header: "",
           cell: ({ row }) => {
-            const canDelete = permissions.has({
-              "production.demandForecasts": "Full"
-            });
+            const canDelete = permissions.has(
+              Permissions.Production.DemandForecasts.Full
+            );
             if (!canDelete) return null;
 
             return (
@@ -246,9 +247,9 @@ const DemandProjectionsTable = memo(
                   window.location.href = getLocationPath(selected);
                 }}
               />
-              {permissions.has({ "production.demandForecasts": "Create" }) && (
-                <New label={t`Part`} to={`new?${params.toString()}`} />
-              )}
+              {permissions.has(
+                Permissions.Production.DemandForecasts.Create
+              ) && <New label={t`Part`} to={`new?${params.toString()}`} />}
             </div>
           }
         />

@@ -2,12 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { serviceJobEditPermission } from "@carbon/api/postings";
 import { assertIsPost, error, success, useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getDocumentType, storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { useAction, useRevalidator } from "@carbon/query";
@@ -123,9 +125,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "mes.service": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Mes.Service.View
+  );
   const { jobId } = params;
   if (!jobId) throw new Error("Service job is required");
 
@@ -188,9 +191,10 @@ const TECHNICIAN_FIELDS = ["findings", "resolution", "repairable"] as const;
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "mes.service": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.all(serviceJobEditPermission, Permissions.Mes.Service.View)
+  );
   const { jobId } = params;
   if (!jobId) {
     return data(
@@ -209,7 +213,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
     const returned = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       { type: "serviceJobUnconsume", serviceJobItemId }
     );
     if (returned.error) {

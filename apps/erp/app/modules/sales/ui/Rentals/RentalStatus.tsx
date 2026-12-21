@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import type { RentalEquipmentStatus } from "../../sales.utils";
+import type { RentalEquipmentStatus } from "~/modules/sales/sales.utils";
 import type {
   RentalAgreementLineStatusType,
   RentalAgreementStatusType,

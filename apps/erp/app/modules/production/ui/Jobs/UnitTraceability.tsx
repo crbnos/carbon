@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -45,7 +46,7 @@ import {
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import type { getUnitTraceability } from "~/modules/inventory/inventory.service";
-import { traceabilityCorrectionValidator } from "../../production.models";
+import { traceabilityCorrectionValidator } from "~/modules/production/production.models";
 
 type Traceability = Awaited<ReturnType<typeof getUnitTraceability>>;
 type Line = Traceability["lines"][number];
@@ -59,9 +60,9 @@ export default function UnitTraceability({
 }) {
   const moving = useDrawerItem<TraceEvent>();
   const linking = useDisclosure();
-  const canCorrect = usePermissions().has({
-    "production.traceabilityCorrections": "Edit"
-  });
+  const canCorrect = usePermissions().has(
+    Permissions.Production.TraceabilityCorrections.Edit
+  );
   const { locale } = useLocale();
   const formatter = useNumberFormatter(SCALE_FORMAT);
   const lineById = new Map(lines.map((line) => [line.id, line]));

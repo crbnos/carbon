@@ -17,8 +17,8 @@ import {
 } from "@xyflow/react";
 import { useEffect, useMemo } from "react";
 import "@xyflow/react/dist/style.css";
+import type { CostCenterTreeNode } from "~/modules/accounting/types";
 import { getLayoutedElements } from "~/modules/settings/ui/Companies/layout-utils";
-import type { CostCenterTreeNode } from "../../types";
 import { CostCenterNode } from "./CostCenterNode";
 
 const nodeTypes: NodeTypes = {

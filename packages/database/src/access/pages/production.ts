@@ -54,6 +54,7 @@ export const PAGES = [
     label: "Traceability Corrections",
     maxLevel: "Edit",
     tables: [],
+    exactReads: true,
     paths: ["/x/job/$jobId/unit"],
     alsoNeeds: ["production.jobs"]
   },

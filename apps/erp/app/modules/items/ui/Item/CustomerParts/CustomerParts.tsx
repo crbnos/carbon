@@ -26,8 +26,8 @@ import { CustomerAvatar, New } from "~/components";
 import { EditableText } from "~/components/Editable";
 import Grid from "~/components/Grid";
 import { NewPlacementContext } from "~/components/New";
+import type { CustomerPart } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { CustomerPart } from "../../../types";
 import useCustomerParts from "./useCustomerParts";
 
 type CustomerPartsProps = {

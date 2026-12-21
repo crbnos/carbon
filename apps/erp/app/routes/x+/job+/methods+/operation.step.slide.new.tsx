@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -20,7 +21,9 @@ export async function action({ request }: ActionFunctionArgs) {
   const isUpdate = Boolean(formData.get("id"));
   const { client, companyId, userId } = await authorize(
     request,
-    isUpdate ? { "production.jobs": "Edit" } : { "production.jobs": "Create" }
+    isUpdate
+      ? Permissions.Production.Jobs.Edit
+      : Permissions.Production.Jobs.Create
   );
 
   const validation = await validator(operationStepSlideValidator).validate(

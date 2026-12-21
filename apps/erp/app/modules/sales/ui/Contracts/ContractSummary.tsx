@@ -26,12 +26,12 @@ import {
   useQuantityFormatter
 } from "~/hooks";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { path } from "~/utils/path";
 import {
   isProjectBillingMethod,
   projectContractFunded
-} from "../../sales.models";
-import { untaxedContractInvoices } from "../../sales.utils";
+} from "~/modules/sales/sales.models";
+import { untaxedContractInvoices } from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
 import { scheduleRows, toContractLineTerms } from "./contractTerms";
 import type { Contract, ContractLine, ContractRouteData } from "./types";

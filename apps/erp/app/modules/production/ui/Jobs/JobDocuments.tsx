@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import {
   convertKbToString,
   downloadUrl,
@@ -81,8 +82,8 @@ const useJobDocuments = ({
   const { company } = useUser();
   const submit = useSubmit();
 
-  const canDelete = permissions.has({ "production.jobs": "Full" });
-  const canUpdate = permissions.has({ "production.jobs": "Edit" });
+  const canDelete = permissions.has(Permissions.Production.Jobs.Full);
+  const canUpdate = permissions.has(Permissions.Production.Jobs.Edit);
 
   const getPath = useCallback(
     (file: { name: string }, bucket: "job" | "parts" = "job") => {
@@ -664,7 +665,7 @@ const JobDocumentForm = ({
 
   return (
     <File
-      isDisabled={!permissions.has({ "production.jobs": "Edit" })}
+      isDisabled={!permissions.has(Permissions.Production.Jobs.Edit)}
       leftIcon={<LuUpload />}
       onChange={(e) => uploadFiles(e)}
       multiple

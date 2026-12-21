@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ForbiddenRefusal, InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { Permissions } from "@carbon/database/access";
 import { Result } from "@carbon/database/postgrest";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
+import { InternalError } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -50,7 +51,7 @@ export const regenerateModelThumbnail = defineServiceFn({
       .eq("companyId", companyId)
       .not("thumbnailPath", "is", null);
     if (owned.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the parts",
         cause: owned.error
       });
@@ -60,12 +61,6 @@ export const regenerateModelThumbnail = defineServiceFn({
       const refused = await ctx.check(itemRule("Edit", { id: "ids" }), {
         ids: owned.data.map((item) => item.id)
       });
-      if (refused?.category === "forbidden") {
-        return new ForbiddenRefusal({
-          message:
-            "Replacing an item's thumbnail needs permission to update the item"
-        });
-      }
       if (refused) return refused;
       const cleared = await ctx.asCaller.supabase
         .from("item")
@@ -73,7 +68,7 @@ export const regenerateModelThumbnail = defineServiceFn({
         .eq("modelUploadId", modelUploadId)
         .eq("companyId", companyId);
       if (cleared.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to clear the part's thumbnail",
           cause: cleared.error
         });
@@ -171,7 +166,7 @@ export const cancelModelOptimize = defineServiceFn({
       .in("optimizeStatus", ["Queued", "Processing"])
       .select("id");
     if (cancelled.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to cancel the optimisation",
         cause: cancelled.error
       });
@@ -235,7 +230,7 @@ export const recordDocumentDownload = defineServiceFn({
         userId: ctx.auditUserId
       });
     if (recorded.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to record the download",
         cause: recorded.error
       });
@@ -256,7 +251,7 @@ export const recordDocumentDownload = defineServiceFn({
  */
 export const deleteDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { documents: "Full" },
+  permission: Permissions.Documents.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -272,7 +267,7 @@ export const deleteDocument = defineServiceFn({
  */
 export const getDocument = defineServiceFn({
   input: z.looseObject({ documentId: z.string() }),
-  permission: { documents: "View" },
+  permission: Permissions.Documents.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -299,7 +294,7 @@ export const getDocument = defineServiceFn({
  */
 export const getDocumentDownloadUrl = defineServiceFn({
   input: z.object({ documentId: z.string().min(1) }),
-  permission: { documents: "View" },
+  permission: Permissions.Documents.View,
   async run(ctx, { documentId }) {
     return service.documentDownloadUrl(ctx, documentId);
   }
@@ -328,7 +323,7 @@ export const getDocuments = defineServiceFn({
     recent: z.boolean().optional(),
     active: z.boolean()
   }),
-  permission: { documents: "View" },
+  permission: Permissions.Documents.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -348,7 +343,7 @@ export const getDocuments = defineServiceFn({
  */
 export const getDocumentExtensions = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { documents: "View" },
+  permission: Permissions.Documents.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -367,7 +362,7 @@ export const getDocumentExtensions = defineServiceFn({
  */
 export const getDocumentLabels = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { documents: "View" },
+  permission: Permissions.Documents.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -387,7 +382,7 @@ export const getDocumentLabels = defineServiceFn({
  */
 export const moveDocumentToTrash = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { documents: "Edit" },
+  permission: Permissions.Documents.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -410,7 +405,7 @@ export const moveDocumentToTrash = defineServiceFn({
  */
 export const restoreDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { documents: "Edit" },
+  permission: Permissions.Documents.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -469,7 +464,7 @@ export const createDocument = defineServiceFn({
       .optional(),
     sourceDocumentId: z.string().optional()
   }),
-  permission: { documents: "Create" },
+  permission: Permissions.Documents.Create,
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
@@ -531,7 +526,7 @@ export const updateDocument = defineServiceFn({
       id: z.string().describe("The document to update.").optional()
     })
     .required({ id: true }),
-  permission: { documents: "Edit" },
+  permission: Permissions.Documents.Edit,
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
@@ -566,7 +561,7 @@ export const createDocumentUploadUrl = defineServiceFn({
     entityId: z.string(),
     name: z.string()
   }),
-  permission: { documents: "Create" },
+  permission: Permissions.Documents.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -626,7 +621,7 @@ export const insertUploadedDocument = defineServiceFn({
       .optional(),
     sourceDocumentId: z.string().optional()
   }),
-  permission: { documents: "Create" },
+  permission: Permissions.Documents.Create,
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.path);
     if (foreign) return foreign;
@@ -650,7 +645,7 @@ export const insertUploadedDocument = defineServiceFn({
  */
 export const updateDocumentFavorite = defineServiceFn({
   input: z.looseObject({ id: z.string(), favorite: z.boolean() }),
-  permission: { documents: "Edit" },
+  permission: Permissions.Documents.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -677,7 +672,7 @@ export const updateDocumentLabels = defineServiceFn({
     documentId: z.string().min(20),
     labels: z.array(z.string().min(1).max(50)).optional()
   }),
-  permission: { documents: "Edit" },
+  permission: Permissions.Documents.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -711,7 +706,7 @@ export const insertDocumentExtraction = defineServiceFn({
     sourceDocument: z.string(),
     sourceDocumentId: z.string().optional()
   }),
-  permission: { documents: "Create" },
+  permission: Permissions.Documents.Create,
   async run(ctx, input) {
     const foreign = service.refuseForeignPath(ctx, input.storagePath);
     if (foreign) return foreign;

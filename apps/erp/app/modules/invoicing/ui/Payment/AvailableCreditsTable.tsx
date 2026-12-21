@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Card,
@@ -77,7 +78,7 @@ const AvailableCreditsTable = ({
   const fetcher = useFetcher();
   const currencyFormatter = useCurrencyFormatter({ currency });
   const currencyDecimals = useCurrencyDecimals(currency);
-  const canEdit = permissions.has({ "invoicing.payments": "Edit" });
+  const canEdit = permissions.has(Permissions.Invoicing.Payments.Edit);
 
   const balanceByInvoice = useMemo(
     () => new Map(openInvoices.map((i) => [i.id, i])),

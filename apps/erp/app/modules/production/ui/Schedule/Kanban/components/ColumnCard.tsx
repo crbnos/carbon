@@ -23,8 +23,12 @@ import type { ComponentType } from "react";
 import { useMemo } from "react";
 import { LuGripVertical } from "react-icons/lu";
 import { Link } from "react-router";
+import type {
+  Column,
+  Item,
+  Progress
+} from "~/modules/production/ui/Schedule/Kanban/types";
 import { path } from "~/utils/path";
-import type { Column, Item, Progress } from "../types";
 import { ItemCard } from "./ItemCard";
 
 type CardComponentProps<T extends Item> = {

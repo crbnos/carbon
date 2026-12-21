@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -175,7 +176,7 @@ const InventoryCountsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "inventory.inventoryCount": "Full" }) ||
+                !permissions.has(Permissions.Inventory.InventoryCount.Full) ||
                 row.status === "Posted"
               }
               destructive
@@ -202,7 +203,7 @@ const InventoryCountsTable = memo(
           count={count}
           defaultColumnPinning={{ left: ["inventoryCountId"] }}
           primaryAction={
-            permissions.has({ "inventory.inventoryCount": "Create" }) && (
+            permissions.has(Permissions.Inventory.InventoryCount.Create) && (
               <New label={t`Inventory Count`} to={path.to.newInventoryCount} />
             )
           }
