@@ -2271,7 +2271,7 @@ const OPEN_SUPPLY_PO_STATUSES = new Set([
 /**
  * Government contracting Phase 5b: every pool account number is a posting
  * account of the chart, names and sequences are unique, and one account is
- * Cost of at most one pool (decision B4, the unique index the tier would hit).
+ * Cost of at most one pool (the unique index the tier would hit).
  */
 export function indirectPools(ctx: ValidationCtx): void {
   const { dataset, fail } = ctx;
@@ -6398,7 +6398,7 @@ function projectElementChecks(
       fail(`${at}: the target date is before the start date`);
     }
     if (element.earnedValueTechnique) {
-      // The nearest control account above it makes it a work package (C7).
+      // The nearest control account above it makes it a work package.
       let parentKey = element.parentKey;
       const seen = new Set<string>();
       let found = false;

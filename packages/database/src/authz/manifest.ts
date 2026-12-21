@@ -934,10 +934,10 @@ export const manifest = {
   }),
   // Written only by the job pause interceptor: read-only through the API.
   jobPause: policies({ select: inCompany("companyId", "employee") }),
-  // Provisional and Superseded are the accounting cutover's automatic statuses
-  // (.ai/specs/implemented/2026-10-08-accounting-cutover.md): only the posting
-  // server functions and the enable write them, as the service connection. A
-  // user never creates a journal in either status nor moves one into it.
+  // Provisional and Superseded are the accounting cutover's automatic statuses:
+  // only the posting server functions and the enable write them, as the service
+  // connection. A user never creates a journal in either status nor moves one
+  // into it.
   journal: policies({
     select: inCompany("companyId", "view"),
     insert: and(

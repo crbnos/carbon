@@ -23,7 +23,7 @@ import {
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
 /**
- * Weekly reconciliation cron (posting sync, v3 spec §5 / v4 Pillar E) —
+ * Weekly reconciliation cron (posting sync) —
  * presence drift detection plus the per-period × per-account tie-out.
  *
  * Every Monday 03:00 UTC, per active accounting connection (any provider)

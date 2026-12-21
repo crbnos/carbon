@@ -124,4 +124,4 @@ A popover-based dropdown with a scroll area, used in a drawer or dialog, stops `
 
 ## See also
 
-- `packages/react/AGENTS.md`, `packages/testing/AGENTS.md`, `.ai/ds-rules.md`, `.claude/skills/carbon-design/SKILL.md`
+- `packages/react/AGENTS.md`, `packages/testing/AGENTS.md`, `.claude/skills/carbon-design/SKILL.md`

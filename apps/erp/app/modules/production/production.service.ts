@@ -6800,7 +6800,7 @@ export async function upsertJobOperationParameter(
  * now the backward need-by target, so max(op.dueDate) ≈ the job due date —
  * answering "when will it be done?" with the ask, not a forecast. Before the
  * first regen the promise date is simply null.
- * Implements the §7 `{ date, confidence? }` contract — confidence is a string
+ * Returns `{ date, confidence? }` — confidence is a string
  * enum, "low" when the schedule may not hold (a conflicted op or a pending
  * replan) and "scheduled" otherwise.
  */
@@ -9305,7 +9305,7 @@ export async function notifyScheduleInputsChanged(
   }
 }
 
-// --- Job operation batching (spec: .ai/specs/implemented/2026-08-21-job-operation-batching.md) ---
+// --- Job operation batching ---
 // Execution lives in MES (the operation view's batch mode); ERP composes
 // batches on the schedule board, mutates them via the batch-operations server fn,
 // and lists past/active batches at /x/production/batches.
@@ -13660,7 +13660,7 @@ export async function getJobMaterialSupplyJobLines(
   }));
 }
 
-// ── Planning actions (spec §P1) ────────────────────────────────────────────
+// ── Planning actions ────────────────────────────────────────────
 // Persisted MRP action messages (`planningActionType`). Written diff-write by
 // generatePlanningActions (@carbon/planning);
 // these are the app-side reads and worklist mutations.
@@ -17143,7 +17143,7 @@ export async function jobChargeNumberRefusal(
  * Contracting 5c, C4 and C5). The job charges quantity × the item's unit cost
  * to the project; a saved job (`jobId`) less its cost already in the project
  * ledger, which the check counts as actual cost. Burden rows are left out, as
- * in the check (C3). Block refuses the job (`conflict`, shown on the
+ * in the check. Block refuses the job (`conflict`, shown on the
  * quantity); Warn returns the overrun as a note for the success message.
  */
 export async function jobBudgetCheck(
@@ -18367,7 +18367,6 @@ const normalizeOperationType = (value: unknown) =>
 // Copy the reference slides (grandchild) of copied operation steps: each source
 // step's slides go to every step copied from it, so an operation copied twice
 // gives both copies its slides. A no-op when there are no slides.
-// See .ai/specs/2026-07-14-mes-execution-views.md §4.
 async function copyStepSlides(
   trx: Transaction<KyselyDatabase>,
   steps: { sourceStepId: string; stepId: string }[],
@@ -29029,8 +29028,8 @@ export async function postProductionEvent(
   const costAccount =
     projectCharge?.accountId ?? accountDefaults.workInProgressAccount;
 
-  // Shop labor on a project is priced by the employee's labor category
-  // (D37), and under DCAA it is the employee's certified time (D38). Read
+  // Shop labor on a project is priced by the employee's labor category,
+  // and under DCAA it is the employee's certified time. Read
   // once per event with a project charge — a Machine event too, so an edit
   // that turns labor into machine time removes the labor's timesheet entry.
   const shopLabor = projectCharge
@@ -29038,7 +29037,7 @@ export async function postProductionEvent(
     : null;
   const isLabor = event.type !== "Machine";
 
-  // DCAA timekeeping (D38): project labor is certified time. The Labor leg
+  // DCAA timekeeping: project labor is certified time. The Labor leg
   // is skipped; the hours go to the employee's timesheet as a Draft entry
   // with the job operation, and post-timesheet posts their cost when the
   // week is certified. The Machine and Overhead legs post as before. The
@@ -29669,7 +29668,7 @@ async function loadShopLabor(
 }
 
 /**
- * Brings the timesheet entries of a production event in step with it (D38).
+ * Brings the timesheet entries of a production event in step with it.
  * The event's hours are the truth while its entries are the employee's to
  * edit (Draft or Rejected): they become one Draft entry with the wanted
  * hours, day, person and operation, or go when `wanted` is null. Hours the
@@ -30590,7 +30589,6 @@ export async function triggerRework(
   // `jobId` and `companyId` both arrive in the payload, and nothing proved
   // they belong together. Without this, a request pairing one company's id
   // with another company's job writes rows attributed to the wrong tenant.
-  // See .ai/specs/implemented/2026-08-25-backup-durability.md Part 3.
   const job = await db
     .selectFrom("job")
     .select(["id", "companyId"])

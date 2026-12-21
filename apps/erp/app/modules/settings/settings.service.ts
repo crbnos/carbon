@@ -2041,7 +2041,7 @@ export async function updateSequence(
     .eq("table", table);
 }
 
-// ── Planning ownership + tolerance (spec §P1.3 / §P1.6) ────────────────────
+// ── Planning ownership + tolerance ────────────────────
 // The responsibleEmployee ladder's configurable rungs: company default →
 // per-location → per-(location, item group). The item-group tier is
 // LOCATION-SPECIFIC, stored sparsely in itemPostingGroupResponsibility — an
@@ -5088,7 +5088,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
+      // Posted.
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.

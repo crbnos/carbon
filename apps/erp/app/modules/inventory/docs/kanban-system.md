@@ -79,7 +79,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Level signal: `.ai/specs/implemented/2026-10-06-kanban-internal-replenishment-level.md`
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 

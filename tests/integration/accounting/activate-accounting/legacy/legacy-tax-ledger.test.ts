@@ -3,8 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The enable writes the tax ledger of each legacy invoice beside its journal,
-// as the posting writes it (.ai/specs/2026-10-16-multi-jurisdiction-tax.md,
-// "The tax subledger"): the same rows, now on the rebuilt journal.
+// as the posting writes it: the same rows, now on the rebuilt journal.
 
 import {
   deleteJournals,

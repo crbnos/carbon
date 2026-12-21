@@ -48,7 +48,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 
 - Run `pnpm db:migrate`, then `pnpm db:check:datasets`, before you commit a change to a tier, the data or the schema. The check reads the live schema.
 - Lower a floor in `coverage.ts` in the same change that removes data on purpose; measure and add a floor for a new table.
-- After a tier refactor, diff the `Seeded row counts` block of a seed against a known-good run, and compare the structural sums in `.ai/runs/2026-09-23-seed-baseline-satellite-structural.txt`.
+- After a tier refactor, diff the `Seeded row counts` block of a seed against a run from `main`.
 - When you add a status to a text-typed `COVERAGE` set, add it by hand.
 - Delete an authored journal's rows by hand before a re-apply when you changed it in the data: journals survive the wipe, and tier 09 adopts the old one.
 - Running `plan-company.ts` yourself under portless, set `NODE_EXTRA_CA_CERTS` to `~/.portless/ca.pem`; only the dev seed's spawn sets it for you.
@@ -92,7 +92,6 @@ No conformance check covers `packages/database/src/datasets/`. The pre-commit ho
 - `packages/database/src/datasets/AGENTS.md`
 - `packages/jobs/src/backups/AGENTS.md` (the restore wipe, `wipeAndLoad`)
 - `apps/erp/app/modules/service/docs/service-jobs.md`, `.claude/rules/workflow-database-migration.md`
-- Posted-document decisions: `.ai/specs/implemented/2026-09-22-demo-data-completeness.md`
 
 ## Code outside this folder
 

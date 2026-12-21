@@ -1427,8 +1427,7 @@ export const scheduleJobUpdateValidator = z.object({
 
 /**
  * Job operation batching — group N job operations on one batchable process into
- * one run. No maximum batch size (product decision). See
- * .ai/specs/implemented/2026-08-21-job-operation-batching.md.
+ * one run. No maximum batch size (product decision).
  */
 export const jobOperationBatchStatus = [
   "Planned",

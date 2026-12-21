@@ -5541,7 +5541,7 @@ export async function upsertMemo(
 }
 
 /**
- * The stored amounts of a memo (spec "Memo tax"). The tax is computed here,
+ * The stored amounts of a memo. The tax is computed here,
  * forward from the net — a tax sent by a client is never trusted, and tax is
  * never worked out backwards from a gross. `amount` is the gross on AR or AP.
  * Which rate applies, and when a gross-only update is refused, is decided by
@@ -9150,7 +9150,7 @@ async function directInvoiceSourceBins(
  * Service line is deferred: every other item type is a physical good, earned
  * when it ships, so dates left on one (a line whose type changed, an API
  * write) must not move its revenue. Rental and contract lines defer through
- * their own paths (plan D6).
+ * their own paths.
  */
 export function deferredServicePeriod(
   line: SalesInvoiceLine
@@ -9692,7 +9692,7 @@ export function buildSalesInvoiceJournal(
         // A contract line moves its position: Cr Contract Assets for what the
         // run accrued ahead of billing, the rest Cr Deferred Revenue (a
         // negative line the reverse), and the run recognizes from there. No
-        // schedule rows (plan D6).
+        // schedule rows.
         const contract = required(facts.contract, "its contract positions");
         const contractAccounts = required(
           accounts.contract,
@@ -13018,7 +13018,7 @@ export async function postSalesInvoice(
           // again (the reversed journal restores the contract asset), and the
           // billing periods and charges it billed are billable again — and
           // remember the voided invoice, so the automated re-bill is held for
-          // review (spec 2026-10-02-rental-invoice-automation).
+          // review.
           if (rentalLineIds.length > 0) {
             const updatedAt = datetime.timestamp();
             await trx
@@ -13255,7 +13255,7 @@ export async function postSalesInvoice(
           // negation drove below zero (the run already recognized part of
           // what this invoice deferred) is reclassed to the other pool, on
           // this VOID journal, so Deferred Revenue and Contract Assets stay
-          // max(N, 0) / max(−N, 0) (plan D6).
+          // max(N, 0) / max(−N, 0).
           const contractVoidEntries: Omit<
             rows.Tables["customerContractLedgerEntry"]["Insert"],
             "journalId"
@@ -13581,7 +13581,7 @@ export type MemoTaxPlan = {
 };
 
 /**
- * How a memo's tax posts (spec "Memo tax"). `amount` is the gross on AR or
+ * How a memo's tax posts. `amount` is the gross on AR or
  * AP and `taxAmount` the tax inside it, both in document currency.
  * - A customer memo moves all of its tax through Tax Received.
  * - A supplier memo moves only the recoverable share through Tax Paid and
@@ -14267,7 +14267,7 @@ export function postMemoTransaction(
     if (company.baseCurrencyCode === memo.currencyCode && exchangeRate !== 1) {
       throw new Error("Base-currency memo must use exchange rate 1");
     }
-    // The tax inside the memo (spec "Memo tax"): `amount` is the gross on AR
+    // The tax inside the memo: `amount` is the gross on AR
     // or AP, `taxAmount` the tax the form computed forward from the net. The
     // code splits on the memo's tax point, its memo date; a coded memo with
     // no component in force then is refused, whatever its tax.
@@ -14326,8 +14326,8 @@ export function postMemoTransaction(
     // leg credits GRNI back to zero while the control leg reduces AP. Every
     // other memo keeps the deterministic-by-party offset.
     //
-    // A contract cancellation credit lowers each credited line's position
-    // (plan D7): it debits Deferred Revenue up to the line's deferred pool
+    // A contract cancellation credit lowers each credited line's position:
+    // it debits Deferred Revenue up to the line's deferred pool
     // and Contract Assets for the rest, so the cancelled months are never
     // recognized afterwards and anything already recognized becomes an
     // asset the next run clears against the cancellation's catch-up rows.
@@ -18347,8 +18347,8 @@ export type BuildPurchaseInvoicePostingLinesInput = {
   /**
    * The class of each tax account a line can post to (Tax Paid defaults and
    * components, the reverse charge account). A company may keep one VAT
-   * control account for both directions, so Tax Paid is not always an asset
-   * (spec "Accounts"); the legs are signed by the real class. An account
+   * control account for both directions, so Tax Paid is not always an asset;
+   * the legs are signed by the real class. An account
    * missing here is taken as its usual class (Tax Paid an asset, reverse
    * charge a liability).
    */
@@ -28087,7 +28087,6 @@ export function buildStripeCustomerInput(
 // The project charges of a purchase invoice: which lines debit a project
 // account, and which purchase order lines were already charged to a project
 // by their receipt (so the invoice writes only the price variance).
-// Spec: .ai/specs/2026-10-03-projects.md (Charging: the five entry points).
 
 export type InvoiceProjectCharge = {
   projectId: string;

@@ -6,7 +6,7 @@
 // suggested orders. No JSX, no lingui — unit-tested by
 // apps/erp/app/modules/production/ui/Planning/planned-orders-from-actions.test.ts.
 //
-// The planning action is the source of truth for a suggestion (spec §P1.8).
+// The planning action is the source of truth for a suggestion.
 // The drawer and the grid's Order / Make button used to size orders again in
 // the browser from the weekly projections, and missed what MRP does after
 // sizing: it moves expedited supply, folds a shortfall into an open order as

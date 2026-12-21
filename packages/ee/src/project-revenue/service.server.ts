@@ -10,8 +10,7 @@
 // price Cost Plus, so a Cost Plus line's items come from
 // `generateCostPlusItems`, which the nightly job and the line's Generate
 // billable items call. Without commercial code a Cost Plus line bills
-// nothing. Plan: `.ai/plans/2026-10-09-project-billing-phase-4a.md`
-// (decisions P1, P2).
+// nothing.
 //
 // The Percent Complete synthesizer shares the community writers of the
 // revenue recognition run (`apps/erp/app/modules/accounting/project-revenue.ts`).
@@ -238,9 +237,9 @@ export async function generateCostPlusItems(
         AND pl."postingDate" <= LEAST(${through}::date, COALESCE(l."endDate", ${through}::date))
         AND pl."unallowable" = false
         -- A Charge at receipt relocation pair moves cost the receipt row
-        -- already bills (C2).
+        -- already bills.
         AND pl."relocatesReceiptCharge" = false
-        -- Burden bills through computeBurdenBilling (5b decision B5).
+        -- Burden bills through computeBurdenBilling.
         AND pl."costType" <> 'Burden'
         AND p."costTreatment" = 'Contract'
       ORDER BY pl."postingDate", pl."id"
@@ -310,7 +309,7 @@ type CostSummaryRow = {
 
 /**
  * The Percent Complete synthesizer (commercial), on the run's community
- * `writers` (decision R1: the run takes it from
+ * `writers` (the run takes it from
  * `projectRevenueSynthesizers`). Per Percent Complete line, for the run's
  * month:
  * - the price: a Fixed line's scheduled total, or a Cost Plus line's EAC ×
@@ -345,7 +344,7 @@ export function synthesizeCommercialProjectRevenue(
     if (!(await projectRevenueEnabledForCompany(companyId))) return;
 
     // A Cost Plus line with Right to Invoice needs its items before the
-    // community synthesizer reads them (R10).
+    // community synthesizer reads them.
     await generateCostPlusItems(trx, { companyId, userId, through: periodEnd });
 
     await lockProjectRevenue(trx, companyId);
@@ -631,8 +630,8 @@ export function synthesizeCommercialProjectRevenue(
   };
 }
 
-/** The commercial synthesizers a revenue recognition run runs first
- *  (decision R1), on the run's community `writers`. */
+/** The commercial synthesizers a revenue recognition run runs first,
+ *  on the run's community `writers`. */
 export function projectRevenueSynthesizers(
   writers: ProjectRevenueWriters
 ): RunRowSynthesizer[] {

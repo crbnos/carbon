@@ -128,13 +128,13 @@ const RentalAgreementHeader = ({
       "inventory.receipts": "Create"
     });
   const hasPendingUnit = lines.some((line) => line.status === "Pending");
-  // A receipt also holds Pending units (spec Q8).
+  // A receipt also holds Pending units.
   const canReturn = hasUnitOnRent || hasPendingUnit;
   const hasInvoicedPeriod = periods.some(
     (period) => period.status === "Invoiced"
   );
   // A commenced sales-type lease has already derecognized its unit; undoing
-  // that is a manual journal in v1, so cancel is refused (spec §4).
+  // that is a manual journal in v1, so cancel is refused.
   const hasCommencedSalesTypeLine =
     !isDraft && lines.some((line) => line.lessorClassification === "Sale");
   // A unit still out past the end date keeps billing at the same rates.

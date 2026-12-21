@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// What the detection finds and what the enable writes agree (spec section
-// 5a): every legacy document found gets a journal and is not found again,
+// What the detection finds and what the enable writes agree: every legacy
+// document found gets a journal and is not found again,
 // and every journal the enable writes again is kept out of provider sync.
 
 import { LEGACY_DOCUMENT_FAMILIES } from "@carbon/database/legacy-documents";

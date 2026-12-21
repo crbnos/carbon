@@ -126,8 +126,7 @@ export class SchedulingEngine {
   /**
    * Backward need-by targets per operation id ("YYYY-MM-DD" | null), computed
    * by computeNeedBys() BEFORE placement and read by NOTHING in the placement
-   * path — the location write diff-writes them to jobOperation.dueDate
-   * (spec 2026-08-15 dual dates).
+   * path — the location write diff-writes them to jobOperation.dueDate.
    */
   private needByByOperation: Map<string, string | null> = new Map();
   /**
@@ -453,8 +452,8 @@ export class SchedulingEngine {
   /**
    * Build the working operation map (durations, pins). Placement dates start
    * null and are filled by forward-ASAP placement in selectWorkCenters();
-   * a pinned op keeps only its stored dueDate — the need-by target it owns
-   * (spec 2026-08-15 dual dates). The backward need-by pass (computeNeedBys)
+   * a pinned op keeps only its stored dueDate — the need-by target it owns.
+   * The backward need-by pass (computeNeedBys)
    * runs separately and never feeds placement. Conflicts are counted after
    * placement, not here.
    */
@@ -483,7 +482,7 @@ export class SchedulingEngine {
   }
 
   /**
-   * Backward need-by pass (spec 2026-08-15 dual dates): demand-anchored
+   * Backward need-by pass: demand-anchored
    * targets walked back from the job's due date on the work centers' calendars
    * (shared windows fetch), downtime ignored. The result is persisted to
    * jobOperation.dueDate by the location write and read by NOTHING in the
@@ -815,7 +814,7 @@ export class SchedulingEngine {
   }
 
   /**
-   * Job-level behind-target attribution (spec 2026-08-15 dual dates). Only
+   * Job-level behind-target attribution. Only
    * when the JOB's verdict is late — the same judgment buildWrites uses
    * for newly-late: projected finish past the due date on the FACTORY
    * calendar — walk the operations in topological order and name the first

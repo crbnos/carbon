@@ -88,5 +88,4 @@ pnpm exec turbo run typecheck --filter=@carbon/query
 
 ## Design records
 
-- `.ai/specs/2026-10-04-client-query-cache-and-realtime-broadcast.md`
 - Package guide: `packages/query/AGENTS.md`
