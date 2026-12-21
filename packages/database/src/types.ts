@@ -104306,6 +104306,11 @@ export type Database = {
           jobId: string | null;
           jobOperationDescription: string | null;
           jobOperationId: string | null;
+          jobOperationStatus:
+            | Database["public"]["Enums"]["jobOperationStatus"]
+            | null;
+          jobReadableId: string | null;
+          jobStatus: Database["public"]["Enums"]["jobStatus"] | null;
           locationId: string | null;
           modelId: string | null;
           modelName: string | null;

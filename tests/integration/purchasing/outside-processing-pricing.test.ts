@@ -14,6 +14,7 @@ import { describe } from "vitest";
 import * as production from "~/modules/production/production.server";
 import { getJobSupplierCurrencies } from "~/modules/production/production.service";
 import * as purchasing from "~/modules/purchasing/purchasing.server";
+import { getPurchaseOrderLines } from "~/modules/purchasing/purchasing.service";
 
 const RELEASE = {
   "production.jobs": "all",
@@ -1168,6 +1169,36 @@ describe("Move lines", () => {
     expect(planning).toEqual([
       { createdFromPlanning: false },
       { createdFromPlanning: false }
+    ]);
+  });
+
+  // The order's own job is the job it was made for; the lines moved onto it
+  // came from other jobs, and the order page shows each line's own.
+  test("names the job of each line on the order the lines moved to", async ({
+    as,
+    client,
+    company,
+    connect
+  }) => {
+    const editor = await lockedEditor(as, connect);
+    const { source, target } = await twoOrders(as, company);
+    const lines = await orderLinesOf(company, source);
+    (
+      await purchasing.movePurchaseOrderLines(editor, {
+        purchaseOrderId: source,
+        lineIds: lines.map((line) => line.id),
+        targetPurchaseOrderId: target
+      })
+    ).unwrap();
+
+    const { data, error } = await getPurchaseOrderLines(client, target);
+
+    expect(error).toBeNull();
+    expect((data ?? []).map((line) => line.jobReadableId).toSorted()).toEqual([
+      "J-1",
+      "J-2",
+      "J-3",
+      "J-4"
     ]);
   });
 
