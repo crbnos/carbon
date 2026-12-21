@@ -340,6 +340,59 @@ describe("when the company prevents picking beyond stock", () => {
     expect(await onHand(company)).toEqual({ shelf: 0, lineside: 5 });
   });
 
+  test("a scan over a project's line and a shared line names the shared part of the count, and nothing moves", async ({
+    company
+  }) => {
+    await preventNegativePicking(company);
+    const { shelf, lines } = await listFor(company, [3, 2]);
+    const projectId = await createProject(company);
+    await stockPart(company, 3, undefined, shelf);
+    await company.db
+      .updateTable("itemLedger")
+      .set({ projectId })
+      .where("itemId", "=", company.partId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await company.db
+      .updateTable("pickingListLine")
+      .set({ projectId })
+      .where("id", "=", lines[0]!.pickingListLineId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await stockPart(company, 1, undefined, shelf);
+
+    // The project's 3 fit; the shared line's 2 do not. A rescan of 4 split
+    // another way could still fail, so the advice is to pick line by line.
+    expect(await scan(company, lines, [3, 2])).toBe(
+      `Only 1 of ${company.prefix}-PART is in stock to pick for lines outside a project, and they need 2 of the 5 scanned. Correct the stock count, or pick the lines one at a time.`
+    );
+
+    expect(await onHand(company)).toEqual({ shelf: 4 });
+  });
+
+  test("a refusal with stock below zero and stock not counted offers both remedies", async ({
+    as,
+    company
+  }) => {
+    const { lines } = await listFor(company, [3, 2]);
+    expect(await pick(as.system(), lines[0]!, 3)).toBeNull();
+    const quarantine = await createBin(company, "quarantine");
+    await stockPart(company, 5, undefined, quarantine);
+    await company.db
+      .updateTable("storageUnit")
+      .set({ nettable: false })
+      .where("id", "=", quarantine)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    await preventNegativePicking(company);
+
+    expect(await pick(as.system(), lines[1]!, 2)).toEqual(
+      refused(
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 2. Below zero: shelf at -3. Not counted: 5 in inactive or non-nettable storage units. Correct the stock count, make that stock available, or mark the line Short.`
+      )
+    );
+  });
+
   test("stock in an inactive or non-nettable storage unit does not count, and the refusal says where it is", async ({
     as,
     company
@@ -488,7 +541,7 @@ describe("when the company prevents picking beyond stock", () => {
     // The location's on-hand is 0 (shelf -3, spare 3), so nothing is left.
     expect(await pick(as.system(), lines[1]!, 3)).toEqual(
       refused(
-        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 3. Below zero: shelf at -3. That cancels 3 of the 3 held elsewhere. Correct the stock count, or mark the line Short.`
+        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 3. Below zero: shelf at -3. That cancels 3 of the 3 in stock elsewhere. Correct the stock count, or mark the line Short.`
       )
     );
 
@@ -528,7 +581,7 @@ describe("when the company prevents picking beyond stock", () => {
 
     expect(await pick(as.system(), lines[1]!, 4)).toEqual(
       refused(
-        `Only 2 of ${company.prefix}-PART is in stock to pick, and the pick needs 4. Below zero: stock with no storage unit at -3. That cancels 3 of the 5 held elsewhere. Correct the stock count, or mark the line Short.`
+        `Only 2 of ${company.prefix}-PART is in stock to pick, and the pick needs 4. Below zero: stock with no storage unit at -3. That cancels 3 of the 5 in stock elsewhere. Correct the stock count, or mark the line Short.`
       )
     );
 

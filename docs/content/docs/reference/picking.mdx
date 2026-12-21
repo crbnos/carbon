@@ -78,7 +78,7 @@ A pick may take what the list's location has in stock for the line, in all its s
 - stock that belongs to a project, for a line of a job outside it;
 - shared stock and other projects' stock, for a line of a project's job: it picks only its own project's stock.
 
-A pick takes stock no inspection lot holds before it takes from the line's own storage unit. Putting a pick back is never blocked. The setting covers untracked material only.
+With the setting on, a pick never takes stock an inspection lot holds: it takes free stock from another storage unit instead. Putting a pick back is never blocked. The setting covers untracked material only.
 
 ## Related
 
@@ -116,7 +116,7 @@ The company blocks [picks beyond stock](#block-picks-beyond-stock), and the loca
 
 - "Not counted: …" names stock at the location the pick cannot take, and why. Move or release that stock, then pick again.
 - "Below zero: …" names each storage unit below zero, or stock recorded in no storage unit, and how much of the stock elsewhere it cancels. Count those and post an adjustment, then pick again.
-- Otherwise, if the parts are there, the count is wrong: receive them or post an adjustment, then pick again. If they are not, press **"Short"** and enter how many were pulled. Inside the Short dialog the message says how many you can enter; after a scan, how many a new scan can take.
+- Otherwise, if the parts are there, the count is wrong: receive them or post an adjustment, then pick again. If they are not, press **"Short"** and enter how many were pulled. Inside the Short dialog the message says how many you can enter; after a scan, how many a new scan can take. A scan whose lines draw on a project's stock and shared stock is checked for each, and the message names whose stock fell short: pick those lines one at a time.
 
 ### "No lineside destination is set for this line"
 The line has no lineside bin to move stock into, so the transfer has nowhere to land. The operation's work center needs a lineside storage unit configured before the pick can post.

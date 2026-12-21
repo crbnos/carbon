@@ -28562,6 +28562,27 @@ async function picksStopAtStock(
   return settings?.preventNegativePicking === true;
 }
 
+/** Where a pick came from, so a refusal advises what that screen can do. */
+type PickVia =
+  | "pick"
+  | "markShort"
+  | {
+      /** What this pick and the later ones of its scan take from the same
+       *  stock owner: the scan is checked for it at the owner's first line. */
+      scan: number;
+      /** What the whole scan takes. */
+      total: number;
+      /** The scan's lines draw on more than one stock owner. */
+      mixedOwners: boolean;
+    };
+
+/** One of several options, in a sentence: "a, b, or c". */
+function oneOf(options: string[]): string {
+  return options.length <= 1
+    ? (options[0] ?? "")
+    : `${options.slice(0, -1).join(", ")}, or ${options[options.length - 1]}`;
+}
+
 /** Refuses a pick beyond `bins`: call it only when `picksStopAtStock`, with
  *  the line's stripe read under `lockUntrackedDraws`, net of inspection
  *  holds. */
@@ -28574,16 +28595,16 @@ async function assertPickWithinStock(
     stripe: StockStripe;
     bins: readonly BinStock[];
     quantity: number;
-    /** What this pick and the later picks of its scan take together. */
-    scanQuantity: number;
     /** What the line had picked before. */
     picked: number;
-    via: "pick" | "markShort" | "scan";
+    via: PickVia;
   }
 ) {
   const { companyId, itemId, bins } = args;
+  const scan = typeof args.via === "object" ? args.via : null;
   const available = pickableStock(bins);
-  if (round(args.scanQuantity) <= available) return;
+  const need = round(scan?.scan ?? args.quantity);
+  if (need <= available) return;
 
   const item = await trx
     .selectFrom("item")
@@ -28595,37 +28616,45 @@ async function assertPickWithinStock(
   if (item?.itemTrackingType === "Non-Inventory") return;
 
   const name = item?.readableIdWithRevision ?? itemId;
-  const quantity = round(args.quantity);
-  const scanQuantity = round(args.scanQuantity);
   const picked = round(args.picked);
+  // A scan over several stock owners is checked per owner, so the message
+  // names whose stock fell short and what part of the scan it was.
+  const forOwner = scan?.mixedOwners
+    ? ` for ${args.stripe === null ? "lines outside a project" : "this project's lines"}`
+    : "";
+  const needs = scan
+    ? scan.mixedOwners
+      ? `they need ${need} of the ${round(scan.total)} scanned`
+      : `the scan needs ${need}`
+    : picked > 0
+      ? `the pick needs ${need} more on top of the ${picked} already picked`
+      : `the pick needs ${need}`;
   const sentences = [
-    `${available > 0 ? `Only ${available} of ${name} is` : `None of ${name} is`} in stock to pick, and ${
-      scanQuantity > quantity
-        ? `the scan needs ${scanQuantity}`
-        : picked > 0
-          ? `the pick needs ${quantity} more on top of the ${picked} already picked`
-          : `the pick needs ${quantity}`
-    }.`
+    `${available > 0 ? `Only ${available} of ${name} is` : `None of ${name} is`} in stock to pick${forOwner}, and ${needs}.`
   ];
-  sentences.push(...(await stockBelowZero(trx, companyId, bins)));
+  const belowZero = await stockBelowZero(trx, companyId, bins);
+  sentences.push(...belowZero);
   const notCounted = await stockAPickCannotTake(trx, args);
   if (notCounted.length > 0) {
     sentences.push(`Not counted: ${notCounted.join(", ")}.`);
   }
-  const remedy =
-    notCounted.length > 0
-      ? "make that stock available"
-      : "correct the stock count";
-  const Remedy = `${remedy.charAt(0).toUpperCase()}${remedy.slice(1)}`;
-  sentences.push(
+  const remedies = [
+    ...(belowZero.length > 0 || notCounted.length === 0
+      ? ["correct the stock count"]
+      : []),
+    ...(notCounted.length > 0 ? ["make that stock available"] : [])
+  ];
+  const advice =
     args.via === "markShort"
-      ? `Enter at most ${round(picked + Math.max(0, available))}, or ${remedy} first.`
-      : args.via === "scan"
-        ? available > 0
-          ? `Scan again and take at most ${available}, or ${remedy} first.`
-          : `${Remedy} before scanning again.`
-        : `${Remedy}, or mark the line Short.`
-  );
+      ? `${oneOf([`enter at most ${round(picked + Math.max(0, available))}`, ...remedies])} first`
+      : scan?.mixedOwners
+        ? oneOf([...remedies, "pick the lines one at a time"])
+        : scan
+          ? available > 0
+            ? `${oneOf([`scan again and take at most ${available}`, ...remedies])} first`
+            : `${oneOf(remedies)} before scanning again`
+          : oneOf([...remedies, "mark the line Short"]);
+  sentences.push(`${advice.charAt(0).toUpperCase()}${advice.slice(1)}.`);
   throw new ValidationRefusal({ message: sentences.join(" ") });
 }
 
@@ -28672,7 +28701,7 @@ async function stockBelowZero(
     `Below zero: ${list}.`,
     ...(held > 0
       ? [
-          `${places.length === 1 ? "That cancels" : "Those cancel"} ${cancelled} of the ${held} held elsewhere.`
+          `${places.length === 1 ? "That cancels" : "Those cancel"} ${cancelled} of the ${held} in stock elsewhere.`
         ]
       : [])
   ];
@@ -28825,11 +28854,7 @@ async function pickUntrackedLine(
     pickingListLineId: string;
     pickingListId: string;
     quantity: number;
-    /** What this pick and the later ones of its scan take from the same stock
-     *  owner: a refusal names that count, not one kit's share of it. */
-    scanQuantity?: number;
-    /** Where the pick came from: a refusal advises what that screen can do. */
-    via?: "pick" | "markShort" | "scan";
+    via?: PickVia;
     locationId: string;
     userId: string;
     companyId: string;
@@ -28840,7 +28865,6 @@ async function pickUntrackedLine(
     pickingListId,
     pickingListLineId,
     quantity,
-    scanQuantity = quantity,
     via = "pick",
     locationId,
     userId,
@@ -28904,7 +28928,6 @@ async function pickUntrackedLine(
       stripe,
       bins,
       quantity,
-      scanQuantity,
       picked: line.quantityPicked ?? 0,
       via
     });
@@ -29142,7 +29165,11 @@ export async function postPicking(
         }
         for (const [index, pick] of picks.entries()) {
           const line = byId.get(pick.pickingListLineId)!;
-          const scanQuantity = picks
+          const ofItem = picks.filter(
+            ({ pickingListLineId }) =>
+              byId.get(pickingListLineId)!.itemId === line.itemId
+          );
+          const scan = picks
             .slice(index)
             .filter(({ pickingListLineId }) => {
               const later = byId.get(pickingListLineId)!;
@@ -29156,8 +29183,17 @@ export async function postPicking(
             pickingListLineId: pick.pickingListLineId,
             pickingListId,
             quantity: pick.quantity,
-            scanQuantity,
-            via: "scan",
+            via: {
+              scan,
+              total: ofItem.reduce((sum, mine) => sum + mine.quantity, 0),
+              mixedOwners:
+                new Set(
+                  ofItem.map(
+                    ({ pickingListLineId }) =>
+                      byId.get(pickingListLineId)!.projectId ?? null
+                  )
+                ).size > 1
+            },
             locationId,
             userId,
             companyId,
