@@ -2,9 +2,11 @@ name: Checks
 
 # Pull requests, each checking what its change affects (`--affected`). A merge
 # to main runs nothing: its pull request passed these. Each night main runs
-# Typecheck and Test in full, unless main has not changed since the night
-# before. That catches what `--affected` missed, and saves Turborepo's cache
-# for main, the one cache besides its own a pull request can restore.
+# Lint, Typecheck and Test in full, unless main has not changed since the night
+# before. That catches what `--affected` missed and what two pull requests
+# break only together, and saves Turborepo's cache for main, the one cache
+# besides its own a pull request can restore. A night that fails is posted to
+# Slack (nightly-alert.yml).
 on:
   pull_request:
     branches: [main]
@@ -63,7 +65,8 @@ jobs:
 
   lint:
     name: Lint
-    if: github.event_name == 'pull_request'
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       # These jobs run the pull request's code, so the token is not left in
@@ -111,7 +114,7 @@ jobs:
       # never holds one. A draft may carry them; a ready pull request may not.
       # HEAD^1 is the base (see the checkout above).
       - name: Working files
-        if: ${{ !cancelled() && !github.event.pull_request.draft }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
         run: |
           added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- .ai/plans .ai/reviews ':(glob).ai/runs/*.md')
           if [ -n "$added" ]; then
@@ -123,7 +126,7 @@ jobs:
       # race-protected function (ci/checks/guarded-code.json), it names
       # the database tests that prove its fix.
       - name: Guarded code
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         run: pnpm --filter @carbon/checks guarded-code HEAD^1
       - name: Lingui

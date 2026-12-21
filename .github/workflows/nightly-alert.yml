@@ -1,0 +1,40 @@
+name: Nightly alert
+
+# Posts to Slack when a workflow's scheduled run on main fails. No pull request
+# shows that run, so without this it stays red until someone opens Actions.
+#
+# secrets.SLACK_NIGHTLY_WEBHOOK_URL: a Slack incoming webhook, which posts to
+# the one channel it was made for.
+on:
+  workflow_run:
+    # Every workflow with a `schedule`, by its `name`.
+    workflows: ["Checks", "Integration tests", "E2E: browser", "Docs", "Trivy"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  alert:
+    name: Post to Slack
+    # A fork has none of Carbon's secrets.
+    if: >-
+      github.repository == 'crbnos/carbon' &&
+      github.event.workflow_run.event == 'schedule' &&
+      contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Post the failed run
+        env:
+          WEBHOOK_URL: ${{ secrets.SLACK_NIGHTLY_WEBHOOK_URL }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::error::$WORKFLOW failed on main, and Slack was not told: the secret SLACK_NIGHTLY_WEBHOOK_URL is not set. $RUN_URL"
+            exit 1
+          fi
+          jq -n --arg text "<$RUN_URL|$WORKFLOW> failed on main last night, at ${SHA:0:10}." '{text: $text}' |
+            curl --fail --silent --show-error --header 'Content-Type: application/json' --data @- "$WEBHOOK_URL"
