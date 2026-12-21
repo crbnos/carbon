@@ -5711,15 +5711,19 @@ export async function approveErpScrap(
  * The rules are met by the total value, so spreading a write-off over rows
  * passes no tier. Each item is recorded as its own `scrapRequest`, returned
  * with its item. The caller posts, then calls `settleErpScrapApprovals`.
+ * `unattended`: an integration asked for the write-off as the system, with no
+ * approver's PIN taken before it, so a scrap a rule applies to is refused.
  */
 export async function approveErpStockScraps(
   ctx: ServiceContext,
-  scraps: { itemId: string; quantity: number; notes?: string | null }[]
+  scraps: { itemId: string; quantity: number; notes?: string | null }[],
+  { unattended = false }: { unattended?: boolean } = {}
 ): Promise<{ scrapRequests: RecordedScrapApproval[] } | ServiceError> {
   return approveErpScraps(
     ctx,
     () => describeStockScraps(ctx.asSystem.pg, ctx.company.id, scraps),
-    false
+    false,
+    unattended
   );
 }
 
@@ -5732,14 +5736,15 @@ export type RecordedScrapApproval = {
 async function approveErpScraps(
   ctx: ServiceContext,
   describe: () => Promise<ScrapDescription[]>,
-  atTablet: boolean
+  atTablet: boolean,
+  unattended = false
 ): Promise<{ scrapRequests: RecordedScrapApproval[] } | ServiceError> {
   const companyId = ctx.company.id;
   const serviceRole = ctx.asSystem.supabase;
   const db = ctx.asSystem.pg;
   const none = { scrapRequests: [] };
   // The platform itself (a seed, a posting) records scrap as the system.
-  if (ctx.actor.type === "system") return none;
+  if (ctx.actor.type === "system" && !unattended) return none;
 
   let scraps: ScrapDescription[];
   let estimatedValue: number;
@@ -5763,6 +5768,12 @@ async function approveErpScraps(
     });
   }
 
+  if (ctx.actor.type === "system") {
+    return new ForbiddenRefusal({
+      message:
+        "Scrap of this value needs an approver's sign-off, which an integration cannot give. Ask an approver for this value to complete it in Carbon."
+    });
+  }
   if (ctx.actor.type !== "user") {
     return new ForbiddenRefusal({
       message: atTablet

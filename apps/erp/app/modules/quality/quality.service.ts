@@ -5505,12 +5505,14 @@ type IssueScrapApproval = {
 
 /**
  * The scrap approval rules for one close, as `closeIssue`'s `scrapApproval`
- * hook, and the refusal they gave.
+ * hook, and the refusal they gave. `unattended` is a close no person asked
+ * for (an integration's): scrap a rule applies to is refused, so an approver
+ * completes the issue.
  */
-export function issueScrapApproval(ctx: ServiceContext): {
-  hook: IssueScrapApproval;
-  refusal: () => ServiceError | null;
-} {
+export function issueScrapApproval(
+  ctx: ServiceContext,
+  { unattended = false }: { unattended?: boolean } = {}
+): { hook: IssueScrapApproval; refusal: () => ServiceError | null } {
   let refused: ServiceError | null = null;
   let scrapRequests: RecordedScrapApproval[] = [];
   return {
@@ -5522,7 +5524,8 @@ export function issueScrapApproval(ctx: ServiceContext): {
           writeOffs.map((writeOff) => ({
             ...writeOff,
             notes: `NC ${readableId} scrap`
-          }))
+          })),
+          { unattended }
         );
         if (isServiceError(approved)) {
           refused = approved;
@@ -5556,6 +5559,8 @@ export const completeIssueWithDispositionPermission = {
  * no parts, or a person set a different disposition on a part; for
  * `serialOnly`, when a part is not serial-tracked or has no units on the
  * issue. A refusal by `closeIssue` keeps the dispositions already set.
+ * @throws ForbiddenRefusal when a scrap approval rule applies to what the
+ * close writes off: an approver completes the issue in Carbon.
  * @throws InternalFailure when the close failed in a way a retry can pass.
  */
 export async function completeIssueWithDisposition(
@@ -5673,12 +5678,16 @@ export async function completeIssueWithDisposition(
   });
   if (!open) return { id: nonConformanceId, closedNow: false };
 
+  const scrap = issueScrapApproval(ctx, { unattended: true });
   const closed = await closeIssue(ctx.asSystem.supabase, db, {
     nonConformanceId,
     companyId,
     userId,
-    disposition
+    disposition,
+    scrapApproval: scrap.hook
   });
+  const scrapRefused = scrap.refusal();
+  if (scrapRefused) throw scrapRefused;
   if (closed.error) {
     // A failed write, or a race the close reports as one to retry, is not a
     // refusal: the caller tries again instead of handing it to a person.

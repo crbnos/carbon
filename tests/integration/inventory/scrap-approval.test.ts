@@ -46,6 +46,7 @@ import {
   partialInspection,
   rejectInspection
 } from "~/modules/quality/quality.server";
+import { completeIssueWithDisposition } from "~/modules/quality/quality.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 let client: SupabaseClient<Database>;
@@ -957,6 +958,33 @@ describe("scrap approval", () => {
       approvalStatus: "Approved"
     });
     expect(records?.[0]?.postedAt).toEqual(expect.any(String));
+  }, 60_000);
+
+  // An integration closes an issue as the system, as the tablet's postings
+  // run, but no approver entered a PIN before it.
+  test("refuses an integration's completion that scraps stock while a rule applies", async () => {
+    await approverOnlyRules(0);
+    const integration = contextFor({ type: "system", onBehalfOf: USER });
+    const lotId = await receiveHeldLot("integration");
+    const partial = await partialInspection(integration, {
+      id: lotId,
+      acceptedQuantity: 6,
+      createNcr: true
+    });
+    const issueId = partial.unwrap()!.issueId!;
+    const before = await inHeldUnit();
+    const complete = () =>
+      completeIssueWithDisposition(integration, {
+        nonConformanceId: issueId,
+        disposition: "Scrap"
+      });
+
+    await expect(complete()).rejects.toMatchObject({ category: "forbidden" });
+    expect(await inHeldUnit()).toBe(before);
+
+    await scrapRules();
+    expect(await complete()).toMatchObject({ closedNow: true });
+    expect(await inHeldUnit()).toBe(before - 4);
   }, 60_000);
 
   test("lets only an approver reject an untracked lot, which writes its stock off", async () => {

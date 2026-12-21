@@ -172,7 +172,9 @@ CREATE TABLE "scrapRequest" (
 - ERP: `approveErpScrap` and `settleErpScrapApproval` in `production.service.ts`, called by
   `createProductionQuantity`, `updateProductionQuantity` and `adjustInventory`;
   `approveErpStockScraps` and `settleErpScrapApprovals` for `completeIssue`, through the
-  `scrapApproval` hook of `closeIssue` (`quality.service.ts`).
+  `scrapApproval` hook of `closeIssue` (`quality.service.ts`, built by `issueScrapApproval`).
+  `completeIssueWithDisposition`, an integration's completion, passes the same hook as
+  `unattended`: it runs as the system with no PIN taken, so scrap a rule applies to is refused.
 - Database: the interceptor `prevent_direct_scrap_write`, attached before the other
   `productionQuantity` and `jobOperation` interceptors.
 
