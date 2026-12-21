@@ -92,7 +92,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     await batchTrigger(
       "invoice-automate",
       toAutomate.map((i) => ({
-        payload: { companyId, invoiceId: i.invoiceId, mode: i.mode }
+        payload: {
+          companyId,
+          invoiceId: i.invoiceId,
+          mode: i.mode,
+          contractId: id
+        }
       }))
     );
 

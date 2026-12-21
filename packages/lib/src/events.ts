@@ -1248,6 +1248,8 @@ export type Events = {
       invoiceId: string;
       /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
+      /** Set for a contract's invoices, so they post one at a time. */
+      contractId?: string;
     };
   };
 
