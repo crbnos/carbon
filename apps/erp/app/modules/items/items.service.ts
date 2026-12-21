@@ -3842,7 +3842,8 @@ export async function upsertPickMethodWithShelfLife(
  *
  * sourcingType and defaultMethodType are item-level properties; method
  * materials are read-only mirrors. Only mirrors on Draft make methods are
- * touched — Active and Archived methods are frozen. The write only:
+ * touched — Active and Archived methods are frozen, and so is a Draft waiting
+ * on its release. The write only:
  * `setItemSourcing` derives the interlocked fields first.
  */
 export async function updateItemMethodAndSourcing(
@@ -3899,8 +3900,8 @@ export async function updateItemMethodAndSourcing(
 /**
  * Mirrors an item's sourcingType/methodType onto every methodMaterial that
  * references it. Operates on a caller-supplied transaction so it composes with
- * the item update above. Only method materials on Draft make methods are
- * touched.
+ * the item update above. Only method materials on Draft make methods not
+ * waiting on their release are touched.
  */
 async function cascadeSourcingAndMethodTypeToMethodMaterials(
   trx: KyselyTx,
@@ -3950,7 +3951,27 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
     .where("companyId", "=", args.companyId)
     .where(onDraftMakeMethod)
     .execute();
-  const makeMethodIds = methods.map((m) => m.makeMethodId);
+  const candidateIds = [...new Set(methods.map((m) => m.makeMethodId))].sort();
+  if (candidateIds.length === 0) return;
+  // A Draft waiting on its release holds still for its approver, as a commit
+  // does (`methodNotEditable`): its lines keep their sourcing, and the item
+  // still saves. Read under the methods' row locks, in the id order
+  // `stampMakeMethods` takes them: a release request is inserted under the
+  // same lock, so it lands before this read or after the cascade.
+  await trx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "in", candidateIds)
+    .where("companyId", "=", args.companyId)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const held = new Set(
+    (await pendingMethodReleases(trx, candidateIds, args.companyId)).map(
+      (method) => method.makeMethodId
+    )
+  );
+  const makeMethodIds = candidateIds.filter((id) => !held.has(id));
   if (makeMethodIds.length === 0) return;
   await stampMakeMethods(trx, makeMethodIds, {
     source: "Sync",
@@ -9951,17 +9972,22 @@ export function getLockVerdict(lock: {
 
 /**
  * Why a CAD sync must not write this BOM, or null: a change notice's Draft at
- * any stage, or a Production revision under `enforce` (`checkRevisionLock`).
+ * any stage, a Draft waiting on its release (`methodNotEditable`), or a
+ * Production revision under `enforce` (`checkRevisionLock`).
  */
 export function methodWriteRefusal(
   target: {
     changeOrderId: string | null | undefined;
     revisionStatus: ItemRevisionStatus | null | undefined;
+    releasePending?: boolean;
   },
   context: { noticeNumber?: string | null; releaseControl: ReleaseControl }
 ): string | null {
   if (target.changeOrderId) {
     return `its make method is a Draft on ${context.noticeNumber ? `change notice ${context.noticeNumber}` : "a change notice"}. Change the BOM there.`;
+  }
+  if (target.releasePending) {
+    return "its make method is waiting for release approval. Withdraw the request to change it.";
   }
   const verdict = getLockVerdict({
     isLocked: target.revisionStatus === "Production",
@@ -11329,6 +11355,32 @@ export function pickSyncDraft<
   return chosen;
 }
 
+/**
+ * `drafts` less those waiting on their release: the approver reviews the
+ * version as it was asked for, so a sync makes a new Draft instead.
+ */
+async function withoutPendingRelease<T extends { id: string }>(
+  db: Kysely<KyselyDatabase>,
+  drafts: readonly T[],
+  companyId: string
+): Promise<T[]> {
+  if (drafts.length === 0) return [];
+  const pending = await db
+    .selectFrom("approvalRequest")
+    .select("documentId")
+    .where("documentType", "=", "methodRelease")
+    .where("status", "=", "Pending")
+    .where(
+      "documentId",
+      "in",
+      drafts.map((draft) => draft.id)
+    )
+    .where("companyId", "=", companyId)
+    .execute();
+  const held = new Set(pending.map((request) => request.documentId));
+  return drafts.filter((draft) => !held.has(draft.id));
+}
+
 /** Syncs an external CAD structure (Onshape) into a make method's BOM, per `type`. */
 export async function syncMakeMethod(
   ctx: ServiceContext,
@@ -11451,6 +11503,8 @@ export async function syncMakeMethod(
           {
             itemId: topLevelItemId,
             method: {
+              id: topLevelMakeMethod.data.id,
+              status: topLevelMakeMethod.data.status,
               changeOrderId:
                 topLevelMakeMethod.data.status === "Active"
                   ? null
@@ -11464,6 +11518,8 @@ export async function syncMakeMethod(
                   {
                     itemId: method.itemId,
                     method: {
+                      id: method.id,
+                      status: method.status,
                       changeOrderId:
                         changeOrderIdByMethodId.get(method.id) ?? null
                     },
@@ -11497,7 +11553,9 @@ export async function syncMakeMethod(
           { itemId: topLevelItemId, status: "Draft", companyId },
           { columns: ["id", "version", "changeOrderId"] }
         );
-        const existingDraft = pickSyncDraft(drafts.data);
+        const existingDraft = pickSyncDraft(
+          await withoutPendingRelease(db, drafts.data, companyId)
+        );
 
         if (existingDraft) {
           // Use the existing Draft
@@ -11865,13 +11923,17 @@ export async function syncMakeMethod(
                   } else {
                     // Active - check if there's already a Draft we can use
                     const existingDraft = pickSyncDraft(
-                      await trx
-                        .selectFrom("makeMethod")
-                        .select(["id", "version", "changeOrderId"])
-                        .where("itemId", "=", itemId)
-                        .where("status", "=", "Draft")
-                        .where("companyId", "=", companyId)
-                        .execute()
+                      await withoutPendingRelease(
+                        trx,
+                        await trx
+                          .selectFrom("makeMethod")
+                          .select(["id", "version", "changeOrderId"])
+                          .where("itemId", "=", itemId)
+                          .where("status", "=", "Draft")
+                          .where("companyId", "=", companyId)
+                          .execute(),
+                        companyId
+                      )
                     );
 
                     logger.info("Checked for an existing draft make method", {
@@ -12162,17 +12224,40 @@ export async function jobCreationRefusal(
 }
 
 /**
- * Why a job's method cannot be saved onto make method `targetId`, or null:
- * the item's revision is released and release control enforces it, or a
- * change notice holds the method. The same lock as the items' Save Method.
+ * Why a job's or quote's method cannot be saved onto `targetId`, or null: what
+ * a commit to that version refuses (`methodNotEditable`). Only a Draft takes
+ * it, outside a locked change notice, a waiting release request and the
+ * release control. `targetId` is a make method, or an item whose
+ * `activeMakeMethods` version the save writes. `saveBackMethod` checks the
+ * release request again under the version's row lock.
  */
-export async function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
-  const lock = await checkRevisionLock(ctx.asSystem.supabase, {
-    kind: "makeMethod",
-    id: targetId,
-    companyId: ctx.company.id
-  });
-  return lock.ok ? null : new RuleRefusal({ message: lock.message });
+export function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
+  return methodSaveRefusal(ctx.asSystem.pg, targetId, ctx.company.id);
+}
+
+/** {@link saveMethodRefusal}, from a service function's handles. */
+export async function methodSaveRefusal(
+  db: Kysely<KyselyDatabase>,
+  targetId: string,
+  companyId: string
+) {
+  const makeMethodId = await methodTargetId(db, targetId, companyId);
+  // No version to write into: the save itself says so.
+  if (!makeMethodId) return null;
+  const editable = await methodNotEditable(
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  if (editable.releasePending) {
+    return new MethodReleasePending({
+      message: RELEASE_PENDING_MESSAGE,
+      error: "release_pending"
+    });
+  }
+  return editable.refusal
+    ? new RuleRefusal({ message: editable.refusal })
+    : null;
 }
 
 // Demand projection
@@ -14389,6 +14474,22 @@ async function methodNotEditable(
     : { refusal: verdict.message ?? LOCKED_REVISION_MESSAGE };
 }
 
+/** The version a write into `targetId` takes: the make method itself, or the item's `activeMakeMethods` version. */
+async function methodTargetId(
+  db: Kysely<KyselyDatabase>,
+  targetId: string,
+  companyId: string
+): Promise<string | null> {
+  if (isMakeMethodId(targetId)) return targetId;
+  const active = await db
+    .selectFrom("activeMakeMethods")
+    .select("id")
+    .where("itemId", "=", targetId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  return active?.id ?? null;
+}
+
 /**
  * Why a get-method may not write into an item's make method version, or null:
  * the commit's own predicate (`methodNotEditable`), so an Active or Archived
@@ -14403,16 +14504,7 @@ export async function methodCopyTargetRefusal(
   targetId: string,
   companyId: string
 ): Promise<string | null> {
-  const makeMethodId = isMakeMethodId(targetId)
-    ? targetId
-    : (
-        await tx
-          .selectFrom("activeMakeMethods")
-          .select("id")
-          .where("itemId", "=", targetId)
-          .where("companyId", "=", companyId)
-          .executeTakeFirst()
-      )?.id;
+  const makeMethodId = await methodTargetId(tx, targetId, companyId);
   // No version to write into: the copy itself says so.
   if (!makeMethodId) return null;
   await tx
@@ -16883,6 +16975,42 @@ export async function pendingMethodRelease(
     .limit(1)
     .executeTakeFirst();
   return row ?? null;
+}
+
+/**
+ * Of `makeMethodIds`, the versions waiting on their release, each with its
+ * item's part number. One read for a write into several methods.
+ */
+export async function pendingMethodReleases(
+  db: Kysely<KyselyDatabase>,
+  makeMethodIds: readonly string[],
+  companyId: string
+): Promise<{ makeMethodId: string; readableId: string }[]> {
+  if (makeMethodIds.length === 0) return [];
+  const rows = await db
+    .selectFrom("approvalRequest as r")
+    .innerJoin("makeMethod as m", (join) =>
+      join
+        .onRef("m.id", "=", "r.documentId")
+        .onRef("m.companyId", "=", "r.companyId")
+    )
+    .innerJoin("item as i", (join) =>
+      join
+        .onRef("i.id", "=", "m.itemId")
+        .onRef("i.companyId", "=", "m.companyId")
+    )
+    .select(["m.id as makeMethodId", "i.readableIdWithRevision as readableId"])
+    .distinct()
+    .where("r.documentType", "=", "methodRelease")
+    .where("r.status", "=", "Pending")
+    .where("r.documentId", "in", [...makeMethodIds])
+    .where("r.companyId", "=", companyId)
+    .orderBy("m.id")
+    .execute();
+  return rows.map((row) => ({
+    makeMethodId: row.makeMethodId,
+    readableId: row.readableId ?? row.makeMethodId
+  }));
 }
 
 /**

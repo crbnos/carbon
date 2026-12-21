@@ -238,7 +238,8 @@ export const setItemFields = defineServiceFn({
  * method type, a concrete method type sets the replenishment system, and a
  * sourcing type sets the method type. The item columns and their copies on
  * the items' Draft method materials change in one transaction
- * (`updateItemMethodAndSourcing`); Active and Archived methods are left alone.
+ * (`updateItemMethodAndSourcing`); Active and Archived methods, and a Draft
+ * waiting on its release, are left alone.
  *
  * @mcp
  */

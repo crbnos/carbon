@@ -13,6 +13,8 @@ cd tests && pnpm exec vitest list integration/items/method-commit integration/it
 cd tests && pnpm exec vitest list integration/production/method-lineage-copy integration/production/method-upgrade
 # Release requests on item methods; change requests on job methods: approve all or some rows, conflicts, the approval race
 cd tests && pnpm exec vitest list integration/items/method-change-requests
+# Save Method from a job or quote, CAD sync, sourcing: the commit's lock
+cd tests && pnpm exec vitest list integration/items/method-write-locks
 ```
 
 Write a title as the rule ("a step with records cannot be deleted"), never as the mechanism.
@@ -48,7 +50,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - Release request — an `approvalRequest` (`methodRelease`) to make a Draft version Active under a rule.
 - Change request — a `methodChangeRequest`: a changeset proposed for a job's method, waiting on an approver (`Open`) or its author (`Returned`), then `Approved`, `Rejected` or `Withdrawn` (`methodChangeRequestStatus`).
 - Order of parts and tools — an operation's materials and tools share one line of numbers (`"order"` on both). A tool inserted with no order goes after its operation's parts and tools: the planner sets it, and the `stamp_operation_tool_order` trigger sets it for any other writer. A snapshot taken before tools had an order keeps the method's own tool order in an upgrade.
-- Change size — `methodRevision.changeSize`, `changeSizeOf` (`items.utils.ts`): Patch (only operator-facing words), Minor (anything else), Major (an operation or step created, deleted, moved, reordered or turned off). A release compares snapshots with `changeSizeBetween` and bumps `makeMethod.versionLabel` (`bumpVersionLabel`). The rules are the titles in `items.change-size.test.ts`.
+- Change size — `methodRevision.changeSize`, `changeSizeOf` (`items.utils.ts`): Patch, Minor or Major. A release compares snapshots with `changeSizeBetween` and bumps `makeMethod.versionLabel` (`bumpVersionLabel`). The rules are the titles in `items.change-size.test.ts`.
 - Off — `active = false` on a `methodOperation` or `methodOperationStep`. The row stays on the item's method and is left off jobs and quotes; method-to-method copies keep it.
 - Snapshot — a released version's rows as content, with a hash. A job or quote copied from it names it in `sourceSnapshotId`.
 
@@ -59,7 +61,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - While Pending, every commit to the version is refused with `details.error` `release_pending` (`methodNotEditable`).
 - `decideMethodRelease` Approved runs `releaseMethodVersion` (activation, label, Patch rollout); Rejected or `withdrawMethodRelease` unlocks. The generic `approveRequest` refuses a release.
 - The review: `getMethodRelease`, its `diff` from the Active snapshot (`snapshotChanges`).
-- Every release writes through `releaseLockedMakeMethod` (snapshot, label) and approves a Pending request on the version. New Version, change notices and Get Method close the ways around a rule: the rules are the titles in `tests/integration/items/method-release-paths.test.ts`.
+- Every release writes through `releaseLockedMakeMethod` (snapshot, label) and approves a Pending request on the version. New Version and change notices close the ways around a rule: the rules are the titles in `tests/integration/items/method-release-paths.test.ts`.
 
 ## Change requests
 

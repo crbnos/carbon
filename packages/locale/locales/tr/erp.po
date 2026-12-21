@@ -2792,9 +2792,6 @@ msgstr "Yinelenen satır her dönemde kendi oranında faturalanır; tek seferlik
 msgid "A referenced record does not exist."
 msgstr "Başvurulan bir kayıt mevcut değildir."
 
-msgid "A release is requested. Approve it in Requests, or make it Active."
-msgstr "Serbest bırakma istendi. Talepler bölümünden onaylayın veya aktif yapın."
-
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Bir kira sözleşmesi, etkinleştirilmek için şirketin temel para biriminde olmalıdır. Önce sözleşmenin para birimini değiştirin."
 
@@ -10259,6 +10256,9 @@ msgstr "Bunun yerine yeni bir Stripe müşterisi oluşturun"
 
 msgid "Create a new version"
 msgstr "Yeni bir sürüm oluşturun"
+
+msgid "Create a new version of the manufacturing method"
+msgstr ""
 
 msgid "Create a purchase order"
 msgstr "Satın alma siparişi oluştur"
@@ -21503,12 +21503,6 @@ msgstr "Yeni Ürün Grubu"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} için yeni stok kartı adı"
 
-msgid "New jobs use {activeName}"
-msgstr "Yeni iş emirleri {activeName} kullanır"
-
-msgid "New jobs use the Active version"
-msgstr "Yeni iş emirleri Aktif sürümü kullanır"
-
 msgid "New Kanban"
 msgstr "Yeni Kanban"
 
@@ -24253,6 +24247,9 @@ msgstr "Teknisyeni olmayan açık iş emirleri burada görünür."
 
 msgid "Open menu"
 msgstr "Menüyü aç"
+
+msgid "Open method"
+msgstr ""
 
 msgid "Open My Time"
 msgstr "Zamanımı Göster"
@@ -28308,9 +28305,6 @@ msgstr "Serbest bırakma talebi geri çekildi"
 msgid "Release requested"
 msgstr "Serbest bırakma istendi"
 
-msgid "Release requested. The Draft is read only until an approver decides."
-msgstr "Serbest bırakma istendi. Onaylayan biri karar verene kadar taslak salt okunurdur."
-
 msgid "Release requests"
 msgstr "Serbest bırakma talepleri"
 
@@ -30311,10 +30305,6 @@ msgstr "Kaydet"
 msgid "save {0}"
 msgstr "{0} kaydet"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "Save {0} to another item's method"
-msgstr "{0} yöntemini başka bir stok kartının yöntemi olarak kaydet"
-
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {# değişikliği kaydet} other {# değişikliği kaydet}}"
 
@@ -31059,9 +31049,6 @@ msgstr "Bir stok kartı seçin"
 
 msgid "Select an item and specify the quantity to issue"
 msgstr "Bir ürün seçin ve çıkarılacak miktarı belirtin"
-
-msgid "Select an item first"
-msgstr "Önce bir öğe seçin"
 
 msgid "Select an item to compare its operation times"
 msgstr "Operasyon sürelerini karşılaştırmak için bir stok kartı seçin"
@@ -32653,9 +32640,6 @@ msgstr "Okunabilir kaynak belge"
 msgid "Source Document Type"
 msgstr "Kaynak Belge Türü"
 
-msgid "Source Item"
-msgstr "Kaynak Ürün"
-
 msgid "Source Job"
 msgstr "Kaynak İş Emri"
 
@@ -32667,9 +32651,6 @@ msgstr "Kaynak Yöntem"
 
 msgid "Source types"
 msgstr "Kaynak türleri"
-
-msgid "Source Version"
-msgstr "Kaynak Sürüm"
 
 msgid "Sourcing"
 msgstr "Kaynak"
@@ -34031,9 +34012,6 @@ msgstr "Hedef karar satırı"
 msgid "Target go-live"
 msgstr "Hedef canlı yayın"
 
-msgid "Target Item"
-msgstr "Hedef Ürün"
-
 msgid "Target Method"
 msgstr "Hedef Yöntem"
 
@@ -34054,9 +34032,6 @@ msgstr "Hedef birim"
 
 msgid "Target value"
 msgstr "Hedef değer"
-
-msgid "Target Version"
-msgstr "Hedef Sürüm"
 
 msgid "Task"
 msgstr "Görev"
@@ -35392,9 +35367,11 @@ msgstr "Bu satırda müzakere edilen birim fiyat; satır içi izleme simgesi, ha
 msgid "The net investment is more than the fair value"
 msgstr "Net yatırım, adil değerden daha fazladır"
 
-#. placeholder {0}: nameOf(selectedVersion)
-msgid "The new version is a Draft copy of {0}."
-msgstr "Yeni sürüm, {0} sürümünün bir Taslak kopyasıdır."
+msgid "The new version is a Draft copy of {copyFromName}."
+msgstr ""
+
+msgid "The new version is a Draft copy of this version."
+msgstr ""
 
 msgid "The new version number of the document"
 msgstr "Belgenin yeni sürüm numarası"
@@ -36851,10 +36828,6 @@ msgstr "Bu işlem satış siparişini {name} adresine e-posta ile gönderecek."
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "Bu sürümü salt okunur yapacak ve herhangi bir malzeme üretim yöntemini bu sürümle değiştirecektir."
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "This will overwrite the Draft {0} of this manufacturing method"
-msgstr "Bu yöntemdeki {0} Taslağının üzerine yazılacak"
-
 msgid "This will overwrite the existing job method"
 msgstr "Bu, mevcut iş yöntemini geçersiz kılacaktır"
 
@@ -36906,6 +36879,9 @@ msgstr "Bu işlem {0}'un muhasebe fişlerini tersine çevirecek, varlıkların a
 
 msgid "This will set +{hoursInput}h of overtime for everyone assigned that week."
 msgstr "Bu, o hafta görevli herkes için +{hoursInput}h fazla mesai ayarlayacak."
+
+msgid "This will set the current version of the make method to <0/> making it read-only."
+msgstr ""
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "Bu, üretim yönteminin mevcut sürümünü Etkin olarak ayarlayacak ve salt okunur hale getirecektir."
@@ -38824,6 +38800,9 @@ msgstr "Sürüm {0} şu anda yayınlandı ve değiştirilecektir."
 msgid "Version {version} confirmed"
 msgstr "Sürüm {version} teyit edildi"
 
+msgid "Version actions"
+msgstr ""
+
 msgid "Version published"
 msgstr "Sürüm yayınlandı"
 
@@ -40270,9 +40249,6 @@ msgstr "Sen"
 
 msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
 msgstr "Bu stok kartının serbest bırakmalarını siz onaylarsınız; bu nedenle bu işlem, talep gerekmeden onu hemen serbest bırakır. Geçmiş, bu serbest bırakmayı sizin yaptığınızı kaydeder. Diğer kullanıcılar ise serbest bırakma talebinde bulunur ve karar onaylayıcıya aittir."
-
-msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
-msgstr "{draftName} Taslağını düzenliyorsunuz. Değişiklikleri, Aktif sürüm olduktan sonra yeni iş emirlerine yansır."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "Bunu onaylayabilecek tek Yönetici sizsiniz, bu yüzden ayrıca onay gerekmez: onayladığınız anda silinir."

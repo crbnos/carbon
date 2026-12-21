@@ -2792,9 +2792,6 @@ msgstr "Eine wiederkehrende Position wird jede Periode zum Satz abgerechnet; ein
 msgid "A referenced record does not exist."
 msgstr "Ein referenzierter Datensatz existiert nicht."
 
-msgid "A release is requested. Approve it in Requests, or make it Active."
-msgstr "Eine Freigabe ist angefordert. Genehmigen Sie sie unter Anfragen oder setzen Sie sie aktiv."
-
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Eine Mietvereinbarung muss in der Basiswährung des Unternehmens aktiviert werden. Ändern Sie zuerst die Vereinbarungswährung."
 
@@ -10259,6 +10256,9 @@ msgstr "Erstellen Sie stattdessen einen neuen Stripe-Kunden"
 
 msgid "Create a new version"
 msgstr "Neue Version erstellen"
+
+msgid "Create a new version of the manufacturing method"
+msgstr ""
 
 msgid "Create a purchase order"
 msgstr "Bestellung erstellen"
@@ -21503,12 +21503,6 @@ msgstr "Neue Artikelgruppe"
 msgid "New item name for {lineLabel}"
 msgstr "Neuer Artikelname für {lineLabel}"
 
-msgid "New jobs use {activeName}"
-msgstr "Neue Fertigungsaufträge verwenden {activeName}"
-
-msgid "New jobs use the Active version"
-msgstr "Neue Fertigungsaufträge verwenden die aktive Version"
-
 msgid "New Kanban"
 msgstr "Neuer Kanban"
 
@@ -24253,6 +24247,9 @@ msgstr "Offene Fertigungsaufträge ohne Techniker werden hier angezeigt."
 
 msgid "Open menu"
 msgstr "Menü öffnen"
+
+msgid "Open method"
+msgstr ""
 
 msgid "Open My Time"
 msgstr "Meine Zeit öffnen"
@@ -28308,9 +28305,6 @@ msgstr "Freigabeanfrage zurückgezogen"
 msgid "Release requested"
 msgstr "Freigabe angefordert"
 
-msgid "Release requested. The Draft is read only until an approver decides."
-msgstr "Freigabe angefordert. Der Entwurf ist bis zur Entscheidung eines Genehmigers schreibgeschützt."
-
 msgid "Release requests"
 msgstr "Freigabeanfragen"
 
@@ -30311,10 +30305,6 @@ msgstr "Speichern"
 msgid "save {0}"
 msgstr "speichern {0}"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "Save {0} to another item's method"
-msgstr "{0} in der Methode eines anderen Artikels speichern"
-
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {# Änderung} other {# Änderungen}} speichern"
 
@@ -31059,9 +31049,6 @@ msgstr "Artikel wählen"
 
 msgid "Select an item and specify the quantity to issue"
 msgstr "Wählen Sie einen Artikel aus und geben Sie die auszugebende Menge an"
-
-msgid "Select an item first"
-msgstr "Wählen Sie zuerst ein Element aus"
 
 msgid "Select an item to compare its operation times"
 msgstr "Artikel wählen, um seine Arbeitsgangzeiten zu vergleichen"
@@ -32653,9 +32640,6 @@ msgstr "Ursprungsbeleg lesbar"
 msgid "Source Document Type"
 msgstr "Ursprungsbelegtyp"
 
-msgid "Source Item"
-msgstr "Quellartikel"
-
 msgid "Source Job"
 msgstr "Quell-Fertigungsauftrag"
 
@@ -32667,9 +32651,6 @@ msgstr "Quellmethode"
 
 msgid "Source types"
 msgstr "Quellentypen"
-
-msgid "Source Version"
-msgstr "Quellversion"
 
 msgid "Sourcing"
 msgstr "Beschaffung"
@@ -34031,9 +34012,6 @@ msgstr "Verwendungsentscheid-Position"
 msgid "Target go-live"
 msgstr "Zieltermin für Live-Schaltung"
 
-msgid "Target Item"
-msgstr "Zielartikel"
-
 msgid "Target Method"
 msgstr "Zielmethode"
 
@@ -34054,9 +34032,6 @@ msgstr "Zieleinheit"
 
 msgid "Target value"
 msgstr "Zielwert"
-
-msgid "Target Version"
-msgstr "Zielversion"
 
 msgid "Task"
 msgstr "Aufgabe"
@@ -35392,9 +35367,11 @@ msgstr "Der ausgehandelte Preis pro Einheit auf dieser Position; das Inline-Verf
 msgid "The net investment is more than the fair value"
 msgstr "Die Nettoinvestition ist höher als der beizulegende Zeitwert"
 
-#. placeholder {0}: nameOf(selectedVersion)
-msgid "The new version is a Draft copy of {0}."
-msgstr "Die neue Version ist eine Entwurfskopie von {0}."
+msgid "The new version is a Draft copy of {copyFromName}."
+msgstr ""
+
+msgid "The new version is a Draft copy of this version."
+msgstr ""
 
 msgid "The new version number of the document"
 msgstr "Die neue Versionsnummer des Dokuments"
@@ -36851,10 +36828,6 @@ msgstr "Der Kundenauftrag wird per E-Mail an {name} gesendet."
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "Dies macht diese Version schreibgeschützt und ersetzt alle Werkstoff-Fertigungsmethoden durch diese Version."
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "This will overwrite the Draft {0} of this manufacturing method"
-msgstr "Dies überschreibt den Entwurf {0} dieser Methode."
-
 msgid "This will overwrite the existing job method"
 msgstr "Dies wird die vorhandene Arbeitsmethode überschreiben"
 
@@ -36906,6 +36879,9 @@ msgstr "Dies wird die Buchungssätze von {0} stornieren, die Abschreibung von je
 
 msgid "This will set +{hoursInput}h of overtime for everyone assigned that week."
 msgstr "Dies setzt +{hoursInput}h Überzeit für alle in dieser Woche eingeplanten Personen."
+
+msgid "This will set the current version of the make method to <0/> making it read-only."
+msgstr ""
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "Dies setzt die aktuelle Version der Fertigungsmethode auf Aktiv und macht sie schreibgeschützt."
@@ -38824,6 +38800,9 @@ msgstr "Version {0} ist jetzt veröffentlicht und wird ersetzt."
 msgid "Version {version} confirmed"
 msgstr "Version {version} bestätigt"
 
+msgid "Version actions"
+msgstr ""
+
 msgid "Version published"
 msgstr "Version veröffentlicht"
 
@@ -40270,9 +40249,6 @@ msgstr "Du"
 
 msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
 msgstr "Sie genehmigen Freigaben für diesen Artikel, daher erfolgt die Freigabe jetzt ohne Antrag. Der Verlauf hält fest, dass Sie die Freigabe erteilt haben. Alle anderen beantragen die Freigabe, damit ein Genehmiger entscheidet."
-
-msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
-msgstr "Sie bearbeiten den Entwurf {draftName}. Seine Änderungen gelangen in neue Fertigungsaufträge, sobald er die aktive Version ist."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "Sie sind der einzige Admin, der es genehmigen kann, daher ist keine Genehmigung nötig: Es wird gelöscht, sobald Sie bestätigen."

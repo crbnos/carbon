@@ -253,7 +253,10 @@ import type { MethodRoot } from "~/modules/items/items.models";
 import {
   commitMethodRows,
   getUnreleasedChangeOrderItems,
+  MethodReleasePending,
   type MethodRowChange,
+  pendingMethodReleases,
+  RELEASE_PENDING_MESSAGE,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
 import { operationGroups } from "~/modules/items/items.utils";
@@ -6758,10 +6761,14 @@ export async function upsertMakeMethodFromJobMethod(
     { as: getMethodPermission }
   );
 
+  // A refusal (a locked or waiting version) says why; anything else failed.
   if (error) {
     return {
       data: null,
-      error: { message: "Failed to save method" } as PostgrestError
+      error:
+        error.category === "internal"
+          ? ({ message: "Failed to save method" } as PostgrestError)
+          : error
     };
   }
 
@@ -20101,6 +20108,19 @@ async function saveBackMethod(
         .orderBy("id")
         .forNoKeyUpdate()
         .execute();
+      // A version waiting on its release holds still for its approver, as a
+      // commit does (`methodNotEditable`). Read under the locks: a request is
+      // inserted under the version's row lock, so it lands before this read
+      // or after the save.
+      const held = await pendingMethodReleases(trx, targets.methods, companyId);
+      if (held.length > 0) {
+        throw new MethodReleasePending({
+          message: held.some((method) => method.makeMethodId === target.id)
+            ? RELEASE_PENDING_MESSAGE
+            : `${held.map((method) => method.readableId).join(", ")}: its make method is waiting for release approval. Withdraw the request to change it.`,
+          error: "release_pending"
+        });
+      }
       // Version the parent even when its children are empty: a competing
       // snapshot must retry, rather than append a second replacement graph.
       await trx

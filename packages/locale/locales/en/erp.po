@@ -2792,9 +2792,6 @@ msgstr "A recurring line bills every period at its rate; a one-time line bills o
 msgid "A referenced record does not exist."
 msgstr "A referenced record does not exist."
 
-msgid "A release is requested. Approve it in Requests, or make it Active."
-msgstr "A release is requested. Approve it in Requests, or make it Active."
-
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 
@@ -10259,6 +10256,9 @@ msgstr "Create a new Stripe customer instead"
 
 msgid "Create a new version"
 msgstr "Create a new version"
+
+msgid "Create a new version of the manufacturing method"
+msgstr "Create a new version of the manufacturing method"
 
 msgid "Create a purchase order"
 msgstr "Create a purchase order"
@@ -21503,12 +21503,6 @@ msgstr "New Item Group"
 msgid "New item name for {lineLabel}"
 msgstr "New item name for {lineLabel}"
 
-msgid "New jobs use {activeName}"
-msgstr "New jobs use {activeName}"
-
-msgid "New jobs use the Active version"
-msgstr "New jobs use the Active version"
-
 msgid "New Kanban"
 msgstr "New Kanban"
 
@@ -24253,6 +24247,9 @@ msgstr "Open jobs with no technician appear here."
 
 msgid "Open menu"
 msgstr "Open menu"
+
+msgid "Open method"
+msgstr "Open method"
 
 msgid "Open My Time"
 msgstr "Open My Time"
@@ -28308,9 +28305,6 @@ msgstr "Release request withdrawn"
 msgid "Release requested"
 msgstr "Release requested"
 
-msgid "Release requested. The Draft is read only until an approver decides."
-msgstr "Release requested. The Draft is read only until an approver decides."
-
 msgid "Release requests"
 msgstr "Release requests"
 
@@ -30311,10 +30305,6 @@ msgstr "Save"
 msgid "save {0}"
 msgstr "save {0}"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "Save {0} to another item's method"
-msgstr "Save {0} to another item's method"
-
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "Save {count, plural, one {# change} other {# changes}}"
 
@@ -31059,9 +31049,6 @@ msgstr "Select an item"
 
 msgid "Select an item and specify the quantity to issue"
 msgstr "Select an item and specify the quantity to issue"
-
-msgid "Select an item first"
-msgstr "Select an item first"
 
 msgid "Select an item to compare its operation times"
 msgstr "Select an item to compare its operation times"
@@ -32653,9 +32640,6 @@ msgstr "Source document readable"
 msgid "Source Document Type"
 msgstr "Source Document Type"
 
-msgid "Source Item"
-msgstr "Source Item"
-
 msgid "Source Job"
 msgstr "Source Job"
 
@@ -32667,9 +32651,6 @@ msgstr "Source Method"
 
 msgid "Source types"
 msgstr "Source types"
-
-msgid "Source Version"
-msgstr "Source Version"
 
 msgid "Sourcing"
 msgstr "Sourcing"
@@ -34031,9 +34012,6 @@ msgstr "Target disposition row"
 msgid "Target go-live"
 msgstr "Target go-live"
 
-msgid "Target Item"
-msgstr "Target Item"
-
 msgid "Target Method"
 msgstr "Target Method"
 
@@ -34054,9 +34032,6 @@ msgstr "Target unit"
 
 msgid "Target value"
 msgstr "Target value"
-
-msgid "Target Version"
-msgstr "Target Version"
 
 msgid "Task"
 msgstr "Task"
@@ -35392,9 +35367,11 @@ msgstr "The negotiated price per unit on this line; the inline trace icon shows 
 msgid "The net investment is more than the fair value"
 msgstr "The net investment is more than the fair value"
 
-#. placeholder {0}: nameOf(selectedVersion)
-msgid "The new version is a Draft copy of {0}."
-msgstr "The new version is a Draft copy of {0}."
+msgid "The new version is a Draft copy of {copyFromName}."
+msgstr "The new version is a Draft copy of {copyFromName}."
+
+msgid "The new version is a Draft copy of this version."
+msgstr "The new version is a Draft copy of this version."
 
 msgid "The new version number of the document"
 msgstr "The new version number of the document"
@@ -36851,10 +36828,6 @@ msgstr "This will email the sales order to {name}."
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "This will make this version read-only and replace any material make methods with this version."
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "This will overwrite the Draft {0} of this manufacturing method"
-msgstr "This will overwrite the Draft {0} of this manufacturing method"
-
 msgid "This will overwrite the existing job method"
 msgstr "This will overwrite the existing job method"
 
@@ -36906,6 +36879,9 @@ msgstr "This will reverse the journals of {0}, take its depreciation back off ea
 
 msgid "This will set +{hoursInput}h of overtime for everyone assigned that week."
 msgstr "This will set +{hoursInput}h of overtime for everyone assigned that week."
+
+msgid "This will set the current version of the make method to <0/> making it read-only."
+msgstr "This will set the current version of the make method to <0/> making it read-only."
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "This will set the current version of the make method to Active, making it read-only."
@@ -38824,6 +38800,9 @@ msgstr "Version {0} is published now and will be replaced."
 msgid "Version {version} confirmed"
 msgstr "Version {version} confirmed"
 
+msgid "Version actions"
+msgstr "Version actions"
+
 msgid "Version published"
 msgstr "Version published"
 
@@ -40270,9 +40249,6 @@ msgstr "You"
 
 msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
 msgstr "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
-
-msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
-msgstr "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."

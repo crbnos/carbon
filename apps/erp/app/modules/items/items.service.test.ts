@@ -54,6 +54,24 @@ describe("methodWriteRefusal", () => {
     );
   });
 
+  it.each(["off", "warn", "enforce"] as const)(
+    "refuses a Draft waiting on its release under release control %s",
+    (releaseControl) => {
+      expect(
+        methodWriteRefusal(
+          {
+            changeOrderId: null,
+            revisionStatus: "Design",
+            releasePending: true
+          },
+          { releaseControl }
+        )
+      ).toBe(
+        "its make method is waiting for release approval. Withdraw the request to change it."
+      );
+    }
+  );
+
   it.each([
     ["enforce", LOCKED_REVISION_MESSAGE],
     ["warn", null],

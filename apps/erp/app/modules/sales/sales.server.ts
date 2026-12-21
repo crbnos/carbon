@@ -9611,10 +9611,12 @@ export const updateQuoteOperationOrder = defineServiceFn({
  * Save a quote line's make method onto an item.
  *
  * @remarks
- * Copies the line's method onto the item `itemId`. `parts` picks what is
- * copied.
+ * Copies the line's method onto `itemId`. `parts` picks what is copied. The
+ * target takes it only while a commit could change it: a Draft version, not
+ * waiting on its release, outside a locked change notice and the release
+ * control.
  *
- * @param itemId - The item that receives the method.
+ * @param itemId - The make method version that receives the method.
  * @param parts - What to copy: bill of material, bill of process,
  *   parameters, tools, steps and work instructions.
  *
@@ -9653,8 +9655,10 @@ export const upsertMakeMethodFromQuoteLine = defineServiceFn({
  * Save a quote make method onto an item.
  *
  * @remarks
- * Copies the quote make method `sourceId` to `targetId`. `parts` picks
- * what is copied.
+ * Copies the quote make method `sourceId` to make method `targetId`. `parts`
+ * picks what is copied. The target takes it only while a commit could change
+ * it: a Draft version, not waiting on its release, outside a locked change
+ * notice and the release control.
  *
  * @param sourceId - The quote make method to copy.
  * @param parts - What to copy: bill of material, bill of process,

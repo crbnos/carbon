@@ -5662,17 +5662,23 @@ const onshapeDraftMethodLogger = getLogger(
 /**
  * Why the assembly push, or the sync connection's BOM sync (`syncMakeMethod`),
  * must not write a parent's BOM, per item id: `methodWriteRefusal`. A Draft a
- * change notice holds is the notice's to change, whatever its stage. A
+ * change notice holds is the notice's to change, whatever its stage. A Draft
+ * waiting on its release holds still for the approver, as a commit does. A
  * released (Production) revision follows `plmReleaseControl` through
  * `getLockVerdict`, as the BOM editor's `checkRevisionLock` does: `enforce`
- * refuses, `warn` and `off` write. Two reads in all, not one per method.
+ * refuses, `warn` and `off` write. Three reads in all, not one per method.
+ * `serviceRole`: release requests are service-only.
  */
 export async function loadMethodWriteRefusals(
-  client: Client,
+  serviceRole: Client,
   companyId: string,
   targets: Array<{
     itemId: string;
-    method: { changeOrderId?: string | null };
+    method: {
+      id?: string | null;
+      status?: string | null;
+      changeOrderId?: string | null;
+    };
     revisionStatus: ItemRevisionStatus | null | undefined;
   }>
 ): Promise<Map<string, string>> {
@@ -5684,20 +5690,49 @@ export async function loadMethodWriteRefusals(
         .filter((id): id is string => !!id)
     )
   ];
+  // Only a Draft takes a release request; an Active method is written
+  // through a Draft, which `methodWriteRefusal` does not see.
+  const draftIds = [
+    ...new Set(
+      targets
+        .filter((target) => target.method.status !== "Active")
+        .map((target) => target.method.id)
+        .filter((id): id is string => !!id)
+    )
+  ];
   const anyProduction = targets.some(
     (target) =>
       !target.method.changeOrderId && target.revisionStatus === "Production"
   );
-  const [notices, settings] = await Promise.all([
+  const [notices, pending, settings] = await Promise.all([
     selectInBatches(changeOrderIds, (batch) =>
-      client
+      serviceRole
         .from("changeOrder")
         .select("id, changeOrderId")
         .eq("companyId", companyId)
         .in("id", batch)
     ),
-    anyProduction ? getCompanySettings(client, companyId) : null
+    selectInBatches(draftIds, (batch) =>
+      serviceRole
+        .from("approvalRequest")
+        .select("documentId")
+        .eq("companyId", companyId)
+        .eq("documentType", "methodRelease")
+        .eq("status", "Pending")
+        .in("documentId", batch)
+    ),
+    anyProduction ? getCompanySettings(serviceRole, companyId) : null
   ]);
+  // A refusal that cannot be read would write into a version an approver is
+  // reviewing: fail the push instead.
+  if (pending.error) {
+    throw new Error(
+      `Failed to read the release requests: ${pending.error.message}`
+    );
+  }
+  const releasePending = new Set(
+    (pending.data ?? []).map((request) => request.documentId)
+  );
   // The notice's number is for the message only; the refusal stands without it.
   const noticeNumber = new Map(
     (notices.data ?? []).map((notice) => [notice.id, notice.changeOrderId])
@@ -5707,7 +5742,14 @@ export async function loadMethodWriteRefusals(
   for (const target of targets) {
     const changeOrderId = target.method.changeOrderId;
     const reason = methodWriteRefusal(
-      { changeOrderId, revisionStatus: target.revisionStatus },
+      {
+        changeOrderId,
+        revisionStatus: target.revisionStatus,
+        releasePending:
+          !!target.method.id &&
+          target.method.status !== "Active" &&
+          releasePending.has(target.method.id)
+      },
       {
         noticeNumber: changeOrderId ? noticeNumber.get(changeOrderId) : null,
         releaseControl
@@ -7976,10 +8018,11 @@ export async function pushOnshapeAssembly(
           methodByItemId.get(childItem.id))
         : null;
 
-  // Not written: a change notice's Draft, or a released revision under
-  // `enforce`. Rechecked here; the plan only listed them.
+  // Not written: a change notice's Draft, a Draft waiting on its release, or
+  // a released revision under `enforce`. Rechecked here; the plan only listed
+  // them.
   const refusalByItemId = await loadMethodWriteRefusals(
-    client,
+    serviceRole,
     companyId,
     plan.methods.flatMap((planned) => {
       const parentItem = itemByReadableId.get(planned.parentPartNumber);

@@ -10226,8 +10226,10 @@ const saveMethodInput = z.object({
  * @remarks
  * Overwrites make method `targetId` with job `sourceId`'s root method, the
  * parts `parts` names. Needs Edit on the page of the item's type, since it
- * rewrites the item's bill of material and process, and Edit on Jobs. It is
- * refused under the same revision lock.
+ * rewrites the item's bill of material and process, and Edit on Jobs. The
+ * target takes it only while a commit could change it: a Draft version, not
+ * waiting on its release, outside a locked change notice and the release
+ * control.
  *
  * @mcp destructive
  */
@@ -10259,7 +10261,7 @@ export const upsertMakeMethodFromJob = defineServiceFn({
  * @remarks
  * Overwrites make method `targetId` with job make method `sourceId`, the
  * parts `parts` names. Needs Edit on the page of the item's type and on Jobs,
- * and is refused under the same revision lock as `upsertMakeMethodFromJob`.
+ * and is refused where `upsertMakeMethodFromJob` is.
  *
  * @mcp destructive
  */

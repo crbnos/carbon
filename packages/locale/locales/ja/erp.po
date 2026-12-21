@@ -2792,9 +2792,6 @@ msgstr "定期的な明細は毎期その料率で請求され、一度限りの
 msgid "A referenced record does not exist."
 msgstr "参照されたレコードは存在しません。"
 
-msgid "A release is requested. Approve it in Requests, or make it Active."
-msgstr "リリースが申請されています。申請一覧で承認するか、有効にしてください。"
-
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "レンタル契約を有効化するには、会社の基本通貨である必要があります。契約通貨を先に変更してください。"
 
@@ -10259,6 +10256,9 @@ msgstr "代わりに新しいStripe得意先を作成"
 
 msgid "Create a new version"
 msgstr "新しいバージョンを作成"
+
+msgid "Create a new version of the manufacturing method"
+msgstr ""
 
 msgid "Create a purchase order"
 msgstr "発注書を作成"
@@ -21503,12 +21503,6 @@ msgstr "新しいアイテムグループ"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel}の新しい品目名"
 
-msgid "New jobs use {activeName}"
-msgstr "新規の製造指図は{activeName}を使用"
-
-msgid "New jobs use the Active version"
-msgstr "新規の製造指図は有効なバージョンを使用"
-
 msgid "New Kanban"
 msgstr "新規かんばん"
 
@@ -24253,6 +24247,9 @@ msgstr "技術者が割り当てられていないオープン製造指図はこ
 
 msgid "Open menu"
 msgstr "メニューを開く"
+
+msgid "Open method"
+msgstr ""
 
 msgid "Open My Time"
 msgstr "マイタイムを表示"
@@ -28308,9 +28305,6 @@ msgstr "リリース申請が取り下げられました"
 msgid "Release requested"
 msgstr "リリース申請中"
 
-msgid "Release requested. The Draft is read only until an approver decides."
-msgstr "リリース申請中です。承認者が判断するまで下書きは読み取り専用です。"
-
 msgid "Release requests"
 msgstr "リリース申請"
 
@@ -30311,10 +30305,6 @@ msgstr "保存"
 msgid "save {0}"
 msgstr "{0}を保存"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "Save {0} to another item's method"
-msgstr "{0} を別の品目の製法に保存"
-
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {#件の変更を保存} other {#件の変更を保存}}"
 
@@ -31059,9 +31049,6 @@ msgstr "品目を選択"
 
 msgid "Select an item and specify the quantity to issue"
 msgstr "アイテムを選択し、発行する数量を指定してください"
-
-msgid "Select an item first"
-msgstr "最初にアイテムを選択してください"
 
 msgid "Select an item to compare its operation times"
 msgstr "工程時間を比較する品目を選択"
@@ -32653,9 +32640,6 @@ msgstr "参照伝票判読可能"
 msgid "Source Document Type"
 msgstr "参照伝票タイプ"
 
-msgid "Source Item"
-msgstr "ソースアイテム"
-
 msgid "Source Job"
 msgstr "ソース製造指図"
 
@@ -32667,9 +32651,6 @@ msgstr "ソース方法"
 
 msgid "Source types"
 msgstr "ソースタイプ"
-
-msgid "Source Version"
-msgstr "ソースバージョン"
 
 msgid "Sourcing"
 msgstr "ソーシング"
@@ -34031,9 +34012,6 @@ msgstr "対象の処置行"
 msgid "Target go-live"
 msgstr "目標ゴーライブ"
 
-msgid "Target Item"
-msgstr "対象アイテム"
-
 msgid "Target Method"
 msgstr "ターゲット方法"
 
@@ -34054,9 +34032,6 @@ msgstr "目標単位"
 
 msgid "Target value"
 msgstr "目標値"
-
-msgid "Target Version"
-msgstr "ターゲットバージョン"
 
 msgid "Task"
 msgstr "タスク"
@@ -35392,9 +35367,11 @@ msgstr "この明細の協議済み単価。この明細に表示されるトレ
 msgid "The net investment is more than the fair value"
 msgstr "正味投資額が公正価値を超えています"
 
-#. placeholder {0}: nameOf(selectedVersion)
-msgid "The new version is a Draft copy of {0}."
-msgstr "新しいバージョンは {0} の下書きコピーです。"
+msgid "The new version is a Draft copy of {copyFromName}."
+msgstr ""
+
+msgid "The new version is a Draft copy of this version."
+msgstr ""
 
 msgid "The new version number of the document"
 msgstr "文書の新しいバージョン番号"
@@ -36851,10 +36828,6 @@ msgstr "この受注を {name} にメールで送信します。"
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "このバージョンは読み取り専用になり、すべての材料製造方法がこのバージョンに置き換わります。"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "This will overwrite the Draft {0} of this manufacturing method"
-msgstr "この製法の下書き {0} を上書きします"
-
 msgid "This will overwrite the existing job method"
 msgstr "これは既存のジョブメソッドを上書きします"
 
@@ -36906,6 +36879,9 @@ msgstr "これは{0}の仕訳を逆仕訳し、各資産から減価償却を取
 
 msgid "This will set +{hoursInput}h of overtime for everyone assigned that week."
 msgstr "その週のクルーの全員に+{hoursInput}時間の残業を設定します。"
+
+msgid "This will set the current version of the make method to <0/> making it read-only."
+msgstr ""
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "これにより、製造方法の現在のバージョンがアクティブに設定され、読み取り専用になります。"
@@ -38824,6 +38800,9 @@ msgstr "バージョン {0} は現在公開済であり、置き換えられま�
 msgid "Version {version} confirmed"
 msgstr "バージョン {version} 確定済"
 
+msgid "Version actions"
+msgstr ""
+
 msgid "Version published"
 msgstr "バージョンを公開済にしました"
 
@@ -40270,9 +40249,6 @@ msgstr "あなた"
 
 msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
 msgstr "あなたはこの品目のリリースを承認できるため、申請なしで今すぐリリースされます。履歴にはあなたがリリースしたことが記録されます。ほかのユーザーは、承認者が判断するためにリリースを申請します。"
-
-msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
-msgstr "下書き {draftName} を編集しています。有効バージョンになると、その変更は新しい製造指図に反映されます。"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "承認できる管理者はあなただけのため、承認は不要です。確定すると直ちに削除されます。"

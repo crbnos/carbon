@@ -2792,9 +2792,6 @@ msgstr "एक आवर्ती पंक्ति हर अवधि मे�
 msgid "A referenced record does not exist."
 msgstr "एक संदर्भित रिकॉर्ड मौजूद नहीं है।"
 
-msgid "A release is requested. Approve it in Requests, or make it Active."
-msgstr "जारी करने का अनुरोध किया गया है। इसे अनुरोध में अनुमोदित करें, या सक्रिय करें।"
-
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "एक किराया समझौता सक्रिय होने के लिए कंपनी की मूल मुद्रा में होना चाहिए। पहले समझौते की मुद्रा बदलें।"
 
@@ -10259,6 +10256,9 @@ msgstr "इसके बजाय एक नया Stripe ग्राहक ब
 
 msgid "Create a new version"
 msgstr "एक नया संस्करण बनाएं"
+
+msgid "Create a new version of the manufacturing method"
+msgstr ""
 
 msgid "Create a purchase order"
 msgstr "एक क्रय आदेश बनाएँ"
@@ -21503,12 +21503,6 @@ msgstr "नया आइटम समूह"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} के लिए नया आइटम नाम"
 
-msgid "New jobs use {activeName}"
-msgstr "नए जॉब {activeName} का उपयोग करते हैं"
-
-msgid "New jobs use the Active version"
-msgstr "नए जॉब सक्रिय संस्करण का उपयोग करते हैं"
-
 msgid "New Kanban"
 msgstr "नया कानबन"
 
@@ -24253,6 +24247,9 @@ msgstr "कोई तकनीशियन नहीं होने वाल�
 
 msgid "Open menu"
 msgstr "मेनू खोलें"
+
+msgid "Open method"
+msgstr ""
 
 msgid "Open My Time"
 msgstr "मेरा समय खोलें"
@@ -28308,9 +28305,6 @@ msgstr "जारी करने का अनुरोध वापस लि�
 msgid "Release requested"
 msgstr "जारी करने का अनुरोध किया गया"
 
-msgid "Release requested. The Draft is read only until an approver decides."
-msgstr "जारी करने का अनुरोध किया गया। अनुमोदक निर्णय लेने तक ड्राफ्ट केवल पढ़ने योग्य है।"
-
 msgid "Release requests"
 msgstr "जारी करने के अनुरोध"
 
@@ -30311,10 +30305,6 @@ msgstr "सहेजें"
 msgid "save {0}"
 msgstr "सहेजें {0}"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "Save {0} to another item's method"
-msgstr "{0} को किसी दूसरे आइटम की विधि में सहेजें"
-
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {# परिवर्तन सहेजें} other {# परिवर्तन सहेजें}}"
 
@@ -31059,9 +31049,6 @@ msgstr "आइटम चुनें"
 
 msgid "Select an item and specify the quantity to issue"
 msgstr "एक आइटम चुनें और जारी करने के लिए मात्रा निर्दिष्ट करें"
-
-msgid "Select an item first"
-msgstr "पहले एक आइटम चुनें"
 
 msgid "Select an item to compare its operation times"
 msgstr "ऑपरेशन समय की तुलना के लिए आइटम चुनें"
@@ -32653,9 +32640,6 @@ msgstr "स्रोत दस्तावेज़ पठनीय"
 msgid "Source Document Type"
 msgstr "स्रोत दस्तावेज़ प्रकार"
 
-msgid "Source Item"
-msgstr "स्रोत आइटम"
-
 msgid "Source Job"
 msgstr "स्रोत जॉब"
 
@@ -32667,9 +32651,6 @@ msgstr "स्रोत विधि"
 
 msgid "Source types"
 msgstr "स्रोत प्रकार"
-
-msgid "Source Version"
-msgstr "स्रोत संस्करण"
 
 msgid "Sourcing"
 msgstr "सोर्सिंग"
@@ -34031,9 +34012,6 @@ msgstr "लक्ष्य निपटान पंक्ति"
 msgid "Target go-live"
 msgstr "लक्ष्य लाइव जाना"
 
-msgid "Target Item"
-msgstr "लक्ष्य आइटम"
-
 msgid "Target Method"
 msgstr "लक्ष्य विधि"
 
@@ -34054,9 +34032,6 @@ msgstr "लक्ष्य इकाई"
 
 msgid "Target value"
 msgstr "लक्ष्य मान"
-
-msgid "Target Version"
-msgstr "लक्ष्य संस्करण"
 
 msgid "Task"
 msgstr "कार्य"
@@ -35392,9 +35367,11 @@ msgstr "इस लाइन पर प्रति यूनिट मूल्�
 msgid "The net investment is more than the fair value"
 msgstr "शुद्ध निवेश उचित मूल्य से अधिक है"
 
-#. placeholder {0}: nameOf(selectedVersion)
-msgid "The new version is a Draft copy of {0}."
-msgstr "नया संस्करण {0} की ड्राफ्ट प्रति है।"
+msgid "The new version is a Draft copy of {copyFromName}."
+msgstr ""
+
+msgid "The new version is a Draft copy of this version."
+msgstr ""
 
 msgid "The new version number of the document"
 msgstr "दस्तावेज़ का नया संस्करण संख्या"
@@ -36851,10 +36828,6 @@ msgstr "यह विक्रय आदेश {name} को ईमेल कर
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "यह इस संस्करण को केवल-पढ़ने योग्य बनाएगा और किसी भी सामग्री निर्माण विधि को इस संस्करण से बदल देगा।"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "This will overwrite the Draft {0} of this manufacturing method"
-msgstr "यह इस विधि के ड्राफ्ट {0} को अधिलेखित कर देगा।"
-
 msgid "This will overwrite the existing job method"
 msgstr "यह मौजूदा जॉब विधि को अधिलेखित करेगा"
 
@@ -36906,6 +36879,9 @@ msgstr "यह {0} के जर्नल को उलटेगा, हर स�
 
 msgid "This will set +{hoursInput}h of overtime for everyone assigned that week."
 msgstr "यह +{hoursInput}h अतिरिक्त समय उस सप्ताह सभी नियुक्त कर्मचारियों के लिए सेट करेगा।"
+
+msgid "This will set the current version of the make method to <0/> making it read-only."
+msgstr ""
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "यह निर्माण विधि के वर्तमान संस्करण को सक्रिय सेट करेगा, इसे पढ़ने के लिए केवल बनाता है।"
@@ -38824,6 +38800,9 @@ msgstr "संस्करण {0} अभी प्रकाशित है औ�
 msgid "Version {version} confirmed"
 msgstr "संस्करण {version} की पुष्टि की गई"
 
+msgid "Version actions"
+msgstr ""
+
 msgid "Version published"
 msgstr "संस्करण प्रकाशित हुआ"
 
@@ -40270,9 +40249,6 @@ msgstr "आप"
 
 msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
 msgstr "आप इस आइटम को जारी करने को अनुमोदित करते हैं, इसलिए यह अनुरोध के बिना अभी जारी हो जाता है। इतिहास में दर्ज होता है कि आपने इसे जारी किया। अन्य कोई इसे जारी करने का अनुरोध करता है, ताकि अनुमोदक निर्णय ले सके।"
-
-msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
-msgstr "आप ड्राफ्ट {draftName} संपादित कर रहे हैं। सक्रिय संस्करण बनते ही इसके बदलाव नए जॉब तक पहुँचेंगे।"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "आप ही वे एकमात्र एडमिन हैं जो इसे अनुमोदित कर सकते हैं, इसलिए किसी अनुमोदन की ज़रूरत नहीं है: आपकी पुष्टि करते ही इसे हटा दिया जाएगा।"

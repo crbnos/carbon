@@ -2792,9 +2792,6 @@ msgstr "循环行每个期间按其费率计费；一次性行仅计费一次。
 msgid "A referenced record does not exist."
 msgstr "引用的记录不存在。"
 
-msgid "A release is requested. Approve it in Requests, or make it Active."
-msgstr "已请求下达。请在请求中审批，或将其设为启用。"
-
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "租赁协议必须使用公司的基础货币才能启用。请先更改协议的货币。"
 
@@ -10259,6 +10256,9 @@ msgstr "改为创建新的Stripe客户"
 
 msgid "Create a new version"
 msgstr "创建新版本"
+
+msgid "Create a new version of the manufacturing method"
+msgstr ""
 
 msgid "Create a purchase order"
 msgstr "创建采购订单"
@@ -21503,12 +21503,6 @@ msgstr "新建项目组"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} 的新物料名称"
 
-msgid "New jobs use {activeName}"
-msgstr "新工单使用 {activeName}"
-
-msgid "New jobs use the Active version"
-msgstr "新工单使用启用版本"
-
 msgid "New Kanban"
 msgstr "新看板"
 
@@ -24253,6 +24247,9 @@ msgstr "没有技术人员的未结工单显示在此处。"
 
 msgid "Open menu"
 msgstr "打开菜单"
+
+msgid "Open method"
+msgstr ""
 
 msgid "Open My Time"
 msgstr "打开我的时间表"
@@ -28308,9 +28305,6 @@ msgstr "下达请求已撤回"
 msgid "Release requested"
 msgstr "已请求下达"
 
-msgid "Release requested. The Draft is read only until an approver decides."
-msgstr "已请求下达。草稿在审批人作出决定前为只读。"
-
 msgid "Release requests"
 msgstr "下达请求"
 
@@ -30311,10 +30305,6 @@ msgstr "保存"
 msgid "save {0}"
 msgstr "保存 {0}"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "Save {0} to another item's method"
-msgstr "将 {0} 保存到其他物料的方法"
-
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "保存 {count, plural, one {# 项变更} other {# 项变更}}"
 
@@ -31059,9 +31049,6 @@ msgstr "选择物料"
 
 msgid "Select an item and specify the quantity to issue"
 msgstr "选择一个项目并指定要发放的数量"
-
-msgid "Select an item first"
-msgstr "先选择一个项目"
 
 msgid "Select an item to compare its operation times"
 msgstr "选择物料以比较其工序时间"
@@ -32653,9 +32640,6 @@ msgstr "源单据可读"
 msgid "Source Document Type"
 msgstr "源单据类型"
 
-msgid "Source Item"
-msgstr "源项目"
-
 msgid "Source Job"
 msgstr "源工单"
 
@@ -32667,9 +32651,6 @@ msgstr "源方法"
 
 msgid "Source types"
 msgstr "源类型"
-
-msgid "Source Version"
-msgstr "源版本"
 
 msgid "Sourcing"
 msgstr "采购"
@@ -34031,9 +34012,6 @@ msgstr "目标处置行"
 msgid "Target go-live"
 msgstr "目标上线日期"
 
-msgid "Target Item"
-msgstr "目标项目"
-
 msgid "Target Method"
 msgstr "目标方法"
 
@@ -34054,9 +34032,6 @@ msgstr "目标单位"
 
 msgid "Target value"
 msgstr "目标值"
-
-msgid "Target Version"
-msgstr "目标版本"
 
 msgid "Task"
 msgstr "任务"
@@ -35392,9 +35367,11 @@ msgstr "此行协商的单价；内联跟踪图标显示哪个定价规则或覆
 msgid "The net investment is more than the fair value"
 msgstr "净投资超过公允价值"
 
-#. placeholder {0}: nameOf(selectedVersion)
-msgid "The new version is a Draft copy of {0}."
-msgstr "新版本是 {0} 的草稿副本。"
+msgid "The new version is a Draft copy of {copyFromName}."
+msgstr ""
+
+msgid "The new version is a Draft copy of this version."
+msgstr ""
 
 msgid "The new version number of the document"
 msgstr "文件的新版本号"
@@ -36851,10 +36828,6 @@ msgstr "这将把销售订单通过邮件发送给 {name}。"
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "这会使这个版本成为只读，并将任何原材料的制造方法替换为这个版本。"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "This will overwrite the Draft {0} of this manufacturing method"
-msgstr "这将覆盖此方法的草稿 {0}"
-
 msgid "This will overwrite the existing job method"
 msgstr "这将覆盖现有的工作方法"
 
@@ -36906,6 +36879,9 @@ msgstr "这将冲销{0}的凭证，撤销每项资产的折旧，并将其返回
 
 msgid "This will set +{hoursInput}h of overtime for everyone assigned that week."
 msgstr "这将为该周所有组员设置 +{hoursInput} 小时加班。"
+
+msgid "This will set the current version of the make method to <0/> making it read-only."
+msgstr ""
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "这会将制造方法的当前版本设置为启用，使其成为只读。"
@@ -38824,6 +38800,9 @@ msgstr "版本{0}现已发布，将被替换。"
 msgid "Version {version} confirmed"
 msgstr "版本 {version} 已确认"
 
+msgid "Version actions"
+msgstr ""
+
 msgid "Version published"
 msgstr "版本已发布"
 
@@ -40270,9 +40249,6 @@ msgstr "你"
 
 msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
 msgstr "您可审批该物料的下达，因此将立即下达，无需申请。历史记录会记录您已下达该物料。其他人需申请下达，由审批人决定。"
-
-msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
-msgstr "您正在编辑草稿 {draftName}。一旦它成为启用版本，其更改将应用于新工单。"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "您是唯一可以审批的管理员，因此无需审批：确认后将立即删除。"

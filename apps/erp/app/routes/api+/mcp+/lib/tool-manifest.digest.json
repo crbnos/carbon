@@ -1793,7 +1793,7 @@
     {"name":"sales_upsertCustomerItemPriceOverride","classification":"DESTRUCTIVE","schema":"510018c72ce5","response":"3797626bd17e","permission":"sales.priceLists:create+update+view","paginates":false},
     {"name":"sales_upsertCustomerItemRentalRate","classification":"WRITE","schema":"ad6282c7b9ee","response":"3797626bd17e","permission":"sales.rentalAgreements:create+update+view","paginates":false},
     {"name":"sales_upsertItemRentalRate","classification":"WRITE","schema":"69671ac2dab6","response":"3797626bd17e","permission":"sales.rentalAgreements:create+update+view","paginates":false},
-    {"name":"sales_upsertMakeMethodFromQuoteLine","classification":"WRITE","schema":"3ae4838ec34b","response":"4e1a8f1febce","permission":"sales.quotes:create+update+view","paginates":false},
+    {"name":"sales_upsertMakeMethodFromQuoteLine","classification":"WRITE","schema":"52f8cbf07ecf","response":"4e1a8f1febce","permission":"sales.quotes:create+update+view","paginates":false},
     {"name":"sales_upsertMakeMethodFromQuoteMethod","classification":"WRITE","schema":"a72af27b2e66","response":"bcde375ebd4c","permission":"sales.quotes:create+update+view","paginates":false},
     {"name":"sales_upsertQuoteLineAdditionalCharges","classification":"WRITE","schema":"5446b32b9548","response":"8394fbabd845","permission":"sales.quotes:create+update+view","paginates":false},
     {"name":"sales_upsertQuoteLinePrices","classification":"DESTRUCTIVE","schema":"114e9838f91e","response":"none","permission":"sales.quotes:create+update+view","paginates":false},

@@ -225,7 +225,11 @@ import {
   createDocumentUploadUrl,
   upsertDocument
 } from "~/modules/documents/documents.service";
-import { getItemFlags, upsertPart } from "~/modules/items/items.service";
+import {
+  getItemFlags,
+  methodSaveRefusal,
+  upsertPart
+} from "~/modules/items/items.service";
 import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import { generateTimeAndMaterialsItems } from "~/modules/projects/projects.service";
@@ -4237,6 +4241,13 @@ export async function upsertMakeMethodFromQuoteLine(
     };
   }
 ) {
+  // A version a commit could not change takes no save either.
+  const refusal = await methodSaveRefusal(
+    db,
+    lineMethod.itemId,
+    lineMethod.companyId
+  );
+  if (refusal) return { data: null, error: refusal };
   return invokePosting(
     {
       client,
@@ -4274,6 +4285,13 @@ export async function upsertMakeMethodFromQuoteMethod(
     };
   }
 ) {
+  // A version a commit could not change takes no save either.
+  const refusal = await methodSaveRefusal(
+    db,
+    quoteMethod.targetId,
+    quoteMethod.companyId
+  );
+  if (refusal) return { data: null, error: refusal };
   const { error } = await invokePosting(
     {
       client,
@@ -4292,10 +4310,14 @@ export async function upsertMakeMethodFromQuoteMethod(
     { as: productionPostings.getMethodPermission }
   );
 
+  // A refusal (a locked or waiting version) says why; anything else failed.
   if (error) {
     return {
       data: null,
-      error: { message: "Failed to save method" } as PostgrestError
+      error:
+        error.category === "internal"
+          ? ({ message: "Failed to save method" } as PostgrestError)
+          : error
     };
   }
 

@@ -2792,9 +2792,6 @@ msgstr "Повторяющаяся строка выставляет счет к
 msgid "A referenced record does not exist."
 msgstr "Ссылочная запись не существует."
 
-msgid "A release is requested. Approve it in Requests, or make it Active."
-msgstr "Запрошен запуск в работу. Утвердите его во вкладке «Запросы» или переведите версию в статус «Активный»."
-
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Договор аренды должен быть в базовой валюте организации для активации. Сначала измените валюту договора."
 
@@ -10259,6 +10256,9 @@ msgstr "Вместо этого создать нового покупателя
 
 msgid "Create a new version"
 msgstr "Создать новую версию"
+
+msgid "Create a new version of the manufacturing method"
+msgstr ""
 
 msgid "Create a purchase order"
 msgstr "Создать заказ поставщику"
@@ -21503,12 +21503,6 @@ msgstr "Новая группа товаров"
 msgid "New item name for {lineLabel}"
 msgstr "Новое название номенклатуры для {lineLabel}"
 
-msgid "New jobs use {activeName}"
-msgstr "Новые производственные заказы используют {activeName}"
-
-msgid "New jobs use the Active version"
-msgstr "Новые производственные заказы используют Активную версию"
-
 msgid "New Kanban"
 msgstr "Новый канбан"
 
@@ -24253,6 +24247,9 @@ msgstr "Открытые производственные заказы без т
 
 msgid "Open menu"
 msgstr "Открыть меню"
+
+msgid "Open method"
+msgstr ""
 
 msgid "Open My Time"
 msgstr "Открыть мое время"
@@ -28308,9 +28305,6 @@ msgstr "Запрос на запуск в работу отозван"
 msgid "Release requested"
 msgstr "Запрошен запуск в работу"
 
-msgid "Release requested. The Draft is read only until an approver decides."
-msgstr "Запрошен запуск в работу. До решения утверждающего Черновик доступен только для чтения."
-
 msgid "Release requests"
 msgstr "Запросы на запуск в работу"
 
@@ -30311,10 +30305,6 @@ msgstr "Сохранить"
 msgid "save {0}"
 msgstr "сохранение {0}"
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "Save {0} to another item's method"
-msgstr "Сохранить {0} в метод другой номенклатуры"
-
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "Сохранить {count, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
 
@@ -31059,9 +31049,6 @@ msgstr "Выберите номенклатуру"
 
 msgid "Select an item and specify the quantity to issue"
 msgstr "Выберите товар и укажите количество для выдачи"
-
-msgid "Select an item first"
-msgstr "Сначала выберите элемент"
 
 msgid "Select an item to compare its operation times"
 msgstr "Выберите номенклатуру, чтобы сравнить время ее операций"
@@ -32653,9 +32640,6 @@ msgstr "Читаемый документ-основание"
 msgid "Source Document Type"
 msgstr "Тип документа-основания"
 
-msgid "Source Item"
-msgstr "Исходный элемент"
-
 msgid "Source Job"
 msgstr "Исходный производственный заказ"
 
@@ -32667,9 +32651,6 @@ msgstr "Исходный метод"
 
 msgid "Source types"
 msgstr "Типы источников"
-
-msgid "Source Version"
-msgstr "Исходная версия"
 
 msgid "Sourcing"
 msgstr "Источник"
@@ -34031,9 +34012,6 @@ msgstr "Целевая строка решения"
 msgid "Target go-live"
 msgstr "Целевая дата запуска"
 
-msgid "Target Item"
-msgstr "Целевой элемент"
-
 msgid "Target Method"
 msgstr "Целевой метод"
 
@@ -34054,9 +34032,6 @@ msgstr "Целевая единица"
 
 msgid "Target value"
 msgstr "Целевое значение"
-
-msgid "Target Version"
-msgstr "Целевая версия"
 
 msgid "Task"
 msgstr "Задача"
@@ -35392,9 +35367,11 @@ msgstr "Согласованная цена за единицу на этой с
 msgid "The net investment is more than the fair value"
 msgstr "Чистые инвестиции превышают справедливую стоимость"
 
-#. placeholder {0}: nameOf(selectedVersion)
-msgid "The new version is a Draft copy of {0}."
-msgstr "Новая версия — это черновик, копия {0}."
+msgid "The new version is a Draft copy of {copyFromName}."
+msgstr ""
+
+msgid "The new version is a Draft copy of this version."
+msgstr ""
 
 msgid "The new version number of the document"
 msgstr "Новый номер версии документа"
@@ -36851,10 +36828,6 @@ msgstr "Заказ покупателя будет отправлен по эл�
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "Это сделает эту версию доступной только для чтения и заменит все методы производства материалов на эту версию."
 
-#. placeholder {0}: nameOf(activeMethod)
-msgid "This will overwrite the Draft {0} of this manufacturing method"
-msgstr "Это перезапишет черновик {0} этого производственного метода"
-
 msgid "This will overwrite the existing job method"
 msgstr "Это перезапишет существующий метод работы"
 
@@ -36906,6 +36879,9 @@ msgstr "Это обратит операции {0}, уберет амортиз�
 
 msgid "This will set +{hoursInput}h of overtime for everyone assigned that week."
 msgstr "Это установит +{hoursInput}ч переработки для всех рабочих этой недели."
+
+msgid "This will set the current version of the make method to <0/> making it read-only."
+msgstr ""
 
 msgid "This will set the current version of the make method to Active, making it read-only."
 msgstr "Это установит текущую версию метода производства в активный, сделав его доступным только для чтения."
@@ -38824,6 +38800,9 @@ msgstr "Версия {0} опубликована сейчас и будет з�
 msgid "Version {version} confirmed"
 msgstr "Версия {version} подтверждена"
 
+msgid "Version actions"
+msgstr ""
+
 msgid "Version published"
 msgstr "Версия опубликована"
 
@@ -40270,9 +40249,6 @@ msgstr "Вы"
 
 msgid "You approve releases of this item, so this releases it now, with no request. History records that you released it. Anyone else requests the release for an approver to decide."
 msgstr "Вы утверждаете запуск в работу этой номенклатуры, поэтому она запускается сразу, без запроса. История фиксирует, что её запустили вы. Остальные запрашивают запуск в работу, а решение принимает утверждающий."
-
-msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
-msgstr "Вы редактируете черновик {draftName}. Его изменения попадут в новые производственные заказы, когда он станет активной версией."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "Вы единственный администратор, который может это утвердить, поэтому утверждение не нужно: оно будет удалено сразу после вашего подтверждения."
