@@ -5,7 +5,7 @@
 // Items of a company and the methods they are made by.
 
 import type { Database } from "@carbon/database";
-import { type Company, seed, USER } from "./company";
+import { type Company, seedBatch, USER } from "./company";
 
 type MethodType = Database["public"]["Enums"]["methodType"];
 
@@ -19,7 +19,7 @@ export async function addPart(
   { make = false, scrap = 0 }: { make?: boolean; scrap?: number } = {}
 ): Promise<string> {
   const id = `${f.prefix}-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -84,7 +84,7 @@ export async function setMethod(
   const { companyId } = f;
   const makeMethodId = await versionOf(f, itemId, version);
   const processId = `${f.prefix}-${operation}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status })

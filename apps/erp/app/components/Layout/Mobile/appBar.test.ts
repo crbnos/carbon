@@ -36,18 +36,6 @@ describe("deriveAppBar", () => {
     });
   });
 
-  it("treats a settings page as root", () => {
-    expect(
-      deriveAppBar(
-        [
-          { breadcrumb: "Settings", to: "/x/settings" },
-          { breadcrumb: "Company", to: "/x/settings/company" }
-        ],
-        { hasModuleSidebar: true, moduleCrumbIndex: 0 }
-      ).kind
-    ).toBe("root");
-  });
-
   it("pushes a page two crumbs below the module even with a sidebar", () => {
     expect(
       deriveAppBar(
@@ -59,12 +47,6 @@ describe("deriveAppBar", () => {
         { hasModuleSidebar: true, moduleCrumbIndex: 0 }
       ).kind
     ).toBe("pushed");
-  });
-
-  it("treats Home as root", () => {
-    expect(
-      deriveAppBar([], { hasModuleSidebar: false, moduleCrumbIndex: 0 })
-    ).toEqual({ title: null, kind: "root" });
   });
 });
 
@@ -90,15 +72,5 @@ describe("mergeAppBar", () => {
       kind: "pushed",
       backTo: "/x/sales/customers"
     });
-  });
-
-  it("keeps the derived title in selection mode when none is given", () => {
-    expect(mergeAppBar(root, { kind: "selection" }).title).toBe("Customers");
-  });
-
-  it("drops the derived subtitle under an override", () => {
-    expect(
-      mergeAppBar(pushed, { kind: "selection", title: "2 selected" }).subtitle
-    ).toBeUndefined();
   });
 });

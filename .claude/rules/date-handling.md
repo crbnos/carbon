@@ -15,7 +15,7 @@ Applies whenever code parses, formats, compares or does arithmetic on a date or 
 ## Do
 
 - Use `@internationalized/date` and the `@carbon/utils` date helpers for every parse, format and calculation. A JS `Date` applies the runtime time zone: a date stored as midnight UTC shows a day early west of UTC, and `setMonth` on Jan 31 overflows to March.
-- Show a date with `formatDate(value, options?, locale)` (`@carbon/utils`). It parses with `parseDate`, so there is no time-zone shift.
+- Show a date with `formatDate(value, options?, locale)` (`@carbon/utils`). It parses with `parseDate`, so there is no time-zone shift. A PDF or its email uses `formatDocumentDate(value, formats)` (`@carbon/documents/utils`) instead: it prints in the company's format, not the reader's.
 - Parse a timestamp with `parseAbsolute(str, timeZone)`; parse a `YYYY-MM-DD` with `parseDate(str)`.
 - Add time with `.add({ days })`, `.add({ months })` or `.add({ years })`; it clamps month-ends.
 - Compare with `a.compare(b)`; get the weekday with `getDayOfWeek(date, "en-US")` (0 is Sunday).

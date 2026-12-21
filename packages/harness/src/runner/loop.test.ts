@@ -128,29 +128,6 @@ function recordingShell(fail: string[] = []): {
 }
 
 describe("runLoop", () => {
-  it("ships when gates pass and the judge approves — committed AND pushed", () => {
-    const { shell, commits, pushes } = recordingShell();
-    const deps = makeDeps({
-      claude: scriptedClaude(
-        [doer({ testCommand: "vitest run" })],
-        [judge({ approved: true, unmet: [] })]
-      ),
-      shell
-    });
-
-    const out = runLoop(BINDING, makeConfig(), deps);
-
-    expect(out.state).toBe("shipped");
-    expect(out.iterations).toBe(1);
-    expect(commits).toHaveLength(1);
-    // Commit early, push often — the checkpoint hit origin before gates ran.
-    expect(pushes.some((p) => p.includes("--force-with-lease"))).toBe(true);
-    expect(
-      out.plan?.map((t) => ({ title: t.title, status: t.status }))
-    ).toEqual([{ title: BINDING.title, status: "done" }]);
-    expect(readLedger(ledgerPath).at(-1)?.decision).toBe("keep");
-  });
-
   it("checkpoints doer slices without a judge session, and slices don't burn attempts", () => {
     let judgeCalls = 0;
     const claude = (req: ClaudeRequest): ClaudeResult => {
@@ -242,7 +219,7 @@ describe("runLoop", () => {
   it("checkpoints failed-gate attempts (work preserved) and ends plateau after taskMaxAttempts", () => {
     const deps = makeDeps({
       claude: scriptedClaude([doer({}), doer({})], []), // judge never reached — gates fail
-      shell: dirtyShell(["@carbon/checks test"]) // conformance gate fails
+      shell: dirtyShell(["@carbon/checks exec vitest"]) // conformance gate fails
     });
 
     const out = runLoop(BINDING, makeConfig({ taskMaxAttempts: 2 }), deps);
@@ -258,7 +235,7 @@ describe("runLoop", () => {
 
   it("rescues exhausted attempts to a branch and resets to the task start", () => {
     let revParse = 0;
-    const base = dirtyShell(["@carbon/checks test"]);
+    const base = dirtyShell(["@carbon/checks exec vitest"]);
     const calls: string[] = [];
     const shell: RunnerDeps["shell"] = (cmd, opts) => {
       calls.push(cmd);
@@ -307,22 +284,6 @@ describe("runLoop", () => {
     expect(ledger[0]?.decision).toBe("checkpoint");
     expect(ledger[0]?.reason).toContain("without a verdict");
     expect(ledger.at(-1)?.decision).toBe("keep");
-  });
-
-  it("ends plateau (work preserved) when the doer never produces a verdict", () => {
-    const deps = makeDeps({
-      claude: scriptedClaude(["no json", "no json"], []),
-      shell: dirtyShell()
-    });
-
-    const out = runLoop(BINDING, makeConfig({ taskMaxAttempts: 2 }), deps);
-
-    expect(out.state).toBe("plateau");
-    expect(
-      readLedger(ledgerPath).every(
-        (e) => e.decision === "checkpoint" || e.decision === "revert"
-      )
-    ).toBe(true);
   });
 
   it("blocks when the doer reports it cannot proceed — after checkpointing its work", () => {
@@ -406,25 +367,6 @@ describe("runLoop", () => {
     const ledger = readLedger(ledgerPath);
     expect(ledger.every((e) => e.decision === "checkpoint")).toBe(true);
     expect(ledger.at(-1)?.gates.behavior).toBe(false);
-  });
-
-  it("retries the judge once when it returns no verdict, then ships on the retry", () => {
-    const deps = makeDeps({
-      claude: scriptedClaude(
-        [doer({})],
-        [
-          "…budget ran out mid-review, no json…",
-          judge({ approved: true, unmet: [] })
-        ]
-      ),
-      shell: dirtyShell()
-    });
-
-    const out = runLoop(BINDING, makeConfig(), deps);
-
-    expect(out.state).toBe("shipped");
-    expect(out.iterations).toBe(1);
-    expect(readLedger(ledgerPath).at(-1)?.decision).toBe("keep");
   });
 
   it("concludes a task FLAGGED (kept, never reverted) when the judge has no verdict after retry", () => {

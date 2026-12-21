@@ -321,7 +321,7 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
           }
 
           return (
-            <HStack spacing={1} className="flex-wrap">
+            <HStack spacing={1}>
               {groupLabel && <Enumerable value={groupLabel} />}
               {itemIds[0] && (
                 <Badge variant="outline">
@@ -332,7 +332,7 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
                 <Popover>
                   <PopoverTrigger
                     aria-label={t`More items for ${row.original.name}: ${remainingItems.length}`}
-                    className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <Badge variant="secondary" className="cursor-pointer">
                       +{remainingItems.length}

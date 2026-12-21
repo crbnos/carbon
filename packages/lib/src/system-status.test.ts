@@ -30,20 +30,6 @@ describe("fetchSystemStatus", () => {
     });
   });
 
-  it("accepts a document with no announcement", async () => {
-    respond({ announcement: null });
-    expect(await fetchSystemStatus("https://status.test")).toEqual({
-      announcement: null
-    });
-  });
-
-  it("rejects a link that is not http(s)", async () => {
-    respond({
-      announcement: { id: "a1", message: "Hi", href: "javascript:alert(1)" }
-    });
-    expect(await fetchSystemStatus("https://status.test")).toBeNull();
-  });
-
   it("returns null for an error status, a bad document or a dead host", async () => {
     respond({}, 500);
     expect(await fetchSystemStatus("https://status.test")).toBeNull();

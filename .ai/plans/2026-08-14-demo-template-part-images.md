@@ -48,7 +48,7 @@ Task 4. Task 6 needs Tasks 1 to 5. Task 7 is last.
 **Steps:**
 1. Create the four target directories:
    ```bash
-   cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+   cd <repo>
    mkdir -p packages/database/src/datasets/assets/{aerospace_satellite,robotics_oem,precision_manufacturing,automotive_precision}
    ```
 2. Move only the four industry folders, not `samples/` and not `.preview/`:
@@ -73,15 +73,14 @@ Task 4. Task 6 needs Tasks 1 to 5. Task 7 is last.
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+cd <repo>
 find packages/database/src/datasets/assets -name '*.svg' | wc -l
 # Expected: 132
 ls .ai/plans/assets
 # Expected: exactly one entry, demo-template-image-prompts.md
 ```
 
-**Out of scope:** do not touch `.ai/plans/assets/demo-template-image-prompts.md`; do not
-rename any SVG.
+**Out of scope:** do not rename any SVG.
 
 ---
 
@@ -148,7 +147,7 @@ rename any SVG.
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+cd <repo>
 pnpm exec turbo run typecheck --filter=@carbon/database
 # Expected: succeeds, no error mentioning assets.ts or vite/client
 ```
@@ -192,7 +191,7 @@ transformed and `import.meta.glob` is undefined at runtime.
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+cd <repo>
 pnpm exec turbo run typecheck --filter=@carbon/database
 # Expected: succeeds
 grep -n 'thumbnailPath' packages/database/src/datasets/helpers/items.ts
@@ -234,7 +233,7 @@ add a migration. This only affects newly seeded data.
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+cd <repo>
 pnpm exec turbo run typecheck --filter=erp --filter=mes
 # Expected: both succeed. Note the erp app package is named `erp`, not `@carbon/erp`.
 ```
@@ -272,7 +271,7 @@ stays exactly as it is; nothing is being widened.
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+cd <repo>
 pnpm exec turbo run typecheck --filter=erp --filter=mes
 # Expected: both succeed
 ```
@@ -308,7 +307,7 @@ the real filename) is the editor, not the display. It already handles a null pat
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+cd <repo>
 grep -n "assets/" packages/database/src/datasets/AGENTS.md
 # Expected: at least one line describing the assets directory
 ```
@@ -339,7 +338,7 @@ grep -n "assets/" packages/database/src/datasets/AGENTS.md
 
 **Verify:**
 ```bash
-cd /Users/aashu/work/carbon/carbon-feat-onboarding-templates
+cd <repo>
 pnpm exec turbo run typecheck --filter=@carbon/database --filter=@carbon/workflows --filter=@carbon/jobs --filter=erp --filter=mes
 pnpm exec biome check
 pnpm --filter @carbon/workflows exec vitest run src/seed-workflows.test.ts

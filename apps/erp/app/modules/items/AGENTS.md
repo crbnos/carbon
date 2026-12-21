@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/items
 cd apps/erp && pnpm exec vitest list app/modules/items
 ```
 
-- Browser flows: `tests/e2e/items/`. They are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/items/`; what a test can make and do: `tests/e2e/records/items/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - What a test can make and do (`part.setCost()`): `tests/e2e/records/items/`. These are the module's verbs.
 - A tracking type change is tested in `tests/integration/sql/item-tracking-type-change.test.sql`; who may write an item's child rows in `tests/integration/sql/item-child-write-policies.test.sql`.
 
@@ -46,7 +46,9 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Change type — Version (same item, new method version), Revision (new revision of the part number), Replacement Part (new part number that supersedes the old one), New Part (no predecessor, no supersession).
 - Draft a notice owns — a Draft `makeMethod` whose `changeOrderId` is set. Release clears it. `item.changeOrderId` is never cleared: it is a record of origin, so the notice's status decides if an item is released.
 - Stages — `changeNoticeStatusTransitions`. The first entry of each list is the stage the header button moves to. Done has no way back.
+- Operator gets scrap replacement — `item.operatorPicksScrapReplacement`, off by default: an operator who scraps the part may take its replacement from the shelf (line-side stock, such as kanban parts). Never for a tracked part. The `scrapJobPart` posting enforces it.
 - Active on a unit of measure — only hides it from pickers. Every company holds the whole catalog.
+- Loose kit — `item.looseKit`: a part that holds loose parts, such as a tote. It is the only test of a kit: the line feed shows it as one (`get_line_feed_lanes`) and Scrap parts lists what is inside it (`getScrappableParts`), whatever its shelf. A kit rack (`storageUnit.kitRack`) only says where built kits wait. Not `jobMaterial.kit` or `methodMaterial.kit`: those mark a Make to Order line whose parts are issued into the same job.
 
 ## Never
 
@@ -79,7 +81,7 @@ pnpm exec turbo run typecheck --filter=erp
 - Revisions and method versions: `apps/erp/app/modules/items/docs/revision-system.md`
 - Supersession: `apps/erp/app/modules/items/docs/supersession-system.md`
 - Onshape sync: `packages/ee/src/onshape/AGENTS.md`
-- Change notices: `.ai/specs/2026-07-19-change-order-new-part-and-consolidation.md`, `.ai/specs/2026-10-08-change-notice-history-download-and-approvals.md`
+- Change notices: `.ai/specs/implemented/2026-07-19-change-order-new-part-and-consolidation.md`, `.ai/specs/implemented/2026-10-08-change-notice-history-download-and-approvals.md`
 
 ## Feature guides
 

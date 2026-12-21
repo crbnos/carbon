@@ -305,7 +305,7 @@ test("a shipment's invoice bills what it shipped, and the order's then bills the
   const none = await createSalesInvoiceFromSalesOrder(as.system(), {
     salesOrderId: order.salesOrderId
   });
-  expect(none.error).toMatchObject({ category: "validation" });
+  expect(none).toBeRefused({ category: "validation" });
 });
 
 test("an order no invoice bills yet is billed whole, its freight included", async ({
@@ -341,10 +341,11 @@ test("another company's order or shipment is not invoiced", async ({
     await createSalesInvoiceFromShipment(as.system(), { shipmentId })
   ];
 
-  expect(results.map((result) => result.error?.category)).toEqual([
-    "notFound",
-    "notFound"
-  ]);
+  expect(
+    results.map((result) =>
+      result.isErr() ? result.error.category : undefined
+    )
+  ).toEqual(["notFound", "notFound"]);
   expect(
     await company.db
       .selectFrom("salesInvoice")

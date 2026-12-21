@@ -117,8 +117,11 @@ const integrationSchema = z.object({
 });
 
 export const paperlessPartsFunction = inngest.createFunction(
-  { id: "paperless-parts", retries: 1 },
-  { event: "carbon/paperless-parts" },
+  {
+    id: "paperless-parts",
+    retries: 1,
+    triggers: { event: "carbon/paperless-parts" }
+  },
   async ({ event, step, logger }) => {
     const payload = paperlessPartsSchema.parse(event.data);
     let result: { success: boolean; message: string };

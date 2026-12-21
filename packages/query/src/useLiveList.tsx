@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import type { RealtimeTable } from "@carbon/database/realtime-tables";
 import { getLogger } from "@carbon/logger";
 import { useCarbon } from "@carbon/react";
@@ -101,8 +102,6 @@ const BACKGROUND_CHECK_MS = 60 * 60 * 1000;
 
 const forget = (idb: LiveListStorage, key: string) =>
   Promise.all([idb.removeItem(key), idb.removeItem(storedAtKey(key))]);
-// What Postgres answers when `table_changes_since` refuses the caller.
-const NOT_A_MEMBER = "42501";
 
 // A copy written before lists had a cursor is a bare array (or carries a
 // checksum instead): its rows are still good to show, with no cursor.
@@ -304,7 +303,8 @@ export function LiveLists({
         p_epoch: since?.epoch,
         p_at: since?.at
       });
-      if (error?.code === NOT_A_MEMBER) {
+      // `table_changes_since` refused the caller.
+      if (classify(error)?.kind === "forbidden") {
         // The user left this company while the page was open: nothing of its
         // lists stays in memory or on the device.
         logger.warning("live lists dropped: no longer a member", { companyId });

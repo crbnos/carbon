@@ -5,6 +5,7 @@
 import {
   Badge,
   IconButton,
+  openedByShortcut,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -67,10 +68,14 @@ export function AgentPanel() {
   }, []);
 
   const expanded = messages.length > 0;
+  // Opened by its shortcut: no slide, as motion after a key press reads as lag.
+  const [instant] = useState(openedByShortcut);
 
   return (
     <div
-      className={`fixed right-4 z-40 flex flex-col w-100 max-w-[calc(100vw-2rem)] rounded-lg border bg-card shadow-lg overflow-hidden animate-in slide-in-from-top-4 fade-in duration-200 ${
+      className={`fixed right-4 z-40 flex flex-col w-100 max-w-[calc(100vw-2rem)] rounded-lg border bg-card shadow-lg overflow-hidden ${
+        instant ? "" : "animate-in slide-in-from-top-4 fade-in duration-200"
+      } ${
         expanded ? "top-14 bottom-4 max-md:h-[75dvh]" : "top-14 h-[45vh]"
       } max-md:inset-x-2 max-md:top-auto max-md:bottom-[calc(0.5rem+env(safe-area-inset-bottom))] max-md:z-[60] max-md:w-auto max-md:max-w-none`}
     >

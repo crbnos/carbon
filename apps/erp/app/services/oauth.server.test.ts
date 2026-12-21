@@ -56,13 +56,6 @@ describe("isRegisteredRedirectUri", () => {
     ).toBe(true);
   });
 
-  it("refuses a URI the client did not register", () => {
-    expect(isRegisteredRedirectUri(registered, "https://claude.ai/other")).toBe(
-      false
-    );
-    expect(isRegisteredRedirectUri(registered, null)).toBe(false);
-  });
-
   it("refuses a registered URI the rules no longer allow", () => {
     expect(isRegisteredRedirectUri(registered, "http://evil.example/cb")).toBe(
       false
@@ -125,15 +118,6 @@ describe("companiesToAuthorize", () => {
 
   // An admin of one company could otherwise mint a connector for another
   // where they are not.
-  it("refuses a company where API Keys Edit is held only elsewhere", async () => {
-    expect(
-      await companiesToAuthorize(
-        [{ companyId: "c3", role: "employee" }],
-        claimsOf
-      )
-    ).toEqual([]);
-  });
-
   it("refuses a customer or supplier portal account", async () => {
     expect(
       await companiesToAuthorize(

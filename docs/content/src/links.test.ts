@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,18 +55,55 @@ function brokenReason(link: string): string | null {
   return null;
 }
 
-function walkSource(dir: string, out: string[] = []): string[] {
-  if (!fs.existsSync(dir)) return out;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules") continue;
-    const p = path.join(dir, entry.name);
-    if (entry.isDirectory()) walkSource(p, out);
-    // Test files may hold deliberately stale URLs; only shipped links count.
-    else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name))
-      out.push(p);
+/**
+ * The shipped source files of apps/ and packages/ that name `DOCS_URL`, as
+ * repository paths. `git grep` searches the tree in parallel threads and
+ * skips what git ignores; reading every file here instead (6,700 to find 8)
+ * took up to a second, and over 5 on a busy machine. Test files may hold
+ * deliberately stale URLs; only shipped links count.
+ */
+function filesNamingDocs(): string[] {
+  const shipped = ["apps/*/app", "packages/*/src"].flatMap((dir) =>
+    ["ts", "tsx"].map((ext) => `:(glob)${dir}/**/*.${ext}`)
+  );
+  const tests = ["ts", "tsx"].map((ext) => `:(exclude,glob)**/*.test.${ext}`);
+  try {
+    const listed = execFileSync(
+      "git",
+      [
+        "grep",
+        "-l",
+        "-z",
+        "-F",
+        "--untracked",
+        DOCS_URL,
+        "--",
+        ...shipped,
+        ...tests
+      ],
+      { cwd: REPO_ROOT, encoding: "utf8" }
+    );
+    return listed.split("\0").filter(Boolean);
+  } catch (error) {
+    // git grep exits 1 when nothing matches.
+    if ((error as { status?: number }).status === 1) return [];
+    throw error;
   }
-  return out;
 }
+
+// Read while the file is collected, which has no time limit.
+const hardcodedLinks = filesNamingDocs().flatMap((file) =>
+  [
+    ...fs
+      .readFileSync(path.join(REPO_ROOT, file), "utf8")
+      .matchAll(
+        new RegExp(
+          `${DOCS_URL.replaceAll(".", "\\.")}(/(?:docs|guides)[^\\s"'\`)\\]]*)`,
+          "g"
+        )
+      )
+  ].map((m) => ({ file, link: m[1]! }))
+);
 
 describe("doc links resolve to a real page and heading", () => {
   it("found the docs content", () => {
@@ -82,28 +120,8 @@ describe("doc links resolve to a real page and heading", () => {
   });
 
   it(`hardcoded ${DOCS_URL} links in apps/ and packages/`, () => {
-    const roots = ["apps", "packages"].flatMap((top) =>
-      fs
-        .readdirSync(path.join(REPO_ROOT, top))
-        .flatMap((name) => [
-          path.join(REPO_ROOT, top, name, "app"),
-          path.join(REPO_ROOT, top, name, "src")
-        ])
-    );
-    const pattern = new RegExp(
-      `${DOCS_URL.replaceAll(".", "\\.")}(/(?:docs|guides)[^\\s"'\`)\\]]*)`,
-      "g"
-    );
-    const links = roots
-      .flatMap((dir) => walkSource(dir))
-      .flatMap((file) =>
-        [...fs.readFileSync(file, "utf8").matchAll(pattern)].map((m) => ({
-          file: path.relative(REPO_ROOT, file),
-          link: m[1]!
-        }))
-      );
-    expect(links.length).toBeGreaterThan(10);
-    const broken = links.flatMap(({ file, link }) => {
+    expect(hardcodedLinks.length).toBeGreaterThan(10);
+    const broken = hardcodedLinks.flatMap(({ file, link }) => {
       const reason = brokenReason(link);
       return reason ? [`${file}: ${link} (${reason})`] : [];
     });

@@ -23,6 +23,10 @@ import ProductionEventForm from "./ProductionEventForm";
 import ProductionEventsTable from "./ProductionEventsTable";
 import ProductionQuantitiesTable from "./ProductionQuantitiesTable";
 import ProductionQuantityForm from "./ProductionQuantityForm";
+import ProductionRecordConfirmModal from "./ProductionRecordConfirmModal";
+import ProductionRecordReviewModal from "./ProductionRecordReviewModal";
+import ProductionRecordStatus from "./ProductionRecordStatus";
+import ProductionRecordView from "./ProductionRecordView";
 
 export { JobDag } from "./JobDag";
 
@@ -47,5 +51,9 @@ export {
   ProductionEventForm,
   ProductionEventsTable,
   ProductionQuantitiesTable,
-  ProductionQuantityForm
+  ProductionQuantityForm,
+  ProductionRecordConfirmModal,
+  ProductionRecordReviewModal,
+  ProductionRecordStatus,
+  ProductionRecordView
 };

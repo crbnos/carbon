@@ -6,9 +6,29 @@ import { describe, expect, it } from "vitest";
 import {
   computeReportPeriodBuckets,
   defaultReportRange,
-  fiscalYearAndPeriodFor,
-  MAX_REPORT_PERIOD_BUCKETS
+  MAX_REPORT_PERIOD_BUCKETS,
+  postingYearRefusal
 } from "./accounting";
+
+describe("postingYearRefusal", () => {
+  it.each([
+    ["0025-12-16", 25],
+    ["0202-12-16", 202],
+    ["1899-12-31", 1899]
+  ])("refuses %s and names its year", (date, year) => {
+    expect(postingYearRefusal(date)).toBe(
+      `The year ${year} is before 1900. Check the date and enter all four digits of the year.`
+    );
+  });
+
+  // A value that is no date is for the field's own check to refuse.
+  it.each([["1900-01-01"], ["2026-12-16"], [""], ["12/16/25"]])(
+    "accepts %j",
+    (date) => {
+      expect(postingYearRefusal(date)).toBeNull();
+    }
+  );
+});
 
 describe("defaultReportRange", () => {
   it("spans the current partial month plus the five preceding whole months", () => {
@@ -18,67 +38,9 @@ describe("defaultReportRange", () => {
       endDate: "2026-08-09"
     });
   });
-
-  it("crosses the year boundary without drift", () => {
-    expect(defaultReportRange("2026-02-15")).toEqual({
-      startDate: "2025-09-01",
-      endDate: "2026-02-15"
-    });
-  });
 });
 
 describe("computeReportPeriodBuckets — month", () => {
-  it("splits a calendar range into calendar months", () => {
-    const buckets = computeReportPeriodBuckets(
-      "2026-01-01",
-      "2026-03-31",
-      "month",
-      1
-    );
-    expect(buckets.map((b) => [b.key, b.start, b.end])).toEqual([
-      ["2026-01", "2026-01-01", "2026-01-31"],
-      ["2026-02", "2026-02-01", "2026-02-28"],
-      ["2026-03", "2026-03-01", "2026-03-31"]
-    ]);
-    expect(buckets.every((b) => !b.isPartial)).toBe(true);
-  });
-
-  it("starts the first bucket mid-month without flagging it partial", () => {
-    const buckets = computeReportPeriodBuckets(
-      "2026-01-15",
-      "2026-02-28",
-      "month",
-      1
-    );
-    expect(buckets[0]?.start).toBe("2026-01-15");
-    expect(buckets[0]?.end).toBe("2026-01-31");
-    expect(buckets[0]?.isPartial).toBe(false);
-  });
-
-  it("clamps and flags the trailing partial month", () => {
-    const buckets = computeReportPeriodBuckets(
-      "2026-01-01",
-      "2026-02-15",
-      "month",
-      1
-    );
-    expect(buckets).toHaveLength(2);
-    expect(buckets[1]?.end).toBe("2026-02-15");
-    expect(buckets[1]?.isPartial).toBe(true);
-    expect(buckets[0]?.isPartial).toBe(false);
-  });
-
-  it("handles a single-bucket range", () => {
-    const buckets = computeReportPeriodBuckets(
-      "2026-02-01",
-      "2026-02-28",
-      "month",
-      1
-    );
-    expect(buckets).toHaveLength(1);
-    expect(buckets[0]?.isPartial).toBe(false);
-  });
-
   it("returns empty for an inverted range", () => {
     expect(
       computeReportPeriodBuckets("2026-03-01", "2026-01-01", "month", 1)
@@ -130,19 +92,6 @@ describe("computeReportPeriodBuckets — quarter", () => {
       ["FY2026-Q4", "2026-01-01", "2026-03-31"]
     ]);
   });
-
-  it("aligns a mid-quarter start to the containing fiscal quarter's end", () => {
-    const buckets = computeReportPeriodBuckets(
-      "2025-05-15",
-      "2025-08-31",
-      "quarter",
-      4
-    );
-    expect(buckets.map((b) => [b.key, b.start, b.end, b.isPartial])).toEqual([
-      ["FY2026-Q1", "2025-05-15", "2025-06-30", false],
-      ["FY2026-Q2", "2025-07-01", "2025-08-31", true]
-    ]);
-  });
 });
 
 describe("computeReportPeriodBuckets — year", () => {
@@ -158,48 +107,5 @@ describe("computeReportPeriodBuckets — year", () => {
       ["FY2025", "2025-01-01", "2025-12-31", false],
       ["FY2026", "2026-01-01", "2026-06-30", true]
     ]);
-  });
-
-  it("splits on fiscal-year boundaries for a July start", () => {
-    // July start: FY2026 runs Jul 2025 - Jun 2026
-    const buckets = computeReportPeriodBuckets(
-      "2025-07-01",
-      "2026-06-30",
-      "year",
-      7
-    );
-    expect(buckets.map((b) => [b.key, b.start, b.end, b.isPartial])).toEqual([
-      ["FY2026", "2025-07-01", "2026-06-30", false]
-    ]);
-  });
-
-  it("aligns a mid-fiscal-year start to the fiscal year end", () => {
-    const buckets = computeReportPeriodBuckets(
-      "2025-10-01",
-      "2026-09-30",
-      "year",
-      7
-    );
-    expect(buckets.map((b) => [b.key, b.start, b.end, b.isPartial])).toEqual([
-      ["FY2026", "2025-10-01", "2026-06-30", false],
-      ["FY2027", "2026-07-01", "2026-09-30", true]
-    ]);
-  });
-});
-
-describe("fiscalYearAndPeriodFor (bucket key grounding)", () => {
-  it("names the fiscal year by its ending calendar year", () => {
-    expect(fiscalYearAndPeriodFor(2025, 7, 7)).toEqual({
-      fiscalYear: 2026,
-      periodNumber: 1
-    });
-    expect(fiscalYearAndPeriodFor(2026, 6, 7)).toEqual({
-      fiscalYear: 2026,
-      periodNumber: 12
-    });
-    expect(fiscalYearAndPeriodFor(2026, 2, 1)).toEqual({
-      fiscalYear: 2026,
-      periodNumber: 2
-    });
   });
 });

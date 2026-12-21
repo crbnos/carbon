@@ -8,7 +8,11 @@ import { FormProvider, useForm } from "@rvf/react";
 import type React from "react";
 import type { ComponentProps, FormEvent } from "react";
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
-import type { FetcherWithComponents } from "react-router";
+import type {
+  FetcherWithComponents,
+  FormEncType,
+  HTMLFormMethod
+} from "react-router";
 import {
   type Form as ReactRouterForm,
   useActionData,
@@ -32,7 +36,7 @@ import { isProgrammaticSubmit } from "./internal/logic/requestSubmit";
 import type { MultiValueMap } from "./internal/MultiValueMap";
 import { useMultiValueMap } from "./internal/MultiValueMap";
 import { mergeRefs, useDeepEqualsMemo } from "./internal/util";
-import type { FieldErrors } from "./validation/types";
+import type { FieldErrors, GenericObject } from "./validation/types";
 import { validator as zodValidator } from "./zod";
 
 type DeepPartial<T> = T extends object
@@ -216,6 +220,29 @@ function readValidationErrorResponse(
   return response as ValidationErrorResponse;
 }
 
+const FORM_METHODS: readonly HTMLFormMethod[] = [
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE"
+];
+const FORM_ENC_TYPES: readonly FormEncType[] = [
+  "application/x-www-form-urlencoded",
+  "multipart/form-data",
+  "application/json",
+  "text/plain"
+];
+const isOneOf = <T extends string>(
+  values: readonly T[],
+  value: string | undefined
+): value is T => values.some((v) => v === value);
+
 /**
  * Enter in a form that has one text box and no submit button (a property that
  * saves on blur). The browser submits it with no button; the form has nothing
@@ -298,9 +325,11 @@ export function ValidatedForm<
   const formValidator = useMemo(() => {
     const schemaValidator = zodValidator(validator);
     return {
-      validate: async (data: unknown): Promise<ValidationResult<DataType>> => {
+      validate: async (
+        data: GenericObject
+      ): Promise<ValidationResult<DataType>> => {
         const result = (await schemaValidator.validate(
-          data as never
+          data
         )) as ValidationResult<DataType>;
         if (data !== submittedValues.current) return result;
 
@@ -379,8 +408,12 @@ export function ValidatedForm<
       pendingPost.current = pending;
       if (id) formData.set(FORM_ID_FIELD, id);
       const options = {
-        method: (submitter.formMethod ?? method) as never,
-        encType: (submitter.formEnctype ?? encType) as never,
+        method: isOneOf(FORM_METHODS, submitter.formMethod)
+          ? submitter.formMethod
+          : method,
+        encType: isOneOf(FORM_ENC_TYPES, submitter.formEnctype)
+          ? submitter.formEnctype
+          : encType,
         action,
         replace,
         preventScrollReset,
@@ -408,9 +441,7 @@ export function ValidatedForm<
 
   const form = useForm({
     validator: formValidator,
-    defaultValues: (serverResponse?.repopulateFields ??
-      defaultValues ??
-      {}) as never,
+    defaultValues: serverResponse?.repopulateFields ?? defaultValues ?? {},
     serverValidationErrors: serverResponse?.fieldErrors,
     handleSubmit: post,
     otherFormProps,
@@ -432,12 +463,13 @@ export function ValidatedForm<
         const event = formEventProxy(
           submitEvent.current ?? ({} as FormEvent<HTMLFormElement>)
         );
-        await onSubmit(data as never, event);
+        await onSubmit(data, event);
         if (event.defaultPrevented) api.cancelSubmit();
       }
       setHasSubmitted(true);
     },
-    onInvalidSubmit: () => focusErrors(form.transient.formState.fieldErrors),
+    onInvalidSubmit: (): void =>
+      focusErrors(form.transient.formState.fieldErrors),
     onSubmitSuccess: async () => {
       // Saved: nothing is unsaved any more.
       store.getState().setAllDirty({});
@@ -451,7 +483,7 @@ export function ValidatedForm<
       if (error === undefined) await onAfterSubmit?.();
       else void Promise.reject(error);
     }
-  } as never);
+  });
   const { store } = form.scope().__store__;
 
   // Not RVF's own option, which resets before it marks the form submitted: the
@@ -462,7 +494,7 @@ export function ValidatedForm<
       formRef.current?.reset();
   }, [resetAfterSubmit, submitStatus]);
 
-  useRegisterFormScope(id, form.scope() as never, form);
+  useRegisterFormScope(id, form.scope(), form);
 
   const responseData = fetcher
     ? fetcher.data
@@ -533,7 +565,7 @@ export function ValidatedForm<
       onReset?.(event);
       if (event.defaultPrevented) return;
       // To the defaults as they are now: the store keeps the first ones.
-      store.getState().reset((latestDefaults.current ?? {}) as never);
+      store.getState().reset(latestDefaults.current ?? {});
     }
   });
 

@@ -5,6 +5,7 @@
 import type { AccountClass } from "@carbon/database/ledger";
 import type { CalendarDate } from "@internationalized/date";
 import { endOfMonth, parseDate } from "@internationalized/date";
+import { z } from "zod";
 import { formatDate } from "./date";
 
 export {
@@ -62,6 +63,24 @@ export const MONTH_NUMBER: Record<string, number> = {
   December: 12
 };
 
+const FIRST_LEDGER_DATE = "1900-01-01";
+
+/**
+ * Why nothing may be dated `date` (YYYY-MM-DD) in the ledger, or null. A date
+ * field keeps a year typed with two digits as it is: "25" is the year 25.
+ *
+ * Ask it where a journal is given its date and before a period is created,
+ * never of a period that exists: an entry posted in the year 25 is corrected
+ * by a reversal on its own date.
+ */
+export function postingYearRefusal(date: string): string | null {
+  const day = date.slice(0, 10);
+  if (day >= FIRST_LEDGER_DATE || !z.iso.date().safeParse(day).success) {
+    return null;
+  }
+  return `The year ${Number(day.slice(0, 4))} is before 1900. Check the date and enter all four digits of the year.`;
+}
+
 /**
  * Fiscal year is named by its ending calendar year (FY2026 = the year that
  * ends in 2026). periodNumber is 1..12 counted from the fiscal start month.
@@ -104,6 +123,17 @@ export function defaultReportRange(endDate: string): {
       .toString(),
     endDate
   };
+}
+
+/**
+ * Whether a date from a report URL is one the reports can read: a real
+ * `YYYY-MM-DD` calendar day from 1900 on. `postingYearRefusal` keeps earlier
+ * days out of the ledger, and the default range stepped back from year 1 lands
+ * in year 0, which Postgres refuses. The report loaders and the period selector
+ * read any other value as no date.
+ */
+export function isReportDate(value: string): boolean {
+  return z.iso.date().safeParse(value).success && value >= FIRST_LEDGER_DATE;
 }
 
 export type ReportColumnGranularity = "month" | "quarter" | "year";

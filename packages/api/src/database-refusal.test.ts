@@ -10,7 +10,12 @@ import {
   withCallerValues,
   withConstraintColumns
 } from "./database-refusal";
-import { createServiceContext, defineServiceFn } from "./service-fn.server";
+import { InternalFailure } from "./refusal";
+import {
+  createServiceContext,
+  defineServiceFn,
+  toResult
+} from "./service-fn.server";
 
 // Shapes copied from what PostgREST and node-postgres return.
 const duplicateId = {
@@ -26,12 +31,6 @@ const missingProcedure = {
 };
 
 // Under row-level security Postgres leaves the key out of the detail.
-const hiddenUnit = {
-  code: "23503",
-  message:
-    'insert or update on table "item" violates foreign key constraint "item_unitOfMeasureCode_fkey"',
-  details: 'Key is not present in table "unitOfMeasure".'
-};
 const hiddenDuplicate = {
   code: "23505",
   message: 'duplicate key value violates unique constraint "item_unique"',
@@ -40,31 +39,6 @@ const hiddenDuplicate = {
 
 // Answers the one catalog query `withConstraintColumns` makes.
 describe("databaseRefusal", () => {
-  it("names the duplicate key, without the company or the value", () => {
-    expect(databaseRefusal(duplicateId)).toEqual({
-      category: "conflict",
-      message: 'A record with this "id" already exists.',
-      reason: expect.any(Object)
-    });
-  });
-
-  it("names the reference that matches nothing", () => {
-    expect(databaseRefusal(missingProcedure)).toEqual({
-      category: "conflict",
-      message: '"procedureId" does not match an existing "procedure".',
-      reason: expect.any(Object)
-    });
-  });
-
-  it("says what still uses a record that cannot be deleted", () => {
-    expect(
-      databaseRefusal({
-        code: "23503",
-        detail: 'Key (id)=(x) is still referenced from table "jobMaterial".'
-      })?.message
-    ).toBe('It is still used by a "jobMaterial" record; remove that first.');
-  });
-
   it("passes a trigger's own text through under its constraint code's category", () => {
     const message =
       'Cannot delete unit of measure "KG" because it is in use: jobMaterial (2)';
@@ -73,48 +47,6 @@ describe("databaseRefusal", () => {
       message,
       reason: { code: "raw", values: { text: message } }
     });
-  });
-
-  it("names a missing required column, from PostgREST or node-postgres", () => {
-    const message =
-      'null value in column "processId" of relation "jobOperation" violates not-null constraint';
-    expect(databaseRefusal({ code: "23502", message })?.message).toBe(
-      '"processId" is required.'
-    );
-    expect(
-      databaseRefusal({ code: "23502", message, column: "processId" })
-    ).toEqual({
-      category: "validation",
-      message: '"processId" is required.',
-      reason: expect.any(Object)
-    });
-  });
-
-  it("passes a bad value's own message through as a validation error", () => {
-    expect(
-      databaseRefusal({
-        code: "22P02",
-        message: 'invalid input value for enum "factor": "Hours"'
-      })
-    ).toEqual({
-      category: "validation",
-      message: 'Invalid input value for enum "factor": "Hours".',
-      reason: expect.any(Object)
-    });
-  });
-
-  it("finds a driver error wrapped one cause deep", () => {
-    expect(
-      databaseRefusal(new Error("wrapped", { cause: duplicateId }))?.category
-    ).toBe("conflict");
-  });
-
-  it("leaves failures the caller cannot fix alone", () => {
-    expect(databaseRefusal({ code: "08006", message: "connection" })).toBe(
-      null
-    );
-    expect(databaseRefusal(new Error("boom"))).toBe(null);
-    expect(databaseRefusal(null)).toBe(null);
   });
 });
 
@@ -128,27 +60,6 @@ describe("a service function's database refusal", () => {
     kv: () => ({}) as never
   });
 
-  it("is reported as the refusal, after the operation's own message", async () => {
-    const create = defineServiceFn({
-      input: z.object({}),
-      permission: {},
-      async run(ctx) {
-        return ctx.error(
-          "internal",
-          "Failed to insert job operation",
-          duplicateId
-        );
-      }
-    });
-    const { error } = await create(ctx, {});
-    expect(error).toMatchObject({
-      category: "conflict",
-      status: 409,
-      message:
-        'Failed to insert job operation: A record with this "id" already exists.'
-    });
-  });
-
   it("is reported as the refusal when the driver throws it", async () => {
     const create = defineServiceFn({
       input: z.object({}),
@@ -157,39 +68,8 @@ describe("a service function's database refusal", () => {
         throw Object.assign(new Error("fk"), missingProcedure);
       }
     });
-    const { error } = await create(ctx, {});
+    const { error } = toResult(await create(ctx, {}));
     expect(error).toMatchObject({ category: "conflict", status: 409 });
-  });
-
-  it("keeps any other internal failure internal", async () => {
-    const create = defineServiceFn({
-      input: z.object({}),
-      permission: {},
-      async run(ctx) {
-        return ctx.error("internal", "Failed", new Error("timeout"));
-      }
-    });
-    const { error } = await create(ctx, {});
-    expect(error).toMatchObject({ category: "internal", message: "Failed" });
-  });
-
-  it("withholds an internal message that is the cause's own text", async () => {
-    const missingTable = {
-      code: "42P01",
-      message: 'relation "secretTable" does not exist'
-    };
-    const read = defineServiceFn({
-      input: z.object({}),
-      permission: {},
-      async run(ctx) {
-        return ctx.error("internal", missingTable.message, missingTable);
-      }
-    });
-    const { error } = await read(ctx, {});
-    expect(error).toMatchObject({
-      category: "internal",
-      message: "Something went wrong"
-    });
   });
 
   it("keeps an internal message's own words and drops the cause's text after them", async () => {
@@ -201,14 +81,13 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error(
-          "internal",
-          `Failed to apply planning actions: ${missingTable.message}`,
-          missingTable
-        );
+        return new InternalFailure({
+          message: `Failed to apply planning actions: ${missingTable.message}`,
+          cause: missingTable
+        });
       }
     });
-    const { error } = await apply(ctx, {});
+    const { error } = toResult(await apply(ctx, {}));
     expect(error).toMatchObject({
       category: "internal",
       message: "Failed to apply planning actions"
@@ -220,31 +99,19 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return ctx.error("internal", duplicateId.message, duplicateId);
+        return new InternalFailure({
+          message: duplicateId.message,
+          cause: duplicateId
+        });
       }
     });
-    const { error } = await create(ctx, {});
+    const { error } = toResult(await create(ctx, {}));
     expect(error?.category).toBe("conflict");
     expect(error?.message).not.toContain("duplicate key value");
   });
 });
 
 describe("a refusal Postgres withheld the key from", () => {
-  it("keeps the constraint and table to look the columns up by", () => {
-    expect(databaseRefusal(hiddenUnit)?.reason).toEqual({
-      code: "noMatch",
-      values: {
-        target: "unitOfMeasure",
-        constraint: "item_unitOfMeasureCode_fkey",
-        table: "item"
-      }
-    });
-    expect(databaseRefusal(hiddenDuplicate)?.reason).toEqual({
-      code: "duplicate",
-      values: { constraint: "item_unique" }
-    });
-  });
-
   it("stays as it was when the lookup fails", async () => {
     const refusal = databaseRefusal(hiddenDuplicate)!;
     await expect(

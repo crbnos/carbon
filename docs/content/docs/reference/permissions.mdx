@@ -9,7 +9,7 @@ A person's levels come from their **employee type**, and a personal override can
 
 ## Levels
 
-The modules are Accounting, Documents, Inventory, Invoicing, Items, People, Printing, Production, Purchasing, Quality, Resources, Sales, Settings, Users and Workflows. Each level includes everything the levels above it in this list allow:
+The modules are Accounting, Documents, Inventory, Invoicing, Items, MES, People, Printing, Production, Purchasing, Quality, Resources, Sales, Settings, Users and Workflows. Each level includes everything the levels above it in this list allow:
 
 <FieldTable>
   <Field name="None">No access. The module's pages stay hidden.</Field>
@@ -48,11 +48,25 @@ Two types are created with every company and cannot be deleted. Each has a fixed
   <Field name="Console Operator">The type of shop-floor PIN accounts. Carbon assigns it when you add an operator (below), so you do not assign it by hand.</Field>
 </FieldTable>
 
-Every other type is yours to create, rename and delete.
+Every other type is yours to create, rename and delete. A type that someone still has, deactivated people included, cannot be deleted: Carbon names those people, and you move them to another type first.
 
 <Callout type="note" title="Levels that grew in the conversion">
 Before levels, access was four checkboxes per module. Carbon converted each type, person and API key to the lowest level that covered all its checkboxes, so nobody lost access. For example, view and update without create became Edit. A level that grew this way has an amber mark in the type's editor and on the person's Access tab, so you can lower it.
 </Callout>
+
+## MES screens
+
+The **MES** module decides which screens a person sees in the [MES app](/docs/reference/mes). It has one page per entry of the MES menu: Schedule, Assigned, Active, Recent, Jobs, Maintenance, Picking, Service, Inspections, Line feed and Material requests. Each page is None or View.
+
+A person without View on a page does not see it in the MES menu, and opening its address sends them back with "Access Denied". To hide Jobs from a role, expand **MES** on the employee type and uncheck **View** on **Jobs**. Actions inside a screen still follow the other modules: completing an inspection needs Edit on **Quality → Inspections**.
+
+<Callout type="note" title="Line feed and Material requests also need Picking Lists">
+These two screens list picking-list data, so they also need View on **Inventory → Picking Lists**. Without it they stay hidden even with their MES page checked. The permission grid notes this under both pages.
+</Callout>
+
+Adding or removing stock from the MES (**Add Inventory**, **Remove Inventory**, and **Add stock** on a delivery) changes inventory levels, so it needs Edit on **Inventory → Quantities**, the same level the ERP asks for an inventory adjustment. Without it those buttons are hidden.
+
+Employee types that existed before the MES module was added hold View on every MES page, so nobody lost a screen. A new employee type starts with **MES** checked at View, which you can uncheck before saving. The Console Operator type gets View on every MES page when console mode creates it; edit that type under **Users → Employee Types** to hide screens from every console operator.
 
 ## Personal overrides and bulk edits
 
@@ -89,15 +103,15 @@ Because an invite is a real record, each employee has a **status** that comes fr
 
 An invite is keyed by email within one company. The person's levels come from their employee type, so their access is ready the moment they accept. While an invite is open, you can **resend** the email or **revoke** the invite from the accounts list.
 
-Deactivating an active employee removes them from the company, deletes their personal overrides and marks them inactive. It does not delete the person, who may still belong to other companies. If you invite them again, they start with their employee type's levels. For the full picture of a person's record, see [people](/docs/reference/people).
+Deactivating an active employee removes them from the company, deletes their personal overrides and their console PIN, and marks them inactive. It does not delete the person, who may still belong to other companies. If you invite them again, they start with their employee type's levels and no PIN; an admin sets a new one. For the full picture of a person's record, see [people](/docs/reference/people).
 
 ## Shop-floor PIN accounts
 
 **Console operators** sign in to [MES](/docs/reference/mes) on a shared station with a **4-digit PIN** instead of an email login. They are a separate kind of account.
 
-Add one under **Users → Operators** with a name and a location. The screen shows only when console mode is on for the company. Carbon creates an account with no email login, gives it the **Console Operator** type and generates a PIN that it shows once. Carbon stores only a hash of the PIN, so copy it then.
+Add one under **Users → Operators** with a name and a location. The screen shows only when console mode is on for the company. Carbon creates an account with no email login, gives it the **Console Operator** type and a PIN. Carbon generates the PIN unless you flip the toggle on the **PIN** field and type one. Carbon refuses an easy PIN: one digit four times, a run such as 1234 or 4321, two digits taking turns such as 1212, the keypad line 2580, or a year. The PIN shows once and Carbon stores only a hash of it, so copy it then.
 
-On the shop floor, the operator taps their name and enters the PIN. If a PIN is lost, reset it from the same screen; the old PIN stops working at once. Resetting an operator's PIN needs Edit on **Operators**. Setting a console PIN for any other employee, from the **Accounts** list, also needs Edit on **Accounts** and on **Settings → People**. Either way you must hold at least the person's access on every page, and only an Admin can reset an Admin's PIN.
+On the shop floor, the operator taps their name and enters the PIN. If a PIN is lost, reset it from the same screen, with a generated or a chosen PIN; the old PIN stops working at once. Resetting an operator's PIN needs Edit on **Operators**. Setting a console PIN for any other employee, from the **Accounts** list, also needs Edit on **Accounts** and on **Settings → People**. Either way you must hold at least the person's access on every page, and only an Admin can reset an Admin's PIN.
 
 <Callout type="note" title="An operator can become a full user">
 When a PIN account needs ERP access, convert it: give it an email and an employee type, and Carbon makes the same person a normal invited user. Their floor activity stays attached to the one identity. Converting needs Edit on both **Operators** and **Accounts**.
@@ -134,7 +148,7 @@ The 4-digit PIN entered on the shop-floor station doesn't match the operator's a
 Five wrong PINs for one person within 15 minutes lock that person's pin-in for a while, from every station; the lock lasts a minute at first and doubles on repeat offenses. A single station is also capped at 30 wrong PINs in 15 minutes across everyone, and stations signed in with the same login share that cap. Wait it out. A correct PIN afterwards clears the person's count.
 
 ### "No PIN set. Ask an admin to set a console PIN for you."
-The person has no PIN on record, and PINs are never chosen on the floor: an admin generates one. For an operator, use **Reset PIN** on **Users → Operators** (needs Edit on Users). For any other employee, use **Set Console PIN** on the **Accounts** list, which also needs Edit on Settings, because a PIN lets whoever holds it act as that person on the floor.
+The person has no PIN on record, and PINs are never chosen on the floor: an admin sets one, generated or chosen. For an operator, use **Reset PIN** on **Users → Operators** (needs Edit on Users). For any other employee, use **Set Console PIN** on the **Accounts** list, which also needs Edit on Settings, because a PIN lets whoever holds it act as that person on the floor.
 
 ### "Group members are required"
 A bulk action (bulk permission edit, group edit, deactivate, resend or revoke invite) was submitted with no users selected. Select at least one user first.
@@ -150,6 +164,12 @@ The conversion from checkboxes to levels rounded up to the lowest level that cov
 
 ### A permission change doesn't seem to take effect
 Saving clears the cached access of the person, or of everyone on an edited type. If a change still looks stale, have the person sign out and back in.
+
+### A screen is missing from the MES menu
+The person has None on that page of the **MES** module, through their employee type or a personal override. Line feed and Material requests also need View on **Inventory → Picking Lists**. Opening a hidden screen's address redirects with "Access Denied". In console mode, the menu follows the pinned operator's levels, not the station account's. A person with no MES page sees "No MES screens are shared with you. Ask your admin for access." when they open the MES. The pages are `mes.schedule`, `mes.assigned`, `mes.active`, `mes.recent`, `mes.jobs`, `mes.maintenance`, `mes.picking`, `mes.service`, `mes.inspections`, `mes.lineFeed` and `mes.materialRequests` (module enum `Mes`).
+
+### Add Inventory is missing from the MES
+Adding or removing stock needs Edit on **Inventory → Quantities**. Below it, **Add Inventory**, **Remove Inventory** and a delivery's **Add stock** are hidden. In console mode they follow the pinned operator's level.
 
 ### The Operators screen isn't there
 **Users → Operators** (shop-floor PIN accounts) shows only when console mode is enabled for the company. Without it, there is no place to add PIN operators; regular users are invited by email under **Accounts** instead.

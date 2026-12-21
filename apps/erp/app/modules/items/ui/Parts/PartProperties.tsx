@@ -69,6 +69,7 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
@@ -140,6 +141,8 @@ const PartProperties = ({
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
+    looseKit?: boolean;
     partSummary: PartSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -218,6 +221,8 @@ const PartProperties = ({
       field:
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
+        | "looseKit"
         | "defaultMethodType"
         | "sourcingType"
         | "itemTrackingType"
@@ -636,6 +641,28 @@ const PartProperties = ({
         />
       </ValidatedForm>
 
+      {/* Undefined for a sub-part in the BoM explorer: the part route's
+          loader read the top-level part's flag, not this one. */}
+      {!embedded && routeDataFromRoute?.looseKit !== undefined && (
+        <ValidatedForm
+          key={itemId}
+          defaultValues={{ looseKit: routeDataFromRoute.looseKit }}
+          validator={z.object({ looseKit: zfd.checkbox() })}
+          className="w-full"
+          isReadOnly={isReadOnly}
+        >
+          <Boolean
+            label={t`Loose Kit`}
+            name="looseKit"
+            variant="small"
+            description={t`A container of loose parts, scrapped one by one`}
+            onChange={(value) => {
+              onUpdate("looseKit", value ? "on" : "off");
+            }}
+          />
+        </ValidatedForm>
+      )}
+
       <ValidatedForm
         defaultValues={{
           defaultMethodType:
@@ -823,12 +850,24 @@ const PartProperties = ({
         </ItemChangeNoticeLock>
       )}
       {!embedded && (
-        <TaxableProperty
-          itemId={itemId}
-          taxable={routeDataFromRoute?.taxable}
-          onChange={(value) => onUpdate("taxable", value)}
-          isReadOnly={isReadOnly}
-        />
+        <>
+          <TaxableProperty
+            itemId={itemId}
+            taxable={routeDataFromRoute?.taxable}
+            onChange={(value) => onUpdate("taxable", value)}
+            isReadOnly={isReadOnly}
+          />
+          <ScrapReplacementProperty
+            itemId={itemId}
+            operatorPicksScrapReplacement={
+              routeDataFromRoute?.operatorPicksScrapReplacement
+            }
+            onChange={(value) =>
+              onUpdate("operatorPicksScrapReplacement", value)
+            }
+            isReadOnly={isReadOnly}
+          />
+        </>
       )}
       {/* Manufacturer Part Number is a purchasing attribute — hidden on the CO
           affected-item card; it stays editable on the part page (non-embedded),

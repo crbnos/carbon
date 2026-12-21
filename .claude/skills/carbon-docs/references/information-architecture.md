@@ -48,7 +48,7 @@ One page **per entity/concept** (one-noun-per-page). Slugs: short, kebab-case, s
 
 ## API reference — generated, not authored
 
-`/api-reference` is built from the PostgREST swagger by `scripts/generate-api-docs.mjs` (runs on `predev`/`prebuild`). One page per table, grouped by module. **Don't hand-author** — change the generator or the swagger schema.
+`/api/data` and `/api/operations` are built from the PostgREST swagger by `scripts/generate-api-docs.mjs` (runs first in `dev`, `build` and `typecheck`). One page per table, grouped by module. **Don't hand-author** — change the generator or the swagger schema.
 
 ## Page taxonomy
 

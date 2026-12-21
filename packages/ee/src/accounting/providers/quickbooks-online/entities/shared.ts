@@ -12,7 +12,8 @@ import {
   BaseEntitySyncer,
   type BatchSyncResult,
   getPushedVersion,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import {
@@ -551,6 +552,7 @@ export abstract class QboEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         logger.error("Structured push failure", {
           syncer: this.constructor.name,
@@ -589,17 +591,6 @@ export abstract class QboEntitySyncer<
   override async pushBatchToAccounting(
     entityIds: string[]
   ): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+    return this.pushEach(entityIds);
   }
 }

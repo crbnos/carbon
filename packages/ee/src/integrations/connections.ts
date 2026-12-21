@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
+import type { Database, Json } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -18,10 +19,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ConnectionStatus = "Active" | "Expired" | "Revoked";
 
-export interface ConnectionTokens {
+export type ConnectionTokens = {
   accessToken: string;
   refreshToken?: string;
-}
+};
 
 export interface IntegrationConnection {
   id: string;
@@ -309,7 +310,7 @@ export async function createConnection(
     renameIfTaken?: boolean;
     authType?: string;
     accountLabel?: string | null;
-    metadata?: Record<string, unknown>;
+    metadata?: { [key: string]: Json | undefined };
     tokens: ConnectionTokens;
     expiresAt?: string | null;
     createdBy: string;
@@ -379,18 +380,19 @@ export async function createConnection(
     p_piece_name: args.pieceName,
     p_name: name,
     p_auth_type: args.authType ?? "OAUTH2",
-    p_secret: args.tokens as never,
+    p_secret: args.tokens,
     p_user_id: args.createdBy,
     p_account_label: args.accountLabel ?? undefined,
     // A re-consent's token response is authoritative — its `scopes` is how a
     // "reconnect needed" account clears. Omitted keeps the stored metadata.
-    p_metadata: args.metadata as never,
+    p_metadata: args.metadata,
     p_expires_at: args.expiresAt ?? undefined,
     ...(revive === null ? {} : { p_connection_id: revive.id })
   });
 
   // Two people adding the same name at once: the unique index decides.
-  if (error?.code === "23505") throw new ConnectionNameTakenError(name);
+  if (classify(error)?.kind === "duplicate")
+    throw new ConnectionNameTakenError(name);
   if (error || typeof data !== "string") {
     throw error ?? new Error("Connection not saved.");
   }
@@ -481,11 +483,12 @@ async function writeTokens(
   const { error } = await serviceClient.rpc("upsert_connection_secret", {
     p_company_id: companyId,
     p_connection_id: connectionId,
-    p_secret: tokens as never
+    p_secret: tokens
   });
   // The function writes only onto an Active row: one disconnected while its
   // token was being refreshed answers no_data_found and stays revoked.
-  if (error?.code === "P0002") throw new ConnectionRevokedError(connectionId);
+  if (classify(error)?.kind === "notFound")
+    throw new ConnectionRevokedError(connectionId);
   if (error)
     throw new ConnectionSecretUnavailableError(companyId, connectionId);
 }

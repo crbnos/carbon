@@ -41,7 +41,7 @@ import {
   TIME_ZONE,
   unwrap,
   USER,
-  seed
+  seedBatch
 } from "./company";
 import type { Db } from "./database";
 import { handlesOf } from "./handles";
@@ -86,7 +86,7 @@ export async function createUnbookedCompany(db: Db) {
   const customerId = `${prefix}-customer`;
   const supplierId = `${prefix}-supplier`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, {
       accounts: ACCOUNTS,
       defaults: {
@@ -165,7 +165,7 @@ export async function createUnbookedCompany(db: Db) {
       .execute();
   });
 
-  const ctx = { db, companyId, userId: USER };
+  const ctx = { db, companyId, userId: USER, companyGroupId: groupId };
   const today = datetime.today(TIME_ZONE);
   // The first day of the current period: on or before today, and the
   // documents moved to the day before it are in the previous period.
@@ -217,7 +217,7 @@ export async function receiveFiveParts(
   { id, unitPrice }: { id: string; unitPrice: number }
 ): Promise<string> {
   const purchaseOrderId = `${f.prefix}-${id}`;
-  const line = await seed(f, async (trx) => {
+  const line = await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -284,7 +284,7 @@ export async function receiveFiveParts(
 /** A posted sales invoice with one service line of 100. */
 export async function postServiceInvoice(f: UnbookedCompany): Promise<string> {
   const invoiceId = `${f.prefix}-invoice`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
@@ -346,7 +346,7 @@ export async function pay(
   }: { id: string; invoiceId: string; amount: number; applied?: number }
 ): Promise<string> {
   const paymentId = `${f.prefix}-${id}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -387,7 +387,7 @@ export async function pay(
  *  cutover, as if it had been posted then. */
 export async function moveBeforeCutover(f: UnbookedCompany) {
   const date = f.beforeCutover;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     for (const table of [
       "journal",
       "itemLedger",
@@ -481,7 +481,7 @@ export async function postReimbursementOf(
   }
 ): Promise<string> {
   const reimbursementId = `${f.prefix}-${id}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("reimbursement")
       .values({
@@ -539,7 +539,7 @@ export async function payOutReimbursement(
   }
 ): Promise<string> {
   const paymentId = `${f.prefix}-${id}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -587,7 +587,7 @@ export async function payOutReimbursement(
 /** Ships 5 parts on a sales order, today. */
 export async function shipFiveParts(f: UnbookedCompany): Promise<string> {
   const salesOrderId = `${f.prefix}-so`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
@@ -756,7 +756,7 @@ export async function createJob(f: UnbookedCompany) {
   const assemblyId = `${f.prefix}-assembly`;
   const jobId = `${f.prefix}-job`;
   const processId = `${f.prefix}-process`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -845,7 +845,7 @@ export async function deleteJournals(
   f: UnbookedCompany,
   sourceTypes: SourceType[]
 ) {
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     for (const table of ["payment", "memo", "charge"] as const) {
       await trx
@@ -903,7 +903,7 @@ export async function addReleasedProject(
 ) {
   const projectId = `${f.prefix}-project`;
   const elementId = `${projectId}-root`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ projectWorkInProgressAccount: f.account("wip") })

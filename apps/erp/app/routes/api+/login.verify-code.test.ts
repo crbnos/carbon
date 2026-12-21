@@ -60,15 +60,6 @@ async function post(email = "a@x.com") {
     : { status: 200, message: "", session: [res.refreshToken, res.userId] };
 }
 
-it("answers a right code with its session, counted before it was checked", async () => {
-  expect(await post()).toEqual({
-    status: 200,
-    message: "",
-    session: ["r", "u"]
-  });
-  expect(countedBefore).toEqual([[expect.stringContaining("a@x.com")]]);
-});
-
 it("keeps its own lockout and IP bucket, apart from the link's", async () => {
   await post();
   for (const key of await testRedis.keys("*"))

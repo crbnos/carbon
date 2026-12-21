@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { InternalFailure, RuleRefusal } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
@@ -124,7 +125,7 @@ export const ATTRIBUTE_CATEGORIES_PAGING: Paging = {
 export async function getAttributeCategories(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("userAttributeCategory")
@@ -182,7 +183,7 @@ export async function getDepartment(
 export async function getDepartments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("department")
@@ -266,7 +267,7 @@ export const HOLIDAYS_PAGING: Paging = {
 export async function getHolidays(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("holiday")
@@ -316,7 +317,7 @@ export async function getPeople(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   const employees = await getEmployees(client, companyId, args);
@@ -390,7 +391,7 @@ export async function getContacts(
   client: SupabaseClient<Database>,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client
@@ -437,7 +438,7 @@ export const SHIFTS_PAGING: Paging = {
 export async function getShifts(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("shifts")
@@ -1079,7 +1080,7 @@ export const TIMECARD_ENTRIES_PAGING: Paging = {
 export async function getTimecardEntries(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: GenericQueryFilters & { search: string | null }
+  args: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("timeCardEntries")
@@ -1184,6 +1185,6 @@ export function timeCardError(
   message: string
 ) {
   return "code" in error
-    ? ctx.error("internal", message, error)
-    : ctx.error("rule", error.message);
+    ? new InternalFailure({ message: message, cause: error })
+    : new RuleRefusal({ message: error.message });
 }

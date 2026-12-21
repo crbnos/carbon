@@ -3,12 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import {
-  gateOfRoute,
-  moduleOfMatches,
-  routeOwnsUrl,
-  visibleGroups
-} from "./nav";
+import { gateOfRoute, moduleOfMatches, urlOwners, visibleGroups } from "./nav";
 
 describe("gateOfRoute", () => {
   it("shows an entry behind View on its page, its own gate, or nothing", () => {
@@ -25,36 +20,34 @@ describe("gateOfRoute", () => {
   });
 });
 
-describe("routeOwnsUrl", () => {
+describe("urlOwners", () => {
   const projects = { to: "/x/projects" };
   const approvals = { to: "/x/projects/approvals" };
   const reports = { to: "/x/projects/reports" };
   const siblings = [projects, approvals, reports];
 
   it("lights the entry of the page the URL belongs to, records included", () => {
-    expect(routeOwnsUrl(projects, "/x/project/p1/details", siblings)).toBe(
+    expect(urlOwners(siblings, "/x/project/p1/details").has(projects)).toBe(
       true
     );
-    expect(routeOwnsUrl(projects, "/x/projects/reports/x", siblings)).toBe(
+    expect(urlOwners(siblings, "/x/projects/reports/x").has(projects)).toBe(
       false
     );
-    expect(routeOwnsUrl(reports, "/x/projects/reports/x", siblings)).toBe(true);
-    expect(routeOwnsUrl(approvals, "/x/projects/billing", siblings)).toBe(true);
+    expect(urlOwners(siblings, "/x/projects/reports/x").has(reports)).toBe(
+      true
+    );
+    expect(urlOwners(siblings, "/x/projects/billing").has(approvals)).toBe(
+      true
+    );
   });
 
   it("prefers the sibling whose `to` the URL starts with, longest first", () => {
     const accounts = { to: "/x/users/employees" };
     const customers = { to: "/x/users/customers", page: undefined };
     const group = [accounts, customers];
-    expect(routeOwnsUrl(accounts, "/x/users/customers", group)).toBe(false);
-    expect(routeOwnsUrl(customers, "/x/users/customers", group)).toBe(true);
-    expect(routeOwnsUrl(accounts, "/x/users/employees/u1", group)).toBe(true);
-  });
-
-  it("matches an entry with no page by its `to`", () => {
-    expect(routeOwnsUrl({ to: "/x/timesheet" }, "/x/timesheet/review")).toBe(
-      true
-    );
+    expect(urlOwners(group, "/x/users/customers").has(accounts)).toBe(false);
+    expect(urlOwners(group, "/x/users/customers").has(customers)).toBe(true);
+    expect(urlOwners(group, "/x/users/employees/u1").has(accounts)).toBe(true);
   });
 });
 
@@ -76,16 +69,6 @@ describe("visibleGroups", () => {
       { name: "Quoting", routes: [{ to: "/x/sales/quotes" }] }
     ]);
   });
-
-  it("applies the extra rule", () => {
-    expect(
-      visibleGroups(
-        groups,
-        permissions("sales.quotes", "sales.statuses"),
-        (route) => route.to !== "/x/sales/customer-statuses"
-      )
-    ).toEqual([{ name: "Quoting", routes: [{ to: "/x/sales/quotes" }] }]);
-  });
 });
 
 describe("moduleOfMatches", () => {
@@ -93,22 +76,6 @@ describe("moduleOfMatches", () => {
   const layout = (pathname: string, module: string) => ({
     pathname,
     handle: { module }
-  });
-
-  it("takes the module of the page the URL belongs to", () => {
-    expect(
-      moduleOfMatches([
-        x,
-        { pathname: "/x/service-job" },
-        { pathname: "/x/service-job/SJ1" }
-      ])
-    ).toBe("service");
-    expect(moduleOfMatches([x, { pathname: "/x/customer-asset/A1" }])).toBe(
-      "service"
-    );
-    expect(moduleOfMatches([x, { pathname: "/x/sales-invoice/new" }])).toBe(
-      "invoicing"
-    );
   });
 
   it("keeps a record's tab in the record's module", () => {

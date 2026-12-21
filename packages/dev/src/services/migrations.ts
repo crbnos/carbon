@@ -51,9 +51,9 @@ export async function waitForPostgres(db: DbTarget, timeoutMs = 60_000) {
 
 /**
  * Block until Kong answers for both PostgREST and GoTrue (or PostgREST alone,
- * in a stack with no GoTrue). After a hibernated
- * stack is started again the ports open well before these two can serve, and
- * the request that woke the stack is waiting on exactly them.
+ * in a stack with no GoTrue), and for Storage when `storage` is set. After a
+ * hibernated stack is started again the ports open well before these can
+ * serve, and the request that woke the stack is waiting on exactly them.
  */
 export async function waitForApi(
   port: number,
@@ -62,8 +62,9 @@ export async function waitForApi(
   serviceKey: string,
   {
     timeoutMs = 60_000,
-    auth = true
-  }: { timeoutMs?: number; auth?: boolean } = {}
+    auth = true,
+    storage = false
+  }: { timeoutMs?: number; auth?: boolean; storage?: boolean } = {}
 ) {
   const up = async (path: string) => {
     try {
@@ -76,9 +77,11 @@ export async function waitForApi(
       return false;
     }
   };
-  const both = async () =>
-    (await up("/rest/v1/")) && (!auth || (await up("/auth/v1/health")));
-  if (await waitUntil(both, { timeoutMs, intervalMs: 500 })) return;
+  const serving = async () =>
+    (await up("/rest/v1/")) &&
+    (!auth || (await up("/auth/v1/health"))) &&
+    (!storage || (await up("/storage/v1/status")));
+  if (await waitUntil(serving, { timeoutMs, intervalMs: 500 })) return;
   throw new Error(`the API did not answer within ${timeoutMs}ms`);
 }
 
@@ -160,6 +163,44 @@ export async function applyBootstrapSql(root: string, db: DbTarget) {
  * `supabase_migrations.schema_migrations` as `postgres`.
  */
 export async function applyMigrations(
+  root: string,
+  db: DbTarget
+): Promise<{ applied: boolean }> {
+  const result = await migrateUp(root, db);
+  await grantQueueAccess(db);
+  return result;
+}
+
+/**
+ * The migrations run as `supabase_admin`, so `pgmq.create` makes it the
+ * owner of every queue table, and unlike `public` the `pgmq` schema has no
+ * default grants to `postgres`. The jobs connect as `postgres`: without these
+ * grants `pgmq.read` fails with "permission denied" and no queued event is
+ * ever processed. Hosted Supabase migrates as `postgres`, which owns its
+ * queues. Runs on every migrate, so a database migrated before this heals.
+ */
+const QUEUE_GRANTS_SQL = `
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'pgmq') THEN
+    GRANT USAGE ON SCHEMA pgmq TO postgres;
+    GRANT ALL ON ALL TABLES IN SCHEMA pgmq TO postgres;
+    GRANT ALL ON ALL SEQUENCES IN SCHEMA pgmq TO postgres;
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA pgmq
+      GRANT ALL ON TABLES TO postgres;
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA pgmq
+      GRANT ALL ON SEQUENCES TO postgres;
+  END IF;
+END $$;`;
+
+async function grantQueueAccess(db: DbTarget) {
+  await withClient(db, (c) => c.query(QUEUE_GRANTS_SQL), {
+    user: "supabase_admin",
+    password: "postgres"
+  });
+}
+
+async function migrateUp(
   root: string,
   db: DbTarget
 ): Promise<{ applied: boolean }> {

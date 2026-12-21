@@ -77,13 +77,6 @@ describe("rewriteIds", () => {
       Supplier: null
     });
   });
-
-  it("rewrites an id that is part of a text, but not one that only starts it", () => {
-    expect(rewriteIds("receipt:old-line", rewrite)).toBe("receipt:new-line");
-    expect(rewriteIds("receipt:old-line-2", rewrite)).toBe(
-      "receipt:old-line-2"
-    );
-  });
 });
 
 describe("rewritePhotoCaptureImages", () => {

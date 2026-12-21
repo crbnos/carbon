@@ -202,6 +202,85 @@ describe("Ramp payment staging (Postgres)", () => {
     expect(mappings).toHaveLength(1);
   });
 
+  test("stages one payment for a Ramp ACH that paid two bills, and resumes it", async ({
+    db
+  }) => {
+    const payable = await createPayable(db);
+    const { fixture } = payable;
+    const tokens = [1, 2].map(
+      (n) => `RAMP-BATCH-TEST-${n}-${crypto.randomUUID()}`
+    );
+    const invoices = await Promise.all(
+      tokens.map((token) => stageInvoice(payable, token))
+    );
+    const achId = `ach_test_${crypto.randomUUID()}`;
+    const stage = () =>
+      stageRampPaymentDraft(db, {
+        companyId: fixture.companyId,
+        actorId: fixture.actorId,
+        bankAccount: fixture.bankAccount,
+        paymentMappingId: achId,
+        localDocumentIds: new Map(
+          tokens.map((token, i) => [token, invoices[i]!.invoiceRowId])
+        ),
+        normalized: {
+          family: "ap",
+          documentRemoteId: tokens[0]!,
+          paymentRemoteId: achId,
+          amount: 200,
+          currencyCode: fixture.currencyCode,
+          exchangeRate: 1.2,
+          paidDate: "2026-09-11",
+          reference: `Ramp bill payment ${achId}`,
+          status: "settled",
+          linkedDocuments: tokens.map((remoteId) => ({ remoteId, amount: 100 }))
+        }
+      });
+
+    const first = await stage();
+    const second = await stage();
+
+    expect(second).toEqual(first);
+    const [payment, settlements, mappings] = await Promise.all([
+      db
+        .selectFrom("payment")
+        .select(["totalAmount", "status"])
+        .where("id", "=", first.paymentRowId)
+        .where("companyId", "=", fixture.companyId)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("invoiceSettlement")
+        .select(["targetPurchaseInvoiceId", "sourceAmount"])
+        .where("paymentId", "=", first.paymentRowId)
+        .where("companyId", "=", fixture.companyId)
+        .execute(),
+      db
+        .selectFrom("externalIntegrationMapping")
+        .select("entityId")
+        .where("integration", "=", "ramp")
+        .where("entityType", "=", "payment")
+        .where("externalId", "=", achId)
+        .where("companyId", "=", fixture.companyId)
+        .execute()
+    ]);
+    expect(payment).toEqual({ totalAmount: 200, status: "Draft" });
+    expect(
+      settlements.sort((a, b) =>
+        a.targetPurchaseInvoiceId!.localeCompare(b.targetPurchaseInvoiceId!)
+      )
+    ).toEqual(
+      invoices
+        .map(({ invoiceRowId }) => ({
+          targetPurchaseInvoiceId: invoiceRowId,
+          sourceAmount: 100
+        }))
+        .sort((a, b) =>
+          a.targetPurchaseInvoiceId.localeCompare(b.targetPurchaseInvoiceId)
+        )
+    );
+    expect(mappings).toEqual([{ entityId: first.paymentRowId }]);
+  });
+
   test("rolls back a newly inserted payment when its mapping write conflicts", async ({
     db
   }) => {

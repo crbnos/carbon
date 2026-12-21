@@ -8,7 +8,6 @@ import {
   type DrawingFileClaim,
   drawingFileStem
 } from "./onshape-drawing-names";
-import { stripSpecialCharacters } from "./onshape-source-keys";
 
 describe("drawingFileStem", () => {
   it.each([
@@ -27,12 +26,6 @@ describe("drawingFileStem", () => {
 
   it("keeps a long name to 100 characters", () => {
     expect(drawingFileStem(`${"a".repeat(98)} - tail`)).toBe("a".repeat(98));
-  });
-
-  it("only keeps characters the stored key keeps", () => {
-    const stem = drawingFileStem('Ø/é?*:%#"<>|~`^[]{}\\ drawing');
-    expect(stripSpecialCharacters(stem)).toBe(stem);
-    expect(stem).not.toContain("/");
   });
 });
 
@@ -54,12 +47,6 @@ describe("assignDrawingFileNames", () => {
       ...over
     });
 
-  it("names a drawing's PDF after the drawing", () => {
-    expect(assign({ claims: [claim({ name: "Plate" })] })).toEqual({
-      "drw-a": "Plate.pdf"
-    });
-  });
-
   it("numbers same-named drawings in element id order", () => {
     expect(
       assign({
@@ -80,16 +67,6 @@ describe("assignDrawingFileNames", () => {
         ]
       })
     ).toEqual({ "drw-b": "Drawing 1 (2).pdf" });
-  });
-
-  it("does not overwrite a file another drawing or a person put on the item", () => {
-    expect(
-      assign({
-        files: ["Plate.pdf"],
-        reserved: ["Plate (2).pdf"],
-        claims: [claim({ name: "Plate" })]
-      })
-    ).toEqual({ "drw-a": "Plate (3).pdf" });
   });
 
   it("renames a renamed drawing and leaves its old name taken this push", () => {

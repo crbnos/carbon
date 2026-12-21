@@ -8,6 +8,11 @@ import { LuInbox, LuTriangleAlert } from "react-icons/lu";
 
 type MesEmptyStateProps = {
   title: ReactNode;
+  /**
+   * The mark from md up: `alert` for a problem (a failed load, no location),
+   * `inbox` for a list with nothing in it. Phones always show the inbox.
+   */
+  icon?: "alert" | "inbox";
   action?: ReactNode;
   /** The page's container classes (height, padding). */
   className?: string;
@@ -19,6 +24,7 @@ type MesEmptyStateProps = {
  */
 export function MesEmptyState({
   title,
+  icon = "alert",
   action,
   className
 }: MesEmptyStateProps) {
@@ -30,8 +36,14 @@ export function MesEmptyState({
       )}
     >
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-foreground text-background max-md:rounded-xl max-md:bg-muted max-md:text-muted-foreground">
-        <LuTriangleAlert className="h-6 w-6 max-md:hidden" />
-        <LuInbox className="hidden h-6 w-6 max-md:block" />
+        {icon === "alert" ? (
+          <>
+            <LuTriangleAlert className="h-6 w-6 max-md:hidden" />
+            <LuInbox className="hidden h-6 w-6 max-md:block" />
+          </>
+        ) : (
+          <LuInbox className="h-6 w-6" />
+        )}
       </div>
       <span className="text-xs font-mono font-light text-foreground uppercase max-md:mt-2 max-md:font-sans max-md:text-[1.0625rem] max-md:font-semibold max-md:normal-case">
         {title}

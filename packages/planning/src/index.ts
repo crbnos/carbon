@@ -18,9 +18,17 @@ export {
 // When open supply arrives (one rule for the projection, the reschedule check
 // and the item planning chart).
 export {
+  DEFAULT_LEAD_TIME_DAYS,
   jobCompletionDate,
   purchaseOrderLineArrivalDate
 } from "./mrp/supply-date.ts";
+// Free stock per week (available to promise): the flows and the rule the
+// delivery date check promises with, charted on the item planning tab.
+export {
+  freeStockByWeek,
+  loadSupplyAndDemand,
+  supplyAndDemandKey
+} from "./promising/available-to-promise.ts";
 // How many of an item can be made now, through every BOM level, and what limits it.
 export {
   type Buildable,

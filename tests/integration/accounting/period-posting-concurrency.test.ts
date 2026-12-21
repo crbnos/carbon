@@ -11,13 +11,14 @@ import { resolveAccountingPeriod } from "~/modules/shared/shared.service";
 
 const postingDate = "2026-09-15";
 
-/** In a transaction that fails, not waits, at a lock another one holds. */
+/** In a transaction that fails, not waits, at a lock another one holds.
+ *  The timeout counts only time spent waiting on a lock, so it can be short. */
 function withoutWaiting<Result>(
   db: Kysely<KyselyDatabase>,
   run: (trx: KyselyTx) => Promise<Result>
 ) {
   return db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
+    await sql`SET LOCAL lock_timeout = '200ms'`.execute(trx);
     return run(trx);
   });
 }
@@ -89,6 +90,6 @@ test("a period cannot close under a posting that resolved it", async ({
           .where("companyId", "=", companyId)
           .execute()
       )
-    ).rejects.toThrow(/lock timeout/);
+    ).rejects.toMatchObject({ code: "55P03" }); // lock_not_available
   });
 });

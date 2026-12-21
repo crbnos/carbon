@@ -39,5 +39,6 @@ export {
   evaluateLinesForSurface,
   getStorageRulesDataForTarget,
   isBlocked,
-  isStorageRulesEnabledForCompany
+  isStorageRulesEnabledForCompany,
+  workCenterMaterialBlock
 } from "./storage/server";

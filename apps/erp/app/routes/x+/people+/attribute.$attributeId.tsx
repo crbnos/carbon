@@ -31,7 +31,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     updatedBy: userId
   });
   if (update.error)
-    redirect(
+    throw redirect(
       path.to.attributes,
       await flash(request, error(update.error, "Failed to update attribute"))
     );

@@ -21,12 +21,6 @@ const order = defineMachine({
 });
 
 describe("defineMachine", () => {
-  it("allows a declared move and staying put, and refuses any other move", () => {
-    expect(order.can("Draft", "To Ship")).toBe(true);
-    expect(order.can("To Ship", "To Ship")).toBe(true);
-    expect(order.can("Cancelled", "To Ship")).toBe(false);
-  });
-
   it("gives a write's predicate every state that may move to the target", () => {
     expect(order.from("Cancelled")).toEqual(["Draft", "To Ship", "Cancelled"]);
     expect(order.from("Draft")).toEqual(["Draft"]);

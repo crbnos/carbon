@@ -2,12 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
+import { categoryOfStatus, isErrorCategory } from "@carbon/api/error-status";
 import type { MES_POSTINGS, MesPostingName } from "@carbon/api/postings";
 import type {
   PostingContract,
   PostingOutcome
 } from "@carbon/api/postings.server";
+import {
+  InternalFailure,
+  refusal,
+  UnavailableRefusal
+} from "@carbon/api/refusal";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
@@ -18,6 +23,7 @@ import {
   VERCEL_ENV
 } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import { Edition } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -81,14 +87,86 @@ export async function erpPosting<K extends MesPostingName>(
   let url: string;
   let init: RequestInit;
   try {
-    const { signInternalCall } = await import("@carbon/api/internal-call");
     const authorization = callerAuthorization(
-      caller.client,
+      credentialOf(caller.client),
       SUPABASE_SERVICE_ROLE_KEY
     );
-    const body = JSON.stringify(input);
-    url = `${erpPostingUrl()}/api/internal/postings/${name}`;
-    init = {
+    ({ url, init } = await erpPostingRequest(
+      name,
+      caller,
+      input,
+      authorization
+    ));
+  } catch (cause) {
+    log.error("ERP posting is not configured", {
+      name,
+      companyId: caller.companyId,
+      error: cause
+    });
+    return {
+      data: null,
+      error: new InternalFailure({
+        message:
+          "MES is not configured to post to the ERP. Ask an administrator to check its configuration.",
+        cause
+      })
+    };
+  }
+
+  try {
+    const response = await fetch(url, init);
+    const result = (await response.json().catch(() => null)) as {
+      data: PostingContract[K]["output"];
+      error: {
+        status: number;
+        message: string;
+        category?: string;
+        body?: Record<string, unknown>;
+      } | null;
+    } | null;
+    if (result?.error) {
+      // An older ERP sends no category: its status names one.
+      const { message, status, category, body } = result.error;
+      const known = isErrorCategory(category)
+        ? category
+        : categoryOfStatus(status);
+      return { data: null, error: refusal(known, { ...body, message }) };
+    }
+    if (!response.ok || !result) {
+      throw new Error(`The ERP answered ${response.status}`);
+    }
+    return { data: result.data, error: null };
+  } catch (cause) {
+    log.error("ERP posting failed", {
+      name,
+      companyId: caller.companyId,
+      error: cause
+    });
+    return {
+      data: null,
+      error: new UnavailableRefusal({
+        message: "Could not reach the ERP",
+        cause
+      })
+    };
+  }
+}
+
+/**
+ * The request that runs a posting in the ERP, signed for the caller: in caller
+ * mode with the signed-in user's `authorization`, else as the system.
+ */
+export async function erpPostingRequest<K extends MesPostingName>(
+  name: K,
+  caller: Pick<Caller, "companyId" | "userId">,
+  input: ErpPostingInput<K>,
+  authorization: string
+): Promise<{ url: string; init: RequestInit }> {
+  const { signInternalCall } = await import("@carbon/api/internal-call");
+  const body = JSON.stringify(input);
+  return {
+    url: `${erpPostingUrl()}/api/internal/postings/${name}`,
+    init: {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -105,70 +183,38 @@ export async function erpPosting<K extends MesPostingName>(
         )
       },
       body
-    };
-  } catch (cause) {
-    log.error("ERP posting is not configured", {
-      name,
-      companyId: caller.companyId,
-      error: cause
-    });
-    return {
-      data: null,
-      error: new ServerFnError(
-        "MES is not configured to post to the ERP. Ask an administrator to check its configuration.",
-        500,
-        {},
-        { cause }
-      )
-    };
-  }
-
-  try {
-    const response = await fetch(url, init);
-    const result = (await response.json().catch(() => null)) as {
-      data: PostingContract[K]["output"];
-      error: {
-        status: number;
-        message: string;
-        body?: Record<string, unknown>;
-      } | null;
-    } | null;
-    if (result?.error) {
-      const { message, status, body: details } = result.error;
-      return {
-        data: null,
-        error: new ServerFnError(message, status, details ?? {})
-      };
     }
-    if (!response.ok || !result) {
-      throw new Error(`The ERP answered ${response.status}`);
-    }
-    return { data: result.data, error: null };
-  } catch (cause) {
-    log.error("ERP posting failed", {
-      name,
-      companyId: caller.companyId,
-      error: cause
-    });
-    return {
-      data: null,
-      error: new ServerFnError("Could not reach the ERP", 502, {}, { cause })
-    };
-  }
+  };
 }
 
-/** The caller's `Bearer` header, or "" when the client is the service role. */
-function callerAuthorization(
-  client: SupabaseClient<Database> | undefined,
-  serviceRoleKey: string | undefined
-): string {
-  if (!client) return "";
+/** The `issue` posting as the shared shop-floor writes in @carbon/lib take it. */
+export function issuePosting(caller: Caller): PostIssue {
+  return (input) => erpPosting("issue", caller, input);
+}
+
+/** What a posting reads of the caller's client: its key, and its
+ *  `Authorization` header when a user is signed in. */
+export type ClientCredential = { key?: string; authorization?: string };
+
+function credentialOf(
+  client: SupabaseClient<Database> | undefined
+): ClientCredential | undefined {
+  if (!client) return undefined;
   const { supabaseKey, headers } = client as unknown as {
     supabaseKey?: string;
     headers?: Record<string, string>;
   };
-  if (serviceRoleKey && supabaseKey === serviceRoleKey) return "";
-  const authorization = headers?.Authorization;
+  return { key: supabaseKey, authorization: headers?.Authorization };
+}
+
+/** The caller's `Bearer` header, or "" when the client is the service role. */
+export function callerAuthorization(
+  credential: ClientCredential | undefined,
+  serviceRoleKey: string | undefined
+): string {
+  if (!credential) return "";
+  if (serviceRoleKey && credential.key === serviceRoleKey) return "";
+  const { authorization } = credential;
   if (!authorization?.startsWith("Bearer ")) {
     throw new Error("The client carries no signed-in user");
   }

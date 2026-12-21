@@ -4,146 +4,99 @@
 
 import { describe, expect, it } from "vitest";
 import { timecardDuration } from "~/modules/people/ui/Timecards/timecard-duration";
-import { withExportNames } from "./export-names.server";
 import {
-  exportListRows,
-  type ListRowsContext,
-  uncoveredExportColumns
-} from "./index.server";
+  type ExportNameColumn,
+  exportNameColumns,
+  writeExportNames
+} from "./export-names.server";
+import { withExportValues } from "./export-values";
+import { uncoveredExportColumns } from "./index.server";
 import { storageTypesList } from "./inventory.server";
 import { purchaseOrdersList } from "./purchasing.server";
 
-const tables: Record<string, Record<string, string>[]> = {
-  supplier: [{ id: "sup_1", name: "Acme" }],
-  employees: [{ id: "user_1", name: "Ada Lovelace" }],
-  shippingMethod: [{ id: "ship_1", name: "Courier" }],
-  item: [{ id: "item_1", name: "Bracket", readableIdWithRevision: "PRT-1.A" }]
-};
+const names = new Map([
+  ["supplier", new Map([["sup_1", "Acme"]])],
+  ["item", new Map([["item_1", "PRT-1.A"]])],
+  ["itemName", new Map([["item_1", "Bracket"]])]
+] as const);
 
-function context(queries: string[] = []): ListRowsContext {
-  const client = {
-    from: (table: string) => {
-      const query = {
-        select: () => query,
-        eq: () => query,
-        in: (_column: string, ids: string[]) => {
-          queries.push(table);
-          return Promise.resolve({
-            data: (tables[table] ?? []).filter((row) => ids.includes(row.id!)),
-            error: null
-          });
-        }
-      };
-      return query;
-    }
-  };
-  return { client: client as never, companyId: "company_1", userId: "user_1" };
-}
+const column = (key: string, source: ExportNameColumn["source"]) => ({
+  key,
+  source,
+  from: key
+});
 
 describe("names in the background CSV export", () => {
-  it("writes the name for an id the browser also swaps, without an entry", async () => {
-    const [row] = await withExportNames(
-      [{ supplierId: "sup_1", itemId: "item_1" }],
-      undefined,
-      new Set(),
-      context()
-    );
-    expect(row).toMatchObject({ supplierId: "Acme", itemId: "Bracket" });
-  });
-
-  it("joins the names of an id array and keeps an id it cannot name", async () => {
-    const [row] = await withExportNames(
+  it("joins the names of an id array and keeps an id it cannot name", () => {
+    const [row] = writeExportNames(
       [{ suppliers: ["sup_1", "sup_gone"] }],
-      { suppliers: "supplier" },
-      new Set(),
-      context()
+      [column("suppliers", "supplier")],
+      names
     );
-    expect(row).toMatchObject({ suppliers: "Acme, sup_gone" });
+    expect(row).toEqual({ suppliers: "Acme, sup_gone" });
   });
 
-  it("writes a name under its own key from another field", async () => {
-    const [row] = await withExportNames(
-      [{ itemId: "item_1" }],
+  it("writes a name under its own key from another field", () => {
+    const first = { itemId: "item_1" };
+    const columns = exportNameColumns(
+      first,
       { itemId: "item", itemName: { source: "itemName", from: "itemId" } },
-      new Set(),
-      context()
+      new Set()
     );
-    expect(row).toMatchObject({ itemId: "PRT-1.A", itemName: "Bracket" });
+    expect(writeExportNames([first], columns, names)).toEqual([
+      { itemId: "PRT-1.A", itemName: "Bracket" }
+    ]);
   });
 
-  it("leaves a column to the list's export value of the same key", async () => {
-    const [row] = await withExportNames(
-      [{ customerId: "cus_1" }],
-      undefined,
-      new Set(["customerId"]),
-      context()
-    );
-    expect(row).toMatchObject({ customerId: "cus_1" });
+  it("looks up a default id column only when the file has it", () => {
+    expect(
+      exportNameColumns({ supplierId: "sup_1" }, undefined, new Set(), ["name"])
+    ).toEqual([]);
   });
 
-  it("looks up a default id column only when the file has it", async () => {
-    const queries: string[] = [];
-    const [row] = await withExportNames(
-      [{ supplierId: "sup_1" }],
-      undefined,
-      new Set(),
-      context(queries),
-      ["name"]
-    );
-    expect(row).toMatchObject({ supplierId: "sup_1" });
-    expect(queries).toEqual([]);
-  });
-
-  it("keeps a value that holds no id", async () => {
-    const [row] = await withExportNames(
+  it("keeps a value that holds no id", () => {
+    const [row] = writeExportNames(
       [{ code: 42 }],
-      { code: "supplier" },
-      new Set(),
-      context()
+      [column("code", "supplier")],
+      names
     );
-    expect(row).toMatchObject({ code: 42 });
+    expect(row).toEqual({ code: 42 });
   });
 
-  it("reads each name table once per page", async () => {
-    const queries: string[] = [];
-    await withExportNames(
-      [{ supplierId: "sup_1" }, { supplierId: "sup_1" }],
-      undefined,
-      new Set(),
-      context(queries)
-    );
-    expect(queries).toEqual(["supplier"]);
+  it("names a purchase order's supplier, shipping method, payment term and people", () => {
+    const row = { supplierId: "sup_1", shippingMethodId: "ship_1" };
+    expect(
+      exportNameColumns(
+        row,
+        purchaseOrdersList.exportNames,
+        new Set(Object.keys(purchaseOrdersList.exportValues ?? {}))
+      )
+    ).toEqual([
+      column("supplierId", "supplier"),
+      column("shippingMethodId", "shippingMethod"),
+      column("paymentTermId", "paymentTerm"),
+      column("updatedBy", "person")
+    ]);
   });
 
-  it("writes a purchase order's supplier, shipping method and people by name", async () => {
-    const [row] = await exportListRows(
-      purchaseOrdersList,
+  it("writes a purchase order's assignee and its received quantity", () => {
+    const [row] = withExportValues(
       [
         {
-          supplierId: "sup_1",
-          shippingMethodId: "ship_1",
-          updatedBy: "user_1",
           assigneeFullName: "Grace Hopper",
           receivedQuantity: 2,
           receivableQuantity: 5
         } as never
       ],
-      context()
+      purchaseOrdersList.exportValues!
     );
-    expect(row).toMatchObject({
-      supplierId: "Acme",
-      shippingMethodId: "Courier",
-      updatedBy: "Ada Lovelace",
-      assignee: "Grace Hopper",
-      received: "2/5"
-    });
+    expect(row).toMatchObject({ assignee: "Grace Hopper", received: "2/5" });
   });
 
-  it("writes Non-nettable as the table shows it", async () => {
-    const [row] = await exportListRows(
-      storageTypesList,
+  it("writes Non-nettable as the table shows it", () => {
+    const [row] = withExportValues(
       [{ nettable: false } as never],
-      context()
+      storageTypesList.exportValues!
     );
     expect(row).toMatchObject({ nettable: true });
   });

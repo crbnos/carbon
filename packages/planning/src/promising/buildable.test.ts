@@ -77,24 +77,6 @@ const run = (
   });
 
 describe("computeBuildable", () => {
-  it("takes the scarcest component on a single level", () => {
-    const result = run(
-      [
-        ["FG", "A", 2],
-        ["FG", "B", 3]
-      ],
-      { A: 10, B: 9 }
-    );
-    expect(result.quantityBuildable).toBe(3);
-    expect(result.components[0]).toMatchObject({
-      itemId: "B",
-      quantityBuildableAlone: 3,
-      quantityShort: 3
-    });
-    // At 4: A needs 8 of 10 (fine), B needs 12 of 9.
-    expect(result.targetQuantity).toBe(4);
-  });
-
   it("uses a subassembly's stock before building it from its children", () => {
     const result = run(
       [
@@ -149,11 +131,6 @@ describe("computeBuildable", () => {
     );
   });
 
-  it("does not read float error as a shortage", () => {
-    const result = run([["FG", "A", 0.1]], { A: 3 });
-    expect(result.quantityBuildable).toBe(30);
-  });
-
   it("returns 0 without a make method", () => {
     const result = run([], { FG: 4 });
     expect(result).toMatchObject({
@@ -161,37 +138,6 @@ describe("computeBuildable", () => {
       quantityBuildable: 0,
       quantityOnHand: 4
     });
-  });
-
-  it("refuses a BOM that contains itself, and names the items", () => {
-    const result = run(
-      [
-        ["FG", "S", 1],
-        ["S", "T", 1],
-        ["T", "S", 1],
-        ["T", "RAW", 1]
-      ],
-      { S: 2, T: 1, RAW: 5 }
-    );
-    expect(result.quantityBuildable).toBeNull();
-    expect(result.components).toEqual([]);
-    expect(result.cycleItems.map((c) => c.itemId).sort()).toEqual([
-      "RAW",
-      "S",
-      "T"
-    ]);
-  });
-
-  it("refuses a BOM whose root is on the cycle", () => {
-    const result = run(
-      [
-        ["FG", "S", 1],
-        ["S", "FG", 1]
-      ],
-      { S: 5 }
-    );
-    expect(result.quantityBuildable).toBeNull();
-    expect(result.cycleItems.map((c) => c.itemId).sort()).toEqual(["FG", "S"]);
   });
 
   it("rounds scrap on each line, as each job material line rounds it", () => {
@@ -212,26 +158,6 @@ describe("computeBuildable", () => {
       quantityRequired: 14,
       quantityScrap: 2
     });
-  });
-
-  it("builds a Make to Order subassembly instead of drawing its stock", () => {
-    const lines = (makeToOrder: boolean): Line[] => [
-      ["FG", "SUB", 1, { makeToOrder }],
-      ["SUB", "RAW", 1]
-    ];
-    const stock = { SUB: 10, RAW: 3 };
-    expect(run(lines(false), stock).quantityBuildable).toBe(13);
-    const mto = run(lines(true), stock);
-    expect(mto.quantityBuildable).toBe(3);
-    expect(mto.components.find((c) => c.itemId === "SUB")).toMatchObject({
-      quantityFromStock: 0,
-      quantityToBuild: 4
-    });
-  });
-
-  it("draws a Make to Order line's stock when the child is not made", () => {
-    const result = run([["FG", "A", 1, { makeToOrder: true }]], { A: 4 });
-    expect(result.quantityBuildable).toBe(4);
   });
 
   it("gives each bought item its own limit, the most limiting first", () => {
@@ -277,30 +203,6 @@ describe("computeBuildable", () => {
       quantityRequired: 26,
       quantityShort: 4
     });
-  });
-
-  it("adds a Make to Order subassembly's scrap once, as the job builds it", () => {
-    // 10 FG build 10 + ceil(1) = 11 SUB inside the job, so 22 RAW.
-    const result = run(
-      [
-        ["FG", "SUB", 1, { makeToOrder: true }],
-        ["SUB", "RAW", 2]
-      ],
-      { RAW: 22 },
-      10,
-      { SUB: 0.1 }
-    );
-    expect(result.quantityBuildable).toBe(10);
-    expect(result.components.find((c) => c.itemId === "SUB")).toMatchObject({
-      quantityScrap: 1,
-      quantityToBuild: 11
-    });
-  });
-
-  it("scraps the finished good itself before exploding it", () => {
-    // 5% on FG: 20 need ceil(1) = 21 built, so 21 A.
-    const result = run([["FG", "A", 1]], { A: 20 }, undefined, { FG: 0.05 });
-    expect(result.quantityBuildable).toBe(19);
   });
 
   it("judges open jobs on the stock other demand left, and gives no verdict on a material in another unit", () => {

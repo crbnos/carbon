@@ -18,7 +18,8 @@ import type {
   getProductionQuantitiesForJobOperation,
   getRecentJobOperationsByEmployee,
   getTrackedEntitiesByMakeMethodId,
-  getTrackedInputs
+  getTrackedInputs,
+  getUnitStepRecords
 } from "./operations.service";
 import type {
   getInspectionGauges,
@@ -63,6 +64,8 @@ export type JobMaterial = NonNullable<
   kitParentId?: string;
   /** Set when the stock the job can draw does not cover what it still needs. */
   stockShortage?: StockShortage | null;
+  /** Scrapped quantity the water spider has not brought a replacement for. */
+  replacementRequested?: number;
 };
 
 export type Kanban = Awaited<ReturnType<typeof getKanbanByJobId>>["data"];
@@ -73,6 +76,11 @@ export type JobMakeMethod = NonNullable<
 
 export type JobOperationStep = NonNullable<
   Awaited<ReturnType<typeof getJobOperationProcedure>>["attributes"]
+>[number];
+
+/** One operation's recorded steps of a serial unit. */
+export type UnitStepRecords = NonNullable<
+  Awaited<ReturnType<typeof getUnitStepRecords>>["data"]
 >[number];
 
 export type JobOperationParameter = NonNullable<

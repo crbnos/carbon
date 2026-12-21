@@ -3,7 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getJobRequestItems } from "@mes/services/material-request.service";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 
 /** A job whose operation calls for two lines of one part, a tool, a kit of a
@@ -116,13 +122,41 @@ test("an operation's requestable items are its materials, its kits' bought compo
   ]);
 });
 
+// A delivery issues to the line a request names, so a kit's component must
+// name the kit's line, and a part on both names the job's own.
+test("a kit's bought component is requested against its own line, the job's own line first, and a tool against none", async ({
+  client,
+  company
+}) => {
+  const job = await requestJob(company);
+  const items = await getJobRequestItems(client, {
+    companyId: company.companyId,
+    jobOperationId: job.operationId
+  });
+  const byName = new Map(
+    (items.data ?? []).map((item) => [item.name, item.jobMaterialId ?? null])
+  );
+  expect({
+    gasket: byName.get("gasket"),
+    bracketIsOwnLine: [
+      job.materialId,
+      `${company.prefix}-line-second-bracket`
+    ].includes(byName.get("Bracket") ?? ""),
+    driver: byName.get("driver")
+  }).toEqual({
+    gasket: `${company.prefix}-line-gasket`,
+    bracketIsOwnLine: true,
+    driver: null
+  });
+});
+
 test("a kit offers no component line of another company", async ({
   client,
   company,
   otherCompany
 }) => {
   const { jobId, operationId, kitMethodId } = await requestJob(company);
-  await seed(otherCompany, async (trx) => {
+  await seedBatch(otherCompany, async (trx) => {
     await trx
       .insertInto("jobMaterial")
       .values({

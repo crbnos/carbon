@@ -19,6 +19,8 @@ Open **Service → Jobs** in the ERP. The Service module also has **Schedule** (
 
 When you pick a **Customer Asset**, the job takes the asset's item and serial. If you leave **Coverage** empty, Carbon suggests Warranty while the asset's labor or parts warranty runs today, else Billable. Every new job copies the default bill rate from **Settings → Service**.
 
+The **Customer Asset** list also shows each unit out on rent to the customer, marked **Rental** with its rental agreement. A job on a rented unit takes the unit's item and serial. The unit must be **On Rent** on that customer's agreement. A rented unit has no warranty, so an empty **Coverage** gives Billable. You do not need rental agreement permission to pick a rented unit.
+
 ## Status
 
 <StatusFlow entity="serviceJob">

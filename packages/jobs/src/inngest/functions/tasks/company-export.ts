@@ -360,9 +360,9 @@ export const companyExportFunction = inngest.createFunction(
   {
     id: "company-export",
     retries: 1,
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/company-export" }
   },
-  { event: "carbon/company-export" },
   async ({ event, step, logger }) => {
     const { companyId, userId, label, includeStorage, skipCorrupted } =
       event.data;

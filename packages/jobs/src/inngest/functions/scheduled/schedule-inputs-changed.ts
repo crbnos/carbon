@@ -164,9 +164,9 @@ export const markScheduleStaleFunction = inngest.createFunction(
   {
     id: "mark-schedule-stale",
     retries: 2,
-    concurrency: { limit: 1, key: "event.data.companyId" }
+    concurrency: { limit: 1, key: "event.data.companyId" },
+    triggers: { event: "carbon/schedule.inputs.changed" }
   },
-  { event: "carbon/schedule.inputs.changed" },
   async ({ event, step }) => {
     const parsed = scheduleInputsChangedData.safeParse(event.data);
     if (!parsed.success) {
@@ -457,9 +457,9 @@ export const scheduleReplanWaveFunction = inngest.createFunction(
           recoveryAttempt: attempt
         }
       });
-    }
+    },
+    triggers: { event: "carbon/schedule.inputs.changed" }
   },
-  { event: "carbon/schedule.inputs.changed" },
   async ({ event, step }) => {
     const { companyId, reason } = event.data;
     const serviceRole = getCarbonServiceRole();

@@ -95,9 +95,9 @@ export const tableBulkActionFunction = inngest.createFunction(
         error,
         context: { actionKey }
       });
-    }
+    },
+    triggers: { event: "carbon/table-bulk-action" }
   },
-  { event: "carbon/table-bulk-action" },
   async ({ event, step }) => {
     const {
       companyId,

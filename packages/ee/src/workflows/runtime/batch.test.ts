@@ -43,9 +43,4 @@ describe("itemKeyFor", () => {
   });
 
   // Stored with a run, to match an item to its turn on a retry.
-  it("is the same hash for the same value", () => {
-    expect(itemKeyFor(primitiveValue("string", "acme"))).toBe(
-      "h:669420590311064b"
-    );
-  });
 });

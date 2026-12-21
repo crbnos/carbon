@@ -157,7 +157,7 @@ export function getExpandColumn<T>(
               e.stopPropagation();
               toggleRowExpanded(row.id);
             }}
-            className="rounded p-1 text-muted-foreground transition-[color,background-color,transform] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97]"
+            className="rounded p-1 text-muted-foreground transition-[color,background-color,scale] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97]"
             aria-label={isExpanded ? labels.collapseRow : labels.expandRow}
           >
             <LuChevronRight

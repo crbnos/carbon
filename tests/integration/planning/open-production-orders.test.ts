@@ -6,7 +6,7 @@
 // expected to be lost, so only its good units count: MRP, available-to-promise,
 // the buildable check and the item planning chart all read this one column.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 
 async function openJob(
@@ -19,7 +19,7 @@ async function openJob(
   }
 ) {
   const id = `${company.prefix}-job-${key}`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("job")
       .values({

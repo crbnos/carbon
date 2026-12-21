@@ -15,8 +15,8 @@ import {
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { countUnits } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
@@ -25,7 +25,7 @@ import { expect, test } from "@tests/helpers/test";
 async function setup(db: Db) {
   const f = await createCompany(db);
   const units = await countUnits(f);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("sequence")
       .values({
@@ -330,7 +330,7 @@ test("a serial is inspected again once its last inspection closed", async ({
 // One unit was already On Hold for another reason: giving the lot back must
 // not release it.
 async function holdBeforeInspection(company: Company, trackedEntityId: string) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("trackedEntity")
       .set({ status: "On Hold" })

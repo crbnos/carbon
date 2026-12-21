@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHash } from "node:crypto";
-import { ForbiddenError } from "@carbon/api/errors";
 import { resolvePermissions } from "@carbon/api/permissions";
+import { ForbiddenRefusal } from "@carbon/api/refusal";
 import type { Database } from "@carbon/database";
 import { type PageGate, pageById } from "@carbon/database/access";
 import type { KyselyDatabase } from "@carbon/database/client";
@@ -114,11 +114,11 @@ describe("postingCredential", () => {
       Authorization: `Bearer ${jwt({ sub: "u2", role: "authenticated" })}`
     });
     expect(() => postingCredential(other, fields.userId)).toThrow(
-      ForbiddenError
+      ForbiddenRefusal
     );
     expect(() =>
       postingCredential(clientWith("anon-key"), fields.userId)
-    ).toThrow(ForbiddenError);
+    ).toThrow(ForbiddenRefusal);
   });
 });
 
