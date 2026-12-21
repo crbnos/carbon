@@ -4,8 +4,9 @@
 
 import { useLoaderQuery } from "@carbon/query";
 import { Button } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { type ReactNode, useState } from "react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { useListFormatter } from "@react-aria/i18n";
+import { type ReactNode, useMemo, useState } from "react";
 import { LuPlus } from "react-icons/lu";
 import {
   AssemblyInstruction,
@@ -24,6 +25,7 @@ import {
   UnitOfMeasure,
   WorkCenter
 } from "~/components/Form";
+import { useStorageUnitsTree } from "~/components/Form/StorageUnit";
 import { useUser } from "~/hooks";
 import { methodType, operationTypes } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
@@ -43,14 +45,18 @@ import {
 } from "./InspectorForm";
 import { SequenceControl } from "./InspectorSequence";
 import { ItemSearchButton, PART_TYPES, TOOL_TYPES } from "./ItemSearch";
+import { buildMaterialsList, type MaterialRow } from "./materials-list";
 import { useSelection } from "./selection";
 import {
   useChildren,
+  useLabels,
   useMethodEditor,
   useMethodEditorStore,
+  useOperationNumber,
   useRow
 } from "./state/hooks";
 import type { RowKey } from "./state/model";
+import { useConsumptionLabel } from "./useConsumptionLabel";
 
 type Picked = { value: string; label: string | ReactNode } | null;
 const id = (picked: Picked) => picked?.value ?? null;
@@ -380,64 +386,255 @@ export function PartFields() {
   const { t } = useLingui();
   const { row, set, reload, isDisabled } = useRowForm();
   const rootType = useMethodEditor((s) => s.root.type);
+  const { defaults } = useUser();
+  // Pull From and the Source fact show the bin of the same location.
+  const [locationId, setLocationId] = useState(
+    defaults.locationId ?? undefined
+  );
   return (
-    <Section>
-      <Field name="itemId" label={t`Item`}>
-        <ItemSearchButton
-          value={(row.values.itemId as string | null) ?? null}
-          label={t`Item`}
-          types={PART_TYPES}
-          isDisabled={isDisabled}
-          onPick={(item) => {
-            // A new item brings its type, name and unit, in one undoable change.
-            set(partFieldsOf(item, rootType));
-            reload();
-          }}
-        />
-      </Field>
-      <Field name="quantity" label={t`Quantity per parent`}>
-        <Number
-          name="quantity"
-          label={t`Quantity per parent`}
-          minValue={0}
-          onChange={(value) => set({ quantity: value })}
-        />
-      </Field>
-      <Field name="unitOfMeasureCode" label={t`Unit of measure`}>
-        <UnitOfMeasure
-          name="unitOfMeasureCode"
-          label={t`Unit of measure`}
-          onChange={(picked) => set({ unitOfMeasureCode: id(picked) })}
-        />
-      </Field>
-      <Field name="methodType" label={t`Method type`}>
-        <Select
-          name="methodType"
-          label={t`Method type`}
-          options={options(methodType)}
-          onChange={(picked) => set({ methodType: id(picked) })}
-        />
-      </Field>
-      <Field name="kit" label={t`Kit`}>
-        <Boolean
-          name="kit"
-          label={t`Kit`}
-          onChange={(value) => set({ kit: value })}
-        />
-      </Field>
-      {canWriteField(rootType, "material", "storageUnitIds") && <PullFrom />}
+    <>
+      <ConsumptionFacts locationId={locationId} />
+      <Section>
+        <Field name="itemId" label={t`Item`}>
+          <ItemSearchButton
+            value={(row.values.itemId as string | null) ?? null}
+            label={t`Item`}
+            types={PART_TYPES}
+            isDisabled={isDisabled}
+            onPick={(item) => {
+              // A new item brings its type, name and unit, in one undoable change.
+              set(partFieldsOf(item, rootType));
+              reload();
+            }}
+          />
+        </Field>
+        <Field name="quantity" label={t`Quantity per parent`}>
+          <Number
+            name="quantity"
+            label={t`Quantity per parent`}
+            minValue={0}
+            onChange={(value) => set({ quantity: value })}
+          />
+        </Field>
+        <Field name="unitOfMeasureCode" label={t`Unit of measure`}>
+          <UnitOfMeasure
+            name="unitOfMeasureCode"
+            label={t`Unit of measure`}
+            onChange={(picked) => set({ unitOfMeasureCode: id(picked) })}
+          />
+        </Field>
+        <Field name="methodType" label={t`Source`}>
+          <Select
+            name="methodType"
+            label={t`Source`}
+            options={options(methodType)}
+            onChange={(picked) => set({ methodType: id(picked) })}
+          />
+        </Field>
+        {row.values.methodType === "Make to Order" && (
+          <Field name="kit" label={t`Issue its parts into this job`}>
+            <Boolean
+              name="kit"
+              label={t`Issue its parts into this job`}
+              onChange={(value) => set({ kit: value })}
+            />
+          </Field>
+        )}
+        {canWriteField(rootType, "material", "storageUnitIds") && (
+          <PullFrom locationId={locationId} onLocationChange={setLocationId} />
+        )}
+      </Section>
+    </>
+  );
+}
+
+/**
+ * The selected part line as the Materials tab lists it: the same derivation,
+ * so the panel and the tab agree. Null until the line is in the list.
+ */
+function useMaterialRow(key: RowKey): MaterialRow | null {
+  const model = useMethodEditor((s) => s.model);
+  const kitContents = useMethodEditor((s) => s.head.kitContents);
+  // The store's labels, not the head's: they hold items picked since the load.
+  const labels = useLabels();
+  return useMemo(() => {
+    for (const group of buildMaterialsList(model, { kitContents, labels }))
+      for (const material of group.rows)
+        if (material.key === key) return material;
+    return null;
+  }, [model, kitContents, labels, key]);
+}
+
+/** The line's bin at the Pull From location, by name; null when it has none there. */
+function useBinName(locationId: string | undefined): string | null {
+  const { row } = useRowForm();
+  const bins = row.values.storageUnitIds;
+  const binId =
+    locationId && bins && typeof bins === "object" && !Array.isArray(bins)
+      ? ((bins as Record<string, string>)[locationId] ?? null)
+      : null;
+  const units = useStorageUnitsTree(binId ? locationId : null);
+  return binId ? (units.find((unit) => unit.id === binId)?.name ?? null) : null;
+}
+
+/**
+ * How the line is supplied, tracked and consumed, derived by
+ * `materialConsumption`: read-only, as the floor will do it.
+ */
+function ConsumptionFacts({ locationId }: { locationId: string | undefined }) {
+  const { t } = useLingui();
+  const consumptionLabel = useConsumptionLabel();
+  const { row } = useRowForm();
+  const labels = useLabels();
+  const material = useMaterialRow(row.key);
+  const op = useOperationNumber(material?.consumption.at?.operationId ?? null);
+  const binName = useBinName(locationId);
+  if (!material) return null;
+  const { source, tracking, consumption, at } = material.consumption;
+  const looseKit = labels.items[material.itemId]?.looseKit ?? false;
+
+  const sourceText =
+    source.type === "buy"
+      ? t`Buy to order`
+      : source.type === "make"
+        ? t`Made in this job`
+        : binName
+          ? t`Pick from ${binName}`
+          : // A job or quote line names one bin, without the location to name it by.
+            source.storageUnitIds.length > 0 && row.values.storageUnitId
+            ? t`Pick from its storage unit`
+            : t`Pick from stock`;
+
+  const trackingText = {
+    Serial: t`Serial`,
+    Batch: t`Batch`,
+    "Non-Inventory": t`Non-Inventory`,
+    Inventory: t`None`
+  }[tracking];
+
+  const consumedText = consumptionLabel(consumption.type, op);
+
+  return (
+    <Section grid={false}>
+      <dl className="flex flex-col gap-3 text-sm">
+        <Fact label={t`Source`}>{sourceText}</Fact>
+        <Fact label={t`Tracking`}>{trackingText}</Fact>
+        <Fact label={t`Consumed`}>
+          <span>
+            {consumedText}
+            {at?.byDefault && (
+              <span className="text-muted-foreground">
+                {" "}
+                <Trans>(first operation, none set)</Trans>
+              </span>
+            )}
+          </span>
+          <p className="text-xs text-muted-foreground text-pretty">
+            <ConsumptionSentence
+              material={material}
+              op={op}
+              itemType={text(row.values.itemType)}
+            />
+          </p>
+        </Fact>
+      </dl>
+      {looseKit && (
+        <p className="text-xs text-muted-foreground">
+          <Trans>Loose kit: a tote of parts</Trans>
+        </p>
+      )}
     </Section>
   );
 }
 
+/** A read-only property row, laid out as the form's property rows are. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 @md:grid @md:grid-cols-[8rem_minmax(0,1fr)] @md:gap-x-3">
+      <dt className="text-xs font-medium text-muted-foreground @md:pt-0.5">
+        {label}
+      </dt>
+      <dd className="flex min-w-0 flex-col gap-1">{children}</dd>
+    </div>
+  );
+}
+
+/** What the floor does with the line, in the words of the method materials spec. */
+function ConsumptionSentence({
+  material,
+  op,
+  itemType
+}: {
+  material: MaterialRow;
+  /** The consuming operation's label; "" when the method has no operation. */
+  op: string;
+  itemType: string;
+}) {
+  const listFormatter = useListFormatter({ type: "conjunction" });
+  const { consumption, tracking } = material.consumption;
+  switch (consumption.type) {
+    case "scan":
+      if (!op) return <NoOperationSentence />;
+      return tracking === "Serial" ? (
+        <Trans>
+          The operator scans the serial at Op {op}. Op {op} records no output
+          until then.
+        </Trans>
+      ) : (
+        <Trans>
+          The operator scans the lot at Op {op}. Op {op} records no output until
+          then.
+        </Trans>
+      );
+    case "backflush": {
+      if (!op) return <NoOperationSentence />;
+      const count = material.steps.length;
+      const steps = listFormatter.format(
+        material.steps.map((use) => String(use.number))
+      );
+      return (
+        <>
+          <Trans>Carbon draws stock as Op {op} records units.</Trans>{" "}
+          {count > 0 && (
+            <>
+              <Plural
+                value={count}
+                one={`Step ${steps} draws its share when it is recorded.`}
+                other={`Steps ${steps} draw their shares when they are recorded.`}
+              />{" "}
+            </>
+          )}
+          <Trans>Job completion draws what is left.</Trans>
+        </>
+      );
+    }
+    case "made":
+      return (
+        <Trans>Its own method makes it in this job. No stock is drawn.</Trans>
+      );
+    case "noStock":
+      return (
+        <Trans>Non-Inventory: Carbon marks it issued and moves no stock.</Trans>
+      );
+    case "notIssued":
+      return <Trans>A {itemType} is not issued to a job.</Trans>;
+  }
+}
+
+function NoOperationSentence() {
+  return <Trans>Add an operation to say where it is consumed.</Trans>;
+}
+
 /** The bin a part is pulled from, one per location; the location only chooses which bin is shown. */
-function PullFrom() {
+function PullFrom({
+  locationId,
+  onLocationChange
+}: {
+  locationId: string | undefined;
+  onLocationChange: (locationId: string | undefined) => void;
+}) {
   const { t } = useLingui();
   const { row, set } = useRowForm();
-  const { defaults } = useUser();
-  const [locationId, setLocationId] = useState(
-    defaults.locationId ?? undefined
-  );
   const bins = (row.values.storageUnitIds ?? {}) as Record<string, string>;
   return (
     <>
@@ -445,7 +642,7 @@ function PullFrom() {
         name="locationId"
         label={t`Pull from location`}
         value={locationId}
-        onChange={(picked) => setLocationId(picked?.value as string)}
+        onChange={(picked) => onLocationChange(picked?.value as string)}
       />
       <Field name="storageUnitIds" label={t`Storage unit`}>
         <StorageUnit

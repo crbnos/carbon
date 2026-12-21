@@ -174,13 +174,13 @@ const FIELDS: Record<string, FieldSpec> = {
   quantity: { label: msg`Quantity`, show: "number" },
   itemId: { label: msg`Item`, show: "item" },
   itemType: { label: msg`Item type`, show: "text" },
-  methodType: { label: msg`Method type`, show: "text" },
+  methodType: { label: msg`Source`, show: "text" },
   scrapQuantity: {
     label: msg`Scrap quantity`,
     show: "number",
     unit: "unitOfMeasureCode"
   },
-  kit: { label: msg`Kit`, show: "boolean" },
+  kit: { label: msg`Issue its parts into this job`, show: "boolean" },
   sourcingType: { label: msg`Sourcing`, show: "text" },
   storageUnitIds: { label: msg`Storage units`, show: "list" },
   storageUnitId: { label: msg`Storage unit`, show: "document" },
