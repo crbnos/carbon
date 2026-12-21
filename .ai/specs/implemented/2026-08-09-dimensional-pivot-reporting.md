@@ -120,7 +120,7 @@ report as Unassigned.
 | Multi-tenancy (H1) | `reportView` has `companyId`, composite PK `("id","companyId")`, `id('rv')` default | Convention |
 | Service shape (H2) | All new fns in `accounting.service.ts` take `client` first, return `{data, error}` | One service file per module rule |
 | RLS (H3) | `reportView`: SELECT own-or-company-shared; INSERT/UPDATE/DELETE owner only; simple policy names + `::text[]` helper casts | RLS conventions |
-| Permissions (H4) | Routes gate `requirePermissions(request, { view: "accounting", role: "employee" })`, same as sibling report routes | Reports are accounting-view surfaces |
+| Permissions (H4) | Routes gate `authorize(request, { view: "accounting", role: "employee" })`, same as sibling report routes | Reports are accounting-view surfaces |
 | Forms (H5) | Save-view modal uses `ValidatedForm` + zod validator + route action | Form conventions |
 | Module layout (H6) | Models/validators in `accounting.models.ts`, service fns in `accounting.service.ts`, UI in `modules/accounting/ui/Reports/`, routes in `x+/reports+/` | Existing reporting-base layout |
 | Backward compat (H7) | Old report URLs 302-redirect with preset params; `reportPin` keys for removed reports migrate to the new report keys | No FROZEN surface touched |
@@ -273,7 +273,7 @@ Routes (`apps/erp/app/routes/x+/reports+/`):
 
 - `analytics.$reportKey.tsx` — the pivot page. Loader: validate `reportKey`
   against the registry, parse pivot state from URL (fall back to the report's
-  default preset), `requirePermissions({ view: "accounting", role: "employee" })`,
+  default preset), `authorize({ view: "accounting", role: "employee" })`,
   run `getDimensionPivot`, load active dimensions for the shelf pickers
   (`getActiveDimensionsWithValues`; Customer/Supplier/Item values lazy).
   Action: save/update/delete `reportView`.
