@@ -8760,6 +8760,7 @@ export type Database = {
           customerPartNumberDisplay: Database["public"]["Enums"]["partNumberDisplay"];
           dateFormat: string;
           defaultCustomerCc: string[] | null;
+          defaultInvoiceBcc: string[];
           defaultPlanningHorizonDays: number | null;
           defaultResponsibleEmployee: string | null;
           defaultSupplierCc: string[] | null;
@@ -8877,6 +8878,7 @@ export type Database = {
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
           dateFormat?: string;
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;
@@ -8993,6 +8995,7 @@ export type Database = {
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
           dateFormat?: string;
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;
@@ -71508,6 +71511,7 @@ export type Database = {
           customerContactId: string | null;
           customerId: string;
           customerLocationId: string | null;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;
@@ -71546,6 +71550,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate: number;
@@ -71583,6 +71588,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId?: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate?: number;
@@ -74326,6 +74332,7 @@ export type Database = {
       salesInvoice: {
         Row: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           companyId: string;
           createdAt: string;
@@ -74352,6 +74359,8 @@ export type Database = {
           paymentTermId: string | null;
           postingDate: string | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
@@ -74367,6 +74376,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId: string;
           createdAt?: string;
@@ -74393,6 +74403,8 @@ export type Database = {
           paymentTermId?: string | null;
           postingDate?: string | null;
           sendError?: string | null;
+          sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -74407,6 +74419,7 @@ export type Database = {
         };
         Update: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId?: string;
           createdAt?: string;
@@ -74433,6 +74446,8 @@ export type Database = {
           paymentTermId?: string | null;
           postingDate?: string | null;
           sendError?: string | null;
+          sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -108058,6 +108073,7 @@ export type Database = {
           customerId: string;
           customerLocationId: string | null;
           customerName: string;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;
@@ -108904,6 +108920,7 @@ export type Database = {
       salesInvoices: {
         Row: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];
@@ -108937,10 +108954,14 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;
@@ -116922,6 +116943,24 @@ export type Database = {
         Args: { p_company_id: string; p_webhook_id: string };
         Returns: string;
       };
+      sales_invoice_agreement_automation: {
+        Args: { p_company_id: string; p_invoice_id: string };
+        Returns: Database["public"]["Enums"]["invoiceAutomation"];
+      };
+      sales_invoice_send_in_flight: {
+        Args: { p_queued_at: string };
+        Returns: boolean;
+      };
+      sales_invoice_state: {
+        Args: {
+          p_agreement_automation: Database["public"]["Enums"]["invoiceAutomation"];
+          si: Omit<
+            Database["public"]["Tables"]["salesInvoice"]["Row"],
+            Database["public"]["Tables"]["salesInvoice"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
+      };
       save_connection: {
         Args: {
           p_account_label?: string;
@@ -117235,6 +117274,7 @@ export type Database = {
         Args: { company_id: string; terms: string[] };
         Returns: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];
@@ -117268,10 +117308,14 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;
@@ -118943,7 +118987,8 @@ export type Database = {
         | "Printing"
         | "Workflows"
         | "Projects"
-        | "Service";
+        | "Service"
+        | "Mes";
       month:
         | "January"
         | "February"

@@ -19,6 +19,7 @@ import {
   DatePicker,
   Employee,
   Hidden,
+  Input,
   Location,
   Submit,
   TextArea
@@ -183,6 +184,11 @@ const RentalAgreementDetailsForm = ({
               name="locationId"
               label={t`Shipping Location`}
               helperText={t`Where the units ship from`}
+            />
+            <Input
+              name="customerReference"
+              label={t`Customer PO`}
+              helperText={t`Printed on every invoice`}
             />
           </div>
           <input

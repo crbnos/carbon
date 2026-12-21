@@ -263,6 +263,8 @@ export const path = {
         generatePath(`${api}/production/job/${jobId}/receipts`),
       jobSalesOrderLines: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/sales-order-lines`),
+      jobSupplierCurrencies: (jobId: string) =>
+        generatePath(`${api}/production/job/${jobId}/supplier-currencies`),
       jobs: `${api}/production/jobs`,
       kanban: (id: string) => generatePath(`${api}/kanban/${id}`),
       kanbanCollision: (id: string) =>
@@ -307,6 +309,13 @@ export const path = {
       modelOptimizeCancel: `${api}/model/optimize-cancel`,
       modelReoptimize: `${api}/model/reoptimize`,
       modelUpload: `${api}/model/upload`,
+      mountNcOverview: `${api}/integrations/mount/nc-overview`,
+      mountNcSetup: `${api}/integrations/mount/nc-setup`,
+      mountNcSync: `${api}/integrations/mount/nc-sync`,
+      mountNcPanel: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}`),
+      mountNcRetry: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}/retry`),
       mrp: (locationId?: string) =>
         generatePath(
           `${api}/mrp${locationId ? `?location=${locationId}` : ""}`
@@ -1425,6 +1434,10 @@ export const path = {
 
         return generatePath(url);
       },
+      rentalInvoicePreview: (id: string, periods: number) =>
+        generatePath(
+          `${file}/rental-agreement/${id}/invoice-preview.pdf?periods=${periods}`
+        ),
       rentalNextInvoice: (id: string, invoice?: "rent" | "charges") =>
         generatePath(
           `${file}/rental-agreement/${id}/next-invoice.pdf${invoice ? `?invoice=${invoice}` : ""}`
@@ -2470,8 +2483,12 @@ export const path = {
       generatePath(`${x}/purchase-order/${orderId}/line-order`),
     purchaseOrderLineReceiving: (orderId: string, id: string) =>
       generatePath(`${x}/purchase-order/${orderId}/${id}/receiving`),
+    purchaseOrderMoveLines: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/move-lines`),
     purchaseOrderPayment: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/payment`),
+    purchaseOrderReprice: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/reprice`),
     purchaseOrderRoot: `${x}/purchase-order`,
     purchaseOrderStatus: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/status`),

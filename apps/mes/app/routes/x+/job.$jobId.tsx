@@ -28,7 +28,9 @@ import {
 } from "#/services/operations.service";
 import type { Handle } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
+import { useQueueBack } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 export const handle: Handle = {
   erpLink: ({ params }) =>
@@ -45,7 +47,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.readableId, "Job");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {});
+  const { companyId, permissions } = await authorize(request, {});
   const serviceRole = getCarbonServiceRole();
 
   const { jobId } = params;
@@ -65,7 +67,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       jobId,
       error: job.error
     });
-    throw redirect(path.to.jobs);
+    throw redirect(queueOrHome("jobs", permissions, companyId));
   }
 
   const [operations, dependencies] = await Promise.all([
@@ -91,13 +93,14 @@ export default function JobDagRoute() {
   const { isPhone } = useViewport();
   const { t } = useLingui();
   const [view, setView] = useLocalStorage<JobView>(JOB_VIEW_KEY, "list");
+  const back = useQueueBack("jobs");
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <MesAppBar
         title={readableId}
         subtitle={<Trans>Jobs</Trans>}
-        back={{ to: path.to.jobs }}
+        back={back}
         actions={
           <IconButton
             aria-label={view === "list" ? t`Flow chart view` : t`List view`}
@@ -113,7 +116,7 @@ export default function JobDagRoute() {
           <div className="flex items-center gap-2 px-2">
             <SidebarTrigger />
             <Link
-              to={path.to.jobs}
+              to={back.to}
               aria-label={t`Back`}
               className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
             >
