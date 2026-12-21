@@ -10008,7 +10008,9 @@ export async function updateRentalAgreement(
       sanitize({
         ...rentalAgreementTerms(rentalAgreement),
         endDate: rentalAgreement.endDate || null,
-        customFields: rentalAgreement.customFields,
+        ...(rentalAgreement.customFields !== undefined && {
+          customFields: rentalAgreement.customFields
+        }),
         updatedBy: rentalAgreement.updatedBy,
         updatedAt: datetime.timestamp()
       })
@@ -11389,6 +11391,7 @@ export async function updateContract(
     "id" | "customerContractId"
   > & {
     id: string;
+    companyId: string;
     updatedBy: string;
     customFields?: NonNullable<Json>;
   }
@@ -11397,6 +11400,7 @@ export async function updateContract(
     .from("customerContract")
     .select("status")
     .eq("id", contract.id)
+    .eq("companyId", contract.companyId)
     .single();
   if (current.error) return current;
   if (current.data.status !== "Draft") {
@@ -11406,17 +11410,33 @@ export async function updateContract(
     );
   }
 
+  if (contract.customFields !== undefined) {
+    const ready = await client.rpc("supports_custom_field_merge", {
+      p_table: "customerContract"
+    });
+    if (ready.error) return { data: null, error: ready.error };
+    if (!ready.data)
+      return contractRefusal(
+        "CUSTOM_FIELD_MERGE_UNAVAILABLE",
+        "The database cannot safely save custom fields. Check that migrations are up to date."
+      );
+  }
+
   return client
     .from("customerContract")
     .update(
       sanitize({
         ...customerContractTerms(contract),
-        customFields: contract.customFields,
+        ...(contract.customFields !== undefined && {
+          customFields: contract.customFields
+        }),
         updatedBy: contract.updatedBy,
         updatedAt: datetime.timestamp()
       })
     )
+    .setHeader("x-carbon-custom-fields", "merge")
     .eq("id", contract.id)
+    .eq("companyId", contract.companyId)
     .eq("status", "Draft")
     .select("id")
     .single();

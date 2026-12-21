@@ -49,7 +49,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       supplierId,
       companyId,
       createdBy: userId,
-      customFields: setCustomFields(formData)
+      customFields: setCustomFields(formData, { isCreate: true })
     });
   } catch (err) {
     if (modal) {
