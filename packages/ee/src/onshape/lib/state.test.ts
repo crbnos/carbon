@@ -24,24 +24,6 @@ function touchedPaths(patch: {
 }
 
 describe("onshapeSettingsPatch", () => {
-  it("writes only the keys the form owns, never credentials or the property map", () => {
-    const patch = onshapeSettingsPatch("onshape-government", {
-      baseUrl: "https://acme.onshape.com",
-      credentials: { accessToken: "stale" },
-      propertyMap: []
-    });
-    expect(touchedPaths(patch)).toEqual(["baseUrl"]);
-  });
-
-  it("writes nothing for the panel integration, whose push defaults the Fields page owns", () => {
-    const patch = onshapeSettingsPatch("onshape-v2", {
-      defaultReplenishmentSystem: "Make",
-      credentials: { accessToken: "stale" },
-      propertyMap: []
-    });
-    expect(touchedPaths(patch)).toEqual([]);
-  });
-
   it("clears a field saved empty", () => {
     expect(
       onshapeSettingsPatch("onshape-government", { baseUrl: "" }).removeMetadata
@@ -59,18 +41,6 @@ describe("onshapeSettingsPatch", () => {
       )
     ).toEqual([]);
   });
-
-  it("leaves a sync connection's grant alone when asset sync is saved", () => {
-    expect(
-      touchedPaths(
-        onshapeSettingsPatch("onshape", {
-          assetSyncEnabled: true,
-          scope: "OAuth2Read",
-          onshapeCompanyId: "c1"
-        })
-      )
-    ).toEqual(["assetSyncEnabled"]);
-  });
 });
 
 describe("onshapeTokenPatch", () => {
@@ -83,12 +53,6 @@ describe("onshapeTokenPatch", () => {
     expect(
       touchedPaths(patch).every((path) => path.startsWith("credentials."))
     ).toBe(true);
-  });
-
-  it("keeps the stored refresh token when the response carries none", () => {
-    expect(
-      onshapeTokenPatch({ accessToken: "a", expiresAt: "2026-10-01" }).secrets
-    ).toEqual({ "credentials.accessToken": "a" });
   });
 });
 

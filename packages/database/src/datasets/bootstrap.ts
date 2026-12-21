@@ -22,6 +22,7 @@ import {
   groups,
   nonConformanceRequiredActions,
   nonConformanceTypes,
+  pauseReasons,
   paymentTerms,
   periodCloseTaskDefinitions,
   returnReasons,
@@ -154,6 +155,13 @@ export async function seedCompanyReferenceData(
   for (const name of scrapReasons) {
     await client.query(
       `INSERT INTO "scrapReason" (name, "companyId", "createdBy") VALUES ($1, $2, 'system')`,
+      [name, companyId]
+    );
+  }
+
+  for (const name of pauseReasons) {
+    await client.query(
+      `INSERT INTO "pauseReason" (name, "companyId", "createdBy") VALUES ($1, $2, 'system')`,
       [name, companyId]
     );
   }

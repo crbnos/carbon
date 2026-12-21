@@ -35,7 +35,8 @@ import {
   type BatchSyncResult,
   type RemoteUpsertOutcome,
   type ShouldSyncContext,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseDotnetDate, type Xero } from "../models";
@@ -841,6 +842,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         logger.error("Journal entry pre-flight failure", {
           entityId,
@@ -875,18 +877,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
   override async pushBatchToAccounting(
     entityIds: string[]
   ): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+    return this.pushEach(entityIds);
   }
 
   // =================================================================

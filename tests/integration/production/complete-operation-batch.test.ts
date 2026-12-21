@@ -11,9 +11,9 @@ import {
   createWorkCenter,
   journalLinesOf,
   newJournals,
-  seed,
   stampCutover,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -23,12 +23,15 @@ import { invokePosting } from "~/modules/shared/shared.service";
 
 /**
  * A released batch of three operations, to make 5, 20 and 10, whose shared
- * timer ran from 8:00 to 9:10 (4200 s) at a bench of 60 an hour. Each job has
- * one more operation, which waits for the batched one.
+ * timer ran from 8:00 to 9:10 (4200 s), or to `endTime`, at a bench of 60 an
+ * hour. Each job has one more operation, which waits for the batched one.
  */
 async function startedBatch(
   company: Company,
-  { atBench = true }: { atBench?: boolean } = {}
+  {
+    atBench = true,
+    endTime = "2026-11-02T09:10:00Z"
+  }: { atBench?: boolean; endTime?: string } = {}
 ) {
   const { companyId, prefix } = company;
   const batchId = `${prefix}-batch`;
@@ -39,7 +42,7 @@ async function startedBatch(
   for (const key of ["1", "2", "3"]) jobs.push(await createJob(company, key));
   const operationIds = jobs.map((job) => job.operationId);
 
-  const nextIds = await seed(company, async (trx) => {
+  const nextIds = await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ laborAbsorptionAccount: company.account("labor-absorption") })
@@ -115,7 +118,7 @@ async function startedBatch(
         jobOperationBatchId: batchId,
         type: "Labor",
         startTime: "2026-11-02T08:00:00Z",
-        endTime: "2026-11-02T09:10:00Z",
+        endTime,
         workCenterId: atBench ? workCenterId : null,
         employeeId: USER,
         companyId,
@@ -300,7 +303,7 @@ test("a completed batch is not completed again", async ({ company }) => {
     const again = await batch.complete(ALL_MADE);
     expect(again.error).toMatchObject({
       status: 409,
-      body: { alreadyCompleted: true }
+      alreadyCompleted: true
     });
   });
 
@@ -348,8 +351,9 @@ test("a batch whose cost could not be posted is completed later, with the quanti
   const batch = await startedBatch(company, { atBench: false });
 
   const failed = await batch.complete(ALL_MADE);
+  // A plain Error the posting threw: its message, as a validation refusal.
   expect(failed.error).toMatchObject({
-    status: 500,
+    category: "validation",
     message: expect.stringMatching(
       /was not posted to GL: event has no work center$/
     )
@@ -367,7 +371,7 @@ test("a batch whose cost could not be posted is completed later, with the quanti
     { quantity: 10 }
   ]);
   expect(changed.error).toMatchObject({
-    status: 500,
+    category: "validation",
     message: expect.stringMatching(
       /^Quantities were already recorded for this batch .*: 5 produced \/ 0 scrap\)\. Retry with the recorded values/
     )
@@ -390,4 +394,34 @@ test("a batch whose cost could not be posted is completed later, with the quanti
   expect((await quantitiesOf(company)).map((row) => row.quantity)).toEqual([
     5, 10, 20
   ]);
+});
+
+test("a batch completed a second after its timer started is completed, and a share of no time posts nothing", async ({
+  company
+}) => {
+  // 1.2 s is one whole second: it goes to the operation making 20 of the 35;
+  // the others' shares come to no time, which costs nothing to post.
+  const batch = await startedBatch(company, {
+    endTime: "2026-11-02T08:00:01.200Z"
+  });
+  const [first, second, third] = batch.operationIds;
+
+  const result = await batch.complete(ALL_MADE);
+
+  expect(result.error).toBeNull();
+  expect(await statusOf(company, batch)).toBe("Completed");
+  // The first two start at the same moment: compared by operation.
+  const time = await timeOf(company, batch);
+  expect(
+    Object.fromEntries(
+      time.map(({ jobOperationId, duration, postedToGL }) => [
+        jobOperationId,
+        { duration, postedToGL }
+      ])
+    )
+  ).toEqual({
+    [first!]: { duration: 0, postedToGL: false },
+    [second!]: { duration: 1, postedToGL: true },
+    [third!]: { duration: 0, postedToGL: false }
+  });
 });

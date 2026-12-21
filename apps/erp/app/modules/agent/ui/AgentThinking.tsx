@@ -14,9 +14,9 @@ export function AgentThinking() {
     >
       <span>Thinking</span>
       <span className="flex items-center gap-0.5">
-        <span className="size-1 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.3s]" />
-        <span className="size-1 rounded-full bg-muted-foreground/70 animate-bounce [animation-delay:-0.15s]" />
-        <span className="size-1 rounded-full bg-muted-foreground/70 animate-bounce" />
+        <span className="size-1 rounded-full bg-muted-foreground/70 animate-bounce motion-reduce:animate-none [animation-delay:-0.3s]" />
+        <span className="size-1 rounded-full bg-muted-foreground/70 animate-bounce motion-reduce:animate-none [animation-delay:-0.15s]" />
+        <span className="size-1 rounded-full bg-muted-foreground/70 animate-bounce motion-reduce:animate-none" />
       </span>
     </div>
   );

@@ -156,17 +156,17 @@ export interface FieldDef {
 }
 
 /** Per-company hub config (implementationHub.exclusions + contacts JSONB). */
-export interface HubExclusions {
+export type HubExclusions = {
   modules: Mod[];
   pages: string[];
   sections: string[];
-}
+};
 
-export interface HubContacts {
+export type HubContacts = {
   pocUserId?: string;
   owner?: string;
   champion?: string;
-}
+};
 
 /**
  * Minimal shape of a persisted toggle row — kept here so the pure logic does

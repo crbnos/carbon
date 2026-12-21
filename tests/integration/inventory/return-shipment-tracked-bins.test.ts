@@ -14,7 +14,8 @@ import {
   type Company,
   seed,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -39,7 +40,7 @@ describe("return shipment tracked bins", () => {
     batchItemId = `${f.prefix}-batch`;
     received = `${f.prefix}-received`;
     moved = `${f.prefix}-moved`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values([
@@ -165,7 +166,7 @@ describe("return shipment tracked bins", () => {
       .where("companyId", "=", f.companyId)
       .select("id")
       .executeTakeFirstOrThrow();
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .updateTable("shipmentLine")
         .set({ storageUnitId: received })
@@ -195,7 +196,7 @@ describe("return shipment tracked bins", () => {
     trackedEntityId: string
   ) {
     const returnId = `${f.prefix}-pro-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("purchaseReturnOrder")
         .values({
@@ -239,7 +240,7 @@ describe("return shipment tracked bins", () => {
     trackedEntityId: string
   ) {
     const returnId = `${f.prefix}-rma-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("salesReturnOrder")
         .values({
@@ -370,7 +371,7 @@ describe("return shipment tracked bins", () => {
 
     const stale = await read();
     expect(stale(serial, f.locationId, 1)).toBe(moved);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("itemLedger")
         .values(

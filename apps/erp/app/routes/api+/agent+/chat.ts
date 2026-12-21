@@ -19,7 +19,7 @@ export async function action(args: ActionFunctionArgs) {
   }
   const auth = await authorize(args.request);
   const turn = await startAgentTurn(serviceContext(auth), input.data);
-  if (turn.error) {
+  if (turn.isErr()) {
     throw new Response(turn.error.message, { status: turn.error.status });
   }
 
@@ -27,9 +27,9 @@ export async function action(args: ActionFunctionArgs) {
     companyId: auth.companyId,
     userId: auth.userId,
     threadId: input.data.threadId,
-    history: turn.data.history,
+    history: turn.value.history,
     context: input.data.context,
-    isNewQuestion: turn.data.isNewQuestion,
+    isNewQuestion: turn.value.isNewQuestion,
     abortSignal: args.request.signal
   });
 }

@@ -1255,6 +1255,7 @@ export const RENTAL_AGREEMENTS: RentalAgreementSpec[] = [
   {
     key: "active",
     customer: "Alpine Research Institute",
+    customerReference: "ARI-PO-24117",
     primaryContact: "Rahn",
     contacts: [{ contact: "Weber", role: "Site contact" }],
     status: "Active",

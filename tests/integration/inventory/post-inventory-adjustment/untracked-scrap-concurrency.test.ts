@@ -10,7 +10,7 @@
 import {
   createCompany,
   type Company,
-  seed,
+  seedBatch,
   USER
 } from "@tests/helpers/company";
 import { backendPid } from "@tests/helpers/row-lock-race";
@@ -28,7 +28,7 @@ describe("scraps of stock with no batch number", () => {
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
     itemId = `${f.prefix}-batch`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({

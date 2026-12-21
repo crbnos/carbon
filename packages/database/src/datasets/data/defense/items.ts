@@ -332,6 +332,8 @@ export const MATERIALS: ItemSpec[] = [
     readableId: "MAT-CONFCOAT",
     name: "Conformal Coat, Acrylic (IPC-CC-830) 400 mL",
     type: "Material",
+    // Batch-tracked: a coating defect is traced back to the bottle lot.
+    trackingType: "Batch",
     standardCost: 62,
     unitOfMeasureCode: "EA",
     leadTime: 5
@@ -1268,6 +1270,7 @@ export const ENFORCEMENT_RULES: EnforcementRuleSpec[] = [
 ];
 
 export const BATCH_PROPERTIES: BatchPropertySpec[] = [
+  { item: "MAT-CONFCOAT", label: "Manufacture date", dataType: "date" },
   { item: "BAT-SMART-11AH", label: "Cell lot code", dataType: "text" },
   { item: "BAT-SMART-11AH", label: "Formation date", dataType: "date" },
   {

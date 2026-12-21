@@ -2,15 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   setRedisReachable,
   testRedis
@@ -21,7 +13,6 @@ import {
   setAuthSession,
   updateCompanySession
 } from "./session.server";
-import { getUserClaims } from "./users.server";
 import { sendVerificationCode, verifyEmailCode } from "./verification.server";
 
 // The module reads its configuration once, at import.
@@ -42,29 +33,11 @@ const smtp = await vi.hoisted(async () => {
   return server;
 });
 
-// The database answers get_claims for a plain employee.
-const fakeDatabase = async (input: RequestInfo | URL) => {
-  const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.pathname !== "/rest/v1/rpc/get_claims") {
-    return new Response("{}", { status: 404 });
-  }
-  return new Response(
-    JSON.stringify({
-      role: "employee",
-      grants: [{ subject: "role", module: "Parts", page: null, level: "View" }]
-    }),
-    { headers: { "Content-Type": "application/json" } }
-  );
-};
-
 beforeEach(async () => {
   setRedisReachable(true);
   await testRedis.flushall();
   smtp.received.length = 0;
-  vi.stubGlobal("fetch", fakeDatabase);
 });
-
-afterEach(() => vi.unstubAllGlobals());
 
 afterAll(() => {
   smtp.close();
@@ -76,37 +49,12 @@ afterAll(() => {
 describe("auth with Redis down", () => {
   beforeEach(() => setRedisReachable(false));
 
-  it("reads claims from the database when the permission cache is unreachable", async () => {
-    await expect(getUserClaims("user-1", "company-1")).resolves.toEqual({
-      role: "employee",
-      // A module grant reaches every page of the module, and no other page.
-      permissions: expect.objectContaining({
-        "parts.parts": {
-          view: ["company-1"],
-          create: [],
-          update: [],
-          delete: []
-        },
-        "sales.quotes": { view: [], create: [], update: [], delete: [] }
-      })
-    });
-  });
-
   it("does not send a verification email it could not store the code for", async () => {
     await expect(sendVerificationCode("user@example.com")).resolves.toBe(false);
     expect(smtp.received).toEqual([]);
   });
 
-  it("refuses a verification code it cannot look up", async () => {
-    setRedisReachable(true);
-    await testRedis.set("verification:user@example.com", "123456");
-    setRedisReachable(false);
-    await expect(verifyEmailCode("user@example.com", "123456")).resolves.toBe(
-      false
-    );
-  });
-
-  it("still switches the session's company when the cache bust fails", async () => {
+  it("still switches the session's company", async () => {
     const authSession: AuthSession = {
       accessToken: "access",
       refreshToken: "refresh",

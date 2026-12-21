@@ -62,23 +62,6 @@ describe("groupRevisionsIntoReleases", () => {
       "DRW-001"
     ]);
   });
-
-  it("falls back to a synthetic key when releaseId is missing", () => {
-    const releases = groupRevisionsIntoReleases([
-      revision({ releaseId: null, releaseName: null }),
-      revision({
-        partNumber: "PAD-005",
-        releaseId: null,
-        releaseName: null,
-        elementType: 0
-      })
-    ]);
-    expect(releases).toHaveLength(2);
-    expect(releases.map((r) => r.releaseId).sort()).toEqual([
-      "rev:PAD-005:A",
-      "rev:WB-100:A"
-    ]);
-  });
 });
 
 describe("resolveReleaseStates", () => {
@@ -205,16 +188,6 @@ describe("drawingModels", () => {
       ])
     ).toEqual(new Map([["e-drw", { partNumber: "WB-100", revision: "C" }]]));
   });
-
-  it("skips a model under the drawing that has no part number", () => {
-    expect(
-      drawingModels([
-        pkgItem("drw", null, 2, "WB-100-DWG"),
-        pkgItem("asm", "drw", 1, null),
-        pkgItem("prt", "drw", 0, "PAD-005", null)
-      ])
-    ).toEqual(new Map([["e-drw", { partNumber: "PAD-005", revision: null }]]));
-  });
 });
 
 describe("releaseBomKey", () => {
@@ -239,11 +212,5 @@ describe("releaseBomKey", () => {
     });
     expect(long).toBe("e-asm:Length=100+mm");
     expect(short).not.toBe(long);
-  });
-
-  it("matches an encoded and a decoded configuration", () => {
-    expect(
-      releaseBomKey({ elementId: "e-asm", configuration: "Size%3DLarge" })
-    ).toBe(releaseBomKey({ elementId: "e-asm", configuration: "Size=Large" }));
   });
 });

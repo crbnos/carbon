@@ -183,6 +183,11 @@ const ProductionEventsTable = memo(
           )
         },
         {
+          id: "pauseReason",
+          header: t`Pause Reason`,
+          cell: ({ row }) => row.original.pauseReason?.name ?? null
+        },
+        {
           accessorKey: "notes",
           header: t`Notes`,
           cell: ({ row }) => (

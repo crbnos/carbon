@@ -87,6 +87,7 @@ import type {
 import { useItems } from "#/stores";
 import type { Handle } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
+import { useQueueBack } from "#/utils/origin";
 import { path } from "#/utils/path";
 
 export const handle: Handle = {
@@ -240,6 +241,7 @@ export default function MaintenanceDetailRoute() {
   const { dispatch, events, items, activeEvent } =
     useLoaderData<typeof loader>();
   const { t } = useLingui();
+  const back = useQueueBack("maintenance");
   const fetcher = useFetcher();
   const deleteFetcher = useFetcher();
   const addPartModal = useDisclosure();
@@ -429,7 +431,7 @@ export default function MaintenanceDetailRoute() {
     <>
       <WorkRecordShell
         recordId={dispatch.maintenanceDispatchId}
-        back={{ to: path.to.maintenance, label: <Trans>Maintenance</Trans> }}
+        back={back}
         tabs={[
           { value: "details", label: <Trans>Details</Trans> },
           {
@@ -454,11 +456,14 @@ export default function MaintenanceDetailRoute() {
             <WorkRecordChip icon={<LuInbox />}>
               {dispatch.source}
             </WorkRecordChip>
-            <WorkRecordChip icon={getPriorityIcon(priority)}>
+            <WorkRecordChip
+              className="shrink-0"
+              icon={getPriorityIcon(priority)}
+            >
               {priority}
             </WorkRecordChip>
             {dispatch.plannedStartTime && (
-              <WorkRecordChip icon={<LuCalendarClock />}>
+              <WorkRecordChip className="shrink-0" icon={<LuCalendarClock />}>
                 <DateTime value={dispatch.plannedStartTime} variant="date" />
               </WorkRecordChip>
             )}

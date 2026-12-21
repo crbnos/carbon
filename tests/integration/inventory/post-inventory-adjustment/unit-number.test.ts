@@ -11,7 +11,7 @@
 import {
   createCompany,
   type Company,
-  seed,
+  seedBatch,
   USER
 } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
@@ -47,7 +47,7 @@ describe("a batch or serial unit's number", () => {
 
   async function batchItem(key: string) {
     const itemId = `${f.prefix}-${key}`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({

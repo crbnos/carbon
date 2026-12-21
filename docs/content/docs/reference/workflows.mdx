@@ -21,7 +21,7 @@ Every workflow has exactly one **Trigger** step, and it works one of two ways. T
 | A column changed | `customer.assignee.changed` | The record, plus its `before` and `after` values |
 
 <Callout type="note" title="There is no generic “updated” event">
-You pick the exact field you care about. Ten record types can be watched — purchase orders, sales orders, jobs, items, receipts, shipments, quotes, suppliers, customers, and issues — each with its own short list of watched fields. A change to a field nobody watches starts nothing at all.
+You pick the exact field you care about. Eleven record types can be watched — purchase orders, sales orders, jobs, items, material requests, receipts, shipments, quotes, suppliers, customers, and issues — each with its own short list of watched fields. A change to a field nobody watches starts nothing at all.
 </Callout>
 
 **Business moments.** Below the per-record events, the picker has one group headed **"Business moments"**. It lists ten points in Carbon's own flows: a job released or put on hold, a job operation completed, a quote sent or accepted, a receipt or shipment posted, a sales or purchase invoice posted, and a user keeping a sales order date that the [delivery date check](/docs/reference/sales-orders#delivery-date-check) says can't be met.

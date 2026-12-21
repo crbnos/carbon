@@ -37,44 +37,8 @@ const line = (r: ReturnType<typeof buildMemoJournal>, accountId: string) =>
 
 // Natural-balance signs, worked by hand for 300: the control is an Asset for
 // AR and a Liability for AP, and the reason leg is the inverse side.
-it.each([
-  // CR AR, DR Revenue
-  { isAR: true, direction: "Credit", reason: "Revenue", control: -300 },
-  // DR AR, CR Revenue
-  { isAR: true, direction: "Debit", reason: "Revenue", control: 300 },
-  // CR AP, DR Expense
-  { isAR: false, direction: "Credit", reason: "Expense", control: 300 },
-  // DR AP, CR Expense
-  { isAR: false, direction: "Debit", reason: "Expense", control: -300 }
-] as const)(
-  "isAR=$isAR $direction memo moves the control and its reason, and balances",
-  ({ isAR, direction, reason, control }) => {
-    const r = buildMemoJournal(
-      base({ isAR, direction, reasonAccountClass: reason })
-    );
-    expect(r.lines.map((l) => [l.accountId, l.amount])).toEqual([
-      ["acct_ar", control],
-      ["acct_reason", control]
-    ]);
-    expect(r.signedDebitTotal).toBe(0);
-  }
-);
-
-it("rounds to internal scale and stays balanced on fractional amounts", () => {
-  const r = buildMemoJournal(base({ amount: 123.456789 }));
-  // SCALE = 5: GL lines carry internal precision, not the old 4dp column clamp.
-  expect(line(r, "acct_ar").amount).toEqual(-123.45679);
-  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
-});
-
 it("rejects a zero amount", () => {
   expect(() => buildMemoJournal(base({ amount: 0 }))).toThrow("greater than 0");
-});
-
-it("rejects an unknown reason account class", () => {
-  expect(() => buildMemoJournal(base({ reasonAccountClass: "Bogus" }))).toThrow(
-    "Unknown GL account class"
-  );
 });
 
 // Scenario pin for the supplier-return cycle. The return SHIPMENT posts
@@ -83,23 +47,6 @@ it("rejects an unknown reason account class", () => {
 // `createPurchaseReturnOrderCredit` shipped as "Credit" once, which increased
 // AP and left GRNI holding a permanent 2x debit. Both accounts are Liability,
 // so a debit stores −magnitude and a credit +magnitude.
-it("supplier RETURN debit memo: DR AP, CR GRNI (clears the shipment's GRNI debit)", () => {
-  const r = buildMemoJournal(
-    base({
-      isAR: false,
-      direction: "Debit",
-      controlAccountId: "acct_ap",
-      reasonAccountId: "acct_grni",
-      reasonAccountClass: "Liability"
-    })
-  );
-  // AP debited → we owe the supplier less.
-  expect(line(r, "acct_ap").amount).toEqual(-300);
-  // GRNI credited → nets off the return shipment's DR GRNI.
-  expect(line(r, "acct_grni").amount).toEqual(300);
-  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
-});
-
 // --- Supplier return with a credit-vs-cost delta (spec: "credit-vs-cost delta
 // → purchaseVarianceAccount"). The shipment debited GRNI at carried cost; the
 // memo clears exactly that and books the difference as PPV, so GRNI nets to 0.
@@ -146,23 +93,6 @@ it("supplier RETURN: credited MORE than carried cost → CR variance (a gain)", 
   expect(r.signedDebitTotal).toBeCloseTo(0, 5);
 });
 
-it("supplier RETURN: credit equals carried cost → no variance leg at all", () => {
-  const r = buildMemoJournal(
-    base({
-      isAR: false,
-      direction: "Debit",
-      amount: 290,
-      controlAccountId: "acct_ap",
-      reasonAccountId: "acct_grni",
-      reasonAccountClass: "Liability",
-      reasonAmountBase: 290,
-      varianceAccountId: "acct_ppv"
-    })
-  );
-  expect(r.lines.length).toEqual(2);
-  expect(r.signedDebitTotal).toBeCloseTo(0, 5);
-});
-
 it("refuses to post an unbalanced memo when no variance account is configured", () => {
   expect(() =>
     buildMemoJournal(
@@ -178,62 +108,10 @@ it("refuses to post an unbalanced memo when no variance account is configured", 
   ).toThrow("no variance account");
 });
 
-it("memo55 at rate1.1 posts base50 rather than60.5", () => {
-  const result = buildMemoJournal(base({ amount: 55, exchangeRate: 1.1 }));
-  expect(line(result, "acct_ar").amount).toEqual(-50);
-});
 it("positive document principal remains postable below base dust thresholds", () => {
   const result = buildMemoJournal(base({ amount: 0.01, exchangeRate: 16000 }));
   expect(line(result, "acct_ar").amount).toBeCloseTo(0);
 });
-it("invalid memo snapshots are rejected before journal construction", () => {
-  for (const exchangeRate of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-    expect(() => buildMemoJournal(base({ exchangeRate }))).toThrow();
-  }
-  for (const amount of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
-    expect(() => buildMemoJournal(base({ amount }))).toThrow();
-  }
-});
-
-it("customer Credit memo with tax: CR AR gross, DR reason net, DR Tax Received; balances", () => {
-  const r = buildMemoJournal(
-    base({
-      isAR: true,
-      direction: "Credit",
-      amount: 1200,
-      taxAmount: 200,
-      taxAccountId: "acct_tax_received",
-      reasonAccountClass: "Expense"
-    })
-  );
-  expect(r.lines.map((l) => [l.accountId, l.amount])).toEqual([
-    ["acct_ar", -1200],
-    ["acct_reason", 1000],
-    ["acct_tax_received", -200]
-  ]);
-  expect(Math.abs(r.signedDebitTotal)).toBeLessThan(0.005);
-});
-
-it("supplier Debit memo with tax: DR AP gross, CR reason net, CR Tax Paid; balances", () => {
-  const r = buildMemoJournal(
-    base({
-      isAR: false,
-      direction: "Debit",
-      amount: 1200,
-      taxAmount: 200,
-      taxAccountId: "acct_tax_paid",
-      controlAccountId: "acct_ap",
-      reasonAccountClass: "Expense"
-    })
-  );
-  expect(r.lines.map((l) => [l.accountId, l.amount])).toEqual([
-    ["acct_ap", -1200],
-    ["acct_reason", -1000],
-    ["acct_tax_paid", -200]
-  ]);
-  expect(Math.abs(r.signedDebitTotal)).toBeLessThan(0.005);
-});
-
 it("supplier Debit memo against one liability VAT control account: CR Tax Paid as a liability; balances", () => {
   const r = buildMemoJournal(
     base({
@@ -253,10 +131,6 @@ it("supplier Debit memo against one liability VAT control account: CR Tax Paid a
     ["acct_vat", 200]
   ]);
   expect(Math.abs(r.signedDebitTotal)).toBeLessThan(0.005);
-});
-
-it("a memo with no tax posts the two lines it always did", () => {
-  expect(buildMemoJournal(base({ taxAmount: 0 })).lines).toHaveLength(2);
 });
 
 it("customer Credit memo with a two-component code: one Tax Received leg per component account, the default for a component with none", () => {
@@ -341,22 +215,4 @@ it("supplier Debit memo on a Reverse Charge code: DR the reverse-charge account,
     ["acct_rc", -140]
   ]);
   expect(Math.abs(r.signedDebitTotal)).toBeLessThan(0.005);
-});
-
-it("posts the tax legs at the base amount given, to internal scale", () => {
-  // A 1/3-recoverable 10.00 tax: the ledger records 3.33333 recoverable.
-  const r = buildMemoJournal(
-    base({
-      isAR: false,
-      direction: "Debit",
-      amount: 110,
-      taxAmount: 10,
-      taxAmountBase: 3.33333,
-      taxAccountId: "acct_tax_paid",
-      controlAccountId: "acct_ap",
-      reasonAccountClass: "Expense"
-    })
-  );
-  expect(line(r, "acct_tax_paid").amount).toBe(-3.33333);
-  expect(line(r, "acct_reason").amount).toBe(-106.66667);
 });

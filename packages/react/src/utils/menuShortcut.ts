@@ -5,6 +5,7 @@
 import { getLogger } from "@carbon/logger";
 import type { KeyboardEvent } from "react";
 import { isTextEntryTarget } from "./keyboard";
+import { markShortcutFired } from "./shortcutOpen";
 
 const logger = getLogger("react", "menu-shortcut");
 
@@ -61,6 +62,7 @@ export function handleMenuShortcutKeyDown(event: KeyboardEvent<HTMLElement>) {
 
   event.preventDefault();
   event.stopPropagation();
+  markShortcutFired();
   item.click();
 }
 

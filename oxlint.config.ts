@@ -4,6 +4,60 @@
 
 import { defineConfig } from "oxlint";
 
+// The aliases for what a package does not export are the ERP tests' own
+// (apps/erp/tsconfig.json). The app imports a package by its exports.
+const packageAliases = ["@packages/**", "@mes/**", "@tests/**"];
+
+// A dependency one package owns: the rest of the repo reaches it through that
+// package. Each owner turns the rule back to `aliasesOnly` (overrides).
+const ownedDependencies = [
+  {
+    name: "ioredis",
+    message:
+      "Use the shared client from @carbon/kv: a second Redis client opens its own connections."
+  },
+  {
+    name: "@ai-sdk/anthropic",
+    message:
+      "Only agent.service.ts builds the model, so one place sets its id and options."
+  }
+];
+const ownedDependencyPatterns = [
+  {
+    group: ["@openfeature/*"],
+    message: "Read flags through @carbon/env, which evaluates them locally."
+  },
+  {
+    group: ["pdfjs-dist", "pdfjs-dist/*"],
+    message:
+      "Use @carbon/files/pdf: it registers the worker once (registerReactPdfWorker)."
+  }
+];
+// The editor: an app uses it through @carbon/react and @carbon/tiptap, which
+// pin one tiptap version; it imports tiptap itself only for types.
+const tiptapInApps = {
+  group: ["@tiptap/*"],
+  allowTypeImports: true,
+  message:
+    "Import the editor from @carbon/react or @carbon/tiptap; import tiptap itself only for types."
+};
+
+/** The import rule with every owned dependency restricted but `owns`. */
+const restrictImports = (owns?: string, extra: object[] = []) =>
+  [
+    "error",
+    {
+      paths: ownedDependencies.filter((d) => d.name !== owns),
+      patterns: [
+        ...packageAliases,
+        ...ownedDependencyPatterns.filter(
+          (p) => !p.group.some((g) => g === owns || g === `${owns}/*`)
+        ),
+        ...extra
+      ]
+    }
+  ] as const;
+
 export default defineConfig({
   // Every rule is listed below; nothing is on by default.
   plugins: ["eslint", "typescript", "react", "jsx-a11y"],
@@ -140,12 +194,7 @@ export default defineConfig({
     // Suspicious
     "no-ex-assign": "warn",
     "react/jsx-no-comment-textnodes": "warn",
-    // The aliases for what a package does not export are the ERP tests' own
-    // (apps/erp/tsconfig.json). The app imports a package by its exports.
-    "no-restricted-imports": [
-      "error",
-      { patterns: ["@packages/**", "@mes/**", "@tests/**"] }
-    ],
+    "no-restricted-imports": restrictImports(),
     // Use @carbon/logger (getLogger), never console.*: a console.error with an
     // Error prints a multi-line stack, and the log collector stores each line
     // as its own entry with no level. The logger writes one JSON record per
@@ -172,6 +221,33 @@ export default defineConfig({
     "array-callback-return": ["warn", { "checkForEach": true }]
   },
   overrides: [
+    // Each owner of a dependency in `ownedDependencies` may import that one.
+    {
+      files: ["packages/kv/**"],
+      rules: { "no-restricted-imports": restrictImports("ioredis") }
+    },
+    {
+      files: ["packages/env/**"],
+      rules: { "no-restricted-imports": restrictImports("@openfeature/*") }
+    },
+    {
+      files: ["packages/files/**"],
+      rules: { "no-restricted-imports": restrictImports("pdfjs-dist") }
+    },
+    {
+      files: ["apps/**"],
+      rules: {
+        "no-restricted-imports": restrictImports(undefined, [tiptapInApps])
+      }
+    },
+    {
+      files: ["apps/erp/app/modules/agent/agent.service.ts"],
+      rules: {
+        "no-restricted-imports": restrictImports("@ai-sdk/anthropic", [
+          tiptapInApps
+        ])
+      }
+    },
     {
       // route-action-shape (ci/checks/oxlint-plugins). It warns, so the
       // editor shows it and oxlint still passes; @carbon/checks reads the same

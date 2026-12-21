@@ -24,7 +24,7 @@ import { buildSalesInvoiceVars, salesInvoiceBlockRegistry } from "./blocks";
 import { documentChrome } from "./blocks/documentChrome";
 import { DocumentPage } from "./blocks/DocumentPage";
 
-interface SalesInvoicePDFProps extends PDF {
+export interface SalesInvoicePDFProps extends PDF {
   valueCollector?: ValueCollector;
   salesInvoice: Database["public"]["Views"]["salesInvoices"]["Row"];
   salesInvoiceLines: Database["public"]["Views"]["salesInvoiceLines"]["Row"][];
@@ -72,7 +72,7 @@ const SalesInvoicePDF = ({
   shippingMethods,
   shippingTerms,
   thumbnails,
-  locale,
+  formats,
   currencyDecimals,
   template,
   sections = {},
@@ -82,10 +82,10 @@ const SalesInvoicePDF = ({
   partNumberDisplayDraft
 }: SalesInvoicePDFProps) => {
   const currencyCode = salesInvoice.currencyCode ?? company.baseCurrencyCode;
-  const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
+  const numberFormatter = getMoneyFormatter(formats, currencyDecimals);
   // The unit-price COLUMN is a rate, not a settlement amount — see
   // getRateFormatter. Totals/tax/shipping stay on numberFormatter.
-  const rateFormatter = getRateFormatter(locale, currencyDecimals);
+  const rateFormatter = getRateFormatter(formats, currencyDecimals);
 
   const resolved = resolveTemplate("salesInvoice", template);
   const { theme, settings, footerSectionId } = resolved;
@@ -102,9 +102,8 @@ const SalesInvoicePDF = ({
       shippingMethods,
       shippingTerms,
       company,
-      currencyCode,
-      locale,
-      numberFormatter,
+      formats,
+      currencyDecimals,
       sellerRegistration
     })
   );
@@ -130,7 +129,7 @@ const SalesInvoicePDF = ({
   const data: SalesInvoiceData = {
     company,
     companySettings,
-    locale,
+    formats,
     salesInvoice,
     salesInvoiceLines,
     salesInvoiceLocations,

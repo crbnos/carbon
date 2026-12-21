@@ -1,6 +1,6 @@
 -- ============================================================
 -- get_inventory_valuation: method-faithful inventory value by (item, location).
--- Spec: .ai/specs/2026-07-14-inventory-value-report.md
+-- Spec: .ai/specs/implemented/2026-07-14-inventory-value-report.md
 --
 --   * quantityOnHand = ALL physical stock (On Hold + Rejected included; they are
 --     assets until written off). quantityOnHold / quantityRejected are additive

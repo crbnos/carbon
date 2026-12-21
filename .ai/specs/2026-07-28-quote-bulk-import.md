@@ -1,6 +1,6 @@
 # PRD: Bulk CSV Import for Sales Quotes
 
-- **Status:** Phase 1 implemented (2026-07-28) on branch `feat/quote-bulk-import`. Decisions: **Option B** (app-side, reuse services), **3 modes**, **create-only idempotency**. Q4 = customer by name/readableId + part by number; Q5 = dedicated "Quote Group" column; Q6 = Quotes table only; Q7 = explicit prices only. Files: `sales.import.server.ts` (engine), `imports.models.ts` (config), `import.$tableId.tsx` (route branch), `QuotesTable.tsx` (dropdown).
+- **Status:** Phase 1 implemented (2026-07-28), on main. Decisions: **Option B** (app-side, reuse services), **3 modes**, **create-only idempotency**. Q4 = customer by name/readableId + part by number; Q5 = dedicated "Quote Group" column; Q6 = Quotes table only; Q7 = explicit prices only. Files: `sales.service.ts` (engine), `shared.models.ts` (config), `import.$tableId.tsx` (route branch), `QuotesTable.tsx` (dropdown).
 - **Date:** 2026-07-28
 - **Author:** research + PRD via Claude
 - **Module:** `sales`
@@ -78,7 +78,7 @@ Quotes table "Bulk Import" dropdown  (importCSV prop on <Table>)
                          at `${companyId}/imports/${nanoid()}.csv`; template download
       FieldMappings.tsx — map CSV columns → Carbon fields (+ enum value mapping)
   → POST /x/shared/import/$tableId    (import.$tableId.tsx — action only)
-      requirePermissions({ update: importPermissions[table] })
+      authorize({ update: importPermissions[table] })
       validate importSchemas[table].extend({ filePath, enumMappings })
       importCsv(getCarbonServiceRole(), { table, filePath, columnMappings, enumMappings, companyId, userId })
   → edge fn `import-csv/index.ts`  (Deno): download CSV, apply mappings, switch(table)

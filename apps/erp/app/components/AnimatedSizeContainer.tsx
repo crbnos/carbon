@@ -42,7 +42,7 @@ const AnimatedSizeContainer = forwardRef<
           width: width ? (bounds?.width ?? "auto") : "auto",
           height: height ? (bounds?.height ?? "auto") : "auto"
         }}
-        transition={transition ?? { type: "spring", duration: 0.3 }}
+        transition={transition ?? { type: "spring", duration: 0.3, bounce: 0 }}
         {...rest}
       >
         <div

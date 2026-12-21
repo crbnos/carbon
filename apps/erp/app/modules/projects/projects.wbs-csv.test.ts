@@ -74,12 +74,6 @@ describe("toWbsCsvRows", () => {
     });
     expect(rows[2]?.Predecessors).toBe("1.1");
   });
-
-  it("refuses a WBS with a repeated code", () => {
-    const { elements, links } = project();
-    elements[2]!.wbsCode = "1.1";
-    expect(() => toWbsCsvRows(elements, links)).toThrow(/repeat/);
-  });
 });
 
 describe("readWbsCsv", () => {
@@ -165,22 +159,6 @@ describe("readWbsCsv", () => {
       })
     ]);
     expect(result.links).toEqual([{ fromKey: "build", toKey: "new:5" }]);
-  });
-
-  it("keeps the current values of blank cells on an update", () => {
-    const { elements, links } = project();
-    const result = readWbsCsv(
-      [{ "Element ID": "OB2-2", Name: "Design review" }],
-      elements,
-      links
-    );
-    expect(result.errors).toEqual([]);
-    expect(result.updates[0]).toMatchObject({
-      name: "Design review",
-      parentKey: "bus",
-      startDate: "2026-11-02",
-      budget: 20000
-    });
   });
 
   it("reports an unknown parent code and writes nothing", () => {

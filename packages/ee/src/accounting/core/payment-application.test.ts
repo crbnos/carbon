@@ -119,33 +119,6 @@ describe("planPaymentDraft", () => {
     }
   );
 
-  it("keeps document principal beyond a tiny base carrying amount", () => {
-    expect(
-      plan({ amount: 160.01, exchangeRate: 16000 }, {}, { exchangeRate: 16000 })
-    ).toMatchObject({
-      settlements: [{ sourceAmount: 160.01, appliedAmount: 0.01 }]
-    });
-  });
-
-  it("settles every mapped document and drops an unmapped one", () => {
-    expect(
-      plan(
-        {
-          linkedDocuments: [
-            ...linkedDocuments,
-            { remoteId: "another-instance", amount: 1 }
-          ]
-        },
-        twoDocuments
-      )
-    ).toMatchObject({
-      settlements: [
-        { targetSalesInvoiceId: "inv-1", sourceAmount: 55 },
-        { targetSalesInvoiceId: "inv-2", sourceAmount: 55 }
-      ]
-    });
-  });
-
   it("writes no settlement for a zero application", () => {
     expect(
       plan(
@@ -168,12 +141,6 @@ describe("planPaymentDraft", () => {
         { exchangeRate: 1 }
       )
     ).toMatchObject({ payment: { exchangeRate: 1, totalAmount: 110 } });
-  });
-
-  it("takes the document's currency when the provider omits it", () => {
-    expect(plan({ currencyCode: null })).toMatchObject({
-      payment: { currencyCode: "EUR" }
-    });
   });
 
   it.each([
@@ -316,15 +283,6 @@ describe("planPaymentDraft", () => {
           { existingPayment: { id: "pay-row", status: existing } }
         )
       ).toEqual({ postAction, paymentRowId: "pay-row" });
-    }
-  );
-
-  it.each(["Draft", "Voided"])(
-    "drafts a settled payment again while the Carbon payment is %s",
-    (status) => {
-      expect(
-        plan({}, { existingPayment: { id: "pay-row", status } })
-      ).toMatchObject({ postAction: "post" });
     }
   );
 

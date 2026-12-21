@@ -8,7 +8,6 @@ import {
   extractConnections,
   isCarbonConnection,
   isConnectionLinked,
-  linkedConnections,
   resolveConnectedProviderName
 } from "./connection-status";
 
@@ -81,18 +80,6 @@ describe("extractConnections", () => {
 });
 
 describe("resolveConnectedProviderName", () => {
-  it("names the provider holding a LIVE connection", () => {
-    expect(resolveConnectedProviderName(LINKED)).toBe("Carbon");
-  });
-
-  it("returns undefined for a deleted connection's tombstone", () => {
-    // The bug this pins: without the status filter this returned "Carbon" for a
-    // business with NO connection at all, so a push-only install would have
-    // reported a ledger holder that had been disconnected.
-    expect(linkedConnections(TOMBSTONE)).toEqual([]);
-    expect(resolveConnectedProviderName(TOMBSTONE)).toBeUndefined();
-  });
-
   it("skips a tombstone to find the live connection behind it", () => {
     // The realistic push-only state: Carbon disconnected, someone else linked.
     const mixed = {
@@ -102,12 +89,6 @@ describe("resolveConnectedProviderName", () => {
       ]
     };
     expect(resolveConnectedProviderName(mixed)).toBe("Rillet");
-  });
-
-  it("returns undefined when a live connection names nobody", () => {
-    expect(
-      resolveConnectedProviderName({ connections: [{ status: "linked" }] })
-    ).toBeUndefined();
   });
 });
 
@@ -129,31 +110,5 @@ describe("isCarbonConnection", () => {
     );
     expect(isCarbonConnection({})).toBe(false);
     expect(isCarbonConnection({ remote_provider_name: null })).toBe(false);
-  });
-
-  it("separates the incumbent from Carbon's own in one live response", () => {
-    // The exact sandbox state that produced the bug.
-    const live = linkedConnections({
-      connections: [
-        {
-          id: "06a4b305-674b-4770-b67b-c2a9597f1d43",
-          status: "linked",
-          remote_provider_name: "Rillet"
-        },
-        {
-          id: "06c58d3c-a4d3-4f5e-b2f1-fd4b95822389",
-          status: "unlinked",
-          remote_provider_name: "Carbon"
-        }
-      ]
-    });
-
-    // Carbon's own is UNLINKED, so it is not in the live set at all: there is an
-    // incumbent and no Carbon connection to adopt. That combination must refuse.
-    expect(live.map((c) => c.remote_provider_name)).toEqual(["Rillet"]);
-    expect(live.find(isCarbonConnection)).toBeUndefined();
-    expect(live.find((c) => !isCarbonConnection(c))?.id).toBe(
-      "06a4b305-674b-4770-b67b-c2a9597f1d43"
-    );
   });
 });

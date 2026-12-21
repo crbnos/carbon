@@ -1,11 +1,8 @@
 # Project Billing Phase 4b — revenue — implementation plan
 
 **Spec:** .ai/specs/implemented/2026-10-09-project-billing.md (Phase 4b, *Revenue and WIP relief*, decisions 2–5, 12, 17–18, Open Questions Q1)
-**Research:** .ai/research/projects-wbs-pmmo.md (patterns 9 and 10, Answer 6, Recommendation 7)
 **Branch:** projects-wbs-research-spec
 **Prerequisite:** every task of these plans is done and committed:
-- `.ai/plans/2026-10-07-projects-phase-1a.md` and `.ai/plans/2026-10-08-projects-phase-1b.md` (`projectLedger`, `projectWorkInProgressAccount`, `get_project_cost_summary`, the Costs tab);
-- `.ai/plans/2026-10-09-field-service-phase-a.md` (`projectBillableItem`);
 - `.ai/plans/2026-10-09-project-billing-phase-4a.md` (the enum values `Right to Invoice`, `Percent Complete`, `Cost Relief`, `Loss Provision`; `get_contract_line_subtree`; `estimateAtCompletion` and `sumSubtree`; `@carbon/ee/project-revenue.server` with `generateCostPlusItems`; `ProjectBillingLines` and `ContractProjectBilling`).
 
 If one of these artifacts does not exist, STOP and report.
@@ -26,7 +23,7 @@ Phase 4a's enum migration already holds every enum value this plan uses. This pl
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-database.md`, `.claude/rules/database-patterns.md`, `packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `apps/erp/app/modules/projects/docs/project-billing.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
+- Read `.claude/rules/conventions-database.md`, `.claude/rules/database-patterns.md`, `packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md`, `apps/erp/app/modules/projects/docs/project-billing.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
 - Read `apps/erp/app/modules/accounting/AGENTS.md` (Revenue recognition) and `packages/server-functions/AGENTS.md`.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files. Files under `packages/ee/` and `.ee.` files get the commercial header.
@@ -559,8 +556,6 @@ pnpm --filter @carbon/checks license-headers
 ## Task 14: Verify in the browser
 
 **Depends on:** 1–13
-**Files:**
-- Create: `.ai/playbooks/project-billing-phase-4b.md` (written by `/test`)
 
 **Steps:**
 1. Run `/test` on a local dev company with accounting on, after the Phase 4a playbook.
@@ -572,12 +567,10 @@ pnpm --filter @carbon/checks license-headers
    5. **No double relief:** delete the Draft run and propose again. The relief amount is unchanged.
 3. Post one run. Open its journal. Check the Project and Project Element dimensions on the Cost Relief lines.
 4. Reverse the posted run. Check the reversal journal mirrors it.
-5. Save the playbook to `.ai/playbooks/project-billing-phase-4b.md`.
 
 **Verify:**
 ```bash
-ls .ai/playbooks/project-billing-phase-4b.md
-# Expected: the file exists, and the /test run reports every step passed
+# Expected: the /test run reports every step passed
 ```
 
 **Out of scope:** indirect rates and the year-end true-up (projects Phase 5).

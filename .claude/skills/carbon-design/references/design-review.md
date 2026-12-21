@@ -66,7 +66,7 @@ This review is **mandatory** for every piece of UI designed or built with this s
 ### Visual
 
 - [ ] Tokens only — no raw grays, no hex, no arbitrary sizes; hue only for meaning
-- [ ] Type roles right: serif only for page titles; `text-sm` body; `text-xs` muted labels; `font-medium` emphasis
+- [ ] Type roles right: `font-headline` only for page titles; `text-sm` body; `text-xs` muted labels; `font-medium` emphasis
 - [ ] Spacing on the 4/8/16 rhythm; content widths capped like siblings
 - [ ] Primitives own shadows/radius; app boxes `rounded-lg border`; no double edges; `Card > CardContent`
 - [ ] Icons are `Lu*`, sized by context, colored only when meaningful; reuse the shared icon vocabulary
@@ -134,7 +134,7 @@ grep -nE '\(s\)' $FILES                                            # plurals →
 grep -nE ' title=\{?["`t]' $FILES                                  # native title= → Tooltip
 grep -nE 'size="sm"' $FILES                                        # MES files: every operator action is lg
 grep -nE '<div[^>]*(divide-y|grid-cols-\[)' $FILES                 # record list as divs? → TableBase
-grep -nE 'font-headline|size="h[123]"' $FILES                      # serif only for the page title
+grep -nE 'font-headline|size="h[123]"' $FILES                      # headline only for the page title
 grep -nE 'isDisabled(\s|>|$)|isDisabled=\{true\}' $FILES           # hard-disabled controls → wired action or a real lock condition
 ```
 

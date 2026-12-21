@@ -48,35 +48,35 @@ describe("time operations gated on company membership", () => {
     ["createTimesheetCorrection", () => createTimesheetCorrection, correction],
     ["setServiceJobDayHours", () => setServiceJobDayHours, dayHours]
   ] as const)("%s refuses a read-only API key", async (_name, op, input) => {
-    const { error } = await (
+    const result = await (
       op() as never as (
         ctx: unknown,
         input: unknown
-      ) => Promise<{ error: { category: string } | null }>
+      ) => Promise<{ isOk(): boolean; error: { category: string } }>
     )(as({ sales: ["view"] }), input);
-    expect(error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("lets a key with the module's update scope past the refusal", async () => {
-    const { error } = await setServiceJobDayHours(
+    const result = await setServiceJobDayHours(
       as({ service: ["update"] }),
       dayHours
     );
-    expect(error?.category).not.toBe("forbidden");
+    expect(result.isErr() && result.error.category).not.toBe("forbidden");
   });
 });
 
 describe("contract funding actions", () => {
   it("refuses a delete to a caller with update but not delete", async () => {
-    const { error } = await deleteContractFunding(
+    const result = await deleteContractFunding(
       as({ sales: ["view", "update"] }),
       { id: "funding-1" }
     );
-    expect(error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 
   it("refuses a save to a caller with only view", async () => {
-    const { error } = await upsertContractFunding(as({ sales: ["view"] }), {
+    const result = await upsertContractFunding(as({ sales: ["view"] }), {
       customerContractLineId: "line-1",
       modificationNumber: "P00001",
       fundedDate: "2026-11-02",
@@ -84,6 +84,6 @@ describe("contract funding actions", () => {
       fundedCost: 100,
       fundedFee: 0
     } as never);
-    expect(error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
   });
 });

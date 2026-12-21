@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { toastServiceError, useAction } from "@carbon/query";
 import {
   HStack,
   ModalDrawer,
@@ -17,8 +18,6 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
-import { useEffect, useRef } from "react";
-import { useFetcher } from "react-router";
 import type { z } from "zod";
 import {
   CustomFormFields,
@@ -49,26 +48,19 @@ const TaxAuthorityForm = ({
 }: TaxAuthorityFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const fetcher = useFetcher<PostgrestSingleResponse<{ id: string }>>();
-
-  // A submission's result is handled once, whatever re-renders follow it.
-  const handled = useRef<unknown>(null);
-  useEffect(() => {
-    if (type !== "modal" || !fetcher.data || handled.current === fetcher.data)
-      return;
-
-    if (fetcher.state === "loading" && fetcher.data.data) {
-      handled.current = fetcher.data;
-      onCreated?.(fetcher.data.data.id);
+  // Only a modal reacts here: the page form's route handles its own result.
+  const fetcher = useAction<PostgrestSingleResponse<{ id: string }>>({
+    onSuccess: (data) => {
+      if (type !== "modal") return;
+      if (data.data) onCreated?.(data.data.id);
       onClose?.();
       toast.success(t`Created tax authority`);
-    } else if (fetcher.state === "idle" && fetcher.data.error) {
-      handled.current = fetcher.data;
-      toast.error(
-        t`Failed to create tax authority: ${fetcher.data.error.message}`
-      );
+    },
+    onError: (data) => {
+      if (type !== "modal") return;
+      toastServiceError(data);
     }
-  }, [fetcher.data, fetcher.state, onClose, onCreated, type, t]);
+  });
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing

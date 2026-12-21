@@ -207,7 +207,7 @@ const StorageUnitForm = ({
                   name="kitRack"
                   label={t`Kit rack`}
                   bordered
-                  description={t`Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside.`}
+                  description={t`Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside.`}
                 />
               </VStack>
             </ModalDrawerBody>

@@ -180,7 +180,8 @@ export const attachments = {
     after: [
       "sync_insert_job_make_method",
       "sync_job_recompute_service_line",
-      "sync_advance_document_sequence"
+      "sync_advance_document_sequence",
+      "sync_job_pause_history"
     ],
     events: true,
     statement: ["broadcast_table_changes"]
@@ -212,6 +213,8 @@ export const attachments = {
     events: true,
     statement: ["broadcast_table_changes"]
   },
+  // The shop floor's next-job gate: un-releasing a batch moves the queue on.
+  jobOperationBatch: { statement: ["broadcast_table_changes"] },
   jobOperationDependency: {
     after: ["sync_set_initial_dependency_status"],
     events: true
@@ -250,7 +253,7 @@ export const attachments = {
   makeMethod: { events: true },
   material: { statement: ["broadcast_table_changes"] },
   materialForm: { statement: ["broadcast_table_changes"] },
-  materialRequest: { statement: ["broadcast_table_changes"] },
+  materialRequest: { events: true, statement: ["broadcast_table_changes"] },
   materialSubstance: { statement: ["broadcast_table_changes"] },
   materialType: { statement: ["broadcast_reference_changes"] },
   membership: { before: ["check_membership_system_group"] },
@@ -326,6 +329,7 @@ export const attachments = {
     events: true,
     statement: ["broadcast_table_changes"]
   },
+  productionRecord: { before: ["check_production_record_lock"] },
   // The audit log's "Billable Item" entity: billing review (hold, release,
   // write off, edit price) reaches it only through these event triggers.
   projectBillableItem: { events: true },

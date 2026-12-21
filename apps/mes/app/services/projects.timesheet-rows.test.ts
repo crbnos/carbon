@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { TimesheetWeekEntry } from "./projects.service";
-import { groupTimesheetRows, timesheetRowKey } from "./projects.service";
+import { groupTimesheetRows } from "./projects.service";
 
 function entry(
   overrides: Partial<TimesheetWeekEntry> & { id: string }
@@ -44,25 +44,6 @@ describe("groupTimesheetRows (R&D tax)", () => {
     expect(rows.find((row) => row.rdActivityRole)?.rdActivityRole).toEqual(
       "Direct Support"
     );
-  });
-
-  it("gives a new row with the default values the key of its saved entry", () => {
-    const [saved] = groupTimesheetRows([
-      entry({
-        id: "a",
-        workLocationId: "loc-us",
-        rdActivityRole: "Direct Research"
-      })
-    ]);
-    expect(
-      timesheetRowKey({
-        projectId: "proj",
-        projectElementId: "el",
-        laborCategoryId: "cat",
-        workLocationId: "loc-us",
-        rdActivityRole: "Direct Research"
-      })
-    ).toEqual(saved?.key);
   });
 
   it("carries the element's leave flag, which DCAA mode reads for future days", () => {

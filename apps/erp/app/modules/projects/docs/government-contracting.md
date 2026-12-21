@@ -78,7 +78,7 @@ pnpm exec turbo run typecheck --filter=mes
 ## Design records
 
 - `.ai/specs/implemented/2026-10-09-government-contracting.md` (Phases 5a, 5d)
-- `.ai/specs/2026-10-21-project-contracts.md` (shop labor, section 10.6)
+- `.ai/specs/implemented/2026-10-21-project-contracts.md` (shop labor, section 10.6)
 - `.ai/research/missing-time-report.md`
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 

@@ -433,7 +433,7 @@ function SortableListItem<T>({
                     >
                       <HStack
                         className={cn(
-                          "w-full justify-between pr-8 max-md:flex-wrap max-md:gap-y-1",
+                          "w-full flex-wrap justify-between gap-y-1 pr-8",
                           !isReadOnly && "cursor-grab"
                         )}
                       >
@@ -467,7 +467,9 @@ function SortableListItem<T>({
                           // buttons sit above it.
                           <div
                             className={cn(
-                              "relative min-w-0 flex-1",
+                              // The floor wraps the details under a narrow title
+                              // instead of squeezing the title to nothing.
+                              "relative min-w-[min(10rem,100%)] flex-1",
                               item.checked && "text-red-400"
                             )}
                           >
@@ -497,7 +499,7 @@ function SortableListItem<T>({
                         )}
 
                         {item.details && (
-                          <div className="flex flex-shrink-0 max-md:basis-full max-md:flex-wrap max-md:[&>*]:flex-wrap">
+                          <div className="flex max-w-full flex-shrink-0 flex-wrap [&>*]:flex-wrap max-md:basis-full">
                             {item.details}
                           </div>
                         )}
@@ -674,7 +676,7 @@ export function SortableListItemPanel({
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+          transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
           className="flex w-full flex-col overflow-hidden"
         >
           <div className="w-full p-2">{children}</div>

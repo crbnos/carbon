@@ -172,19 +172,19 @@ function ApprovalCard({
         </CardAction>
       </HStack>
       <CardContent>
-        <div className="w-full overflow-x-auto rounded-md border border-border">
+        <div className="relative w-full overflow-x-auto rounded-md border border-border">
           <TableBase full>
             <Thead>
               <Tr>
                 <Th>
                   <Trans>Date</Trans>
                 </Th>
-                <Th>
+                <Th className="whitespace-nowrap">
                   <LabelWithHelp termId="charge-number" variant="inline">
                     <Trans>Charge Number</Trans>
                   </LabelWithHelp>
                 </Th>
-                <Th>
+                <Th className="whitespace-nowrap">
                   <LabelWithHelp termId="labor-category" variant="inline">
                     <Trans>Labor Category</Trans>
                   </LabelWithHelp>
@@ -195,7 +195,7 @@ function ApprovalCard({
                 <Th>
                   <Trans>Note</Trans>
                 </Th>
-                <Th className="w-20">
+                <Th className="sticky right-0 z-10 bg-card shadow-[-1px_0_0_0_hsl(var(--border))] w-20">
                   <span className="sr-only">
                     <Trans>Actions</Trans>
                   </span>
@@ -261,7 +261,7 @@ function ApprovalCard({
                           : (entry.note ?? "")}
                       </span>
                     </Td>
-                    <Td>
+                    <Td className="sticky right-0 z-10 bg-card shadow-[-1px_0_0_0_hsl(var(--border))]">
                       <HStack spacing={1} className="justify-end">
                         <IconButton
                           aria-label={t`Approve`}

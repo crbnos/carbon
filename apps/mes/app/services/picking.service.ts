@@ -72,6 +72,28 @@ export async function getAssignedPickingLists(
   return { data, error: null };
 }
 
+/**
+ * The job's picking lists that are not cancelled, newest first. One read: the inner
+ * join keeps a list once however many of the job's lines it holds, and the
+ * `pickingListLine_jobId_idx` index serves the filter.
+ */
+export async function getPickingListsForJob(
+  client: SupabaseClient<Database>,
+  args: { jobId: string; companyId: string }
+) {
+  return (
+    client
+      .from("pickingList")
+      .select("id, pickingListId, pickingListLine!inner(jobId)")
+      .eq("companyId", args.companyId)
+      .eq("pickingListLine.jobId", args.jobId)
+      .neq("status", "Cancelled")
+      .order("createdAt", { ascending: false })
+      // Lists made in one transaction share a createdAt; keep their order fixed.
+      .order("pickingListId", { ascending: false })
+  );
+}
+
 export async function getPickingListForExecution(
   client: SupabaseClient<Database>,
   pickingListId: string,

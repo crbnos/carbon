@@ -6,9 +6,9 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { type Db, type Connect } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
@@ -54,7 +54,7 @@ async function setBackflushSettings(company: Company, settings: Settings) {
 async function materialJob(company: Company, key = "") {
   const item = `${company.prefix}-material${key}`;
   const bin = `${company.prefix}-bin${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("item")
       .values({
@@ -209,7 +209,7 @@ test("under strict backflush that may draw a bin negative, an operation completi
     preventNegative: false
   }));
 
-// The MES step backflush (backflushUntrackedMaterialsOnStepRecord) reads
+// The step record backflush job (backflushStepRecord) reads
 // quantityIssued with no lock, plans the unit's shortfall from it
 // (planStepBackflush) and posts it as a step issue. A completion that
 // committed in between has already issued the unit's material.

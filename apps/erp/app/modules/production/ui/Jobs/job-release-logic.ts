@@ -147,11 +147,12 @@ export function jobReleaseProblems(job: {
 /**
  * The purchase order each supplier's outside operations start on in a
  * release, and the suppliers whose jobs must be refused because the user has
- * to choose among their Draft POs.
+ * to choose among the orders release offers them: their Draft or Planned
+ * Outside Processing POs in their currency (`getJobReleaseReadiness`).
  *
  * `chosen` is the Release dialog's choice: a supplier keeps its pick when it
- * is one of its Drafts, else starts a new PO, and nobody is asked again.
- * Without a choice, a supplier with Drafts must choose, unless `carried`
+ * is one of those orders, else starts a new PO, and nobody is asked again.
+ * Without a choice, a supplier with such orders must choose, unless `carried`
  * names one of them: a background release runs in slices of 25 jobs, and
  * `carried` (the map the previous slice returned) is the PO an earlier slice
  * created, which the supplier keeps.

@@ -31,9 +31,9 @@ export const salesOrderDeliveryDateCheckFunction = inngest.createFunction(
     concurrency: {
       limit: 1,
       key: '"sales-order-delivery-date:" + event.data.salesOrderId'
-    }
+    },
+    triggers: { event: "carbon/sales-order.delivery-date-check" }
   },
-  { event: "carbon/sales-order.delivery-date-check" },
   async ({ event, step }) => {
     const { companyId, salesOrderId, lineIds, userId, save } = event.data;
     return step.run("check", () =>

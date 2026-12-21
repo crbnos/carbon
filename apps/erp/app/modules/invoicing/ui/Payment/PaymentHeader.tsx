@@ -26,6 +26,7 @@ import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRouteData } from "~/hooks";
 import { path } from "~/utils/path";
 import PaymentStatus from "./PaymentStatus";
+import PaymentVoidModal from "./PaymentVoidModal";
 
 type Payment = Database["public"]["Tables"]["payment"]["Row"];
 
@@ -146,15 +147,11 @@ const PaymentHeader = () => {
         }
       />
 
-      <ConfirmDelete
-        isOpen={voidModal.isOpen}
-        action={path.to.paymentVoid(payment.id)}
-        name={payment.paymentId}
-        title={t`Void ${payment.paymentId}`}
-        text={t`Are you sure you want to void this payment? This will reverse its accounting entries and applications. This cannot be undone.`}
-        deleteText={t`Void`}
-        onCancel={voidModal.onClose}
-        onSubmit={voidModal.onClose}
+      <PaymentVoidModal
+        open={voidModal.isOpen}
+        paymentId={payment.id}
+        readableId={payment.paymentId ?? payment.id}
+        onClose={voidModal.onClose}
       />
       <ConfirmDelete
         isOpen={deleteModal.isOpen}

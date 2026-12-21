@@ -80,8 +80,8 @@ export type ItemOrderSizing = {
  * per item and week), so it is split back into the orders its policy sized
  * (`splitIntoOrders` by the action's own `policyName`): Demand-Based Reorder
  * one per batch spread across the week, Fixed Reorder Quantity one of that
- * quantity per day, Maximum Quantity one of at most the maximum order
- * quantity per day.
+ * quantity per working day, Maximum Quantity one of at most the maximum order
+ * quantity per working day, starting over on the sixth.
  */
 function ordersOf(
   action: NewSupplyActionFields,

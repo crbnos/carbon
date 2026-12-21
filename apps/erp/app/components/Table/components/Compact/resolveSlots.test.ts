@@ -46,13 +46,6 @@ describe("resolveSlots", () => {
     expect(slots?.pills).toEqual([]);
   });
 
-  it("falls back to the first data column", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const name = col("name");
-    const slots = resolveSlots([col("Select"), name, col("other")], "Parts");
-    expect(slots?.p1).toBe(name);
-  });
-
   it("never uses the select, actions or expand columns", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(

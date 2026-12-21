@@ -11,8 +11,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -32,7 +32,7 @@ async function pegOnAction(
   quantity: number,
   needDate: string
 ) {
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("projectPeg")
       .values({
@@ -103,7 +103,7 @@ describe("moveActionPegsToSupply", () => {
     projectA = `${f.prefix}-project-a`;
     projectB = `${f.prefix}-project-b`;
     planner = `${f.prefix}-planner`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
         .insertInto("user")

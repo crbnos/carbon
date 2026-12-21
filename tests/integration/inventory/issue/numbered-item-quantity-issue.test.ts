@@ -12,7 +12,7 @@ import {
   createCompany,
   type Company,
   createJob,
-  seed,
+  seedBatch,
   USER
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
@@ -31,7 +31,7 @@ describe("a quantity-only issue of a batch item", () => {
     f = await createCompany(db);
     batchItemId = `${f.prefix}-batch`;
     dispatchId = `${f.prefix}-dispatch`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({

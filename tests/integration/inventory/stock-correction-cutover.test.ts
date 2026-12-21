@@ -10,7 +10,7 @@ import {
   receiveFiveParts,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, seed } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { postStockMovementCorrection } from "~/modules/inventory/inventory.service";
 import {
@@ -25,7 +25,7 @@ test("a stock correction of a movement dated before the cutover is refused", asy
   await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
   await moveBeforeCutover(company);
   // The company has a cutover; the receipt is dated the day before it.
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: company.cutoverDate })

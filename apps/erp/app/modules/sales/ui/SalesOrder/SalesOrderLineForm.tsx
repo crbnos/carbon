@@ -107,6 +107,11 @@ type SalesOrderLineFormProps = {
     assetReadableId?: string;
     assetName?: string;
   };
+  /**
+   * The saved line's part numbers per its display choice, as the order PDF
+   * prints them. The title shows them while the picked item is the saved one.
+   */
+  partNumber?: string;
   type?: "card" | "modal";
   open?: boolean;
   onClose?: () => void;
@@ -114,6 +119,7 @@ type SalesOrderLineFormProps = {
 
 const SalesOrderLineForm = ({
   initialValues,
+  partNumber,
   type,
   open = true,
   onClose
@@ -533,6 +539,9 @@ const SalesOrderLineForm = ({
   const costsDisclosure = useDisclosure();
   const assetCostsDisclosure = useDisclosure();
 
+  const unit = isService ? "" : itemData.uom;
+  const quantityLabel = unit ? t`Quantity (${unit})` : t`Quantity`;
+
   return (
     <>
       <Tabs
@@ -582,7 +591,9 @@ const SalesOrderLineForm = ({
                           initialValues.assetReadableId || "Fixed Asset"
                         ) : (
                           <span className="inline-flex items-center gap-2">
-                            {getItemReadableId(items, itemData?.itemId) ||
+                            {(itemData?.itemId === initialValues.itemId &&
+                              partNumber) ||
+                              getItemReadableId(items, itemData?.itemId) ||
                               "..."}
                             <ItemLifecycleBadge
                               mode={
@@ -761,9 +772,11 @@ const SalesOrderLineForm = ({
                                 <SelectContent>
                                   {methodType.map((m) => (
                                     <SelectItem key={m} value={m}>
-                                      <span className="flex items-center gap-2">
+                                      <span className="flex min-w-0 items-center gap-2 [&>svg]:shrink-0">
                                         <MethodIcon type={m} />
-                                        {m}
+                                        <span className="min-w-0 truncate">
+                                          {m}
+                                        </span>
                                       </span>
                                     </SelectItem>
                                   ))}
@@ -772,7 +785,7 @@ const SalesOrderLineForm = ({
                             </FormControl>
                             <NumberControlled
                               name="saleQuantity"
-                              label={t`Quantity`}
+                              label={quantityLabel}
                               value={saleQuantity}
                               onChange={onQuantityChange}
                             />

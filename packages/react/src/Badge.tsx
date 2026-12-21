@@ -48,13 +48,24 @@ export interface BadgeProps
   extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
 
 const Badge = forwardRef<HTMLDivElement, BadgeProps>(
-  ({ className, variant, ...props }, ref) => {
+  ({ className, variant, children, ...props }, ref) => {
     return (
       <div
         ref={ref}
         className={cn(badgeVariants({ variant }), "min-w-0", className)}
         {...props}
-      />
+      >
+        {/* A bare text node in a flex box never shows "…"; its own span does.
+            Not `truncate`: the badge sets nowrap, and a caller's
+            whitespace-normal has to reach the text. */}
+        {typeof children === "string" || typeof children === "number" ? (
+          <span className="min-w-0 overflow-hidden text-ellipsis">
+            {children}
+          </span>
+        ) : (
+          children
+        )}
+      </div>
     );
   }
 );

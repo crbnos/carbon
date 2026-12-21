@@ -27,7 +27,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const firstMember = batch.data?.operations?.[0];
   if (batch.error || !firstMember) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(batch.error, "Batch has no operations"))
     );
   }

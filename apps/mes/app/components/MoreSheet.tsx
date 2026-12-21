@@ -403,7 +403,12 @@ export function MoreSheet({
                         </span>
                         <Switch
                           checked={consoleMode}
-                          onCheckedChange={user.toggleConsoleMode}
+                          onCheckedChange={() => {
+                            // Closed first, so the sheet's modal layer is not
+                            // left under the operator picker.
+                            onOpenChange(false);
+                            user.toggleConsoleMode();
+                          }}
                         />
                       </label>
                     )}

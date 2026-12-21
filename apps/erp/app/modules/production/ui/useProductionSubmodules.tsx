@@ -8,6 +8,7 @@ import {
   LuChartBarBig,
   LuChartCandlestick,
   LuChartLine,
+  LuCirclePause,
   LuCirclePlay,
   LuLayers,
   LuListChecks,
@@ -133,6 +134,11 @@ export default function useProductionSubmodules() {
     {
       name: t`Configure`,
       routes: [
+        {
+          name: t`Pause Reasons`,
+          to: path.to.pauseReasons,
+          icon: <LuCirclePause />
+        },
         {
           name: t`Scrap Reasons`,
           to: path.to.scrapReasons,

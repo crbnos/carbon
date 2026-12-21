@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useUpdateControlledField, ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   cn,
   ModalCard,
@@ -21,7 +22,6 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
-import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { TrackingTypeIcon } from "~/components";
 import {
@@ -122,7 +122,16 @@ const MaterialForm = ({
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
 
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save shows the route's flash, so there is no onError.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
+      onClose?.();
+      toast.success(t`Created material`);
+    }
+  });
   const materialTypes = useMaterialTypes(substanceId, formId);
   const substance = useSubstance();
   const shape = useShape();
@@ -131,18 +140,6 @@ const MaterialForm = ({
     setMaterialId(getMaterialId(properties));
     setGeneratedName(getMaterialDescription(properties));
   }, [properties]);
-
-  useEffect(() => {
-    // Stays mounted while it animates closed: close and toast once.
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
-      onClose?.();
-      toast.success(t`Created material`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(t`Failed to create material: ${fetcher.data.error.message}`);
-    }
-  }, [fetcher.data, fetcher.state, onClose, open, type, t]);
 
   const { id, onIdChange, loading } = useNextItemId("Material");
 

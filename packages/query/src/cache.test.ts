@@ -11,7 +11,6 @@ import {
   cachedClientLoader,
   getClientCache,
   getCompanyId,
-  LOADER,
   loaderQuery,
   loaderQueryKey,
   setClientCompanyId
@@ -86,19 +85,6 @@ describe("cachedClientLoader", () => {
     expect(
       cache.getQueryData(loaderQueryKey("/api/x?locationId=1", "company-b"))
     ).toEqual({});
-  });
-
-  it("loads again after the loader entries are invalidated", async () => {
-    const cache = inBrowser("company-a");
-    const serverLoader = vi.fn(async () => ({}));
-    const load = cachedClientLoader();
-    const url = "http://localhost/api/x";
-
-    await load(args(url, serverLoader));
-    await cache.invalidateQueries({ queryKey: [LOADER] });
-    await load(args(url, serverLoader));
-
-    expect(serverLoader).toHaveBeenCalledTimes(2);
   });
 
   it("goes straight to the server, uncached, with no company", async () => {

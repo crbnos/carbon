@@ -1,8 +1,6 @@
 # MRP Planning Actions (Phase 1) — implementation plan
 
 **Spec:** .ai/specs/2026-08-22-mrp-v2-planned-order-generation.md (§P1 — Phase 1)
-**Research:** .ai/research/mrp-planning-actions.md
-**Run record:** .ai/runs/2026-09-08-mrp-planning-actions.md
 **Branch:** mrp-action-suggestions
 
 Scope = **Phase 1 only**: emit and persist assignable, dismissible planning actions
@@ -444,8 +442,8 @@ pnpm exec turbo run typecheck --filter=erp
    - a top **company default** row (writes `companySettings.defaultResponsibleEmployee`);
    - one **section per location**, each with a **location default** row (writes `location.responsibleEmployee`) and, nested/indented beneath it, **one row per item group** (writes `itemPostingGroupResponsibility` for that `(locationId, itemPostingGroupId)`), exactly like `LocationSection` renders per-work-center rows under a location.
    - Each row = an `Employee`/`Combobox` picker; an unset item-group row shows an **inherited-placeholder** ("inherits {location default}" — or the company default when the location is itself unset), the way `AssignmentRow` computes `displayState` (`assigned` / `inherited` / `missing`).
-2. Loader: `requirePermissions(request, { view: "settings" })`; load `companySettings`, `getLocationsList`, all `itemPostingGroup` rows, all `itemPostingGroupResponsibility` rows for the company (to seed the nested rows), + the people list (`usePeople` source).
-3. Action: `requirePermissions(request, { update: "settings" })`; `intent`-switch:
+2. Loader: `authorize(request, { view: "settings" })`; load `companySettings`, `getLocationsList`, all `itemPostingGroup` rows, all `itemPostingGroupResponsibility` rows for the company (to seed the nested rows), + the people list (`usePeople` source).
+3. Action: `authorize(request, { update: "settings" })`; `intent`-switch:
    - `setCompanyDefault` → update `companySettings.defaultResponsibleEmployee`;
    - `setLocation` (locationId, employee) → update `location.responsibleEmployee`;
    - `setItemGroup` (locationId, itemPostingGroupId, employee) → **upsert** `itemPostingGroupResponsibility` on `(companyId, locationId, itemPostingGroupId)` (delete the row when employee is cleared, matching the printer "unset → inherit" behavior).
