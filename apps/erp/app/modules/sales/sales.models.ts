@@ -19,6 +19,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { getFieldDef } from "@carbon/utils/field-registry";
 import {
   isFieldAvailableOnSalesRuleSurfaces,
@@ -1699,7 +1700,10 @@ export const rentalAgreementValidator = z
     ),
     salesPersonId: zfd.text(z.string().optional()),
     locationId: z.string().min(1, { message: "Location is required" }),
-    startDate: z.string().min(1, { message: "Start date is required" }),
+    startDate: z
+      .string()
+      .min(1, { message: "Start date is required" })
+      .refine(isDateInYearRange, { message: dateYearRangeMessage }),
     endDate: zfd.text(z.string().optional()),
     billingCycle: z.enum(rentalBillingCycles, {
       error: "Billing cycle is required"
@@ -2199,7 +2203,10 @@ export const customerContractValidator = z
      *  a period of performance instead of a term, so it takes no duration,
      *  renewal or billing timing. */
     billingBasis: zfd.text(z.enum(contractBillingBases).optional()),
-    startDate: z.string().min(1, { message: "Start date is required" }),
+    startDate: z
+      .string()
+      .min(1, { message: "Start date is required" })
+      .refine(isDateInYearRange, { message: dateYearRangeMessage }),
     /** Required on a service contract. */
     duration: zfd.text(z.enum(contractDurations).optional()),
     /** Required when `duration` is `custom` and on a project contract;
