@@ -365,6 +365,9 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
     `SELECT j.id, j."journalEntryId", j.description, j."sourceType"
      FROM journal j
      WHERE j."companyId" = $1 AND j.status = 'Posted'
+       -- Reverse Run keeps the run's source: the reversal already offsets its
+       -- Reversed original, so voiding it would bring the original back
+       AND j."reversalOfId" IS NULL
        AND j."sourceType"::text = ANY($2::text[])
        AND (
          EXISTS (
