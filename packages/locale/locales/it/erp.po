@@ -67,7 +67,7 @@ msgid "(excluded for this customer)"
 msgstr "(escluso per questo cliente)"
 
 msgid "(first operation, none set)"
-msgstr ""
+msgstr "(prima operazione, nessuna impostata)"
 
 msgid "(inactive account)"
 msgstr "(conto inattivo)"
@@ -1159,7 +1159,7 @@ msgid "{count, plural, one {Select all matching rows (about #)} other {Select al
 msgstr "{count, plural, one {Seleziona tutte le righe corrispondenti (circa #)} other {Seleziona tutte le righe corrispondenti (circa #)}}"
 
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
-msgstr ""
+msgstr "{count, plural, one {Il passo {steps} preleva la sua quota quando viene registrato.} other {I passi {steps} prelevano le loro quote quando vengono registrati.}}"
 
 msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 msgstr "{count, plural, one {Il flusso mostra # avviso. Non blocca il salvataggio.} other {Il flusso mostra # avvisi. Non bloccano il salvataggio.}}"
@@ -1379,7 +1379,7 @@ msgid "{keptBy} kept this date. The earliest delivery date is {earliest}."
 msgstr "{keptBy} ha mantenuto questa data. La prima data di consegna possibile è {earliest}."
 
 msgid "{kitName} is supplied after this step."
-msgstr ""
+msgstr "{kitName} viene fornito dopo questo passo."
 
 msgid "{kpiLabel} by day"
 msgstr "{kpiLabel} per giorno"
@@ -1588,7 +1588,7 @@ msgid "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 msgstr "{owed} × {itemLabel} — {borrower} deve a {lender}, scadenza {due}"
 
 msgid "{part} is not in {kitName}."
-msgstr ""
+msgstr "{part} non è in {kitName}."
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# componente} other {# componenti}}"
@@ -1633,7 +1633,7 @@ msgid "{quantity} in non-nettable storage, not planned against"
 msgstr "{quantity} in stoccaggio non nettabile, non pianificato"
 
 msgid "{quantity} of {required} {unit}"
-msgstr ""
+msgstr "{quantity} di {required} {unit}"
 
 msgid "{quantity} without a batch"
 msgstr "{quantity} senza lotto di produzione"
@@ -1806,7 +1806,7 @@ msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} 
 msgstr "{unmappedTaxCodeCount, plural, one {Associa prima il # codice fiscale rimanente.} other {Associa prima i # codici fiscali rimanenti.}}"
 
 msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr ""
+msgstr "{unplaced} non posizionati: scaricati insieme al kit, non usati in nessun passo"
 
 msgid "{unread} unread"
 msgstr "{unread} non letti"
@@ -1858,7 +1858,7 @@ msgid "% of Total"
 msgstr "% del Totale"
 
 msgid "→ Op {label} · {name}"
-msgstr ""
+msgstr "→ Op {label} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -2131,7 +2131,7 @@ msgid "A \"must match\" rule on this process blocks these from sharing a batch"
 msgstr "Una regola \"devono corrispondere\" su questo processo impedisce a questi di condividere un lotto di produzione"
 
 msgid "A {itemType} is not issued to a job."
-msgstr ""
+msgstr "Il tipo {itemType} non viene scaricato su un ordine di produzione."
 
 msgid "A 3D model the operator can turn around"
 msgstr "Un modello 3D che l'operatore può ruotare"
@@ -3685,7 +3685,7 @@ msgid "Add an operation"
 msgstr "Aggiungi un'operazione"
 
 msgid "Add an operation to say where it is consumed."
-msgstr ""
+msgstr "Aggiungi un'operazione per indicare dove viene consumato."
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "Aggiungi un'operazione per vederla in officina."
@@ -3856,7 +3856,7 @@ msgid "Add Journal Entry"
 msgstr "Aggiungi Riga di registrazione"
 
 msgid "Add kit parts"
-msgstr ""
+msgstr "Aggiungi componenti del kit"
 
 msgid "Add Label Template"
 msgstr "Aggiungi modello di etichetta"
@@ -4406,7 +4406,7 @@ msgid "All Items"
 msgstr "Tutti gli articoli"
 
 msgid "All kits"
-msgstr ""
+msgstr "Tutti i kit"
 
 msgid "All locations"
 msgstr "Tutte le ubicazioni"
@@ -6421,7 +6421,7 @@ msgid "Backflush"
 msgstr "Backflush"
 
 msgid "Backflush at Op {op}"
-msgstr ""
+msgstr "Backflush all'Op {op}"
 
 msgid "Backflush each material only from the storage unit on its material line, never from another storage unit."
 msgstr "Backflush ogni Materiale solo dall'Unità di stoccaggio sulla sua Riga di materiale, mai da un'altra Unità di stoccaggio."
@@ -7219,7 +7219,7 @@ msgid "Buy and Make"
 msgstr "Acquisto e produzione"
 
 msgid "Buy to order"
-msgstr ""
+msgstr "Acquisto su ordine"
 
 msgid "Buyer"
 msgstr "Buyer"
@@ -7617,7 +7617,7 @@ msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon non è riuscito a leggere il segreto client salvato. Connetti di nuovo Ramp."
 
 msgid "Carbon draws stock as Op {op} records units."
-msgstr ""
+msgstr "Carbon preleva la giacenza man mano che l'Op {op} registra le unità."
 
 msgid "Carbon field"
 msgstr "Campo di Carbon"
@@ -16400,7 +16400,7 @@ msgid "Green"
 msgstr "Verde"
 
 msgid "Grid"
-msgstr ""
+msgstr "Griglia"
 
 msgid "Grid layout"
 msgstr "Layout della griglia"
@@ -16553,7 +16553,7 @@ msgid "Hide instructions"
 msgstr "Nascondi istruzioni"
 
 msgid "Hide kit parts"
-msgstr ""
+msgstr "Nascondi componenti del kit"
 
 msgid "Hide lines"
 msgstr "Nascondi righe"
@@ -18040,7 +18040,7 @@ msgid "Issue description"
 msgstr "Descrizione del problema"
 
 msgid "Issue its parts into this job"
-msgstr ""
+msgstr "Scarica i suoi componenti in questo ordine di produzione"
 
 msgid "Issue material"
 msgstr "Scarico materiale"
@@ -18316,7 +18316,7 @@ msgid "Its operation is invisible, so jobs and quotes leave this step out too."
 msgstr "La sua operazione è invisibile, quindi anche ordini di produzione e offerte escludono questo passo."
 
 msgid "Its own method makes it in this job. No stock is drawn."
-msgstr ""
+msgstr "Il suo metodo lo produce in questo ordine di produzione. Nessuna giacenza viene prelevata."
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "La sua app Ramp è stata sostituita o non salvata. Connetti di nuovo Ramp."
@@ -18353,7 +18353,7 @@ msgid "Job completed successfully"
 msgstr "Ordine di produzione completato con successo"
 
 msgid "Job completion draws what is left."
-msgstr ""
+msgstr "Il completamento dell'ordine di produzione preleva ciò che resta."
 
 msgid "Job completions"
 msgstr "Completamenti di ordini di produzione"
@@ -18621,16 +18621,16 @@ msgid "Kit"
 msgstr "Kit"
 
 msgid "Kit {kitName}"
-msgstr ""
+msgstr "Kit {kitName}"
 
 msgid "Kit parts used here"
-msgstr ""
+msgstr "Componenti del kit usati qui"
 
 msgid "Kit rack"
 msgstr "Scaffale per kit"
 
 msgid "Kits"
-msgstr ""
+msgstr "Kit"
 
 msgid "label"
 msgstr "etichetta"
@@ -19649,7 +19649,7 @@ msgid "Loose Kit"
 msgstr "Kit sfuso"
 
 msgid "Loose kit: a tote of parts"
-msgstr ""
+msgstr "Kit sciolto: un contenitore di componenti"
 
 msgid "Loss on Disposal"
 msgstr "Perdita sulla Dismissione"
@@ -19797,7 +19797,7 @@ msgid "Made by MRP"
 msgstr "Generato da MRP"
 
 msgid "Made in this job"
-msgstr ""
+msgstr "Prodotto in questo ordine di produzione"
 
 msgid "Made parts are left off picking lists"
 msgstr "I componenti prodotti sono esclusi dalle liste di prelievo"
@@ -20387,7 +20387,7 @@ msgid "Materials Issued"
 msgstr "Materiali prelevati"
 
 msgid "Materials layout"
-msgstr ""
+msgstr "Layout dei materiali"
 
 msgid "Materials missing a Pull From"
 msgstr "Materiali senza Pull From"
@@ -20860,7 +20860,7 @@ msgid "More records are waiting. Push again to continue."
 msgstr "Altri record sono in attesa. Esegui di nuovo il push per continuare."
 
 msgid "More than {perKit} per kit is used."
-msgstr ""
+msgstr "Si usa più di {perKit} per kit."
 
 msgid "More than one column fits. Choose one."
 msgstr "Più di una colonna corrisponde. Scegline una."
@@ -22410,7 +22410,7 @@ msgid "No journal lines in scope for this period"
 msgstr "Nessuna riga di prima nota per questo periodo"
 
 msgid "No kit parts"
-msgstr ""
+msgstr "Nessun componente del kit"
 
 msgid "No label templates. Every label prints with the built-in layout."
 msgstr "Nessun modello di etichetta. Ogni etichetta viene stampata con il layout integrato."
@@ -22636,7 +22636,7 @@ msgid "No parts changed."
 msgstr "Nessun componente modificato."
 
 msgid "No parts on this method."
-msgstr ""
+msgstr "Nessun componente in questo metodo."
 
 msgid "No parts or charges"
 msgstr "Nessun componente è stato modificato."
@@ -22951,7 +22951,7 @@ msgid "No stock at this location"
 msgstr "Nessuno stock in questa posizione"
 
 msgid "No stock movement"
-msgstr ""
+msgstr "Nessun movimento di giacenza"
 
 msgid "No stock on hand at this location."
 msgstr "Nessuna giacenza disponibile in questa ubicazione."
@@ -23192,7 +23192,7 @@ msgid "Non-Inventory"
 msgstr "Non a magazzino"
 
 msgid "Non-Inventory: Carbon marks it issued and moves no stock."
-msgstr ""
+msgstr "Non a magazzino: Carbon lo segna come scaricato e non movimenta alcuna giacenza."
 
 msgid "Non-nettable"
 msgstr "Non nettabile"
@@ -24058,7 +24058,7 @@ msgid "Op {from} becomes Op {to}"
 msgstr "Op {from} diventa Op {to}"
 
 msgid "Op {label}"
-msgstr ""
+msgstr "Op {label}"
 
 msgid "Op {number}"
 msgstr "Op {number}"
@@ -25598,13 +25598,13 @@ msgid "Pick an existing rule from the library or create a new one to start enfor
 msgstr "Seleziona una regola esistente dalla libreria o crea una nuova per iniziare a applicare i controlli su questo articolo."
 
 msgid "Pick from {binName}"
-msgstr ""
+msgstr "Prelievo da {binName}"
 
 msgid "Pick from its storage unit"
-msgstr ""
+msgstr "Prelievo dalla sua unità di stoccaggio"
 
 msgid "Pick from stock"
-msgstr ""
+msgstr "Prelievo da giacenza"
 
 msgid "Pick List"
 msgstr "Elenco di prelievo"
@@ -27228,7 +27228,7 @@ msgid "Quantity must be greater than 0"
 msgstr "La quantità deve essere maggiore di 0"
 
 msgid "Quantity of {part}"
-msgstr ""
+msgstr "Quantità di {part}"
 
 msgid "Quantity on hand"
 msgstr "Quantità in giacenza"
@@ -28418,7 +28418,7 @@ msgid "Remove {name}"
 msgstr "Rimuovi {name}"
 
 msgid "Remove {part}"
-msgstr ""
+msgstr "Rimuovi {part}"
 
 msgid "Remove API key"
 msgstr "Rimuovi chiave API"
@@ -30438,7 +30438,7 @@ msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scansiona un'entità tracciata per aggiungere la prima colonna campione."
 
 msgid "Scan at Op {op}"
-msgstr ""
+msgstr "Scansiona all'Op {op}"
 
 msgid "Scan or choose a batch number"
 msgstr "Scansiona o scegli un numero di lotto"
@@ -30742,7 +30742,7 @@ msgid "Search jobs or items"
 msgstr "Cerca ordini di produzione o articoli"
 
 msgid "Search kits..."
-msgstr ""
+msgstr "Cerca kit..."
 
 msgid "Search Linear issues"
 msgstr "Cerca issue Linear"
@@ -32171,7 +32171,7 @@ msgid "Show keyboard shortcuts"
 msgstr "Mostra i tasti di scelta rapida"
 
 msgid "Show kit parts"
-msgstr ""
+msgstr "Mostra componenti del kit"
 
 msgid "Show legend"
 msgstr "Mostra legenda"
@@ -32920,7 +32920,7 @@ msgstr "Passo {number}"
 
 #. placeholder {0}: formatQuantity(share)
 msgid "Step {number} ×{0}"
-msgstr ""
+msgstr "Passo {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Passo {step} · {name}"
@@ -35423,10 +35423,10 @@ msgid "The operations and steps your parts move through"
 msgstr "Le operazioni e i passaggi attraverso cui si muovono i tuoi componenti"
 
 msgid "The operator scans the lot at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "L'operatore scansiona il lotto all'Op {op}. Fino ad allora, l'Op {op} non registra alcuna produzione."
 
 msgid "The operator scans the serial at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "L'operatore scansiona il numero di serie all'Op {op}. Fino ad allora, l'Op {op} non registra alcuna produzione."
 
 msgid "The operator's other actions are not in the preview."
 msgstr "Le altre azioni dell'operatore non sono nell'anteprima."
@@ -38497,7 +38497,7 @@ msgid "Use this when the invoice was entered in Carbon and the same bill is in R
 msgstr "Usalo quando la fattura è stata inserita in Carbon e la stessa fattura è presente in Ramp. Alla sincronizzazione successiva Carbon verifica la fattura Ramp rispetto a questa fattura e la segna come sincronizzata in Ramp senza registrare nulla. Il pagamento di Ramp paga quindi questa fattura."
 
 msgid "Used at"
-msgstr ""
+msgstr "Utilizzato in"
 
 msgid "Used by"
 msgstr "Utilizzato da"

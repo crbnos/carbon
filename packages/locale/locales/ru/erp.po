@@ -67,7 +67,7 @@ msgid "(excluded for this customer)"
 msgstr "(исключено для этого покупателя)"
 
 msgid "(first operation, none set)"
-msgstr ""
+msgstr "(первая операция, не задана)"
 
 msgid "(inactive account)"
 msgstr "(неактивный счет)"
@@ -1159,7 +1159,7 @@ msgid "{count, plural, one {Select all matching rows (about #)} other {Select al
 msgstr "{count, plural, one {Выбрать все подходящие строки (примерно #)} other {Выбрать все подходящие строки (примерно #)}}"
 
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
-msgstr ""
+msgstr "{count, plural, one {Шаг {steps} списывает свою долю при записи.} other {Шаги {steps} списывают свои доли при записи.}}"
 
 msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 msgstr "{count, plural, one {Схема показывает # предупреждение. Оно не останавливает сохранение.} few {Схема показывает # предупреждения. Они не останавливают сохранение.} many {Схема показывает # предупреждений. Они не останавливают сохранение.} other {Схема показывает # предупреждения. Они не останавливают сохранение.}}"
@@ -1379,7 +1379,7 @@ msgid "{keptBy} kept this date. The earliest delivery date is {earliest}."
 msgstr "{keptBy} сохранил(а) эту дату. Ближайшая дата поставки: {earliest}."
 
 msgid "{kitName} is supplied after this step."
-msgstr ""
+msgstr "{kitName} поставляется после этого шага."
 
 msgid "{kpiLabel} by day"
 msgstr "{kpiLabel} по дням"
@@ -1588,7 +1588,7 @@ msgid "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 msgstr "{owed} × {itemLabel} — {borrower} должен {lender}, срок {due}"
 
 msgid "{part} is not in {kitName}."
-msgstr ""
+msgstr "{part} не входит в {kitName}."
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# деталь} other {# деталей}}"
@@ -1633,7 +1633,7 @@ msgid "{quantity} in non-nettable storage, not planned against"
 msgstr "{quantity} на хранении, не учитываемом в MRP, не планируется"
 
 msgid "{quantity} of {required} {unit}"
-msgstr ""
+msgstr "{quantity} из {required} {unit}"
 
 msgid "{quantity} without a batch"
 msgstr "{quantity} без серии"
@@ -1806,7 +1806,7 @@ msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} 
 msgstr "{unmappedTaxCodeCount, plural, one {Сначала отобразите # оставшийся код налога.} other {Сначала отобразите # оставшихся кодов налога.}}"
 
 msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr ""
+msgstr "{unplaced} не размещено: выдано с комплектом, не используется ни на одном шаге"
 
 msgid "{unread} unread"
 msgstr "{unread} непрочитанных"
@@ -1858,7 +1858,7 @@ msgid "% of Total"
 msgstr "% от всего"
 
 msgid "→ Op {label} · {name}"
-msgstr ""
+msgstr "→ Опер. {label} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -2131,7 +2131,7 @@ msgid "A \"must match\" rule on this process blocks these from sharing a batch"
 msgstr "Правило «должны совпадать» на этом процессе препятствует размещению в одной серии"
 
 msgid "A {itemType} is not issued to a job."
-msgstr ""
+msgstr "{itemType} не выдаётся в производственный заказ."
 
 msgid "A 3D model the operator can turn around"
 msgstr "3D-модель, которую оператор может вращать"
@@ -3685,7 +3685,7 @@ msgid "Add an operation"
 msgstr "Добавить операцию"
 
 msgid "Add an operation to say where it is consumed."
-msgstr ""
+msgstr "Добавьте операцию, чтобы указать, где это расходуется."
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "Добавьте операцию, чтобы увидеть её в цехе."
@@ -3856,7 +3856,7 @@ msgid "Add Journal Entry"
 msgstr "Добавить проводку"
 
 msgid "Add kit parts"
-msgstr ""
+msgstr "Добавить детали комплекта"
 
 msgid "Add Label Template"
 msgstr "Добавить шаблон этикетки"
@@ -4406,7 +4406,7 @@ msgid "All Items"
 msgstr "Все элементы"
 
 msgid "All kits"
-msgstr ""
+msgstr "Все комплекты"
 
 msgid "All locations"
 msgstr "Все площадки"
@@ -6421,7 +6421,7 @@ msgid "Backflush"
 msgstr "Ретроградное списание"
 
 msgid "Backflush at Op {op}"
-msgstr ""
+msgstr "Ретроградное списание на операции {op}"
 
 msgid "Backflush each material only from the storage unit on its material line, never from another storage unit."
 msgstr "Производить Ретроградное списание Материала только из Единицы хранения в строке Материала, но не из других Единиц хранения."
@@ -7219,7 +7219,7 @@ msgid "Buy and Make"
 msgstr "Закупка и производство"
 
 msgid "Buy to order"
-msgstr ""
+msgstr "Закупка под заказ"
 
 msgid "Buyer"
 msgstr "Закупщик"
@@ -7617,7 +7617,7 @@ msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon не смог прочитать сохранённый клиентский секрет. Подключите Ramp снова."
 
 msgid "Carbon draws stock as Op {op} records units."
-msgstr ""
+msgstr "Carbon списывает запас по мере фиксации единиц на операции {op}."
 
 msgid "Carbon field"
 msgstr "Поле Carbon"
@@ -16400,7 +16400,7 @@ msgid "Green"
 msgstr "Зеленый"
 
 msgid "Grid"
-msgstr ""
+msgstr "Сетка"
 
 msgid "Grid layout"
 msgstr "Вид таблицы"
@@ -16553,7 +16553,7 @@ msgid "Hide instructions"
 msgstr "Скрыть инструкции"
 
 msgid "Hide kit parts"
-msgstr ""
+msgstr "Скрыть детали комплекта"
 
 msgid "Hide lines"
 msgstr "Скрыть строки"
@@ -18040,7 +18040,7 @@ msgid "Issue description"
 msgstr "Описание проблемы"
 
 msgid "Issue its parts into this job"
-msgstr ""
+msgstr "Выдать его детали в этот производственный заказ"
 
 msgid "Issue material"
 msgstr "Списание в производство материала"
@@ -18316,7 +18316,7 @@ msgid "Its operation is invisible, so jobs and quotes leave this step out too."
 msgstr "Его операция скрыта, поэтому производственные заказы и коммерческие предложения тоже исключают этот шаг."
 
 msgid "Its own method makes it in this job. No stock is drawn."
-msgstr ""
+msgstr "Его собственный метод производит его в этом производственном заказе. Запас не списывается."
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "Его приложение Ramp было заменено или не сохранено. Подключите Ramp заново."
@@ -18353,7 +18353,7 @@ msgid "Job completed successfully"
 msgstr "Производственный заказ успешно завершен"
 
 msgid "Job completion draws what is left."
-msgstr ""
+msgstr "При завершении производственного заказа списывается остаток."
 
 msgid "Job completions"
 msgstr "Завершение производственных заказов"
@@ -18621,16 +18621,16 @@ msgid "Kit"
 msgstr "Комплект"
 
 msgid "Kit {kitName}"
-msgstr ""
+msgstr "Комплект {kitName}"
 
 msgid "Kit parts used here"
-msgstr ""
+msgstr "Детали комплекта, используемые здесь"
 
 msgid "Kit rack"
 msgstr "Стойка для комплектов"
 
 msgid "Kits"
-msgstr ""
+msgstr "Комплекты"
 
 msgid "label"
 msgstr "метка"
@@ -19649,7 +19649,7 @@ msgid "Loose Kit"
 msgstr "Комплект россыпью"
 
 msgid "Loose kit: a tote of parts"
-msgstr ""
+msgstr "Свободный комплект: контейнер с деталями"
 
 msgid "Loss on Disposal"
 msgstr "Убыток от выбытия"
@@ -19797,7 +19797,7 @@ msgid "Made by MRP"
 msgstr "Производство по MRP"
 
 msgid "Made in this job"
-msgstr ""
+msgstr "Производится в этом производственном заказе"
 
 msgid "Made parts are left off picking lists"
 msgstr "Изготовленные детали не включаются в листы отбора"
@@ -20387,7 +20387,7 @@ msgid "Materials Issued"
 msgstr "Отпущено материалов"
 
 msgid "Materials layout"
-msgstr ""
+msgstr "Схема материалов"
 
 msgid "Materials missing a Pull From"
 msgstr "Материалы без источника"
@@ -20860,7 +20860,7 @@ msgid "More records are waiting. Push again to continue."
 msgstr "Больше записей ожидают. Отправьте еще раз, чтобы продолжить."
 
 msgid "More than {perKit} per kit is used."
-msgstr ""
+msgstr "На комплект расходуется больше {perKit}."
 
 msgid "More than one column fits. Choose one."
 msgstr "Подходит несколько столбцов. Выберите один."
@@ -22410,7 +22410,7 @@ msgid "No journal lines in scope for this period"
 msgstr "Нет строк операций в этом периоде"
 
 msgid "No kit parts"
-msgstr ""
+msgstr "Нет деталей комплекта"
 
 msgid "No label templates. Every label prints with the built-in layout."
 msgstr "Шаблонов этикеток нет. Каждая этикетка печатается по встроенному макету."
@@ -22636,7 +22636,7 @@ msgid "No parts changed."
 msgstr "Детали не изменились."
 
 msgid "No parts on this method."
-msgstr ""
+msgstr "В этом методе нет деталей."
 
 msgid "No parts or charges"
 msgstr "Никакие детали не изменены."
@@ -22951,7 +22951,7 @@ msgid "No stock at this location"
 msgstr "Нет запасов в этом месте"
 
 msgid "No stock movement"
-msgstr ""
+msgstr "Без движения запаса"
 
 msgid "No stock on hand at this location."
 msgstr "На этой площадке нет запаса."
@@ -23192,7 +23192,7 @@ msgid "Non-Inventory"
 msgstr "Нескладской"
 
 msgid "Non-Inventory: Carbon marks it issued and moves no stock."
-msgstr ""
+msgstr "Нескладской: Carbon отмечает его как выданный и не перемещает запас."
 
 msgid "Non-nettable"
 msgstr "Не учитывается в MRP"
@@ -24058,7 +24058,7 @@ msgid "Op {from} becomes Op {to}"
 msgstr "Опер. {from} становится Опер. {to}"
 
 msgid "Op {label}"
-msgstr ""
+msgstr "Опер. {label}"
 
 msgid "Op {number}"
 msgstr "Оп. {number}"
@@ -25598,13 +25598,13 @@ msgid "Pick an existing rule from the library or create a new one to start enfor
 msgstr "Выберите существующее правило из библиотеки или создайте новое, чтобы начать применять проверки для этого товара."
 
 msgid "Pick from {binName}"
-msgstr ""
+msgstr "Отбор из {binName}"
 
 msgid "Pick from its storage unit"
-msgstr ""
+msgstr "Отбор из его единицы хранения"
 
 msgid "Pick from stock"
-msgstr ""
+msgstr "Отбор из запаса"
 
 msgid "Pick List"
 msgstr "Список подбора"
@@ -27228,7 +27228,7 @@ msgid "Quantity must be greater than 0"
 msgstr "Количество должно быть больше 0"
 
 msgid "Quantity of {part}"
-msgstr ""
+msgstr "Количество {part}"
 
 msgid "Quantity on hand"
 msgstr "остаток на складе"
@@ -28418,7 +28418,7 @@ msgid "Remove {name}"
 msgstr "Убрать {name}"
 
 msgid "Remove {part}"
-msgstr ""
+msgstr "Убрать {part}"
 
 msgid "Remove API key"
 msgstr "Убрать API-ключ"
@@ -30438,7 +30438,7 @@ msgid "Scan a tracked entity to add the first sample column."
 msgstr "Отсканируйте отслеживаемый объект, чтобы добавить первый столбец образца."
 
 msgid "Scan at Op {op}"
-msgstr ""
+msgstr "Сканировать на операции {op}"
 
 msgid "Scan or choose a batch number"
 msgstr "Сканировать или выбрать номер серии"
@@ -30742,7 +30742,7 @@ msgid "Search jobs or items"
 msgstr "Поиск производственных заказов или номенклатуры"
 
 msgid "Search kits..."
-msgstr ""
+msgstr "Поиск комплектов..."
 
 msgid "Search Linear issues"
 msgstr "Поиск задач Linear"
@@ -32171,7 +32171,7 @@ msgid "Show keyboard shortcuts"
 msgstr "Показать сочетания клавиш"
 
 msgid "Show kit parts"
-msgstr ""
+msgstr "Показать детали комплекта"
 
 msgid "Show legend"
 msgstr "Показать легенду"
@@ -32920,7 +32920,7 @@ msgstr "Шаг {number}"
 
 #. placeholder {0}: formatQuantity(share)
 msgid "Step {number} ×{0}"
-msgstr ""
+msgstr "Шаг {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Шаг {step} · {name}"
@@ -35423,10 +35423,10 @@ msgid "The operations and steps your parts move through"
 msgstr "Операции и шаги, через которые переходят ваши детали"
 
 msgid "The operator scans the lot at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "Оператор сканирует партию на операции {op}. До этого операция {op} не регистрирует выпуск."
 
 msgid "The operator scans the serial at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "Оператор сканирует серийный номер на операции {op}. До этого операция {op} не регистрирует выпуск."
 
 msgid "The operator's other actions are not in the preview."
 msgstr "Прочие действия оператора в предпросмотре не показаны."
@@ -38497,7 +38497,7 @@ msgid "Use this when the invoice was entered in Carbon and the same bill is in R
 msgstr "Используйте, когда счет-фактура внесена в Carbon, а тот же счет есть в Ramp. При следующей синхронизации Carbon сверит счет в Ramp с этой счет-фактурой и отметит его как синхронизированный в Ramp, ничего не проводя. Платеж в Ramp затем оплатит эту счет-фактуру."
 
 msgid "Used at"
-msgstr ""
+msgstr "Используется в"
 
 msgid "Used by"
 msgstr "Используется"

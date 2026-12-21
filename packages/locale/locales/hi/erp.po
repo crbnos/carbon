@@ -67,7 +67,7 @@ msgid "(excluded for this customer)"
 msgstr "(इस ग्राहक के लिए बाहर रखा गया)"
 
 msgid "(first operation, none set)"
-msgstr ""
+msgstr "(पहला ऑपरेशन, कोई सेट नहीं)"
 
 msgid "(inactive account)"
 msgstr "(निष्क्रिय खाता)"
@@ -1159,7 +1159,7 @@ msgid "{count, plural, one {Select all matching rows (about #)} other {Select al
 msgstr "मिलती हुई सभी पंक्तियाँ चुनें (लगभग #)"
 
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
-msgstr ""
+msgstr "{count, plural, one {चरण {steps} दर्ज होने पर अपना हिस्सा लेता है।} other {चरण {steps} दर्ज होने पर अपना-अपना हिस्सा लेते हैं।}}"
 
 msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 msgstr "{count, plural, one {प्रवाह में # चेतावनी दिख रही है। यह सहेजने को नहीं रोकती।} other {प्रवाह में # चेतावनियाँ दिख रही हैं। ये सहेजने को नहीं रोकतीं।}}"
@@ -1379,7 +1379,7 @@ msgid "{keptBy} kept this date. The earliest delivery date is {earliest}."
 msgstr "{keptBy} ने यह तिथि रखी। सबसे जल्दी की डिलीवरी तिथि {earliest} है।"
 
 msgid "{kitName} is supplied after this step."
-msgstr ""
+msgstr "इस चरण के बाद {kitName} दी जाती है।"
 
 msgid "{kpiLabel} by day"
 msgstr "दिन के अनुसार {kpiLabel}"
@@ -1588,7 +1588,7 @@ msgid "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 msgstr "{owed} × {itemLabel} — {borrower} का {lender} पर {due} तक बकाया है"
 
 msgid "{part} is not in {kitName}."
-msgstr ""
+msgstr "{part} {kitName} में नहीं है।"
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# पार्ट} other {# पार्ट्स}}"
@@ -1633,7 +1633,7 @@ msgid "{quantity} in non-nettable storage, not planned against"
 msgstr "{quantity} MRP से बाहर भंडारण में, योजना में शामिल नहीं"
 
 msgid "{quantity} of {required} {unit}"
-msgstr ""
+msgstr "{required} में से {quantity} {unit}"
 
 msgid "{quantity} without a batch"
 msgstr "बैच के बिना {quantity}"
@@ -1806,7 +1806,7 @@ msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} 
 msgstr "{unmappedTaxCodeCount, plural, one {पहले # शेष कर कोड को मैप करें।} other {पहले # शेष कर कोड को मैप करें।}}"
 
 msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr ""
+msgstr "{unplaced} नहीं रखे गए: किट के साथ निर्गत, किसी चरण में उपयोग नहीं"
 
 msgid "{unread} unread"
 msgstr "{unread} अपठित"
@@ -1858,7 +1858,7 @@ msgid "% of Total"
 msgstr "कुल का %"
 
 msgid "→ Op {label} · {name}"
-msgstr ""
+msgstr "→ ऑपरेशन {label} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -2131,7 +2131,7 @@ msgid "A \"must match\" rule on this process blocks these from sharing a batch"
 msgstr "इस प्रक्रिया पर एक \"मेल खाना चाहिए\" नियम इन्हें एक बैच साझा करने से रोकता है"
 
 msgid "A {itemType} is not issued to a job."
-msgstr ""
+msgstr "{itemType} किसी जॉब में निर्गत नहीं किया जाता।"
 
 msgid "A 3D model the operator can turn around"
 msgstr "एक 3D मॉडल जिसे ऑपरेटर घुमा सकता है"
@@ -3685,7 +3685,7 @@ msgid "Add an operation"
 msgstr "ऑपरेशन जोड़ें"
 
 msgid "Add an operation to say where it is consumed."
-msgstr ""
+msgstr "यह बताने के लिए कि इसका उपयोग कहाँ होता है, एक ऑपरेशन जोड़ें।"
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "शॉप फ्लोर पर देखने के लिए एक ऑपरेशन जोड़ें।"
@@ -3856,7 +3856,7 @@ msgid "Add Journal Entry"
 msgstr "जर्नल प्रविष्टि जोड़ें"
 
 msgid "Add kit parts"
-msgstr ""
+msgstr "किट के पार्ट्स जोड़ें"
 
 msgid "Add Label Template"
 msgstr "लेबल टेम्पलेट जोड़ें"
@@ -4406,7 +4406,7 @@ msgid "All Items"
 msgstr "सभी आइटम"
 
 msgid "All kits"
-msgstr ""
+msgstr "सभी किट"
 
 msgid "All locations"
 msgstr "सभी स्थान"
@@ -6421,7 +6421,7 @@ msgid "Backflush"
 msgstr "बैकफ्लश"
 
 msgid "Backflush at Op {op}"
-msgstr ""
+msgstr "ऑपरेशन {op} पर बैकफ्लश"
 
 msgid "Backflush each material only from the storage unit on its material line, never from another storage unit."
 msgstr "प्रत्येक सामग्री को केवल इसकी सामग्री पंक्ति की भंडारण इकाई से बैकफ्लश करें, किसी अन्य भंडारण इकाई से कभी नहीं।"
@@ -7219,7 +7219,7 @@ msgid "Buy and Make"
 msgstr "खरीद और निर्माण"
 
 msgid "Buy to order"
-msgstr ""
+msgstr "ऑर्डर पर खरीद"
 
 msgid "Buyer"
 msgstr "क्रेता"
@@ -7617,7 +7617,7 @@ msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon सहेजा गया क्लाइंट सीक्रेट नहीं पढ़ सका। Ramp को फिर से कनेक्ट करें।"
 
 msgid "Carbon draws stock as Op {op} records units."
-msgstr ""
+msgstr "ऑपरेशन {op} इकाइयाँ दर्ज करता है, तब Carbon स्टॉक निकालता है।"
 
 msgid "Carbon field"
 msgstr "Carbon फ़ील्ड"
@@ -16400,7 +16400,7 @@ msgid "Green"
 msgstr "हरा"
 
 msgid "Grid"
-msgstr ""
+msgstr "ग्रिड"
 
 msgid "Grid layout"
 msgstr "ग्रिड लेआउट"
@@ -16553,7 +16553,7 @@ msgid "Hide instructions"
 msgstr "निर्देश छिपाएँ"
 
 msgid "Hide kit parts"
-msgstr ""
+msgstr "किट के पार्ट्स छिपाएँ"
 
 msgid "Hide lines"
 msgstr "पंक्तियां छुपाएं"
@@ -18040,7 +18040,7 @@ msgid "Issue description"
 msgstr "समस्या विवरण"
 
 msgid "Issue its parts into this job"
-msgstr ""
+msgstr "इसके पार्ट्स इस जॉब में निर्गत करें"
 
 msgid "Issue material"
 msgstr "सामग्री निर्गम"
@@ -18316,7 +18316,7 @@ msgid "Its operation is invisible, so jobs and quotes leave this step out too."
 msgstr "इसका ऑपरेशन अदृश्य है, इसलिए जॉब और कोटेशन इस चरण को भी छोड़ देते हैं।"
 
 msgid "Its own method makes it in this job. No stock is drawn."
-msgstr ""
+msgstr "इसकी अपनी विधि इसे इस जॉब में बनाती है। कोई स्टॉक नहीं निकाला जाता।"
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "इसका Ramp ऐप बदला गया था या सहेजा नहीं गया। Ramp को फिर से कनेक्ट करें।"
@@ -18353,7 +18353,7 @@ msgid "Job completed successfully"
 msgstr "जॉब सफलतापूर्वक पूर्ण हुआ"
 
 msgid "Job completion draws what is left."
-msgstr ""
+msgstr "जॉब पूरा होने पर जो बचा है, वह निकाला जाता है।"
 
 msgid "Job completions"
 msgstr "जॉब समाप्ति"
@@ -18621,16 +18621,16 @@ msgid "Kit"
 msgstr "किट"
 
 msgid "Kit {kitName}"
-msgstr ""
+msgstr "किट {kitName}"
 
 msgid "Kit parts used here"
-msgstr ""
+msgstr "यहाँ उपयोग किए गए किट पार्ट्स"
 
 msgid "Kit rack"
 msgstr "किट रैक"
 
 msgid "Kits"
-msgstr ""
+msgstr "किट"
 
 msgid "label"
 msgstr "लेबल"
@@ -19649,7 +19649,7 @@ msgid "Loose Kit"
 msgstr "लूज़ किट"
 
 msgid "Loose kit: a tote of parts"
-msgstr ""
+msgstr "खुली किट: पार्ट्स का एक टोट"
 
 msgid "Loss on Disposal"
 msgstr "निपटान पर हानि"
@@ -19797,7 +19797,7 @@ msgid "Made by MRP"
 msgstr "MRP द्वारा निर्मित"
 
 msgid "Made in this job"
-msgstr ""
+msgstr "इस जॉब में बना"
 
 msgid "Made parts are left off picking lists"
 msgstr "बने हुए पार्ट्स पिकिंग सूचियों से बाहर रखे जाते हैं"
@@ -20387,7 +20387,7 @@ msgid "Materials Issued"
 msgstr "जारी की गई सामग्री"
 
 msgid "Materials layout"
-msgstr ""
+msgstr "सामग्री लेआउट"
 
 msgid "Materials missing a Pull From"
 msgstr "Pull From के बिना सामग्री"
@@ -20860,7 +20860,7 @@ msgid "More records are waiting. Push again to continue."
 msgstr "अधिक रिकॉर्ड प्रतीक्षा कर रहे हैं। जारी रखने के लिए फिर से पुश करें।"
 
 msgid "More than {perKit} per kit is used."
-msgstr ""
+msgstr "प्रति किट {perKit} से अधिक उपयोग होता है।"
 
 msgid "More than one column fits. Choose one."
 msgstr "एक से अधिक कॉलम मेल खाते हैं। एक चुनें।"
@@ -22410,7 +22410,7 @@ msgid "No journal lines in scope for this period"
 msgstr "इस अवधि के लिए दायरे में कोई जर्नल लाइन नहीं"
 
 msgid "No kit parts"
-msgstr ""
+msgstr "कोई किट पार्ट्स नहीं"
 
 msgid "No label templates. Every label prints with the built-in layout."
 msgstr "कोई लेबल टेम्पलेट नहीं। हर लेबल अंतर्निहित लेआउट के साथ प्रिंट होता है।"
@@ -22636,7 +22636,7 @@ msgid "No parts changed."
 msgstr "कोई पार्ट नहीं बदला।"
 
 msgid "No parts on this method."
-msgstr ""
+msgstr "इस विधि में कोई पार्ट्स नहीं।"
 
 msgid "No parts or charges"
 msgstr "कोई पार्ट्स नहीं बदले गए।"
@@ -22951,7 +22951,7 @@ msgid "No stock at this location"
 msgstr "इस स्थान पर कोई स्टॉक नहीं"
 
 msgid "No stock movement"
-msgstr ""
+msgstr "कोई स्टॉक गति नहीं"
 
 msgid "No stock on hand at this location."
 msgstr "इस स्थान पर कोई स्टॉक उपलब्ध नहीं है।"
@@ -23192,7 +23192,7 @@ msgid "Non-Inventory"
 msgstr "गैर-इन्वेंटरी"
 
 msgid "Non-Inventory: Carbon marks it issued and moves no stock."
-msgstr ""
+msgstr "गैर-इन्वेंटरी: Carbon इसे निर्गत चिह्नित करता है और कोई स्टॉक स्थानांतरित नहीं करता।"
 
 msgid "Non-nettable"
 msgstr "MRP से बाहर"
@@ -24058,7 +24058,7 @@ msgid "Op {from} becomes Op {to}"
 msgstr "ऑप {from} बदलकर ऑप {to} हो जाता है"
 
 msgid "Op {label}"
-msgstr ""
+msgstr "ऑपरेशन {label}"
 
 msgid "Op {number}"
 msgstr "ऑप {number}"
@@ -25598,13 +25598,13 @@ msgid "Pick an existing rule from the library or create a new one to start enfor
 msgstr "इस आइटम पर जांच लागू करना शुरू करने के लिए लाइब्रेरी से एक मौजूदा नियम चुनें या एक नया नियम बनाएं।"
 
 msgid "Pick from {binName}"
-msgstr ""
+msgstr "{binName} से पिकिंग"
 
 msgid "Pick from its storage unit"
-msgstr ""
+msgstr "इसकी भंडारण इकाई से पिकिंग"
 
 msgid "Pick from stock"
-msgstr ""
+msgstr "स्टॉक से पिकिंग"
 
 msgid "Pick List"
 msgstr "पिक लिस्ट"
@@ -27228,7 +27228,7 @@ msgid "Quantity must be greater than 0"
 msgstr "मात्रा 0 से अधिक होनी चाहिए"
 
 msgid "Quantity of {part}"
-msgstr ""
+msgstr "{part} की मात्रा"
 
 msgid "Quantity on hand"
 msgstr "उपलब्ध मात्रा"
@@ -28418,7 +28418,7 @@ msgid "Remove {name}"
 msgstr "{name} को निकालें"
 
 msgid "Remove {part}"
-msgstr ""
+msgstr "{part} निकालें"
 
 msgid "Remove API key"
 msgstr "API कुंजी हटाएँ"
@@ -30438,7 +30438,7 @@ msgid "Scan a tracked entity to add the first sample column."
 msgstr "पहला नमूना कॉलम जोड़ने के लिए एक ट्रैक की गई इकाई स्कैन करें।"
 
 msgid "Scan at Op {op}"
-msgstr ""
+msgstr "ऑपरेशन {op} पर स्कैन करें"
 
 msgid "Scan or choose a batch number"
 msgstr "बैच नंबर स्कैन करें या चुनें"
@@ -30742,7 +30742,7 @@ msgid "Search jobs or items"
 msgstr "जॉब या आइटम खोजें"
 
 msgid "Search kits..."
-msgstr ""
+msgstr "किट खोजें..."
 
 msgid "Search Linear issues"
 msgstr "Linear मुद्दे खोजें"
@@ -32171,7 +32171,7 @@ msgid "Show keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट दिखाएँ"
 
 msgid "Show kit parts"
-msgstr ""
+msgstr "किट के पार्ट्स दिखाएँ"
 
 msgid "Show legend"
 msgstr "संकेत दिखाएँ"
@@ -32920,7 +32920,7 @@ msgstr "चरण {number}"
 
 #. placeholder {0}: formatQuantity(share)
 msgid "Step {number} ×{0}"
-msgstr ""
+msgstr "चरण {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "चरण {step} · {name}"
@@ -35423,10 +35423,10 @@ msgid "The operations and steps your parts move through"
 msgstr "ऑपरेशन और चरण जिनके माध्यम से आपके पार्ट्स आगे बढ़ते हैं"
 
 msgid "The operator scans the lot at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "ऑपरेटर ऑपरेशन {op} पर लॉट स्कैन करता है। तब तक ऑपरेशन {op} कोई आउटपुट दर्ज नहीं करता।"
 
 msgid "The operator scans the serial at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "ऑपरेटर ऑपरेशन {op} पर सीरियल स्कैन करता है। तब तक ऑपरेशन {op} कोई आउटपुट दर्ज नहीं करता।"
 
 msgid "The operator's other actions are not in the preview."
 msgstr "ऑपरेटर की अन्य कार्रवाइयाँ पूर्वावलोकन में नहीं हैं।"
@@ -38497,7 +38497,7 @@ msgid "Use this when the invoice was entered in Carbon and the same bill is in R
 msgstr "इसका उपयोग तब करें जब चालान Carbon में दर्ज किया गया हो और वही बिल Ramp में भी हो। अगले सिंक पर Carbon इस चालान के मुकाबले बिल की जाँच करता है और बिना कुछ पोस्ट किए उसे Ramp में सिंक्ड चिह्नित कर देता है। इसके बाद Ramp का भुगतान इस चालान का भुगतान करेगा।"
 
 msgid "Used at"
-msgstr ""
+msgstr "में प्रयुक्त"
 
 msgid "Used by"
 msgstr "द्वारा प्रयुक्त"

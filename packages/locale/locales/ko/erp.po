@@ -67,7 +67,7 @@ msgid "(excluded for this customer)"
 msgstr "(이 고객에게는 제외됨)"
 
 msgid "(first operation, none set)"
-msgstr ""
+msgstr "(첫 번째 공정, 설정 없음)"
 
 msgid "(inactive account)"
 msgstr "(비활성 계정)"
@@ -1159,7 +1159,7 @@ msgid "{count, plural, one {Select all matching rows (about #)} other {Select al
 msgstr "{count, plural, one {일치하는 모든 행 선택(약 #)} other {일치하는 모든 행 선택(약 #)}}"
 
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
-msgstr ""
+msgstr "{count, plural, one {단계 {steps}은(는) 기록될 때 자기 몫을 소모합니다.} other {단계 {steps}은(는) 기록될 때 각자의 몫을 소모합니다.}}"
 
 msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 msgstr "{count, plural, one {흐름에 경고 #건이 표시됩니다. 저장을 막지 않습니다.} other {흐름에 경고 #건이 표시됩니다. 저장을 막지 않습니다.}}"
@@ -1379,7 +1379,7 @@ msgid "{keptBy} kept this date. The earliest delivery date is {earliest}."
 msgstr "{keptBy}님이 이 날짜를 유지했습니다. 가장 빠른 납기일은 {earliest}입니다."
 
 msgid "{kitName} is supplied after this step."
-msgstr ""
+msgstr "{kitName}은(는) 이 단계 이후에 공급됩니다."
 
 msgid "{kpiLabel} by day"
 msgstr "일별 {kpiLabel}"
@@ -1588,7 +1588,7 @@ msgid "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 msgstr "{owed} × {itemLabel} — {borrower}은(는) {lender}에 {due}에 만기인 채무가 있습니다."
 
 msgid "{part} is not in {kitName}."
-msgstr ""
+msgstr "{part}은(는) {kitName}에 없습니다."
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# 부품} other {# 부품}}"
@@ -1633,7 +1633,7 @@ msgid "{quantity} in non-nettable storage, not planned against"
 msgstr "{quantity}이(가) MRP 제외 보관 위치에 있어 계획에 포함되지 않음"
 
 msgid "{quantity} of {required} {unit}"
-msgstr ""
+msgstr "{required} {unit} 중 {quantity}"
 
 msgid "{quantity} without a batch"
 msgstr "배치 없는 {quantity}"
@@ -1806,7 +1806,7 @@ msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} 
 msgstr "{unmappedTaxCodeCount, plural, one {먼저 남은 # 개의 세금 코드를 매핑하세요.} other {먼저 남은 # 개의 세금 코드를 매핑하세요.}}"
 
 msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr ""
+msgstr "{unplaced} 미배치: 키트와 함께 불출, 어떤 단계에서도 사용되지 않음"
 
 msgid "{unread} unread"
 msgstr "{unread} 미읽음"
@@ -1858,7 +1858,7 @@ msgid "% of Total"
 msgstr "전체의 %"
 
 msgid "→ Op {label} · {name}"
-msgstr ""
+msgstr "→ 공정 {label} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -2131,7 +2131,7 @@ msgid "A \"must match\" rule on this process blocks these from sharing a batch"
 msgstr "이 공정의 \"일치해야 함\" 규칙이 이들을 배치 공유에서 차단합니다"
 
 msgid "A {itemType} is not issued to a job."
-msgstr ""
+msgstr "{itemType}은(는) 작업 지시에 불출되지 않습니다."
 
 msgid "A 3D model the operator can turn around"
 msgstr "작업자가 회전할 수 있는 3D 모델"
@@ -3685,7 +3685,7 @@ msgid "Add an operation"
 msgstr "공정 추가"
 
 msgid "Add an operation to say where it is consumed."
-msgstr ""
+msgstr "소모 위치를 지정하려면 공정을 추가하세요."
 
 msgid "Add an operation to see it on the shop floor."
 msgstr "현장에서 확인하려면 공정을 추가하세요."
@@ -3856,7 +3856,7 @@ msgid "Add Journal Entry"
 msgstr "분개 추가"
 
 msgid "Add kit parts"
-msgstr ""
+msgstr "키트 부품 추가"
 
 msgid "Add Label Template"
 msgstr "라벨 템플릿 추가"
@@ -4406,7 +4406,7 @@ msgid "All Items"
 msgstr "모든 품목"
 
 msgid "All kits"
-msgstr ""
+msgstr "모든 키트"
 
 msgid "All locations"
 msgstr "모든 사업장"
@@ -6421,7 +6421,7 @@ msgid "Backflush"
 msgstr "백플러시"
 
 msgid "Backflush at Op {op}"
-msgstr ""
+msgstr "공정 {op}에서 백플러시"
 
 msgid "Backflush each material only from the storage unit on its material line, never from another storage unit."
 msgstr "각 자재는 해당 자재 라인의 보관 단위에서만 백플러시되며, 다른 보관 단위에서는 백플러시되지 않는다."
@@ -7219,7 +7219,7 @@ msgid "Buy and Make"
 msgstr "구매 및 사내 생산"
 
 msgid "Buy to order"
-msgstr ""
+msgstr "주문 시 구매"
 
 msgid "Buyer"
 msgstr "구매 담당자"
@@ -7617,7 +7617,7 @@ msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon이 저장된 클라이언트 시크릿을 읽을 수 없습니다. Ramp를 다시 연결하세요."
 
 msgid "Carbon draws stock as Op {op} records units."
-msgstr ""
+msgstr "Carbon은 공정 {op}이 수량을 기록할 때 재고를 차감합니다."
 
 msgid "Carbon field"
 msgstr "Carbon 필드"
@@ -16400,7 +16400,7 @@ msgid "Green"
 msgstr "녹색"
 
 msgid "Grid"
-msgstr ""
+msgstr "그리드"
 
 msgid "Grid layout"
 msgstr "그리드 레이아웃"
@@ -16553,7 +16553,7 @@ msgid "Hide instructions"
 msgstr "작업 지침 숨기기"
 
 msgid "Hide kit parts"
-msgstr ""
+msgstr "키트 부품 숨기기"
 
 msgid "Hide lines"
 msgstr "라인 숨기기"
@@ -18040,7 +18040,7 @@ msgid "Issue description"
 msgstr "이슈 설명"
 
 msgid "Issue its parts into this job"
-msgstr ""
+msgstr "이 작업 지시에 부품 불출"
 
 msgid "Issue material"
 msgstr "불출 자재"
@@ -18316,7 +18316,7 @@ msgid "Its operation is invisible, so jobs and quotes leave this step out too."
 msgstr "이 단계의 공정이 숨김 상태이므로 작업 지시와 견적서에서도 이 단계는 제외됩니다."
 
 msgid "Its own method makes it in this job. No stock is drawn."
-msgstr ""
+msgstr "자체 방법으로 이 작업 지시에서 생산됩니다. 재고는 차감되지 않습니다."
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "Ramp 앱이 교체되었거나 저장되지 않았습니다. Ramp를 다시 연결하세요."
@@ -18353,7 +18353,7 @@ msgid "Job completed successfully"
 msgstr "작업 지시 성공적으로 완료됨"
 
 msgid "Job completion draws what is left."
-msgstr ""
+msgstr "작업 지시 완료 시 남은 수량을 차감합니다."
 
 msgid "Job completions"
 msgstr "작업 지시 완료"
@@ -18621,16 +18621,16 @@ msgid "Kit"
 msgstr "키트"
 
 msgid "Kit {kitName}"
-msgstr ""
+msgstr "키트 {kitName}"
 
 msgid "Kit parts used here"
-msgstr ""
+msgstr "여기서 사용하는 키트 부품"
 
 msgid "Kit rack"
 msgstr "키트 랙"
 
 msgid "Kits"
-msgstr ""
+msgstr "키트"
 
 msgid "label"
 msgstr "라벨"
@@ -19649,7 +19649,7 @@ msgid "Loose Kit"
 msgstr "낱개 키트"
 
 msgid "Loose kit: a tote of parts"
-msgstr ""
+msgstr "낱개 키트: 부품 토트"
 
 msgid "Loss on Disposal"
 msgstr "처분 손실"
@@ -19797,7 +19797,7 @@ msgid "Made by MRP"
 msgstr "MRP에서 사내 생산됨"
 
 msgid "Made in this job"
-msgstr ""
+msgstr "이 작업 지시에서 생산"
 
 msgid "Made parts are left off picking lists"
 msgstr "제작 부품은 피킹 리스트에서 제외됩니다"
@@ -20387,7 +20387,7 @@ msgid "Materials Issued"
 msgstr "자재 출고"
 
 msgid "Materials layout"
-msgstr ""
+msgstr "자재 배치"
 
 msgid "Materials missing a Pull From"
 msgstr "출처가 없는 자재"
@@ -20860,7 +20860,7 @@ msgid "More records are waiting. Push again to continue."
 msgstr "더 많은 기록이 대기 중입니다. 계속하려면 다시 푸시하세요."
 
 msgid "More than {perKit} per kit is used."
-msgstr ""
+msgstr "키트당 {perKit}을(를) 초과하여 사용됩니다."
 
 msgid "More than one column fits. Choose one."
 msgstr "여러 열이 맞습니다. 하나를 선택하십시오."
@@ -22410,7 +22410,7 @@ msgid "No journal lines in scope for this period"
 msgstr "이 기간의 범위 내 전표 라인이 없음"
 
 msgid "No kit parts"
-msgstr ""
+msgstr "키트 부품 없음"
 
 msgid "No label templates. Every label prints with the built-in layout."
 msgstr "라벨 템플릿이 없습니다. 모든 라벨은 기본 제공 레이아웃으로 인쇄됩니다."
@@ -22636,7 +22636,7 @@ msgid "No parts changed."
 msgstr "변경된 부품이 없습니다."
 
 msgid "No parts on this method."
-msgstr ""
+msgstr "이 방법에는 부품이 없습니다."
 
 msgid "No parts or charges"
 msgstr "부품 또는 비용 없음"
@@ -22951,7 +22951,7 @@ msgid "No stock at this location"
 msgstr "이 위치에 재고가 없습니다"
 
 msgid "No stock movement"
-msgstr ""
+msgstr "재고 이동 없음"
 
 msgid "No stock on hand at this location."
 msgstr "이 사업장에 재고가 없습니다."
@@ -23192,7 +23192,7 @@ msgid "Non-Inventory"
 msgstr "비재고"
 
 msgid "Non-Inventory: Carbon marks it issued and moves no stock."
-msgstr ""
+msgstr "비재고: Carbon이 불출로 표시하며 재고를 이동하지 않습니다."
 
 msgid "Non-nettable"
 msgstr "MRP 제외"
@@ -24058,7 +24058,7 @@ msgid "Op {from} becomes Op {to}"
 msgstr "공정 {from}이 공정 {to}로 변경됨"
 
 msgid "Op {label}"
-msgstr ""
+msgstr "공정 {label}"
 
 msgid "Op {number}"
 msgstr "공정 {number}"
@@ -25598,13 +25598,13 @@ msgid "Pick an existing rule from the library or create a new one to start enfor
 msgstr "라이브러리에서 기존 규칙을 선택하거나 새 규칙을 만들어 이 항목에 대한 검사를 시작합니다."
 
 msgid "Pick from {binName}"
-msgstr ""
+msgstr "{binName}에서 피킹"
 
 msgid "Pick from its storage unit"
-msgstr ""
+msgstr "보관 단위에서 피킹"
 
 msgid "Pick from stock"
-msgstr ""
+msgstr "재고에서 피킹"
 
 msgid "Pick List"
 msgstr "피킹 목록"
@@ -27228,7 +27228,7 @@ msgid "Quantity must be greater than 0"
 msgstr "수량은 0보다 커야 합니다"
 
 msgid "Quantity of {part}"
-msgstr ""
+msgstr "{part}의 수량"
 
 msgid "Quantity on hand"
 msgstr "현재고"
@@ -28418,7 +28418,7 @@ msgid "Remove {name}"
 msgstr "{name} 제거"
 
 msgid "Remove {part}"
-msgstr ""
+msgstr "{part} 제거"
 
 msgid "Remove API key"
 msgstr "API 키 제거"
@@ -30438,7 +30438,7 @@ msgid "Scan a tracked entity to add the first sample column."
 msgstr "추적 대상을 스캔해 첫 번째 샘플 열을 추가하세요."
 
 msgid "Scan at Op {op}"
-msgstr ""
+msgstr "공정 {op}에서 스캔"
 
 msgid "Scan or choose a batch number"
 msgstr "배치 번호를 스캔하거나 선택하세요"
@@ -30742,7 +30742,7 @@ msgid "Search jobs or items"
 msgstr "작업 지시 또는 품목 검색"
 
 msgid "Search kits..."
-msgstr ""
+msgstr "키트 검색..."
 
 msgid "Search Linear issues"
 msgstr "Linear 이슈 검색"
@@ -32171,7 +32171,7 @@ msgid "Show keyboard shortcuts"
 msgstr "키보드 단축키 표시"
 
 msgid "Show kit parts"
-msgstr ""
+msgstr "키트 부품 표시"
 
 msgid "Show legend"
 msgstr "범례 표시"
@@ -32920,7 +32920,7 @@ msgstr "단계 {number}"
 
 #. placeholder {0}: formatQuantity(share)
 msgid "Step {number} ×{0}"
-msgstr ""
+msgstr "단계 {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "단계 {step} · {name}"
@@ -35423,10 +35423,10 @@ msgid "The operations and steps your parts move through"
 msgstr "부품이 이동하는 공정 및 단계"
 
 msgid "The operator scans the lot at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "작업자가 공정 {op}에서 로트를 스캔합니다. 공정 {op}은(는) 그 전까지 산출물을 기록하지 않습니다."
 
 msgid "The operator scans the serial at Op {op}. Op {op} records no output until then."
-msgstr ""
+msgstr "작업자가 공정 {op}에서 시리얼을 스캔합니다. 공정 {op}은(는) 그 전까지 산출물을 기록하지 않습니다."
 
 msgid "The operator's other actions are not in the preview."
 msgstr "작업자의 다른 작업은 미리보기에 포함되지 않습니다."
@@ -38497,7 +38497,7 @@ msgid "Use this when the invoice was entered in Carbon and the same bill is in R
 msgstr "송장을 Carbon에 입력했고 같은 청구서가 Ramp에도 있을 때 사용하세요. 다음 동기화 때 Carbon은 해당 청구서를 이 송장과 대조하고, 아무것도 전기하지 않은 채 Ramp에서 동기화됨으로 표시합니다. 이후 Ramp에서 하는 지불이 이 송장을 결제합니다."
 
 msgid "Used at"
-msgstr ""
+msgstr "사용 위치"
 
 msgid "Used by"
 msgstr "사용처"
