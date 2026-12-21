@@ -2634,8 +2634,7 @@ export const path = {
     // Reimbursements — employee expense payables imported from a spend tool.
     // The list lives under invoicing (it is an AP nav entry); the document is a
     // full page of its own, because the coding-line editor does not fit the
-    // Drawer detail convention (see
-    // .ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md).
+    // Drawer detail convention.
     reimbursement: (id: string) => generatePath(`${x}/reimbursements/${id}`),
     reimbursementEdit: (id: string) =>
       generatePath(`${x}/reimbursements/${id}/edit`),

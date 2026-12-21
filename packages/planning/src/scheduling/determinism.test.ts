@@ -26,7 +26,7 @@ import { assert, expect, it, vi } from "vitest";
  * as it places operations, so every helper below returns FRESH arrays/maps on
  * each call — a second run must never share state with the first.
  *
- * The dual-dates guard (spec 2026-08-15) also runs here: the backward need-by
+ * The dual-dates guard also runs here: the backward need-by
  * pass (`computeNeedByDates`, pure) runs over the SAME fixture inputs as
  * placement, so the suite can pin the hard rule: targets never influence
  * placement.
@@ -336,7 +336,7 @@ function normalize(
 
 // --- tests -------------------------------------------------------------------
 
-// --- dual-dates guard (spec 2026-08-15) --------------------------------------
+// --- dual-dates guard --------------------------------------
 
 // A Friday well inside the fixture windows (which end 2026-08-01).
 const JOB_DUE_DATE = "2026-03-06";

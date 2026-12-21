@@ -83,28 +83,22 @@ skills-lock.json
 # Shared: recommends the extensions the repo expects (Oxc, TypeScript 7).
 !.vscode/extensions.json
 
-# .ai/ scratch — runtime, not source
-.ai/scratch/
-.ai/daily-notes/
+# Specs, plans, run logs and research the skills write, and the harness's run
+# files (RUNS_DIR in packages/harness/src/layout.ts). Local, never committed.
+.ai/
 
 # Daily notes — runtime scratch, not source
 memory/daily-notes/
 
-# Loop run artifacts (@carbon/harness RUNS_DIR).
-# Volatile files (screenshots, raw event log) are excluded; durable run records
-# (binding, ledger, outcome) are committed back to main after each build so any
-# agent can inspect history and resume partial work without the worktree.
-.ai/runs/*/screenshots/
-.ai/runs/*/run.log.jsonl
-.ai/runs/*/.tmp/
-
-# Legacy llm/ — consolidated into .ai/ (docs, specs, runs)
+# Legacy llm/ — replaced by .ai/
 llm/
 
 # Generated MCP/Carbon API manifest — 1.3MB, rewritten wholesale on every run.
-# Produced by `pnpm generate:mcp` (postinstall + turbo). The committed record of
-# the published contract is its small companion, tool-manifest.digest.json.
+# Produced by `pnpm generate:mcp` (postinstall + turbo), with its one line per
+# operation companion, tool-manifest.digest.json, which CI compares with a pull
+# request's base (check.yml, API contract changes).
 apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json
+apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
 .vitest/
 
 # What a run of the browser tests leaves, with the signed-in session (tests/e2e/README.md)

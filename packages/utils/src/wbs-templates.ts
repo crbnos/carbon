@@ -6,7 +6,6 @@
 // the standard's Appendix A, B, C and F tables. 881F is a US Government work
 // with Distribution Statement A, so its element names ship as data. Building a
 // project from one inserts the rows with their codes pinned.
-// Spec: `.ai/specs/2026-10-12-wbs-interop-and-contract-financing.md` (Phase A)
 
 export type WbsTemplateRow = { code: string; name: string };
 

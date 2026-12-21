@@ -115,7 +115,7 @@ export type ScheduledOperation = Omit<BaseOperation, "priority"> & {
    * instant (ISO timestamp), not a business day. Null pre-placement and when
    * placement fails. Persisted to jobOperation."projectedCompletionAt";
    * `dueDate` is the backward need-by TARGET and is never written by the
-   * forward pass (spec 2026-08-15 dual dates).
+   * forward pass.
    */
   projectedCompletionAt?: string | null;
   priority: number | null;

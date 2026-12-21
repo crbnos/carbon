@@ -103,8 +103,8 @@ export function overrideSubject({
  * one whose level equals what the row inherits (`rowLevel` without the
  * person's own grant there) stores nothing. `addOnly` only raises a level
  * above what the person holds on the row today. The person's other grants are
- * kept, page overrides inside an edited module too: the spec gives the bulk
- * edit no "replace" meaning.
+ * kept, page overrides inside an edited module too: the bulk
+ * edit never replaces.
  */
 export function bulkEditGrants({
   chosen,

@@ -19,7 +19,7 @@ Three kinds:
 - Metadata mixed into the main form or displayed as a big key/value table in the content. → Properties panel.
 - Line items as a big editable spreadsheet in the content pane. → Explorer + Summary.
 - Wide-screen layouts that stretch forever. → capped `max-w-*`.
-- Everything on the first screen: a tab strip of 8 views, two header rows, a toolbar per concern, every control visible. → open in layers: the module sidebar, the list, the record (sidebar links + a one-line header), the page (one toolbar row), then menus and folded sections (projects rebuild, `.ai/plans/2026-10-12-projects-service-ui-rebuild.md`).
+- Everything on the first screen: a tab strip of 8 views, two header rows, a toolbar per concern, every control visible. → open in layers: the module sidebar, the list, the record (sidebar links + a one-line header), the page (one toolbar row), then menus and folded sections (projects rebuild).
 - A panel inside a panel (a record's detail opening as a right panel inside another workspace). → its own full-screen page with a breadcrumb back (the project element page).
 - A `Subheading` on every section of a page. → a plain `text-sm font-medium` heading; keep `Subheading` for the Properties title and reports.
 - Collapsible groups in a module sidebar. → plain, always-open groups (Brad, 2026-10-12).

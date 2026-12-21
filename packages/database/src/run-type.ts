@@ -2,11 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The two period runs on one engine (spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`
-// §6). A schedule row belongs to the lease run when it comes from a rental
-// agreement (operating rent, sales-type interest) or a lessee lease; every
-// other row (service-dated invoice lines, contracts) belongs to the revenue
-// recognition run.
+// The two period runs on one engine. A schedule row belongs to the
+// lease run when it comes from a rental agreement (operating rent, sales-type
+// interest) or a lessee lease; every other row (service-dated invoice lines,
+// contracts) belongs to the revenue recognition run.
 //
 // Client-safe: Kysely is a type import only. Every place that asks "which rows
 // does a run of this type claim", "what is it called" or "which sequence

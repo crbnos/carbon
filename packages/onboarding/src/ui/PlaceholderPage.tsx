@@ -8,7 +8,7 @@ import { LuHardHat } from "react-icons/lu";
 /**
  * Stub content for hub pages not yet built (everything beyond Start Here in P1).
  * The full IA shows in the sidebar; each page lands here until its real route
- * is implemented (P2–P4).
+ * is implemented.
  */
 export function PlaceholderPage({ title }: { title: string }) {
   return (

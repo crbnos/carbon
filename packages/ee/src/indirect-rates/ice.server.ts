@@ -4,8 +4,7 @@
 
 // The ICE schedules of one fiscal year (Government Contracting 5b). Each
 // schedule loads only what it needs, with the rate run's readers, and reads
-// each table once: never per contract or per year (B15).
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 14)
+// each table once: never per contract or per year.
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";

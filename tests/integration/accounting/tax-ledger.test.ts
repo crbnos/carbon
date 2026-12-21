@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Posting a document with a tax code writes the tax ledger beside its journal
-// (.ai/specs/2026-10-16-multi-jurisdiction-tax.md, "The tax subledger"), and a
-// void negates those rows.
+// Posting a document with a tax code writes the tax ledger beside its journal,
+// and a void negates those rows.
 
 import { parseDate } from "@internationalized/date";
 import {

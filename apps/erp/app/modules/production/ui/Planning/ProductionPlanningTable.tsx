@@ -96,7 +96,7 @@ import { path } from "~/utils/path";
 import type { ProductionPlanningItem } from "../../types";
 import { ProductionPlanningOrderDrawer } from "./ProductionPlanningOrderDrawer";
 
-/** A grid row with its persisted MRP worklist (spec §P1.7), rendered as the
+/** A grid row with its persisted MRP worklist, rendered as the
  *  Actions column + the item's expanded row. Every action is here whatever
  *  its date; the row's time fence decides what shows. */
 type PlanningRow = ProductionPlanningItem & {

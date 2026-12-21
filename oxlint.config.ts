@@ -34,7 +34,17 @@ const replacedImports = [
   },
   { name: "framer-motion", message: "Import from motion/react." }
 ];
-const ownedDependencies = [
+const ownedDependencies: {
+  name: string;
+  importNames?: string[];
+  message: string;
+}[] = [
+  {
+    name: "@lingui/core",
+    importNames: ["setupI18n"],
+    message:
+      "Use createI18n from @carbon/locale: it registers the message compiler, without which production shows `Delete {name}?` for a string missing from the catalog."
+  },
   {
     name: "ioredis",
     message:
@@ -334,6 +344,11 @@ export default defineConfig({
     {
       files: ["packages/files/**"],
       rules: { "no-restricted-imports": restrictImports("pdfjs-dist") }
+    },
+    {
+      // packages/form's test harness renders with no catalog, never in production.
+      files: ["packages/locale/**", "packages/form/src/behavior/**"],
+      rules: { "no-restricted-imports": restrictImports("@lingui/core") }
     },
     {
       files: ["apps/**"],

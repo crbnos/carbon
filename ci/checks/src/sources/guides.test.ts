@@ -45,9 +45,8 @@ describe("isFeatureDoc", () => {
     expect(isFeatureDoc("crates/optimize/docs/x.md")).toBe(true);
   });
 
-  it("is not the docs site, .ai/docs, a nested file or a non-Markdown file", () => {
+  it("is not the docs site, a nested file or a non-Markdown file", () => {
     expect(isFeatureDoc("docs/content/guide.md")).toBe(false);
-    expect(isFeatureDoc(".ai/docs/module-conventions.md")).toBe(false);
     expect(isFeatureDoc("packages/dev/docs/sub/x.md")).toBe(false);
     expect(isFeatureDoc("packages/dev/docs/x.mdx")).toBe(false);
     expect(isFeatureDoc("packages/dev/AGENTS.md")).toBe(false);

@@ -459,7 +459,7 @@ export namespace Rillet {
    * Per-line GL override on a credit-memo item. Same shape as an invoice
    * item's `revenue`; Carbon sets `account_code` to the memo's reason
    * account so the line is bound to it twice over (the product carries the
-   * same account — belt and braces, spec "Design Decisions").
+   * same account — belt and braces).
    */
   export const ItemRevenueSchema = z.object({
     account_code: z.string().optional(),

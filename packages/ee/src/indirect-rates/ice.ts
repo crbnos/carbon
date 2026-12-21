@@ -5,7 +5,6 @@
 // The pure builders of the Incurred Cost Electronic (ICE) schedules
 // (Government Contracting 5b). They read nothing: `ice.server.ts` loads their
 // input with the rate run's readers, and the CSV route encodes their output.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 14, B15)
 
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
@@ -96,7 +95,7 @@ function statementCells(line: IceStatementLine): (string | number)[] {
       : line.lineType === "Absorbed Overhead"
         ? `Absorbed overhead${line.accountName ? ` (${line.accountName})` : ""}`
         : (line.accountName ?? "");
-  // Absorbed overhead is shown, never claimed (B7).
+  // Absorbed overhead is shown, never claimed.
   const claimed =
     line.lineType === "Absorbed Overhead"
       ? 0
@@ -227,7 +226,7 @@ export function buildScheduleE({
 }
 
 // -----------------------------------------------------------------------------
-// Schedule G: the reconciliation of direct cost to the books (B15)
+// Schedule G: the reconciliation of direct cost to the books
 // -----------------------------------------------------------------------------
 
 export type DirectCostTotals = {
@@ -388,7 +387,7 @@ export function buildScheduleI({
   ratesByYear: Map<number, Map<string, number>>;
   contracts: (IceContract & {
     bucketsByYear: Map<number, ContractBuckets>;
-    /** The Overhead ledger rows of each year (B7). */
+    /** The Overhead ledger rows of each year. */
     absorbedByYear?: Map<number, number>;
     billed: number;
   })[];

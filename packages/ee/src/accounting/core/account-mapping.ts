@@ -112,7 +112,6 @@ export async function getCompanyGroupId(
  * non-account columns must match the /Account(Id)?$/ suffix the collector
  * relies on. A future default-account column named differently fails
  * typecheck here instead of silently escaping the required mapping set.
- * (Spec Appendix: .ai/specs/2026-08-02-accounting-sync-engine-v3.md.)
  */
 type AccountDefaultRow = Database["public"]["Tables"]["accountDefault"]["Row"];
 type AccountDefaultNonAccountColumns = "companyId" | "updatedBy";

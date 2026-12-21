@@ -210,8 +210,8 @@ type BulkActionRunContext = TableJobContext & {
 const LIST_KEY_PARAM = "listKey";
 
 /**
- * A bulk action with a background path (spec "Which bulk actions get the
- * background path"): who may run it on which lists, the params its route
+ * A bulk action with a background path: who may run it on which lists, the
+ * params its route
  * sends (checked when the job starts and again when it runs), and what it
  * does to one chunk of ids (at most 100). `run` throws only when nothing ran;
  * `carry` is what the previous chunk of the same run returned.

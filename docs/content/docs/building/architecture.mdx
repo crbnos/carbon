@@ -339,7 +339,8 @@ such as reordering, inline edits, or deletion. Fetcher submissions still trigger
 reference lists (items, customers, suppliers, people) are its live lists: read from IndexedDB first, then kept current
 through Supabase Realtime by `RealtimeDataProvider`. Ephemeral UI state uses zustand [[29]](#g29). User and permission data comes from route loaders.
 
-**Translations** use Lingui [[7]](#g7). Mark strings with `` t`...` `` or `<Trans>`, then run `pnpm lingui:extract`.
+**Translations** use Lingui [[7]](#g7). Mark strings with `` t`...` `` or `<Trans>`. A new string shows in English until a
+translation pull request adds it to the catalogs with `pnpm translate`.
 
 **MES uses the same stack with a flatter structure.** It has no `modules/` folder: services are in
 `apps/mes/app/services/`, all validators in one `models.ts`, routes are one flat level,

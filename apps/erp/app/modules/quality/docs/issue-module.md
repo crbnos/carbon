@@ -67,7 +67,6 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - The quality module: `apps/erp/app/modules/quality/AGENTS.md`
-- Disposition posting: `.ai/plans/2026-07-25-inspection-disposition-gl-posting.md`
 
 ## Code outside this folder
 

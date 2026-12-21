@@ -27,13 +27,12 @@ import { today } from "@internationalized/date";
  * becomes bounded staleness (≤ the cron interval) instead of permanent
  * loss.
  *
- * v5 (.ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md): the
- * sweep no longer carries its own diff rules. It converges subscriptions,
- * PAGES the candidate refs for its window (posted journals, posted
- * documents, posted payments, plus parked UNMAPPED_ACCOUNTS bills outside
- * the window), and hands every ref to the SAME `reconcileEntities` executor
- * the event path uses — one brain deciding, two callers waking it. Then it
- * drains (Xero's only periodic drain) and alerts on failures.
+ * v5: the sweep no longer carries its own diff rules. It converges
+ * subscriptions, PAGES the candidate refs for its window (posted journals,
+ * posted documents, posted payments, plus parked UNMAPPED_ACCOUNTS bills
+ * outside the window), and hands every ref to the SAME `reconcileEntities`
+ * executor the event path uses — one brain deciding, two callers waking it.
+ * Then it drains (Xero's only periodic drain) and alerts on failures.
  *
  * The window is deliberately short (SWEEP_LOOKBACK_DAYS) — history beyond
  * it is the explicit backfill's job, never a silent mass-push.

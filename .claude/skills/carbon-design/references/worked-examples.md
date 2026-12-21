@@ -63,7 +63,7 @@ These show the _reasoning_, not code to copy. Each walks the workflow from `SKIL
 
 ## Example 4 — Rebuilding a crowded module: the project workspace (2026-10-12)
 
-**Request (Brad):** "completely over the top, incoherent, and overly complicated … the ui should look extremely simple and unwrap like an onion to reveal necessary complexity." Plan: `.ai/plans/2026-10-12-projects-service-ui-rebuild.md` (its _Execution notes_ hold every later decision); rejected screens: `.ai/scratch/ui-reference/bad-*.jpg`.
+**Request (Brad):** "completely over the top, incoherent, and overly complicated … the ui should look extremely simple and unwrap like an onion to reveal necessary complexity."
 
 **What was there:** an 8-tab strip and about 28 header controls, a type-chip row, saved views, four layouts, a right panel inside the workspace for an element, `NumberField` boxes in the timesheet, a modal per rate row, dashed empty cards, striped bars, collapsible sidebar groups.
 

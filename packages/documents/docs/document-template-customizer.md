@@ -88,9 +88,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Editable texts: `.ai/specs/implemented/2026-11-04-editable-block-content.md`
-- One document's edits: `.ai/specs/implemented/2026-11-04-per-document-edits.md`
-- Approval signatures: `.ai/specs/implemented/2026-10-28-approval-signatures.md`
 - The package: `packages/documents/AGENTS.md`
 
 ## Code outside this folder

@@ -196,7 +196,7 @@ export function decideRecalcPricing(
   return { mode: "reprice", markups: effectiveDefaults };
 }
 
-// ── Lessor lease classification (spec §4) ──────────────────────────────────
+// ── Lessor lease classification ──────────────────────────────────
 // The shape activation stores on `rentalAgreementLine.classificationInputs`,
 // and the same shape computed here from the agreement terms for a Draft line,
 // so the line form and the Activate preview read one structure either way.
@@ -427,7 +427,7 @@ export type LeaseCommencementPreview = {
   sellingProfit: number;
 };
 
-/** The commencement journal of a Sale line (spec §4): Dr Net
+/** The commencement journal of a Sale line: Dr Net
  *  Investment NI, Dr COGS C − PVres, Cr Lease Revenue PVpay, Cr the unit at
  *  its carrying amount C. Balanced by construction. */
 export function leaseCommencementPreview(
@@ -1212,7 +1212,7 @@ export type DeliveryDateColumns = {
 
 /**
  * The columns one delivery date check writes on a sales order line, and
- * whether the write records a newly kept date (spec section 7):
+ * whether the write records a newly kept date:
  * 1. No result (the line is not checked): clear the result, keep who kept a
  *    date. Nothing is written when no result was stored either.
  * 2. Pending: the capacity check still runs; keep who kept a date.

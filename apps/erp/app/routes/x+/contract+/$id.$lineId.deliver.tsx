@@ -10,7 +10,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { path, requestReferrer } from "~/utils/path";
 
 /**
- * Deliver on a part CLIN (spec section 10.4): opens the contract's Draft
+ * Deliver on a part CLIN: opens the contract's Draft
  * delivery with this line on it, or makes one, then goes to it.
  */
 export async function action(args: ActionFunctionArgs) {

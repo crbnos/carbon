@@ -25,7 +25,7 @@ The spec is the build document. A large project starts with a design doc in Line
 | Cross-module behavior change       | Write spec                         |
 | Small bug fix or one-file refactor | Skip spec — use /root-cause + /fix |
 
-Lifecycle and naming rules live in `.ai/specs/AGENTS.md`. Read it once before your first spec.
+`.ai/` is git-ignored, so a spec stays on your machine. Share it as its `/explain` page or in Linear. Its `Status` goes draft → in-progress → implemented. What must outlive the build goes into tests, comments and guides, and what a reviewer needs into the PR body.
 
 ## Step 1: Scope the request
 
@@ -36,9 +36,10 @@ If the request is ambiguous, ask the user at most 3–4 focused questions coveri
 Run all of these before designing anything:
 
 ```bash
-ls .ai/specs/ .ai/specs/implemented/ .ai/specs/archived/ | grep -i {keyword}   # prior art — never duplicate a spec; archived = superseded, cite the replacement
+ls .ai/specs/ | grep -i {keyword}                           # a local spec to continue, not to duplicate
+git log --oneline --diff-filter=D --name-only -- '.ai/specs/*{keyword}*'   # older specs, now only in git history; read one: git show {commit}^:{path}
 cd tests && pnpm exec vitest list integration/{module}           # the module's rules, as test titles
-cat .ai/docs/module-conventions.md                          # module layout rules
+cat .claude/rules/module-files.md                           # module layout rules
 cat apps/erp/app/modules/{module}/AGENTS.md                 # for every module touched
 ```
 
@@ -97,7 +98,7 @@ When this skill runs inside an automated loop with no human available, **do not 
 
 ## Step 6: Write the spec
 
-Only now. Copy `.ai/specs/template.md` to `.ai/specs/{YYYY-MM-DD}-{slug}.md` (today's date, kebab-case slug) and fill every section, with the Step-5 resolutions baked into the design. Rules:
+Only now. Copy `.claude/skills/spec-writing/assets/template.md` to `.ai/specs/{YYYY-MM-DD}-{slug}.md` (today's date, kebab-case slug) and fill every section, with the Step-5 resolutions baked into the design. Rules:
 
 - Write every sentence in STE-80 from the first draft (`.claude/rules/writing-ste.md` → Write-time habits). Never ask the human to check the style.
 - Prose follows STE-80 (`.claude/rules/writing-ste.md`): short sentences, active voice, one term per concept. Tables over paragraphs for decisions. Step 8 does the STE-80 review pass; the spec is not final until it passes.
@@ -118,7 +119,7 @@ Choose the type with this table. The first row that matches wins.
 | a status or lifecycle | `stateDiagram-v2`, one edge per transition, labelled with its trigger |
 | work that moves between people, modules or services | `sequenceDiagram`, one participant per actor |
 | a changed calculation or behavior | `flowchart LR`, two `subgraph`s named Before and After, the same steps in each |
-| new or changed tables only | `erDiagram` (precedent: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`) |
+| new or changed tables only | `erDiagram` |
 | none of the above | `flowchart LR` of the main steps |
 
 Syntax rules — nothing in this repo validates Mermaid, and a broken diagram only shows as an error in a preview. Keep to these:
@@ -142,7 +143,7 @@ Writing the spec sometimes surfaces questions Step 4 missed. When that happens:
 
 ## Step 8: Finalize
 
-After every question is resolved: add a changelog entry, set status per `.ai/specs/AGENTS.md`.
+After every question is resolved: add a changelog entry and set the status.
 
 Then do the STE-80 review pass (`.claude/rules/writing-ste.md` → Enforcement). Do it again after every later edit, including edits from `/grill`, `/plan` corrections and subagent results.
 

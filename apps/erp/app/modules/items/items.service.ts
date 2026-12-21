@@ -7727,7 +7727,7 @@ export async function deleteChangeNotice(
 }
 
 // -----------------------------------------------------------------------------
-// Stage transition — the single guarded writer (G8), a compare-and-swap (G2).
+// Stage transition — the single guarded writer, a compare-and-swap.
 // Forward-only (changeOrderStatus).
 // -----------------------------------------------------------------------------
 export const changeNoticeUpdatedElsewhere =
@@ -9038,7 +9038,7 @@ export async function removeChangeNoticeAffectedItem(
 // =============================================================================
 // Change Notices — item traceability reads (part/tool ↔ CO) and the linked-NCR
 // reverse view. Kept as its own section of items.service.ts to keep each area
-// focused and under the module's 1000-line budget (G4).
+// focused and under the module's 1000-line budget.
 // =============================================================================
 
 /**
@@ -9108,7 +9108,7 @@ export async function getChangeNoticesForNonConformance(
 // =============================================================================
 // Change Notices — Actions (freeform tasks; reuse changeOrderActionTask). Any
 // user, any stage; non-gating. Kept as its own section of items.service.ts to
-// keep each area focused and under the module's 1000-line budget (G4).
+// keep each area focused and under the module's 1000-line budget.
 // =============================================================================
 export async function getChangeNoticeActions(
   client: SupabaseClient<Database>,
@@ -11247,9 +11247,9 @@ export async function notifyChangeNoticeTransition(args: {
 // applyChangeNotice — the top-to-bottom "release", run on the Implementation →
 // Done transition (this function IS that transition). It materializes each
 // affected item's CO-staged end-state onto a NEW inactive revision, activates
-// it, then auto-writes the oldRev → newRev supersession (Q1/Q2/Q5).
+// it, then auto-writes the oldRev → newRev supersession.
 //
-// Atomicity (G2): createRevision + activateMethodVersion call the get-method /
+// Atomicity: createRevision + activateMethodVersion call the get-method /
 // convert operations, each of which commits its own transaction, so this CANNOT
 // be one Kysely transaction. The apply is therefore an idempotent, CAS-guarded orchestration:
 //   - PER-AFFECTED-ITEM idempotency: each changeOrderAffectedItem gets its

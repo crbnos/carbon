@@ -559,7 +559,7 @@ function ContractCard({
     >
       <div className="@container flex flex-col gap-3">
         {/* Billing lines need the contract currency to be the base
-            currency (P5). */}
+            currency. */}
         <FundingBar
           position={{
             billed: contract.billed ?? 0,

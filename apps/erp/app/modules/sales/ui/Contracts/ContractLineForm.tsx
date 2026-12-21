@@ -131,7 +131,7 @@ const ContractLineForm = ({
   const [itemId, setItemId] = useState(initialValues.itemId ?? "");
   const [items] = useItems();
   // A project contract's CLIN may name a part (a prototype): its quantity is
-  // the units to deliver (spec section 10).
+  // the units to deliver.
   const isPartLine =
     billingBasis === "Project" &&
     items.find((item) => item.id === itemId)?.type === "Part";
@@ -208,7 +208,7 @@ const ContractLineForm = ({
   const billingMethodLabels = useBillingMethodLabels(billingBasis);
 
   // A billing line bills project work: no quantity, rate or schedule. The
-  // revenue methods follow the billing method (plan decision P6); Percent
+  // revenue methods follow the billing method; Percent
   // Complete on a Fixed line also needs a billing element. Every line of a
   // project contract is One-time at quantity 1: a Fixed Price line is its
   // price.

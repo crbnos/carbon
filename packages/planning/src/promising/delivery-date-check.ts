@@ -110,7 +110,7 @@ const later = (a: string, b: string) => (a > b ? a : b);
 const earlier = (a: string, b: string) => (a < b ? a : b);
 
 /**
- * Decide one line's delivery date (spec section 3). Outside the fence a line
+ * Decide one line's delivery date. Outside the fence a line
  * passes: the factory still has the time to buy and make it. Inside it,
  * stock can cover a Pull from Inventory line, the shop's capacity can cover a
  * made line, and otherwise the earliest date is the fence. No earliest date
@@ -257,7 +257,7 @@ export type ExtraDemand = {
 };
 
 /**
- * Check each line's promised date (spec sections 2–5). Reads lead times and
+ * Check each line's promised date. Reads lead times and
  * stock once for all the lines. Lines of one item and location claim free
  * stock in promised-date order, so two lines never both take the same stock.
  * With `capacity: "defer"`, a line that needs the capacity simulation comes

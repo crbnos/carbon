@@ -3,10 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Sales and purchase invoices of a company whose optional account defaults
-// are empty (.ai/specs/implemented/2026-10-08-accounting-cutover.md section
-// 1): a default with no fallback becomes a stand-in line before the cutover,
-// a default with a fallback uses it in both states, and a default a schedule
-// row needs refuses the posting in both states.
+// are empty: a default with no fallback becomes a stand-in line before the
+// cutover, a default with a fallback uses it in both states, and a default a
+// schedule row needs refuses the posting in both states.
 
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
 import {

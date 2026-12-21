@@ -46,7 +46,7 @@ export default function ProjectBillingLines({
 }) {
   const { t } = useLingui();
   const { company } = useUser();
-  // Billing lines need the contract currency to be the base currency (P5).
+  // Billing lines need the contract currency to be the base currency.
   const currencyCode = company.baseCurrencyCode ?? "USD";
   const formatPercent = usePercentFormatter();
   // A Right to Invoice line has no progress: it recognizes what it bills.

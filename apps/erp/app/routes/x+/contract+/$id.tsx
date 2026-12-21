@@ -190,7 +190,7 @@ export async function loader({
   const isDraft = current.status === "Draft";
   const today = datetime.today(timeZone).toString();
 
-  // Plan decision 2: an unedited Draft's schedule is never stored — it is
+  // An unedited Draft's schedule is never stored — it is
   // planned live from the lines, so a line edited anywhere (MCP included)
   // can never leave a stale schedule behind. The first edit, or Confirm,
   // persists it.
@@ -294,7 +294,7 @@ export async function loader({
     creditMemoLinks[memo.id] = memo;
   }
 
-  // Revenue preview (plan decision 1): each line's scheduled total spread
+  // Revenue preview: each line's scheduled total spread
   // over its revenue dates, and the month-by-month position that follows.
   const rows = scheduleRows({ computedSchedule, schedule: invoices, credits });
   const netByLine = new Map<string, number>();
@@ -344,7 +344,7 @@ export async function loader({
     revenueLines
   );
 
-  // The revenue plan (plan D1): the stored rows once a revenue edit or
+  // The revenue plan: the stored rows once a revenue edit or
   // Confirm has written them, else planned live from what each line bills —
   // the same way the server function would store it.
   const billedTotals = new Map(

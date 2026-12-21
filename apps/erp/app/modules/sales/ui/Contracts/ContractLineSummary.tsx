@@ -149,7 +149,7 @@ export default function ContractLineSummary({
     </span>
   ) : null;
 
-  // The CLIN's one next action (D35): Build, then Deliver.
+  // The CLIN's one next action: Build, then Deliver.
   const nextStep = prototype
     ? contractLineNextStep(
         { isPart: true, quantity: Number(line.quantity) },

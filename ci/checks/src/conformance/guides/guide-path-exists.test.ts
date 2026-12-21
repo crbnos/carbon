@@ -14,7 +14,7 @@ const found = (file: string, contents: string) =>
           "packages/jobs/src/inngest/client.ts",
           "packages/dev/scripts/build.sh"
         ],
-        generated: ["packages/documents/src/pdf/fonts.data.ts"]
+        generated: ["packages/documents/src/pdf/fonts.data.ts", ".ai"]
       }
     })
     .map((v) => `${v.file}:${v.line} ${v.snippet}`);
@@ -55,13 +55,22 @@ describe("guide-path-exists", () => {
     ).toEqual([]);
   });
 
+  it("guide-path-exists flags a file in the git-ignored .ai folder, not the folder", () => {
+    expect(
+      found(
+        "packages/query/AGENTS.md",
+        "- Specs stay in `.ai/`.\n- The design: `.ai/specs/2026-10-04-cache.md`\n"
+      )
+    ).toEqual(["packages/query/AGENTS.md:2 .ai/specs/2026-10-04-cache.md"]);
+  });
+
   it("skips globs, placeholders, commands and paths outside the repo roots", () => {
     expect(
       found(
         "AGENTS.md",
         [
           "`apps/erp/app/modules/{module}/` `packages/**/x.ts` `apps/<app>/`",
-          "`apps/erp/app/routes/x+/$id.tsx` `cd ci/checks && pnpm test` `.ai/plans/x.md`"
+          "`apps/erp/app/routes/x+/$id.tsx` `cd ci/checks && pnpm test` `/etc/hosts`"
         ].join("\n")
       )
     ).toEqual([]);

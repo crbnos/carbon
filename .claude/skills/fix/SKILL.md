@@ -74,7 +74,7 @@ Create `.ai/runs/{date}-{slug}.md` before the **first selected phase** (phase 1 
 - {READY / committed SHA / PR link / BLOCKED + why}
 ```
 
-Update it at each phase transition, when the instrument branch resolves, and on any hard stop. The run log lives in `.ai/runs/`, never in the product tree: commit it on the branch and delete it before the PR is ready.
+Update it at each phase transition, when the instrument branch resolves, and on any hard stop. The run log lives in `.ai/runs/`, which is git-ignored: copy its Evidence into the PR body.
 
 ## Running the phases
 

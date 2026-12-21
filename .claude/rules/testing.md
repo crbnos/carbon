@@ -17,7 +17,7 @@ Applies when you write, review or delete a test, and when you decide whether a t
 2. What is the seam? One of the homes below. Not a private helper, not the call shape between two of our modules.
 3. Where do the expected values come from? A worked example, a literal computed by hand, the spec, or an identity that must hold (debits = credits). Never the formula the code uses.
 
-If you cannot answer all three, the test is a scratch proof. Keep it in your scratchpad or `.ai/runs/`, not the repo.
+If you cannot answer all three, the test is a scratch proof. Keep it in your scratchpad or `.ai/`, which is git-ignored.
 
 ## Where a check lives
 

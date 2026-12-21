@@ -52,7 +52,7 @@ type ElementEarnedValueProps = {
   isDisabled: boolean;
 };
 
-/** True when a control account is an ancestor of the element (C7). */
+/** True when a control account is an ancestor of the element. */
 function hasControlAccountAbove(elementId: string, elements: ListElement[]) {
   const byId = new Map(elements.map((e) => [e.id, e]));
   const seen = new Set<string>([elementId]);

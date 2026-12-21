@@ -74,7 +74,6 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Design records
 
-- `.ai/specs/2026-08-19-licensing-entitlement-system.md`
 - `.claude/rules/commercial-licensing.md`
 - `packages/stripe/AGENTS.md`, `packages/ee/AGENTS.md`
 

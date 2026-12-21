@@ -50,7 +50,7 @@ export default function BillableItemActionModal({
 }) {
   const { t } = useLingui();
   const { company } = useUser();
-  // Billing lines need the contract currency to be the base currency (P5).
+  // Billing lines need the contract currency to be the base currency.
   const currencyCode = company.baseCurrencyCode ?? "USD";
   const decimals = useCurrencyDecimals(currencyCode);
   const fetcher = useAction<{ error?: { message: string } | null }>({

@@ -123,7 +123,7 @@ Centered `max-w-[80rem] p-4`: header Card (name + ⋮ + `CardAttributes` strip o
 
 - **Header** — `DocumentPageHeader`: flat (no Card), pinned, a bottom rule only once content scrolls under it. ID (`Heading h2`) + `Copy` + ⋯ menu + status left; outputs then lifecycle actions right, exactly one `primary` (the next step), hidden once it can no longer apply; a muted `meta` line under the ID ("Created 3 days ago by X · Posted Sep 30 by Y").
 - **Body** — the record's own fields laid flat (`ValidatedForm` with no Card, grids on container queries), then the work (lines, notes) as Cards. Line rows size by their own width (`@container`), never by the viewport — the pane is resizable.
-- **Side panel** — `DocumentSidebar`: **Documents** (one untitled `RelatedDocumentGroup` of `RelatedDocument` rows: counterparty, source, downstream with status, then files as `external` rows) and **Activity** (the inline `AuditLogFeed`), Activity only for audit-logged entities. Cross-link buttons and the ⋯ History item do not exist here. Exemplar: `routes/x+/shipment+/$shipmentId.tsx` + `modules/inventory/ui/Shipments/Shipment{Header,Documents,Form}.tsx`. Rollout notes: `.ai/plans/implemented/2026-10-02-document-page-layout.md`.
+- **Side panel** — `DocumentSidebar`: **Documents** (one untitled `RelatedDocumentGroup` of `RelatedDocument` rows: counterparty, source, downstream with status, then files as `external` rows) and **Activity** (the inline `AuditLogFeed`), Activity only for audit-logged entities. Cross-link buttons and the ⋯ History item do not exist here. Exemplar: `routes/x+/shipment+/$shipmentId.tsx` + `modules/inventory/ui/Shipments/Shipment{Header,Documents,Form}.tsx`.
 
 ## 8. Archetype F — Settings preference page
 

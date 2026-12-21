@@ -7,9 +7,8 @@ import type { AssemblyGraphIndex } from "./graph";
 import type { Motion, Vec3 } from "./types";
 
 /**
- * plan.json as written by the geometry service /plan endpoint (see
- * .ai/specs/2026-07-04-animated-work-instructions-contracts.md). Keys join against
- * graph.json nodeIds and GLB extras. Version 2 adds tiers, forward
+ * plan.json as written by the geometry service /plan endpoint. Keys join
+ * against graph.json nodeIds and GLB extras. Version 2 adds tiers, forward
  * verification, subassembly groups, and rigid merges; all new fields are
  * optional so version-1 files keep parsing.
  */

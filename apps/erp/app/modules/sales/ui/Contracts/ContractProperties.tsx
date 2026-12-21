@@ -744,8 +744,7 @@ const ContractProperties = () => {
 };
 
 /**
- * The R&D tax facts of a contract (Government Contracting 5d): funded
- * research (Default follows decision D10) and the two tests of
+ * The R&D tax facts of a contract: funded research and the two tests of
  * §41(d)(4)(H). Editable in any status: they are tax facts, not terms.
  */
 function ContractResearchFlags({

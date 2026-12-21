@@ -66,7 +66,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- `.ai/specs/implemented/2026-07-30-workflows-engine.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
 - Run history, redaction, retention: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
 

@@ -1675,7 +1675,7 @@ function ComponentRow({
             className={cn(
               "truncate text-xs",
               // Mismatch stands out via full-strength text + the explicit "≠"
-              // clause below — no colored status text (see .ai/ds-rules.md)
+              // clause below — no colored status text
               quantityMismatch ? "text-foreground" : "text-muted-foreground"
             )}
             title={mapping.item.name ?? undefined}

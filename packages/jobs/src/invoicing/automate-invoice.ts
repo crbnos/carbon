@@ -6,8 +6,6 @@
 // it or send it through Stripe. Source-agnostic — rental agreements and AR
 // contracts — so a source only drafts invoices and declares its holds;
 // posting, sending and the sent stamps happen here.
-// Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part II,
-// `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III
 
 import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";

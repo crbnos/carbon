@@ -67,6 +67,5 @@ pnpm exec turbo run typecheck --filter=@carbon/query
 
 ## Design records
 
-- The design and its decisions: `.ai/specs/2026-10-04-client-query-cache-and-realtime-broadcast.md`
 - `.claude/rules/clientAction-patterns.md`, `.claude/rules/realtime-system.md`
 - The `realtime.messages` policies: `.claude/rules/authz-manifest.md`

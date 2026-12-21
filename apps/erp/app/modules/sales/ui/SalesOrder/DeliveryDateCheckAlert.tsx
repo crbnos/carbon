@@ -25,8 +25,8 @@ type DeliveryDateCheckAlertProps = DeliveryDateCheckLine & {
 };
 
 /**
- * Shows the delivery date check of the line the form holds (spec "UI Changes"
- * item 3); `useDeliveryDateCheck` asks the server. It warns and offers the
+ * Shows the delivery date check of the line the form holds;
+ * `useDeliveryDateCheck` asks the server. It warns and offers the
  * earliest date; it never blocks the save. Saving with the warning shown keeps
  * the date, and the server records who kept it and when. A check that takes a
  * moment shows a spinner; at the Capacity level it says the shop's schedule is

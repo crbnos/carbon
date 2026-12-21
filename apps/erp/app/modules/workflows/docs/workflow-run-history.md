@@ -65,7 +65,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/implemented/2026-07-31-workflows-run-history.md`
 - Module guide: `apps/erp/app/modules/workflows/AGENTS.md`
 - Engine: `packages/jobs/src/workflows/docs/workflow-engine.md`
 

@@ -2,12 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Closing a project (audit `.ai/runs/2026-10-22-project-accounting-audit.md`
-// D11): a Contract project's Project WIP that no progress contract line
-// owns moves to cost of goods sold in one journal, each ledger row once; a
-// row a Right to Invoice line owns stays for the revenue run. Close refuses
-// a project that still holds stock, has a borrow not paid back, or has an
-// asset under construction.
+// Closing a project: a Contract project's Project WIP that no progress contract
+// line owns moves to cost of goods sold in one journal, each ledger row once; a
+// row a Right to Invoice line owns stays for the revenue run. Close refuses a
+// project that still holds stock, has a borrow not paid back, or has an asset
+// under construction.
 
 import {
   type BillingCompany,

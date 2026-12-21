@@ -194,7 +194,7 @@ export async function runMrp(
       );
 
       try {
-        // Persist the planning action messages (spec §P1) in their own atomic
+        // Persist the planning action messages in their own atomic
         // transaction AFTER the forecast/actual write commits — the planning
         // RPCs it reads see only committed data. Errors PROPAGATE: the run must
         // not report success with stale actions (forecasts are committed and
@@ -718,7 +718,7 @@ async function loadMrpInputs(
   if (supplyActualsError) throw supplyActualsError;
 
   // ──────────────────────────────────────────────────────────────
-  // MRP v2: the inputs of planned orders (spec §2a). Every read is
+  // MRP v2: the inputs of planned orders. Every read is
   // company-wide, like every other read of the run: `runMrp` plans the
   // whole company whatever the payload's `type`, so the plannedOrder diff
   // in Phase 7 covers every location of the company.

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /**
- * Journal posting-disposition backfill (spec I1 missed-event repair).
+ * Journal posting-disposition backfill: repairs a missed event.
  *
  * Every posted journal since `postingSync.syncFromDate` must carry an operation
  * row: a pushable journal whose event was missed is enqueued, and a

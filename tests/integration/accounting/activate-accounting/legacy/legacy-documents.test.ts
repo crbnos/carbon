@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Legacy invoices dated on or after the cutover (spec section 5a). A company
+// Legacy invoices dated on or after the cutover. A company
 // with no cutover posts a sales invoice and a purchase invoice after the
 // cutover date, and their journals are deleted, as the reset deleted them.
 // The enable writes them again: line for line what the posting wrote, so the

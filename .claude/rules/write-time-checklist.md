@@ -33,7 +33,7 @@ The commit fails on these; do not re-answer them. If a check fires, fix the code
 
 ## Docs, in the same commit
 
-- A new file in a subsystem joins its rule's `paths:`. A new export, table, column or `ui/` file gets its AGENTS.md line. A new enum value, sibling or redefined function updates every list and "newest definition" pointer. A rename is grepped across `.ai/`, `.claude/rules/`, `**/AGENTS.md`, `docs/content` and migration comments. [keep-sources-in-sync]
+- A new file in a subsystem joins its rule's `paths:`. A new export, table, column or `ui/` file gets its AGENTS.md line. A new enum value, sibling or redefined function updates every list and "newest definition" pointer. A rename is grepped across `.claude/rules/`, `**/AGENTS.md`, `docs/content` and migration comments. [keep-sources-in-sync]
 - Comments state the design reason, not a number that will rot. A comment that names a code path names one that exists.
 
 ## Tests, written first

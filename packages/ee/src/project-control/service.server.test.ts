@@ -175,7 +175,7 @@ describe("computeProjectEarnedValue", () => {
       bac: 10000,
       bcws: 5000,
       bcwp: 5000,
-      // ACWP is the direct cost of the subtree; burden stays out (C3).
+      // ACWP is the direct cost of the subtree; burden stays out.
       acwp: 4000,
       acwpHours: 40,
       baselineId: "pb1"

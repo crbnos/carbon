@@ -77,7 +77,7 @@ export async function buildCompanyBackup(
      * Exclude (and record in `manifest.excludedRows`) rows whose NOT-NULL FK
      * escapes company scope, plus rows depending on them. Default false =
      * refuse: the guard is a tenant-leak detector, and skipping is a
-     * user-confirmed recovery after a visible failure (spec 2026-09-01).
+     * user-confirmed recovery after a visible failure.
      */
     skipCorrupted?: boolean;
     /** Live progress of the table-dump phase (`tables`). Throttled by the caller. */

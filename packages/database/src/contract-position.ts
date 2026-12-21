@@ -10,13 +10,12 @@
 // account a movement hits.
 //
 // Both pools are kept in contract currency and in base. Base is carried at a
-// weighted-average rate per pool (SAP RAR; .ai/research/contract-exchange-rates.md
-// open question 7): drawing on a pool takes its carried base, adding to it
-// takes the movement's own rate. When the other side of the entry is a
-// receivable (an invoice or a credit), the receivable is at the document's
-// rate and the difference is realized FX — never revenue. When it is revenue
-// (the recognition run), revenue takes exactly the base the pools move.
-// Plan: `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part IV (D3, D4)
+// weighted-average rate per pool (as SAP RAR does): drawing on a pool takes its
+// carried base, adding to it takes the movement's own rate. When the other side
+// of the entry is a receivable (an invoice or a credit), the receivable is at
+// the document's rate and the difference is realized FX — never revenue. When
+// it is revenue (the recognition run), revenue takes exactly the base the pools
+// move.
 
 import { toBaseAmount } from "./accounting-currency.ts";
 import { EPSILON, round } from "./precision.ts";

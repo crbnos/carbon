@@ -2,10 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The document-level items open at the cutover
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 4):
-// receivables, payables, employee reimbursements, unapplied credit, deposits,
-// received-not-invoiced, invoiced-not-received, work in progress, deferred revenue and lease net
+// The document-level items open at the cutover: receivables, payables, employee
+// reimbursements, unapplied credit, deposits, received-not-invoiced,
+// invoiced-not-received, work in progress, deferred revenue and lease net
 // investment.
 
 import { sql } from "kysely";

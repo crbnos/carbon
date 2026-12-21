@@ -148,9 +148,9 @@ export type ResolvedPlan = {
 };
 
 /**
- * RESUME, deterministically: a prior non-shipped run on this branch left its
- * full plan (tasks + statuses) in `outcome.json`, which is committed with the
- * branch. Re-dispatching the same binding picks the plan back up — concluded
+ * RESUME, deterministically: a prior non-shipped run in this worktree left its
+ * full plan (tasks + statuses) in `outcome.json` (git-ignored, so a new worktree
+ * plans afresh). Re-dispatching the same binding picks the plan back up — concluded
  * tasks (`done`/`flagged`) are skipped without spending a session, pending and
  * failed ones re-run. No re-planning, no model judgment, no outer-loop smarts
  * required: "run it again" is always the right recovery move.

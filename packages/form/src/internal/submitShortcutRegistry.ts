@@ -43,7 +43,7 @@ export function isSubmitShortcutOwner(
 
 /**
  * Pure decision core for the save-shortcut guard — exported for tests.
- * Truth table (see the spec's acceptance criteria):
+ * Truth table:
  * - focus inside a form → fire only for that form's OWNER Submit (the
  *   first-mounted active one, so a form with "Save" + "Save & continue"
  *   submits once, not twice)

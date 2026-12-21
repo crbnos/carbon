@@ -65,4 +65,3 @@ pnpm exec turbo run typecheck --filter=@carbon/env
 ## Design records
 
 - `.claude/rules/environment-configuration.md` — the files, the URLs, who writes `.env.local`.
-- Flags: `.ai/specs/implemented/2026-10-28-feature-flags.md`

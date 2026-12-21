@@ -5,7 +5,6 @@
 // WBS codes of a project's element tree. Only a pinned code is stored
 // (`projectElement.wbsCode`); every other code is derived from the element's
 // position, so a move renumbers derived codes and never a pinned one.
-// Spec: `.ai/specs/2026-10-12-wbs-interop-and-contract-financing.md` (Phase A)
 
 export type WbsNode = {
   id: string;

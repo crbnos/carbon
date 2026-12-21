@@ -2213,8 +2213,7 @@ export async function upsertReportPin(
  * Manual accounting work — journal entries, period lock and close,
  * depreciation and recognition runs, intercompany matching and eliminations —
  * runs only after the company's accounting cutover. Before it, journals are
- * Provisional and count nowhere, so this work would have no effect
- * (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1).
+ * Provisional and count nowhere, so this work would have no effect.
  */
 export const ACCOUNTING_NOT_STARTED =
   "Set up accounting before you post journals, runs or period closes.";
@@ -2266,7 +2265,6 @@ export async function requireGroupAccountingCutover(
 }
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 // RPCs defined in migration 20260809184714_dimensional-pivot-reporting.sql.
 
 /**
@@ -5316,7 +5314,7 @@ export type PeriodCloseTaskView = PeriodCloseTaskRow & {
 /**
  * Pure: which active definitions still need a task row for this period. Drives
  * idempotent instantiation — re-running with the instances already present
- * returns nothing to create (acceptance criterion 6).
+ * returns nothing to create.
  */
 export function checklistTasksToCreate<T extends { id: string }>(
   definitions: T[],
@@ -5402,7 +5400,7 @@ export function evaluateCloseChecklist(
       : null;
 
   // Auto tasks whose derived state differs from what is persisted get flushed
-  // to the DB at close time (acceptance criterion 10).
+  // to the DB at close time.
   const autoTaskStates = views
     .filter((v) => v.taskType === "Auto" && v.status !== v.effectiveStatus)
     .map((v) => ({ id: v.id, status: v.effectiveStatus }));
@@ -9813,7 +9811,7 @@ export type LeaseNetInvestment = {
 };
 
 /**
- * The lessor's net investment in sales-type leases as of `asOf` (spec §4).
+ * The lessor's net investment in sales-type leases as of `asOf`.
  * Per commenced Sale line still live on that date (Pending / On Rent,
  * or returned after it): the net investment at commencement, less the
  * principal of every schedule line the recognition run has posted up to
@@ -10010,7 +10008,7 @@ export type LeaseLiabilities = LeaseLiabilitySummary & {
 };
 
 /**
- * The lessee's Lease Liabilities report (spec §11, ASC 842-20-50): the
+ * The lessee's Lease Liabilities report (ASC 842-20-50): the
  * balances, maturity analysis and weighted averages as of `asOf`
  * (`summarizeLeaseLiabilities`), and the lease cost and cash paid for
  * `[from, to]` (`summarizeLeaseCosts`). `from` defaults to the first day of
@@ -10803,7 +10801,7 @@ export async function getCapitalizationCost(
 }
 
 // /********************************************************\
-// *        Posting-sync completeness (spec v3, I1)         *
+// *               Posting-sync completeness                *
 // \********************************************************/
 
 export type JournalSyncCompleteness = {
@@ -11031,7 +11029,7 @@ export async function getJournalSyncCompleteness(
 }
 
 // /********************************************************\
-// *        Sync tie-out (spec v3 §5, delivered v4 P3)      *
+// *                      Sync tie-out                      *
 // \********************************************************/
 
 /**
@@ -12432,10 +12430,9 @@ export async function postDepreciationRun(
 }
 
 // ── Revenue recognition runs ─────────────────────────────────────────────────
-// Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I §1. Proposals are
-// built by the `propose-revenue-recognition-run` server function (shared with the Inngest job);
-// posting and deletion are human actions and live here, beside the
-// depreciation-run posters they mirror.
+// Proposals are built by the `propose-revenue-recognition-run` server function
+// (shared with the Inngest job); posting and deletion are human actions and
+// live here, beside the depreciation-run posters they mirror.
 
 export type RevenueRecognitionDimensionIds = {
   customer?: string;
@@ -12580,7 +12577,7 @@ export async function postRevenueRecognitionRun(
             .executeTakeFirst();
     // Only a contract month's Deferral or Accrual row names its month row; a
     // Cost Relief or Loss Provision row is written with the line and no month
-    // row by design (Phase 4b decision R6).
+    // row by design.
     const drifted = rows.some(
       (row) =>
         row.scheduleStatus !== "Planned" ||
@@ -14023,7 +14020,7 @@ export function statusAfterCostAdjustment(args: {
   return remaining - residual > EPSILON ? "Active" : args.status;
 }
 // The single write path for moving value between inventory and the fixed
-// asset register (spec §2, "Fleet bridge"). Five actions, each creating and
+// asset register. Five actions, each creating and
 // posting one `fixedAssetTransfer` document in ONE transaction:
 //
 //   capitalize     stock → asset at the unit's carrying cost (the serial is
@@ -23054,7 +23051,7 @@ async function recostProjectIssues(
     [...recostByCostLedger.keys()],
     ROWS_PER_STATEMENT
   )) {
-    // An issue of stock charged at receipt (C2) also wrote a relocation
+    // An issue of stock charged at receipt also wrote a relocation
     // pair: never its inventory side, and one ledger row per cost row (the
     // ordinary row, else the pair's project side), so a delta counts once.
     const { rows } = await sql<ProjectLedgerRow & { costLedgerId: string }>`
@@ -23959,7 +23956,7 @@ export type RunRowSynthesizer = (
 /**
  * Accrues earned-but-unbilled operating rent for the calendar month ending
  * `periodEnd` (Dr contract asset / Cr rental income), so the month's rental
- * revenue is right whenever the invoice for it posts. Spec §3, Decision 7.
+ * revenue is right whenever the invoice for it posts.
  *
  * What is accrued: every non-adjustment billing period of a Rental-treated line
  * (`On Rent` or `Returned`) that no POSTED invoice covers yet — status
@@ -24173,7 +24170,7 @@ export const SERVICE_REVENUE_CONTRACT_ASSETS_MISSING =
 /**
  * Accrues the revenue a Billable service job has earned but not yet billed
  * (Dr Contract Assets / Cr Service Revenue), so revenue is earned over time,
- * not at the invoice. Spec 2026-10-31 §3.
+ * not at the invoice.
  *
  * Which jobs: Billable and not Cancelled, created on or before `periodEnd`,
  * with no invoice or one that is still Draft or Pending. A job that has
@@ -24408,7 +24405,7 @@ export async function synthesizeServiceJobRevenue(
 }
 
 /**
- * Recognizes contract revenue (plan D5): every Planned `customerContractRevenue`
+ * Recognizes contract revenue: every Planned `customerContractRevenue`
  * month starting on or before `periodEnd`, of a confirmed contract (Active, or
  * Ended with months still to recognize — a cancellation's catch-up rows), that
  * no schedule row has synthesized yet. Each month is a movement of −amount on
@@ -24442,7 +24439,7 @@ export async function synthesizeContractRevenue(
     .where("companyId", "=", companyId)
     .where("status", "=", "Planned")
     // Only revenue rows hang off a month row. A Cost Relief or Loss Provision
-    // row has a line and no month row by design (decision R6).
+    // row has a line and no month row by design.
     .where("type", "in", ["Deferral", "Accrual"])
     .where("customerContractLineId", "is not", null)
     .where("customerContractRevenueId", "is", null)
@@ -24643,7 +24640,7 @@ export async function synthesizeContractRevenue(
 /** The synthesizers a run of `type` runs before it selects its rows. A lease
  *  run synthesizes rental accruals; a revenue recognition run synthesizes
  *  project, contract and service job revenue. Neither ever runs the other's. First is
- *  the commercial project revenue synthesizer (`@carbon/ee`, decision R1),
+ *  the commercial project revenue synthesizer (`@carbon/ee`),
  *  which degrades to nothing without PROJECT_REVENUE.
  *  It runs, in a revenue recognition run, before the Right to Invoice and
  *  contract synthesizers: the contract synthesizer moves the month rows both
@@ -25027,7 +25024,6 @@ export async function recalculateRevenueRecognitionRun(
 }
 
 // -- Tax codes, authorities and registrations --
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md.
 
 const TAX_CODE_COMPONENT_COLUMNS =
   "id, name, taxAuthorityId, taxPercent, recoverablePercent, sequence, isCompound, taxReceivedAccountId, taxPaidAccountId, effectiveDate, expirationDate";
@@ -25813,8 +25809,8 @@ export async function getTaxLiabilityBaseTotals(
 
 /**
  * Tax collected and recoverable per authority and component, from the tax
- * ledger of Posted journals dated in the range (spec "Tax Liability
- * report"). Sales rows give the collected tax and the taxable and exempt
+ * ledger of Posted journals dated in the range. Sales rows give the collected
+ * tax and the taxable and exempt
  * sales; purchase rows give the recoverable tax, and a row posted as
  * self-assessed (a Reverse Charge code) the tax owed. That flag was
  * recorded at posting, so editing or deleting a code later changes no past
@@ -25885,12 +25881,11 @@ export async function getTaxLiability(
 // so the run hands it these writers as `projectRevenueWriters`
 // (`runRowSynthesizers`, `accounting.service.ts`). One copy of the code.
 //
-// Each synthesizer rebuilds the run's month of each progress line (R5): it
+// Each synthesizer rebuilds the run's month of each progress line: it
 // deletes the line's Planned schedule rows and Planned month row of that
 // month, then writes a new month row (`customerContractRevenue`) and the Cost
 // Relief rows. `synthesizeContractRevenue` runs after it and moves the month
 // row through the contract position, as for a planned month.
-// Plan: `.ai/plans/2026-10-09-project-billing-phase-4b.md` (decisions R1–R8).
 
 type ContractRevenueMethod =
   Database["public"]["Enums"]["contractRevenueMethod"];
@@ -26054,7 +26049,7 @@ export async function loadProgressLines(
  * billing element subtree belongs to exactly one of the lines on it: the line
  * with the latest start on or before the row's posting date, so a follow-on
  * line takes over from the line it follows (and, when two lines' dates
- * overlap, which Confirm and Amend refuse (P7), the later one wins). A row
+ * overlap, which Confirm and Amend refuse, the later one wins). A row
  * posted before every line started belongs to the earliest line, and one
  * posted after a line ended with no follow-on stays with it, so a single
  * line owns all of its subtree's cost and none is left in WIP. Selects
@@ -26088,7 +26083,7 @@ export function progressLedgerRows(args: {
 }
 
 /**
- * Rebuilds the month starting `monthStart` for each line (R5). A line is
+ * Rebuilds the month starting `monthStart` for each line. A line is
  * left alone when its month row is Recognized, or when it (or a line it
  * replaced) already has a month row or a Cost Relief or Loss Provision row
  * for a LATER month: that month's cumulative catch-up already covers this
@@ -26219,7 +26214,7 @@ export async function recognizedBefore(
 }
 
 /** One Planned month row per line with a non-zero amount, with the figures
- *  behind it (R7). */
+ *  behind it. */
 export async function writeProgressMonths(
   trx: KyselyTx,
   ctx: RunProposalContext,
@@ -26257,7 +26252,7 @@ export async function writeProgressMonths(
 
 /**
  * The cost each line owns (`progressLedgerRows`: its subtree, its own dates)
- * that no relief covers yet (R3, R4): ledger rows posted on or before
+ * that no relief covers yet: ledger rows posted on or before
  * `through` whose journal line is on an Asset account other than an
  * inventory account (`onInventoryAccount`: stock charged at receipt is
  * relieved once issued, through its relocation row on the project account).
@@ -26284,7 +26279,7 @@ export async function selectUnrelievedCost(
       ON jl."id" = pl."journalLineId" AND jl."companyId" = pl."companyId"
     JOIN "account" a ON a."id" = jl."accountId" AND a."class" = 'Asset'
     -- Cost still in stock is not the project's WIP: a Charge at receipt
-    -- receipt row (C2) is relieved through the relocation row its issue
+    -- receipt row is relieved through the relocation row its issue
     -- writes on the project account, never out of inventory.
     WHERE NOT ${onInventoryAccount("pl")}
       AND NOT EXISTS (
@@ -26394,7 +26389,7 @@ export async function writeCostRelief(
  * Σ the line's billable items that are not Written Off and not held for the
  * funding limit, whose ledger row posted on or before the period end. The month is earned to date less what
  * is recognized before the month. Then every unrelieved WIP row the line owns
- * (`progressLedgerRows`) is relieved (R3).
+ * (`progressLedgerRows`) is relieved.
  */
 export async function synthesizeProjectRevenue(
   trx: KyselyTx,
@@ -26432,7 +26427,7 @@ export async function synthesizeProjectRevenue(
     .where("b.customerContractLineId", "in", openIds)
     .where("b.status", "<>", "Written Off")
     // An item the invoice run holds for the funding limit is not earned
-    // until funding covers it and it is billed (audit A6): the run decides
+    // until funding covers it and it is billed: the run decides
     // the hold again each time, so the next month earns it cumulatively.
     .where((eb) =>
       eb.or([

@@ -520,7 +520,7 @@ async function loadSource(
     }
     case "Customer Contract": {
       // A contract delivery prints as a Receiving Report: the contract number
-      // and, per CLIN, what was delivered with its serials (spec 10.4). The
+      // and, per CLIN, what was delivered with its serials. The
       // user keys it into WAWF; there is no EDI export.
       const contract = must(
         await serviceRole

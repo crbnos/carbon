@@ -26,7 +26,7 @@ The homes are `.claude/rules/testing.md` → "Where a check lives"; this table a
 | What Postgres alone decides (RLS above all) | SQL test | `tests/integration/sql/*.test.sql` | `crbn test --integration` |
 | A structural rule across many files | Conformance check | `ci/checks/src/conformance/<area>/` | `pnpm --filter @carbon/checks exec vitest run <file>` |
 | A user flow across pages | e2e test | `tests/e2e/<module>/*.e2e.ts` | `pnpm --filter @carbon/tests e2e <module>/` |
-| "My change works" | Scratch proof, never committed | Scratchpad or `.ai/runs/` | Any |
+| "My change works" | Scratch proof, never committed | Scratchpad or `.ai/` | Any |
 
 A test beside the code opens no database (`carbon/unit-test-no-database`) and asserts the value the code produces (`carbon/test-weak-assertion`).
 

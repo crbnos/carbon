@@ -68,7 +68,7 @@ export async function bootstrap(
       companyName: DEV_COMPANY_NAME
     });
     // The dataset's tier 01 gives the company its accounting cutover, so its
-    // posting flows write Posted journals (spec 2026-10-08-accounting-cutover).
+    // posting flows write Posted journals.
     await client.query("COMMIT");
     return { companyId, userId };
   } catch (err) {

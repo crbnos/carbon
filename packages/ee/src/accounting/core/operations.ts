@@ -286,7 +286,7 @@ async function getLatestOperationForTuple(
 
 /**
  * Record a decision-time disposition directly in a terminal status
- * (spec I1: every posted journal gets exactly one recorded disposition —
+ * (every posted journal gets exactly one recorded disposition —
  * `Excluded` for policy exclusions, `Warning` for config holes like
  * DOC_SYNC_DISABLED). Idempotent:
  *

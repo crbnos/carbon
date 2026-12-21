@@ -13,7 +13,7 @@ import { path } from "~/utils/path";
 export type ContractLineBuildResult = { error: { message: string } };
 
 /**
- * Build: a job for a part CLIN (spec section 10.2), charged to the task the
+ * Build: a job for a part CLIN, charged to the task the
  * user picks under the line's project and linked to the CLIN
  * (`sales.buildContractLineJob`). The action redirects to the job.
  */

@@ -43,7 +43,7 @@ cd tests && pnpm exec vitest list integration/platform
 - Testing a result — `expect(result).toBeOk(value?)`, `expect(result).toBeRefused(ConflictRefusal | "Conflict" | { category })` and `toEqual(Result.ok(…))`, from `@carbon/testing/vitest` (a setup file); read a value with `result.unwrap()`.
 - Internal error — a failure that is not the caller's. Its message is withheld and logged.
 - Posting — an ERP write that `@carbon/jobs`, `@carbon/ee` or the MES needs but cannot import. The contract is here; the ERP registers the implementations with `registerPostings`. A new caller adds its posting to `PostingContract`, and the ERP fails to typecheck until it implements it.
-- Manifest — the generated list of every operation (`ManifestEntry`). The data is `tool-metadata.json` in the ERP, written by `pnpm generate:mcp` and not committed. Its digest is committed and checked by `pnpm check:manifest`.
+- Manifest — the generated list of every operation (`ManifestEntry`). The data is `tool-metadata.json` in the ERP, written by `pnpm generate:mcp` and not committed, nor is its digest; CI lists a pull request's changes to the digest in the Lint job's summary.
 - Input and output wrappers — `jsonSchemaInput` validates a request. `jsonSchema` validates nothing, because the HTTP body is reshaped after the operation returns and does not match the declared response schema.
 - Identity on a payload — `payload` overwrites `companyId` and the audit fields from the caller, whatever the input holds. `userId` is set only on request, because some inputs name another user with it.
 - Stock stripe — a project's stock, or common stock (null). See `apps/erp/app/modules/inventory/docs/inventory-system.md` (Project stock).
