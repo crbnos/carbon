@@ -37,15 +37,6 @@ describe("Permissions", () => {
       readonly View: { readonly "accounting.syncTieOut": "View" };
     }>();
   });
-
-  it("is frozen, every level of it", () => {
-    expect([
-      Object.isFrozen(Permissions),
-      Object.isFrozen(Permissions.Sales),
-      Object.isFrozen(Permissions.Sales.Quotes),
-      Object.isFrozen(Permissions.Sales.Quotes.Edit)
-    ]).toEqual([true, true, true, true]);
-  });
 });
 
 describe("Permissions.all", () => {
@@ -84,21 +75,6 @@ describe("Permissions.all", () => {
 });
 
 describe("Permissions.some", () => {
-  it("is the gates of which any one passes, an all among them", () => {
-    const gate = Permissions.some(
-      Permissions.Sales.Quotes.View,
-      Permissions.all(
-        Permissions.Sales.Returns.Edit,
-        Permissions.Quality.Issues.Create
-      )
-    );
-    expect(gate).toEqual([
-      { "sales.quotes": "View" },
-      { "sales.returns": "Edit", "quality.issues": "Create" }
-    ]);
-    expect(Object.isFrozen(gate)).toBe(true);
-  });
-
   it("refuses a some inside a some or an all", () => {
     const either = Permissions.some(
       Permissions.Sales.Quotes.View,

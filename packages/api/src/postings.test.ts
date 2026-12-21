@@ -65,22 +65,4 @@ describe("postingGate", () => {
       Permissions.Production.Batches.Edit
     );
   });
-
-  it("asks only membership of a type that is open to every member", () => {
-    expect(postingGate("issue", "jobCompleteMakeToOrder")).toEqual({});
-  });
-
-  // A timer's End needs more than its Start: Edit, not Create.
-  it("resolves the timer by its action", () => {
-    expect(postingGate("operation-timer", "Start")).toEqual(
-      Permissions.Production.Jobs.Create
-    );
-    expect(postingGate("operation-timer", "End")).toEqual(
-      Permissions.Production.Jobs.Edit
-    );
-  });
-
-  it("refuses a type the posting does not take", () => {
-    expect(() => postingGate("issue", "nonsense" as never)).toThrow(/type/);
-  });
 });

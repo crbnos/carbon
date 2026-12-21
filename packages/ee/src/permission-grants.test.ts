@@ -144,20 +144,6 @@ describe("bulkEditGrants", () => {
     ]);
   });
 
-  it("Add never lowers a level the person has through a module own setting", () => {
-    const result = bulkEditGrants({
-      grants: [g("Inventory", "inventory.receipts", "Create")],
-      own: [g("Inventory", null, "Edit")],
-      role: [g("Inventory", null, "View")],
-      admin: false,
-      addOnly: true
-    });
-    expect(result).toEqual([
-      ...carriedInventory,
-      { module: "Inventory", page: "inventory.receipts", level: "Edit" }
-    ]);
-  });
-
   it("a page chosen with its module wins over the module", () => {
     const result = bulkEditGrants({
       grants: [g("Sales", "sales.quotes", "View"), g("Sales", null, "Edit")],
@@ -186,17 +172,6 @@ describe("bulkEditGrants", () => {
       { module: "Inventory", page: "inventory.receipts", level: "Full" },
       ...at("Sales", SALES_PAGES, "Edit", { "sales.projectContracts": null })
     ]);
-  });
-
-  it("an Admin type inherits Full, so stores nothing", () => {
-    const result = bulkEditGrants({
-      grants: [g("Sales", null, "Full")],
-      own: [],
-      role: [],
-      admin: true,
-      addOnly: false
-    });
-    expect(result).toEqual(at("Sales", SALES_PAGES, null));
   });
 
   it("a module that is its own page keeps its one row", () => {

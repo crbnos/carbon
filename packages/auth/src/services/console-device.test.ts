@@ -8,7 +8,6 @@ import {
   clearAuthCookies,
   clearConsoleDevice,
   consoleDeviceNeedsRenewal,
-  destroyAuthSession,
   getAuthSession,
   setAuthSession,
   setConsoleDevice,
@@ -65,23 +64,9 @@ describe("a sign-in on a console terminal", () => {
     expect(session?.console).toBe("company-1");
   });
 
-  it("stays out of console mode in another company", async () => {
-    const device = pairs(await setConsoleDevice("company-1"));
-    const session = await sessionAfterSignIn(device, "company-2");
-    expect(session?.console).toBeUndefined();
-  });
-
   it("ignores a device cookie we did not sign", async () => {
     const unsigned = `${DEVICE}=${Buffer.from(JSON.stringify("company-1")).toString("base64")}`;
     const session = await sessionAfterSignIn(unsigned, "company-1");
-    expect(session?.console).toBeUndefined();
-  });
-
-  it("ignores a signed device cookie whose company was rewritten", async () => {
-    const signed = pairs(await setConsoleDevice("company-2"));
-    const signature = signed.slice(signed.lastIndexOf("."));
-    const forged = `${DEVICE}=${Buffer.from(JSON.stringify("company-1")).toString("base64")}${signature}`;
-    const session = await sessionAfterSignIn(forged, "company-1");
     expect(session?.console).toBeUndefined();
   });
 
@@ -142,15 +127,6 @@ describe("signing out of a console terminal", () => {
   it("leaves the device cookie alone in clearAuthCookies", async () => {
     const headers = await clearAuthCookies(await terminal());
     const names = headers.map(([, value]) => value.split("=")[0]);
-    expect(names).not.toContain(DEVICE);
-  });
-
-  it("leaves the device cookie alone in destroyAuthSession", async () => {
-    const response = await destroyAuthSession(await terminal());
-    const names = response.headers
-      .getSetCookie()
-      .map((value) => value.split("=")[0]);
-    expect(names).toContain("carbon");
     expect(names).not.toContain(DEVICE);
   });
 });

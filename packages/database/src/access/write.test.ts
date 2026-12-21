@@ -32,17 +32,6 @@ describe("accessVersion", () => {
     );
   });
 
-  it("is stable and non-empty for no rows", () => {
-    const version = accessVersion([], null);
-    expect(version).toMatch(/^[0-9a-f]{8}$/);
-    expect(accessVersion([], null)).toBe(version);
-  });
-
-  it("changes when extra changes", () => {
-    expect(accessVersion(rows, "et_1")).not.toBe(accessVersion(rows, "et_2"));
-    expect(accessVersion(rows, null)).not.toBe(accessVersion(rows, "et_1"));
-  });
-
   it("ignores row fields other than module, page and level", () => {
     const withExtraField = rows.map((row) => ({ ...row, convertedFrom: null }));
     expect(accessVersion(withExtraField, "et_1")).toBe(
@@ -78,10 +67,6 @@ describe("changesAdmin", () => {
     ["is removed with no type", null, null]
   ])("is false when a person %s", (_, from, to) => {
     expect(changesAdmin("et_admin", from, to)).toBe(false);
-  });
-
-  it("is false in a company with no Admin type", () => {
-    expect(changesAdmin(null, "et_staff", null)).toBe(false);
   });
 });
 

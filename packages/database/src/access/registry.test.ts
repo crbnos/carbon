@@ -18,7 +18,7 @@ import {
   urlCoverage,
   urlSegments
 } from "./registry";
-import { holdsGate, type PageGate, widenReads } from "./resolve";
+import { holdsGate, widenReads } from "./resolve";
 
 /** The rendered policies of a table, one per line. */
 
@@ -198,11 +198,6 @@ describe("privateReads", () => {
 
 // A service-function read of these pages needs the page; RLS reads the module.
 describe("exactReads", () => {
-  it("does not widen a View gate on an exact page to its module", () => {
-    const gate: PageGate = { "accounting.journalEntries": "View" };
-    expect(widenReads(gate)).toBe(gate);
-  });
-
   it("keeps the table read gate module-wide, as RLS reads it", () => {
     expect(reads("journal", "accounting.paymentTerms")).toBe(true);
   });

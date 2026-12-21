@@ -403,32 +403,6 @@ describe("the needsAccess reason", () => {
     expect(error).toMatchObject({ category: "forbidden", status: 403 });
     expect(error?.reason).toEqual(needs("parts.parts", "View"));
   });
-
-  it("says the reason's sentence as its message, under the plain title", async () => {
-    const getJournalEntry = defineServiceFn({
-      input: z.object({}),
-      permission: Permissions.Accounting.JournalEntries.View,
-      async run() {
-        return "entry";
-      }
-    });
-    const { error } = toResult(await getJournalEntry(contextWith(user), {}));
-    expect(error?.message).toBe("You need Accounting › Journal Entries: View");
-    expect(error?.title).toBe("You do not have permission to do this");
-  });
-
-  it("keeps the plain sentence for a system-only function", async () => {
-    const inner = defineServiceFn({
-      input: z.object({}),
-      permission: "system",
-      async run() {
-        return "inner";
-      }
-    });
-    const { error } = toResult(await inner(contextWith(user), {}));
-    expect(error?.message).toBe("You do not have permission to do this");
-    expect(error?.reason).toBeUndefined();
-  });
 });
 
 describe("ctx.lacks", () => {

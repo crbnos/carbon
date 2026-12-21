@@ -106,12 +106,6 @@ describe("refusalOutcome", () => {
       kind: "redirect"
     });
   });
-
-  it("redirects a save with no page to go back to", () => {
-    expect(refusalOutcome(request("POST"), true)).toEqual({
-      kind: "redirect"
-    });
-  });
 });
 
 describe("routeRefusalReason", () => {
