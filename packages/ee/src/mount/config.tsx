@@ -33,12 +33,10 @@ const MountSettingsSchema = z.object({
   // Send NCs to Mount is not here: its switch on the Non-conformances tab and
   // the Actions tab saves on its own. An empty field means the default wait,
   // never zero: z.coerce reads "" as 0.
-  ncCompleteAfterMinutes: z
-    .preprocess(
-      (value) => (value === "" || value === null ? undefined : value),
-      z.coerce.number().int().min(0).max(10080).optional()
-    )
-    .default(60)
+  ncCompleteAfterMinutes: z.preprocess(
+    (value) => (value === "" || value === null ? undefined : value),
+    z.coerce.number().int().min(0).max(10080).default(60)
+  )
 });
 
 export const Mount = defineIntegration({

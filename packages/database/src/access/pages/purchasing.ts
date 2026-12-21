@@ -36,7 +36,9 @@ export const PAGES = [
       "purchaseOrderPayment",
       "purchaseOrderStatusHistory",
       "purchaseOrderTransaction",
-      "supplierInteraction"
+      "supplierInteraction",
+      // Buyers work the queue here; the table itself is service-only.
+      "purchaseRequisition"
     ],
     readers: ["paymentTerm", "supplierPart", "supplierPartPrice", "terms"],
     paths: [

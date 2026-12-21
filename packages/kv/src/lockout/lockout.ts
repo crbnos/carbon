@@ -199,7 +199,7 @@ export class AccountLockout {
         // A peer already engaged → report their lock; Redis down → NOT_LOCKED.
         // Either way this reads the persisted TTL rather than inventing one, so
         // there is no `{ locked: true, retryAfterSeconds: 0 }` phantom lock.
-        return this.status(email);
+        return await this.status(email);
       }
 
       // We own the lock (currently at base TTL). Escalate the level ONCE and, if

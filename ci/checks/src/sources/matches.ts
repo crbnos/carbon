@@ -73,7 +73,9 @@ export function findBanned(
       );
     }
     return banned.flatMap(({ pattern, message }) =>
-      matchViolations(file, contents, pattern, (match) => ({
+      [...contents.matchAll(pattern)].map((match) => ({
+        file,
+        line: lineOf(contents, match.index),
         snippet: snippetOf(match[0], snippet),
         message
       }))
@@ -114,22 +116,4 @@ export function findBanned(
 
 function snippetOf(matched: string, snippet: "match" | "collapsed-match") {
   return snippet === "match" ? matched : matched.replace(/\s+/g, " ");
-}
-
-/**
- * A violation for each match of the global `pattern` in `contents`, at the
- * line the match starts on. `hit` says what the match is: for a rule whose
- * snippet or message is built from the match.
- */
-export function matchViolations(
-  file: string,
-  contents: string,
-  pattern: RegExp,
-  hit: (match: RegExpExecArray) => { snippet: string; message: string }
-): Violation[] {
-  return [...contents.matchAll(pattern)].map((match) => ({
-    file,
-    line: lineOf(contents, match.index),
-    ...hit(match)
-  }));
 }

@@ -30,4 +30,4 @@ async function main() {
   port.postMessage({ ready: true });
 }
 
-main();
+void main();

@@ -21,7 +21,7 @@ import { getLogger } from "@carbon/logger";
  * bare URL to read a parent's data would be redirected as well.
  *
  * Every index route that has a loader and renders nothing must export this:
- * the `index-redirect-before-loaders` check (`@carbon/checks`) enforces it.
+ * the `index-redirect-before-loaders` lint rule enforces it.
  */
 export function redirectBeforeLoaders<Args extends { request: Request }>(
   loader: (args: Args) => unknown
@@ -128,7 +128,7 @@ function redirectResponse(url: string, init: number | ResponseInit = 302) {
 }
 
 /**
- * The only `redirect` a loader or action uses (`no-raw-redirect` check). It
+ * The only `redirect` a loader or action uses (lint enforces it). It
  * goes to a path on this origin; anything else — an absolute URL, `//host`, an
  * empty value — lands on the home page, so a destination read from a query
  * string, a form or a database row cannot send the browser off-site.

@@ -529,7 +529,7 @@ export default function BackupsRoute() {
   const revalidator = useRevalidator();
   useEffect(() => {
     if (!runningExport || active) return;
-    const id = setInterval(() => revalidator.revalidate(), 2500);
+    const id = setInterval(() => void revalidator.revalidate(), 2500);
     return () => clearInterval(id);
   }, [runningExport, active, revalidator]);
 

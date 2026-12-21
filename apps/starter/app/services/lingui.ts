@@ -45,7 +45,7 @@ export function useCatalog(locale?: string | null): Messages {
   const language = resolveLanguage(locale);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    if (!cache.has(language)) preloadCatalog(language).then(rerender);
+    if (!cache.has(language)) void preloadCatalog(language).then(rerender);
   }, [language]);
   return getCatalog(language);
 }

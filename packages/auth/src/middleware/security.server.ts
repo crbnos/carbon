@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
+import { redirect } from "@carbon/utils/redirect";
 import {
   createContext,
   type MiddlewareFunction,
@@ -97,14 +98,42 @@ export const securityMiddleware: MiddlewareFunction<Response> = async (
 };
 
 /**
- * For loaders that write on GET (QR scan flows): a link on another site must not
- * be able to trigger them through the SameSite=Lax session cookie.
+ * For a loader that writes on GET: a link on another site must not be able to
+ * trigger it through the SameSite=Lax session cookie. Behind a printed code,
+ * use `mustConfirmScan`.
  */
 export function rejectCrossSiteNavigation(request: Request): void {
   if (!isCrossSiteNavigation(request.headers)) return;
   const { pathname } = new URL(request.url);
   log.warning("Refused a cross-site navigation to {pathname}", { pathname });
   throw new Response("Cross-site request refused", { status: 403 });
+}
+
+const SCAN_CONFIRM_PARAM = "confirm";
+
+/**
+ * For a loader that writes on GET behind a printed code (a traveler's start
+ * and end, a kanban card). A phone's camera or lens app hands the scanned link
+ * to the browser as a navigation from another site, so refusing it breaks
+ * scanning. True means the loader must write nothing and show the scan for the
+ * person to confirm: the confirm posts to the route's action from this site.
+ *
+ * The confirm rides in the URL, so Back, a reload, a revalidation or the
+ * return from sign-in shows it again: each of those arrives from this site and
+ * would otherwise write.
+ *
+ * @throws a redirect to the same link marked to confirm, for a navigation
+ * from another site. Call it before `authorize`, so a sign-in returns there.
+ */
+export function mustConfirmScan(request: Request): boolean {
+  const url = new URL(request.url);
+  if (url.searchParams.has(SCAN_CONFIRM_PARAM)) return true;
+  if (!isCrossSiteNavigation(request.headers)) return false;
+  log.info("Asked to confirm a cross-site navigation to {pathname}", {
+    pathname: url.pathname
+  });
+  url.searchParams.set(SCAN_CONFIRM_PARAM, "1");
+  throw redirect(`${url.pathname}${url.search}`);
 }
 
 /**

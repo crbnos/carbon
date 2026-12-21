@@ -16,7 +16,6 @@
     "strict": true,
     "forceConsistentCasingInFileNames": true,
     "allowJs": true,
-    "baseUrl": ".",
     "paths": {
       "~/*": ["./app/*"]
     },

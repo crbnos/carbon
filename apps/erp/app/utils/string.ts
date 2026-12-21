@@ -41,14 +41,14 @@ export const copyToClipboard = async (
       typeof navigator.clipboard.writeText === "function"
     ) {
       const text = await Promise.resolve(str);
-      Promise.resolve(window.navigator?.clipboard?.writeText(text)).then(
+      void Promise.resolve(window.navigator?.clipboard?.writeText(text)).then(
         callback
       );
 
       return;
     }
 
-    Promise.resolve(str)
+    void Promise.resolve(str)
       .then((text) => window.navigator?.clipboard?.writeText(text))
       .then(callback);
   } else {

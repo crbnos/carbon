@@ -287,8 +287,10 @@ export function mergeReports(
 
 /**
  * The time a machine spent on each test file in `run` (every try of each of
- * its tests), over `earlier` for the files the run left out: the times
- * `crbn test` deals the next run's files to machines by. In ms, by file.
+ * its tests), moved halfway from the file's `earlier` time, so one slow or
+ * fast run does not swing the deal; `earlier` stands for the files the run
+ * left out. The times `crbn test` deals the next run's files to machines by.
+ * In ms, by file.
  */
 export function fileTimes(
   run: TableReport,
@@ -302,7 +304,12 @@ export function fileTimes(
     );
     ran[result.file] = (ran[result.file] ?? 0) + Math.round(spent);
   }
-  const times = { ...earlier, ...ran };
+  const times: Record<string, number> = { ...earlier };
+  for (const [file, spent] of Object.entries(ran)) {
+    const before = earlier[file];
+    times[file] =
+      before === undefined ? spent : Math.round((before + spent) / 2);
+  }
   return Object.fromEntries(
     Object.keys(times)
       .toSorted()

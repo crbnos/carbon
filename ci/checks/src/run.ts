@@ -90,7 +90,7 @@ export function findOnWorkers(
     const settle = (result: Finding[] | Error) => {
       if (settled) return;
       settled = true;
-      for (const worker of started) worker.terminate();
+      for (const worker of started) void worker.terminate();
       if (result instanceof Error) reject(result);
       else resolve(result);
     };

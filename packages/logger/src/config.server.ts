@@ -63,7 +63,7 @@ export type ConfigureLoggingOptions = {
  * Only the message template is recorded (`"Failed to post {document}"`), never
  * the values in it or the record's properties, so one message groups as one
  * error whatever it was about. That holds only while messages name their
- * values as placeholders: the `no-interpolated-error-log` check enforces it.
+ * values as placeholders: the `no-interpolated-error-log` lint rule enforces it.
  */
 const errorSpans: Sink = (record) => {
   if (record.level !== "error" && record.level !== "fatal") return;

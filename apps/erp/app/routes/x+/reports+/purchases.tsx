@@ -280,7 +280,7 @@ export default function PurchasesReportRoute() {
     }
 
     setDrillTitle(titleParts.join(" · "));
-    linesFetcher.load(
+    void linesFetcher.load(
       `${path.to.api.purchasesReportLines}?${searchParams.toString()}`
     );
   };

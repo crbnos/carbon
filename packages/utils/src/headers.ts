@@ -12,7 +12,7 @@ type OperatingSystemPlatform = "mac" | "windows";
 // ALB (SST / ITAR), Caddy (self-host), portless (dev). `request.url` is the
 // address the app was reached on BEHIND that proxy (an internal host, `http:`),
 // so client and public-URL facts come from the forwarding headers — through
-// these helpers only (`no-raw-forwarded-headers` in @carbon/checks).
+// these helpers only (the `no-raw-forwarded-headers` lint rule).
 
 /** A `Request`, or just its headers (plus its url, when there is one). */
 type RequestLike = { headers: Pick<Headers, "get">; url?: string };

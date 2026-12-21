@@ -281,6 +281,6 @@ export function afterDialogCloses(callback: () => void) {
   // The one closing is the modal or drawer mounted last: portals append to
   // the page in the order they open, whatever their z-index.
   const dialog = openModalDialogs().at(-1);
-  if (dialog) whenDialogRemoved(dialog).then(callback);
+  if (dialog) void whenDialogRemoved(dialog).then(callback);
   else callback();
 }

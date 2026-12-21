@@ -1,16 +1,20 @@
 name: Checks
 
-# Pull requests, and pushes to main for Typecheck and Test alone: a merge to
-# main already passed these on its PR, so main runs them only to save
-# Turborepo's cache. A pull request can restore a cache saved on its own branch
-# or on main, and none other, so without main's a new pull request starts empty.
+# Pull requests, each checking what its change affects (`--affected`). A merge
+# to main runs nothing: its pull request passed these. Each night main runs
+# Lint, Typecheck and Test in full, unless main has not changed since the night
+# before. That catches what `--affected` missed and what two pull requests
+# break only together, and saves Turborepo's cache for main, the one cache
+# besides its own a pull request can restore. A night that fails can be
+# posted to Slack (nightly-alert.yml).
 on:
   pull_request:
     branches: [main]
     # ready_for_review: "Working files" below only runs on a ready pull request.
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,9 +40,33 @@ env:
 # fresh runner, and its setup (about a minute) cost more than most checks.
 # Test is the longest, so nothing waits in front of it.
 jobs:
+  # The night's run, when main has not changed since the last one tested it,
+  # has nothing to check: every job below is skipped.
+  nightly:
+    name: Anything to check tonight
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/nightly-changed.sh check.yml >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
-    if: github.event_name == 'pull_request'
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       # These jobs run the pull request's code, so the token is not left in
@@ -63,13 +91,14 @@ jobs:
           # Turborepo's local cache, carried between runs: the postinstall
           # (fonts), the MCP manifest, typecheck and test restore instead of
           # re-running for packages whose inputs did not change. Keyed per job
-          # so each job saves its own tasks.
+          # so each job saves its own tasks. The slash ends the job's name: a
+          # restore key matches by prefix, so `test-` also takes `test-weight-`.
           - uses: actions/cache@v6
             with:
               path: .turbo/cache
-              key: turbo-v1-${{ github.job }}-${{ github.sha }}
+              key: turbo-v1-${{ github.job }}/${{ github.sha }}
               restore-keys: |
-                turbo-v1-${{ github.job }}-
+                turbo-v1-${{ github.job }}/
       # Always install so the postinstall generates the gitignored font data.
       - &install
         run: pnpm install --frozen-lockfile
@@ -85,7 +114,7 @@ jobs:
       # never holds one. A draft may carry them; a ready pull request may not.
       # HEAD^1 is the base (see the checkout above).
       - name: Working files
-        if: ${{ !cancelled() && !github.event.pull_request.draft }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
         run: |
           added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- .ai/plans .ai/reviews ':(glob).ai/runs/*.md')
           if [ -n "$added" ]; then
@@ -97,7 +126,7 @@ jobs:
       # race-protected function (ci/checks/guarded-code.json), it names
       # the database tests that prove its fix.
       - name: Guarded code
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         run: pnpm --filter @carbon/checks guarded-code HEAD^1
       - name: Lingui
@@ -129,6 +158,8 @@ jobs:
 
   typecheck:
     name: Typecheck
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - *checkout
@@ -136,7 +167,7 @@ jobs:
       - *install
       - run: pnpm run typegen
       # The docs site is the Docs workflow's (docs.yml); the ERP has its own job.
-      # On main, everything: the cache it saves is what pull requests restore.
+      # Nightly, everything: the cache it saves is what pull requests restore.
       - run: pnpm run typecheck --filter='!docs' --filter='!erp' ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   # The ERP's typecheck on a runner of its own: beside the tests typecheck the
@@ -144,6 +175,8 @@ jobs:
   # take turns, does nothing in CI.
   typecheck-erp:
     name: Typecheck (ERP)
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - *checkout
@@ -154,6 +187,8 @@ jobs:
 
   test:
     name: Test
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - *checkout

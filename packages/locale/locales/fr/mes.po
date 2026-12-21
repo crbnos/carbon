@@ -3857,11 +3857,20 @@ msgstr "Démarrer la correction"
 msgid "Start Job"
 msgstr "Démarrer l'ordre de fabrication"
 
+msgid "Start Labor"
+msgstr "Démarrer la main-d'œuvre"
+
+msgid "Start Machine"
+msgstr "Démarrer la machine"
+
 msgid "Start maintenance"
 msgstr "Démarrer la maintenance"
 
 msgid "Start or pause the operation"
 msgstr "Démarrer ou mettre en pause l'opération"
+
+msgid "Start Setup"
+msgstr "Démarrer le réglage"
 
 msgid "Start work"
 msgstr "Commencer le travail"
@@ -4506,9 +4515,9 @@ msgstr "Signature téléchargée"
 msgid "Uploaded: {0}"
 msgstr "Téléversé : {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Téléversement de {0}"
 

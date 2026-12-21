@@ -3857,11 +3857,20 @@ msgstr "보정 시작"
 msgid "Start Job"
 msgstr "작업 지시 시작"
 
+msgid "Start Labor"
+msgstr "노무 시작"
+
+msgid "Start Machine"
+msgstr "기계 시작"
+
 msgid "Start maintenance"
 msgstr "유지보수 시작"
 
 msgid "Start or pause the operation"
 msgstr "공정을 시작하거나 일시 중지"
+
+msgid "Start Setup"
+msgstr "설정 시작"
 
 msgid "Start work"
 msgstr "작업 시작"
@@ -4506,9 +4515,9 @@ msgstr "서명 업로드됨"
 msgid "Uploaded: {0}"
 msgstr "업로드됨: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} 업로드 중"
 

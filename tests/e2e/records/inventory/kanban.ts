@@ -56,9 +56,25 @@ export class Kanban extends TestRecord<Made<typeof create>> {
     await this.ui.save(kanbanForm, input);
   }
 
+  /** The path of the link its card's code holds, on the ERP. */
+  async cardLink() {
+    return `/api/kanban/${this.made.id}`;
+  }
+
   /** What scanning its card does: opens the stock transfer it starts. */
   async scan() {
-    await this.app.goto(`/api/kanban/${this.made.id}`);
+    await this.app.goto(await this.cardLink());
+    return this.openedTransfer();
+  }
+
+  /** Replenish, on the page a card scanned with a phone's camera opens:
+   *  opens the stock transfer it starts. */
+  async confirmScan() {
+    await this.ui.press("Replenish");
+    return this.openedTransfer();
+  }
+
+  private async openedTransfer() {
     // The scan page sends the browser on with window.location once the
     // app is idle, so the transfer's page may not have started loading.
     let id = "";

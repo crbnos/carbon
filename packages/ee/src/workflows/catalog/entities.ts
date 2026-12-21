@@ -240,6 +240,25 @@ export const WORKFLOW_ENTITY_REGISTRY = {
       createdBy: "The person who asked for it"
     }
   }),
+  // Reference-only: "a requisition was ordered" is the
+  // `purchasing.requisitionOrdered` moment, raised by the code that orders it.
+  purchaseRequisition: entity({
+    table: "purchaseRequisition",
+    label: "Purchase requisition",
+    display: ["note"],
+    describe: {
+      status: "Open, then Ordered and Received; or Dismissed or Cancelled",
+      itemId: "The item requested",
+      quantity: "How many were requested",
+      neededBy: "When the item is needed",
+      locationId: "The location the item is needed at",
+      jobId: "The job the item is for",
+      supplierId: "The supplier the buyer chose",
+      note: "What the requester wrote when asking",
+      dismissedReason: "Why a buyer dismissed it",
+      createdBy: "The person who asked for it"
+    }
+  }),
   // A kanban creates one with `kanbanId` set; "a kanban fired" is the
   // `inventory.kanbanReplenished` moment, since a condition cannot test for an empty kanban.
   stockTransfer: entity({

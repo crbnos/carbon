@@ -61,7 +61,7 @@ Applies when you write or change an ERP list: its loader, its service query, its
 ## Enforced by a check
 
 - `list-select-covers-columns` — every `accessorKey`, sort and id column is in the list's `*_LIST_COLUMNS`.
-- `no-raw-or-search` — search text goes into `.or()` only through `searchFilter`.
+- `carbon/no-raw-or-search` — search text goes into `.or()` only through `searchFilter`.
 
 ## Copy from
 

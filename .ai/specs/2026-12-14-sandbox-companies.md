@@ -244,8 +244,8 @@ companies, staff set the flag with SQL.
 3. Only `packages/stripe/src/connect.server.ts` calls `stripe.invoices.send*`.
    Only `send-sales-invoice.server.ts` calls `createAndSendConnectInvoice`.
 
-The check is `outbound-mail-through-gate`
-(`ci/checks/src/conformance/server/outbound-mail-through-gate.ts`).
+The lint rule is `carbon/outbound-mail-through-gate`
+(`ci/checks/src/oxlint/rules/outbound-mail-through-gate.ts`).
 
 If a new code path emails a customer without the gate, CI fails.
 
@@ -292,7 +292,7 @@ and `20261214182924_sandbox-companies-view.sql` (the `companies` view).
 - New `getCompanySandbox` in `@carbon/database/sandbox`: the one read of the
   flag and the allowlist. Email, Stripe, the ERP invoice stamp and both
   settings operations call it. Its flag is `enabled`, so a raw column read
-  stands out. The `sandbox-read-through-helper` check refuses any other select
+  stands out. The `carbon/sandbox-read-through-helper` lint rule refuses any other select
   of the 2 columns (string or Kysely array), and in server code any
   `.isSandbox` or `.sandboxRecipients` field read, so a later exit (an
   accounting connect, a workflow webhook) reads the rule the same way.

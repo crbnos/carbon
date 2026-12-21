@@ -910,7 +910,7 @@ async function emailLockedInvoice(
       data: null,
       error: error instanceof Error ? error : new Error(String(error))
     }));
-    if (sent.error) return fail(sendErrorText(sent.error));
+    if (sent.error) return await fail(sendErrorText(sent.error));
     // A sandbox delivers only to its own people: record who got it.
     const sandbox = "sandbox" in sent ? sent.sandbox : undefined;
     // As outside a sandbox, the sender's own copy is not a recipient to record.
@@ -924,12 +924,12 @@ async function emailLockedInvoice(
         })
       : null;
     if (sandboxRecord && "sendError" in sandboxRecord) {
-      return fail(sandboxRecord.sendError);
+      return await fail(sandboxRecord.sendError);
     }
     // No transport: nothing left the building, so it is not "sent".
-    if (!sent.data) return fail(INVOICE_SEND_NOT_CONFIGURED);
+    if (!sent.data) return await fail(INVOICE_SEND_NOT_CONFIGURED);
 
-    return recordSent(
+    return await recordSent(
       client,
       { companyId, invoiceId },
       {
@@ -1040,11 +1040,11 @@ async function sendLockedInvoiceViaStripe(
       .eq("companyId", companyId)
       .maybeSingle();
     if (linked.error) throw new Error(linked.error.message);
-    if (linked.data?.externalId) return sentViaStripe();
+    if (linked.data?.externalId) return await sentViaStripe();
 
     const stripeAccountId = await getStripeConnectAccountId(client, companyId);
     if (!stripeAccountId) {
-      return fail(INVOICE_SEND_STRIPE_NOT_CONNECTED);
+      return await fail(INVOICE_SEND_STRIPE_NOT_CONNECTED);
     }
 
     // The view types every column nullable; the table's `customerId` is not.
@@ -1054,7 +1054,7 @@ async function sendLockedInvoiceViaStripe(
       ? await getLinkedStripeCustomerId(client, companyId, billingCustomerId)
       : null;
     if (!stripeCustomerId) {
-      return fail(INVOICE_SEND_NO_STRIPE);
+      return await fail(INVOICE_SEND_NO_STRIPE);
     }
 
     await sendPostedSalesInvoiceViaStripe({
@@ -1073,7 +1073,7 @@ async function sendLockedInvoiceViaStripe(
           { metadata }
         )
     });
-    return sentViaStripe();
+    return await sentViaStripe();
   } catch (error) {
     // A sandbox's block is the intended outcome, not a failure to look into.
     if (

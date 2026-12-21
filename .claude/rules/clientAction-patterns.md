@@ -42,7 +42,7 @@ Applies when a route or component in the ERP or MES reads data in the browser, c
 
 ## Enforced by a check
 
-- `no-raw-revalidator` — `useRevalidator` comes from `@carbon/query`.
+- `no-restricted-imports` — `useRevalidator` comes from `@carbon/query`.
 - `no-state-copy-of-loader-data` — no state seeded from loader or route data.
 
 ## Copy from

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "@carbon/testing/helpers";
+import { reopenFromThisSite, scanWithCamera } from "../camera.ts";
 import { test } from "../test.ts";
 
 test.describe("inventory.kanban", () => {
@@ -62,6 +63,37 @@ test.describe("inventory.kanban", () => {
         `^Kanban replenishment — ${part.readableId}, ${shelf} → ${lineside}, 5 EA\\. Signal: scan by .+\\.$`
       )
     );
+  });
+
+  test("a kanban card scanned with a phone's camera replenishes once the person confirms", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create();
+    const shelf = await carbon.setup.storageUnit();
+    const lineside = (await carbon.storageUnit.create()).name;
+    await part.adjustInventory({
+      adjustment: "Positive Adjustment",
+      storageUnitId: shelf,
+      quantity: 150
+    });
+    const kanban = await carbon.kanban.create({
+      part,
+      replenishmentSystem: "Transfer",
+      fromStorageUnitId: shelf,
+      storageUnitId: lineside,
+      quantity: 5
+    });
+
+    // A camera app opens the link from another site: nothing is replenished
+    // until Replenish, so another site cannot order stock by linking here.
+    await scanWithCamera(
+      carbon.page,
+      new URL(await kanban.cardLink(), carbon.page.url()).href
+    );
+    await reopenFromThisSite(carbon.page);
+    const transfer = await kanban.confirmScan();
+
+    await transfer.assert.hasStatus("Released");
   });
 
   test("a transfer kanban refills its To storage unit whenever it falls below the level", async ({

@@ -17,41 +17,6 @@ export const migrations = (root: string) =>
 /** The app and shared-package TypeScript, client and server. */
 export const typescript = (root: string) => loadTypescriptFiles(root);
 
-/** The TypeScript of every app and package that handles a request. */
-export const requestHandlingTypescript = (root: string) =>
-  loadTypescriptFiles(root, [
-    "apps/erp/app",
-    "apps/mes/app",
-    "apps/academy/app",
-    "apps/starter/app",
-    "packages/auth/src",
-    "packages/database/supabase/functions",
-    "packages/ee/src",
-    "packages/jobs/src",
-    "packages/lib/src",
-    "packages/utils/src"
-  ]);
-
-/** The TypeScript of every app and package that reads a database failure. */
-export const databaseClientTypescript = (root: string) =>
-  loadTypescriptFiles(root, [
-    "apps/erp/app",
-    "apps/mes/app",
-    "apps/academy/app",
-    "apps/starter/app",
-    "packages/api/src",
-    "packages/auth/src",
-    "packages/database/src",
-    "packages/database/supabase/functions",
-    "packages/documents/src",
-    "packages/ee/src",
-    "packages/jobs/src",
-    "packages/lib/src",
-    "packages/printing/src",
-    "packages/query/src",
-    "packages/utils/src"
-  ]);
-
 /** The route trees of every React Router app. */
 export const routeTypescript = (root: string) =>
   loadTypescriptFiles(root, [
@@ -60,9 +25,3 @@ export const routeTypescript = (root: string) =>
     "apps/academy/app/routes",
     "apps/starter/app/routes"
   ]);
-
-/** The ERP's operations: one `{module}.server.ts` per module, `defineServiceFn` bodies only. */
-export const operationTypescript = (root: string) =>
-  loadTypescriptFiles(root, ["apps/erp/app/modules"]).filter(({ file }) =>
-    /^apps\/erp\/app\/modules\/[^/]+\/[^/]+\.server\.ts$/.test(file)
-  );

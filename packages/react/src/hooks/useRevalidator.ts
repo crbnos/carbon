@@ -6,6 +6,7 @@ import { useCallback, useContext, useMemo } from "react";
 import {
   type DataRouter,
   UNSAFE_DataRouterContext,
+  // oxlint-disable-next-line no-restricted-imports -- this hook is the one that wraps it
   useRevalidator as useRouterRevalidator
 } from "react-router";
 
@@ -37,7 +38,7 @@ function revalidateAfterSave(router: DataRouter) {
 
 /**
  * `useRevalidator` whose `revalidate` never starts during a save. Import this
- * one, never React Router's (the `no-raw-revalidator` check enforces it).
+ * one, never React Router's (lint enforces it).
  *
  * A revalidation that starts during a save does harm:
  * - during the action, React Router drops the fetcher's redirect;

@@ -61,7 +61,7 @@ cd tests && pnpm exec vitest list integration/inventory
 
 ## Never
 
-- Compare two stored tracked quantities with `===` or `<`, or set one from unrounded arithmetic. Enforced by the `no-unrounded-tracked-quantity` check.
+- Compare two stored tracked quantities with `===` or `<`, or set one from unrounded arithmetic. Enforced by the `carbon/no-unrounded-tracked-quantity` lint rule.
 - Decrement `pickingListLine.quantityPicked` on a return; book `quantityReturned`, or the list's status drops.
 - Sweep the shared lineside bin to return untracked material; return per job material, newest line first.
 - Read `itemId` from a lineage RPC; read it from `trackedEntity`.

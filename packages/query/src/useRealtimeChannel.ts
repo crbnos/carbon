@@ -157,7 +157,10 @@ export const useRealtimeChannel = <TDeps extends any[]>(
         );
         channelRef.current = configuredChannel;
 
-        configuredChannel.subscribe(async (status, err) => {
+        const onStatus = async (
+          status: `${REALTIME_SUBSCRIBE_STATES}`,
+          err?: Error
+        ) => {
           if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
             retryCountRef.current = 0;
             onSubscribedRef.current?.(hasSubscribedRef.current);
@@ -202,7 +205,10 @@ export const useRealtimeChannel = <TDeps extends any[]>(
           } else if (status === REALTIME_SUBSCRIBE_STATES.CLOSED) {
             await teardown();
           }
-        });
+        };
+        configuredChannel.subscribe(
+          (status, err) => void onStatus(status, err)
+        );
       } catch (error) {
         log.error("Failed to subscribe to realtime channel", {
           topic,
