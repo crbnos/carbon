@@ -1,3 +1,4 @@
 {
-  "packages/jobs/src/email/outbound.test.ts :: keepSandboxRecipients removes %s": "The only test of the bare-address rule: with isBareAddress always true, every other test passes while a list entry ending in an allowed domain carries a customer through the sandbox gate. The generated mutants do not reach that regex."
+  "packages/jobs/src/email/outbound.test.ts :: keepSandboxRecipients removes %s": "The only test of the bare-address rule: with isBareAddress always true, every other test passes while a list entry ending in an allowed domain carries a customer through the sandbox gate. The generated mutants do not reach that regex.",
+  "packages/dev/src/services/apps.test.ts :: aux app lifecycle spawnAssembler stays quiet when crbn stops it": "The only test that crbn stopping the assembler is not reported as a failure: with the stop not remembered, or the check for it removed, every other test passes while each Ctrl+C prints \"assembler stopped\". The generated mutants do not include either."
 }
