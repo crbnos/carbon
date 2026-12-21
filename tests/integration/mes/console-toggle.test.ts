@@ -32,7 +32,9 @@ import type { Company } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
+import { getTestUserClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { describe, vi } from "vitest";
 
 const DEVICE = "carbon-console-device";
@@ -501,6 +503,57 @@ describe("the browser's token on a console terminal", () => {
     )) as { session: { accessToken: string } };
 
     expect(shell.session.accessToken).toBe("");
+  });
+
+  // The PIN was checked at this company's kiosk, which may not be the one
+  // that requires MFA of the operator elsewhere.
+  test("reaches the terminal's company and none of the operator's others, where their own sign-in reaches both", async ({
+    db,
+    company,
+    otherCompany
+  }) => {
+    const terminal = await station(db, company, { terminal: true, pin: true });
+    const operator = await employeeSession(company, [
+      { module: "Production", page: null, level: "View" }
+    ]);
+    await db.transaction().execute(async (trx) => {
+      await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+      const companyId = otherCompany.companyId;
+      const employeeTypeId = crypto.randomUUID();
+      await trx
+        .insertInto("employeeType")
+        .values({ id: employeeTypeId, name: employeeTypeId, companyId })
+        .execute();
+      await trx
+        .insertInto("employee")
+        .values({
+          id: operator.userId,
+          employeeTypeId,
+          companyId,
+          active: true
+        })
+        .execute();
+      await trx
+        .insertInto("userToCompany")
+        .values({ userId: operator.userId, companyId, role: "employee" })
+        .execute();
+    });
+    const pinned = await browserSession(
+      await sessionOf(terminal.headers.Cookie),
+      { consoleMode: true, pinnedUserId: operator.userId }
+    );
+    const companiesOf = async (client: typeof operator.client) =>
+      ((await client.rpc("get_companies_with_employee_role")).data ?? [])
+        .slice()
+        .sort();
+
+    expect({
+      pinned: await companiesOf(getTestUserClient(pinned.accessToken)),
+      ownSignIn: await companiesOf(operator.client)
+    }).toEqual({
+      pinned: [company.companyId],
+      ownSignIn: [company.companyId, otherCompany.companyId].sort()
+    });
   });
 
   test("is the session's own off a terminal", async ({ db, company }) => {

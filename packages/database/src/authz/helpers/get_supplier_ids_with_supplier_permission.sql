@@ -11,7 +11,8 @@ BEGIN
   SELECT array_agg("companyId"::text)
   INTO supplier_company_ids
   FROM "userToCompany" 
-  WHERE "userId" = auth.uid()::text AND "role" = 'supplier';
+  WHERE "userId" = auth.uid()::text AND "role" = 'supplier'
+    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
 
   SELECT array_agg(ca."supplierId"::text)
   INTO supplier_ids

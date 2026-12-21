@@ -103,8 +103,14 @@ async function signUserToken(
   userId: string,
   {
     workflowRunId,
-    expiresAt
-  }: { workflowRunId?: string; expiresAt?: number | string } = {}
+    expiresAt,
+    companyId
+  }: {
+    workflowRunId?: string;
+    expiresAt?: number | string;
+    /** Binds the token to one company (`util.request_company_scope`). */
+    companyId?: string;
+  } = {}
 ) {
   if (!SUPABASE_JWT_SECRET) {
     throw new Error("SUPABASE_JWT_SECRET is required for user-scoped clients");
@@ -114,7 +120,8 @@ async function signUserToken(
     sub: userId,
     aud: "authenticated",
     role: "authenticated",
-    ...(workflowRunId ? { workflow_run_id: workflowRunId } : {})
+    ...(workflowRunId ? { workflow_run_id: workflowRunId } : {}),
+    ...(companyId ? { company_id: companyId } : {})
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
@@ -124,14 +131,15 @@ async function signUserToken(
 
 /**
  * The browser's token for an operator pinned in on a console terminal: theirs,
- * never the terminal account's, until `expiresAt` (epoch seconds, or a span
- * from now).
+ * never the terminal account's, and bound to the terminal's company: the PIN
+ * was checked there, so the token reaches none of the operator's other
+ * companies. Until `expiresAt` (epoch seconds, or a span from now).
  */
 export function pinnedOperatorAccessToken(
   userId: string,
-  expiresAt: number | string
+  { companyId, expiresAt }: { companyId: string; expiresAt: number | string }
 ) {
-  return signUserToken(userId, { expiresAt });
+  return signUserToken(userId, { companyId, expiresAt });
 }
 
 export async function getUserScopedClient(

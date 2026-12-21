@@ -261,10 +261,10 @@ export async function browserSession(
   const capped = expiresAt - now > PINNED_TOKEN_SECONDS;
   const until = capped ? now + PINNED_TOKEN_SECONDS : expiresAt;
   return {
-    accessToken: await pinnedOperatorAccessToken(
-      pinnedUserId,
-      capped ? `${PINNED_TOKEN_SECONDS}s` : expiresAt
-    ),
+    accessToken: await pinnedOperatorAccessToken(pinnedUserId, {
+      companyId: terminalCompany,
+      expiresAt: capped ? `${PINNED_TOKEN_SECONDS}s` : expiresAt
+    }),
     expiresAt: until,
     expiresIn: until - now
   };

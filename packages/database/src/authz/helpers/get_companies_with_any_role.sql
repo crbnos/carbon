@@ -17,7 +17,8 @@ BEGIN
   SELECT array_agg("companyId"::text)
   INTO user_companies
   FROM "userToCompany"
-  WHERE "userId" = auth.uid()::text;
+  WHERE "userId" = auth.uid()::text
+    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
 
   RETURN COALESCE(user_companies, '{}');
 END;

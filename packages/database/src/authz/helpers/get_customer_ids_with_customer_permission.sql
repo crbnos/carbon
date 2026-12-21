@@ -11,7 +11,8 @@ BEGIN
   SELECT array_agg("companyId"::text)
   INTO customer_company_ids
   FROM "userToCompany" 
-  WHERE "userId" = auth.uid()::text AND "role" = 'customer';
+  WHERE "userId" = auth.uid()::text AND "role" = 'customer'
+    AND (util.request_company_scope() IS NULL OR "companyId" = util.request_company_scope());
 
   SELECT array_agg(ca."customerId"::text)
   INTO customer_ids

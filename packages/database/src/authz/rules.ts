@@ -404,7 +404,23 @@ export const throughIndexed = (
  * the `"member"` Who, an API key never passes: it has no auth.uid().
  */
 export const member = (column: string): Pred =>
-  through(column, "userToCompany", "companyId", owner("userId"));
+  through(
+    column,
+    "userToCompany",
+    "companyId",
+    and(owner("userId"), inTokenCompany("companyId"))
+  );
+
+/**
+ * The row's company is the one the request's token is bound to, when it is
+ * bound to one (`util.request_company_scope`): a console operator's token
+ * reaches no company but the terminal's. Any company for an unbound token.
+ */
+export const inTokenCompany = (column: string): Pred =>
+  pred(
+    () =>
+      sql`((SELECT util.request_company_scope()) IS NULL OR ${sql.ref(column)} = (SELECT util.request_company_scope()))`
+  );
 
 /** The row belongs to the calling user. */
 export const owner = (column: string): Pred =>
