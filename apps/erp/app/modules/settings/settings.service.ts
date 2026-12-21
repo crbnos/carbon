@@ -2696,6 +2696,8 @@ export async function getOeeDevicesTabData(
 const INTEGRATION_CACHE_TTL = 3600;
 const PIECE_HEALTHY_CACHE_TTL = 300;
 
+/** Call it after the write: a read in between would cache the old fields, and
+ *  they never expire. */
 export async function clearCustomFieldsCache(companyId?: string) {
   const keys = companyId ? `customFields:${companyId}:*` : "customFields:*";
   const cached = await redis.keys(keys);
@@ -2901,18 +2903,16 @@ export async function deleteCustomField(
   id: string,
   companyId: string
 ) {
-  try {
-    await clearCustomFieldsCache(companyId);
-  } finally {
-    return requireAffected(
-      client
-        .from("customField")
-        .delete()
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
-  }
+  const result = await requireAffected(
+    client
+      .from("customField")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache(companyId);
+  return result;
 }
 
 interface CompanyIntegration {
@@ -3213,39 +3213,39 @@ export async function upsertCustomField(
         updatedBy: string;
       })
 ) {
-  try {
+  if ("createdBy" in customField) {
+    const sortOrders = await client
+      .from("customField")
+      .select("sortOrder")
+      .eq("table", customField.table)
+      .eq("companyId", customField.companyId);
+
+    if (sortOrders.error) return sortOrders;
+    const maxSortOrder = sortOrders.data.reduce((max, item) => {
+      return Math.max(max, item.sortOrder);
+    }, 0);
+
+    const inserted = await client
+      .from("customField")
+      .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
+      .select("id")
+      .single();
     await clearCustomFieldsCache();
-  } finally {
-    if ("createdBy" in customField) {
-      const sortOrders = await client
-        .from("customField")
-        .select("sortOrder")
-        .eq("table", customField.table)
-        .eq("companyId", customField.companyId);
-
-      if (sortOrders.error) return sortOrders;
-      const maxSortOrder = sortOrders.data.reduce((max, item) => {
-        return Math.max(max, item.sortOrder);
-      }, 0);
-
-      return client
-        .from("customField")
-        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
-        .select("id")
-        .single();
-    }
-    const { id, companyId, ...changes } = customField;
-    return requireAffected(
-      client
-        .from("customField")
-        // Not sanitized: a key left undefined is left out of the JSON, so a
-        // field the update was not given is not written.
-        .update(changes)
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    return inserted;
   }
+  const { id, companyId, ...changes } = customField;
+  const updated = await requireAffected(
+    client
+      .from("customField")
+      // Not sanitized: a key left undefined is left out of the JSON, so a
+      // field the update was not given is not written.
+      .update(changes)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache();
+  return updated;
 }
 
 export async function updateCustomFieldsSortOrder(
@@ -3256,14 +3256,13 @@ export async function updateCustomFieldsSortOrder(
     updatedBy: string;
   }[]
 ) {
-  try {
-    await clearCustomFieldsCache();
-  } finally {
-    const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
+  const results = await Promise.all(
+    updates.map(({ id, sortOrder, updatedBy }) =>
       client.from("customField").update({ sortOrder, updatedBy }).eq("id", id)
-    );
-    return Promise.all(updatePromises);
-  }
+    )
+  );
+  await clearCustomFieldsCache();
+  return results;
 }
 
 export type IntegrationHealthStatus =
