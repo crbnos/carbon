@@ -30,6 +30,11 @@ import type {
   OperationChildrenDiff,
   OperationDiffEntry
 } from "./items.models";
+import {
+  correctionMeasurementConditions,
+  correctionReturnTo,
+  inspectionFailedResult
+} from "./items.models";
 
 const logger = getLogger("erp", "items");
 
@@ -457,6 +462,37 @@ export type MethodFlowCorrection = {
   }[];
 };
 
+/** A correction's own row, in its table's columns. */
+export type MethodCorrectionRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  returnTo: (typeof correctionReturnTo)[number];
+  /** A routing operation's id; set only when `returnTo` is Earlier Operation. */
+  targetMethodOperationId: string | null;
+  maxAttempts: number | null;
+  order: number;
+};
+
+/** A step result that suggests a correction, in its table's columns. */
+export type MethodCorrectionTriggerRow = {
+  id: string;
+  methodCorrectionId: string;
+  /** A routing step's id. */
+  methodOperationStepId: string;
+  /** A List value, or the Inspection fail; null for a Measurement. */
+  listValue: string | null;
+  measurementCondition: (typeof correctionMeasurementConditions)[number] | null;
+};
+
+export type MethodCorrectionRows = {
+  correction: MethodCorrectionRow[];
+  correctionTrigger: MethodCorrectionTriggerRow[];
+};
+
+/** The entities a routing document holds besides its rows: keyed by row id, with no lineage. */
+export type MethodCorrectionEntity = "correction" | "correctionTrigger";
+
 /** A use of rework on a job: the operations it added and where it came from. */
 export type MethodReworkRun = {
   id: string;
@@ -503,6 +539,12 @@ export type MethodDocument = {
   labels: MethodLabels;
   /** Empty on a quote, and on a correction's own document. */
   corrections: MethodFlowCorrection[];
+  /**
+   * An item method's routing only: its corrections and their triggers as a
+   * commit plans them. Absent on any other document, which takes no
+   * `correction` or `correctionTrigger` change.
+   */
+  correctionRows?: MethodCorrectionRows;
   /** Job documents only; empty otherwise. */
   rework: MethodReworkRun[];
   /** A Make part's child make-method level, by material id. */
@@ -634,6 +676,31 @@ export type MethodSnapshot = {
     step: string;
     quantity: number;
   }[];
+  /**
+   * An item method's corrections, each named by its name: unique on a
+   * method, and kept by the copy a new version makes, where ids are not.
+   * Absent when the method has none, so older snapshots keep their hash.
+   */
+  corrections?: SnapshotCorrection[];
+  /** The step results that suggest a correction: its name, the step's lineage. */
+  correctionTriggers?: SnapshotCorrectionTrigger[];
+};
+
+export type SnapshotCorrection = {
+  name: string;
+  description: string | null;
+  returnTo: string;
+  /** The lineage of the operation an Earlier Operation correction goes back to. */
+  targetOperation: string | null;
+  maxAttempts: number | null;
+  order: number;
+};
+
+export type SnapshotCorrectionTrigger = {
+  correction: string;
+  step: string;
+  listValue: string | null;
+  measurementCondition: string | null;
 };
 
 // Ids, audit columns and the columns that place a row in one tree: none is
@@ -693,7 +760,33 @@ export function buildMethodSnapshot(doc: MethodDocument): MethodSnapshot {
 
   const linkKey = (link: Record<string, unknown>) =>
     Object.values(link).join(":");
+  const corrections = doc.correctionRows?.correction ?? [];
+  const nameOf = new Map(corrections.map((c) => [c.id, c.name]));
   return {
+    ...(corrections.length > 0 && {
+      corrections: byKey(
+        corrections.map((c): SnapshotCorrection => ({
+          name: c.name,
+          description: c.description,
+          returnTo: c.returnTo,
+          targetOperation: lineage(c.targetMethodOperationId),
+          maxAttempts: c.maxAttempts,
+          order: Number(c.order)
+        })),
+        (c) => c.name
+      ),
+      correctionTriggers: byKey(
+        (doc.correctionRows?.correctionTrigger ?? []).map(
+          (t): SnapshotCorrectionTrigger => ({
+            correction: nameOf.get(t.methodCorrectionId) ?? "",
+            step: lineage(t.methodOperationStepId)!,
+            listValue: t.listValue,
+            measurementCondition: t.measurementCondition
+          })
+        ),
+        linkKey
+      )
+    }),
     rows,
     toolSteps: byKey(
       doc.toolSteps.map((link) => ({
@@ -737,7 +830,14 @@ type MethodRefusalCode =
   | "use_upstream"
   | "use_not_in_kit"
   | "required_field"
-  | "foreign_reference";
+  | "foreign_reference"
+  // Corrections and their triggers (`planCorrectionChange`).
+  | "corrections_unsupported"
+  | "name_taken"
+  | "invalid_value"
+  | "correction_target"
+  | "trigger_value"
+  | "trigger_duplicate";
 
 /** The table each id-valued method field points at. */
 const REFERENCE_TABLES: Readonly<Record<string, string>> = {
@@ -798,9 +898,11 @@ export function methodReferences(
 export type MethodRefusal = {
   code: MethodRefusalCode;
   entity: MethodEntity;
-  /** The row's lineage id, a link's key, or a created row's ref. */
+  /** The row's lineage id, a link's key, a correction's or trigger's id, or a created row's ref. */
   key: string;
   message: string;
+  /** The correction level the refused change is on, as the change named it; absent on the routing. */
+  level?: EntityRef;
 };
 
 /** One entry of a commit's history: what changed on one row, field by field. */
@@ -827,7 +929,8 @@ export type MethodChangeSize = (typeof METHOD_CHANGE_SIZES)[number];
 const TEXT_FIELDS: Partial<Record<string, ReadonlySet<string>>> = {
   operation: new Set(["description", "workInstruction"]),
   workInstruction: new Set(["workInstruction", "content"]),
-  step: new Set(["name", "description"])
+  step: new Set(["name", "description"]),
+  correction: new Set(["name", "description"])
 };
 const TEXT_ENTITIES = new Set(["workInstruction", "slide"]);
 /** The rows whose presence, place or Off switch is the routing itself. */
@@ -848,13 +951,18 @@ const largest = (sizes: Iterable<MethodChangeSize | null>) => {
   return size;
 };
 
-/** One row's change: Major for its routing, Patch for its words, Minor for the rest. */
+/**
+ * One row's change: Major for its routing, Patch for its words, Minor for the
+ * rest. A correction is no routing every unit runs: its own operations and
+ * steps (`onCorrection`), its header and its triggers are Minor at most.
+ */
 function rowChangeSize(
   entity: string,
   op: RevisionChange["op"],
-  fields: readonly string[]
+  fields: readonly string[],
+  onCorrection = false
 ): MethodChangeSize | null {
-  if (STRUCTURE_ENTITIES.has(entity)) {
+  if (STRUCTURE_ENTITIES.has(entity) && !onCorrection) {
     if (op !== "update") return "Major";
     if (fields.some((f) => PLACE_FIELDS.has(f))) return "Major";
   }
@@ -866,17 +974,24 @@ function rowChangeSize(
 }
 
 /**
- * PURE. How big a commit is. Major: an operation or step added, removed,
- * moved, reordered or turned off or on. Patch: only the words an operator
- * reads (an operation's name and work instruction, a step's name and
- * description, slides). Minor: anything else. Null when nothing changed.
+ * PURE. How big a commit is. Major: a routing operation or step added,
+ * removed, moved, reordered or turned off or on. Patch: only the words an
+ * operator reads (an operation's name and work instruction, a step's name and
+ * description, slides, a correction's name and description). Minor: anything
+ * else, a correction's own rows and its triggers included. Null when nothing
+ * changed.
  */
 export function changeSizeOf(
   changes: readonly RevisionChange[]
 ): MethodChangeSize | null {
   return largest(
     changes.map((c) =>
-      rowChangeSize(c.entity, c.op, Object.keys(c.fields ?? {}))
+      rowChangeSize(
+        c.entity,
+        c.op,
+        Object.keys(c.fields ?? {}),
+        c.correctionId !== undefined
+      )
     )
   );
 }
@@ -894,6 +1009,7 @@ export function changeSizeOfChangeset(
       entity: change.entity,
       lineageId: "lineageId" in change ? (change.lineageId ?? "") : "",
       op: change.op,
+      ...(change.level && { correctionId: "" }),
       fields:
         "fields" in change
           ? Object.fromEntries(
@@ -955,7 +1071,99 @@ export function changeSizeBetween(
   for (const key of links) {
     if (!same(base[key], next[key])) sizes.push("Minor");
   }
+  for (const change of correctionSnapshotChanges(base, next)) {
+    sizes.push(
+      rowChangeSize(change.entity, change.op, Object.keys(change.fields ?? {}))
+    );
+  }
   return largest(sizes);
+}
+
+/** PURE. The corrections and triggers one snapshot changes from another, paired by the correction's name. */
+function correctionSnapshotChanges(
+  base: MethodSnapshot,
+  next: MethodSnapshot
+): RevisionChange[] {
+  const same = (a: unknown, b: unknown) =>
+    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const changes: RevisionChange[] = [];
+  const before = new Map((base.corrections ?? []).map((c) => [c.name, c]));
+  const after = new Map((next.corrections ?? []).map((c) => [c.name, c]));
+  const fieldsOf = (
+    keys: Iterable<string>,
+    from: Record<string, unknown> | undefined,
+    to: Record<string, unknown> | undefined
+  ) =>
+    Object.fromEntries(
+      [...keys].map((key) => [
+        key,
+        { before: from?.[key] ?? null, after: to?.[key] ?? null }
+      ])
+    );
+  for (const [name, row] of after) {
+    const old = before.get(name);
+    if (!old) {
+      changes.push({
+        entity: "correction",
+        lineageId: name,
+        op: "create",
+        fields: fieldsOf(Object.keys(row), undefined, row)
+      });
+      continue;
+    }
+    const changed = Object.keys(row).filter(
+      (key) =>
+        !same(
+          (old as Record<string, unknown>)[key],
+          (row as Record<string, unknown>)[key]
+        )
+    );
+    if (changed.length > 0) {
+      changes.push({
+        entity: "correction",
+        lineageId: name,
+        op: "update",
+        fields: fieldsOf(changed, old, row)
+      });
+    }
+  }
+  for (const name of before.keys()) {
+    if (!after.has(name))
+      changes.push({ entity: "correction", lineageId: name, op: "delete" });
+  }
+  const triggerKey = (t: SnapshotCorrectionTrigger) =>
+    `${t.step}:${t.listValue ?? t.measurementCondition}`;
+  const was = new Map(
+    (base.correctionTriggers ?? []).map((t) => [triggerKey(t), t])
+  );
+  const now = new Map(
+    (next.correctionTriggers ?? []).map((t) => [triggerKey(t), t])
+  );
+  for (const [key, trigger] of now) {
+    const old = was.get(key);
+    if (!old || old.correction !== trigger.correction) {
+      changes.push({
+        entity: "correctionTrigger",
+        lineageId: key,
+        op: old ? "update" : "create",
+        fields: {
+          correction: {
+            before: old?.correction ?? null,
+            after: trigger.correction
+          }
+        }
+      });
+    }
+  }
+  for (const key of was.keys()) {
+    if (!now.has(key))
+      changes.push({
+        entity: "correctionTrigger",
+        lineageId: key,
+        op: "delete"
+      });
+  }
+  return changes;
 }
 
 /**
@@ -1087,7 +1295,7 @@ export function snapshotChanges(
       }
     }
   }
-  return changes;
+  return [...changes, ...correctionSnapshotChanges(base, next)];
 }
 
 /** A snapshot row's field. A snapshot taken before rows could be made invisible has no `active`: its rows were all visible. */
@@ -1138,10 +1346,19 @@ export type MethodPlan = {
     updates: { id: string; quantity: number }[];
     deletes: string[];
   };
+  /** A routing document's corrections and triggers; empty on any other. */
+  corrections: CorrectionWrites<MethodCorrectionRow>;
+  correctionTriggers: CorrectionWrites<MethodCorrectionTriggerRow>;
   changes: RevisionChange[];
   refusals: MethodRefusal[];
-  /** The id and lineage id of each row the changeset created, by its ref. */
+  /** The id and lineage id of each row the changeset created, by its ref. A correction's or trigger's lineage id is its id. */
   created: Record<string, { id: string; lineageId: string }>;
+};
+
+type CorrectionWrites<R> = {
+  inserts: R[];
+  updates: { id: string; data: Partial<R> }[];
+  deletes: string[];
 };
 
 /** The prefix `id()` gives each table's rows, so a planned id looks like a database one. */
@@ -1198,8 +1415,25 @@ export function conflictField(entity: MethodEntity, field: string): string {
   return column === field ? "position" : field;
 }
 
-/** The fields a changeset may write. Everything else (ids, parents, quantities the floor writes) is the engine's. */
-export const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
+/**
+ * The fields a changeset may write. Everything else (ids, parents, quantities
+ * the floor writes) is the engine's. A correction names the routing operation
+ * it goes back to as `targetOperation` and a trigger its correction as
+ * `correction`, each an `EntityRef`; a trigger's step is its `parent`.
+ */
+export const EDITABLE_FIELDS: Record<
+  MethodRowEntity | MethodCorrectionEntity,
+  readonly string[]
+> = {
+  correction: [
+    "name",
+    "description",
+    "returnTo",
+    "targetOperation",
+    "maxAttempts",
+    "order"
+  ],
+  correctionTrigger: ["correction", "listValue", "measurementCondition"],
   operation: [
     "description",
     "processId",
@@ -1316,9 +1550,11 @@ const ROOT_REQUIRED_FIELDS: Partial<
  */
 export function canWriteField(
   type: MethodRootType,
-  entity: MethodRowEntity,
+  entity: MethodRowEntity | MethodCorrectionEntity,
   field: string
 ) {
+  if (entity === "correction" || entity === "correctionTrigger")
+    return type === "make" && EDITABLE_FIELDS[entity].includes(field);
   return (
     EDITABLE_FIELDS[entity].includes(field) ||
     (ROOT_EDITABLE_FIELDS[type]?.[entity]?.includes(field) ?? false)
@@ -1483,6 +1719,21 @@ export function planMethodChange(
   const operationNumbers = new Map(
     doc.rows.operation.map((row) => [row.id, Number(row.order)])
   );
+  // A routing document's corrections and their triggers, by id.
+  const correctionRows = doc.correctionRows;
+  const corrections = new Map(
+    (correctionRows?.correction ?? []).map((row) => [row.id, { ...row }])
+  );
+  const triggers = new Map(
+    (correctionRows?.correctionTrigger ?? []).map((row) => [row.id, { ...row }])
+  );
+  // What a change wrote: each is checked whole once every change is in.
+  const correctionsWritten = new Set<string>();
+  // Of those, the ones a change named: a clash is the renamed one's to fix.
+  const correctionsNamed = new Set<string>();
+  const triggersWritten = new Set<string>();
+  // Steps whose results changed: a trigger on a result they no longer have goes.
+  const stepsReshaped = new Set<string>();
 
   const refuse = (
     code: MethodRefusalCode,
@@ -1713,8 +1964,25 @@ export function planMethodChange(
           });
         } else removeRow("material", material.id, true);
       }
+      // As the database's ON DELETE SET NULL does: the flow then warns.
+      for (const correction of corrections.values()) {
+        if (correction.targetMethodOperationId !== id) continue;
+        entries.push({
+          entity: "correction",
+          lineageId: correction.id,
+          op: "update",
+          auto: true,
+          fields: {
+            targetOperation: { before: row.lineageId, after: null }
+          }
+        });
+        correction.targetMethodOperationId = null;
+      }
     }
     if (entity === "step") {
+      for (const trigger of [...triggers.values()])
+        if (trigger.methodOperationStepId === id)
+          removeTrigger(trigger.id, true);
       for (const slide of [...rows.slide.values()])
         if (slide.stepId === id) removeRow("slide", slide.id, true);
       removeLinks((link) => link.stepId === id);
@@ -1764,6 +2032,22 @@ export function planMethodChange(
   };
 
   for (const change of changes) {
+    if (change.level) {
+      refuse(
+        "invalid_parent",
+        change.entity,
+        change.op === "create" ? change.ref : change.lineageId,
+        "A correction's own rows change in a save to its method's routing"
+      );
+      continue;
+    }
+    if (
+      change.entity === "correction" ||
+      change.entity === "correctionTrigger"
+    ) {
+      planCorrectionChange(change);
+      continue;
+    }
     const entity = rowEntity(change.entity);
 
     if (change.op === "create") {
@@ -1982,6 +2266,8 @@ export function planMethodChange(
           fields[field] = { before: row[field] ?? null, after };
           row[field] = after;
         }
+        if (entity === "step" && STEP_RESULT_FIELDS.some((f) => fields[f]))
+          stepsReshaped.add(id);
         // A new order is a move, so history shows a reorder as one entry.
         const column = ORDER_COLUMN[entity];
         if (column && fields[column]) {
@@ -2213,8 +2499,451 @@ export function planMethodChange(
   renumberOperations();
   checkPartsOnOperation();
   checkUses();
+  settleTriggers();
+  checkCorrections();
 
   return { ...diffWorking(), changes: entries, refusals, created };
+
+  function removeTrigger(id: string, auto: boolean) {
+    if (!triggers.delete(id)) return;
+    entries.push({
+      entity: "correctionTrigger",
+      lineageId: id,
+      op: "delete",
+      ...(auto && { auto: true })
+    });
+  }
+
+  /** A correction goes with its triggers; its own rows are another level's (`planMethodLevels`). */
+  function removeCorrection(id: string) {
+    for (const trigger of [...triggers.values()])
+      if (trigger.methodCorrectionId === id) removeTrigger(trigger.id, true);
+    corrections.delete(id);
+    entries.push({ entity: "correction", lineageId: id, op: "delete" });
+  }
+
+  /** The correction an `EntityRef` names: an id on this method, or a correction created earlier in the changeset. */
+  function resolveCorrection(ref: unknown): string | undefined {
+    if (!ref || typeof ref !== "object") return undefined;
+    if ("lineageId" in ref && typeof ref.lineageId === "string")
+      return corrections.has(ref.lineageId) ? ref.lineageId : undefined;
+    if ("ref" in ref && typeof ref.ref === "string")
+      return createdEntity.get(ref.ref) === "correction"
+        ? created[ref.ref]?.id
+        : undefined;
+    return undefined;
+  }
+
+  /** A correction's or trigger's values as history names them: a row it points at by its lineage. */
+  function correctionHistory<R extends object>(
+    before: R | null,
+    after: R,
+    keys: readonly (keyof R & string)[]
+  ): RevisionChange["fields"] {
+    const view = (row: R | null, key: keyof R & string) => {
+      const value = row ? (row as Record<string, unknown>)[key] : null;
+      if (key === "targetMethodOperationId")
+        return typeof value === "string" ? lin("operation", value) : null;
+      if (key === "methodOperationStepId")
+        return typeof value === "string" ? lin("step", value) : null;
+      return value ?? null;
+    };
+    return Object.fromEntries(
+      keys.map((key) => [
+        CORRECTION_FIELD_NAME[key] ?? key,
+        { before: before ? view(before, key) : null, after: view(after, key) }
+      ])
+    );
+  }
+
+  /** Writes a change's fields to a correction; false when it named an operation not on the routing. */
+  function setCorrectionFields(
+    row: MethodCorrectionRow,
+    fields: Record<string, unknown>,
+    key: string
+  ): boolean {
+    const text = (value: unknown) =>
+      typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+    if ("name" in fields) {
+      row.name = text(fields.name) ?? "";
+      correctionsNamed.add(row.id);
+    }
+    if ("description" in fields) row.description = text(fields.description);
+    if ("returnTo" in fields)
+      row.returnTo = fields.returnTo as MethodCorrectionRow["returnTo"];
+    if ("maxAttempts" in fields)
+      row.maxAttempts =
+        fields.maxAttempts === null ||
+        fields.maxAttempts === undefined ||
+        fields.maxAttempts === ""
+          ? null
+          : Number(fields.maxAttempts);
+    if ("order" in fields) row.order = Number(fields.order);
+    if ("targetOperation" in fields) {
+      const target = fields.targetOperation;
+      if (target === null || target === undefined) {
+        row.targetMethodOperationId = null;
+      } else {
+        const id = resolve("operation", target as EntityRef);
+        if (!id) {
+          refuse(
+            "correction_target",
+            "correction",
+            key,
+            "The operation to go back to is not in this method's routing"
+          );
+          return false;
+        }
+        row.targetMethodOperationId = id;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * A `correction` or `correctionTrigger` change on the working copy. Their
+   * values are checked whole once every change is in (`settleTriggers`,
+   * `checkCorrections`), so one changeset may make a correction, name it on a
+   * trigger and change the step the trigger reads.
+   */
+  function planCorrectionChange(change: MethodChange) {
+    const entity = change.entity as MethodCorrectionEntity;
+    const key = change.op === "create" ? change.ref : change.lineageId;
+    if (!correctionRows) {
+      refuse(
+        "corrections_unsupported",
+        entity,
+        key,
+        "Only an item method's routing has corrections"
+      );
+      return;
+    }
+    if (change.op === "move") {
+      refuse(
+        "unknown_field",
+        entity,
+        key,
+        "Change a correction's order instead"
+      );
+      return;
+    }
+    if (change.op === "create" || change.op === "update") {
+      const unknown = Object.keys(change.fields).filter(
+        (field) => !EDITABLE_FIELDS[entity].includes(field)
+      );
+      for (const field of unknown)
+        refuse(
+          "unknown_field",
+          entity,
+          key,
+          `${field} is not a field a change can write`
+        );
+      if (unknown.length > 0) return;
+    }
+    if (
+      change.op === "create" &&
+      (created[change.ref] ||
+        createdEntity.has(change.ref) ||
+        (change.id && (corrections.has(change.id) || triggers.has(change.id))))
+    ) {
+      refuse("duplicate_ref", entity, key, "Two creates share one ref");
+      return;
+    }
+
+    if (entity === "correction") {
+      if (change.op === "create") {
+        const orders = [...corrections.values()].map((c) => Number(c.order));
+        const row: MethodCorrectionRow = {
+          id: change.id ?? ctx.newId("mcor"),
+          name: "",
+          description: null,
+          returnTo: "Re-inspect",
+          targetMethodOperationId: null,
+          maxAttempts: null,
+          order: orders.length === 0 ? 1 : Math.max(...orders) + 1
+        };
+        if (!setCorrectionFields(row, change.fields, key)) return;
+        corrections.set(row.id, row);
+        correctionsWritten.add(row.id);
+        created[change.ref] = { id: row.id, lineageId: row.id };
+        createdEntity.set(change.ref, "correction");
+        entries.push({
+          entity: "correction",
+          lineageId: row.id,
+          op: "create",
+          fields: correctionHistory(null, row, CORRECTION_COLUMNS)
+        });
+        return;
+      }
+      const row = corrections.get(change.lineageId);
+      if (!row) {
+        refuse(
+          "not_found",
+          entity,
+          key,
+          "The correction is not on this method"
+        );
+        return;
+      }
+      if (change.op === "delete") {
+        removeCorrection(row.id);
+        return;
+      }
+      const before = { ...row };
+      const fields = { ...change.fields };
+      // A correction that stops going back names no operation.
+      if (
+        fields.returnTo !== undefined &&
+        fields.returnTo !== "Earlier Operation" &&
+        !("targetOperation" in fields)
+      )
+        fields.targetOperation = null;
+      if (!setCorrectionFields(row, fields, key)) return;
+      correctionsWritten.add(row.id);
+      const changed = CORRECTION_COLUMNS.filter(
+        (column) => !valuesEqual(before[column], row[column])
+      );
+      if (changed.length > 0)
+        entries.push({
+          entity: "correction",
+          lineageId: row.id,
+          op: "update",
+          fields: correctionHistory(before, row, changed)
+        });
+      return;
+    }
+
+    const textOrNull = (value: unknown) =>
+      typeof value === "string" && value !== "" ? value : null;
+    if (change.op === "create") {
+      const stepId = resolve("step", change.parent);
+      if (!stepId) {
+        refuse(
+          "invalid_parent",
+          entity,
+          key,
+          "The step is not in this method's routing: a step inside a correction starts none"
+        );
+        return;
+      }
+      const correctionId = resolveCorrection(change.fields.correction);
+      if (!correctionId) {
+        refuse(
+          "invalid_parent",
+          entity,
+          key,
+          "The correction is not on this method"
+        );
+        return;
+      }
+      const row: MethodCorrectionTriggerRow = {
+        id: change.id ?? ctx.newId("mctr"),
+        methodCorrectionId: correctionId,
+        methodOperationStepId: stepId,
+        listValue: textOrNull(change.fields.listValue),
+        measurementCondition: textOrNull(
+          change.fields.measurementCondition
+        ) as MethodCorrectionTriggerRow["measurementCondition"]
+      };
+      triggers.set(row.id, row);
+      triggersWritten.add(row.id);
+      created[change.ref] = { id: row.id, lineageId: row.id };
+      createdEntity.set(change.ref, "correctionTrigger");
+      entries.push({
+        entity: "correctionTrigger",
+        lineageId: row.id,
+        op: "create",
+        fields: correctionHistory(null, row, TRIGGER_COLUMNS)
+      });
+      return;
+    }
+    const row = triggers.get(change.lineageId);
+    if (!row) {
+      refuse("not_found", entity, key, "The trigger is not on this method");
+      return;
+    }
+    if (change.op === "delete") {
+      removeTrigger(row.id, false);
+      return;
+    }
+    const before = { ...row };
+    if ("correction" in change.fields) {
+      const correctionId = resolveCorrection(change.fields.correction);
+      if (!correctionId) {
+        refuse(
+          "invalid_parent",
+          entity,
+          key,
+          "The correction is not on this method"
+        );
+        return;
+      }
+      row.methodCorrectionId = correctionId;
+    }
+    if ("listValue" in change.fields)
+      row.listValue = textOrNull(change.fields.listValue);
+    if ("measurementCondition" in change.fields)
+      row.measurementCondition = textOrNull(
+        change.fields.measurementCondition
+      ) as MethodCorrectionTriggerRow["measurementCondition"];
+    triggersWritten.add(row.id);
+    const changed = TRIGGER_COLUMNS.filter(
+      (column) => !valuesEqual(before[column], row[column])
+    );
+    if (changed.length > 0)
+      entries.push({
+        entity: "correctionTrigger",
+        lineageId: row.id,
+        op: "update",
+        fields: correctionHistory(before, row, changed)
+      });
+  }
+
+  /**
+   * A trigger a change wrote must name one result its step has; one result
+   * leads to one correction. A trigger on a step whose results a change
+   * altered, and that the step no longer has, goes with that result.
+   */
+  function settleTriggers() {
+    for (const trigger of [...triggers.values()]) {
+      const step = rows.step.get(trigger.methodOperationStepId);
+      if (!step) continue;
+      if (triggersWritten.has(trigger.id)) {
+        const shape = triggerShapeRefusal(trigger);
+        if (shape) {
+          refuse("invalid_value", "correctionTrigger", trigger.id, shape);
+          continue;
+        }
+        const misfit = triggerMisfit(trigger, step);
+        if (misfit)
+          refuse("trigger_value", "correctionTrigger", trigger.id, misfit);
+      } else if (stepsReshaped.has(step.id) && triggerMisfit(trigger, step)) {
+        removeTrigger(trigger.id, true);
+      }
+    }
+    const byResult = new Map<string, MethodCorrectionTriggerRow[]>();
+    for (const trigger of triggers.values()) {
+      const result = `${trigger.methodOperationStepId}|${trigger.listValue ?? ""}|${trigger.measurementCondition ?? ""}`;
+      byResult.set(result, [...(byResult.get(result) ?? []), trigger]);
+    }
+    for (const group of byResult.values()) {
+      if (group.length < 2) continue;
+      for (const trigger of group)
+        if (triggersWritten.has(trigger.id))
+          refuse(
+            "trigger_duplicate",
+            "correctionTrigger",
+            trigger.id,
+            "This step result already leads to a correction"
+          );
+    }
+  }
+
+  /**
+   * Each correction a change wrote has a name no other correction of the
+   * method has, a return rule, an attempt limit that is a whole number above
+   * 0 or none, and an operation to go back to exactly when it goes back to an
+   * Earlier Operation. That operation comes before every operation whose step
+   * result leads to the correction: checked for a correction or trigger a
+   * change wrote, and for any the changeset would take from valid to not.
+   */
+  function checkCorrections() {
+    for (const id of correctionsWritten) {
+      const row = corrections.get(id);
+      if (!row) continue;
+      if (row.name === "") {
+        refuse("required_field", "correction", id, "name is required");
+      } else if (
+        correctionsNamed.has(id) &&
+        [...corrections.values()].some(
+          (other) => other.id !== id && other.name === row.name
+        )
+      ) {
+        refuse(
+          "name_taken",
+          "correction",
+          id,
+          `Another correction of this method is named "${row.name}"`
+        );
+      }
+      if (!(correctionReturnTo as readonly string[]).includes(row.returnTo)) {
+        refuse(
+          "invalid_value",
+          "correction",
+          id,
+          `Return to is one of ${correctionReturnTo.join(", ")}`
+        );
+      }
+      if (
+        row.maxAttempts !== null &&
+        !(Number.isInteger(row.maxAttempts) && row.maxAttempts > 0)
+      ) {
+        refuse(
+          "invalid_value",
+          "correction",
+          id,
+          "Max attempts is a whole number above 0, or none"
+        );
+      }
+      if (!Number.isFinite(row.order)) {
+        refuse("invalid_value", "correction", id, "order is a number");
+      }
+      const goesBack = row.returnTo === "Earlier Operation";
+      if (goesBack && !row.targetMethodOperationId) {
+        refuse(
+          "correction_target",
+          "correction",
+          id,
+          "Choose the operation to go back to"
+        );
+      } else if (!goesBack && row.targetMethodOperationId) {
+        refuse(
+          "correction_target",
+          "correction",
+          id,
+          "Only a correction that goes back to an earlier operation names one"
+        );
+      }
+    }
+
+    const original = new Map(
+      (correctionRows?.correction ?? []).map((row) => [row.id, row])
+    );
+    const originalSteps = new Map(doc.rows.step.map((row) => [row.id, row]));
+    const originalOperations = new Map(
+      doc.rows.operation.map((row) => [row.id, row])
+    );
+    for (const row of corrections.values()) {
+      if (row.returnTo !== "Earlier Operation" || !row.targetMethodOperationId)
+        continue;
+      const now = targetRefusal(
+        row.targetMethodOperationId,
+        [...triggers.values()].filter((t) => t.methodCorrectionId === row.id),
+        rows.operation,
+        rows.step
+      );
+      if (!now) continue;
+      const before = original.get(row.id);
+      const wasValid =
+        !before?.targetMethodOperationId ||
+        before.returnTo !== "Earlier Operation" ||
+        !targetRefusal(
+          before.targetMethodOperationId,
+          (correctionRows?.correctionTrigger ?? []).filter(
+            (t) => t.methodCorrectionId === row.id
+          ),
+          originalOperations,
+          originalSteps
+        );
+      const written =
+        correctionsWritten.has(row.id) ||
+        [...triggersWritten].some(
+          (id) => triggers.get(id)?.methodCorrectionId === row.id
+        );
+      if (written || wasValid)
+        refuse("correction_target", "correction", row.id, now);
+    }
+  }
 
   /**
    * Operators know an operation by its number: 1, 2, 3… by its place. Once
@@ -2506,9 +3235,379 @@ export function planMethodChange(
           )
           .map((u) => ({ id: u.id, quantity: u.quantity })),
         deletes: [...oldUses.keys()].filter((id) => !uses.has(id))
-      }
+      },
+      corrections: diffById(correctionRows?.correction ?? [], corrections),
+      correctionTriggers: diffById(
+        correctionRows?.correctionTrigger ?? [],
+        triggers
+      )
     };
   }
+}
+
+/** The history name of a correction's or trigger's column that points at a row. */
+const CORRECTION_FIELD_NAME: Partial<Record<string, string>> = {
+  targetMethodOperationId: "targetOperation",
+  methodCorrectionId: "correction",
+  methodOperationStepId: "step"
+};
+
+const CORRECTION_COLUMNS = [
+  "name",
+  "description",
+  "returnTo",
+  "targetMethodOperationId",
+  "maxAttempts",
+  "order"
+] as const satisfies readonly (keyof MethodCorrectionRow)[];
+
+const TRIGGER_COLUMNS = [
+  "methodOperationStepId",
+  "methodCorrectionId",
+  "listValue",
+  "measurementCondition"
+] as const satisfies readonly (keyof MethodCorrectionTriggerRow)[];
+
+/** A step's columns that decide which results it has: a trigger reads them. */
+const STEP_RESULT_FIELDS = ["type", "listValues", "minValue", "maxValue"];
+
+/** The inserts, updates and deletes from `before` to the working copy `after`, keyed by id. */
+function diffById<R extends { id: string }>(
+  before: readonly R[],
+  after: ReadonlyMap<string, R>
+): CorrectionWrites<R> {
+  const old = new Map(before.map((row) => [row.id, row]));
+  const writes: CorrectionWrites<R> = { inserts: [], updates: [], deletes: [] };
+  for (const [id, row] of after) {
+    const was = old.get(id);
+    if (!was) {
+      writes.inserts.push(row);
+      continue;
+    }
+    const data = Object.fromEntries(
+      Object.entries(row).filter(
+        ([key, value]) =>
+          !valuesEqual((was as Record<string, unknown>)[key], value)
+      )
+    ) as Partial<R>;
+    if (Object.keys(data).length > 0) writes.updates.push({ id, data });
+  }
+  for (const id of old.keys()) if (!after.has(id)) writes.deletes.push(id);
+  return writes;
+}
+
+/** Why a trigger names no one result: both a list value and a condition, neither, or a condition that is none. */
+function triggerShapeRefusal(
+  trigger: MethodCorrectionTriggerRow
+): string | null {
+  if ((trigger.listValue === null) === (trigger.measurementCondition === null))
+    return "Name a list value or a measurement condition";
+  if (
+    trigger.measurementCondition !== null &&
+    !(correctionMeasurementConditions as readonly string[]).includes(
+      trigger.measurementCondition
+    )
+  )
+    return `The measurement condition is one of ${correctionMeasurementConditions.join(", ")}`;
+  return null;
+}
+
+/**
+ * PURE. Why a step does not have the result a trigger names, or null: a List
+ * step has the value among its options, an Inspection step maps only its
+ * fail, and a Measurement step maps a side it has a limit for.
+ */
+export function triggerMisfit(
+  trigger: Pick<
+    MethodCorrectionTriggerRow,
+    "listValue" | "measurementCondition"
+  >,
+  step: Record<string, unknown>
+): string | null {
+  if (trigger.listValue !== null) {
+    if (step.type === "Inspection")
+      return trigger.listValue === inspectionFailedResult
+        ? null
+        : "An Inspection step maps only a failed result";
+    if (step.type !== "List")
+      return "Only List and Inspection steps map values";
+    const options = Array.isArray(step.listValues) ? step.listValues : [];
+    return options.includes(trigger.listValue)
+      ? null
+      : `"${trigger.listValue}" is not a value of this step`;
+  }
+  if (step.type !== "Measurement")
+    return "Only Measurement steps map out-of-range results";
+  const below = trigger.measurementCondition === "Below Minimum";
+  const bound = below ? step.minValue : step.maxValue;
+  if (bound === null || bound === undefined)
+    return below
+      ? "Set a minimum on the step first"
+      : "Set a maximum on the step first";
+  return null;
+}
+
+/**
+ * Why a correction cannot go back to `targetId`, or null: the target is an
+ * operation of the routing, before every operation whose step result leads
+ * to the correction. Operations are named by their number (`Op 2 (Weld)`).
+ */
+function targetRefusal(
+  targetId: string,
+  correctionTriggers: readonly MethodCorrectionTriggerRow[],
+  operations: ReadonlyMap<string, MethodRow>,
+  steps: ReadonlyMap<string, MethodRow>
+): string | null {
+  const sequence = [...operations.values()].sort(
+    (a, b) => Number(a.order) - Number(b.order) || a.id.localeCompare(b.id)
+  );
+  const number = new Map(sequence.map((row, i) => [row.id, i + 1]));
+  const name = (row: MethodRow) =>
+    row.description
+      ? `Op ${number.get(row.id)} (${row.description})`
+      : `Op ${number.get(row.id)}`;
+  const target = operations.get(targetId);
+  if (!target)
+    return "The operation to go back to is not in this method's routing";
+  for (const trigger of correctionTriggers) {
+    const step = steps.get(trigger.methodOperationStepId);
+    const at = step && operations.get(step.operationId as string);
+    if (at && number.get(target.id)! >= number.get(at.id)!)
+      return `${name(target)} must come before ${name(at)}, whose result leads to this correction`;
+  }
+  return null;
+}
+
+/** One level's plan in a save to an item method's routing: the routing's, or one correction's. */
+export type MethodLevelPlan = {
+  /** Null for the routing. */
+  correctionId: string | null;
+  plan: MethodPlan;
+};
+
+export type MethodLevelsPlan = {
+  /** The routing first, then each correction level in the order its first change came. */
+  levels: MethodLevelPlan[];
+  /** Every level's history entries; a correction level's carry its `correctionId`. */
+  changes: RevisionChange[];
+  refusals: MethodRefusal[];
+  /** Every level's created rows by ref: refs are unique across the save. */
+  created: MethodPlan["created"];
+};
+
+/** The level key of a change: `""` for the routing, else its correction's ref or id. */
+const levelKey = (level: EntityRef | undefined) =>
+  !level ? "" : "ref" in level ? `ref:${level.ref}` : `id:${level.lineageId}`;
+
+/**
+ * PURE. A correction's own document before it has a row: the level a
+ * correction created in the same save takes its first operations on.
+ */
+export function emptyCorrectionDocument(
+  routing: MethodDocument,
+  correctionId: string
+): MethodDocument {
+  return {
+    root: {
+      ...routing.root,
+      scope: { ...routing.root.scope, methodCorrectionId: correctionId }
+    },
+    rows: {
+      operation: [],
+      step: [],
+      slide: [],
+      parameter: [],
+      tool: [],
+      material: []
+    },
+    toolSteps: [],
+    materialSteps: [],
+    materialUses: [],
+    kitContents: new Map(),
+    labels: routing.labels,
+    corrections: [],
+    rework: [],
+    childMethods: {}
+  };
+}
+
+/** The correction ids a changeset needs the own documents of: levels it edits by id, and corrections it deletes. */
+export function correctionLevelIds(changes: readonly MethodChange[]): string[] {
+  const ids = new Set<string>();
+  for (const change of changes) {
+    if (change.level && "lineageId" in change.level)
+      ids.add(change.level.lineageId);
+    if (
+      change.op === "delete" &&
+      change.entity === "correction" &&
+      !change.level
+    )
+      ids.add(change.lineageId);
+  }
+  return [...ids];
+}
+
+/**
+ * PURE. Plan a save that spans an item method's routing and its corrections'
+ * own rows, as one commit. Changes without a `level` plan on `doc`; each
+ * level's changes plan on that correction's document, from `levels` (its own
+ * rows, by correction id), or on an empty one for a correction a `correction`
+ * create of the same save makes: its `ref` resolves to the id the create
+ * takes. A deleted correction takes its own rows with it, each a history
+ * entry made by the engine (`auto`). On any other document the changes plan
+ * as `planMethodChange` plans them, and a `level` is refused.
+ */
+export function planMethodLevels(
+  doc: MethodDocument,
+  changes: readonly MethodChange[],
+  ctx: {
+    newId: (prefix: string) => string;
+    /** The own documents of the corrections `correctionLevelIds` names. */
+    levels?: ReadonlyMap<string, MethodDocument>;
+  }
+): MethodLevelsPlan {
+  const groups = new Map<
+    string,
+    { level: EntityRef; changes: MethodChange[] }
+  >();
+  const routingChanges: MethodChange[] = [];
+  for (const change of changes) {
+    if (!change.level || !doc.correctionRows) {
+      routingChanges.push(change);
+      continue;
+    }
+    const key = levelKey(change.level);
+    const group = groups.get(key) ?? { level: change.level, changes: [] };
+    const { level: _level, ...rest } = change;
+    group.changes.push(rest as MethodChange);
+    groups.set(key, group);
+  }
+
+  const routing = planMethodChange(doc, routingChanges, ctx);
+  const levels: MethodLevelPlan[] = [{ correctionId: null, plan: routing }];
+  const changesOut = [...routing.changes];
+  const refusals = [...routing.refusals];
+  const created = { ...routing.created };
+  const refuse = (
+    code: MethodRefusalCode,
+    change: MethodChange,
+    level: EntityRef,
+    message: string
+  ) =>
+    refusals.push({
+      code,
+      entity: change.entity,
+      key: change.op === "create" ? change.ref : change.lineageId,
+      message,
+      level
+    });
+
+  const deleted = new Set(routing.corrections.deletes);
+  const inserted = new Set(routing.corrections.inserts.map((row) => row.id));
+  const plan = (
+    correctionId: string,
+    levelDoc: MethodDocument,
+    levelChanges: MethodChange[],
+    level: EntityRef | null
+  ) => {
+    const levelPlan = planMethodChange(levelDoc, levelChanges, ctx);
+    levels.push({ correctionId, plan: levelPlan });
+    for (const entry of levelPlan.changes)
+      changesOut.push({
+        ...entry,
+        ...(level === null && { auto: true as const }),
+        correctionId
+      });
+    for (const refusal of levelPlan.refusals)
+      refusals.push(level ? { ...refusal, level } : refusal);
+    for (const [ref, row] of Object.entries(levelPlan.created)) {
+      if (ref in created) {
+        refusals.push({
+          code: "duplicate_ref",
+          entity: "correction",
+          key: ref,
+          message: "Two creates share one ref",
+          ...(level && { level })
+        });
+      } else created[ref] = row;
+    }
+  };
+
+  // A deleted correction's rows go first, as history; the database's cascade
+  // would remove them unseen.
+  for (const correctionId of deleted) {
+    const own = ctx.levels?.get(correctionId);
+    if (!own) continue;
+    plan(
+      correctionId,
+      own,
+      // Parts first: an item method's operation delete would keep them, unassigned.
+      (["material", "operation"] as const).flatMap((entity) =>
+        own.rows[entity].map((row): MethodChange => ({
+          op: "delete",
+          entity,
+          lineageId: row.lineageId
+        }))
+      ),
+      null
+    );
+  }
+
+  for (const { level, changes: levelChanges } of groups.values()) {
+    const correctionId =
+      "ref" in level
+        ? routing.created[level.ref] &&
+          inserted.has(routing.created[level.ref]!.id)
+          ? routing.created[level.ref]!.id
+          : undefined
+        : level.lineageId;
+    const exists =
+      correctionId !== undefined &&
+      (inserted.has(correctionId) ||
+        doc.correctionRows!.correction.some((row) => row.id === correctionId));
+    if (!correctionId || !exists || deleted.has(correctionId)) {
+      for (const change of levelChanges)
+        refuse(
+          "not_found",
+          change,
+          level,
+          correctionId && deleted.has(correctionId)
+            ? "The correction is deleted in this save"
+            : "The correction is not on this method"
+        );
+      continue;
+    }
+    const levelDoc = inserted.has(correctionId)
+      ? emptyCorrectionDocument(doc, correctionId)
+      : ctx.levels?.get(correctionId);
+    if (!levelDoc) {
+      for (const change of levelChanges)
+        refuse(
+          "not_found",
+          change,
+          level,
+          "The correction is not on this method"
+        );
+      continue;
+    }
+    plan(correctionId, levelDoc, levelChanges, level);
+  }
+
+  return { levels, changes: changesOut, refusals, created };
+}
+
+/** The field of the correction form a correction's refusal belongs to, or null. */
+export function correctionFormField(
+  refusals: readonly Pick<MethodRefusal, "code" | "message">[]
+): "name" | "targetMethodOperationId" | "maxAttempts" | null {
+  for (const refusal of refusals) {
+    if (refusal.code === "correction_target") return "targetMethodOperationId";
+    if (refusal.code === "name_taken" || refusal.code === "required_field")
+      return "name";
+    if (refusal.code === "invalid_value" && refusal.message.startsWith("Max"))
+      return "maxAttempts";
+  }
+  return null;
 }
 
 export type MethodRevisionSource =

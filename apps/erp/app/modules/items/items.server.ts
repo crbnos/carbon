@@ -113,6 +113,8 @@ import {
   makeMethodVersionValidator,
   methodCommitFieldsValidator,
   methodCommitPreviewValidator,
+  methodCorrectionTriggerValidator,
+  methodCorrectionValidator,
   partFields,
   predecessorSupersessionValidator,
   supplierPartPriceBreaksValidator,
@@ -8687,7 +8689,10 @@ export const getBuildableQuantity = defineServiceFn({
  * none. `baseRevision` is the revision the changes were made on: when another
  * commit came first the call is refused as a conflict that names the later
  * commits and the fields both changed. A refused change names its rule. The
- * same `idempotencyKey` returns the first call's revision.
+ * same `idempotencyKey` returns the first call's revision. The routing's
+ * corrections are the entities `correction` and `correctionTrigger`, named by
+ * id; a change with `level` edits a correction's own rows in the same
+ * revision.
  *
  * @param makeMethodId - The Draft make method version
  * @param baseRevision - The revision the changes were made on
@@ -8707,6 +8712,160 @@ export const commitItemMethod = defineServiceFn({
   }),
   run: (ctx, { makeMethodId, ...input }) =>
     service.runMethodCommit(ctx, { type: "make", id: makeMethodId }, input)
+});
+
+/**
+ * Add or change a correction of a make method.
+ *
+ * @remarks
+ * Commits through the method's history, as an editor's save of the
+ * correction does: a Draft version only, and refused as `commitItemMethod`
+ * refuses (`name_taken`, `invalid_value`, `correction_target`).
+ */
+export const upsertMethodCorrection = defineServiceFn({
+  input: methodCorrectionValidator,
+  permission: makeMethodEditRule,
+  async run(
+    ctx,
+    { id, makeMethodId, targetMethodOperationId, maxAttempts, order, ...rest }
+  ) {
+    const fields = {
+      name: rest.name,
+      description: rest.description ?? null,
+      returnTo: rest.returnTo,
+      targetOperation: targetMethodOperationId
+        ? { id: targetMethodOperationId }
+        : null,
+      maxAttempts: maxAttempts ?? null,
+      ...(order !== undefined && { order })
+    };
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { method: makeMethodId },
+        changes: [
+          id
+            ? { op: "update", entity: "correction", id, fields }
+            : { op: "create", entity: "correction", ref: "correction", fields }
+        ],
+        message: id ? "Change correction" : "Add correction"
+      },
+      (commit) => ({ id: id ?? commit.created.correction!.id })
+    );
+  }
+});
+
+/**
+ * Delete a correction of a make method.
+ *
+ * @remarks
+ * Its operations, parts and the step results that led to it go with it, each
+ * in the method's history.
+ */
+export const deleteMethodCorrection = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: service.itemRule("Full", { id: "id", from: "methodCorrection" }),
+  async run(ctx, { id }) {
+    const correction = await ctx.asSystem.pg
+      .selectFrom("methodCorrection")
+      .select("makeMethodId")
+      .where("id", "=", id)
+      .where("companyId", "=", ctx.company.id)
+      .executeTakeFirst();
+    if (!correction)
+      return new NotFoundRefusal({ message: "Correction not found" });
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { method: correction.makeMethodId },
+        changes: [{ op: "delete", entity: "correction", id }],
+        message: "Delete correction"
+      },
+      () => ({ id })
+    );
+  }
+});
+
+/**
+ * Map one step result to a correction, or clear its mapping.
+ *
+ * @remarks
+ * A result that already leads to a correction is moved to this one; an empty
+ * `methodCorrectionId` clears it. Commits through the method's history.
+ */
+export const setMethodCorrectionTrigger = defineServiceFn({
+  input: methodCorrectionTriggerValidator,
+  permission: service.itemRule("Edit", {
+    id: "methodOperationStepId",
+    from: "methodOperationStep"
+  }),
+  async run(ctx, input) {
+    const db = ctx.asSystem.pg;
+    const companyId = ctx.company.id;
+    const listValue = input.listValue ?? null;
+    const measurementCondition = input.measurementCondition ?? null;
+    const [step, existing] = await Promise.all([
+      db
+        .selectFrom("methodOperationStep as s")
+        .innerJoin("methodOperation as o", (join) =>
+          join
+            .onRef("o.id", "=", "s.operationId")
+            .onRef("o.companyId", "=", "s.companyId")
+        )
+        .select(["o.makeMethodId", "o.methodCorrectionId"])
+        .where("s.id", "=", input.methodOperationStepId)
+        .where("s.companyId", "=", companyId)
+        .executeTakeFirst(),
+      db
+        .selectFrom("methodCorrectionTrigger")
+        .select("id")
+        .where("methodOperationStepId", "=", input.methodOperationStepId)
+        .where("companyId", "=", companyId)
+        .where((eb) =>
+          listValue !== null
+            ? eb("listValue", "=", listValue)
+            : eb("measurementCondition", "=", measurementCondition)
+        )
+        .executeTakeFirst()
+    ]);
+    if (!step) return new NotFoundRefusal({ message: "Step not found" });
+    if (step.methodCorrectionId)
+      return new RuleRefusal({
+        message: "A step inside a correction can't start another correction"
+      });
+    const correction = input.methodCorrectionId
+      ? { id: input.methodCorrectionId }
+      : null;
+    if (!existing && !correction) return { id: null };
+    const change: service.MethodRowChange = !correction
+      ? { op: "delete", entity: "correctionTrigger", id: existing!.id }
+      : existing
+        ? {
+            op: "update",
+            entity: "correctionTrigger",
+            id: existing.id,
+            fields: { correction }
+          }
+        : {
+            op: "create",
+            entity: "correctionTrigger",
+            ref: "trigger",
+            parent: { id: input.methodOperationStepId },
+            fields: { correction, listValue, measurementCondition }
+          };
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { method: step.makeMethodId },
+        changes: [change],
+        message: correction ? "Map a step result" : "Clear a step result"
+      },
+      (commit) =>
+        correction
+          ? { id: existing?.id ?? commit.created.trigger!.id }
+          : { id: null }
+    );
+  }
 });
 
 /**

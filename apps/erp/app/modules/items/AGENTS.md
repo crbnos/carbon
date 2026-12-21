@@ -57,7 +57,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Write `changeOrder.status` or activate a notice's Draft yourself. Use `setChangeNoticeStatus`.
 - Insert a `changeOrderAffectedItem` row yourself. Use `addChangeNoticeAffectedItem`: it makes the Draft the release needs.
 - Write `itemTrackingType` past the database's check (`sync_item_tracking_type_change`).
-- Write a method table outside the commit engine (`method-writes-through-commit`).
+- Write a method table or a correction outside the commit engine (`method-writes-through-commit`).
 - Read `methodOperation` or `methodMaterial` by `makeMethodId` without `methodCorrectionId IS NULL`: correction rows share those tables and their Op Nos.
 
 ## How it connects

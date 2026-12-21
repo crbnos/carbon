@@ -17,8 +17,6 @@ cd tests && pnpm exec vitest list integration/items/method-change-requests
 cd tests && pnpm exec vitest list integration/items/method-write-locks
 ```
 
-Write a title as the rule ("a step with records cannot be deleted"), never as the mechanism.
-
 ## Rules no test proves yet
 
 - The method editor saves each user's unsaved changes to their private draft (`methodDraft`) about two seconds after the last edit.
@@ -31,6 +29,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - The document a commit plans against: `readMethodDocuments` (`items.service.ts`).
 - The columns a document reads: `DOCUMENT_COLUMNS`; a new column of a method table fails the typecheck until it is read or listed in `UnreadColumns`. Its `labels` name what its rows name, read in the same statements (`labelOf`).
 - A dry run of a commit for the review: `previewMethodCommit` (`items.service.ts`, `items.server.ts`). It plans in a read-only transaction and writes nothing. With `proposal`, it plans a job method's change request: View is enough, and a rule must cover the method.
+- Corrections: `correction` and `correctionTrigger` changes plan on an item routing (`planMethodChange`); a change with `level` edits a correction's own rows in the same commit (`planMethodLevels`). Rules: `items.correction-plan.test.ts`.
 - Released versions: `buildMethodSnapshot` (`items.utils.ts`) runs when a version is made Active; one `methodVersionSnapshot` per version.
 - Job upgrades: `mergeMethodUpgrade` and `methodRolloutState` (`items.utils.ts`), `getMethodRollout` and `upgradeJobMethod` (`items.service.ts`), queued by `upgradeJobMethods` (`production.server.ts`) and run by `methodUpgradeFunction` (`apps/erp/app/utils/method-upgrade.server.ts`).
 - The editor: the route `apps/erp/app/routes/x+/method+/$rootType.$rootId.tsx` (`/x/method/{make|quote|job}/{id}`) renders `ui/MethodEditor/Workspace.tsx`. Its state is in `ui/MethodEditor/state/` (`store.ts`, `model.ts`); it saves through `ReviewSheet.tsx`. `HistorySheet.tsx` lists the commits, and `WhereUsed.tsx` is the list pane's second view.
@@ -49,7 +48,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - Commit — one `methodRevision` row: who, when, a message, a source (`Editor`, `API`, `Sync`, `Copy`, `Upgrade`, `Change Notice`, `Approval`) and the field changes.
 - Release request — an `approvalRequest` (`methodRelease`) to make a Draft version Active under a rule.
 - Change request — a `methodChangeRequest`: a changeset proposed for a job's method, waiting on an approver (`Open`) or its author (`Returned`), then `Approved`, `Rejected` or `Withdrawn` (`methodChangeRequestStatus`).
-- Order of parts and tools — an operation's materials and tools share one line of numbers (`"order"` on both). A tool inserted with no order goes after its operation's parts and tools: the planner sets it, and the `stamp_operation_tool_order` trigger sets it for any other writer. A snapshot taken before tools had an order keeps the method's own tool order in an upgrade.
+- Order of parts and tools — an operation's materials and tools share one line of numbers (`"order"` on both). A tool inserted with no order goes after its operation's parts and tools: the planner sets it, and the `stamp_operation_tool_order` trigger sets it for any other writer.
 - Change size — `methodRevision.changeSize`, `changeSizeOf` (`items.utils.ts`): Patch, Minor or Major. A release compares snapshots with `changeSizeBetween` and bumps `makeMethod.versionLabel` (`bumpVersionLabel`). The rules are the titles in `items.change-size.test.ts`.
 - Off — `active = false` on a `methodOperation` or `methodOperationStep`. The row stays on the item's method and is left off jobs and quotes; method-to-method copies keep it.
 - Snapshot — a released version's rows as content, with a hash. A job or quote copied from it names it in `sourceSnapshotId`.

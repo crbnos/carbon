@@ -61,6 +61,25 @@ describe("changeSizeOf", () => {
     expect(changeSizeOf([update("step", "sortOrder")])).toBe("Major");
   });
 
+  // A correction is the exception path, not the routing every unit runs.
+  it("is Minor at most when a correction, its triggers or its own operations change", () => {
+    expect(changeSizeOf([op("correction", "create")])).toBe("Minor");
+    expect(changeSizeOf([op("correctionTrigger", "delete")])).toBe("Minor");
+    expect(
+      changeSizeOf([{ ...op("operation", "create"), correctionId: "mcor_1" }])
+    ).toBe("Minor");
+    expect(
+      changeSizeOf([{ ...update("step", "sortOrder"), correctionId: "mcor_1" }])
+    ).toBe("Minor");
+  });
+
+  it("is a Patch when only a correction's name or description changes", () => {
+    expect(changeSizeOf([update("correction", "name", "description")])).toBe(
+      "Patch"
+    );
+    expect(changeSizeOf([update("correction", "maxAttempts")])).toBe("Minor");
+  });
+
   it("is Major when an operation or step is turned off or on", () => {
     expect(changeSizeOf([update("step", "active")])).toBe("Major");
     expect(

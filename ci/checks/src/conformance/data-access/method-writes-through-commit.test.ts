@@ -38,6 +38,20 @@ describe("methodWritesThroughCommit", () => {
     ]);
   });
 
+  // A correction's header and triggers once wrote around history (correction.$id.tsx).
+  it("flags a write to an item method's corrections or their triggers", () => {
+    const ts = [
+      "export async function deleteMethodCorrection(client: Client, id: string) {",
+      '  await client.from("methodCorrection").delete().eq("id", id);',
+      '  await client.from("methodCorrectionTrigger").insert(trigger);',
+      "}"
+    ].join("\n");
+    expect(scan(ts)).toEqual([
+      [2, "deleteMethodCorrection: methodCorrection"],
+      [3, "deleteMethodCorrection: methodCorrectionTrigger"]
+    ]);
+  });
+
   it("flags a Kysely write through a table alias", () => {
     const ts = [
       "export async function rename(db: Db) {",

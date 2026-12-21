@@ -162,7 +162,6 @@ import {
   type customerPartValidator,
   EACH_UNIT_OF_MEASURE_CODE,
   type getMethodValidator,
-  inspectionFailedResult,
   type itemCostValidator,
   type itemManufacturingValidator,
   type itemPlanningValidator,
@@ -184,8 +183,6 @@ import {
   type materialSubstanceValidator,
   type materialTypeValidator,
   type materialValidator,
-  type methodCorrectionTriggerValidator,
-  type methodCorrectionValidator,
   type OperationDiffEntry,
   type partValidator,
   type pickMethodSortMethods,
@@ -234,7 +231,10 @@ import {
   type MethodRowEntity,
   type MethodSnapshot,
   type MethodTableName,
-  planMethodChange,
+  correctionLevelIds,
+  type MethodCorrectionRows,
+  type MethodLevelsPlan,
+  planMethodLevels,
   type RevisionChange,
   withItemDefaults,
   materialItemIds,
@@ -5441,331 +5441,6 @@ export async function getMethodCorrectionTriggers(
       "methodCorrectionId",
       corrections.data.map((correction) => correction.id)
     );
-}
-
-/**
- * Why a correction can't go back to `targetMethodOperationId`, or null when
- * it can: the target is a routing operation (not a correction's) of the same
- * make method, and it comes before every operation whose step result
- * triggers the correction. The refusal names operations by their Op number.
- */
-export async function correctionTargetRefusal(
-  client: SupabaseClient<Database>,
-  args: {
-    makeMethodId: string;
-    companyId: string;
-    targetMethodOperationId: string;
-    triggerOperationIds: readonly string[];
-  }
-): Promise<{ data: string | null; error: PostgrestError | null }> {
-  const routing = await client
-    .from("methodOperation")
-    .select("id, order, description")
-    .eq("makeMethodId", args.makeMethodId)
-    .eq("companyId", args.companyId)
-    .is("methodCorrectionId", null)
-    .order("order", { ascending: true })
-    .order("id", { ascending: true });
-  if (routing.error) return { data: null, error: routing.error };
-
-  const operations = routing.data;
-  const index = new Map(operations.map((op, i) => [op.id, i]));
-  const name = (i: number) => {
-    const op = operations[i]!;
-    return op.description ? `Op ${i + 1} (${op.description})` : `Op ${i + 1}`;
-  };
-  const targetIndex = index.get(args.targetMethodOperationId);
-  if (targetIndex === undefined) {
-    return {
-      data: "The operation to go back to is not in this make method's routing",
-      error: null
-    };
-  }
-  const target = operations[targetIndex]!;
-  for (const operationId of args.triggerOperationIds) {
-    const triggerIndex = index.get(operationId);
-    if (triggerIndex === undefined) continue;
-    if (Number(target.order) >= Number(operations[triggerIndex]!.order)) {
-      return {
-        data: `${name(targetIndex)} must come before ${name(triggerIndex)}, whose result leads to this correction`,
-        error: null
-      };
-    }
-  }
-  return { data: null, error: null };
-}
-
-export async function upsertMethodCorrection(
-  client: SupabaseClient<Database>,
-  correction:
-    | (Omit<z.infer<typeof methodCorrectionValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof methodCorrectionValidator>, "id"> & {
-        id: string;
-        companyId: string;
-        updatedBy: string;
-      })
-) {
-  // Only a correction that goes back names an operation.
-  const targetMethodOperationId =
-    correction.returnTo === "Earlier Operation"
-      ? (correction.targetMethodOperationId ?? null)
-      : null;
-  if (correction.returnTo === "Earlier Operation") {
-    if (!targetMethodOperationId) {
-      return {
-        data: null,
-        error: ruleError("Choose the operation to go back to")
-      };
-    }
-    let triggerOperationIds: string[] = [];
-    if (!("createdBy" in correction)) {
-      const triggers = await client
-        .from("methodCorrectionTrigger")
-        .select("methodOperationStep!inner(operationId)")
-        .eq("methodCorrectionId", correction.id)
-        .eq("companyId", correction.companyId);
-      if (triggers.error) return { data: null, error: triggers.error };
-      triggerOperationIds = triggers.data.flatMap((trigger) =>
-        trigger.methodOperationStep
-          ? [trigger.methodOperationStep.operationId]
-          : []
-      );
-    }
-    const refusal = await correctionTargetRefusal(client, {
-      makeMethodId: correction.makeMethodId,
-      companyId: correction.companyId,
-      targetMethodOperationId,
-      triggerOperationIds
-    });
-    if (refusal.error) return { data: null, error: refusal.error };
-    if (refusal.data) return { data: null, error: ruleError(refusal.data) };
-  }
-
-  if ("createdBy" in correction) {
-    return client
-      .from("methodCorrection")
-      .insert([
-        {
-          ...correction,
-          targetMethodOperationId,
-          maxAttempts: correction.maxAttempts ?? null,
-          order: correction.order ?? 1
-        }
-      ])
-      .select("id")
-      .single();
-  }
-  // The make method a correction belongs to never changes, and an update
-  // only matches the correction on the make method the caller checked.
-  const { makeMethodId, companyId, ...update } = correction;
-  return client
-    .from("methodCorrection")
-    .update(
-      sanitize({
-        ...update,
-        targetMethodOperationId,
-        updatedAt: new Date().toISOString()
-      })
-    )
-    .eq("id", correction.id)
-    .eq("makeMethodId", makeMethodId)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
-}
-
-/**
- * Why a make method's corrections can't change now, or null when they can:
- * like its operations, they change only while the method is a draft and
- * not release-locked.
- */
-export async function methodCorrectionEditRefusal(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-): Promise<string | null> {
-  const makeMethod = await client
-    .from("makeMethod")
-    .select("status")
-    .eq("id", makeMethodId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (makeMethod.error || !makeMethod.data) return "Make method not found";
-  if (makeMethod.data.status !== "Draft") {
-    return "Corrections change only on a draft make method";
-  }
-  const lock = await checkRevisionLock(client, {
-    kind: "makeMethod",
-    id: makeMethodId,
-    companyId
-  });
-  return lock.ok ? null : lock.message;
-}
-
-/** Deletes a correction with its operations, materials and mappings. */
-export async function deleteMethodCorrection(
-  client: SupabaseClient<Database>,
-  id: string,
-  companyId: string
-) {
-  return requireAffected(
-    client
-      .from("methodCorrection")
-      .delete()
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id")
-  );
-}
-
-/**
- * Maps one step result to a correction, replacing any earlier mapping of that
- * result, or clears it when `methodCorrectionId` is empty. The correction must
- * belong to the step's make method, the result must suit the step type, and a
- * step inside a correction can't map to one (no corrections mid-correction).
- */
-export async function setMethodCorrectionTrigger(
-  client: SupabaseClient<Database>,
-  trigger: z.infer<typeof methodCorrectionTriggerValidator> & {
-    companyId: string;
-    userId: string;
-  }
-) {
-  const { companyId, userId, methodOperationStepId, methodCorrectionId } =
-    trigger;
-  const listValue = trigger.listValue ?? null;
-  const measurementCondition = trigger.measurementCondition ?? null;
-
-  const step = await client
-    .from("methodOperationStep")
-    .select("id, type, listValues, minValue, maxValue, operationId")
-    .eq("id", methodOperationStepId)
-    .eq("companyId", companyId)
-    .single();
-  if (step.error) return { data: null, error: step.error };
-
-  const operation = await client
-    .from("methodOperation")
-    .select("makeMethodId, methodCorrectionId")
-    .eq("id", step.data.operationId)
-    .eq("companyId", companyId)
-    .single();
-  if (operation.error) return { data: null, error: operation.error };
-
-  if (operation.data.methodCorrectionId) {
-    return {
-      data: null,
-      error: {
-        message: "A step inside a correction can't start another correction"
-      }
-    };
-  }
-
-  if (listValue !== null) {
-    if (step.data.type !== "List" && step.data.type !== "Inspection") {
-      return {
-        data: null,
-        error: { message: "Only List and Inspection steps map values" }
-      };
-    }
-    // An Inspection maps its fail, not a list value.
-    if (step.data.type === "Inspection") {
-      if (listValue !== inspectionFailedResult) {
-        return {
-          data: null,
-          error: { message: "An Inspection step maps only a failed result" }
-        };
-      }
-    } else if (!(step.data.listValues ?? []).includes(listValue)) {
-      return {
-        data: null,
-        error: { message: `"${listValue}" is not a value of this step` }
-      };
-    }
-  } else {
-    if (step.data.type !== "Measurement") {
-      return {
-        data: null,
-        error: { message: "Only Measurement steps map out-of-range results" }
-      };
-    }
-    const bound =
-      measurementCondition === "Below Minimum"
-        ? step.data.minValue
-        : step.data.maxValue;
-    if (bound === null || bound === undefined) {
-      return {
-        data: null,
-        error: {
-          message:
-            measurementCondition === "Below Minimum"
-              ? "Set a minimum on the step first"
-              : "Set a maximum on the step first"
-        }
-      };
-    }
-  }
-
-  if (methodCorrectionId) {
-    const correction = await client
-      .from("methodCorrection")
-      .select("id, returnTo, targetMethodOperationId")
-      .eq("id", methodCorrectionId)
-      .eq("companyId", companyId)
-      .eq("makeMethodId", operation.data.makeMethodId)
-      .maybeSingle();
-    if (correction.error) return { data: null, error: correction.error };
-    if (!correction.data) {
-      return {
-        data: null,
-        error: { message: "The correction is not on this make method" }
-      };
-    }
-    // A correction that goes back must go back to before this step's operation.
-    if (
-      correction.data.returnTo === "Earlier Operation" &&
-      correction.data.targetMethodOperationId
-    ) {
-      const refusal = await correctionTargetRefusal(client, {
-        makeMethodId: operation.data.makeMethodId,
-        companyId,
-        targetMethodOperationId: correction.data.targetMethodOperationId,
-        triggerOperationIds: [step.data.operationId]
-      });
-      if (refusal.error) return { data: null, error: refusal.error };
-      if (refusal.data) {
-        return { data: null, error: ruleError(refusal.data) };
-      }
-    }
-  }
-
-  const existing = client
-    .from("methodCorrectionTrigger")
-    .delete()
-    .eq("methodOperationStepId", methodOperationStepId)
-    .eq("companyId", companyId);
-  const cleared = await (listValue !== null
-    ? existing.eq("listValue", listValue)
-    : existing.eq("measurementCondition", measurementCondition!));
-  if (cleared.error) return { data: null, error: cleared.error };
-
-  if (!methodCorrectionId) return { data: null, error: null };
-
-  return client
-    .from("methodCorrectionTrigger")
-    .insert({
-      methodOperationStepId,
-      methodCorrectionId,
-      listValue,
-      measurementCondition,
-      companyId,
-      createdBy: userId
-    })
-    .select("id")
-    .single();
 }
 
 type MaterialPropertyPlan = {
@@ -12823,18 +12498,19 @@ const ROOT_QUERIES: Record<
   MethodRootType,
   (
     ids: string[],
-    correctionId: string | undefined,
+    correctionIds: readonly string[] | undefined,
     companyId: string
   ) => ReturnType<typeof sql>
 > = {
-  // A correction must be one of this method's.
-  make: (ids, correctionId, companyId) => sql`
+  // A correction must be one of this method's; each is a level of its own.
+  make: (ids, correctionIds, companyId) => sql`
     SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId",
       i."readableIdWithRevision" AS "readableId", i.name AS "itemName", m.version::float8 AS version, i.type::text AS "itemType",
-      ${correctionId ? sql`jsonb_build_object('methodCorrectionId', c.id)` : sql`'{}'::jsonb`} AS scope
+      ${correctionIds ? sql`jsonb_build_object('methodCorrectionId', c.id)` : sql`'{}'::jsonb`} AS scope
+      ${correctionIds ? sql`, c.id AS "correctionId"` : sql``}
     FROM "makeMethod" m
     JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
-    ${correctionId ? sql`JOIN "methodCorrection" c ON c.id = ${correctionId} AND c."makeMethodId" = m.id AND c."companyId" = m."companyId"` : sql``}
+    ${correctionIds ? sql`JOIN "methodCorrection" c ON c.id = ANY(${[...correctionIds]}::text[]) AND c."makeMethodId" = m.id AND c."companyId" = m."companyId"` : sql``}
     WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
   quote: (ids, _, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId",
@@ -12860,10 +12536,23 @@ const ROOT_QUERIES: Record<
 
 /** A make level's rows: its correction's, or only the method's own. */
 function correctionFilter(root: MethodRoot, alias: "" | "o." | "r.") {
-  if (root.type !== "make") return sql``;
+  return correctionsFilter(
+    root.type,
+    root.correctionId ? [root.correctionId] : undefined,
+    alias
+  );
+}
+
+/** A make level's rows: those of any of `correctionIds`, or, without them, only the method's own. */
+function correctionsFilter(
+  type: MethodRootType,
+  correctionIds: readonly string[] | undefined,
+  alias: "" | "o." | "r."
+) {
+  if (type !== "make") return sql``;
   const column = sql.raw(`${alias}"methodCorrectionId"`);
-  return root.correctionId
-    ? sql`AND ${column} = ${root.correctionId}`
+  return correctionIds
+    ? sql`AND ${column} = ANY(${[...correctionIds]}::text[])`
     : sql`AND ${column} IS NULL`;
 }
 
@@ -13013,6 +12702,23 @@ const DOCUMENT_COLUMNS = {
     "requiresSerialTracking",
     "storageUnitId",
     "unitCost"
+  ],
+  // An item method's routing document: `correctionRows`.
+  methodCorrection: [
+    "id",
+    "name",
+    "description",
+    "returnTo",
+    "targetMethodOperationId",
+    "maxAttempts",
+    "order"
+  ],
+  methodCorrectionTrigger: [
+    "id",
+    "methodCorrectionId",
+    "methodOperationStepId",
+    "listValue",
+    "measurementCondition"
   ]
 } as const;
 type DocumentTable = keyof typeof DOCUMENT_COLUMNS;
@@ -13024,6 +12730,7 @@ type ColumnOf<T> = T extends keyof KyselyDatabase
  * ids `root.scope` already holds, and a job's schedule and floor state.
  */
 type UnreadColumns = {
+  methodCorrection: "makeMethodId";
   quoteOperation: "quoteId" | "quoteLineId";
   quoteMaterial: "quoteId" | "quoteLineId";
   jobOperation:
@@ -13200,17 +12907,52 @@ export async function readMethodDocuments(
   companyId: string,
   correctionId?: string
 ): Promise<Map<string, MethodDocument>> {
+  if (!correctionId) return readDocuments(db, type, ids, companyId);
+  const byCorrection = await readDocuments(db, type, ids, companyId, [
+    correctionId
+  ]);
+  return new Map([...byCorrection.values()].map((doc) => [doc.root.id, doc]));
+}
+
+/**
+ * The own documents of corrections of one item method, by correction id, in
+ * the queries one level takes. A correction of another method is absent.
+ */
+export async function readCorrectionDocuments(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  correctionIds: readonly string[],
+  companyId: string
+): Promise<Map<string, MethodDocument>> {
+  if (correctionIds.length === 0) return new Map();
+  return readDocuments(db, "make", [makeMethodId], companyId, correctionIds);
+}
+
+/**
+ * The documents of `ids`, keyed by level id; with `correctionIds`, the own
+ * documents of those corrections of the make methods `ids`, keyed by
+ * correction id.
+ */
+async function readDocuments(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  ids: readonly string[],
+  companyId: string,
+  correctionIds?: readonly string[]
+): Promise<Map<string, MethodDocument>> {
   const documents = new Map<string, MethodDocument>();
   if (ids.length === 0) return documents;
   const t = METHOD_ROOT_TABLES[type];
   const head = await ROOT_QUERIES[type](
     [...ids],
-    correctionId,
+    correctionIds,
     companyId
   ).execute(db);
-  const roots = head.rows as Omit<MethodDocument["root"], "type">[];
+  const roots = head.rows as (Omit<MethodDocument["root"], "type"> & {
+    correctionId?: string;
+  })[];
   if (roots.length === 0) return documents;
-  const levelIds = roots.map((row) => row.id);
+  const levelIds = [...new Set(roots.map((row) => row.id))];
   const labels = emptyMethodLabels();
   const rowsOf = (
     entity: MethodRowEntity,
@@ -13229,7 +12971,7 @@ export async function readMethodDocuments(
       labels
     );
 
-  const correction = correctionFilter({ type, id: "", correctionId }, "r.");
+  const correction = correctionsFilter(type, correctionIds, "r.");
   const [operations, materials] = await Promise.all([
     rowsOf("operation", t.level, levelIds, "order", correction),
     rowsOf("material", t.level, levelIds, "order", correction)
@@ -13274,11 +13016,14 @@ export async function readMethodDocuments(
           .execute(db)
           .then((r) => r.rows),
     // A correction's own document and a quote carry no corrections.
-    correctionId || type === "quote"
-      ? new Map<string, MethodFlowCorrection[]>()
+    correctionIds || type === "quote"
+      ? { flows: new Map<string, MethodFlowCorrection[]>(), rows: undefined }
       : type === "make"
         ? readMakeCorrections(db, levelIds, companyId, labels)
-        : readJobCorrections(db, levelIds, companyId, labels),
+        : readJobCorrections(db, levelIds, companyId, labels).then((flows) => ({
+            flows,
+            rows: undefined
+          })),
     type === "job"
       ? readJobRework(db, operationIds, companyId)
       : ([] as MethodReworkRun[]),
@@ -13303,8 +13048,8 @@ export async function readMethodDocuments(
     readStorageUnitLabels(db, materials, companyId, labels)
   ]);
 
-  for (const root of roots) {
-    documents.set(root.id, {
+  for (const { correctionId, ...root } of roots) {
+    documents.set(correctionId ?? root.id, {
       root: { ...root, type, revision: Number(root.revision) },
       rows: {
         operation: [],
@@ -13320,7 +13065,13 @@ export async function readMethodDocuments(
       recorded,
       kitContents,
       labels,
-      corrections: corrections.get(root.id) ?? [],
+      corrections: corrections.flows.get(root.id) ?? [],
+      ...(corrections.rows && {
+        correctionRows: corrections.rows.get(root.id) ?? {
+          correction: [],
+          correctionTrigger: []
+        }
+      }),
       rework: [],
       childMethods: {}
     });
@@ -13340,7 +13091,10 @@ export async function readMethodDocuments(
       levelOf.set(row.id, doc);
     }
   };
-  const byLevel = (row: MethodRow) => documents.get(row[t.level] as string);
+  const byLevel = (row: MethodRow) =>
+    documents.get(
+      (correctionIds ? row.methodCorrectionId : row[t.level]) as string
+    );
   const byParent = (column: string) => (row: MethodRow) =>
     levelOf.get(row[column] as string);
   place("operation", operations, byLevel);
@@ -13423,26 +13177,23 @@ async function readMakeCorrections(
   levelIds: readonly string[],
   companyId: string,
   labels: MethodLabels
-): Promise<Map<string, MethodFlowCorrection[]>> {
+): Promise<{
+  flows: Map<string, MethodFlowCorrection[]>;
+  /** The rows a routing commit plans on (`correctionRows`). */
+  rows: Map<string, MethodCorrectionRows>;
+}> {
   const byLevel = new Map<string, MethodFlowCorrection[]>();
-  if (levelIds.length === 0) return byLevel;
+  const rowsByLevel = new Map<string, MethodCorrectionRows>();
+  if (levelIds.length === 0) return { flows: byLevel, rows: rowsByLevel };
   const corrections = await db
     .selectFrom("methodCorrection")
-    .select([
-      "id",
-      "makeMethodId",
-      "name",
-      "returnTo",
-      "targetMethodOperationId",
-      "maxAttempts",
-      "order"
-    ])
+    .select([...DOCUMENT_COLUMNS.methodCorrection, "makeMethodId"])
     .where("makeMethodId", "in", levelIds)
     .where("companyId", "=", companyId)
     .orderBy("order")
     .orderBy("id")
     .execute();
-  if (corrections.length === 0) return byLevel;
+  if (corrections.length === 0) return { flows: byLevel, rows: rowsByLevel };
   const correctionIds = corrections.map((row) => row.id);
   const rowsOf = (
     entity: MethodRowEntity,
@@ -13463,12 +13214,7 @@ async function readMakeCorrections(
   const [triggers, operations, materials] = await Promise.all([
     db
       .selectFrom("methodCorrectionTrigger")
-      .select([
-        "methodCorrectionId",
-        "methodOperationStepId",
-        "listValue",
-        "measurementCondition"
-      ])
+      .select(DOCUMENT_COLUMNS.methodCorrectionTrigger)
       .where("methodCorrectionId", "in", correctionIds)
       .where("companyId", "=", companyId)
       .orderBy("id")
@@ -13535,8 +13281,20 @@ async function readMakeCorrections(
     const list = byLevel.get(correction.makeMethodId);
     if (list) list.push(flow);
     else byLevel.set(correction.makeMethodId, [flow]);
+    const { makeMethodId, ...row } = correction;
+    const levelRows = rowsByLevel.get(makeMethodId) ?? {
+      correction: [],
+      correctionTrigger: []
+    };
+    levelRows.correction.push({
+      ...row,
+      maxAttempts: row.maxAttempts === null ? null : Number(row.maxAttempts),
+      order: Number(row.order)
+    });
+    levelRows.correctionTrigger.push(...(triggersOf.get(correction.id) ?? []));
+    rowsByLevel.set(makeMethodId, levelRows);
   }
-  return byLevel;
+  return { flows: byLevel, rows: rowsByLevel };
 }
 
 /**
@@ -14538,7 +14296,8 @@ function touchedFields(changes: readonly MethodChange[]) {
                 ? null
                 : change.entity === "materialUse" ||
                     change.entity === "toolStep" ||
-                    change.entity === "materialStep"
+                    change.entity === "materialStep" ||
+                    change.entity === "correctionTrigger"
                   ? "step"
                   : "operation";
         if (parentEntity)
@@ -14835,6 +14594,94 @@ async function applyMethodWrites(
   }
 }
 
+/**
+ * Write a save that spans a routing and its corrections' own rows: the
+ * routing's rows, then the corrections it makes or changes, then each
+ * correction level's rows (a new correction's first operations need its
+ * row), then the triggers (deletes first, so a result can move to another
+ * correction), then the corrections it deletes.
+ */
+async function applyLevelWrites(
+  tx: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  makeMethodId: string,
+  plan: MethodLevelsPlan,
+  audit: { companyId: string; userId: string; now: string }
+) {
+  const [routing, ...levels] = plan.levels;
+  const { corrections, correctionTriggers: triggers } = routing!.plan;
+  const createdBy = { companyId: audit.companyId, createdBy: audit.userId };
+  const stamp = { updatedBy: audit.userId, updatedAt: audit.now };
+  await applyMethodWrites(tx, type, routing!.plan, audit);
+  if (corrections.inserts.length > 0)
+    await insertRows(
+      tx,
+      "methodCorrection",
+      corrections.inserts.map((row) => ({ ...row, makeMethodId, ...createdBy }))
+    );
+  if (corrections.updates.length > 0)
+    await updateRowsById(
+      tx,
+      "methodCorrection",
+      audit.companyId,
+      corrections.updates.map((u) => ({
+        id: u.id,
+        data: { ...u.data, ...stamp }
+      }))
+    );
+  for (const level of levels)
+    await applyMethodWrites(tx, type, level.plan, audit);
+  if (triggers.deletes.length > 0)
+    await sql`DELETE FROM "methodCorrectionTrigger"
+      WHERE id = ANY(${triggers.deletes}::text[]) AND "companyId" = ${audit.companyId}`.execute(
+      tx
+    );
+  if (triggers.inserts.length > 0)
+    await insertRows(
+      tx,
+      "methodCorrectionTrigger",
+      triggers.inserts.map((row) => ({ ...row, ...createdBy }))
+    );
+  if (triggers.updates.length > 0)
+    await updateRowsById(
+      tx,
+      "methodCorrectionTrigger",
+      audit.companyId,
+      triggers.updates.map((u) => ({ id: u.id, data: { ...u.data, ...stamp } }))
+    );
+  if (corrections.deletes.length > 0)
+    await sql`DELETE FROM "methodCorrection"
+      WHERE id = ANY(${corrections.deletes}::text[]) AND "makeMethodId" = ${makeMethodId}
+        AND "companyId" = ${audit.companyId}`.execute(tx);
+}
+
+/**
+ * Lock the rows a changeset changes on each level it names: the routing's
+ * (or the root's own level), and each existing correction's.
+ */
+async function lockLevelRows(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  changes: readonly MethodChange[],
+  companyId: string
+) {
+  const byLevel = new Map<string, MethodChange[]>();
+  for (const change of changes) {
+    if (change.level && !("lineageId" in change.level)) continue;
+    const key = change.level?.lineageId ?? "";
+    byLevel.set(key, [...(byLevel.get(key) ?? []), change]);
+  }
+  for (const [correctionId, levelChanges] of [...byLevel].sort(([a], [b]) =>
+    a.localeCompare(b)
+  ))
+    await lockMethodRows(
+      tx,
+      correctionId ? { ...root, correctionId } : root,
+      levelChanges,
+      companyId
+    );
+}
+
 /** One make-method level's commits after `baseRevision`, oldest first. */
 async function commitsSince(
   db: Kysely<KyselyDatabase>,
@@ -14907,6 +14754,23 @@ async function foreignReferences(
           message: `The ${at.field} ${id} is not found`
         });
   return refusals;
+}
+
+/** The own documents of the corrections a save to an item method's routing edits or deletes. */
+function readLevelDocuments(
+  db: Kysely<KyselyDatabase>,
+  doc: MethodDocument,
+  changes: readonly MethodChange[],
+  companyId: string
+) {
+  return doc.correctionRows
+    ? readCorrectionDocuments(
+        db,
+        doc.root.id,
+        correctionLevelIds(changes),
+        companyId
+      )
+    : Promise.resolve(new Map<string, MethodDocument>());
 }
 
 /**
@@ -15014,7 +14878,7 @@ export async function commitMethodChange(
           message: editable.refusal
         });
       }
-      await lockMethodRows(tx, root, input.changes, companyId);
+      await lockLevelRows(tx, root, input.changes, companyId);
       const doc = await readMethodDocument(tx, root, companyId);
       if (!doc)
         throw new MethodCommitRefused({ ok: false, error: "not_found" });
@@ -15025,8 +14889,9 @@ export async function commitMethodChange(
         input.changes,
         companyId
       );
-      const plan = planMethodChange(doc, changes, {
-        newId: (prefix) => `${prefix}_${nanoid(22)}`
+      const plan = planMethodLevels(doc, changes, {
+        newId: (prefix) => `${prefix}_${nanoid(22)}`,
+        levels: await readLevelDocuments(tx, doc, changes, companyId)
       });
       if (plan.refusals.length > 0) {
         throw new MethodCommitRefused({
@@ -15037,7 +14902,7 @@ export async function commitMethodChange(
       }
 
       const now = datetime.timestamp();
-      await applyMethodWrites(tx, root.type, plan, {
+      await applyLevelWrites(tx, root.type, root.id, plan, {
         companyId,
         userId: input.userId,
         now
@@ -15144,11 +15009,16 @@ export async function previewMethodCommit(
         message: editable.refusal
       } as const;
     }
-    const plan = planMethodChange(
+    const withDefaults = await withMaterialItemDefaults(
+      tx,
       doc,
-      await withMaterialItemDefaults(tx, doc, changes, companyId),
-      { newId: (prefix) => `${prefix}_${nanoid(22)}` }
+      changes,
+      companyId
     );
+    const plan = planMethodLevels(doc, withDefaults, {
+      newId: (prefix) => `${prefix}_${nanoid(22)}`,
+      levels: await readLevelDocuments(tx, doc, withDefaults, companyId)
+    });
     return {
       head: doc.root.revision,
       diff: plan.changes,
@@ -16375,7 +16245,7 @@ export async function getMethodSummary(
 ): Promise<MethodSummary | null> {
   const t = METHOD_ROOT_TABLES[root.type];
   const { rows } = await sql<MethodSummary>`
-    WITH head AS (${ROOT_QUERIES[root.type]([root.id], root.correctionId, companyId)})
+    WITH head AS (${ROOT_QUERIES[root.type]([root.id], root.correctionId ? [root.correctionId] : undefined, companyId)})
     SELECT head.status, head."itemId",
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
@@ -16632,14 +16502,25 @@ export async function commitMethodRows(
   const ids = [...rowIdsOf(input.changes)];
   const lineageOf = new Map<string, string>();
   if (ids.length > 0) {
+    // A correction and a trigger are named by their id in both.
+    const idKeyed =
+      input.type === "make"
+        ? (["methodCorrection", "methodCorrectionTrigger"] as const).map(
+            (table) => sql`SELECT id, id AS "lineageId" FROM ${sql.table(table)}
+              WHERE id = ANY(${ids}) AND "companyId" = ${companyId}`
+          )
+        : [];
     const { rows } = await sql<{ id: string; lineageId: string }>`
       ${sql.join(
-        METHOD_ROW_ENTITIES.map(
-          (
-            entity
-          ) => sql`SELECT id, "lineageId" FROM ${sql.table(t.rows[entity])}
+        [
+          ...METHOD_ROW_ENTITIES.map(
+            (
+              entity
+            ) => sql`SELECT id, "lineageId" FROM ${sql.table(t.rows[entity])}
             WHERE id = ANY(${ids}) AND "companyId" = ${companyId}`
-        ),
+          ),
+          ...idKeyed
+        ],
         sql` UNION ALL `
       )}`.execute(db);
     for (const row of rows) lineageOf.set(row.id, row.lineageId);

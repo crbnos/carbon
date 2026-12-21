@@ -1618,7 +1618,11 @@ export const methodEntities = [
   "material",
   "materialStep",
   "materialUse",
-  "workInstruction"
+  "workInstruction",
+  // A make routing's corrections and the step results that suggest them:
+  // named by their row id (in `lineageId`), as they carry no lineage.
+  "correction",
+  "correctionTrigger"
 ] as const;
 
 export const methodEntityValidator = z.enum(methodEntities);
@@ -1636,9 +1640,17 @@ export const positionValidator = z.object({
 
 const changeFields = z.record(z.string(), z.unknown());
 
+/**
+ * The correction whose own rows a change edits, on a save to an item
+ * method's routing: an existing correction (its id in `lineageId`) or one a
+ * `correction` create of the same save makes (its `ref`). Absent: the routing.
+ */
+const levelField = entityRefValidator.optional();
+
 export const methodChangeValidator = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("create"),
+    level: levelField,
     entity: methodEntityValidator,
     ref: z.string().min(1),
     /** The new row's id, when the caller chooses it; unused ids only. */
@@ -1651,12 +1663,14 @@ export const methodChangeValidator = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("update"),
+    level: levelField,
     entity: methodEntityValidator,
     lineageId: z.string().min(1),
     fields: changeFields
   }),
   z.object({
     op: z.literal("move"),
+    level: levelField,
     entity: z.enum(["operation", "step", "material", "tool"]),
     lineageId: z.string().min(1),
     /** `operation: null` takes a part off every operation. */
@@ -1665,6 +1679,7 @@ export const methodChangeValidator = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("delete"),
+    level: levelField,
     entity: methodEntityValidator,
     lineageId: z.string().min(1)
   })

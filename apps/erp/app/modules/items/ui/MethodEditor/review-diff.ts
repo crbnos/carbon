@@ -509,7 +509,9 @@ const ENTITY_RANK: Record<ReviewRow["entity"], number> = {
   materialUse: 3,
   tool: 4,
   parameter: 5,
-  material: 6
+  material: 6,
+  correction: 7,
+  correctionTrigger: 8
 };
 
 const ROW_ENTITIES = new Set([
@@ -596,6 +598,8 @@ export function reviewGroups(
       entity === "materialUse"
     )
       return operationAbove(linkParts(entity, lineageId).step);
+    // Corrections are not rows of the routing tree yet.
+    if (entity === "correction" || entity === "correctionTrigger") return null;
     const key = rowKey(entity, lineageId);
     if (model.rows.has(key)) return operationAbove(model.parent.get(key));
     // A row the server made (a tool that follows its step) names its parent by id.

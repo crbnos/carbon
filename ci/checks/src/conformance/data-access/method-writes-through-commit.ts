@@ -34,11 +34,14 @@ const ROWS = [
   "MaterialStep",
   "MaterialUse"
 ];
-export const METHOD_TABLES = new Set(
-  ["method", "quote", "job"].flatMap((root) =>
+export const METHOD_TABLES = new Set([
+  ...["method", "quote", "job"].flatMap((root) =>
     ROWS.map((row) => `${root}${row}`)
-  )
-);
+  ),
+  // An item method's corrections are rows of its routing document.
+  "methodCorrection",
+  "methodCorrectionTrigger"
+]);
 
 // Kysely takes an alias in the table string: `updateTable("jobOperation as o")`.
 const TABLE = /["'`]([a-z][A-Za-z]+)(?:\s+as\s+[A-Za-z_$][\w$]*)?["'`]/.source;
