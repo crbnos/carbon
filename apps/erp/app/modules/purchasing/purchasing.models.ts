@@ -30,6 +30,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { addMonths } from "@carbon/utils/lease-math";
 import { groupBy } from "@carbon/utils/object";
@@ -2483,8 +2484,7 @@ export const purchaseReturnOrderCreditValidator = z.object({
 });
 
 // -- Leases (lessee, ASC 842) -------------------------------------------------
-// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md`. Every enum value comes from
-// these arrays — the DB enums of the same name.
+// Every enum value comes from these arrays — the DB enums of the same name.
 
 export const leaseStatuses = [
   "Draft",
@@ -2545,11 +2545,18 @@ const leaseDate = (required: string) =>
   z
     .string()
     .min(1, { message: required })
-    .refine(isIsoDate, { message: INVALID_DATE });
+    .refine(isIsoDate, { message: INVALID_DATE })
+    .refine(isDateInYearRange, { message: dateYearRangeMessage });
 
 /** An optional lease date: a cleared DatePicker posts "". */
 const optionalLeaseDate = () =>
-  zfd.text(z.string().refine(isIsoDate, { message: INVALID_DATE }).optional());
+  zfd.text(
+    z
+      .string()
+      .refine(isIsoDate, { message: INVALID_DATE })
+      .refine(isDateInYearRange, { message: dateYearRangeMessage })
+      .optional()
+  );
 
 /** How long a lease runs, as the Details step asks it (the AR contract's
  *  Duration): N months from commencement, open-ended, or a custom end date.

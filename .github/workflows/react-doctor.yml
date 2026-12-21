@@ -27,6 +27,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          # Every commit, but only the file contents a step reads: git fetches
+          # those when it needs them, in one request per command.
+          filter: blob:none
           ref: ${{ github.event.pull_request.base.sha }}
       - name: Merge the pull request into its base
         env:

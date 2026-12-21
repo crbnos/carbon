@@ -73,7 +73,7 @@ type RecognitionRow = {
 };
 
 /**
- * How each line's revenue falls, month by month (plan D11): each line's
+ * How each line's revenue falls, month by month: each line's
  * method and dates, then the plan itself — a row per month, a column per
  * line. Editing only moves revenue between months; the footer shows what
  * each line has left to recognize against what it bills.

@@ -223,7 +223,7 @@ export function useGeneratedAvatar(
 
   const style = value ? parseGeneratedAvatar(value)?.style : undefined;
   useEffect(() => {
-    if (style) loadGeneratedAvatarStyle(style);
+    if (style) void loadGeneratedAvatarStyle(style);
   }, [style]);
 
   return state;

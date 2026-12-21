@@ -11,6 +11,7 @@
 // has to import the other for its rule validator.
 
 import { z } from "zod";
+import { canCompareFields } from "./field-registry";
 import type { MatchKind, Operator, Severity } from "./rules";
 
 export const RULE_OPERATORS = [
@@ -43,11 +44,27 @@ const ruleConditionValueSchema = z.union([
   z.null()
 ]);
 
-const ruleConditionSchema = z.object({
-  field: z.string().min(1, { message: "Field is required" }),
-  op: z.enum(RULE_OPERATORS),
-  value: ruleConditionValueSchema.optional()
-});
+const ruleConditionSchema = z
+  .object({
+    field: z.string().min(1, { message: "Field is required" }),
+    op: z.enum(RULE_OPERATORS),
+    value: ruleConditionValueSchema.optional(),
+    valueField: z.string().min(1).optional()
+  })
+  .superRefine((condition, ctx) => {
+    if (!condition.valueField) return;
+    if (
+      (condition.op !== "eq" && condition.op !== "neq") ||
+      !canCompareFields(condition.field, condition.valueField)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["valueField"],
+        message:
+          "Only a storage unit's field can be compared, with equals or not equals, to the item's field of the same kind"
+      });
+    }
+  });
 
 export const conditionAstSchema = z.object({
   kind: z.enum(RULE_MATCH_KINDS),

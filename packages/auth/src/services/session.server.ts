@@ -268,10 +268,15 @@ export async function clearAuthCookies(request: Request) {
   const sessionCookie = await sessionStorage.destroySession(session);
   const companyIdCookie = setCompanyId(null);
   const pushCookie = await endBrowserPush(request);
+  // Loaded here, not at module load: the console module builds a Supabase
+  // client when imported.
+  const { clearConsolePinIns } = await import("./console-pin.server");
+  const pinInCookies = await clearConsolePinIns(request);
   return [
     ["Set-Cookie", sessionCookie] as [string, string],
     ["Set-Cookie", companyIdCookie] as [string, string],
-    ...(pushCookie ? [["Set-Cookie", pushCookie] as [string, string]] : [])
+    ...(pushCookie ? [["Set-Cookie", pushCookie] as [string, string]] : []),
+    ...pinInCookies.map((cookie) => ["Set-Cookie", cookie] as [string, string])
   ];
 }
 
@@ -420,7 +425,7 @@ export async function requireAuthSession(
   // NIST 800-171 3.1.10 (session lock) / 3.1.11 (session termination) — enforced
   // only in a controlled (ITAR/CUI) environment. Console DEVICE sessions are
   // exempt: their lock is the operator pin-in (see console.server), and a shared
-  // shop-floor kiosk must not be force-logged-out mid-shift (spec D8).
+  // shop-floor kiosk must not be force-logged-out mid-shift.
   if (CONTROLLED_ENVIRONMENT && !authSession.console) {
     // Absolute cap (3.1.11): terminate — destroy the session, force full re-login.
     if (isSessionExpiredAbsolute(authSession)) {

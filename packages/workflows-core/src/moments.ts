@@ -24,6 +24,16 @@ export const MOMENT_OUTPUT_KEYS = {
   "inventory.receiptPosted": ["receipt", "postedBy"],
   "inventory.kanbanReplenished": ["stockTransfer", "kanban"],
   "inventory.shipmentPosted": ["shipment", "postedBy"],
+  "purchasing.requisitionOrdered": [
+    "purchaseRequisition",
+    "purchaseOrder",
+    "orderedBy"
+  ],
+  "purchasing.requisitionReceived": [
+    "purchaseRequisition",
+    "purchaseOrder",
+    "receivedBy"
+  ],
   "invoicing.salesInvoicePosted": ["salesInvoice", "postedBy"],
   "invoicing.purchaseInvoicePosted": ["purchaseInvoice", "postedBy"]
 } as const;

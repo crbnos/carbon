@@ -23,7 +23,7 @@ import {
   type shelfLifeModes
 } from "~/modules/items/items.models";
 import {
-  upsertPickMethod,
+  initializePickMethod,
   upsertPickMethodWithShelfLife
 } from "~/modules/items/items.service";
 import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
@@ -50,17 +50,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Three waits at most: what needs no location is read while the
   // default location is, and everything that needs it is read together.
-  const [userDefaults, shelfLife, bomHasShelfLifeManagedInput, rulesData] =
-    await Promise.all([
-      locationId ? null : getUserDefaults(client, userId, companyId),
-      api.items.getItemShelfLife({ itemId }),
-      api.items.getBomHasShelfLifeManagedInput({ itemId }).then(dataOrThrow),
-      getStorageRulesDataForTarget(client, {
-        targetType: "item",
-        targetId: itemId,
-        companyId
-      })
-    ]);
+  const [
+    userDefaults,
+    shelfLife,
+    itemStorage,
+    bomHasShelfLifeManagedInput,
+    rulesData
+  ] = await Promise.all([
+    locationId ? null : getUserDefaults(client, userId, companyId),
+    api.items.getItemShelfLife({ itemId }),
+    api.items.getItemStorage({ itemId }).then(dataOrThrow),
+    api.items.getBomHasShelfLifeManagedInput({ itemId }).then(dataOrThrow),
+    getStorageRulesDataForTarget(client, {
+      targetType: "item",
+      targetId: itemId,
+      companyId
+    })
+  ]);
 
   if (userDefaults) {
     if (userDefaults.error) {
@@ -97,12 +103,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getItemStorageUnitQuantities(client, itemId, companyId, locationId)
     ]);
 
-  if (toolInventory.error || !toolInventory.data) {
-    const insertPickMethod = await upsertPickMethod(client, {
+  if (!toolInventory.error && !toolInventory.data) {
+    const insertPickMethod = await initializePickMethod(client, {
       itemId,
       companyId,
       locationId,
-      customFields: {},
       createdBy: userId
     });
 
@@ -117,15 +122,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
 
     toolInventory = await api.items.getPickMethod({ itemId, locationId });
-    if (toolInventory.error || !toolInventory.data) {
-      throw redirect(
-        path.to.tool(itemId),
-        await flash(
-          request,
-          error(toolInventory.error, "Failed to load tool inventory")
-        )
-      );
-    }
+  }
+
+  if (toolInventory.error || !toolInventory.data) {
+    throw redirect(
+      path.to.tool(itemId),
+      await flash(
+        request,
+        error(toolInventory.error, "Failed to load tool inventory")
+      )
+    );
   }
 
   if (quantities.error) {
@@ -163,6 +169,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     itemStorageUnitQuantities: itemStorageUnitQuantities.data,
     quantities: quantities.data,
     shelfLife: shelfLife.data,
+    storageTypeId: itemStorage?.storageTypeId ?? null,
     bomHasShelfLifeManagedInput,
     trackedEntityExpirations,
     itemId,
@@ -196,6 +203,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     shelfLifeTriggerProcessId,
     shelfLifeTriggerTiming,
     shelfLifeCalculateFromBom,
+    storageTypeId,
     ...pickMethodFields
   } = validation.data;
 
@@ -214,7 +222,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
         triggerProcessId: shelfLifeTriggerProcessId,
         triggerTiming: shelfLifeTriggerTiming,
         calculateFromBom: shelfLifeCalculateFromBom
-      }
+      },
+      storageTypeId: storageTypeId ?? null
     });
   } catch (err) {
     throw redirect(
@@ -240,6 +249,7 @@ export default function ToolInventoryRoute() {
     itemStorageUnitQuantities,
     quantities,
     shelfLife,
+    storageTypeId,
     bomHasShelfLifeManagedInput,
     trackedEntityExpirations,
     itemId,
@@ -263,6 +273,7 @@ export default function ToolInventoryRoute() {
     shelfLifeTriggerProcessId: shelfLife?.triggerProcessId ?? undefined,
     shelfLifeTriggerTiming: shelfLife?.triggerTiming ?? undefined,
     shelfLifeCalculateFromBom: shelfLife?.calculateFromBom ?? false,
+    storageTypeId: storageTypeId ?? undefined,
     ...getCustomFields(toolInventory.customFields ?? {})
   };
 

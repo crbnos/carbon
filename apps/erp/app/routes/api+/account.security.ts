@@ -42,6 +42,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
 
     const serviceRole = getCarbonServiceRole();
+    // oxlint-disable-next-line carbon/route-action-shape -- a passkey belongs to a person, not to a company
     const { error: dbError } = await (serviceRole as any)
       .from("passkeyCredential")
       .delete()
@@ -71,6 +72,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
 
     const serviceRole = getCarbonServiceRole();
+    // oxlint-disable-next-line carbon/route-action-shape -- a passkey belongs to a person, not to a company
     const { error: dbError } = await (serviceRole as any)
       .from("passkeyCredential")
       .update({ credentialName })

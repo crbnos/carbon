@@ -9,7 +9,6 @@
 // gets one digest over all of them. An owner who is also in that group gets
 // only the company digest, never both. Sales invoices and lease drafts are
 // told apart: each is its own notification, linking to its own list.
-// Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part II (plan decision 9)
 
 import type { RecurringInvoicingDocumentType } from "@carbon/notifications";
 

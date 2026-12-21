@@ -336,7 +336,7 @@ export default function LoginRoute() {
       }
     };
 
-    checkAndStart();
+    void checkAndStart();
 
     return () => {
       conditionalAbortRef.current?.abort();

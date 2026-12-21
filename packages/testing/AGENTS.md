@@ -11,7 +11,7 @@ cd packages/testing && pnpm exec vitest list
 - These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`), the results table (`src/results-table.ts`) and the integration report (`src/vitest-results.ts`). No test in `tests/integration/` covers this package.
 - `app.goto` to the page already open drops what the last visit left open, on a slow computer too: `tests/e2e/shared/page-reopen.e2e.ts`.
 - The helpers are exercised by the browser flows in `tests/e2e/`. CI runs them only when asked: a `/e2e` comment on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
-- The test id rules are checks, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/conformance/ui/no-literal-test-id.ts`.
+- The test id rules are a check and a lint rule, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/oxlint/rules/no-literal-test-id.ts`.
 
 ## Rules no test proves yet
 

@@ -3,8 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { ProductLabelPDF } from "@carbon/documents/pdf";
-import { labelSizes } from "@carbon/utils/labels";
+import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
+import { compareLabelItems, labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
@@ -21,7 +23,7 @@ import { getTrackedEntitiesByOperationId } from "#/services/operations.service";
 import { path } from "#/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, role, companyId } = await authorize(request, {});
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -64,21 +66,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ) ?? [];
   }
 
-  const items = filteredTracking
-    ?.map((tracking) => ({
-      itemId: tracking.sourceDocumentReadableId ?? "",
-      revision: "0",
-      number: tracking.readableId ?? "",
-      trackedEntityId: tracking.id,
-      quantity: tracking.quantity,
-      trackingType: tracking.quantity > 1 ? "Batch" : "Serial"
-    }))
-    .sort((a, b) => {
-      if (a.itemId === b.itemId) {
-        return a.number.localeCompare(b.number);
+  const items = (
+    await loadProductLabelItems(
+      { client, role, serviceRole: getCarbonServiceRole() },
+      {
+        companyId,
+        trackedEntityIds: (filteredTracking ?? []).map(
+          (tracking) => tracking.id
+        )
       }
-      return a.itemId.localeCompare(b.itemId);
-    });
+    )
+  ).sort(compareLabelItems);
 
   if (!Array.isArray(items) || items.length === 0) {
     return new Response(

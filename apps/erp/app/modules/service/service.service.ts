@@ -81,7 +81,8 @@ import {
   isActiveCompanyEmployee,
   refuseUnlessOwned,
   resolveAccountingPeriod,
-  TIME_ENTRY_BEFORE_CUTOVER_ERROR
+  TIME_ENTRY_BEFORE_CUTOVER_ERROR,
+  withItemDescription
 } from "../shared/shared.service";
 import { getUser } from "../users/users.service";
 import type {
@@ -1353,10 +1354,12 @@ export async function upsertServiceJobEstimateLine(
     unitPrice: line.unitPrice
   };
   if ("createdBy" in line) {
+    const described = await withItemDescription(client, line.companyId, values);
+    if (described.error) return { data: null, error: described.error };
     return client
       .from("serviceJobEstimateLine")
       .insert({
-        ...values,
+        ...described.data,
         serviceJobId: line.serviceJobId,
         companyId: line.companyId,
         createdBy: line.createdBy
@@ -3491,8 +3494,6 @@ export async function emailServiceJobEstimate(
 // - Fixed Price: one line, the job's fixed price.
 // Every line is a Service line. The labor and fixed price lines have no item;
 // their description names them.
-// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` → Postings, rule 4;
-// `.ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md` → 4.
 
 export type ServiceInvoiceJob = {
   /** The readable job id, for the refusals. */
@@ -3628,7 +3629,6 @@ export function planServiceJobInvoiceLines(args: {
 // change writes for the parts already issued. `postServiceJob` and the `serviceJob*`
 // issue types (`service.service.ts`, `inventory.service.ts`) read the
 // database and write what this returns.
-// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` → Postings.
 
 /** The account defaults a service job posting reads. */
 export type ServiceJobAccountDefaults = {

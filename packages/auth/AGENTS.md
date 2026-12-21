@@ -17,7 +17,7 @@ cd packages/auth && pnpm exec vitest list
 - `authorize` answers a customer or supplier portal session with a 403, and destroys a session that has no role in the company.
 - `authorize` hands out the service role client only for `bypassRls` and a caller whose role is employee; anyone else gets the RLS client.
 - A request's clients share one limit of 8 calls in flight (`requestFetch`).
-- `rejectCrossSiteNavigation` throws a 403. Its decision, `isCrossSiteNavigation`, is tested; the throw is not.
+- `rejectCrossSiteNavigation` throws a 403 for a cross-site navigation. Its decision, `isCrossSiteNavigation`, is tested; the throw is not.
 - Every membership or role write outside `writeAccessGrants` clears the user's claims itself (`clearClaims`). Nothing fails when one forgets.
 
 ## Where to start reading
@@ -48,7 +48,7 @@ cd packages/auth && pnpm exec vitest list
 - Pass `allowPortalAccounts` on a route that returns company data, or treat a key with no grants as full access.
 - Write a client factory that does not pass `requestFetch()`, or change a user's membership or role without `clearClaims`.
 - Return or log a raw API key. Only its hash is stored (`hashApiKey`).
-- Remove `securityMiddleware` from a root `middleware`, write on GET without `rejectCrossSiteNavigation`, or add a path to `CROSS_ORIGIN_ENDPOINTS` for a webhook: servers send no `Origin`.
+- Remove `securityMiddleware` from a root `middleware`, write on GET without `rejectCrossSiteNavigation` (or, behind a printed code, `mustConfirmScan`), or add a path to `CROSS_ORIGIN_ENDPOINTS` for a webhook: servers send no `Origin`.
 
 Ask before changing an auth provider, the session cookie, the OAuth server routes or MCP token resolution.
 
@@ -71,4 +71,3 @@ pnpm exec turbo run typecheck --filter=@carbon/auth
 ## Design records
 
 - Architecture, sign-in flows, claims caching: `.claude/rules/authentication-system.md`
-- Page-level gates: `.ai/specs/implemented/2026-10-18-page-level-permissions.md`

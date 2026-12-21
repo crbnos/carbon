@@ -32,9 +32,9 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
 - A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
-- Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
+- Properties panel edits use `setRecordCustomFields` (`settings.server.ts`). Forms use `setCustomFields` (`apps/erp/app/utils/form.ts`). Edits merge changed keys via `apply_custom_field_patch` for PostgREST or `customFieldsPlugin` for Kysely.
 - The language and formats documents print with: `updateCompanyFormats` (`settings.server.ts`), read by `getCompanyFormats` (`@carbon/lib/document-edit.server`).
-- A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
+- A template preview from a real record: `buildPreviewProps` (`document-edit.pdf.tsx`), which reads the type's `preview` in `DOCUMENT_EDIT_PRINTERS`.
 - Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
 
 ## Domain terms
@@ -43,7 +43,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Company group — companies that share a `companyGroupId`: a parent and its subsidiaries. `account` and `currency` belong to the group.
 - Sequence — the numbering behind a readable id. `getNextSequence` consumes a number. `getCurrentSequence` only previews the next one.
 - Document section — reusable header, body or footer text. Built-in sections live in code; a stored row with the same id replaces one. A template points at its sections with no foreign key, so a deleted section is skipped at render.
-- Preview record — a document type previews a real record only when it is in `LIST_CONFIG` and `buildPreviewProps` has an arm for it. Others show sample data.
+- Preview record — a document type previews a real record only when its entry in `DOCUMENT_EDIT_PRINTERS` (`document-edit.pdf.tsx`) has a `preview`. Others show sample data.
 - API key — only `keyHash` and `keyPreview` are stored. The raw key is returned once, on create.
 - Owner — the user who owns the company group. Billing and the ownership transfer need the owner, on top of the page permission.
 - Responsible employee — who owns an MRP action. The ladder is item, item group at a location, location, company default.
@@ -69,7 +69,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - production — a staffing change re-plans the location.
 - sales — a rental agreement's invoice edit (document edit type `rentalAgreementInvoice`, in `DOCUMENT_EDIT_RECORDS`) prints with the sales invoice template. `copyDocumentEdit` copies it onto each invoice the agreement drafts, its values mapped by `rentalInvoiceValueEdits`.
 - users — employee types and their permissions; console mode writes the Console Operator type through `@carbon/ee`.
-- every document module — reads `getCompanySettings` and `getNextSequence`, and supplies the readers `buildPreviewProps` calls.
+- every document module — reads `getCompanySettings` and `getNextSequence`, and supplies the readers `DOCUMENT_EDIT_PRINTERS` calls.
 
 ## Typecheck
 
@@ -83,4 +83,3 @@ pnpm exec turbo run typecheck --filter=erp
 - Backups: `packages/jobs/src/backups/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 - Audit log: `.claude/rules/audit-log-system.md`
-- Base currency: `.ai/specs/implemented/2026-11-21-base-currency-change.md`

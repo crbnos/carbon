@@ -98,7 +98,7 @@ BEGIN
   INSERT INTO "userAttribute" (name, "userAttributeCategoryId", "attributeDataTypeId", "canSelfManage", "createdBy")
     VALUES ('Welding', category_b, 1, true, 'system') RETURNING id INTO attribute_b;
 
-  -- ── The deprecated permission helpers stay dropped (audit H3, then retired) ──
+  -- ── The deprecated permission helpers stay dropped ──
   -- They admitted customer and supplier portal accounts; nothing may bring them back.
   ASSERT NOT EXISTS (
     SELECT 1 FROM pg_proc

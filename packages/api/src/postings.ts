@@ -104,6 +104,10 @@ export const issueInput = z.discriminatedUnion("type", [
     // An item scan: refuse an issue that takes the material above what the
     // job requires. The check runs under the material's lock.
     refuseOverIssue: z.boolean().optional(),
+    // A workflow issue: refuse an issue the job's stock at its location does
+    // not cover. Checked under the draw lock, so concurrent issues cannot all
+    // take the same stock.
+    refuseShort: z.boolean().optional(),
     // A step backflush: the material's quantityIssued once this unit is
     // issued. A consuming issue takes only what still reaches it, read under
     // the material's lock, so an issue that committed since the caller
@@ -222,7 +226,10 @@ export const issueInput = z.discriminatedUnion("type", [
     // Sent by the Issue dialog after the operator confirms an issue past the
     // requirement. Without it the posting refuses that issue with
     // `overIssue: true` in the error body.
-    allowOverIssue: z.boolean().optional()
+    allowOverIssue: z.boolean().optional(),
+    // A workflow issue: refuse an issue that takes the material above what
+    // the job still needs. The check runs under the material's lock.
+    refuseOvershoot: z.boolean().optional()
   }),
   // Starts a unit of the job for a free serial unit, and issues the unit into it, in one posting.
   z.object({
@@ -618,6 +625,19 @@ export const rejectInspectionInput = z.object({
   createNcr: z.boolean().default(true),
   reason: z.string().trim().max(2000).nullish(),
   requireOpen: z.boolean().optional()
+});
+
+/**
+ * Complete an issue with one disposition for every part, as an integration
+ * that owns the outcome decided it. Only parts still Pending get it: a part
+ * a person already decided differently refuses the whole completion rather
+ * than be overwritten. `serialOnly` refuses unless every part is
+ * serial-tracked with its units on the issue.
+ */
+export const completeIssueWithDispositionInput = z.object({
+  nonConformanceId: z.string().min(1),
+  disposition: z.enum(["Use As Is", "Rework", "Scrap"]),
+  serialOnly: z.boolean().default(false)
 });
 
 export const rescheduleInput = z.object({ jobId: z.string() });

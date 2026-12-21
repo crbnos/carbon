@@ -17,7 +17,7 @@ import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path, requestReferrer } from "~/utils/path";
 
-/** Edits a Draft contract's revenue plan (plan D11) — one cell, a month added
+/** Edits a Draft contract's revenue plan — one cell, a month added
  *  or deleted — or resets it to the live plan. The first edit stores the
  *  plan; the server function owns every guard (Draft only) and Confirm
  *  refuses a line whose revenue no longer totals what it bills.

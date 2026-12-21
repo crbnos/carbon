@@ -29,7 +29,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 ## Where to start reading
 
 - Any manual quantity change: `adjustInventory` (`inventory.server.ts`), then the posting `postInventoryAdjustment` (`inventory.service.ts`).
-- Receiving and its void: `postReceipt`, `voidReceipt` (`inventory.server.ts`).
+- Receiving and its void: `postReceipt`, `voidReceipt` (`inventory.server.ts`). A line whose item has an active default storage unit there needs one: `refuseReceiptLinesWithoutDefaultBin`.
 - Shipping: `postShipment` (`inventory.server.ts`).
 - Every pick of a stock transfer: `postStockTransfer` (`inventory.service.ts`).
 - Posting a count: `planInventoryCountPost` (`inventory.service.ts`), then `postInventoryCount` (`inventory.server.ts`).
@@ -81,7 +81,6 @@ pnpm exec turbo run typecheck --filter=erp
 - Inspection hold: `apps/erp/app/modules/quality/docs/inspection-system.md`
 - Lineage graph: `apps/erp/app/modules/inventory/docs/traceability-model.md`
 - Kanbans: `apps/erp/app/modules/inventory/docs/kanban-system.md`
-- Counting tracked units: `.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md`
 
 ## Feature guides
 

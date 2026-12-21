@@ -2,10 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The project posting paths follow the always-post rule
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1): a
-// company before its accounting cutover writes the journal as Provisional,
-// with no accounting period, and the projectLedger row as usual.
+// The project posting paths follow the always-post rule: a company before its
+// accounting cutover writes the journal as Provisional, with no accounting
+// period, and the projectLedger row as usual.
 
 import { handlesOf } from "@tests/helpers/handles";
 import { createProjectCompany } from "@tests/helpers/project";

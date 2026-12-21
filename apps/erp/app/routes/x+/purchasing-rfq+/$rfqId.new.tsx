@@ -14,7 +14,7 @@ import {
 } from "~/modules/purchasing/purchasing.models";
 import {
   getPurchasingRFQ,
-  upsertPurchasingRFQLine
+  insertPurchasingRFQLine
 } from "~/modules/purchasing/purchasing.service";
 import { setCustomFields } from "~/utils/form";
 import { requireUnlocked } from "~/utils/lockedGuard.server";
@@ -53,11 +53,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id, ...d } = validation.data;
 
-  const insertLine = await upsertPurchasingRFQLine(client, {
+  const insertLine = await insertPurchasingRFQLine(client, {
     ...d,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (insertLine.error) {
     throw redirect(

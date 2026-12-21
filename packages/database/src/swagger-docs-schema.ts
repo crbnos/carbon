@@ -4077,6 +4077,159 @@ export default {
         tags: ["employeeSummary"]
       }
     },
+    "/itemStorage": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.storageTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/itemStorage"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["itemStorage"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.itemStorage"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["itemStorage"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.storageTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["itemStorage"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.storageTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.itemStorage"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["itemStorage"]
+      }
+    },
     "/assemblyInstructionStepSlide": {
       get: {
         parameters: [
@@ -145585,6 +145738,63 @@ export default {
         tags: ["(rpc) get_production_planning"]
       }
     },
+    "/rpc/supports_custom_field_merge": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_table",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) supports_custom_field_merge"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) supports_custom_field_merge"]
+      }
+    },
     "/rpc/searchSalesOrders": {
       get: {
         parameters: [
@@ -149853,6 +150063,55 @@ export default {
         },
         managerName: {
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    itemStorage: {
+      required: [
+        "itemId",
+        "companyId",
+        "storageTypeId",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        itemId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        storageTypeId: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -182447,7 +182706,7 @@ export default {
         },
         status: {
           default: "Open",
-          enum: ["Open", "Dismissed", "Cancelled"],
+          enum: ["Open", "Ordered", "Received", "Dismissed", "Cancelled"],
           format: 'public."purchaseRequisitionStatus"',
           type: "string"
         },
@@ -210819,6 +211078,57 @@ export default {
     },
     "rowFilter.employeeSummary.managerName": {
       name: "managerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.itemStorage": {
+      name: "itemStorage",
+      description: "itemStorage",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/itemStorage"
+      }
+    },
+    "rowFilter.itemStorage.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.storageTypeId": {
+      name: "storageTypeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"

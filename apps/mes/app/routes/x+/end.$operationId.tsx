@@ -4,22 +4,77 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
-import type { LoaderFunctionArgs } from "react-router";
+import { mustConfirmScan } from "@carbon/auth/middleware/security.server";
+import { redirectBeforeLoaders } from "@carbon/utils/redirect";
+import { useLingui } from "@lingui/react/macro";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  MetaFunction
+} from "react-router";
+import { useLoaderData } from "react-router";
+import { ScannedOperationConfirmation } from "#/components/ScannedOperationConfirmation";
 import { getDatabaseClient } from "#/services/database.server";
 import { erpPosting } from "#/services/erp";
-import { endOperationByScan } from "#/services/kanban-scan.server";
+import {
+  endOperationByScan,
+  scannedOperationConfirmation
+} from "#/services/kanban-scan.server";
+import { recordMeta } from "#/utils/meta";
 
-export async function loader({ request, params }: LoaderFunctionArgs) {
-  // Writes on GET: a link on another site must not trigger it.
-  rejectCrossSiteNavigation(request);
+export const meta: MetaFunction<typeof loader> = ({ data }) =>
+  recordMeta(
+    [data?.operation.jobReadableId, data?.operation.description],
+    "Complete"
+  );
+
+async function end(request: Request, operationId: string): Promise<Response> {
   const { userId, companyId } = await authorize(request, {});
-
-  const { operationId } = params;
-  if (!operationId) throw new Error("Operation ID is required");
-
   return endOperationByScan(
     { client: getCarbonServiceRole(), post: erpPosting, db: getDatabaseClient },
     { request, companyId, userId, operationId }
+  );
+}
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const { operationId } = params;
+  if (!operationId) throw new Error("Operation ID is required");
+
+  // Writes on GET. A camera app's scan writes nothing: the operator confirms
+  // from this page.
+  if (mustConfirmScan(request)) {
+    const { companyId } = await authorize(request, {});
+    const operation = await scannedOperationConfirmation(
+      getCarbonServiceRole(),
+      { request, companyId, operationId }
+    );
+    return { operation };
+  }
+
+  return end(request, operationId);
+}
+
+/**
+ * A scan that writes ends in a redirect: it runs before the layout's loaders,
+ * whose reads the redirect would throw away.
+ */
+export const middleware = [redirectBeforeLoaders(loader)];
+
+/** The confirm on the page above, posted from this site. */
+export async function action({ request, params }: ActionFunctionArgs) {
+  const { operationId } = params;
+  if (!operationId) throw new Error("Operation ID is required");
+  return end(request, operationId);
+}
+
+export default function ConfirmEndRoute() {
+  const { operation } = useLoaderData<typeof loader>();
+  const { t } = useLingui();
+
+  return (
+    <ScannedOperationConfirmation
+      operation={operation}
+      confirmLabel={t`Complete`}
+    />
   );
 }

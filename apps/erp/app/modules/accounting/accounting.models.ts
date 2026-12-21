@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { months } from "~/modules/shared/shared.models";
@@ -127,7 +128,6 @@ export const financialReportParamsValidator = z.object({
 });
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 
 export const analyticsReportKeys = [
   "revenue",
@@ -1200,13 +1200,15 @@ export const fixedAssetRegisterValidator = z.object({
   ),
   acquisitionDate: z
     .string()
-    .min(1, { message: "Acquisition date is required" }),
+    .min(1, { message: "Acquisition date is required" })
+    .refine(isDateInYearRange, { message: dateYearRangeMessage }),
   accumulatedDepreciation: zfd.numeric(
     z.number().min(0, { message: "Accumulated depreciation must be >= 0" })
   ),
   depreciationStartDate: z
     .string()
     .min(1, { message: "Depreciation start date is required" })
+    .refine(isDateInYearRange, { message: dateYearRangeMessage })
 });
 
 export const depreciationRunValidator = z.object({
@@ -1430,8 +1432,7 @@ export const taxCodeReadersGate = [
   { "invoicing.creditMemos": "View" },
   { "invoicing.supplierCredits": "View" }
 ] as const;
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md. Every rate is a 0..1
-// fraction, as `taxPercent` is on document lines.
+// Every rate is a 0..1 fraction, as `taxPercent` is on document lines.
 
 export const taxCalculationTypes = Constants.public.Enums.taxCalculationType;
 

@@ -14,8 +14,7 @@ import type { ScheduledOperation, WorkCenterSelection } from "./types.ts";
  * onto the date-only `startDate` column as the FACTORY's calendar day (an op
  * starting 03:04 local on the 21st must not be stored as starting the 20th).
  * The placed end keeps its exact instant on `projectedCompletionAt`;
- * `dueDate` is the backward need-by target and is NEVER written here
- * (spec 2026-08-15 dual dates).
+ * `dueDate` is the backward need-by target and is NEVER written here.
  */
 /**
  * True when an operation already has a non-empty work center assignment

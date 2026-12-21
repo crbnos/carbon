@@ -187,7 +187,6 @@ async function deploy(): Promise<void> {
         slack_client_secret,
         slack_oauth_redirect_url,
         slack_signing_secret,
-        slug,
         smtp_from,
         smtp_host,
         smtp_password,

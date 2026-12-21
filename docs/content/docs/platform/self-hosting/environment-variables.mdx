@@ -19,6 +19,7 @@ Platform-wide behavior and edition.
 <EnvVar name="MES_URL" type="url">Public URL of the MES app.</EnvVar>
 <EnvVar name="DEFAULT_LANGUAGE" type="string">Default UI language.</EnvVar>
 <EnvVar name="RATE_LIMIT" type="number">Sign-in, MFA and unlock attempts allowed per IP every 5 minutes (default 10).</EnvVar>
+<EnvVar name="WEBHOOK_ALLOWED_PRIVATE_ADDRESSES" type="string[]">Private addresses that [webhooks](/docs/building/webhooks#private-addresses-on-a-self-hosted-install) and workflow URL calls may reach, separated by commas: IP addresses, CIDR ranges (`10.20.0.0/16`) or host names (`mes.plant.local`). Unset, every private address is refused. Link-local and cloud metadata addresses are refused even when listed. A malformed entry allows nothing and is named in the startup report. Read by the ERP at start; ignored on Carbon Cloud.</EnvVar>
 </EnvVars>
 
 ## Database — Supabase

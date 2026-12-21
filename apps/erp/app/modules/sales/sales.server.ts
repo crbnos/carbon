@@ -620,7 +620,7 @@ export const attachSalesRfqFile = defineServiceFn({
 
     let lineId = input.lineId;
     if (!lineId) {
-      const inserted = await service.upsertSalesRFQLine(client, {
+      const inserted = await service.insertSalesRFQLine(client, {
         salesRfqId: input.salesRfqId,
         customerPartId: input.customerPartId,
         quantity: [1],
@@ -4645,7 +4645,7 @@ export const createContract = defineServiceFn({
           }
         : posted;
 
-    // Spec decision 17: suggested from the customer's previous contracts, and
+    // Suggested from the customer's previous contracts, and
     // editable afterwards. A type the input set is kept.
     let contractType = data.contractType;
     if (!contractType) {
@@ -4810,11 +4810,10 @@ export const updateContractTerms = defineServiceFn({
       ...(invoicing ?? {}),
       ...(exchangeRate !== undefined ? { exchangeRate } : {}),
       id,
+      companyId,
       updatedBy: ctx.auditUserId,
-      customFields: {
-        ...((current.data.customFields ?? {}) as Record<string, unknown>),
-        ...customFields
-      } as NonNullable<Json>
+      ...(customFields &&
+        Object.keys(customFields).length > 0 && { customFields })
     });
     if (update.error) {
       return new RuleRefusal({
@@ -4995,8 +4994,8 @@ export const setContractTerm = defineServiceFn({
       // Not a term: an omitted type is kept.
       contractType: undefined,
       id,
-      updatedBy: userId,
-      customFields: contract.customFields ?? undefined
+      companyId,
+      updatedBy: userId
     });
     if (update.error) {
       logger.error("contract term update failed", {
@@ -5860,8 +5859,7 @@ export const setRentalAgreementTerm = defineServiceFn({
           taxCodeId: (terms.taxCodeId as string | null) ?? null,
           id,
           companyId,
-          updatedBy: ctx.auditUserId,
-          customFields: agreement.customFields ?? undefined
+          updatedBy: ctx.auditUserId
         });
     if (update.error) {
       logger.error("rental agreement term update failed", {
@@ -6134,8 +6132,8 @@ export const deliverRentalUnit = defineServiceFn({
  * Deliver a part CLIN.
  *
  * @remarks
- * Opens the contract's Draft delivery with this line on it, or makes one
- * (spec section 10.4): the line at what its jobs completed and it has not
+ * Opens the contract's Draft delivery with this line on it, or makes one:
+ * the line at what its jobs completed and it has not
  * delivered yet. The part moves no stock; its job consumed it to the
  * project.
  *
@@ -10703,7 +10701,7 @@ export const createSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.insertSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forCreate()
       )
@@ -10742,7 +10740,7 @@ export const updateSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.updateSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )
@@ -12251,7 +12249,7 @@ export const getContractLine = defineServiceFn({
  *
  * @remarks
  * The job is charged to the task the user picks under the line's project
- * and linked to the CLIN (spec section 10.2). It consumes to the project and
+ * and linked to the CLIN. It consumes to the project and
  * gets its own Make to Order plan line on the task, so the user sets nothing
  * but the task, quantity, due date and location. Only a line that names a
  * part, on an Active contract.

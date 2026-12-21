@@ -25,7 +25,8 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Italic prints only when the font has an italic face (`fontHasItalic`); asking react-pdf for a missing one fails the document.
 - The Terms block prints its own content when it has some, else the company's terms setting (`resolveTerms`).
 - The approval block prints nothing while the order is unapproved, and its signature comes from the approval's recorded file (`getPurchaseOrderApproval`).
-- The document preview route needs update rights on the record's module and answers 404 for a record of another company (`renderDocumentWithEdit`).
+- The document preview route and the values route call `requireDocumentEditRecord` (`document-edit.pdf.tsx`). It needs Edit on the record's module (`documentEditPermissions`). It answers 404 for a record of another company.
+- A template preview on a picked record needs `settings.documentTemplates: Edit` and the record's own Edit permission (`templatePreviewProps`).
 - A save that changed the notes reloads the page, because each record page's Notes box keeps its own copy.
 - A conversion starts with no edits; only a quote revision copies them (`copyDocumentEdit`). A rental agreement's drafted invoice is not a conversion: see How it connects → sales.
 
@@ -35,6 +36,8 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - A block's words: `makeText` and the document's catalog in `template/texts/`; the guard: `validateTemplateText`.
 - One record's edits: `getPrintedDocument` (`@carbon/lib/document-edit.server`), `applyDocumentEdit`, `diffDocumentEdit`, `saveDocumentEditRow`.
 - Dates and numbers: `formatDocumentDate`, `formatDocumentQuantity`, `numberLocale` (`packages/documents/src/utils/formats.ts`); the company's setting: `getCompanyFormats` (`@carbon/lib/document-edit.server`).
+- One definition per document type: `DOCUMENT_DEFINITIONS`, `documentDefinition` and `mapDocumentDefinitions` (`packages/documents/src/template/documents.ts`). Its flags `printsOnLabelStock` and `printsSupplierPartIds` drive the label and purchase order checks.
+- The records an edit type reads, client-safe: `DOCUMENT_EDIT_RECORDS` (`apps/erp/app/modules/settings/settings.utils.ts`). The server printers: `DOCUMENT_EDIT_PRINTERS` (`apps/erp/app/modules/settings/document-edit.pdf.tsx`).
 - Changed values: `documentValues` (`template/values.ts`), `isEditableValue`.
 - The editor: `apps/erp/app/components/DocumentTemplateEditor/`; preview clicks: `resolveClick`, `findPrintedText`, `fillPrintedTexts`.
 - The routes: `apps/erp/app/routes/x+/templates+/`, and `apps/erp/app/routes/api+/document-edit.$type.$id*.ts`.
@@ -49,8 +52,11 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Document edit — only one record's changes (`documentEdit`, one row per record). Words it did not change keep following the template. A locked record prints its saved edit and ignores a posted draft. An edit cannot hide a block that `BLOCK_META` marks not hideable: the save refuses it (`validateDocumentEdit`). `settings.added` holds the sections only this document has, whole; `settings.order` holds every block id in print order; `settings.headerOptions` holds the header parts. The `documentEdit` columns have no comment: `documentEditSchema` is where these keys are defined. The save refuses an added built-in block and an order with an unknown or repeated id (`validateDocumentEdit`).
 - Edit type — what a `documentEdit` row edits (`DOCUMENT_EDIT_TYPES`). Each edit type prints with the template `documentEditTemplateType` names. A rental agreement's edit (`rentalAgreementInvoice`) prints with the sales invoice template. An edit type can lock more values than its template (`editLockedTokens`): the agreement's edit cannot change the Issue Date or the Due Date, because each drafted invoice has its own. The editor does not offer them, the save refuses them, and a read drops them.
 - Formats — the language, date format and number format a document prints with (`DocumentFormats`). Each follows the level above until a level sets its own: `companySettings`, then the template's `settings.formats`, then the document edit's. Only a level's own choices are stored. `language` writes month names; the words come from the template.
-- Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Rich Text, Key Value, Field, Custom Field), numbers included.
+- Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Terms (`content`), Rich Text, Key Value, Field, Custom Field), numbers included.
+- Part number display — `partNumberDisplay` on a draft edit sets how each line prints its part number. `documentEdit` has no column for it. A save writes it to the document's lines.
 - Label size — not in the template: a print-time choice (`labelSizes`).
+- Item custom field variable — `{line.custom.<id>}` in a packing slip `line` row, `{item.custom.<id>}` anywhere on the tracking label, keyed by field id across the five item type tables. `itemCustomFieldToken` is the one placement rule: the menu and the label and packing slip variables build tokens with it, and `validateTemplateText` reads one back with `itemCustomFieldId` (ids are `id()` base58, with capitals). The validator also refuses an id the company does not offer, so a template that still holds a deleted field cannot be saved until that token is removed; it prints blank there meanwhile. `DOCUMENT_CUSTOM_FIELD_TABLES` (`apps/erp/app/modules/settings/settings.utils.ts`) names the tables a document's header block and rows offer. The values come formatted from `@carbon/lib/item-print-facts.server`.
+- Expiry — the packing slip prints `{line.expirationDate}` under each batch with an expiry (`serialBatchExpiryCell`), in the document's date format. The label's `{label.expirationDate}` prints `YYYY-MM-DD`: labels have no locale.
 
 ## Never
 
@@ -82,9 +88,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Editable texts: `.ai/specs/implemented/2026-11-04-editable-block-content.md`
-- One document's edits: `.ai/specs/implemented/2026-11-04-per-document-edits.md`
-- Approval signatures: `.ai/specs/implemented/2026-10-28-approval-signatures.md`
 - The package: `packages/documents/AGENTS.md`
 
 ## Code outside this folder

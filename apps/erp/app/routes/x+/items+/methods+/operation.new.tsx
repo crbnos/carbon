@@ -50,7 +50,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     ...operationData,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (insertMethodOperation.error) {
     return data(

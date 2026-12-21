@@ -3321,6 +3321,23 @@ export async function getItemShelfLife(
 }
 
 /**
+ * Fetch the item's storage type. Returns `data: null` (without an error)
+ * when the item has none.
+ */
+export async function getItemStorage(
+  client: SupabaseClient<Database>,
+  itemId: string,
+  companyId: string
+) {
+  return client
+    .from("itemStorage")
+    .select("storageTypeId")
+    .eq("itemId", itemId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+/**
  * Returns true when the item's active make-method has at least one BOM
  * input with a managed shelf-life policy. Used to surface a warning when
  * the user picks a BOM-driven shelf-life mode (Calculated, or Fixed
@@ -3711,6 +3728,8 @@ export async function upsertPickMethodWithShelfLife(
     companyId: string;
     userId: string;
     shelfLife: ShelfLifeSetup;
+    /** The item's storage type at every location; null clears it, undefined keeps it. */
+    storageTypeId?: string | null;
   }
 ) {
   const updatedAt = datetime.timestamp();
@@ -3728,7 +3747,7 @@ export async function upsertPickMethodWithShelfLife(
       throw new Error(`Item ${args.itemId} not found`);
     }
 
-    await trx
+    const saved = await trx
       .updateTable("pickMethod")
       .set({
         defaultStorageUnitId: args.defaultStorageUnitId ?? null,
@@ -3742,7 +3761,9 @@ export async function upsertPickMethodWithShelfLife(
       .where("itemId", "=", args.itemId)
       .where("locationId", "=", args.locationId)
       .where("companyId", "=", args.companyId)
-      .execute();
+      .returning("itemId")
+      .executeTakeFirst();
+    if (!saved) throw new NotFoundRefusal({ message: "Pick method not found" });
 
     await writeItemShelfLife(trx, {
       itemIds: [args.itemId],
@@ -3751,7 +3772,60 @@ export async function upsertPickMethodWithShelfLife(
       updatedAt,
       shelfLife: args.shelfLife
     });
+
+    if (args.storageTypeId !== undefined) {
+      await writeItemStorage(trx, {
+        itemId: args.itemId,
+        companyId: args.companyId,
+        userId: args.userId,
+        updatedAt,
+        storageTypeId: args.storageTypeId || null
+      });
+    }
   });
+}
+
+/**
+ * Sets or clears the item's storage type inside the caller's transaction.
+ * Throws {@link ThrownRefusal} for a storage type that is not the company's.
+ */
+async function writeItemStorage(
+  trx: KyselyTx,
+  args: {
+    itemId: string;
+    companyId: string;
+    userId: string;
+    updatedAt: string;
+    storageTypeId: string | null;
+  }
+) {
+  const { itemId, companyId, userId, updatedAt, storageTypeId } = args;
+  if (!storageTypeId) {
+    await trx
+      .deleteFrom("itemStorage")
+      .where("itemId", "=", itemId)
+      .where("companyId", "=", companyId)
+      .execute();
+    return;
+  }
+
+  const storageType = await trx
+    .selectFrom("storageType")
+    .select("id")
+    .where("id", "=", storageTypeId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!storageType) throw new ThrownRefusal("Storage type not found");
+
+  await trx
+    .insertInto("itemStorage")
+    .values({ itemId, companyId, storageTypeId, createdBy: userId })
+    .onConflict((oc) =>
+      oc
+        .columns(["itemId", "companyId"])
+        .doUpdateSet({ storageTypeId, updatedBy: userId, updatedAt })
+    )
+    .execute();
 }
 
 /**
@@ -4119,7 +4193,10 @@ export async function insertTypedItem(
         .executeTakeFirstOrThrow();
 
       // A type row left by the number's deleted items is taken over.
-      const typed = { createdBy, customFields: toJson(item.customFields) };
+      const typed = {
+        createdBy,
+        customFields: toJson(item.customFields ?? null)
+      };
       await trx
         .insertInto(typedItemTables[type])
         .values({ id: item.id, companyId, ...typed })
@@ -4427,7 +4504,7 @@ export async function upsertPart(
         id: part.id,
         companyId: part.companyId,
         createdBy: part.createdBy,
-        customFields: part.customFields
+        customFields: part.customFields ?? null
       }),
       client
         .from("itemCost")
@@ -4601,6 +4678,22 @@ export async function upsertItemCost(
     .from("itemCost")
     .update(sanitize(itemCost))
     .eq("itemId", itemCost.itemId);
+}
+
+/** A loader can race a save after reading an absent pick method. Never replace the winner. */
+export function initializePickMethod(
+  client: SupabaseClient<Database>,
+  key: {
+    itemId: string;
+    locationId: string;
+    companyId: string;
+    createdBy: string;
+  }
+) {
+  return client.from("pickMethod").upsert(key, {
+    onConflict: "itemId,locationId",
+    ignoreDuplicates: true
+  });
 }
 
 export async function upsertPickMethod(
@@ -6719,7 +6812,7 @@ export async function insertMaterial(
       const properties = {
         ...plan.properties,
         createdBy,
-        customFields: toJson(material.customFields)
+        customFields: toJson(material.customFields ?? null)
       };
       await trx
         .insertInto("material")
@@ -7172,7 +7265,7 @@ export async function upsertService(
         serviceType: "External",
         companyId: service.companyId,
         createdBy: service.createdBy,
-        customFields: service.customFields
+        customFields: service.customFields ?? null
       }),
       client
         .from("itemCost")
@@ -7634,7 +7727,7 @@ export async function deleteChangeNotice(
 }
 
 // -----------------------------------------------------------------------------
-// Stage transition — the single guarded writer (G8), a compare-and-swap (G2).
+// Stage transition — the single guarded writer, a compare-and-swap.
 // Forward-only (changeOrderStatus).
 // -----------------------------------------------------------------------------
 export const changeNoticeUpdatedElsewhere =
@@ -8945,7 +9038,7 @@ export async function removeChangeNoticeAffectedItem(
 // =============================================================================
 // Change Notices — item traceability reads (part/tool ↔ CO) and the linked-NCR
 // reverse view. Kept as its own section of items.service.ts to keep each area
-// focused and under the module's 1000-line budget (G4).
+// focused and under the module's 1000-line budget.
 // =============================================================================
 
 /**
@@ -9015,7 +9108,7 @@ export async function getChangeNoticesForNonConformance(
 // =============================================================================
 // Change Notices — Actions (freeform tasks; reuse changeOrderActionTask). Any
 // user, any stage; non-gating. Kept as its own section of items.service.ts to
-// keep each area focused and under the module's 1000-line budget (G4).
+// keep each area focused and under the module's 1000-line budget.
 // =============================================================================
 export async function getChangeNoticeActions(
   client: SupabaseClient<Database>,
@@ -11154,9 +11247,9 @@ export async function notifyChangeNoticeTransition(args: {
 // applyChangeNotice — the top-to-bottom "release", run on the Implementation →
 // Done transition (this function IS that transition). It materializes each
 // affected item's CO-staged end-state onto a NEW inactive revision, activates
-// it, then auto-writes the oldRev → newRev supersession (Q1/Q2/Q5).
+// it, then auto-writes the oldRev → newRev supersession.
 //
-// Atomicity (G2): createRevision + activateMethodVersion call the get-method /
+// Atomicity: createRevision + activateMethodVersion call the get-method /
 // convert operations, each of which commits its own transaction, so this CANNOT
 // be one Kysely transaction. The apply is therefore an idempotent, CAS-guarded orchestration:
 //   - PER-AFFECTED-ITEM idempotency: each changeOrderAffectedItem gets its

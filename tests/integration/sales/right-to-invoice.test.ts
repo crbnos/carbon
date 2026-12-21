@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The Right to Invoice synthesizer through the real proposal: the spec's
-// Phase 4b case, a rebuilt month, and a write-off catch-up.
+// The Right to Invoice synthesizer through the real proposal: one
+// month, a rebuilt month, and a write-off catch-up.
 import { handlesOf } from "@tests/helpers/handles";
 import {
   type BillingCompany,
@@ -159,7 +159,7 @@ async function septemberWork(f: BillingCompany) {
       postingDate: "2026-09-10",
       journalLineId: materialB
     },
-    // Expensed, not in WIP (R4): never relieved.
+    // Expensed, not in WIP: never relieved.
     {
       projectId: project.projectId,
       projectElementId: project.rootId,
@@ -486,7 +486,7 @@ test("Right to Invoice counts a burden item by its own posting date", async ({
   expect(Number(month.earnedToDate)).toBe(9700);
 });
 
-test("a memo Burden row with no journal line gets no cost relief (5b decision B13)", async ({
+test("a memo Burden row with no journal line gets no cost relief", async ({
   db
 }) => {
   const company = await createBillingCompany(db);
@@ -517,7 +517,7 @@ async function invoiceProjectBilling(f: BillingCompany, asOf: string) {
   return result.data!;
 }
 
-test("Right to Invoice earns no item held for the funding limit until funding covers it (audit A6)", async ({
+test("Right to Invoice earns no item held for the funding limit until funding covers it", async ({
   db
 }) => {
   const company = await createBillingCompany(db);
