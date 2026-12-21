@@ -17,6 +17,7 @@ import {
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useMemo } from "react";
 import { LuArrowLeft } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
@@ -39,6 +40,10 @@ import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/ite
 import ChangeNoticeStatus from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatus";
 import { RequestsButton } from "~/modules/items/ui/MethodEditor/ChangeRequestsSheet";
 import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
+import {
+  type MethodConfiguration,
+  MethodConfigurationProvider
+} from "~/modules/items/ui/MethodEditor/InspectorRules";
 import { useMethodRelease } from "~/modules/items/ui/MethodEditor/release-requests";
 import {
   ReleaseLockBar,
@@ -145,13 +150,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // the item's page (`useItemOpenChangeNotices`).
   let openChangeNotices: ChangeNoticeForItem[] = [];
   let changeNoticesUnavailable = false;
+  // A configurable part's parameters and rules: its fields' rules are edited here.
+  let configuration: Omit<MethodConfiguration, "canEdit"> | null = null;
   if (root.type === "make") {
     const itemId = document.data.root.itemId;
     const itemType = document.data.root.itemType;
-    const [editable, changeNotices] = await Promise.all([
+    const [editable, changeNotices, configurable] = await Promise.all([
       api.items.getMethodEditability({ makeMethodId: root.id }),
-      findChangeNoticesForItemOnce(client, { itemId, companyId })
+      findChangeNoticesForItemOnce(client, { itemId, companyId }),
+      itemType === "Part" ? readConfiguration(api, itemId) : null
     ]);
+    configuration = configurable;
     editability = editable.error ? null : editable.data;
     editabilityUnavailable = !!editable.error;
     if (itemType === "Part" || itemType === "Tool") {
@@ -239,7 +248,31 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ),
     jobId: root.type === "job" ? document.data.root.scope.jobId : null,
     jobLive: jobLive?.data ?? null,
+    configuration,
     layout: getMethodEditorLayout(request)
+  };
+}
+
+/**
+ * The parameters and rules of a part that requires configuration; null for
+ * any other part. A failed read leaves the rules out, not the editor.
+ */
+async function readConfiguration(
+  api: Awaited<ReturnType<typeof authorize>>["api"],
+  itemId: string
+): Promise<Omit<MethodConfiguration, "canEdit"> | null> {
+  const manufacturing = await api.items.getItemManufacturing({ id: itemId });
+  if (!manufacturing.data?.requiresConfiguration) return null;
+  const [parameters, rules] = await Promise.all([
+    api.items.getConfigurationParameters({ itemId }),
+    api.items.getConfigurationRules({ itemId })
+  ]);
+  if (parameters.error || rules.error) return null;
+  return {
+    itemId,
+    parameters: parameters.data.parameters,
+    groups: parameters.data.groups,
+    rules: rules.data.map(({ field, code }) => ({ field, code }))
   };
 }
 
@@ -257,6 +290,7 @@ export default function MethodRoute() {
     jobLive,
     approval,
     versions,
+    configuration,
     layout
   } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
@@ -309,6 +343,11 @@ export default function MethodRoute() {
     t`This version is waiting for release approval, so it is read only.`
   ) : null;
 
+  const canEditRules = permissions.has({ "parts.parts": "Edit" });
+  const rules = useMemo(
+    () => configuration && { ...configuration, canEdit: canEditRules },
+    [configuration, canEditRules]
+  );
   const workspace = (
     <MethodEditorStoreProvider
       key={`${root.type}:${root.id}:${approval.resubmit?.requestId ?? ""}`}
@@ -323,72 +362,74 @@ export default function MethodRoute() {
       // A returned request is edited apart from the user's own draft.
       persist={!approval.resubmit}
     >
-      <Workspace
-        title={
-          head.itemName
-            ? `${head.readableId} · ${head.itemName}`
-            : head.readableId
-        }
-        status={
-          versions.length > 0 ? (
-            <span className="flex items-center gap-1">
-              <VersionPicker versions={versions} current={root.id} />
-              <VersionActions
-                itemId={head.itemId}
-                type={head.itemType as ItemType}
-                versions={versions}
-                current={root.id}
-                changeNoticeLock={{
-                  changeNotices: openChangeNotices,
-                  isLocked:
-                    openChangeNotices.length > 0 || changeNoticesUnavailable
-                }}
-              />
-            </span>
-          ) : (
-            <Badge variant="secondary">{head.status}</Badge>
-          )
-        }
-        panels={jobLive ? jobMethodPanels : undefined}
-        isDisabled={reason !== null}
-        lockReason={reason ?? undefined}
-        notice={
-          owner && !noticeLock ? (
-            <ChangeNoticeOwner notice={owner} />
-          ) : undefined
-        }
-        layout={layout}
-        approval={approval.required ? approval : undefined}
-        actions={
-          <>
-            {root.type === "make"
-              ? (release.data?.approval.required || releasePending) && (
-                  <ReleaseRequestsButton itemId={head.itemId} />
-                )
-              : approval.required && <RequestsButton approval={approval} />}
-            <HistoryButton />
-          </>
-        }
-        back={
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                isIcon
-                aria-label={t`Back to ${head.readableId}`}
-                asChild
-              >
-                <Link to={backTo(root, head)}>
-                  <LuArrowLeft className="size-4" aria-hidden />
-                </Link>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <Trans>Back to {head.readableId}</Trans>
-            </TooltipContent>
-          </Tooltip>
-        }
-      />
+      <MethodConfigurationProvider value={rules}>
+        <Workspace
+          title={
+            head.itemName
+              ? `${head.readableId} · ${head.itemName}`
+              : head.readableId
+          }
+          status={
+            versions.length > 0 ? (
+              <span className="flex items-center gap-1">
+                <VersionPicker versions={versions} current={root.id} />
+                <VersionActions
+                  itemId={head.itemId}
+                  type={head.itemType as ItemType}
+                  versions={versions}
+                  current={root.id}
+                  changeNoticeLock={{
+                    changeNotices: openChangeNotices,
+                    isLocked:
+                      openChangeNotices.length > 0 || changeNoticesUnavailable
+                  }}
+                />
+              </span>
+            ) : (
+              <Badge variant="secondary">{head.status}</Badge>
+            )
+          }
+          panels={jobLive ? jobMethodPanels : undefined}
+          isDisabled={reason !== null}
+          lockReason={reason ?? undefined}
+          notice={
+            owner && !noticeLock ? (
+              <ChangeNoticeOwner notice={owner} />
+            ) : undefined
+          }
+          layout={layout}
+          approval={approval.required ? approval : undefined}
+          actions={
+            <>
+              {root.type === "make"
+                ? (release.data?.approval.required || releasePending) && (
+                    <ReleaseRequestsButton itemId={head.itemId} />
+                  )
+                : approval.required && <RequestsButton approval={approval} />}
+              <HistoryButton />
+            </>
+          }
+          back={
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  isIcon
+                  aria-label={t`Back to ${head.readableId}`}
+                  asChild
+                >
+                  <Link to={backTo(root, head)}>
+                    <LuArrowLeft className="size-4" aria-hidden />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <Trans>Back to {head.readableId}</Trans>
+              </TooltipContent>
+            </Tooltip>
+          }
+        />
+      </MethodConfigurationProvider>
     </MethodEditorStoreProvider>
   );
   return jobLive ? (

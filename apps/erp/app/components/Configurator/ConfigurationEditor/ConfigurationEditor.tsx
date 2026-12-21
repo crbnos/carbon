@@ -23,7 +23,13 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { OnMount } from "@monaco-editor/react";
 import Editor from "@monaco-editor/react";
 import type * as Monaco from "monaco-editor";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from "react";
 import {
   LuEllipsisVertical,
   LuPlay,
@@ -51,13 +57,19 @@ interface ConfiguratorProps {
   parameters: ParameterInput[];
   open: boolean;
   onClose: () => void;
+  /** The item the rule belongs to; the route's `itemId` when not given. */
+  itemId?: string;
+  /** One muted line under the title, such as who the rule belongs to. */
+  note?: ReactNode;
 }
 
 export default function Configurator({
   configuration,
   open,
   parameters,
-  onClose
+  onClose,
+  itemId,
+  note
 }: ConfiguratorProps) {
   return (
     <Modal
@@ -73,6 +85,8 @@ export default function Configurator({
           configuration={configuration}
           parameters={parameters}
           onClose={onClose}
+          itemId={itemId}
+          note={note}
         />
       </ModalContent>
     </Modal>
@@ -82,7 +96,9 @@ export default function Configurator({
 function ConfiguratorBody({
   configuration,
   parameters: defaultParameters,
-  onClose
+  onClose,
+  itemId: givenItemId,
+  note
 }: Omit<ConfiguratorProps, "open">) {
   const { t } = useLingui();
   const { code: defaultCode, defaultValue, label, returnType } = configuration;
@@ -198,7 +214,8 @@ function ConfiguratorBody({
     }
   }, [parameters, monaco, editor, returnType]);
 
-  const { itemId } = useParams();
+  const params = useParams();
+  const itemId = givenItemId ?? params.itemId;
   if (!itemId) throw new Error("Could not find itemId");
   const fetcher = useFetcher<typeof action>();
 
@@ -326,7 +343,10 @@ function ConfiguratorBody({
   return (
     <>
       <div className="flex items-center justify-between p-5 pr-14">
-        <ModalTitle>{t`Configure ${label}`}</ModalTitle>
+        <div className="flex min-w-0 flex-col gap-1">
+          <ModalTitle>{t`Configure ${label}`}</ModalTitle>
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
+        </div>
         <HStack>
           <Badge variant={isActive ? "green" : "gray"}>
             {isActive ? <Trans>Active</Trans> : <Trans>Inactive</Trans>}

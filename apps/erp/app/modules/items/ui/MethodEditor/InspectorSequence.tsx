@@ -4,7 +4,9 @@
 
 import { ToggleGroup, ToggleGroupItem } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { methodOperationOrders } from "~/modules/shared/shared.models";
 import { useRowForm } from "./InspectorForm";
+import { FieldRuleButton, useTakesRules } from "./InspectorRules";
 import {
   useOperationSequence,
   useOperationSequenceActions
@@ -22,7 +24,8 @@ const opList = (labels: readonly string[]) =>
  */
 export function SequenceControl({ operation }: { operation: RowKey }) {
   const { t } = useLingui();
-  const { isDisabled } = useRowForm();
+  const { isDisabled, row } = useRowForm();
+  const takesRules = useTakesRules(row);
   const sequence = useOperationSequence(operation);
   const { runAlongside, runAfter } = useOperationSequenceActions(operation);
   if (!sequence || sequence.isFirst || !sequence.previousLabel) return null;
@@ -62,6 +65,15 @@ export function SequenceControl({ operation }: { operation: RowKey }) {
           <Trans>Alongside Op {previous}</Trans>
         </ToggleGroupItem>
       </ToggleGroup>
+      {takesRules && (
+        <FieldRuleButton
+          row={row}
+          name="operationOrder"
+          label={t`Operation order`}
+          returnType={{ type: "enum", listOptions: methodOperationOrders }}
+          className="-ml-2"
+        />
+      )}
       <p className="min-w-0 text-xs text-muted-foreground text-pretty">
         {alongside ? (
           <Trans>

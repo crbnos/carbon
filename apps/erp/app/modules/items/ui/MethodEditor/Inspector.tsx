@@ -50,6 +50,7 @@ import {
   PartFields,
   ToolFields
 } from "./InspectorRows";
+import { ConfigurationOverview } from "./InspectorRules";
 import { StepFields } from "./InspectorStep";
 import { useSelection, useShopFloorView } from "./selection";
 import {
@@ -190,6 +191,7 @@ function Overview() {
           </Trans>
         </p>
       </div>
+      <ConfigurationOverview />
     </Panel>
   );
 }

@@ -25,8 +25,13 @@ import {
   UnitOfMeasure,
   WorkCenter
 } from "~/components/Form";
+import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { useUser } from "~/hooks";
-import { methodType, operationTypes } from "~/modules/shared/shared.models";
+import {
+  methodType,
+  operationTypes,
+  standardFactorType
+} from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import {
   canWriteField,
@@ -92,12 +97,20 @@ export function OperationFields() {
           name="description"
           label={t`Operation name`}
           placeholder={t`Untitled operation`}
+          rule={{ type: "text" }}
         />
         <SequenceControl operation={row.key} />
       </div>
 
       <Section>
-        <Field name="processId" label={t`Process`}>
+        <Field
+          name="processId"
+          label={t`Process`}
+          rule={{
+            type: "text",
+            helperText: t`the unique identifier for the process. you can get this from the URL when editing a process`
+          }}
+        >
           <Process
             name="processId"
             label={t`Process`}
@@ -117,7 +130,14 @@ export function OperationFields() {
           />
         </Field>
         {!outside && (
-          <Field name="workCenterId" label={t`Work center`}>
+          <Field
+            name="workCenterId"
+            label={t`Work center`}
+            rule={{
+              type: "text",
+              helperText: t`the unique identifier for the work center. you can get this from the URL when editing a work center`
+            }}
+          >
             <WorkCenter
               name="workCenterId"
               label={t`Work center`}
@@ -138,7 +158,14 @@ export function OperationFields() {
           />
         </Field>
         {type === "Process" && (
-          <Field name="procedureId" label={t`Procedure`}>
+          <Field
+            name="procedureId"
+            label={t`Procedure`}
+            rule={{
+              type: "text",
+              helperText: t`the unique identifier for the procedure. you can get this from the URL when editing a procedure`
+            }}
+          >
             <Procedure
               name="procedureId"
               label={t`Procedure`}
@@ -270,7 +297,12 @@ function TimeFields() {
             <span className="col-span-2 self-center text-xs font-medium text-muted-foreground @md:col-span-1">
               {timeLabel}
             </span>
-            <Field name={time} label={timeLabel}>
+            <Field
+              name={time}
+              label={timeLabel}
+              rule={{ type: "numeric" }}
+              ruleInline
+            >
               <Number
                 name={time}
                 label={timeLabel}
@@ -278,7 +310,12 @@ function TimeFields() {
                 onChange={(value) => set({ [time]: value })}
               />
             </Field>
-            <Field name={unit} label={unitLabel}>
+            <Field
+              name={unit}
+              label={unitLabel}
+              rule={{ type: "enum", listOptions: standardFactorType }}
+              ruleInline
+            >
               <StandardFactor
                 name={unit}
                 label={unitLabel}
@@ -390,11 +427,23 @@ export function PartFields() {
   const [locationId, setLocationId] = useState(
     defaults.locationId ?? undefined
   );
+  const unitOfMeasures = useUnitOfMeasure();
+  const units = useMemo(
+    () => unitOfMeasures.map((unit) => unit.value),
+    [unitOfMeasures]
+  );
   return (
     <>
       <ConsumptionFacts locationId={locationId} />
       <Section>
-        <Field name="itemId" label={t`Item`}>
+        <Field
+          name="itemId"
+          label={t`Item`}
+          rule={{
+            type: "text",
+            helperText: t`the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel.`
+          }}
+        >
           <ItemSearchButton
             value={(row.values.itemId as string | null) ?? null}
             label={t`Item`}
@@ -407,7 +456,11 @@ export function PartFields() {
             }}
           />
         </Field>
-        <Field name="quantity" label={t`Quantity per parent`}>
+        <Field
+          name="quantity"
+          label={t`Quantity per parent`}
+          rule={{ type: "numeric" }}
+        >
           <Number
             name="quantity"
             label={t`Quantity per parent`}
@@ -415,14 +468,22 @@ export function PartFields() {
             onChange={(value) => set({ quantity: value })}
           />
         </Field>
-        <Field name="unitOfMeasureCode" label={t`Unit of measure`}>
+        <Field
+          name="unitOfMeasureCode"
+          label={t`Unit of measure`}
+          rule={{ type: "enum", listOptions: units }}
+        >
           <UnitOfMeasure
             name="unitOfMeasureCode"
             label={t`Unit of measure`}
             onChange={(picked) => set({ unitOfMeasureCode: id(picked) })}
           />
         </Field>
-        <Field name="methodType" label={t`Source`}>
+        <Field
+          name="methodType"
+          label={t`Source`}
+          rule={{ type: "enum", listOptions: methodType }}
+        >
           <Select
             name="methodType"
             label={t`Source`}
@@ -704,7 +765,7 @@ export function ParameterFields() {
           onBlur={(e) => set({ key: e.currentTarget.value })}
         />
       </Field>
-      <Field name="value" label={t`Value`}>
+      <Field name="value" label={t`Value`} rule={{ type: "text" }}>
         <Input
           name="value"
           label={t`Value`}

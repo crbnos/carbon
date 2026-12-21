@@ -96,10 +96,13 @@ type ConfigurationParameterGroup = {
 
 export default function ConfigurationParametersForm({
   parameters: initialParameters,
-  groups: initialGroups
+  groups: initialGroups,
+  itemId: givenItemId
 }: {
   parameters: ConfigurationParameter[];
   groups: ConfigurationParameterGroup[];
+  /** The item whose parameters these are; the route's `itemId` when not given. */
+  itemId?: string;
 }) {
   const { t } = useLingui();
   const {
@@ -112,7 +115,7 @@ export default function ConfigurationParametersForm({
     setIsList,
     setIsMaterial,
     updateKey
-  } = useConfigurationParameters();
+  } = useConfigurationParameters(undefined, givenItemId);
 
   const materialShapeOptions = useShape();
   const submit = useSubmit();
@@ -1090,8 +1093,12 @@ function ConfigurableParameter({
   );
 }
 
-function useConfigurationParameters(parameter?: ConfigurationParameter) {
-  const { itemId } = useParams();
+function useConfigurationParameters(
+  parameter?: ConfigurationParameter,
+  givenItemId?: string
+) {
+  const params = useParams();
+  const itemId = givenItemId ?? parameter?.itemId ?? params.itemId;
   if (!itemId) throw new Error("Could not find itemId");
   const [key, setKey] = useState(parameter?.key ?? "");
   const [isList, setIsList] = useState(parameter?.dataType === "list");

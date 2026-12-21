@@ -93,14 +93,22 @@ export function StepFields({ operation }: { operation: RowKey | null }) {
                 }
               />
             </Field>
-            <Field name="minValue" label={t`Lowest allowed`}>
+            <Field
+              name="minValue"
+              label={t`Lowest allowed`}
+              rule={{ type: "numeric" }}
+            >
               <NumberField
                 name="minValue"
                 label={t`Lowest allowed`}
                 onChange={(value) => set({ minValue: value })}
               />
             </Field>
-            <Field name="maxValue" label={t`Highest allowed`}>
+            <Field
+              name="maxValue"
+              label={t`Highest allowed`}
+              rule={{ type: "numeric" }}
+            >
               <NumberField
                 name="maxValue"
                 label={t`Highest allowed`}

@@ -28,10 +28,8 @@ import {
 import {
   getItemChangeNoticeDataOnce,
   getMakeMethodByIdOnce,
-  getMakeMethodsOnce,
-  getRevisionLock
+  getMakeMethodsOnce
 } from "~/modules/items/items.service";
-import { getConfigurationParameters } from "~/modules/items/items.utils";
 import type { ItemFile, MakeMethod, PartSummary } from "~/modules/items/types";
 import {
   ChangeNoticeDraftLockReason,
@@ -41,8 +39,6 @@ import {
   LockedHint
 } from "~/modules/items/ui/ChangeNotice";
 import {
-  BillOfMaterial,
-  BillOfProcess,
   ItemDocuments,
   ItemNotes,
   ItemRiskRegister,
@@ -52,7 +48,6 @@ import ItemManufacturingForm from "~/modules/items/ui/Item/ItemManufacturingForm
 import { methodVersionSlot } from "~/modules/items/ui/Item/MakeMethodTools";
 import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import { ConfigurationParametersForm } from "~/modules/items/ui/Parts";
-import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
@@ -73,24 +68,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // everything that needs only the chosen method's id goes in the next. Read
   // one after another, this loader took the sum of its queries (about half a
   // second) instead of the slowest of them.
-  const [
-    makeMethods,
-    revisionLock,
-    changeNoticeData,
-    tags,
-    partManufacturing,
-    onshapeOrigin
-  ] = await Promise.all([
-    getMakeMethodsOnce(client, itemId, companyId),
-    getRevisionLock(client, { itemId, companyId }),
-    // Part → CO traceability (4b): CO history for this part + type labels.
-    getItemChangeNoticeDataOnce(client, itemId, companyId),
-    api.shared.getTagsList({ table: "operation" }),
-    api.items.getItemManufacturing({ id: itemId }),
-    getOnshapePanelOrigin(client, companyId)
-  ]);
-  const revisionStatus = revisionLock.revisionStatus;
-  const releaseControl = revisionLock.releaseControl;
+  const [makeMethods, changeNoticeData, partManufacturing, onshapeOrigin] =
+    await Promise.all([
+      getMakeMethodsOnce(client, itemId, companyId),
+      // Part → CO traceability (4b): CO history for this part + type labels.
+      getItemChangeNoticeDataOnce(client, itemId, companyId),
+      api.items.getItemManufacturing({ id: itemId }),
+      getOnshapePanelOrigin(client, companyId)
+    ]);
 
   // Include CO-owned draft methods so a revision/new-part item created by an open
   // Change Notice still shows its BOM/BOP on the item master. The draft is the same
@@ -106,56 +91,33 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!makeMethod) {
     return {
       methodData: null,
-      tags: [],
-      revisionStatus,
-      releaseControl,
       onshapeOrigin,
       ...changeNoticeData
     };
   }
 
-  // A configurable part keeps the configuration editor, which reads the
-  // method's rows; every other part edits through the method editor.
+  // A configurable part's method and rules are edited in the method editor;
+  // its parameters are also defined here.
   const configurable = !!partManufacturing.data?.requiresConfiguration;
   const root = { type: "make" as const, id: makeMethod.id };
-  const [fullMethod, methodRows, methodSummary] = await Promise.all([
-    getMakeMethodByIdOnce(client, makeMethod.id, companyId),
-    configurable
-      ? Promise.all([
-          api.items.getMethodMaterialsByMakeMethod({
-            makeMethodId: makeMethod.id
-          }),
-          api.items.getMethodOperationsByMakeMethodId({
-            makeMethodId: makeMethod.id
-          }),
-          getConfigurationParameters(client, itemId, companyId),
-          api.items.getConfigurationRules({ itemId }).then(dataOrThrow)
-        ])
-      : null,
-    configurable ? null : api.items.getMethodSummary({ root })
-  ]);
-  const [
-    methodMaterials,
-    methodOperations,
-    configurationParametersAndGroups,
-    configurationRules
-  ] = methodRows ?? [null, null, { groups: [], parameters: [] }, []];
-  const configData = { configurationParametersAndGroups, configurationRules };
-  const readError =
-    methodMaterials?.error ?? methodOperations?.error ?? methodSummary?.error;
-  if (readError) {
+  const [fullMethod, methodSummary, configurationParametersAndGroups] =
+    await Promise.all([
+      getMakeMethodByIdOnce(client, makeMethod.id, companyId),
+      api.items.getMethodSummary({ root }),
+      configurable
+        ? api.items.getConfigurationParameters({ itemId }).then(dataOrThrow)
+        : { groups: [], parameters: [] }
+    ]);
+  if (methodSummary.error) {
     throw redirect(
       path.to.part(itemId),
-      await flash(request, error(readError, "Failed to load method"))
+      await flash(request, error(methodSummary.error, "Failed to load method"))
     );
   }
 
   if (fullMethod.error || !fullMethod.data) {
     return {
       methodData: null,
-      tags: [],
-      revisionStatus,
-      releaseControl,
       onshapeOrigin,
       ...changeNoticeData
     };
@@ -164,28 +126,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     methodData: {
       makeMethod: fullMethod.data,
-      methodSummary: methodSummary?.data ?? null,
-      methodMaterials:
-        methodMaterials?.data?.map((m) => ({
-          ...m,
-          description: m.item?.name ?? "",
-          methodType: m.methodType as MethodType,
-          itemType: m.itemType as MethodItemType
-        })) ?? [],
-      methodOperations:
-        methodOperations?.data?.map((operation) => ({
-          ...operation,
-          workCenterId: operation.workCenterId ?? undefined,
-          operationSupplierProcessId:
-            operation.operationSupplierProcessId ?? undefined,
-          workInstruction: operation.workInstruction as JSONContent | null
-        })) ?? [],
+      methodSummary: methodSummary.data,
       partManufacturing: partManufacturing.data,
-      ...configData
+      configurationParametersAndGroups
     },
-    tags: tags.data ?? [],
-    revisionStatus,
-    releaseControl,
     onshapeOrigin,
     ...changeNoticeData
   };
@@ -238,15 +182,8 @@ export default function PartDetailsRoute() {
   if (!itemId) throw new Error("Could not find itemId");
 
   const permissions = usePermissions();
-  const {
-    methodData,
-    tags,
-    revisionStatus,
-    releaseControl,
-    onshapeOrigin,
-    changeNotices,
-    changeNoticeTypes
-  } = useLoaderData<typeof loader>();
+  const { methodData, onshapeOrigin, changeNotices, changeNoticeTypes } =
+    useLoaderData<typeof loader>();
 
   const draftLock = getChangeNoticeDraftLock(
     methodData?.makeMethod.changeOrderId,
@@ -332,64 +269,15 @@ export default function PartDetailsRoute() {
             <>
               {/* Phones: the method version chip, right above the method. */}
               <methodVersionSlot.Target className="flex md:hidden [&_button]:h-9 [&_button]:rounded-full [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-3" />
-              {methodData.methodSummary ? (
-                <MethodSummary
-                  root={{ type: "make", id: methodData.makeMethod.id }}
-                  summary={methodData.methodSummary}
-                  isDisabled={
-                    !permissions.has({ "parts.parts": "Edit" }) ||
-                    methodData.makeMethod.status !== "Draft" ||
-                    !!draftLock
-                  }
-                />
-              ) : (
-                <>
-                  {/* Keyed by method version, not item: each list keeps
-                      per-version state (the work instructions it edits, unsaved
-                      lines), and switching versions must not carry it over. */}
-                  <BillOfProcess
-                    key={`bop:${methodData.makeMethod.id}`}
-                    makeMethod={methodData.makeMethod}
-                    // @ts-expect-error
-                    operations={methodData.methodOperations ?? []}
-                    configurable={
-                      methodData.partManufacturing?.requiresConfiguration
-                    }
-                    materials={methodData.methodMaterials ?? []}
-                    configurationRules={methodData.configurationRules}
-                    parameters={
-                      methodData.configurationParametersAndGroups.parameters
-                    }
-                    tags={tags}
-                    revisionStatus={revisionStatus}
-                    releaseControl={releaseControl}
-                    isDisabled={!!draftLock}
-                    disabledReason={lockReason}
-                  />
-                  <BillOfMaterial
-                    key={`bom:${methodData.makeMethod.id}`}
-                    makeMethod={methodData.makeMethod}
-                    // @ts-expect-error
-                    materials={methodData.methodMaterials ?? []}
-                    // @ts-expect-error
-                    operations={methodData.methodOperations}
-                    configurable={
-                      methodData.partManufacturing?.requiresConfiguration
-                    }
-                    configurationRules={methodData.configurationRules}
-                    parameters={
-                      methodData.configurationParametersAndGroups.parameters
-                    }
-                    replenishmentSystem={
-                      partData.partSummary?.replenishmentSystem
-                    }
-                    revisionStatus={revisionStatus}
-                    releaseControl={releaseControl}
-                    isDisabled={!!draftLock}
-                    disabledReason={lockReason}
-                  />
-                </>
-              )}
+              <MethodSummary
+                root={{ type: "make", id: methodData.makeMethod.id }}
+                summary={methodData.methodSummary}
+                isDisabled={
+                  !permissions.has({ "parts.parts": "Edit" }) ||
+                  methodData.makeMethod.status !== "Draft" ||
+                  !!draftLock
+                }
+              />
             </>
           )}
         </>

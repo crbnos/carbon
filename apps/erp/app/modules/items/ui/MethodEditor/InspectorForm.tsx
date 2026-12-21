@@ -14,10 +14,12 @@ import {
   useRef,
   useState
 } from "react";
+import type { ReturnType as RuleReturnType } from "~/components/Configurator/types";
 import { Boolean } from "~/components/Form";
 import { useImageUpload } from "~/hooks/useImageUpload";
 import { methodRowFieldsValidator } from "../../items.models";
 import { canWriteField, type MethodLabels } from "../../items.utils";
+import { FieldRuleButton, useTakesRules } from "./InspectorRules";
 import {
   type RowView,
   useIsOff,
@@ -165,16 +167,19 @@ export function Section({
 export function TitleField({
   name,
   label,
-  placeholder
+  placeholder,
+  rule
 }: {
   name: string;
   label: string;
   placeholder: string;
+  /** What a configuration rule of the name returns, for a configurable item. */
+  rule?: RuleReturnType;
 }) {
   const { row, set, isDisabled } = useRowForm();
   const typing = useReportTyping(row.key);
   return (
-    <Field name={name} label={label}>
+    <Field name={name} label={label} rule={rule} ruleInline>
       <input
         name={name}
         aria-label={label}
@@ -246,11 +251,17 @@ export function Field({
   name,
   label,
   className,
+  rule,
+  ruleInline = false,
   children
 }: {
   name: string;
   label: string;
   className?: string;
+  /** What a configuration rule of this field returns: a configurable item's field gets a rule button. */
+  rule?: RuleReturnType;
+  /** The rule button after the control, for a field whose label is hidden. */
+  ruleInline?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLingui();
@@ -260,11 +271,42 @@ export function Field({
     (s) => s.model.edits.get(row.key)?.has(name) ?? false
   );
   const saved = useSavedText()(name, row.data[name]);
+  const takesRules = useTakesRules(row) && rule !== undefined;
   // The method tables of items, quotes and jobs do not hold the same columns.
   if (!canWriteField(rootType, row.entity, name)) return null;
+  const ruleButton = takesRules && rule && (
+    <FieldRuleButton
+      row={row}
+      name={name}
+      label={label}
+      returnType={rule}
+      className={
+        ruleInline
+          ? "shrink-0"
+          : // Beside the label: above the input when stacked, at the end of the label column when side by side.
+            "absolute -top-1 right-0 @md:top-1 @md:right-auto @md:left-[6.5rem]"
+      }
+    />
+  );
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
-      {children}
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-1",
+        takesRules && !ruleInline && "relative [&>div:first-child>label]:pr-7",
+        className
+      )}
+    >
+      {takesRules && ruleInline ? (
+        <div className="flex min-w-0 items-center gap-1">
+          <div className="min-w-0 flex-1">{children}</div>
+          {ruleButton}
+        </div>
+      ) : (
+        <>
+          {children}
+          {ruleButton}
+        </>
+      )}
       {edited && row.id !== null && (
         <p className="text-xs text-muted-foreground">
           <Trans>Before your edit: {saved}</Trans>{" "}
