@@ -16,8 +16,13 @@ import {
 import { runSearch } from "@packages/jobs/src/workflows/actions/search";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
+import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
+import {
+  getWorkflowRecordOptions,
+  getWorkflowRunRecordNames
+} from "~/modules/workflows/workflows.service";
 
 type Order = Partial<Insertable<KyselyDatabase["purchaseOrder"]>>;
 
@@ -111,6 +116,78 @@ test("a search finds our company's records only, newest first", async ({
 }) => {
   await sameOrders(companies);
   expect(await found(companies)).toEqual(["beta", "blank", "acme"]);
+});
+
+// A saved choice can fall off the recent page or outside the current search.
+test("the picker finds older numbers literally and keeps a saved choice once", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  const number = "PO-(A,1)%_";
+  const old = {
+    purchaseOrderId: number,
+    createdAt: "2025-01-01T00:00:00Z"
+  };
+  await orders(company, {
+    ...Object.fromEntries(
+      Array.from({ length: 50 }, (_, i) => [
+        `recent-${i}`,
+        { createdAt: "2026-01-01T00:00:00Z" }
+      ])
+    ),
+    old,
+    similar: { purchaseOrderId: "PO-(A,1)123" }
+  });
+  await orders(otherCompany, { old });
+
+  const options = (q: string, selected?: string) =>
+    getWorkflowRecordOptions(client, company.companyId, "purchaseOrder", {
+      q,
+      selected
+    });
+  const value = orderId(company, "old");
+  const choice = { value, label: number };
+  const recent = await options("");
+  expect(recent.data).toHaveLength(50);
+  expect(recent.data).not.toContainEqual(choice);
+  expect((await options("", value)).data).toContainEqual(choice);
+  expect((await options("(a,1)%_", value)).data).toEqual([choice]);
+  expect((await options("(a,1)%_", orderId(otherCompany, "old"))).data).toEqual(
+    [choice]
+  );
+});
+
+// A saved selection must not reveal an order the editor cannot see.
+test("a workflow editor needs access to purchase orders to see them in the picker", async ({
+  company
+}) => {
+  await orders(company, { hidden: { purchaseOrderId: "PO-31" } });
+  const { client } = await employeeSession(company, [
+    { module: "Workflows", page: "workflows.workflows", level: "Edit" }
+  ]);
+  expect(
+    await getWorkflowRecordOptions(client, company.companyId, "purchaseOrder", {
+      q: "PO-31",
+      selected: orderId(company, "hidden")
+    })
+  ).toEqual({ data: [], error: null });
+});
+
+// A run must display the same number as the picker without naming foreign rows.
+test("run names use the purchase order number visible in the company", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  await orders(company, { ours: { purchaseOrderId: "PO-21" } });
+  await orders(otherCompany, { theirs: { purchaseOrderId: "PO-22" } });
+  const id = orderId(company, "ours");
+  const names = await getWorkflowRunRecordNames(client, company.companyId, [
+    { table: "purchaseOrder", id },
+    { table: "purchaseOrder", id: orderId(otherCompany, "theirs") }
+  ]);
+  expect(names).toEqual({ [`purchaseOrder:${id}`]: "PO-21" });
 });
 
 test("each operator finds what it says", async ({

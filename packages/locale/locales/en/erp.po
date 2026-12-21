@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {Correct the problem below and upload the compl
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# change} other {# changes}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 
@@ -4173,6 +4176,9 @@ msgstr "Allocation bases by element of cost"
 msgid "Allow lowercase item IDs"
 msgstr "Allow lowercase item IDs"
 
+msgid "Allow with a reason"
+msgstr "Allow with a reason"
+
 msgid "Allowability"
 msgstr "Allowability"
 
@@ -4668,6 +4674,9 @@ msgstr "Applied To"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
+
+msgid "Applies at every location."
+msgstr "Applies at every location."
 
 msgid "Applies to"
 msgstr "Applies to"
@@ -5218,6 +5227,10 @@ msgstr "Are you sure you want to delete the shift: {name} from {locationName}? T
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6436,9 +6449,6 @@ msgstr "Block"
 
 msgid "Block with an error"
 msgstr "Block with an error"
-
-msgid "Block, allow override"
-msgstr "Block, allow override"
 
 msgid "Blocked"
 msgstr "Blocked"
@@ -8278,6 +8288,9 @@ msgstr "Compare Supplier Quotes"
 
 msgid "Compare with current"
 msgstr "Compare with current"
+
+msgid "Compare with field"
+msgstr "Compare with field"
 
 msgid "Compare with…"
 msgstr "Compare with…"
@@ -14113,6 +14126,9 @@ msgstr "Expiry begins when the selected process completes."
 msgid "Expiry begins when the selected process starts."
 msgstr "Expiry begins when the selected process starts."
 
+msgid "Expiry Date"
+msgstr "Expiry Date"
+
 msgid "Expiry trace"
 msgstr "Expiry trace"
 
@@ -17335,6 +17351,9 @@ msgstr "Issue description"
 msgid "Issue Details"
 msgstr "Issue Details"
 
+msgid "Issue ID"
+msgstr "Issue ID"
+
 msgid "Issue material"
 msgstr "Issue material"
 
@@ -17343,6 +17362,9 @@ msgstr "Issue Material"
 
 msgid "Issue material (the open element)"
 msgstr "Issue material (the open element)"
+
+msgid "Issue material to job"
+msgstr "Issue material to job"
 
 msgid "Issue Name"
 msgstr "Issue Name"
@@ -17490,6 +17512,9 @@ msgstr "Item"
 
 msgid "Item / Location"
 msgstr "Item / Location"
+
+msgid "Item custom fields"
+msgstr "Item custom fields"
 
 msgid "Item filters"
 msgstr "Item filters"
@@ -17696,9 +17721,6 @@ msgstr "Job paused"
 msgid "Job Priority"
 msgstr "Job Priority"
 
-msgid "Job readable"
-msgstr "Job readable"
-
 msgid "Job released"
 msgstr "Job released"
 
@@ -17786,6 +17808,9 @@ msgstr "Kanban Card"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Kanban for {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "Kanban ID"
 
 msgid "Kanban IDs"
 msgstr "Kanban IDs"
@@ -19235,6 +19260,9 @@ msgstr "Manage Ownership"
 
 msgid "Manage shared sections"
 msgstr "Manage shared sections"
+
+msgid "Manage storage types"
+msgstr "Manage storage types"
 
 msgid "Manage Subscription"
 msgstr "Manage Subscription"
@@ -21928,9 +21956,6 @@ msgstr "No receivables"
 msgid "No received quantity remains creditable"
 msgstr "No received quantity remains creditable"
 
-msgid "No records found"
-msgstr "No records found"
-
 msgid "No reference image"
 msgstr "No reference image"
 
@@ -22249,9 +22274,6 @@ msgstr "Nom"
 
 msgid "Nominal Cost"
 msgstr "Nominal Cost"
-
-msgid "Non conformance"
-msgstr "Non conformance"
 
 msgid "Non Conformance Type"
 msgstr "Non Conformance Type"
@@ -23496,6 +23518,9 @@ msgstr "Operators can start any step."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Operators must enter a reason. The reason is saved on the batch's history."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Operators must take each required photo before they can record the step."
 
@@ -23781,9 +23806,6 @@ msgstr "Override Classification of {0}"
 
 msgid "Override line {line}"
 msgstr "Override line {line}"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "Override needs the inventory:update permission and a reason."
 
 msgid "Override Peg"
 msgstr "Override Peg"
@@ -25870,6 +25892,9 @@ msgstr "Purchase order for {supplierName}"
 msgid "Purchase Order Force Delete"
 msgstr "Purchase Order Force Delete"
 
+msgid "Purchase order ID"
+msgstr "Purchase order ID"
+
 msgid "Purchase Order ID"
 msgstr "Purchase Order ID"
 
@@ -26502,9 +26527,6 @@ msgstr "Read this through — what Carbon will and won't do for your setup. When
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
-
-msgid "Readable"
-msgstr "Readable"
 
 msgid "Readable ID"
 msgstr "Readable ID"
@@ -28943,6 +28965,9 @@ msgstr "Sales order"
 msgid "Sales Order"
 msgstr "Sales Order"
 
+msgid "Sales order ID"
+msgstr "Sales order ID"
+
 msgid "Sales Order ID"
 msgstr "Sales Order ID"
 
@@ -30628,6 +30653,9 @@ msgstr "Shelf life & expiry settings updated"
 msgid "Shelf Life Start Process"
 msgstr "Shelf Life Start Process"
 
+msgid "Shelf Life Type"
+msgstr "Shelf Life Type"
+
 msgid "Shelf-Life"
 msgstr "Shelf-Life"
 
@@ -31408,14 +31436,14 @@ msgstr "Source document"
 msgid "Source Document"
 msgstr "Source Document"
 
+msgid "Source document ID"
+msgstr "Source document ID"
+
 msgid "Source Document ID"
 msgstr "Source Document ID"
 
 msgid "Source Document Number"
 msgstr "Source Document Number"
-
-msgid "Source document readable"
-msgstr "Source document readable"
 
 msgid "Source Document Type"
 msgstr "Source Document Type"
@@ -31821,6 +31849,9 @@ msgstr "Stock transfer"
 
 msgid "Stock Transfer"
 msgstr "Stock Transfer"
+
+msgid "Stock transfer ID"
+msgstr "Stock transfer ID"
 
 msgid "Stock Transfer ID"
 msgstr "Stock Transfer ID"
@@ -33888,6 +33919,9 @@ msgstr "The job's work-in-progress balance moves to this asset now, and completi
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."

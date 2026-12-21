@@ -2,12 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
-import type { ProductLabelItem } from "@carbon/utils/labels";
+import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
+import { compareLabelItems, type ProductLabelItem } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function getStockTransferLabelItems(
   client: SupabaseClient<Database>,
+  role: string | null,
   companyId: string,
   stockTransferId: string,
   lineId?: string
@@ -34,44 +37,13 @@ export async function getStockTransferLabelItems(
 
   if (entityIds.length === 0) return [];
 
-  const { data: trackedEntities } = await client
-    .from("trackedEntity")
-    .select("*")
-    .in("id", entityIds)
-    .eq("companyId", companyId);
-
-  const itemIds = [
-    ...new Set(
-      (trackedEntities ?? [])
-        .map((e) => e.sourceDocumentId)
-        .filter((id): id is string => !!id)
-    )
-  ];
-
-  const { data: items } = await client
-    .from("item")
-    .select("id, itemTrackingType")
-    .in("id", itemIds);
-
-  const trackingTypeByItemId = new Map(
-    items?.map((i) => [i.id, i.itemTrackingType]) ?? []
-  );
-
-  return (trackedEntities ?? [])
-    .map((entity) => ({
-      itemId: entity.sourceDocumentReadableId ?? "",
-      revision: "0",
-      number: entity.readableId ?? "",
-      trackedEntityId: entity.id,
-      quantity: entity.quantity,
-      trackingType:
-        trackingTypeByItemId.get(entity.sourceDocumentId ?? "") ??
-        (entity.quantity > 1 ? "Batch" : "Serial")
-    }))
-    .sort((a, b) => {
-      if (a.itemId === b.itemId) {
-        return a.number.localeCompare(b.number);
+  return (
+    await loadProductLabelItems(
+      { client, role, serviceRole: getCarbonServiceRole() },
+      {
+        companyId,
+        trackedEntityIds: entityIds
       }
-      return a.itemId.localeCompare(b.itemId);
-    });
+    )
+  ).sort(compareLabelItems);
 }

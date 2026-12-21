@@ -50,10 +50,12 @@ Carbon reaches printers through **ProxyBox**, an HTTP endpoint on the shop-floor
 A **label template** (`labelTemplate` table, `20261116162754_label-templates.sql`) picks the BinderyPress template for one label type on one media size. Templates are company-wide: every printer loaded with that media size uses them. You manage them under **Settings → Printing → Label Templates**.
 
 <FieldTable>
-<Field name="labelType" type='"serialLabel" | "batchLabel" | "kanbanCard" | "storageUnitLabel"' required>"Serial Number Label", "Batch Label", "Kanban Card" or "Storage Unit Label". A product label is a serial or a batch label by its item's tracking type.</Field>
+<Field name="labelType" type='"serialLabel" | "batchLabel" | "kanbanCard" | "storageUnitLabel"' required>"Serial Number Label", "Batch Label", "Kanban Card" or "Storage Unit Label". A product label is a serial or a batch label by its item's tracking type; a unit of an item tracked neither way is a serial label when its quantity is 1, else a batch label.</Field>
 <Field name="mediaSizeId" type="text" required>The label size the template is laid out for. It must equal the printer's media size.</Field>
 <Field name="templateId" type="text" required>The BinderyPress template id.</Field>
 </FieldTable>
+
+A product label sends BinderyPress one `ProductLabelItem` (`@carbon/utils/labels`): `itemId` (readable id, no revision), `revision`, `number`, `trackedEntityId`, `quantity`, `trackingType` (`Serial` or `Batch`), `expirationDate` (`YYYY-MM-DD` or null), `shelfLifeType`, and `customFields`: the item's custom field values, printed as text, keyed by field id.
 
 One template per label type and media size, so a company can keep, for example, a 4" x 2" and a 3" x 2" kanban card. A label with no template for its type and the printer's media size prints with the built-in layout.
 

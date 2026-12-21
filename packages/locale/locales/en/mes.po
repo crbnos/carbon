@@ -46,6 +46,14 @@ msgstr "\"{column}\" is required."
 msgid "(Inactive)"
 msgstr "(Inactive)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Show # more bin} other {Show # more bins}}"
@@ -873,6 +881,9 @@ msgstr "Choose how Carbon reaches you."
 msgid "Choose Pass or Fail"
 msgstr "Choose Pass or Fail"
 
+msgid "Choose stock that has not expired."
+msgstr "Choose stock that has not expired."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Choose the operation to open for this unit"
 
@@ -1371,6 +1382,9 @@ msgstr "Empty work centers"
 msgid "End Operations"
 msgstr "End Operations"
 
+msgid "Enter a reason below to record the override."
+msgstr "Enter a reason below to record the override."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 
@@ -1408,6 +1422,9 @@ msgstr "Expired"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Expired {0}"
+
+msgid "Expired stock selected"
+msgstr "Expired stock selected"
 
 msgid "Expires <0/>"
 msgstr "Expires <0/>"
@@ -1785,6 +1802,9 @@ msgstr "Issue {partName}"
 
 msgid "Issue another material"
 msgstr "Issue another material"
+
+msgid "Issue anyway"
+msgstr "Issue anyway"
 
 msgid "Issue Material"
 msgstr "Issue Material"
@@ -2603,6 +2623,9 @@ msgstr "Nothing scheduled at this work center"
 msgid "Nothing to scrap"
 msgstr "Nothing to scrap"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Nothing was issued. Issue more only to replace a part."
+
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -2781,6 +2804,9 @@ msgstr "Overdue"
 
 msgid "Overdue PMs?"
 msgstr "Overdue PMs?"
+
+msgid "Override required"
+msgstr "Override required"
 
 msgid "Parameters"
 msgstr "Parameters"
@@ -4151,6 +4177,9 @@ msgstr "The inspection will be marked Passed and its units released to Available
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
+
+msgid "The issue will go through with a warning."
+msgstr "The issue will go through with a warning."
 
 msgid "the job"
 msgstr "the job"

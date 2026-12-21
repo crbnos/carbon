@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261221163753",
+  "schemaVersion": "20261221181049",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-21T16:37:39.011Z",
+  "exportedAt": "2026-12-21T18:29:39.175Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -3214,6 +3214,19 @@
       ]
     },
     {
+      "name": "itemStorage",
+      "rows": 0,
+      "columns": [
+        "itemId",
+        "companyId",
+        "storageTypeId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "itemSupersession",
       "rows": 0,
       "columns": [
@@ -6394,6 +6407,22 @@
         "updatedAt",
         "updatedBy",
         "externalLinkId"
+      ]
+    },
+    {
+      "name": "partialIdTagPrint",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "partialIdTagId",
+        "output",
+        "printerName",
+        "printJobId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
