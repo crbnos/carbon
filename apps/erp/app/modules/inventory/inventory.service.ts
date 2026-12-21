@@ -302,6 +302,7 @@ import {
   type UnitCostChild,
   updatePickMethodDefaultStorageUnitIfNeeded,
   updatePickMethodDefaultStorageUnits,
+  updateSortOrder,
   valueMovement,
   assertBinCovers,
   binCoverProblem,
@@ -327,7 +328,6 @@ import {
   lockServiceJob
 } from "../service/service.service";
 import type {
-  batchPropertyOrderValidator,
   batchPropertyValidator,
   inventoryAdjustmentValidator,
   inventoryCountLineValidator,
@@ -641,7 +641,9 @@ export async function getBatchProperties(
     .select("*")
     .in("itemId", itemIds)
     .eq("companyId", companyId)
-    .order("sortOrder");
+    .order("sortOrder")
+    .order("createdAt")
+    .order("id");
 }
 
 export const INVENTORY_ITEMS_PAGING: Paging = {
@@ -5893,16 +5895,20 @@ export async function updateInventoryCountStatus(
 }
 
 export async function updateBatchPropertyOrder(
-  client: SupabaseClient<Database>,
-  data: z.infer<typeof batchPropertyOrderValidator> & { updatedBy: string }
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  userId: string,
+  itemId: string,
+  updates: { id: string; sortOrder: number }[]
 ) {
-  return requireAffected(
-    client
-      .from("batchProperty")
-      .update(sanitize(data))
-      .eq("id", data.id)
-      .select("id")
-  );
+  return updateSortOrder(db, {
+    table: "batchProperty",
+    column: "sortOrder",
+    companyId,
+    userId,
+    parent: { column: "itemId", id: itemId },
+    updates
+  });
 }
 
 /**
@@ -6015,8 +6021,19 @@ export async function upsertBatchProperty(
     );
   }
 
+  const last = await client
+    .from("batchProperty")
+    .select("sortOrder")
+    .eq("itemId", data.itemId)
+    .eq("companyId", data.companyId)
+    .order("sortOrder", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (last.error) return { data: null, error: last.error };
+
   return client.from("batchProperty").insert({
     ...data,
+    sortOrder: (last.data?.sortOrder ?? 0) + 1,
     createdBy: userId
   });
 }

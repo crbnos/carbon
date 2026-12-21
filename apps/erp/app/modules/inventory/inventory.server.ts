@@ -7856,35 +7856,48 @@ export const updateInventoryCountStatus = defineServiceFn({
 });
 
 /**
- * Set the sort position of a batch property.
+ * Reorder an item's batch properties.
  *
  * @remarks
- * Sets `sortOrder` on the property with this `id`.
+ * Sets the `sortOrder` of each property in `updates` (`id` and `sortOrder`).
+ * Each id must be one of the item's properties, listed once, or nothing is
+ * written.
  *
  * @mcp
  */
 export const updateBatchPropertyOrder = defineServiceFn({
   input: z.looseObject({
-    id: z.string().min(1),
-    sortOrder: z.number().min(0)
+    itemId: z.string().min(1),
+    updates: z.array(
+      z.looseObject({ id: z.string().min(1), sortOrder: z.number().min(0) })
+    )
   }),
-  permission: itemRule("Edit", {
-    id: "id",
-    from: "batchProperty",
-    path: [["itemId", "item"]]
-  }),
+  permission: itemRule("Edit", { id: "itemId" }),
   async run(ctx, input) {
-    // The update matches by id alone: it must be this company's property.
-    const owned = await refuseUnlessOwned(ctx, "batchProperty", {
-      id: input.id
-    });
-    if (owned) return owned;
-    return unwrap(
-      ctx,
-      await service.updateBatchPropertyOrder(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+    const ids = new Set(input.updates.map((update) => update.id));
+    // The item's properties read whole, not `.in(ids)`: `updates` is the
+    // caller's list, of any length.
+    const properties = await ctx.asSystem.pg
+      .selectFrom("batchProperty")
+      .select("id")
+      .where("itemId", "=", input.itemId)
+      .where("companyId", "=", ctx.company.id)
+      .execute();
+    const owned = new Set(properties.map((property) => property.id));
+    if (
+      ids.size !== input.updates.length ||
+      [...ids].some((id) => !owned.has(id))
+    ) {
+      return new RuleRefusal({
+        message: "Each property must be listed once and belong to the item"
+      });
+    }
+    return await service.updateBatchPropertyOrder(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      ctx.auditUserId,
+      input.itemId,
+      input.updates
     );
   }
 });
