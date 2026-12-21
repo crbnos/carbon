@@ -26,19 +26,47 @@ import type { FlowEdge, FlowEdgeLabel } from "./flow-layout";
  *   channel below every lane, runs left along it, then rises at `riseX` into
  *   the operation's bottom, clear of the cards under it. A card with another
  *   under it leaves from its left side and drops at `dropX`, past that card.
+ *   With `around`, it rises in the column's gutter instead (see `around`).
+ * - `merge`: operations that run together meet at their join point: each
+ *   runs level to under the point, then up or down into it.
+ * - `split`: the join point fans out to the operations that run together:
+ *   down or up from under the point, then level into each.
+ * - `around`: a return into an operation with another stacked under it
+ *   rises in the gutter left of the column, turns into the gap between the
+ *   two, and enters the operation from below: never across the box under it.
+ *   `step` sets several of them apart, the nearest card innermost.
  * Without one, xyflow's step path.
  */
+export type Around = { gutterX: number; nextTop: number; step: number };
+
 export type FlowRoute =
   | { type: "trunk"; trunkX: number; channelY: number }
   | { type: "side"; riseX: number }
   | { type: "under"; enter: "left" | "below" }
-  | { type: "back"; channelY: number; riseX: number; dropX?: number };
+  | {
+      type: "back";
+      channelY: number;
+      riseX: number;
+      dropX?: number;
+      around?: Around;
+    }
+  | { type: "merge" }
+  | { type: "split" }
+  | ({ type: "around" } & Around);
 
 export type FlowEdgeData = Pick<FlowEdge, "kind" | "label"> & {
   route?: FlowRoute;
 };
 
 const CORNER = 8;
+/** Half a join point: `JoinNodeImpl` draws it 20px across. */
+const JOIN_RADIUS = 10;
+
+/** Where an `around` route turns into the gap, and where it enters the box. */
+function aroundTurn(around: Around, tx: number, ty: number) {
+  const gapY = (ty + around.nextTop) / 2 - around.step * 8;
+  return { gapY, entryX: tx - around.step * 14 };
+}
 
 /** An orthogonal path through `points`, its corners rounded. */
 function orthogonal(points: [number, number][]): string {
@@ -104,19 +132,77 @@ function routed(
         (sy + ty) / 2
       ];
     case "back": {
-      const { channelY, riseX } = route;
+      const { channelY, riseX, around } = route;
       const dropX = route.dropX ?? sx;
+      const rise: [number, number][] = around
+        ? (() => {
+            const { gapY, entryX } = aroundTurn(around, tx, ty);
+            return [
+              [around.gutterX, channelY],
+              [around.gutterX, gapY],
+              [entryX, gapY],
+              [entryX, ty]
+            ];
+          })()
+        : [
+            [riseX, channelY],
+            [riseX, ty]
+          ];
       return [
         orthogonal([
           [sx, sy],
           ...(dropX === sx ? [] : [[dropX, sy] as [number, number]]),
           [dropX, channelY],
-          [riseX, channelY],
-          [riseX, ty]
+          ...rise
         ]),
         // On the channel, toward its operation: clear of the drop.
         riseX + Math.max(90, (dropX - riseX) / 3),
         channelY
+      ];
+    }
+    case "merge": {
+      if (Math.abs(sy - ty) < 2)
+        return [`M ${sx} ${sy} L ${tx} ${ty}`, (sx + tx) / 2, sy];
+      const x = tx + JOIN_RADIUS;
+      const end = sy > ty ? ty + JOIN_RADIUS : ty - JOIN_RADIUS;
+      return [
+        orthogonal([
+          [sx, sy],
+          [x, sy],
+          [x, end]
+        ]),
+        (sx + x) / 2,
+        sy
+      ];
+    }
+    case "split": {
+      if (Math.abs(sy - ty) < 2)
+        return [`M ${sx} ${sy} L ${tx} ${ty}`, (sx + tx) / 2, sy];
+      const x = sx - JOIN_RADIUS;
+      const start = ty > sy ? sy + JOIN_RADIUS : sy - JOIN_RADIUS;
+      return [
+        orthogonal([
+          [x, start],
+          [x, ty],
+          [tx, ty]
+        ]),
+        (x + tx) / 2,
+        ty
+      ];
+    }
+    case "around": {
+      const { gapY, entryX } = aroundTurn(route, tx, ty);
+      return [
+        orthogonal([
+          [sx, sy],
+          [route.gutterX, sy],
+          [route.gutterX, gapY],
+          [entryX, gapY],
+          [entryX, ty]
+        ]),
+        // In the gap between the two boxes, clear of both.
+        (route.gutterX + entryX) / 2,
+        gapY
       ];
     }
     case "under": {

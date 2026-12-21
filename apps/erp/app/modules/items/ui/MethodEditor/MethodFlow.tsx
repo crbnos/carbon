@@ -57,6 +57,7 @@ import {
   methodFlowWarnings
 } from "./flow-warnings";
 import {
+  type Around,
   type FlowEdgeData,
   type FlowRoute,
   methodFlowEdgeTypes
@@ -93,25 +94,51 @@ const BACK_CHANNEL_STEP = 22;
  * column's left: right of a later card's rise (`BACK_RISE`), left of the cards.
  */
 const BACK_DROP = 9;
+/** How far left of a column a return around a stacked box rises, and the step between several. */
+const GUTTER = 20;
+const GUTTER_STEP = 10;
 /** A decision point's left, after its operation's box, and its width. */
 const DECISION_LEFT = BOX_WIDTH + 30;
 const DECISION_SIZE = 36;
 
+/**
+ * The room a join point adds after its column: the "Other results" label of
+ * a decision point fits between the point and the join, and the lines that
+ * meet there rise clear of the step name under the decision point.
+ */
+const JOIN_ROOM = 60;
+
+/** How far each place moves right for the join points before it. */
+type Shift = (column: number) => number;
+
+function joinShift(nodes: FlowNode[]): Shift {
+  const joins = nodes
+    .filter((node) => node.kind === "join")
+    .map((node) => node.column);
+  return (column) =>
+    joins.filter((join) => join < column).length * JOIN_ROOM +
+    (joins.includes(column) ? JOIN_ROOM : 0);
+}
+
 /** A column's left edge; a decision point and a join point sit in the gap after the box. */
-function xOf(column: number) {
+function xOf(column: number, shift: Shift) {
   // Columns are never negative, so `% 1` is the fraction after the box.
   const part = column % 1;
   const whole = column - part;
   return (
     whole * COLUMN +
+    shift(column) +
     (part === 0 ? 0 : part <= 0.5 ? DECISION_LEFT : BOX_WIDTH + 110)
   );
 }
 
 /** Where a column's decision point drops its arrows: its middle. A rework card
  * sits half a column on, so `trunc` takes the grid column (never negative). */
-const trunkXOf = (column: number) =>
-  Math.trunc(column) * COLUMN + DECISION_LEFT + DECISION_SIZE / 2;
+const trunkXOf = (column: number, shift: Shift) =>
+  Math.trunc(column) * COLUMN +
+  shift(column) +
+  DECISION_LEFT +
+  DECISION_SIZE / 2;
 
 /** How tall a node is, near enough to stack lanes without overlap. */
 function heightOf(node: FlowNode) {
@@ -189,14 +216,16 @@ function yOffset(node: FlowNode) {
   }
 }
 
-function xOfNode(node: FlowNode) {
+function xOfNode(node: FlowNode, shift: Shift) {
   if (node.kind === "correction")
     return (
-      Math.trunc(node.column) * COLUMN + (BOX_WIDTH - CORRECTION_WIDTH) / 2
+      Math.trunc(node.column) * COLUMN +
+      shift(node.column) +
+      (BOX_WIDTH - CORRECTION_WIDTH) / 2
     );
   if (node.kind === "end" && node.end === "scrap-or-issue")
-    return trunkXOf(node.column) - SCRAP_WIDTH / 2;
-  return xOf(node.column);
+    return trunkXOf(node.column, shift) - SCRAP_WIDTH / 2;
+  return xOf(node.column, shift);
 }
 
 // xyflow's default minimap grey matches its mask, so the boxes disappear.
@@ -245,10 +274,11 @@ function toReactFlow(
     else codesOf.set(warning.target, [warning.code]);
   }
   const tops = laneTops(layout.nodes);
+  const shift = joinShift(layout.nodes);
   const position = new Map<string, { x: number; y: number }>();
   for (const node of layout.nodes)
     position.set(node.id, {
-      x: xOfNode(node),
+      x: xOfNode(node, shift),
       y: (tops.get(node.lane) ?? 0) + node.slot * SLOT + yOffset(node)
     });
   const nodes: Node[] = layout.nodes.map((node) => ({
@@ -309,15 +339,52 @@ function toReactFlow(
       ])
   );
 
+  // Operations that run together stack in a column. A return into one with
+  // another under it goes around that box (`around`), each on its own gutter:
+  // the one from nearest innermost, so none crosses another.
+  const boxTop = new Map<string, number>();
+  for (const node of layout.nodes)
+    if (node.kind === "operation" && node.lane === 0)
+      boxTop.set(`${node.column}:${node.slot}`, position.get(node.id)!.y);
+  const nextTopOf = (node: FlowNode) =>
+    node.kind === "operation" && node.lane === 0
+      ? boxTop.get(`${node.column}:${node.slot + 1}`)
+      : undefined;
+  const aroundOf = new Map<string, Around>();
+  const blocked = layout.edges
+    .filter(
+      (edge) =>
+        edge.kind === "return" &&
+        !(edge.label && "continue" in edge.label) &&
+        nextTopOf(byId.get(edge.target)!) !== undefined
+    )
+    .map((edge) => ({
+      edge,
+      column: byId.get(edge.target)!.column,
+      from: backChannel.get(edge.id) ?? position.get(edge.source)!.y
+    }))
+    .toSorted((a, b) => a.from - b.from || a.edge.id.localeCompare(b.edge.id));
+  const stepsUsed = new Map<number, number>();
+  for (const { edge, column } of blocked) {
+    const step = stepsUsed.get(column) ?? 0;
+    stepsUsed.set(column, step + 1);
+    aroundOf.set(edge.id, {
+      gutterX: xOf(column, shift) - GUTTER - step * GUTTER_STEP,
+      nextTop: nextTopOf(byId.get(edge.target)!)!,
+      step
+    });
+  }
+
   const edges: Edge[] = layout.edges.map((edge) => {
     const target = byId.get(edge.target)!;
+    const source = byId.get(edge.source)!;
+    const around = aroundOf.get(edge.id);
     let handles: Handles = HANDLES[edge.kind] ?? {};
     let route: FlowRoute | undefined;
     const channelY = backChannel.get(edge.id);
     if (channelY !== undefined) {
-      const source = byId.get(edge.source)!;
       const dropX = covered.has(source.id)
-        ? xOf(source.column) + BACK_DROP
+        ? xOf(source.column, shift) + BACK_DROP
         : undefined;
       handles = {
         sourceHandle: dropX === undefined ? "down" : "left",
@@ -327,12 +394,18 @@ function toReactFlow(
         type: "back",
         channelY,
         riseX: position.get(target.id)!.x + BACK_RISE,
-        dropX
+        dropX,
+        around
       };
+      if (around) handles = { ...handles, targetHandle: "below" };
+    } else if (target.kind === "join") {
+      route = { type: "merge" };
+    } else if (source.kind === "join") {
+      route = { type: "split" };
     } else if (edge.kind === "result" && target.kind === "correction") {
       route = {
         type: "trunk",
-        trunkX: trunkXOf(target.column),
+        trunkX: trunkXOf(target.column, shift),
         channelY: position.get(target.id)!.y - 24
       };
     } else if (
@@ -346,9 +419,12 @@ function toReactFlow(
         targetHandle: intoEnd ? "below" : "continue"
       };
       route = { type: "under", enter: intoEnd ? "below" : "left" };
+    } else if (around) {
+      handles = { sourceHandle: "left", targetHandle: "below" };
+      route = { type: "around", ...around };
     } else if (edge.kind === "return" && stacked.has(edge.source)) {
       handles = { sourceHandle: "left", targetHandle: "below" };
-      route = { type: "side", riseX: xOf(target.column) + 12 };
+      route = { type: "side", riseX: xOf(target.column, shift) + 12 };
     } else if (edge.kind === "return") {
       handles = { sourceHandle: "up", targetHandle: "below" };
     }
