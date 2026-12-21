@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, other {#天}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {在 Carbon 记录凭证前过账的 # 份文件没有凭证。} other {在 Carbon 记录凭证前过账的 # 份文件没有凭证。}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} 已关闭，因此此草稿为只读。"
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} 处于实施中，因此此草稿为只读。请重新打开变更通知以进行修改。"
+
 msgid "{load} in queue"
 msgstr "{load} 在队列中"
 
@@ -2195,9 +2201,6 @@ msgstr "Carbon 运行的数据迁移 — 您加载自己的数据"
 
 msgid "a cell"
 msgstr "单元格"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "此方法由变更通知管理。请通过变更通知进行修改。"
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "变更通知跟踪通过评审和实施的受控工程或制造变更。"
@@ -18428,6 +18431,9 @@ msgstr "本周的{0}小时草稿时间已被删除。"
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "其金额返回到每行剩余的待开票部分"
 
+msgid "its change notice"
+msgstr "其变更通知"
+
 msgid "Its design may change before the change notice is released."
 msgstr "在变更通知下达前，其设计可能会改变。"
 
@@ -25215,6 +25221,9 @@ msgstr "单据上的零件号"
 
 msgid "Part numbers on documents updated"
 msgstr "单据上的零件号已更新"
+
+msgid "Part of change notice <0/>"
+msgstr "变更通知 <0/> 的一部分"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "发票的一部分已计入期初库存。该部分改为过账至此科目，而不计入库存。"
@@ -34787,6 +34796,9 @@ msgstr "此供应商所属的类别（原材料、服务、合同制造商）；
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "更改及其原因保存在时间表的历史记录中。"
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "无法读取拥有此草稿的变更通知，因此无法检查其锁定状态。该方法为只读。"
+
 msgid "The change was not sent"
 msgstr "更改未发送"
 
@@ -36732,6 +36744,9 @@ msgstr "此方法为只读。"
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "此方法版本为只读。从方法菜单创建新版本以进行更改。"
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "无法检查此方法的锁定状态，因此它为只读。请重新加载以重试。"
+
 msgid "This Month"
 msgstr "本月"
 
@@ -36953,6 +36968,9 @@ msgstr "此版本已发布"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "此版本已发布。创建新版本进行编辑。"
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "此版本正在等待下达审批，因此为只读。"
 
 msgid "This version's definition could not be read."
 msgstr "无法读取此版本的定义。"
@@ -39313,6 +39331,9 @@ msgstr "已等待"
 
 msgid "Waiting"
 msgstr "等待中"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "{link} 正在等待审批。在获得批准、被拒绝或撤回之前，此草稿为只读。"
 
 msgid "Waiting for the first sync"
 msgstr "正在等待首次同步"

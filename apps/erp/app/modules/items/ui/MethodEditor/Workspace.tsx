@@ -64,6 +64,7 @@ export function Workspace({
   status,
   isDisabled,
   lockReason,
+  notice,
   actions,
   back,
   layout,
@@ -81,6 +82,8 @@ export function Workspace({
   isDisabled: boolean;
   /** Why the method cannot be edited, shown when `isDisabled`: a sentence, or one with its way out (Withdraw). */
   lockReason?: ReactNode;
+  /** What the method belongs to beyond its root, shown under the header in every state: the change notice that owns a Draft. */
+  notice?: ReactNode;
   /** Extra header actions (History, ⋯). */
   actions?: ReactNode;
   /** What the root type adds under saved rows: a job's shop floor. */
@@ -204,6 +207,11 @@ export function Workspace({
             </div>
           </header>
 
+          {notice && (
+            <div className="border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+              {notice}
+            </div>
+          )}
           {isDisabled ? (
             <div className="border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
               {lockReason ?? t`This method is read only.`}

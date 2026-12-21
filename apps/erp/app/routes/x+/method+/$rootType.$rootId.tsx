@@ -22,21 +22,21 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { usePermissions } from "~/hooks";
 import {
-  canEditChangeNoticeEngineering,
-  changeNoticeLockedMessage,
   isChangeNoticeOpen,
   methodRootValidator
 } from "~/modules/items/items.models";
 import {
   type ChangeNoticeForItem,
   findChangeNoticesForItemOnce,
-  getRevisionLock
+  type getMakeMethodEditability,
+  type MethodLockReason
 } from "~/modules/items/items.service";
 import {
   type MethodDocumentJson,
   methodDocumentFromJson
 } from "~/modules/items/items.utils";
-import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
+import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/items/types";
+import ChangeNoticeStatus from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatus";
 import { RequestsButton } from "~/modules/items/ui/MethodEditor/ChangeRequestsSheet";
 import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
 import { useMethodRelease } from "~/modules/items/ui/MethodEditor/release-requests";
@@ -137,10 +137,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? api.items.getMakeMethods({ itemId: document.data.root.itemId })
       : null;
 
-  // Hints only: a commit refuses a released method, and a change notice's
-  // Draft once the notice is past engineering (`methodNotEditable`).
-  let lockReason: "released" | "changeNotice" | null = null;
-  let changeNoticeLock: string | null = null;
+  // The lock a commit enforces (`methodNotEditable`), read for the banner and
+  // the read-only state. A failed read can't prove the method free: read only.
+  let editability: MethodEditability | null = null;
+  let editabilityUnavailable = false;
   // Open change notices on a part or tool lock its version actions, as on
   // the item's page (`useItemOpenChangeNotices`).
   let openChangeNotices: ChangeNoticeForItem[] = [];
@@ -148,29 +148,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (root.type === "make") {
     const itemId = document.data.root.itemId;
     const itemType = document.data.root.itemType;
-    const [revisionLock, makeMethod, changeNotices] = await Promise.all([
-      getRevisionLock(client, { itemId, companyId }),
-      api.items.getMakeMethodById({ makeMethodId: root.id }),
+    const [editable, changeNotices] = await Promise.all([
+      api.items.getMethodEditability({ makeMethodId: root.id }),
       findChangeNoticesForItemOnce(client, { itemId, companyId })
     ]);
+    editability = editable.error ? null : editable.data;
+    editabilityUnavailable = !!editable.error;
     if (itemType === "Part" || itemType === "Tool") {
       openChangeNotices = (changeNotices.data ?? []).filter((co) =>
         isChangeNoticeOpen(co.status)
       );
       // Fail closed: a lookup that failed can't prove the item is free.
       changeNoticesUnavailable = !!changeNotices.error;
-    }
-    const owner = makeMethod.data?.changeOrderId;
-    if (getReleaseLockFlags(revisionLock).isReleaseLocked)
-      lockReason = "released";
-    else if (owner) {
-      // The notice's Draft is edited here until the notice locks engineering.
-      // A pending approval also locks it; the commit refuses that one.
-      const status = changeNotices.data?.find((co) => co.id === owner)?.status;
-      if (!canEditChangeNoticeEngineering(status)) {
-        lockReason = "changeNotice";
-        changeNoticeLock = status ? changeNoticeLockedMessage(status) : null;
-      }
     }
   }
 
@@ -235,8 +224,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         ? { requestId: returned.id, readableId: returned.readableId }
         : undefined
     },
-    lockReason,
-    changeNoticeLock,
+    editability,
+    editabilityUnavailable,
     openChangeNotices,
     changeNoticesUnavailable,
     versions: (makeMethods?.data ?? []).map(
@@ -261,8 +250,8 @@ export default function MethodRoute() {
     document,
     correctionDocuments,
     draft,
-    lockReason,
-    changeNoticeLock,
+    editability,
+    editabilityUnavailable,
     openChangeNotices,
     changeNoticesUnavailable,
     jobLive,
@@ -288,16 +277,26 @@ export default function MethodRoute() {
     root.type === "job"
       ? jobStatus.is("locked", head.status as never)
       : head.status !== "Draft";
+  const lock = editability?.reason ?? null;
+  const owner = editability?.changeNotice ?? null;
+  const noticeLock =
+    owner &&
+    (lock === "changeNoticeApproval" ||
+      lock === "changeNoticeLocked" ||
+      lock === "changeNoticeUnreadable")
+      ? owner
+      : null;
   // With a rule, a job's change is a proposal: viewing the method is enough to make one.
   const reason = !permissions.has({
     [page]: root.type === "job" && approval.required ? "View" : "Edit"
   }) ? (
     t`You can view this method but not change it.`
-  ) : lockReason === "released" ? (
+  ) : editabilityUnavailable ? (
+    t`This method's locks could not be checked, so it is read only. Reload to try again.`
+  ) : noticeLock && lock ? (
+    <ChangeNoticeLock notice={noticeLock} reason={lock} />
+  ) : lock === "revisionLock" ? (
     t`This revision is released to production. Make a new revision to change it.`
-  ) : lockReason === "changeNotice" ? (
-    (changeNoticeLock ??
-    t`A change notice owns this method. Change it through the notice.`)
   ) : lockedStatus ? (
     root.type === "make" ? (
       t`This version is ${head.status}, so it is read only. Make a new version to change it.`
@@ -306,6 +305,8 @@ export default function MethodRoute() {
     )
   ) : releasePending && release.data ? (
     <ReleaseLockBar makeMethodId={root.id} state={release.data} />
+  ) : lock === "releasePending" ? (
+    t`This version is waiting for release approval, so it is read only.`
   ) : null;
 
   const workspace = (
@@ -351,6 +352,11 @@ export default function MethodRoute() {
         panels={jobLive ? jobMethodPanels : undefined}
         isDisabled={reason !== null}
         lockReason={reason ?? undefined}
+        notice={
+          owner && !noticeLock ? (
+            <ChangeNoticeOwner notice={owner} />
+          ) : undefined
+        }
         layout={layout}
         approval={approval.required ? approval : undefined}
         actions={
@@ -410,4 +416,78 @@ function backTo(
   if (head.itemType === "Service")
     return path.to.serviceMake(head.itemId, root.id);
   return path.to.partMake(head.itemId, root.id);
+}
+
+type MethodEditability = NonNullable<
+  Awaited<ReturnType<typeof getMakeMethodEditability>>
+>;
+
+type OwningChangeNotice = NonNullable<MethodEditability["changeNotice"]>;
+
+function ChangeNoticeLink({ notice }: { notice: OwningChangeNotice }) {
+  const { t } = useLingui();
+  return (
+    <Link
+      to={path.to.changeNotice(notice.id)}
+      className="font-medium text-foreground underline-offset-4 hover:underline"
+    >
+      {notice.readableId ?? t`its change notice`}
+    </Link>
+  );
+}
+
+function NoticeStatus({ notice }: { notice: OwningChangeNotice }) {
+  return (
+    <ChangeNoticeStatus status={notice.status as ChangeNoticeStatusType} />
+  );
+}
+
+/** A Draft a change notice owns and lets you edit: which notice, and where it is. */
+function ChangeNoticeOwner({ notice }: { notice: OwningChangeNotice }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-2">
+      <span>
+        <Trans>
+          Part of change notice <ChangeNoticeLink notice={notice} />
+        </Trans>
+      </span>
+      <NoticeStatus notice={notice} />
+    </span>
+  );
+}
+
+/** Why the notice that owns this Draft keeps it read only, with the way to the notice. */
+function ChangeNoticeLock({
+  notice,
+  reason
+}: {
+  notice: OwningChangeNotice;
+  reason: MethodLockReason;
+}) {
+  const link = <ChangeNoticeLink notice={notice} />;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2">
+      <span>
+        {reason === "changeNoticeUnreadable" ? (
+          <Trans>
+            The change notice that owns this draft could not be read, so its
+            lock could not be checked. The method is read only.
+          </Trans>
+        ) : reason === "changeNoticeApproval" ? (
+          <Trans>
+            Waiting for approval on {link}. This draft is read only until it is
+            approved, rejected or withdrawn.
+          </Trans>
+        ) : notice.status === "Implementation" ? (
+          <Trans>
+            {link} is in Implementation, so this draft is read only. Reopen the
+            notice to change it.
+          </Trans>
+        ) : (
+          <Trans>{link} is closed, so this draft is read only.</Trans>
+        )}
+      </span>
+      <NoticeStatus notice={notice} />
+    </span>
+  );
 }

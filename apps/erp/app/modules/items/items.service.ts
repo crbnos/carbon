@@ -14209,10 +14209,33 @@ async function methodNotEditable(
   );
 }
 
+/**
+ * Why an item make method takes no commits: `status` (Active or Archived),
+ * `releasePending`, `changeNoticeApproval` (its notice waits on approval at
+ * Engineering Complete), `changeNoticeLocked` (its notice is in
+ * Implementation or closed), `changeNoticeUnreadable` (its notice could not
+ * be read: fail closed) or `revisionLock` (a Production revision under
+ * `enforce`).
+ */
+export type MethodLockReason =
+  | "status"
+  | "releasePending"
+  | "changeNoticeApproval"
+  | "changeNoticeLocked"
+  | "changeNoticeUnreadable"
+  | "revisionLock";
+
 type MethodEditability = {
   refusal: string | null;
+  reason?: MethodLockReason;
   warning?: string;
   releasePending?: true;
+  /** The change notice that owns the Draft, locked or not. */
+  changeNotice?: {
+    id: string;
+    readableId: string | null;
+    status: string | null;
+  };
 };
 
 /**
@@ -14236,10 +14259,12 @@ export async function makeMethodsNotEditable(
     status: string;
     changeOrderId: string | null;
     changeOrderStatus: string | null;
+    changeOrderReadableId: string | null;
     revisionStatus: ItemRevisionStatus | null;
     releaseControl: ReleaseControl | null;
   }>`
     SELECT m.id, m.status::text AS status, m."changeOrderId", co.status::text AS "changeOrderStatus",
+      co."changeOrderId" AS "changeOrderReadableId",
       i."revisionStatus", cs."plmReleaseControl"::text AS "releaseControl"
     FROM "makeMethod" m
     JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
@@ -14272,22 +14297,46 @@ export async function makeMethodsNotEditable(
     if (method.status !== "Draft") {
       result.set(method.id, {
         refusal:
-          "An Active or Archived version does not change: make a new version"
+          "An Active or Archived version does not change: make a new version",
+        reason: "status"
       });
       continue;
     }
+    const changeNotice = method.changeOrderId
+      ? {
+          id: method.changeOrderId,
+          readableId: method.changeOrderReadableId,
+          status: method.changeOrderStatus
+        }
+      : undefined;
     if (pending.has(method.id)) {
       result.set(method.id, {
         refusal: RELEASE_PENDING_MESSAGE,
-        releasePending: true
+        reason: "releasePending",
+        releasePending: true,
+        changeNotice
       });
       continue;
     }
-    const locked = method.changeOrderId
-      ? noticeLocks.get(method.changeOrderId)
-      : null;
-    if (locked) {
-      result.set(method.id, { refusal: locked });
+    if (changeNotice && !changeNotice.status) {
+      // Fail closed: a notice that cannot be read cannot prove the Draft free.
+      result.set(method.id, {
+        refusal: "The change notice that owns this Draft could not be read",
+        reason: "changeNoticeUnreadable",
+        changeNotice
+      });
+      continue;
+    }
+    const locked = changeNotice ? noticeLocks.get(changeNotice.id) : null;
+    if (changeNotice && locked) {
+      result.set(method.id, {
+        refusal: locked,
+        // Past engineering, or waiting on its approval at Engineering Complete.
+        reason: canEditChangeNoticeEngineering(changeNotice.status)
+          ? "changeNoticeApproval"
+          : "changeNoticeLocked",
+        changeNotice
+      });
       continue;
     }
     const verdict = getLockVerdict({
@@ -14297,8 +14346,16 @@ export async function makeMethodsNotEditable(
     result.set(
       method.id,
       verdict.ok
-        ? { refusal: null, warning: verdict.warn ? verdict.message : undefined }
-        : { refusal: verdict.message ?? LOCKED_REVISION_MESSAGE }
+        ? {
+            refusal: null,
+            warning: verdict.warn ? verdict.message : undefined,
+            changeNotice
+          }
+        : {
+            refusal: verdict.message ?? LOCKED_REVISION_MESSAGE,
+            reason: "revisionLock",
+            changeNotice
+          }
     );
   }
   return result;
@@ -14350,6 +14407,64 @@ export async function methodCopyTargetRefusal(
     companyId
   );
   return editable.refusal;
+}
+
+/**
+ * Whether an item make method takes commits, for the method editor to show
+ * the lock a commit enforces: the commit's own rule (`makeMethodsNotEditable`),
+ * read without the row locks, so a hint; the commit decides. Null when the
+ * version is not found.
+ */
+export async function getMakeMethodEditability(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  const verdict = (
+    await makeMethodsNotEditable(db, [makeMethodId], companyId)
+  ).get(makeMethodId);
+  if (!verdict) return null;
+  return {
+    editable: verdict.refusal === null,
+    reason: verdict.reason ?? null,
+    message: verdict.refusal,
+    warning: verdict.warning ?? null,
+    changeNotice: verdict.changeNotice ?? null
+  };
+}
+
+/**
+ * The backstop of a get-method into an item make method version, whoever
+ * calls it: under the version's row lock, an Active or Archived version, a
+ * Draft waiting on its release and a Draft its change notice locks take no
+ * copy (`makeMethodsNotEditable`). The revision lock stays the operation's
+ * (`checkRevisionLock` in `copyMethod`): release control `warn` lets a copy
+ * through with a notice, and a new version is drafted from a released one.
+ */
+export async function requireMethodCopyTarget(
+  trx: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  await trx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .execute();
+  const verdict = (
+    await makeMethodsNotEditable(trx, [makeMethodId], companyId)
+  ).get(makeMethodId);
+  if (!verdict) throw new NotFoundRefusal({ message: "Method not found" });
+  if (!verdict.refusal || verdict.reason === "revisionLock") return;
+  if (verdict.releasePending) {
+    throw new MethodReleasePending({
+      message: verdict.refusal,
+      error: "release_pending"
+    });
+  }
+  throw new RuleRefusal({ message: verdict.refusal });
 }
 
 /** The (entity, lineage, field) each change writes, to match against later commits. */

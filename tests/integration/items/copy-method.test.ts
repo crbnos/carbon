@@ -5,9 +5,15 @@
 // Get Method: one method's bill of materials and process are replaced by
 // another's, as much of them as its flags say.
 
+import {
+  type Actor,
+  createServiceContext
+} from "@carbon/api/service-fn.server";
 import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { copyMethod } from "~/modules/items/items.server";
+import { getMethod } from "~/modules/production/production.service";
 
 const ALL_PARTS = {
   billOfMaterial: true,
@@ -432,6 +438,74 @@ test("a draft keeps its method once its change notice is being implemented, what
 
   expect(result).toBeRefused({ category: "rule" });
   expect(await method(company, targetId)).toEqual(targetMethod(company));
+});
+
+/** Get Method called below the operation, past `copyMethod`'s own checks. */
+function belowTheOperation(company: Company) {
+  const client = getTestServiceRoleClient();
+  const actor: Actor = { type: "system", onBehalfOf: USER };
+  return createServiceContext({
+    actor,
+    company: { id: company.companyId, groupId: company.groupId },
+    caller: client,
+    system: () => client,
+    pg: () => company.db,
+    kv: () => {
+      throw new Error("No operation here reads the cache");
+    }
+  });
+}
+
+async function activate(company: Company, makeMethodId: string) {
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("makeMethod")
+      .set({ status: "Active" })
+      .where("id", "=", makeMethodId)
+      .execute()
+  );
+}
+
+test("an Active version takes no copy, even when called below the operation", async ({
+  company
+}) => {
+  const methods = await twoMethods(company);
+  await activate(company, methods.targetId);
+
+  for (const [type, sourceId, targetId] of [
+    ["makeMethodToMakeMethod", methods.sourceId, methods.targetId],
+    // An item target writes into its Active version.
+    ["itemToItem", company.assemblyId, methods.housingId]
+  ] as const) {
+    await expect(
+      getMethod(belowTheOperation(company), {
+        type,
+        sourceId,
+        targetId,
+        parts: ALL_PARTS
+      })
+    ).rejects.toThrow("An Active or Archived version does not change");
+  }
+
+  expect(await method(company, methods.targetId)).toEqual(
+    targetMethod(company)
+  );
+});
+
+test("a Draft takes the copy below the operation", async ({ company }) => {
+  const methods = await twoMethods(company);
+
+  await getMethod(belowTheOperation(company), {
+    type: "makeMethodToMakeMethod",
+    sourceId: methods.sourceId,
+    targetId: methods.targetId,
+    parts: ALL_PARTS
+  });
+
+  expect(await method(company, methods.targetId)).toEqual({
+    materials: [{ itemId: company.partId, quantity: 2, usedAt: "Press" }],
+    operations: [pressOperation(methods)]
+  });
 });
 
 test("a method is not copied from another company", async ({

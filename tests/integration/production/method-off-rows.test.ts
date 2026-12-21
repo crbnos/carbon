@@ -465,6 +465,12 @@ test("a new version and a copy onto another item keep the rows that are off, sti
   expect(version.error).toBeNull();
   expect(await methodRows(version.data!.id)).toEqual(keptOffRows());
 
+  // A copy writes into no Active version: the other item's method is a Draft.
+  await f.db
+    .updateTable("makeMethod")
+    .set({ status: "Draft" })
+    .where("id", "=", targetMethodId)
+    .execute();
   await getMethod(context(), {
     type: "itemToItem",
     sourceId: f.assemblyId,

@@ -258,6 +258,7 @@ import {
   type MethodRowChange,
   makeMethodsNotEditable,
   RELEASE_PENDING_MESSAGE,
+  requireMethodCopyTarget,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
 import { operationGroups } from "~/modules/items/items.utils";
@@ -20703,6 +20704,12 @@ export async function getMethod(
       }
 
       await withTransaction(db, async (trx) => {
+        // A version a commit could not change takes no copy either.
+        await requireMethodCopyTarget(
+          trx,
+          targetMakeMethod.data.id!,
+          companyId
+        );
         await stampCopy(
           trx,
           { type: "make", id: targetMakeMethod.data.id! },
@@ -25286,6 +25293,8 @@ export async function getMethod(
       // A new version inserts its header in a transaction and copies inside
       // it, so a failed copy leaves no empty version behind.
       await withTransaction(db, async (trx) => {
+        // A version a commit could not change takes no copy either.
+        await requireMethodCopyTarget(trx, targetMakeMethod.data.id, companyId);
         await stampCopy(
           trx,
           { type: "make", id: targetMakeMethod.data.id },

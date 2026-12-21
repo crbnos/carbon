@@ -3648,6 +3648,42 @@ export const getMakeMethodById = defineServiceFn({
 });
 
 /**
+ * Get whether a make method version takes changes
+ *
+ * @remarks
+ * The rule a commit enforces, read for the method editor: `editable`, and
+ * when not, `reason` (`status`, `releasePending`, `changeNoticeApproval`,
+ * `changeNoticeLocked`, `changeNoticeUnreadable`, `revisionLock`) and
+ * `message`. `warning` is set when release control only warns.
+ * `changeNotice` is the notice that owns the Draft (id, readable id,
+ * status), locked or not, else null. Read without the commit's locks: the
+ * commit decides.
+ *
+ * @param makeMethodId - The make method version
+ *
+ * @mcp read
+ */
+export const getMethodEditability = defineServiceFn({
+  input: z.object({ makeMethodId: z.string() }),
+  permission: service.itemRule("View", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  async run(ctx, { makeMethodId }) {
+    const editability = await service.getMakeMethodEditability(
+      ctx.asSystem.pg,
+      makeMethodId,
+      ctx.company.id
+    );
+    if (!editability) {
+      return new NotFoundRefusal({ message: "Method not found" });
+    }
+    return editability;
+  }
+});
+
+/**
  * Get a material's details by item id.
  *
  * @mcp read

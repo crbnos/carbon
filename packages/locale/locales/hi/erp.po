@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, one {# दिन} other {# दिन}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {# दस्तावेज़ को Carbon द्वारा जर्नल कीप करने से पहले पोस्ट किया गया था और इसका कोई जर्नल नहीं है।} other {# दस्तावेज़ को Carbon द्वारा जर्नल कीप करने से पहले पोस्ट किए गए थे और इनके पास कोई जर्नल नहीं है।}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} बंद है, इसलिए यह ड्राफ्ट केवल-पठन है।"
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} कार्यान्वयन में है, इसलिए यह ड्राफ्ट केवल-पठन है। बदलने के लिए परिवर्तन सूचना को फिर से खोलें।"
+
 msgid "{load} in queue"
 msgstr "{load} कतार में"
 
@@ -2195,9 +2201,6 @@ msgstr "एक कार्बन-चलाया गया डेटा मा�
 
 msgid "a cell"
 msgstr "एक सेल"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "इस विधि का स्वामी एक परिवर्तन सूचना है। इसे उसी सूचना के माध्यम से बदलें।"
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "एक परिवर्तन सूचना समीक्षा और कार्यान्वयन के माध्यम से एक नियंत्रित इंजीनियरिंग या विनिर्माण परिवर्तन को ट्रैक करती है।"
@@ -18428,6 +18431,9 @@ msgstr "इसके {0} घंटे की ड्राफ्ट समय इ
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "इसकी राशियां वापस चली जाती हैं जो प्रत्येक पंक्ति के पास चालान करने के लिए बचा है।"
 
+msgid "its change notice"
+msgstr "उसकी परिवर्तन सूचना"
+
 msgid "Its design may change before the change notice is released."
 msgstr "इसकी डिजाइन परिवर्तन सूचना जारी होने से पहले बदल सकती है।"
 
@@ -25215,6 +25221,9 @@ msgstr "दस्तावेज़ों पर पार्ट नंबर"
 
 msgid "Part numbers on documents updated"
 msgstr "दस्तावेज़ों पर पार्ट नंबर अपडेट हुए"
+
+msgid "Part of change notice <0/>"
+msgstr "परिवर्तन सूचना <0/> का भाग"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "इस चालान का एक हिस्सा पहले से ओपनिंग स्टॉक में है। वह हिस्सा स्टॉक के बजाय इस खाते में पोस्ट किया जाता है।"
@@ -34787,6 +34796,9 @@ msgstr "वह श्रेणी जिससे यह आपूर्ति�
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "परिवर्तन और इसका कारण टाइमशीट के इतिहास में रखा जाता है।"
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "इस ड्राफ्ट की मालिक परिवर्तन सूचना पढ़ी नहीं जा सकी, इसलिए उसका लॉक जाँचा नहीं जा सका। यह विधि केवल-पठन है।"
+
 msgid "The change was not sent"
 msgstr "बदलाव भेजा नहीं गया"
 
@@ -36732,6 +36744,9 @@ msgstr "यह विधि केवल पढ़ने के लिए है
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "यह विधि संस्करण केवल-पढ़ने योग्य है। परिवर्तन करने के लिए विधि मेनू से नया संस्करण बनाएं।"
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "इस विधि के लॉक जाँचे नहीं जा सके, इसलिए यह केवल-पठन है। फिर से कोशिश करने के लिए पुनः लोड करें।"
+
 msgid "This Month"
 msgstr "इस महीने"
 
@@ -36953,6 +36968,9 @@ msgstr "यह संस्करण प्रकाशित है"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "यह संस्करण प्रकाशित है। संपादित करने के लिए एक नया संस्करण बनाएँ।"
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "यह संस्करण जारी करने के अनुमोदन की प्रतीक्षा में है, इसलिए यह केवल-पठन है।"
 
 msgid "This version's definition could not be read."
 msgstr "इस version की परिभाषा को पढ़ा नहीं जा सका।"
@@ -39313,6 +39331,9 @@ msgstr "प्रतीक्षा की"
 
 msgid "Waiting"
 msgstr "प्रतीक्षा में"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "{link} पर अनुमोदन की प्रतीक्षा है। अनुमोदित, अस्वीकृत या वापस लिए जाने तक यह ड्राफ्ट केवल-पठन है।"
 
 msgid "Waiting for the first sync"
 msgstr "पहले सिंक की प्रतीक्षा है"

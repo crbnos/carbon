@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, one {# dia} other {# dias}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {# documento contabilizado antes de o Carbon manter diários não tem diário.} other {# documentos contabilizados antes de o Carbon manter diários não têm diário.}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} está fechado, por isso este rascunho é somente leitura."
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} está em Implementação, por isso este rascunho é somente leitura. Reabra o aviso de alteração para alterá-lo."
+
 msgid "{load} in queue"
 msgstr "{load} na fila"
 
@@ -2195,9 +2201,6 @@ msgstr "Uma migração de dados executada pela Carbon — você carrega seus pr�
 
 msgid "a cell"
 msgstr "uma célula"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "Um aviso de alteração controla este método. Altere-o por meio do aviso."
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "Um aviso de alteração rastreia uma alteração de engenharia ou fabricação controlada através de revisão e implementação."
@@ -18428,6 +18431,9 @@ msgstr "Suas {0} h de tempo em rascunho esta semana são deletadas."
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "Seus valores voltam ao que cada linha ainda tem a faturar."
 
+msgid "its change notice"
+msgstr "seu aviso de alteração"
+
 msgid "Its design may change before the change notice is released."
 msgstr "Seu design pode mudar antes do aviso de alteração ser liberado."
 
@@ -25215,6 +25221,9 @@ msgstr "Números de peça nos documentos"
 
 msgid "Part numbers on documents updated"
 msgstr "Números de peça nos documentos atualizados"
+
+msgid "Part of change notice <0/>"
+msgstr "Parte do aviso de alteração <0/>"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Parte desta fatura já está no estoque inicial. Essa parte é contabilizada nesta conta, em vez de no estoque."
@@ -34787,6 +34796,9 @@ msgstr "A categoria a que este fornecedor pertence (matéria-prima, serviços, f
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "A alteração e sua razão são mantidas no histórico da folha de horas"
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "Não foi possível ler o aviso de alteração que controla este rascunho, por isso não foi possível verificar o seu bloqueio. O método é somente leitura."
+
 msgid "The change was not sent"
 msgstr "A alteração não foi enviada"
 
@@ -36732,6 +36744,9 @@ msgstr "Este método é somente leitura."
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "Esta versão do método é somente leitura. Crie uma nova versão no menu de métodos para fazer alterações."
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "Não foi possível verificar os bloqueios deste método, por isso ele é somente leitura. Recarregue para tentar novamente."
+
 msgid "This Month"
 msgstr "Este Mês"
 
@@ -36953,6 +36968,9 @@ msgstr "Esta versão foi publicada"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "Esta versão está publicada. Crie uma nova versão para editar."
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "Esta versão está aguardando aprovação para liberação, por isso é somente leitura."
 
 msgid "This version's definition could not be read."
 msgstr "A definição desta versão não pôde ser lida."
@@ -39313,6 +39331,9 @@ msgstr "Aguardado"
 
 msgid "Waiting"
 msgstr "Aguardando"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "Aguardando aprovação em {link}. Este rascunho é somente leitura até que seja aprovado, rejeitado ou retirado."
 
 msgid "Waiting for the first sync"
 msgstr "Aguardando a primeira sincronização"

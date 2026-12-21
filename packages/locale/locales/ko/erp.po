@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, other {#일}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {# 문서는 Carbon이 전표를 관리하기 전에 전기되었으며 전표가 없습니다.} other {# 문서는 Carbon이 전표를 관리하기 전에 전기되었으며 전표가 없습니다.}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "마감된 {link} 때문에 이 초안은 읽기 전용입니다."
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "실행 단계인 {link} 때문에 이 초안은 읽기 전용입니다. 변경하려면 변경 통지를 다시 여세요."
+
 msgid "{load} in queue"
 msgstr "큐에 {load}개 대기 중"
 
@@ -2195,9 +2201,6 @@ msgstr "Carbon이 진행하는 데이터 마이그레이션 — 직접 데이터
 
 msgid "a cell"
 msgstr "칸"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "이 방법은 변경 통지에서 관리합니다. 변경 통지를 통해 수정하세요."
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "변경 통지는 제어된 엔지니어링 또는 제조 변경사항을 검토 및 실행을 통해 추적합니다."
@@ -18428,6 +18431,9 @@ msgstr "이번 주 초안 시간 {0} h가 삭제되었습니다."
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "그 금액들은 각 라인이 송장으로 발행할 남은 금액으로 돌아갑니다."
 
+msgid "its change notice"
+msgstr "해당 변경 통지"
+
 msgid "Its design may change before the change notice is released."
 msgstr "변경 통지가 발행되기 전에 설계가 변경될 수 있습니다."
 
@@ -25215,6 +25221,9 @@ msgstr "문서의 품번"
 
 msgid "Part numbers on documents updated"
 msgstr "문서의 품번이 업데이트됨"
+
+msgid "Part of change notice <0/>"
+msgstr "변경 통지 <0/>의 일부"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "이 송장의 일부는 이미 기초 재고에 포함되어 있습니다. 그 일부는 재고 대신 이 계정에 전기됩니다."
@@ -34787,6 +34796,9 @@ msgstr "이 공급업체가 속하는 카테고리(원자재, 서비스, 위탁�
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다."
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "이 초안을 소유한 변경 통지를 읽을 수 없어 잠금을 확인할 수 없습니다. 이 방법은 읽기 전용입니다."
+
 msgid "The change was not sent"
 msgstr "변경 사항이 전송되지 않았습니다."
 
@@ -36732,6 +36744,9 @@ msgstr "이 방법은 읽기 전용입니다."
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "이 방법 버전은 읽기 전용입니다. 변경하려면 방법 메뉴에서 새 버전을 생성하세요."
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "이 방법의 잠금을 확인할 수 없어 읽기 전용입니다. 다시 시도하려면 새로고침하세요."
+
 msgid "This Month"
 msgstr "이번 달"
 
@@ -36953,6 +36968,9 @@ msgstr "이 버전은 게시됨입니다."
 
 msgid "This version is published. Create a new version to edit."
 msgstr "이 버전은 게시됨입니다. 편집하려면 새 버전을 생성하세요."
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "이 버전은 릴리스 승인을 기다리는 중이라 읽기 전용입니다."
 
 msgid "This version's definition could not be read."
 msgstr "이 버전의 정의를 읽을 수 없습니다."
@@ -39313,6 +39331,9 @@ msgstr "대기함"
 
 msgid "Waiting"
 msgstr "대기 중"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "{link}에 대한 승인 대기 중입니다. 승인, 거부 또는 철회되기 전까지 이 초안은 읽기 전용입니다."
 
 msgid "Waiting for the first sync"
 msgstr "첫 동기화를 기다리는 중"

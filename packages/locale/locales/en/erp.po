@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, one {# day} other {# days}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} is closed, so this draft is read only."
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+
 msgid "{load} in queue"
 msgstr "{load} in queue"
 
@@ -2195,9 +2201,6 @@ msgstr "A Carbon-run data migration — you load your own data"
 
 msgid "a cell"
 msgstr "a cell"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "A change notice owns this method. Change it through the notice."
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
@@ -18428,6 +18431,9 @@ msgstr "Its {0} h of draft time this week are deleted."
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "Its amounts go back to what each line has left to invoice."
 
+msgid "its change notice"
+msgstr "its change notice"
+
 msgid "Its design may change before the change notice is released."
 msgstr "Its design may change before the change notice is released."
 
@@ -25215,6 +25221,9 @@ msgstr "Part Numbers on Documents"
 
 msgid "Part numbers on documents updated"
 msgstr "Part numbers on documents updated"
+
+msgid "Part of change notice <0/>"
+msgstr "Part of change notice <0/>"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
@@ -34787,6 +34796,9 @@ msgstr "The category this supplier belongs to (raw-material, services, contract-
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "The change and its reason are kept in the timesheet's history."
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+
 msgid "The change was not sent"
 msgstr "The change was not sent"
 
@@ -36732,6 +36744,9 @@ msgstr "This method is read only."
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "This method version is read-only. Create a new version from the method menu to make changes."
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "This method's locks could not be checked, so it is read only. Reload to try again."
+
 msgid "This Month"
 msgstr "This Month"
 
@@ -36953,6 +36968,9 @@ msgstr "This version is published"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "This version is published. Create a new version to edit."
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "This version is waiting for release approval, so it is read only."
 
 msgid "This version's definition could not be read."
 msgstr "This version's definition could not be read."
@@ -39313,6 +39331,9 @@ msgstr "Waited"
 
 msgid "Waiting"
 msgstr "Waiting"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
 
 msgid "Waiting for the first sync"
 msgstr "Waiting for the first sync"

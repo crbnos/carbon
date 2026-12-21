@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, one {# gün} other {# gün}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {# belge Carbon muhasebe fişi tutmaya başlamadan önce muhasebeleştirilmiş ve muhasebe fişi kaydı yok.} other {# belgeler Carbon muhasebe fişi tutmaya başlamadan önce muhasebeleştirilmiş ve muhasebe fişi kaydı yok.}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} kapatıldığı için bu taslak yalnızca okunabilir."
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} Uygulama aşamasında olduğu için bu taslak yalnızca okunabilir. Değiştirmek için değişiklik bildirimini yeniden açın."
+
 msgid "{load} in queue"
 msgstr "{load} kuyruğunda"
 
@@ -2195,9 +2201,6 @@ msgstr "Bir Carbon tarafından yönetilen veri taşıması — kendi verileriniz
 
 msgid "a cell"
 msgstr "bir hücre"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "Bu yöntem bir değişiklik bildirimi tarafından yönetiliyor. Değişikliği bildirim üzerinden yapın."
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "Değişiklik bildirimi, kontrollü bir mühendislik veya üretim değişikliğini inceleme ve uygulama aşamalarından takip eder."
@@ -18428,6 +18431,9 @@ msgstr "Bu haftanın {0} saat taslak zaman silindi."
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "Tutarları, her satırın faturalandırılacak kalanına geri döner."
 
+msgid "its change notice"
+msgstr "ilgili değişiklik bildirimi"
+
 msgid "Its design may change before the change notice is released."
 msgstr "Tasarımı, değişiklik bildirisi yayınlanmadan önce değişebilir."
 
@@ -25215,6 +25221,9 @@ msgstr "Belgelerde parça numaraları"
 
 msgid "Part numbers on documents updated"
 msgstr "Belgelerdeki parça numaraları güncellendi"
+
+msgid "Part of change notice <0/>"
+msgstr "Değişiklik bildiriminin parçası <0/>"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Bu faturanın bir kısmı zaten açılış stoğunda bulunuyor. Bu kısım stok yerine bu hesapta muhasebeleştirilir."
@@ -34787,6 +34796,9 @@ msgstr "Bu tedarikçinin ait olduğu kategori (hammadde, hizmetler, sözleşmeli
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "Bu taslağa sahip değişiklik bildirimi okunamadığı için kilidi kontrol edilemedi. Yöntem yalnızca okunabilir."
+
 msgid "The change was not sent"
 msgstr "Değişiklik gönderilmedi"
 
@@ -36732,6 +36744,9 @@ msgstr "Bu yöntem yalnızca okunabilir."
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "Bu yöntem sürümü salt okunurdur. Değişiklik yapmak için yöntem menüsünden yeni bir sürüm oluşturun."
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "Bu yöntemin kilitleri kontrol edilemediği için yalnızca okunabilir. Tekrar denemek için yeniden yükleyin."
+
 msgid "This Month"
 msgstr "Bu Ay"
 
@@ -36953,6 +36968,9 @@ msgstr "Bu sürüm yayınlandı"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "Bu sürüm yayınlandı. Düzenlemek için yeni bir sürüm oluşturun."
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "Bu sürüm serbest bırakma onayı beklediği için yalnızca okunabilir."
 
 msgid "This version's definition could not be read."
 msgstr "Bu sürümün tanımı okunamadı."
@@ -39313,6 +39331,9 @@ msgstr "Beklemede"
 
 msgid "Waiting"
 msgstr "Beklemede"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "{link} için onay bekleniyor. Onaylanana, reddedilene veya geri çekilene kadar bu taslak yalnızca okunabilir."
 
 msgid "Waiting for the first sync"
 msgstr "İlk eşitleme bekleniyor"

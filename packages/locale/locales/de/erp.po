@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, one {# Tag} other {# Tage}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {# Dokument, das vor der Carbon-Journalverwaltung gebucht wurde, hat keinen Buchungssatz.} other {# Dokumente, die vor der Carbon-Journalverwaltung gebucht wurden, haben keinen Buchungssatz.}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} ist abgeschlossen, daher ist dieser Entwurf schreibgeschützt."
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} befindet sich in der Umsetzung, daher ist dieser Entwurf schreibgeschützt. Öffnen Sie die Änderungsmitteilung wieder, um sie zu ändern."
+
 msgid "{load} in queue"
 msgstr "{load} in Warteschlange"
 
@@ -2195,9 +2201,6 @@ msgstr "Eine von Carbon durchgeführte Datenmigration – Sie laden Ihre eigenen
 
 msgid "a cell"
 msgstr "eine Zelle"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "Eine Änderungsmitteilung verwaltet diese Methode. Ändern Sie sie über die Änderungsmitteilung."
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "Eine Änderungsmitteilung verfolgt eine kontrollierte Ingenieur- oder Fertigungsänderung durch Überprüfung und Umsetzung."
@@ -18428,6 +18431,9 @@ msgstr "Die {0} h Entwurfzeit dieser Woche werden gelöscht."
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "Ihre Beträge gehen zurück zu dem, was jede Position übrig zu fakturieren hat."
 
+msgid "its change notice"
+msgstr "ihre Änderungsmitteilung"
+
 msgid "Its design may change before the change notice is released."
 msgstr "Sein Design kann sich ändern, bevor die Änderungsmitteilung freigegeben wird."
 
@@ -25215,6 +25221,9 @@ msgstr "Teilenummern auf Dokumenten"
 
 msgid "Part numbers on documents updated"
 msgstr "Teilenummern auf Dokumenten aktualisiert"
+
+msgid "Part of change notice <0/>"
+msgstr "Teil der Änderungsmitteilung <0/>"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Ein Teil dieser Rechnung ist bereits im Eröffnungsbestand enthalten. Dieser Teil wird stattdessen auf diesem Konto gebucht und nicht auf den Bestand."
@@ -34787,6 +34796,9 @@ msgstr "Die Kategorie, zu der dieser Lieferant gehört (Rohstoff, Dienstleistung
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Die Änderung und ihr Grund werden im Verlauf des Zeitblatts gespeichert."
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "Die Änderungsmitteilung, zu der dieser Entwurf gehört, konnte nicht gelesen werden, daher konnte ihre Sperre nicht geprüft werden. Die Methode ist schreibgeschützt."
+
 msgid "The change was not sent"
 msgstr "Die Änderung wurde nicht gesendet"
 
@@ -36732,6 +36744,9 @@ msgstr "Diese Methode ist nur lesbar."
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "Diese Methodenversion ist schreibgeschützt. Erstellen Sie eine neue Version aus dem Methodenmenü, um Änderungen vorzunehmen."
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "Die Sperren dieser Methode konnten nicht geprüft werden, daher ist sie schreibgeschützt. Laden Sie die Seite neu, um es erneut zu versuchen."
+
 msgid "This Month"
 msgstr "Dieser Monat"
 
@@ -36953,6 +36968,9 @@ msgstr "Diese Version ist veröffentlicht"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "Diese Version ist veröffentlicht. Erstellen Sie eine neue Version, um sie zu bearbeiten."
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "Diese Version wartet auf die Freigabegenehmigung, daher ist sie schreibgeschützt."
 
 msgid "This version's definition could not be read."
 msgstr "Die Definition dieser Version konnte nicht gelesen werden."
@@ -39313,6 +39331,9 @@ msgstr "Wartezeit"
 
 msgid "Waiting"
 msgstr "Wartet"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "Wartet auf Genehmigung für {link}. Dieser Entwurf bleibt schreibgeschützt, bis er genehmigt, abgelehnt oder zurückgezogen wird."
 
 msgid "Waiting for the first sync"
 msgstr "Warten auf die erste Synchronisierung"

@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, other {#日}}"
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {Carbon が仕訳を記録する前に転記された # 件の文書に仕訳がありません。} other {Carbon が仕訳を記録する前に転記された # 件の文書に仕訳がありません。}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} はクローズ済みのため、この下書きは読み取り専用です。"
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} は実施中のため、この下書きは読み取り専用です。変更するには変更通知を再オープンしてください。"
+
 msgid "{load} in queue"
 msgstr "キューに{load}件"
 
@@ -2195,9 +2201,6 @@ msgstr "Carbon実行のデータ移行 — あなたが自分のデータをロ�
 
 msgid "a cell"
 msgstr "セル"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "この製法は変更通知で管理されています。変更は変更通知から行ってください。"
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "変更通知は、エンジニアリングまたは製造変更をレビューと実施を通じて追跡します。"
@@ -18428,6 +18431,9 @@ msgstr "今週の下書き時間 {0} 時間が削除されました"
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "その金額は各明細が請求待ちしている金額に戻ります。"
 
+msgid "its change notice"
+msgstr "その変更通知"
+
 msgid "Its design may change before the change notice is released."
 msgstr "変更通知のリリース前に、そのデザインが変わる可能性があります。"
 
@@ -25215,6 +25221,9 @@ msgstr "帳票の部品番号"
 
 msgid "Part numbers on documents updated"
 msgstr "帳票の部品番号を更新しました"
+
+msgid "Part of change notice <0/>"
+msgstr "変更通知 <0/> の一部"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "この請求書の一部は、すでに期首在庫に含まれています。その一部は在庫ではなく、この勘定に転記されます。"
@@ -34787,6 +34796,9 @@ msgstr "この仕入先が属するカテゴリ（原材料、サービス、請
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "変更とその理由はタイムシートの履歴に保持されます。"
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "この下書きを所有する変更通知を読み込めなかったため、そのロックを確認できませんでした。この製法は読み取り専用です。"
+
 msgid "The change was not sent"
 msgstr "変更は送信されませんでした"
 
@@ -36732,6 +36744,9 @@ msgstr "この製法は読み取り専用です。"
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "このメソッドバージョンは読み取り専用です。変更を加えるには、メソッドメニューから新しいバージョンを作成してください。"
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "この製法のロックを確認できなかったため、読み取り専用です。再読み込みして再試行してください。"
+
 msgid "This Month"
 msgstr "今月"
 
@@ -36953,6 +36968,9 @@ msgstr "このバージョンは公開済です"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "このバージョンは公開済です。編集するには新しいバージョンを作成してください。"
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "このバージョンはリリース承認待ちのため、読み取り専用です。"
 
 msgid "This version's definition could not be read."
 msgstr "このバージョンの定義を読み取ることができませんでした。"
@@ -39313,6 +39331,9 @@ msgstr "待機"
 
 msgid "Waiting"
 msgstr "待機中"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "{link} の承認待ちです。承認、却下、または取り下げられるまで、この下書きは読み取り専用です。"
 
 msgid "Waiting for the first sync"
 msgstr "最初の同期を待っています"

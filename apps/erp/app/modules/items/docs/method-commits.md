@@ -5,13 +5,13 @@ How a method changes: an item's make method, a quote line's or a job's. Every pl
 ## The rules are the test titles
 
 ```bash
-# The planner: changesets, moves that take tools and parts with them, refusals, upgrades, rollout states, snapshots
+# The planner: changesets, moves that carry tools and parts, refusals, upgrades, rollout states, snapshots
 cd apps/erp && pnpm exec vitest list app/modules/items/items.utils app/modules/items/ui/MethodEditor
-# Commits, conflicts, idempotency, drafts, locks against status changes
-cd tests && pnpm exec vitest list integration/items/method-commit integration/items/method-api
-# Lineage through copies and new versions; upgrades and the rollout
+# Commits, conflicts, idempotency, drafts, status locks, the editor's lock
+cd tests && pnpm exec vitest list integration/items/method-commit integration/items/method-api integration/items/method-editability
+# Lineage through copies and versions; upgrades, rollout
 cd tests && pnpm exec vitest list integration/production/method-lineage-copy integration/production/method-upgrade
-# Release requests on item methods; change requests on job methods: approve all or some rows, conflicts, the approval race
+# Release requests (item methods); change requests (job methods): partial approval, conflicts, the race
 cd tests && pnpm exec vitest list integration/items/method-change-requests
 # Save Method from a job or quote (Drafts, corrections), CAD sync, sourcing: the commit's lock
 cd tests && pnpm exec vitest list integration/items/method-write-locks integration/production/save-back-version integration/production/correction-copy
@@ -28,15 +28,15 @@ cd tests && pnpm exec vitest list integration/items/method-write-locks integrati
 - Bulk writers (a copy, a sync, an import, a change notice draft) keep their SQL and call `stampMethodRevision` (`packages/database/src/method-revision.ts`) in the same transaction.
 - The document a commit plans against: `readMethodDocuments` (`items.service.ts`).
 - The columns a document reads: `DOCUMENT_COLUMNS`; a new method table column fails the typecheck until read or listed in `UnreadColumns`. Its `labels` name what its rows name, read in the same statements (`labelOf`).
-- A dry run of a commit for the review: `previewMethodCommit` (`items.service.ts`, `items.server.ts`). It plans read-only. With `proposal`, it plans a job method's change request: View is enough, and a rule must cover the method.
+- A dry run of a commit for the review: `previewMethodCommit`. It plans read-only. With `proposal`, it plans a job method's change request: View is enough, and a rule must cover the method.
 - Corrections: `correction` and `correctionTrigger` changes plan on an item routing (`planMethodChange`); a change with `level` edits a correction's own rows in the same commit (`planMethodLevels`). Rules: `items.correction-plan.test.ts`.
-- Released versions: one `methodVersionSnapshot` each, read by `readMakeMethodSnapshot` (`items.service.ts`), built by `buildMethodSnapshot` (`items.utils.ts`). A correction's own rows sit under its name (`correctionRows`).
-- Save Method from a job or quote: `saveBackMethod` (`production.service.ts`) writes into no version a commit could not change (`makeMethodsNotEditable`, under the row locks). A sub-assembly goes to its item's newest such Draft, else to a new Draft copied from its `activeMakeMethods` version (`saveBackTargets`). Corrections keep triggers and targets.
+- Released versions: one `methodVersionSnapshot` each, read by `readMakeMethodSnapshot`, built by `buildMethodSnapshot` (`items.utils.ts`). A correction's own rows sit under its name (`correctionRows`).
+- Save Method from a job or quote: `saveBackMethod` (`production.service.ts`) writes into no version a commit could not change (`makeMethodsNotEditable`, under the row locks); nor does Get Method (`requireMethodCopyTarget`). A sub-assembly goes to its item's newest such Draft, else to a new Draft copied from its `activeMakeMethods` version (`saveBackTargets`). Corrections keep triggers and targets.
 - Job upgrades: `mergeMethodUpgrade` and `methodRolloutState` (`items.utils.ts`), `getMethodRollout` and `upgradeJobMethod` (`items.service.ts`), queued by `upgradeJobMethods` (`production.server.ts`) and run by `methodUpgradeFunction` (`utils/method-upgrade.server.ts`).
-- The editor: `/x/method/{make|quote|job}/{id}` (`routes/x+/method+/$rootType.$rootId.tsx`) renders `ui/MethodEditor/Workspace.tsx`, its state in `state/` (`store.ts`, `model.ts`). It saves through `ReviewSheet.tsx`; `HistorySheet.tsx` lists commits; `WhereUsed.tsx` is the list pane's second view.
-- Job-only editor panels: the `panels` slot (`state/panels.tsx`), filled by `jobMethodPanels` (`production/ui/Jobs/JobMethodPanels.tsx`).
-- The read-only method card: `ui/MethodEditor/MethodSummary.tsx`, read by `getMethodSummary` (`items.server.ts`).
-- Job upgrades from a version: `ui/Item/RolloutDialog.tsx`.
+- The editor: `/x/method/{make|quote|job}/{id}` (`routes/x+/method+/$rootType.$rootId.tsx`) renders `ui/MethodEditor/Workspace.tsx`, its state in `state/` (`store.ts`, `model.ts`). It saves through `ReviewSheet.tsx`; `HistorySheet.tsx` lists commits; `WhereUsed.tsx` is the list pane's second view. Its lock: `getMethodEditability`, the commit's rule; a failed read locks.
+- Job-only editor panels: `state/panels.tsx`, filled by `jobMethodPanels` (`production/ui/Jobs/JobMethodPanels.tsx`).
+- Read-only method card: `ui/MethodEditor/MethodSummary.tsx`, read by `getMethodSummary`.
+- Upgrades from a version: `ui/Item/RolloutDialog.tsx`.
 - The HTTP API: `apps/erp/app/routes/api+/methods+/`.
 - Change requests (job methods): `submitMethodChange`, `approveMethodChanges`, `rejectMethodChange`, `withdrawMethodChange`, `resubmitMethodChange` (`items.server.ts`); `approveMethodChangeRequest`, `methodApprovalRule` (`items.service.ts`); `selectRequestRows`, `requestConflicts`, `resolveRequestConflicts` (`items.utils.ts`); an item's rule: `getMethodChangeRule` (`packages/ee/src/approvals/service.ts`).
 - Change requests in the editor: `ui/MethodEditor/ChangeRequestsSheet.tsx` (the queue) and `ChangeRequestReview.tsx` (`?request=<id>`). A returned request opens in the editor with `?edit=<id>`.
@@ -68,7 +68,7 @@ cd tests && pnpm exec vitest list integration/items/method-write-locks integrati
 - Only a job's method takes change requests: it takes the rule of the job's item. A quote's method needs no approval.
 - Under a rule, `commitJobMethod` and every per-row method operation (`commitMethodRows`) refuse with `details.error` `approval_required` (`approvalRequiredRefusal`). The change becomes an `Open` `methodChangeRequest` with an `approvalRequest`.
 - An approver approves a request, some of its rows, or several requests of one job, oldest first. Its commit has source `Approval`, the author as `createdBy`, and `changeRequestId` and `approvedBy`.
-- A conflict is a field the target changed since the request's base, a row it removed, or a row's place (`position`: its operation and order) that a newer move or reorder changed. A move conflicts only when the request carries the row's base place (`"{entity}:{lineageId}:position"` in `baseValues`) (`requestConflicts`).
+- A conflict is a field the target changed since the request's base, a row it removed, or a row's place (`position`: its operation and order) a newer move or reorder changed. A move conflicts only when the request carries the row's base place (`"{entity}:{lineageId}:position"` in `baseValues`) (`requestConflicts`).
 - The approver has the final say: `resolutions` picks, per conflict key `"{entity}:{lineageId}:{field}"`, the method's `current` value or the `request`'s, for one request at a time. `current` drops that field, move or reorder, or a removed row's change and every new row under it (`resolveRequestConflicts`). A conflict without a pick, `request` for a removed row, or nothing left to merge is refused; the request stays `Open`.
 - Without `resolutions`, a conflict returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request, with each `{ ref }` to a row the approval created rewritten to its `{ lineageId }` (`resolveCreatedRefs`).
 - An approver's own save is a request approved at once, in the request's own transaction ("Self-approved" in history). A target it cannot merge into refuses the submit, and no request stays open.

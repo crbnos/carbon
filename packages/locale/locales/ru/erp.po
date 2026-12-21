@@ -1423,6 +1423,12 @@ msgstr "{leadTime, plural, one {# день} few {# дня} many {# дней} oth
 msgid "{legacyDocumentCount, plural, one {# document posted before Carbon kept journals has no journal.} other {# documents posted before Carbon kept journals have no journal.}}"
 msgstr "{legacyDocumentCount, plural, one {# документ, проведённый до начала ведения операций в Carbon, не имеет операции.} few {# документа, проведённых до начала ведения операций в Carbon, не имеют операций.} many {# документов, проведённых до начала ведения операций в Carbon, не имеют операций.} other {# документа, проведённых до начала ведения операций в Carbon, не имеют операций.}}"
 
+msgid "{link} is closed, so this draft is read only."
+msgstr "{link} закрыт, поэтому этот черновик доступен только для чтения."
+
+msgid "{link} is in Implementation, so this draft is read only. Reopen the notice to change it."
+msgstr "{link} находится во внедрении, поэтому этот черновик доступен только для чтения. Откройте извещение об изменении заново, чтобы внести правки."
+
 msgid "{load} in queue"
 msgstr "{load} в очереди"
 
@@ -2195,9 +2201,6 @@ msgstr "Миграция данных, управляемая Carbon — вы з
 
 msgid "a cell"
 msgstr "ячейка"
-
-msgid "A change notice owns this method. Change it through the notice."
-msgstr "Метод принадлежит извещению об изменении. Изменяйте его через извещение."
 
 msgid "A change notice tracks a controlled engineering or manufacturing change through review and implementation."
 msgstr "Извещение об изменении отслеживает контролируемое техническое или производственное изменение на протяжении рассмотрения и внедрения."
@@ -18428,6 +18431,9 @@ msgstr "Его {0} ч черновика на этой неделе удален
 msgid "Its amounts go back to what each line has left to invoice."
 msgstr "Суммы возвращаются к остатку счета по каждой строке."
 
+msgid "its change notice"
+msgstr "его извещение об изменении"
+
 msgid "Its design may change before the change notice is released."
 msgstr "Его конструкция может измениться до выпуска Извещения об изменении."
 
@@ -25215,6 +25221,9 @@ msgstr "Номера деталей в документах"
 
 msgid "Part numbers on documents updated"
 msgstr "Номера деталей в документах обновлены"
+
+msgid "Part of change notice <0/>"
+msgstr "Часть извещения об изменении <0/>"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Часть этого счета-фактуры уже учтена в начальных остатках. Эта часть проведена по этому счету вместо запасов."
@@ -34787,6 +34796,9 @@ msgstr "Категория, к которой принадлежит этот п
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Изменение и его причина хранятся в истории таблицы учёта рабочего времени."
 
+msgid "The change notice that owns this draft could not be read, so its lock could not be checked. The method is read only."
+msgstr "Не удалось прочитать извещение об изменении, которому принадлежит этот черновик, поэтому его блокировку проверить не удалось. Метод доступен только для чтения."
+
 msgid "The change was not sent"
 msgstr "Изменение не отправлено"
 
@@ -36732,6 +36744,9 @@ msgstr "Этот метод доступен только для чтения."
 msgid "This method version is read-only. Create a new version from the method menu to make changes."
 msgstr "Эта версия метода доступна только для чтения. Создайте новую версию в меню метода, чтобы внести изменения."
 
+msgid "This method's locks could not be checked, so it is read only. Reload to try again."
+msgstr "Не удалось проверить блокировки этого метода, поэтому он доступен только для чтения. Обновите страницу, чтобы повторить попытку."
+
 msgid "This Month"
 msgstr "Этот месяц"
 
@@ -36953,6 +36968,9 @@ msgstr "Эта версия опубликована"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "Эта версия опубликована. Создайте новую версию для редактирования."
+
+msgid "This version is waiting for release approval, so it is read only."
+msgstr "Эта версия ожидает утверждения запуска в работу, поэтому она доступна только для чтения."
 
 msgid "This version's definition could not be read."
 msgstr "Определение этой версии не удалось прочитать."
@@ -39313,6 +39331,9 @@ msgstr "Ожидание"
 
 msgid "Waiting"
 msgstr "Ожидание"
+
+msgid "Waiting for approval on {link}. This draft is read only until it is approved, rejected or withdrawn."
+msgstr "Ожидает утверждения: {link}. Этот черновик доступен только для чтения, пока он не будет утверждён, отклонён или отозван."
 
 msgid "Waiting for the first sync"
 msgstr "Ожидание первой синхронизации"
