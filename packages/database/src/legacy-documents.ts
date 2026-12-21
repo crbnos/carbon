@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Legacy documents (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 5a):
-// posted, dated on or after the cutover, and with no journal line under
-// their document keys in a journal of any status. A company with accounting
-// off wrote no journal, and the reset deleted the journals of the others.
+// Legacy documents: posted, dated on or after the cutover, and with no journal
+// line under their document keys in a journal of any status. A company with
+// accounting off wrote no journal, and the reset deleted the journals of the
+// others.
 //
 // The one definition of the detection. Each function returns a query, not
 // its rows: the enable (server-functions activate-accounting/legacy) runs it

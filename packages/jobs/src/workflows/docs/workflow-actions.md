@@ -63,8 +63,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
-- `.ai/specs/implemented/2026-07-31-workflows-builder-ux-overhaul.md` (the webhook action's inputs)
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
 
 ## Code outside this folder

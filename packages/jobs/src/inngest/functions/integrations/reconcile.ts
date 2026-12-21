@@ -3,8 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /**
- * v5 reconciler decision core (spec:
- * .ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md, D1).
+ * v5 reconciler decision core.
  *
  * ONE pure, state-shaped answer to "what should happen for this entity right
  * now?" — subsuming the decision logic that previously lived in five places

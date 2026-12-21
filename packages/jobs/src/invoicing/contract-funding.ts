@@ -6,7 +6,6 @@
 // from the recurring billing job. A notice goes out once per threshold per
 // funded cost: the line stores the funded cost each notice went out for, so a
 // funding change starts a new cycle.
-// Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 13, P12–P14).
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { formatDate } from "@carbon/utils/date";

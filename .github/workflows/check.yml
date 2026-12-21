@@ -116,9 +116,9 @@ jobs:
       - name: Working files
         if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
         run: |
-          added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- .ai/plans .ai/reviews ':(glob).ai/runs/*.md')
+          added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- .ai)
           if [ -n "$added" ]; then
-            echo "::error::This pull request adds working files. Copy what a reviewer needs into the PR body, then delete them:"
+            echo "::error::This pull request adds files under .ai/, which is git-ignored. Copy what a reviewer needs into the PR body, then remove them (git rm --cached):"
             echo "$added"
             exit 1
           fi

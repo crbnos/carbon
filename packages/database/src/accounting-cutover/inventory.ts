@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Inventory at the cutover
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 3, step 2).
+// Inventory at the cutover.
 
 import { sql } from "kysely";
 import {

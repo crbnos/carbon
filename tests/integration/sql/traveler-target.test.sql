@@ -1,4 +1,4 @@
--- get_traveler_target (spec .ai/specs/2026-11-12-serial-traveler-line-flow.md, S3).
+-- get_traveler_target.
 -- Run from the repository root against a local database that has at least
 -- one company with an employee user:
 -- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f tests/integration/sql/traveler-target.test.sql

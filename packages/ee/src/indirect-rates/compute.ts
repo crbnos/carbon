@@ -15,7 +15,6 @@ import {
 // The pure indirect rate engine (Government Contracting Phase 5b). It reads
 // nothing: the loaders in `loaders.server.ts` build its input, and the runs in
 // `service.server.ts` write its output.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (B2–B4, B7)
 
 export type PoolDef = {
   id: string;

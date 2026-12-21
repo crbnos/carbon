@@ -1022,7 +1022,6 @@ export function purchaseInvoiceRoundingAmount(
 }
 
 // --- Payment requests ---------------------------------------------------------
-// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 export {
   canTransitionPaymentRequest,

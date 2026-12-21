@@ -9,7 +9,6 @@
 // the feature can still save its documents.
 //
 // Reached only through `@carbon/ee/project-control.server` (`./server.ts`).
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5c.md (Task 8, C2–C5)
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";

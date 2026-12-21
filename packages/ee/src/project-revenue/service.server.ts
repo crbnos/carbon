@@ -10,8 +10,7 @@
 // price Cost Plus, so a Cost Plus line's items come from
 // `generateCostPlusItems`, which the nightly job and the line's Generate
 // billable items call. Without commercial code a Cost Plus line bills
-// nothing. Plan: `.ai/plans/2026-10-09-project-billing-phase-4a.md`
-// (decisions P1, P2).
+// nothing.
 //
 // The Percent Complete synthesizer shares the community writers of the
 // revenue recognition run (`apps/erp/app/modules/accounting/project-revenue.ts`).

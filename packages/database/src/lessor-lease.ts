@@ -19,7 +19,6 @@ import {
 // Lessor lease math (ASC 842) shared by activation, the recognition run, the
 // app and the demo dataset (re-exported by @carbon/utils). Pure: numbers and
 // `YYYY-MM-DD` strings in, numbers out — no database, no JS `Date`.
-// Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I §4.
 
 export type Timing = "Advance" | "Arrears";
 

@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// How many legacy documents the enable journals, per family
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 5a).
+// How many legacy documents the enable journals, per family.
 
 import { type Expression, sql } from "kysely";
 import {

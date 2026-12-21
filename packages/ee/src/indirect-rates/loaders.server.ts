@@ -5,7 +5,6 @@
 // Readers that build the rate engine's input (Government Contracting 5b).
 // Each reader is one SQL statement over the privileged Kysely client, so every
 // query filters on `companyId` itself.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 8, B2, B14)
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { fiscalYearAndPeriodFor, MONTH_NUMBER } from "@carbon/utils/accounting";

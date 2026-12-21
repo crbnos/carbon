@@ -11094,11 +11094,11 @@ export async function getRentalAgreementRelatedDocuments(
 }
 
 // ----------------------------------------------------------------------
-// Customer contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III). Confirm, schedule
-// edits, amend, cancel and revert go through the `post-customer-contract`
-// server function; invoices are drafted by `create-contract-invoices`. These
-// are the plain reads and the Draft-stage writes. They are MCP tools, so they
-// carry their own guards and build every row from an explicit field picker.
+// Customer contracts. Confirm, schedule edits, amend, cancel and revert go
+// through the `post-customer-contract` server function; invoices are drafted by
+// `create-contract-invoices`. These are the plain reads and the Draft-stage
+// writes. They are MCP tools, so they carry their own guards and build every
+// row from an explicit field picker.
 // ----------------------------------------------------------------------
 
 export const CONTRACTS_PAGING: Paging = {
@@ -12594,7 +12594,7 @@ export async function insertContractLines(
 // `import-csv` server function with direct Kysely writes), quotes are created
 // through the real sales services so their side effects — opportunity,
 // quotePayment, quoteShipment, external portal link, sequence number — are
-// preserved (see `.ai/specs/2026-07-28-quote-bulk-import.md`, Option B).
+// preserved.
 //
 // Three modes, discriminated by the `table` arg:
 //   - `quote`          header rows only (one quote per row)
@@ -26295,7 +26295,6 @@ export async function createContractInvoices(
 // or before the latest billing period end, within each line's funding. Shared
 // by the contract page and the nightly recurring billing job. Posting stays
 // with post-sales-invoice.
-// Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 10, P10, P11).
 
 export type ProjectBillingInvoiceArgs = {
   companyId: string;
@@ -26828,7 +26827,6 @@ export type GenerateContractBillableItemsResult = {
  * rows of its billing element subtree posted on or before `through` that have
  * none yet. A second call writes nothing. A Cost Plus line is refused: its
  * items come from the commercial generator, which the ERP calls.
- * Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 9).
  */
 export async function generateContractBillableItems(
   ctx: ServiceContext,
@@ -26998,7 +26996,6 @@ export async function plannedContractSchedule(
 // separate amount per contract line item number, and allocates each CLIN's
 // amount to its ACRNs, oldest funds first (PGI 204.7108). Pure, so the
 // invoice and its test agree.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 27).
 // Used by `createProjectBillingInvoices` (sales.service.ts).
 
 /** One ACRN of a contract line: what it funds and what it has billed. */

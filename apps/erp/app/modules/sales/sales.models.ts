@@ -1884,11 +1884,11 @@ export const itemRentalRateValidator = z
   );
 
 // ----------------------------------------------------------------------
-// Customer contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III): the header, its
-// lines, edits to the invoice schedule, amendments, cancellation and Create
-// Contract from a sales order. Each enum array mirrors the DB enum of the
-// same name. Percentages on these forms are percent POINTS (10 = 10%); the
-// services divide by 100 before writing the 0–1 fraction the columns hold.
+// Customer contracts: the header, its lines, edits to the invoice schedule,
+// amendments, cancellation and Create Contract from a sales order. Each enum
+// array mirrors the DB enum of the same name. Percentages on these forms are
+// percent POINTS (10 = 10%); the services divide by 100 before writing the 0–1
+// fraction the columns hold.
 
 type Enums = Database["public"]["Enums"];
 

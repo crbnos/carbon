@@ -53,14 +53,13 @@
     "!contrib/building/examples/**/*.tsx",
     "!contrib/building/examples/**/*.css",
     "!contrib/building/examples/**/*.webmanifest",
-    // Agent guides: every AGENTS.md, the rules, the skills and .ai's docs.
+    // Agent guides: every AGENTS.md, the rules and the skills.
     "!**/AGENTS.md",
     "!BACKWARD_COMPATIBILITY.md",
     "!.claude/rules/**/*.md",
     "!apps/**/docs/*.md",
     "!packages/**/docs/*.md",
     "!.claude/skills/**/*.md",
-    "!.ai/docs/**/*.md",
     "/.vscode/",
     "docs/lib/*.generated.ts",
     "docs/.source/",

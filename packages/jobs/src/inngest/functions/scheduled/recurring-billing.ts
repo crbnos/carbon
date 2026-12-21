@@ -43,11 +43,10 @@ type DraftedInvoice = {
 
 /**
  * The one daily job for every recurring-invoice source — rental agreements
- * and AR contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III): draft what is due,
- * run invoice automation over the drafts, and send each owner one digest.
- * Lessee leases (`.ai/specs/implemented/2026-10-11-lessee-leases.md`) draft purchase
- * invoices that stay Draft for the buyer, and the job also reminds lease
- * owners of notice and end dates and expires leases that have run out.
+ * and AR contracts: draft what is due, run invoice automation over the drafts,
+ * and send each owner one digest. Lessee leases draft purchase invoices that
+ * stay Draft for the buyer, and the job also reminds lease owners of notice and
+ * end dates and expires leases that have run out.
  */
 export const recurringBillingFunction = inngest.createFunction(
   {

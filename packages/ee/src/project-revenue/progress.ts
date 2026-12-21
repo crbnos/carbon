@@ -3,9 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 // Percent Complete revenue and the contract loss provision (`PROJECT_REVENUE`).
-// Pure and client-safe, so the synthesizer and its tests agree. Spec:
-// `.ai/specs/implemented/2026-10-09-project-billing.md` (*Revenue and WIP relief*), plan
-// `.ai/plans/2026-10-09-project-billing-phase-4b.md` (decision R8).
+// Pure and client-safe, so the synthesizer and its tests agree.
 
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";

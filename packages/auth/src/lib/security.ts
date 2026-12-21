@@ -110,7 +110,7 @@ const originOf = (url: string | undefined) => {
 /**
  * The strict app policy: scripts run only when they carry this response's nonce
  * or are loaded by one that does ('strict-dynamic'), so injected markup cannot
- * run script. Why each exception exists is in .ai/plans/2026-09-28-csp-csrf.md.
+ * run script.
  */
 export function buildContentSecurityPolicy({
   nonce,

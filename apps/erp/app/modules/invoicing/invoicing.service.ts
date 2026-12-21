@@ -28087,7 +28087,6 @@ export function buildStripeCustomerInput(
 // The project charges of a purchase invoice: which lines debit a project
 // account, and which purchase order lines were already charged to a project
 // by their receipt (so the invoice writes only the price variance).
-// Spec: .ai/specs/2026-10-03-projects.md (Charging: the five entry points).
 
 export type InvoiceProjectCharge = {
   projectId: string;

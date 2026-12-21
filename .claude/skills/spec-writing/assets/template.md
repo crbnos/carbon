@@ -1,8 +1,6 @@
 # {Title}
 
-> Status: draft | in-progress | implemented
-> Author: {name}
-> Date: {YYYY-MM-DD}
+> Status: draft | in-progress | implemented Author: {name} Date: {YYYY-MM-DD}
 
 ## TLDR
 
@@ -10,8 +8,7 @@ One paragraph summary of what this spec proposes.
 
 ## Overview diagram
 
-One Mermaid diagram that explains the whole change. Choose its type with the
-table in `/spec-writing` Step 6. Replace this sample.
+One Mermaid diagram that explains the whole change. Choose its type with the table in `/spec-writing` Step 6. Replace this sample.
 
 ```mermaid
 flowchart LR
@@ -30,9 +27,9 @@ How we'll solve it.
 
 ### Design Decisions
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| {decision} | {choice} | {why} |
+| Decision   | Choice   | Rationale |
+| ---------- | -------- | --------- |
+| {decision} | {choice} | {why}     |
 
 ## Data Model Changes
 
@@ -63,16 +60,11 @@ New or modified service functions, route loaders/actions.
 
 ## Closest Sibling
 
-The existing record type users would call the same kind of thing (lease ↔
-rental agreement ↔ contract, sales order ↔ purchase order). List the files
-this feature copies: routes, `ui/` components, server functions. Each
-deviation from the sibling is a Design Decision. Write N/A only when no
-sibling exists, and say why.
+The existing record type users would call the same kind of thing (lease ↔ rental agreement ↔ contract, sales order ↔ purchase order). List the files this feature copies: routes, `ui/` components, server functions. Each deviation from the sibling is a Design Decision. Write N/A only when no sibling exists, and say why.
 
 ## UI Changes
 
-New or modified pages, forms, tables. Name the page archetype
-(`carbon-design` → `references/page-archetypes.md`) — the sibling's.
+New or modified pages, forms, tables. Name the page archetype (`carbon-design` → `references/page-archetypes.md`) — the sibling's.
 
 ## Acceptance Criteria
 
@@ -82,8 +74,8 @@ New or modified pages, forms, tables. Name the page archetype
 
 ## Risks
 
-| Risk | Severity | Mitigation |
-|------|----------|------------|
+| Risk   | Severity     | Mitigation   |
+| ------ | ------------ | ------------ |
 | {risk} | Low/Med/High | {mitigation} |
 
 ## Open Questions

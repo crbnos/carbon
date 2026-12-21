@@ -2213,8 +2213,7 @@ export async function upsertReportPin(
  * Manual accounting work — journal entries, period lock and close,
  * depreciation and recognition runs, intercompany matching and eliminations —
  * runs only after the company's accounting cutover. Before it, journals are
- * Provisional and count nowhere, so this work would have no effect
- * (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1).
+ * Provisional and count nowhere, so this work would have no effect.
  */
 export const ACCOUNTING_NOT_STARTED =
   "Set up accounting before you post journals, runs or period closes.";
@@ -2266,7 +2265,6 @@ export async function requireGroupAccountingCutover(
 }
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 // RPCs defined in migration 20260809184714_dimensional-pivot-reporting.sql.
 
 /**
@@ -12432,10 +12430,9 @@ export async function postDepreciationRun(
 }
 
 // ── Revenue recognition runs ─────────────────────────────────────────────────
-// Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I §1. Proposals are
-// built by the `propose-revenue-recognition-run` server function (shared with the Inngest job);
-// posting and deletion are human actions and live here, beside the
-// depreciation-run posters they mirror.
+// Proposals are built by the `propose-revenue-recognition-run` server function
+// (shared with the Inngest job); posting and deletion are human actions and
+// live here, beside the depreciation-run posters they mirror.
 
 export type RevenueRecognitionDimensionIds = {
   customer?: string;
@@ -25027,7 +25024,6 @@ export async function recalculateRevenueRecognitionRun(
 }
 
 // -- Tax codes, authorities and registrations --
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md.
 
 const TAX_CODE_COMPONENT_COLUMNS =
   "id, name, taxAuthorityId, taxPercent, recoverablePercent, sequence, isCompound, taxReceivedAccountId, taxPaidAccountId, effectiveDate, expirationDate";
@@ -25890,7 +25886,6 @@ export async function getTaxLiability(
 // month, then writes a new month row (`customerContractRevenue`) and the Cost
 // Relief rows. `synthesizeContractRevenue` runs after it and moves the month
 // row through the contract position, as for a planned month.
-// Plan: `.ai/plans/2026-10-09-project-billing-phase-4b.md` (decisions R1–R8).
 
 type ContractRevenueMethod =
   Database["public"]["Enums"]["contractRevenueMethod"];

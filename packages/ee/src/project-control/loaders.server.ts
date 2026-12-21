@@ -6,7 +6,6 @@
 //
 // Every read goes through the Kysely `db`, scoped by `companyId`, and covers
 // all the requested projects in one statement (never one query per project).
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5c.md (Task 12, C11, C12)
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";

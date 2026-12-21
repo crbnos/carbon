@@ -23,7 +23,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Use existing components: search `packages/react/src/` and `apps/erp/app/components/` before writing UI.
 - A new record type copies, file for file, the routes and UI of its closest sibling (sales order ↔ purchase order). Name it in spec and plan; ask before deviating.
 - Enter plan mode for a non-trivial task (3+ steps or an architectural decision). If something goes wrong, stop and re-plan.
-- Commit a plan (`.ai/plans/`), run log (`.ai/runs/*.md`) or review on its branch, and delete it before the PR is ready: CI fails a ready PR that adds one. The repo is public: write nothing private in one.
+- `.ai/` is git-ignored: a spec, plan, run log or research note there stays on your machine, and CI fails a PR that adds one. Copy what a reviewer needs into the PR body, and what must last into a test, a comment or a guide. Never name a `.ai/` file in code or a guide.
 - Send independent searches and reads in one message. Go in sequence only when a call needs another's result; never guess a parameter.
 - Use subagents to keep the main context clean: one task each.
 - Prove a change with the check that covers it, before you call it done:
@@ -87,7 +87,7 @@ pnpm db:check:backups        # would customer backups still restore
 - A guide (`AGENTS.md` beside the code) maps one module, package or feature folder: `apps/erp/app/modules/<module>/AGENTS.md`, `packages/<name>/AGENTS.md`, `packages/ee/src/<feature>/AGENTS.md`.
 - A feature guide (`docs/<feature>.md` beside the code) holds one feature. The nearest `AGENTS.md` lists it; read it on demand.
 - A pointer rule (`.claude/rules/feature-guides/<feature>.md`) loads for a feature's files elsewhere and names its guide.
-- Knowledge about one feature never goes in a rule. Specs: `.ai/specs/`. New module: `.ai/docs/module-conventions.md`. Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `tests/e2e/README.md`.
+- Knowledge about one feature never goes in a rule. New module: `.claude/rules/module-files.md`. Also `ci/checks/AGENTS.md`, `docs/content/AGENTS.md`, `tests/e2e/README.md`.
 
 Rules, by area:
 

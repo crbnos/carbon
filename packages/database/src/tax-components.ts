@@ -11,7 +11,6 @@
 // resolver writes the code's effective rate to a line's `taxPercent`; posting
 // splits the line's tax back into components and, on purchases, into a
 // recoverable share (to Tax Paid) and a non-recoverable share (into cost).
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md.
 
 import {
   applyRate,

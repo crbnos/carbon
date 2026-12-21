@@ -10,7 +10,6 @@
 // The readers read community tables and need no entitlement check.
 //
 // Reached only through `@carbon/ee/indirect-rates.server` (`./server.ts`).
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 7, B2, B12)
 
 import { posting } from "@carbon/api/postings.server";
 import { type Database, fetchAllFromTable } from "@carbon/database";

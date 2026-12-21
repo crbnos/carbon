@@ -579,11 +579,10 @@ export async function updateProjectStatus(
  * checked its open purchase order lines and jobs. Refuses while a borrow the
  * project owes or lent is not paid back, while the project holds project
  * stock, and, for Capitalize, while one of its assets is still Under
- * Construction (spec `.ai/specs/2026-10-03-projects.md` → Lifecycle). A
- * Contract project then relieves its Project WIP that no progress contract
- * line owns to cost of goods sold, dated the company's day
- * (`relieveProjectWipAtClose`, audit D11). Returns the close journal, null
- * when there was nothing to relieve.
+ * Construction. A Contract project then relieves its Project WIP that no
+ * progress contract line owns to cost of goods sold, dated the company's day
+ * (`relieveProjectWipAtClose`, audit D11). Returns the close journal, null when
+ * there was nothing to relieve.
  */
 export async function closeProject(
   db: Kysely<KyselyDatabase>,
@@ -5585,7 +5584,6 @@ export async function getCostByClin(
 // Submits one week of an employee's timesheet. Standard mode keeps Phase 1a
 // `submitTimesheetEntries`. DCAA mode adds the review check, the total-time
 // check against the timecards and the certification row.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Timekeeping).
 
 export const TIMESHEET_REVIEW_PENDING =
   "Review the changes to your timesheet first";
@@ -5764,7 +5762,6 @@ export async function submitTimesheetWeek(
 // behavior exactly. DCAA mode adds the entry window, the late reason, charge
 // restrictions, supervisor entry on a recorded absence, Pending Employee
 // Review and the correction trail.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Timekeeping).
 
 export const TIMESHEET_FUTURE_DATE = "Time cannot be entered for a future date";
 export const TIMESHEET_LATE_REASON_REQUIRED =
@@ -16040,7 +16037,6 @@ export function pegMovesForSettledActions(
 // (resolveProjectPostingAccount). The poster also writes one
 // fixedAssetCipCost row per cost, and raises the asset's acquisitionCost.
 // Capitalization (post-asset-transfer `capitalizeCip`) sums these rows.
-// Spec: .ai/specs/2026-10-03-projects.md (Capital projects).
 
 export type ProjectCipSourceType =
   | "Timesheet"
@@ -16622,7 +16618,6 @@ export function paybackVariance(
 // element accept the charge, and the projectLedger row it writes.
 // The SQL function `project_posting_account` (migration *_projects-functions.sql)
 // mirrors `resolveProjectPostingAccount` for the SQL posting paths.
-// Spec: .ai/specs/2026-10-03-projects.md (Cost treatment → posting account).
 
 export type ProjectPostingProject = {
   id: string;
@@ -17934,7 +17929,6 @@ export function reverseBillableItem(
 }
 
 // ─── Contract billing: Time & Materials items at posting ─────────────────────
-// Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 8, P1, P8, P15).
 // Posting writes Time & Materials items only. Cost Plus items come only from
 // the commercial generator (`@carbon/ee/project-revenue.server`), so a Cost
 // Plus line bills nothing without commercial code.
@@ -18512,8 +18506,6 @@ export async function generateTimeAndMaterialsItems(
 // In DCAA mode an exempt employee's week is diluted (`planDilution`): each
 // entry costs hours × rate × the week's factor, and a later change to the
 // week re-dilutes its posted entries by posting the difference.
-// Spec: .ai/specs/2026-10-03-projects.md (Charging: the five entry points);
-// .ai/specs/implemented/2026-10-09-government-contracting.md (Dilution for exempt staff).
 
 export type TimesheetPostingEntry = {
   id: string;

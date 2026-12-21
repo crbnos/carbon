@@ -5,7 +5,6 @@
 // The pure builders of the Incurred Cost Electronic (ICE) schedules
 // (Government Contracting 5b). They read nothing: `ice.server.ts` loads their
 // input with the rate run's readers, and the CSV route encodes their output.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 14, B15)
 
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";

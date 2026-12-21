@@ -81,7 +81,6 @@ pnpm exec turbo run typecheck --filter=erp
 - Inspection hold: `apps/erp/app/modules/quality/docs/inspection-system.md`
 - Lineage graph: `apps/erp/app/modules/inventory/docs/traceability-model.md`
 - Kanbans: `apps/erp/app/modules/inventory/docs/kanban-system.md`
-- Counting tracked units: `.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md`
 
 ## Feature guides
 
