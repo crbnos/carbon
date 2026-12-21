@@ -6981,11 +6981,15 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
  * company requires one, or when the location is not one of the supplier's.
  *
  * @param contactId - The contact's id (not the supplier contact's).
+ * @param supplierContactId - The supplier contact to change, for a contact
+ *   linked to several suppliers. Left out, a location is saved for its own
+ *   supplier, and custom fields without a location for every one.
  * @mcp
  */
 export const updateSupplierContact = defineServiceFn({
   input: z.looseObject({
     contactId: z.string(),
+    supplierContactId: z.string().optional(),
     contact: z.looseObject({
       id: z.string().optional(),
       contactId: z.string().optional(),
@@ -7014,6 +7018,7 @@ export const updateSupplierContact = defineServiceFn({
     const settled = await ctx.transaction((tx) =>
       service.updateSupplierContact(tx.asSystem.pg, companyId, {
         contactId: input.contactId,
+        supplierContactId: input.supplierContactId,
         contact: input.contact,
         supplierLocationId: input.supplierLocationId,
         customFields: input.customFields

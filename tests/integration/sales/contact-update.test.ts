@@ -98,6 +98,7 @@ async function contact(
   });
   return {
     contactId: id("person"),
+    linkId: id("link"),
     first: id("location-1"),
     second: id("location-2")
   };
@@ -127,6 +128,66 @@ async function stored(company: Company, party: Party, contactId: string) {
   return { ...person, ...link };
 }
 
+/** Links the contact to a second customer or supplier too, as a quoting
+ *  integration does when it reuses a contact it finds by email. */
+async function linkToTwin(
+  company: Company,
+  party: Party,
+  contactId: string,
+  locationId: string | null = null
+) {
+  const twinId = `${company.prefix}-${party}-twin`;
+  const twin = {
+    id: twinId,
+    readableId: twinId,
+    name: twinId,
+    companyId: company.companyId
+  };
+  const link = {
+    id: `${twinId}-link`,
+    contactId,
+    companyId: company.companyId,
+    customFields: JSON.stringify({ grade: "A" })
+  };
+  await seed(company, async (trx) => {
+    if (party === "customer") {
+      await trx.insertInto("customer").values(twin).execute();
+      await trx
+        .insertInto("customerContact")
+        .values({ ...link, customerId: twinId, customerLocationId: locationId })
+        .execute();
+    } else {
+      await trx.insertInto("supplier").values(twin).execute();
+      await trx
+        .insertInto("supplierContact")
+        .values({ ...link, supplierId: twinId, supplierLocationId: locationId })
+        .execute();
+    }
+  });
+  return link.id;
+}
+
+/** The contact's links by id, each with its location and custom fields. */
+async function links(company: Company, party: Party, contactId: string) {
+  const rows =
+    party === "customer"
+      ? await company.db
+          .selectFrom("customerContact")
+          .select(["id", "customerLocationId as at", "customFields"])
+          .where("contactId", "=", contactId)
+          .where("companyId", "=", company.companyId)
+          .execute()
+      : await company.db
+          .selectFrom("supplierContact")
+          .select(["id", "supplierLocationId as at", "customFields"])
+          .where("contactId", "=", contactId)
+          .where("companyId", "=", company.companyId)
+          .execute();
+  return Object.fromEntries(
+    rows.map(({ id, at, customFields }) => [id, { at, customFields }])
+  );
+}
+
 type Ctx = Parameters<typeof updateCustomerContact>[0];
 
 /** Each party's update, with its location under the party's own key. */
@@ -136,26 +197,30 @@ const updates = {
     contactId: string,
     fields: Record<string, string | null | undefined>,
     locationId?: string,
-    customFields?: Record<string, string>
+    customFields?: Record<string, string>,
+    linkId?: string
   ) =>
     updateCustomerContact(ctx, {
       contactId,
       contact: fields,
       ...(locationId ? { customerLocationId: locationId } : {}),
-      ...(customFields ? { customFields } : {})
+      ...(customFields ? { customFields } : {}),
+      ...(linkId ? { customerContactId: linkId } : {})
     }),
   supplier: (
     ctx: Ctx,
     contactId: string,
     fields: Record<string, string | null | undefined>,
     locationId?: string,
-    customFields?: Record<string, string>
+    customFields?: Record<string, string>,
+    linkId?: string
   ) =>
     updateSupplierContact(ctx, {
       contactId,
       contact: fields,
       ...(locationId ? { supplierLocationId: locationId } : {}),
-      ...(customFields ? { customFields } : {})
+      ...(customFields ? { customFields } : {}),
+      ...(linkId ? { supplierContactId: linkId } : {})
     })
 };
 
@@ -289,61 +354,122 @@ describe.each(["customer", "supplier"] as const)(
       });
     });
 
-    // A quoting integration reuses a contact it finds by email, so one contact
-    // can be linked to two customers.
     test(`moves the contact at the location's ${party} only`, async ({
       as,
       company
     }) => {
-      const { contactId, second } = await contact(company, party);
-      const twinId = `${company.prefix}-${party}-twin`;
-      const twin = {
-        id: twinId,
-        readableId: twinId,
-        name: twinId,
-        companyId: company.companyId
-      };
-      const link = { contactId, companyId: company.companyId };
-      await seed(company, async (trx) => {
-        if (party === "customer") {
-          await trx.insertInto("customer").values(twin).execute();
-          await trx
-            .insertInto("customerContact")
-            .values({ ...link, customerId: twinId })
-            .execute();
-        } else {
-          await trx.insertInto("supplier").values(twin).execute();
-          await trx
-            .insertInto("supplierContact")
-            .values({ ...link, supplierId: twinId })
-            .execute();
-        }
-      });
+      const { contactId, linkId, second } = await contact(company, party);
+      const twinLinkId = await linkToTwin(company, party, contactId);
 
       const result = await updates[party](as.system(), contactId, {}, second);
 
       expect(result).toBeOk({ id: contactId });
-      const links =
-        party === "customer"
-          ? await company.db
-              .selectFrom("customerContact")
-              .select(["customerId as partyId", "customerLocationId as at"])
-              .where("contactId", "=", contactId)
-              .where("companyId", "=", company.companyId)
-              .execute()
-          : await company.db
-              .selectFrom("supplierContact")
-              .select(["supplierId as partyId", "supplierLocationId as at"])
-              .where("contactId", "=", contactId)
-              .where("companyId", "=", company.companyId)
-              .execute();
-      expect(
-        Object.fromEntries(links.map((row) => [row.partyId, row.at]))
-      ).toEqual({
-        [party === "customer" ? company.customerId : company.supplierId]:
-          second,
-        [twinId]: null
+      expect(await links(company, party, contactId)).toEqual({
+        [linkId]: { at: second, customFields: ADA.customFields },
+        [twinLinkId]: { at: null, customFields: { grade: "A" } }
       });
+    });
+
+    // The edit form names the link it opened and sends its location back,
+    // here one of the other party's that an earlier save put on both links.
+    test(`saves the link named, not the one of the location's ${party}`, async ({
+      as,
+      company
+    }) => {
+      const { contactId, linkId, first } = await contact(company, party);
+      const twinLinkId = await linkToTwin(company, party, contactId, first);
+
+      const result = await updates[party](
+        as.system(),
+        contactId,
+        {},
+        first,
+        { grade: "B" },
+        twinLinkId
+      );
+
+      expect(result).toBeOk({ id: contactId });
+      expect(await links(company, party, contactId)).toEqual({
+        [linkId]: { at: first, customFields: ADA.customFields },
+        [twinLinkId]: { at: first, customFields: { grade: "B" } }
+      });
+    });
+
+    test("saves custom fields sent alone on the link named only", async ({
+      as,
+      company
+    }) => {
+      const { contactId, linkId, first } = await contact(company, party);
+      const twinLinkId = await linkToTwin(company, party, contactId);
+
+      const result = await updates[party](
+        as.system(),
+        contactId,
+        {},
+        undefined,
+        { grade: "B" },
+        twinLinkId
+      );
+
+      expect(result).toBeOk({ id: contactId });
+      expect(await links(company, party, contactId)).toEqual({
+        [linkId]: { at: first, customFields: ADA.customFields },
+        [twinLinkId]: { at: null, customFields: { grade: "B" } }
+      });
+    });
+
+    test(`refuses to move the link named to another ${party}'s location`, async ({
+      as,
+      company
+    }) => {
+      const { contactId, linkId, first, second } = await contact(
+        company,
+        party
+      );
+      const twinLinkId = await linkToTwin(company, party, contactId, first);
+
+      const result = await updates[party](
+        as.system(),
+        contactId,
+        { title: null },
+        second,
+        undefined,
+        twinLinkId
+      );
+
+      expect(result).toBeRefused({
+        category: "rule",
+        message: "Location not found"
+      });
+      expect((await stored(company, party, contactId)).title).toBe("Buyer");
+      expect(await links(company, party, contactId)).toEqual({
+        [linkId]: { at: first, customFields: ADA.customFields },
+        [twinLinkId]: { at: first, customFields: { grade: "A" } }
+      });
+    });
+
+    test("refuses a link that is not the contact's", async ({
+      as,
+      company,
+      otherCompany
+    }) => {
+      const { contactId } = await contact(company, party);
+      const foreign = await contact(otherCompany, party);
+
+      const result = await updates[party](
+        as.system(),
+        contactId,
+        { title: null },
+        undefined,
+        undefined,
+        foreign.linkId
+      );
+
+      expect(result).toBeRefused({
+        category: "notFound",
+        message: `${party === "customer" ? "Customer" : "Supplier"} contact not found`
+      });
+      expect((await stored(company, party, contactId)).title).toBe("Buyer");
     });
 
     // Each clear alone leaves a name or an email; both together leave neither.

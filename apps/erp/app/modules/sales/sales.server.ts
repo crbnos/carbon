@@ -8895,6 +8895,9 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
  *
  * @param contactId - The contact record to change, not the customer
  *   contact link.
+ * @param customerContactId - The customer contact link to change, for a
+ *   contact linked to several customers. Left out, a location is saved for
+ *   its own customer, and custom fields without a location for every one.
  * @param contact - The person: name, title, email and phone numbers.
  *
  * @mcp
@@ -8902,6 +8905,7 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
 export const updateCustomerContact = defineServiceFn({
   input: z.looseObject({
     contactId: z.string(),
+    customerContactId: z.string().optional(),
     contact: z.looseObject({
       id: z.string().optional(),
       contactId: z.string().optional(),
@@ -8930,6 +8934,7 @@ export const updateCustomerContact = defineServiceFn({
     const settled = await ctx.transaction((tx) =>
       service.updateCustomerContact(tx.asSystem.pg, companyId, {
         contactId: input.contactId,
+        customerContactId: input.customerContactId,
         contact: input.contact,
         customerLocationId: input.customerLocationId,
         customFields: input.customFields

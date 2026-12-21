@@ -3490,13 +3490,21 @@ export async function updateSupplierContact(
   companyId: string,
   supplierContact: {
     contactId: string;
+    /** The link to write, for a contact with several. Left out, a location
+     *  picks the link of its own supplier, and custom fields alone go to all. */
+    supplierContactId?: string;
     contact: ContactPerson;
     supplierLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
-  const { contactId, contact, supplierLocationId, customFields } =
-    supplierContact;
+  const {
+    contactId,
+    supplierContactId,
+    contact,
+    supplierLocationId,
+    customFields
+  } = supplierContact;
   // Locked, so an update that clears another field at the same time is seen
   // by the name and email check.
   const stored = await db
@@ -3504,18 +3512,21 @@ export async function updateSupplierContact(
     .select(["firstName", "lastName", "email"])
     .where("id", "=", contactId)
     .where("companyId", "=", companyId)
-    .where((eb) =>
-      eb.exists(
-        eb
-          .selectFrom("supplierContact")
-          .select("supplierContact.id")
-          .where("supplierContact.contactId", "=", contactId)
-          .where("supplierContact.companyId", "=", companyId)
-      )
-    )
     .forUpdate()
     .executeTakeFirst();
-  if (!stored) return null;
+  let links = await db
+    .selectFrom("supplierContact")
+    .select(["id", "supplierId", "supplierLocationId"])
+    .where("contactId", "=", contactId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (!stored || links.length === 0) return null;
+  if (supplierContactId !== undefined) {
+    links = links.filter((link) => link.id === supplierContactId);
+    if (links.length === 0) {
+      throw new NotFoundRefusal({ message: "Supplier contact not found" });
+    }
+  }
 
   // Only the person's own columns. A form sends a blank field as undefined.
   const person = sanitize(
@@ -3541,24 +3552,23 @@ export async function updateSupplierContact(
     throw new RuleRefusal({ message: SUPPLIER_CONTACT_EMAIL_REQUIRED });
   }
 
-  let supplierId: string | undefined;
-  if (supplierLocationId !== undefined) {
-    // One of the contact's supplier's locations, as on insert.
+  // The link named can already hold another supplier's location, which the edit
+  // form sends back with the rest: kept, so the edit still saves.
+  const keepsLocation =
+    supplierContactId !== undefined &&
+    links[0]?.supplierLocationId === supplierLocationId;
+  if (supplierLocationId !== undefined && !keepsLocation) {
     const location = await db
       .selectFrom("supplierLocation")
-      .innerJoin(
-        "supplierContact",
-        "supplierContact.supplierId",
-        "supplierLocation.supplierId"
-      )
-      .select("supplierLocation.supplierId")
-      .where("supplierLocation.id", "=", supplierLocationId)
-      .where("supplierLocation.companyId", "=", companyId)
-      .where("supplierContact.contactId", "=", contactId)
-      .where("supplierContact.companyId", "=", companyId)
+      .select("supplierId")
+      .where("id", "=", supplierLocationId)
+      .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!location) throw new RuleRefusal({ message: "Location not found" });
-    supplierId = location.supplierId;
+    // One of the supplier's own locations, as on insert.
+    links = links.filter((link) => link.supplierId === location?.supplierId);
+    if (links.length === 0) {
+      throw new RuleRefusal({ message: "Location not found" });
+    }
   }
 
   if (Object.keys(person).length > 0) {
@@ -3569,21 +3579,21 @@ export async function updateSupplierContact(
       .where("companyId", "=", companyId)
       .execute();
   }
-  // Left out, the location and custom fields keep their values. A contact can
-  // be linked to several suppliers: a location is saved at its own.
-  const link = {
+  // Left out, the location and custom fields keep their values.
+  const linkFields = {
     ...(customFields ? { customFields } : {}),
     ...(supplierLocationId !== undefined ? { supplierLocationId } : {})
   };
-  if (Object.keys(link).length > 0) {
+  if (Object.keys(linkFields).length > 0) {
     await db
       .updateTable("supplierContact")
-      .set(link)
-      .where("contactId", "=", contactId)
-      .where("companyId", "=", companyId)
-      .$if(supplierId !== undefined, (qb) =>
-        qb.where("supplierId", "=", supplierId!)
+      .set(linkFields)
+      .where(
+        "id",
+        "in",
+        links.map((link) => link.id)
       )
+      .where("companyId", "=", companyId)
       .execute();
   }
   return { id: contactId };
@@ -3622,12 +3632,24 @@ export async function updateSupplierLocation(
     .executeTakeFirst();
   if (!location) return null;
 
-  await db
-    .updateTable("address")
-    .set(sanitize(address))
-    .where("id", "=", addressId)
-    .where("companyId", "=", companyId)
-    .execute();
+  const fields = sanitize(
+    pick(address, [
+      "addressLine1",
+      "addressLine2",
+      "city",
+      "stateProvince",
+      "countryCode",
+      "postalCode"
+    ])
+  );
+  if (Object.keys(fields).length > 0) {
+    await db
+      .updateTable("address")
+      .set(fields)
+      .where("id", "=", addressId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   return { id: addressId };
 }
 
