@@ -33844,6 +33844,74 @@ async function consumeTrackedEntitiesIntoOperation(
 }
 
 /**
+ * Refuses a give-back of a part whose newest Consume did not put it into this
+ * unit on this job material. The same item can be on several lines of a job,
+ * so the line the caller names is checked against the lineage: booked against
+ * the wrong one, the two lines' `quantityIssued` drift apart. A Consume that
+ * names no line (an old record) passes.
+ */
+async function assertConsumedOnMaterial(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    materialId: string;
+    parentTrackedEntityId: string;
+    trackedEntities: { id: string; readableId: string | null }[];
+  }
+) {
+  const { companyId, materialId, parentTrackedEntityId, trackedEntities } =
+    args;
+  const consumes = await trx
+    .selectFrom("trackedActivityInput as input")
+    .innerJoin("trackedActivity as a", (join) =>
+      join
+        .onRef("a.id", "=", "input.trackedActivityId")
+        .onRef("a.companyId", "=", "input.companyId")
+    )
+    .distinctOn("input.trackedEntityId")
+    .select((eb) => [
+      "input.trackedEntityId",
+      sql<string | null>`a.attributes->>'Job Material'`.as("materialId"),
+      eb
+        .exists(
+          eb
+            .selectFrom("trackedActivityOutput as output")
+            .select("output.trackedActivityId")
+            .whereRef("output.trackedActivityId", "=", "a.id")
+            .where("output.trackedEntityId", "=", parentTrackedEntityId)
+            .where("output.companyId", "=", companyId)
+        )
+        .as("intoParent")
+    ])
+    .where(
+      "input.trackedEntityId",
+      "in",
+      trackedEntities.map((entity) => entity.id)
+    )
+    .where("input.companyId", "=", companyId)
+    .where("a.type", "=", "Consume")
+    .orderBy("input.trackedEntityId")
+    .orderBy("a.createdAt", "desc")
+    .execute();
+  const consumeOf = new Map(consumes.map((row) => [row.trackedEntityId, row]));
+
+  for (const entity of trackedEntities) {
+    const name = entity.readableId ?? entity.id;
+    const consume = consumeOf.get(entity.id);
+    if (!consume?.intoParent) {
+      throw new ValidationRefusal({
+        message: `${name} was not consumed into this unit`
+      });
+    }
+    if (consume.materialId && consume.materialId !== materialId) {
+      throw new ValidationRefusal({
+        message: `${name} was consumed on another line of this job. Unconsume it from that line.`
+      });
+    }
+  }
+}
+
+/**
  * Older serial completions have Complete/Produce genealogy without an
  * Operation marker. A serial must account for exactly one output unit.
  */
@@ -38723,23 +38791,22 @@ export async function issueMaterial(
       await db.transaction().execute(async (trx) => {
         // Provisional before the company's accounting cutover, Posted after it.
         const postingStatus = await journalPostingStatus(trx, companyId);
+        const childIds = children.map((child) => child.trackedEntityId);
+        // Locked before the status is read (id order, as an issue takes
+        // them): two give-backs of one part must not both return it.
         const trackedEntities = await trx
           .selectFrom("trackedEntity")
-          .where(
-            "id",
-            "in",
-            children.map((child) => child.trackedEntityId)
-          )
+          .where("id", "in", childIds)
           .where("companyId", "=", companyId)
           .selectAll()
+          .orderBy("id")
+          .forUpdate()
           .execute();
 
         // Newest first: a unit returns to the bin of its latest consumption.
         const itemLedgers = await trx
           .selectFrom("itemLedger")
-          .where("trackedEntityId", "in", [
-            ...children.map((child) => child.trackedEntityId)
-          ])
+          .where("trackedEntityId", "in", childIds)
           .where("companyId", "=", companyId)
           .orderBy("createdAt", "desc")
           .selectAll()
@@ -38750,10 +38817,17 @@ export async function issueMaterial(
         }
 
         if (trackedEntities.some((entity) => entity.status !== "Consumed")) {
-          throw new Error(
-            "Tracked entities must be in Consumed status to unconsume"
-          );
+          throw new ConflictRefusal({
+            message: "Tracked entities must be in Consumed status to unconsume"
+          });
         }
+
+        await assertConsumedOnMaterial(trx, {
+          companyId,
+          materialId,
+          parentTrackedEntityId,
+          trackedEntities
+        });
 
         const jobMaterial = await trx
           .selectFrom("jobMaterial")
@@ -38945,18 +39019,11 @@ export async function issueMaterial(
 
         const totalChildQuantity = roundedChildTotal(children);
 
-        const currentQuantityIssued = round(
-          Number(jobMaterial?.quantityIssued) || 0
-        );
-        const newQuantityIssued = round(
-          currentQuantityIssued - totalChildQuantity
-        );
-
         await trx
           .updateTable("jobMaterial")
-          .set({
-            quantityIssued: newQuantityIssued
-          })
+          .set((eb) => ({
+            quantityIssued: sql<number>`greatest(0, coalesce(${eb.ref("quantityIssued")}, 0) - ${totalChildQuantity})`
+          }))
           .where("id", "=", materialId)
           .where("companyId", "=", companyId)
           .execute();

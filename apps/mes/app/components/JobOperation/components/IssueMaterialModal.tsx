@@ -80,6 +80,7 @@ import {
   addRow,
   type BatchRow,
   editRow,
+  inputsOfMaterial,
   removeRow,
   type RowEdits,
   type SerialRow,
@@ -152,6 +153,7 @@ type IssueMaterialModalProps = {
   // parent (where all units share one lot entity). Omitted by the operation view.
   jobOperationStepId?: string;
   unitNumber?: number;
+  // Every part inside the parent unit, whichever line consumed it.
   trackedInputs?: TrackedInput[];
   open?: boolean;
   onClose: () => void;
@@ -194,13 +196,17 @@ function IssueMaterialBody({
   parentOnHold = false,
   jobOperationStepId,
   unitNumber,
-  trackedInputs = [],
+  trackedInputs: unitInputs,
   onClose
 }: Omit<IssueMaterialModalProps, "open">) {
   const { carbon } = useCarbon();
   const { t } = useLingui();
   const [items] = useItems();
   const numberFormatter = useNumberFormatter(SCALE_FORMAT);
+  const trackedInputs = useMemo(
+    () => inputsOfMaterial(unitInputs ?? [], material?.id),
+    [unitInputs, material?.id]
+  );
 
   // Item selection state
   const [selectedItemId, setSelectedItemId] = useState<string>(
