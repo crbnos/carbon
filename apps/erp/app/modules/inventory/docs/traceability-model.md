@@ -82,10 +82,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Batch split identity: `.ai/specs/implemented/2026-08-04-batch-split-identity-flip.md`
-- Lot merge: `.ai/specs/implemented/2026-09-16-batch-materials-and-output-lots.md`
-- Scrap and unscrap: `.ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md`
-- Return of picked material: `.ai/specs/implemented/2026-08-04-picked-material-return-timing.md`
 - Number scales: `.claude/rules/numeric-precision.md`
 
 ## Code outside this folder

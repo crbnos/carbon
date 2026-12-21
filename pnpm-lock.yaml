@@ -49,6 +49,9 @@ catalogs:
     '@lingui/core':
       specifier: 6.9.0
       version: 6.9.0
+    '@lingui/message-utils':
+      specifier: 6.9.0
+      version: 6.9.0
     '@lingui/react':
       specifier: 6.9.0
       version: 6.9.0
@@ -3086,6 +3089,9 @@ importers:
       '@lingui/core':
         specifier: 'catalog:'
         version: 6.9.0(@babel/core@7.29.6)(babel-plugin-macros@3.1.0)
+      '@lingui/message-utils':
+        specifier: 'catalog:'
+        version: 6.9.0
       '@lingui/react':
         specifier: 'catalog:'
         version: 6.9.0(@babel/core@7.29.6)(babel-plugin-macros@3.1.0)(react@18.3.1)

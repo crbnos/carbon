@@ -9,8 +9,8 @@ import { buildServiceFnTools, routerLeaves } from "./service-fn-metadata";
 
 /**
  * The published manifest: every `@mcp` service function the ERP router
- * reaches, with each id input's lookup. `generate-mcp` and `check-manifest`
- * both build it here, so the digest they compare cannot differ by construction.
+ * reaches, with each id input's lookup. `generate-mcp` builds it here, and its
+ * digest from it.
  */
 export async function buildManifest(): Promise<ManifestEntry[]> {
   using open = openRouterProgram();

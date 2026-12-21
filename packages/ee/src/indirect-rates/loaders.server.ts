@@ -5,7 +5,6 @@
 // Readers that build the rate engine's input (Government Contracting 5b).
 // Each reader is one SQL statement over the privileged Kysely client, so every
 // query filters on `companyId` itself.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 8, B2, B14)
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { fiscalYearAndPeriodFor, MONTH_NUMBER } from "@carbon/utils/accounting";
@@ -189,7 +188,7 @@ export async function loadGlCells(
 
 /**
  * YTD project ledger cost of the burdened cost objectives, by objective and
- * base bucket (B2). Burden rows feed no base. The LaborHours bucket carries
+ * base bucket. Burden rows feed no base. The LaborHours bucket carries
  * hours, not dollars.
  */
 export async function loadProjectCells(
@@ -257,7 +256,7 @@ export function toProjectCells(
   return [...cells.values()];
 }
 
-/** The debit-positive YTD total of `accountDefault.overheadAbsorptionAccount` (B7). */
+/** The debit-positive YTD total of `accountDefault.overheadAbsorptionAccount`. */
 export async function loadAbsorbedOverhead(
   db: Db,
   { companyId, from, to }: { companyId: string; from: string; to: string }
@@ -304,8 +303,8 @@ type ElementGroup = {
 
 /**
  * YTD project ledger cost of each element (null = project level) of the
- * burdened cost objectives, by base bucket (B8). Burden rows feed no base.
- * `absorbedOverhead` is the element's Overhead rows (B7).
+ * burdened cost objectives, by base bucket. Burden rows feed no base.
+ * `absorbedOverhead` is the element's Overhead rows.
  */
 export async function loadElementCells(
   db: Db,
@@ -368,7 +367,7 @@ export function toElementCells(groups: ElementGroup[]): ElementCells[] {
 }
 
 /**
- * Σ Burden rows of the fiscal year by project, element, pool and flag (B8),
+ * Σ Burden rows of the fiscal year by project, element, pool and flag,
  * over the same window as the target they are netted against.
  *
  * A period run's target is the YTD burden through its period, so it counts

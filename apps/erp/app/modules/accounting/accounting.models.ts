@@ -128,7 +128,6 @@ export const financialReportParamsValidator = z.object({
 });
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 
 export const analyticsReportKeys = [
   "revenue",
@@ -1433,8 +1432,7 @@ export const taxCodeReadersGate = [
   { "invoicing.creditMemos": "View" },
   { "invoicing.supplierCredits": "View" }
 ] as const;
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md. Every rate is a 0..1
-// fraction, as `taxPercent` is on document lines.
+// Every rate is a 0..1 fraction, as `taxPercent` is on document lines.
 
 export const taxCalculationTypes = Constants.public.Enums.taxCalculationType;
 

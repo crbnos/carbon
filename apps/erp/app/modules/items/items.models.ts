@@ -776,7 +776,7 @@ export const itemPlanningValidator = z
     deliveryDateControl: zfd.text(
       z.enum(deliveryDateControlTypes).nullable().optional()
     ),
-    // the ownership ladder's leaf override (spec §P1.3): this item at this
+    // the ownership ladder's leaf override: this item at this
     // location; empty = inherit item group → location → company default
     responsibleEmployee: zfd.text(z.string().optional()),
     // Projects Phase 2b: whether a project segment may draw this item's
@@ -1487,7 +1487,7 @@ export const changeNoticeAffectedItemChangeTypeValidator = z.object({
 });
 
 /**
- * Per-item revision cutover config (Q3): existence of the oldRev→newRev
+ * Per-item revision cutover config: existence of the oldRev→newRev
  * supersession is automatic at release; the user only tunes mode + dates here.
  */
 export const changeNoticeAffectedItemCutoverValidator = z.object({

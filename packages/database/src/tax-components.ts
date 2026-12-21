@@ -11,7 +11,6 @@
 // resolver writes the code's effective rate to a line's `taxPercent`; posting
 // splits the line's tax back into components and, on purchases, into a
 // recoverable share (to Tax Paid) and a non-recoverable share (into cost).
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md.
 
 import {
   applyRate,
@@ -364,7 +363,7 @@ export function receiptUnitCost(args: {
 
 /**
  * A credit made from a source document's lines, grouped into one memo per
- * tax rate (spec "Memo tax", grill 5: a memo has one code and one rate, so
+ * tax rate (a memo has one code and one rate, so
  * two rates means two memos). Rows with the same code group only at the same
  * rate — a code whose rate changed between two rows' dates is two rates — and
  * a row with no code groups with the other no-code rows of the same percent.
@@ -391,7 +390,7 @@ export function groupByTaxRate<T>(
 }
 
 /**
- * A memo's amounts from its net (spec "Memo tax"): the tax is computed
+ * A memo's amounts from its net: the tax is computed
  * forward from the net at the currency's decimals, never backwards from a
  * gross, and `amount` is the gross that hits AR or AP.
  */

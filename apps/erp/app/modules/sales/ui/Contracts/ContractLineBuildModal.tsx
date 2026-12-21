@@ -36,7 +36,7 @@ import { path } from "~/utils/path";
 import { contractLineBuildValidator } from "../../sales.models";
 
 /**
- * Build on a part CLIN (spec section 10.2), as a task's Create Job asks:
+ * Build on a part CLIN, as a task's Create Job asks:
  * the task, the quantity, the due date and the location. The job, its plan
  * line and its link to the CLIN follow from the line.
  */

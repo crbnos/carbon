@@ -4,7 +4,6 @@
 
 // Per-process batch compatibility rules: how strictly each BOM dimension gates
 // which job operations may share a batch run.
-// See .ai/specs/implemented/2026-08-21-job-operation-batching.md.
 
 export type BatchRuleLevel = "must" | "guide" | "ignore";
 
