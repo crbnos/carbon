@@ -542,12 +542,17 @@ async function sendNewCustomerNotification(
   );
 
   if (CarbonEdition === Edition.Cloud) {
-    trigger("onboard", {
-      type: "customer",
-      companyId,
-      userId,
-      plan: plan.data?.name
-    });
+    async.background(
+      () =>
+        trigger("onboard", {
+          type: "customer",
+          companyId,
+          userId,
+          plan: plan.data?.name
+        }),
+      (error) =>
+        log.error("Failed to start the onboarding job", { companyId, error })
+    );
   }
 }
 

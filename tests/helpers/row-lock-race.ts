@@ -87,6 +87,7 @@ export async function raceBehindRowLock<T>(
       | "trackedEntity"
       | "materialRequest"
       | "jobOperation"
+      | "jobMaterial"
       | "serviceJob"
       | "contact";
     id: string;

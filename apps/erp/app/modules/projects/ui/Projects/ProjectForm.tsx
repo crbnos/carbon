@@ -488,7 +488,7 @@ const ProjectForm = ({
 
 export default ProjectForm;
 
-/** A folded group of form fields (D14): the shared `FormFold`. */
+/** A folded group of form fields: the shared `FormFold`. */
 export const FormSection = FormFold;
 
 /** The company's active planning groups, read once when needed. */

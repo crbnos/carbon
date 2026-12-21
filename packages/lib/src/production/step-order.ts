@@ -27,7 +27,7 @@ export type StepOrderShortfall = {
 };
 
 // A Canceled predecessor is finished too: nothing moves its dependents to
-// Ready, so treating it as unfinished would block them for good (D9).
+// Ready, so treating it as unfinished would block them for good.
 const FINISHED = new Set(["Done", "Canceled"]);
 const NAMED = 3;
 

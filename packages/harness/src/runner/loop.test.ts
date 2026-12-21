@@ -417,7 +417,7 @@ describe("runLoop", () => {
 
   it("resumes a prior non-shipped run: concluded tasks are skipped, flags carried over", () => {
     // A prior run (e.g. before a crash / doer cap) left its plan in
-    // outcome.json — committed with the branch. Task 1 is already done.
+    // outcome.json, in the same worktree. Task 1 is already done.
     mkdirSync(join(dir, ".ai", "runs", "bug-1"), { recursive: true });
     writeFileSync(
       join(dir, ".ai", "runs", "bug-1", "outcome.json"),

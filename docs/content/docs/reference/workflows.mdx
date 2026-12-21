@@ -24,7 +24,9 @@ Every workflow has exactly one **Trigger** step, and it works one of two ways. T
 You pick the exact field you care about. Eleven record types can be watched — purchase orders, sales orders, jobs, items, material requests, receipts, shipments, quotes, suppliers, customers, and issues — each with its own short list of watched fields. A change to a field nobody watches starts nothing at all.
 </Callout>
 
-**Business moments.** Below the per-record events, the picker has one group headed **"Business moments"**. It lists ten points in Carbon's own flows: a job released or put on hold, a job operation completed, a quote sent or accepted, a receipt or shipment posted, a sales or purchase invoice posted, and a user keeping a sales order date that the [delivery date check](/docs/reference/sales-orders#delivery-date-check) says can't be met.
+**Business moments.** Below the per-record events, the picker has one group headed **"Business moments"**. It lists thirteen points in Carbon's own flows: a job released or put on hold, a job operation completed, a quote sent or accepted, a receipt or shipment posted, a kanban creating a stock transfer, a purchase requisition ordered or received, a sales or purchase invoice posted, and a user keeping a sales order date that the [delivery date check](/docs/reference/sales-orders#delivery-date-check) says can't be met.
+
+**"A purchase requisition is ordered"** fires once for each requisition a buyer puts on a purchase order, when its status becomes **Ordered**. The requisition's `createdBy` is the person who asked for it, so a Slack or Gmail step after it can tell them their part is on order. **"A purchase requisition is received"** fires when what was asked for has come in and the status becomes **Received**: the requisition's quantity, all of its purchase order line, or part of it before the line or the order was closed. Voiding the receipt, or raising the line's quantity past what came in, moves it back to **Ordered**. Closing an order with nothing received puts its requisitions back in the buyer queue.
 
 A <Term>business moment</Term> hands your workflow the *identity* of each record, not a copy of its fields; add a **Find** step when you need to read something the moment didn't name.
 
@@ -50,7 +52,18 @@ Seven kinds, in palette order:
 | **Find** | Looks a record up so later steps can use it. |
 | **Filter** | Keeps only the items in a list that match your rules. |
 
-**Actions** come in three families. Four create records (a job, an issue, a purchase order, or a sales order), each through the same service Carbon's own screens use, so sequences, defaults, and required fields behave identically. Ten update an existing record, one per watched record type. The last two are **"Notify someone"** and **"Call an outside URL"**.
+**Actions** come in four families. Four create records (a job, an issue, a purchase order, or a sales order), each through the same service Carbon's own screens use, so sequences, defaults, and required fields behave identically. **"Issue material to job"** takes stock from the job's location and issues it to the job's line for the item. Ten update an existing record, one per watched record type. The last two are **"Notify someone"** and **"Call an outside URL"**.
+
+### Issuing material to a job
+
+**"Issue material to job"** takes a job, an item and a quantity, plus an operation when the job has more than one line for the item. A batch item takes its batches in the item's [pick order](/docs/reference/shelf-life). The step's result says what it issued, such as *"Issued 5 EA of RM-100 (LOT-A, LOT-B) to J-001."* It never issues part of the quantity. The step fails, and changes nothing, when:
+
+- The job is not Planned, Ready, In Progress or Paused.
+- The item is serial-tracked: serial units are scanned at the station.
+- The quantity is more than the line still needs.
+- The location holds less than the quantity. For a batch item, only batches that are not expired, allocated, lineside or non-nettable count.
+
+A Make to Order line is never issued to. The workflow's owner needs Edit on Jobs.
 
 <Callout type="note" title="Updates are deliberately narrow">
 An update step can only set the fields Carbon lists for that record: an assignee, a due date, a reference, a priority. Statuses are not writable from a workflow, and there is no delete action of any kind. What a workflow can *watch* and what it can *write* are two different lists.
@@ -92,7 +105,7 @@ The **"Call an outside URL"** action sends an HTTP request, a <Term>webhook</Ter
 </FieldTable>
 
 <Callout type="warn" title="What the webhook step refuses to do">
-Plain `http` is rejected, and so is any address resolving to a private or link-local network, `localhost` and cloud metadata endpoints included. Redirects are not followed, the call gives up after ten seconds, and any answer that isn't a success status fails the step. Eight headers are set by Carbon and cannot be overridden. Carbon does not sign the request — if the receiving system needs to verify the caller, give it a shared secret in a header.
+Plain `http` is rejected, and so is any address resolving to a private or link-local network, `localhost` and cloud metadata endpoints included. A self-hosted install can open chosen private addresses with `WEBHOOK_ALLOWED_PRIVATE_ADDRESSES`, as for [webhooks](/docs/building/webhooks#private-addresses-on-a-self-hosted-install). Redirects are not followed, the call gives up after ten seconds, and any answer that isn't a success status fails the step. Eight headers are set by Carbon and cannot be overridden. Carbon does not sign the request — if the receiving system needs to verify the caller, give it a shared secret in a header.
 </Callout>
 
 ## Saving, publishing, and versions

@@ -116,7 +116,7 @@ describe("computeVerification", () => {
     });
   });
 
-  it("computes the spec's power margin constraint", () => {
+  it("computes a power margin constraint", () => {
     const elements = (consumed: number) => [
       element("SNS-20", "Parameter", {
         parameterSource: "Manual",

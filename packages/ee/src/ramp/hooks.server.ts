@@ -404,7 +404,7 @@ export async function rampHealthcheck(
     // The cost is deliberate: an install whose peer never appears hands Ramp
     // bills nobody will post, and this no longer surfaces that. The badge is a
     // boolean with no room to say why, and "broken" is the more misleading of
-    // the two answers. See `.ai/runs/2026-09-26-ramp-push-only-verification.md`.
+    // the two answers.
     return ownsCodingSurface ? linked.some(isCarbonConnection) : true;
   } catch (error) {
     // Ramp refuses a token outside the environment that issued it, such as a

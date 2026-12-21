@@ -46,6 +46,14 @@ msgstr "\"{column}\" ist erforderlich."
 msgid "(Inactive)"
 msgstr "(Inaktiv)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# ausgewähltes Los ist über sein Verfallsdatum hinaus.} other {# ausgewählte Lose sind über ihr Verfallsdatum hinaus.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# ausgewählte Seriennummer ist über ihr Verfallsdatum hinaus.} other {# ausgewählte Seriennummern sind über ihr Verfallsdatum hinaus.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# weiteren Lagerplatz anzeigen} other {# weitere Lagerplätze anzeigen}}"
@@ -858,6 +866,9 @@ msgstr "Wählen Sie, wie Carbon Sie erreicht."
 msgid "Choose Pass or Fail"
 msgstr "Bestanden oder Nicht bestanden auswählen"
 
+msgid "Choose stock that has not expired."
+msgstr "Wählen Sie Bestand, der nicht abgelaufen ist."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Wählen Sie den Arbeitsgang, der für diese Einheit geöffnet werden soll"
 
@@ -1335,6 +1346,9 @@ msgstr "Leere Arbeitsplätze"
 msgid "End Operations"
 msgstr "Arbeitsgänge beenden"
 
+msgid "Enter a reason below to record the override."
+msgstr "Geben Sie unten einen Grund ein, um die Übersteuerung zu erfassen."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Geben Sie den Wert jedes Fertigungsauftrags ein oder füllen Sie alle Fertigungsaufträge auf einmal aus der ersten Zeile. Leere Zeilen werden übersprungen."
 
@@ -1372,6 +1386,9 @@ msgstr "Abgelaufen"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Abgelaufen {0}"
+
+msgid "Expired stock selected"
+msgstr "Abgelaufener Bestand ausgewählt"
 
 msgid "Expires <0/>"
 msgstr "Läuft ab <0/>"
@@ -1743,6 +1760,9 @@ msgstr "{partName} entnehmen"
 
 msgid "Issue another material"
 msgstr "Weiteres Material entnehmen"
+
+msgid "Issue anyway"
+msgstr "Trotzdem entnehmen"
 
 msgid "Issue Material"
 msgstr "Material ausgeben"
@@ -2552,6 +2572,9 @@ msgstr "Nichts an diesem Arbeitsplatz geplant"
 msgid "Nothing to scrap"
 msgstr "Nichts zum Ausschuss"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Es wurde nichts entnommen. Mehr nur entnehmen, um ein Teil zu ersetzen."
+
 msgid "Notifications"
 msgstr "Benachrichtigungen"
 
@@ -2730,6 +2753,9 @@ msgstr "Überfällig"
 
 msgid "Overdue PMs?"
 msgstr "Überfällige Wartungen?"
+
+msgid "Override required"
+msgstr "Übersteuerung erforderlich"
 
 msgid "Parameters"
 msgstr "Parameter"
@@ -3831,11 +3857,20 @@ msgstr "Korrektur starten"
 msgid "Start Job"
 msgstr "Fertigungsauftrag starten"
 
+msgid "Start Labor"
+msgstr "Personal starten"
+
+msgid "Start Machine"
+msgstr "Maschine starten"
+
 msgid "Start maintenance"
 msgstr "Instandhaltung starten"
 
 msgid "Start or pause the operation"
 msgstr "Arbeitsgang starten oder unterbrechen"
+
+msgid "Start Setup"
+msgstr "Rüsten starten"
 
 msgid "Start work"
 msgstr "Arbeit beginnen"
@@ -4055,6 +4090,9 @@ msgstr "Die Prüfung wird als Bestanden markiert, und ihre Einheiten werden auf 
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Die Prüfung wird als Bestanden markiert. Ihre Einheiten werden auf Verfügbar gesetzt, außer den {fails}, die eine Stichprobe nicht bestanden haben; diese bleiben abgelehnt."
+
+msgid "The issue will go through with a warning."
+msgstr "Die Materialentnahme wird mit einer Warnung durchgeführt."
 
 msgid "the job"
 msgstr "der Fertigungsauftrag"
@@ -4477,9 +4515,9 @@ msgstr "Signatur hochgeladen"
 msgid "Uploaded: {0}"
 msgstr "Hochgeladen: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} wird hochgeladen"
 

@@ -93,7 +93,9 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
 ];
 
 /** LOT-ENC-2608 above expires in 30 days so the expiry chips show amber. */
-export const SHELF_LIVES: ShelfLifeSpec[] = [{ item: "ENC-ABS-19", days: 365 }];
+export const SHELF_LIVES: ShelfLifeSpec[] = [
+  { item: "ENC-ABS-19", days: 365, storageType: "Shelf" }
+];
 
 export const KANBAN_ITEMS: KanbanItemSpec[] = [
   { item: "FST-M8-SS", qty: 200, supplier: "Precision Fasteners Co" },

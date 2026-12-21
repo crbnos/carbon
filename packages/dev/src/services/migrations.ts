@@ -164,9 +164,12 @@ export async function applyBootstrapSql(root: string, db: DbTarget) {
  */
 export async function applyMigrations(
   root: string,
-  db: DbTarget
+  db: DbTarget,
+  /** A folder with `supabase/` holding the migrations to apply, in place of
+   *  packages/database: the test snapshot applies them a bucket at a time. */
+  { cwd = join(root, "packages/database") }: { cwd?: string } = {}
 ): Promise<{ applied: boolean }> {
-  const result = await migrateUp(root, db);
+  const result = await migrateUp(root, db, cwd);
   await grantQueueAccess(db);
   return result;
 }
@@ -202,7 +205,8 @@ async function grantQueueAccess(db: DbTarget) {
 
 async function migrateUp(
   root: string,
-  db: DbTarget
+  db: DbTarget,
+  cwd: string
 ): Promise<{ applied: boolean }> {
   const args = [
     "migration",
@@ -211,12 +215,17 @@ async function migrateUp(
     "--db-url",
     dbUrl(db, "supabase_admin")
   ];
-  const cwd = join(root, "packages/database");
 
   // Background services (PostgREST, Realtime) hold catalog locks that race
   // with CREATE POLICY / ALTER TABLE, so a deadlock is retried.
   const MAX_RETRIES = 3;
-  const execOpts = { cwd, reject: false, preferLocal: true };
+  // The CLI is packages/database's own, wherever the migrations are.
+  const execOpts = {
+    cwd,
+    reject: false,
+    preferLocal: true,
+    localDir: join(root, "packages/database")
+  };
   // Inferred from the call so `r` is the string-encoded result (not execa's
   // buffer overload) and is definitely assigned after the loop.
   let r = await execa("supabase", args, execOpts);
@@ -237,11 +246,7 @@ async function migrateUp(
       const repaired = await repairStaleMigrations(root, db);
       if (repaired > 0) {
         log.warn(`repaired ${repaired} stale migration(s) — retrying`);
-        const retry = await execa("supabase", args, {
-          cwd,
-          reject: false,
-          preferLocal: true
-        });
+        const retry = await execa("supabase", args, execOpts);
         if (retry.exitCode === 0) {
           return { applied: didApplyMigrations(retry) };
         }

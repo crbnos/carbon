@@ -17,6 +17,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 - A re-apply uses the dataset wipe (`applyDataset` with `wipeFirst`). It keeps the company's config (chart of accounts, units, sequences, payment terms, locations, journals and periods), because the tiers run against it.
 - A revert uses the restore wipe (`wipeAndLoad`). It deletes the config too, because the snapshot brings it back.
 - When a new table has a CHECK that needs one of several nullable FKs, add it to `PARENT_CHECK_TABLES` in `wipe.ts`. A first apply still works without it; every re-apply fails.
+- When a unique index counts a NULL foreign key as a value, add its table to `UNIQUE_INDEX_TABLES` in `wipe.ts`, even if no dataset seeds it: the FK-nulling pass makes two rows collide.
 - Keep `externalIntegrationMapping` in the dataset wipe's `PRESERVED_TABLES`: the template job's own marker, with its snapshot path, lives there.
 
 ### Dataset content
@@ -48,7 +49,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 
 - Run `pnpm db:migrate`, then `pnpm db:check:datasets`, before you commit a change to a tier, the data or the schema. The check reads the live schema.
 - Lower a floor in `coverage.ts` in the same change that removes data on purpose; measure and add a floor for a new table.
-- After a tier refactor, diff the `Seeded row counts` block of a seed against a known-good run, and compare the structural sums in `.ai/runs/2026-09-23-seed-baseline-satellite-structural.txt`.
+- After a tier refactor, diff the `Seeded row counts` block of a seed against a run from `main`.
 - When you add a status to a text-typed `COVERAGE` set, add it by hand.
 - Delete an authored journal's rows by hand before a re-apply when you changed it in the data: journals survive the wipe, and tier 09 adopts the old one.
 - Running `plan-company.ts` yourself under portless, set `NODE_EXTRA_CA_CERTS` to `~/.portless/ca.pem`; only the dev seed's spawn sets it for you.
@@ -92,7 +93,6 @@ No conformance check covers `packages/database/src/datasets/`. The pre-commit ho
 - `packages/database/src/datasets/AGENTS.md`
 - `packages/jobs/src/backups/AGENTS.md` (the restore wipe, `wipeAndLoad`)
 - `apps/erp/app/modules/service/docs/service-jobs.md`, `.claude/rules/workflow-database-migration.md`
-- Posted-document decisions: `.ai/specs/implemented/2026-09-22-demo-data-completeness.md`
 
 ## Code outside this folder
 

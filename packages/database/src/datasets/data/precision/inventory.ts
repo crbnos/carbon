@@ -104,7 +104,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
 
 /** LOT-BRG-2612 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
-  { item: "BRG-DBL-6205", days: 365 }
+  { item: "BRG-DBL-6205", days: 365, storageType: "Bin" }
 ];
 
 export const KANBAN_ITEMS: KanbanItemSpec[] = [

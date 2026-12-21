@@ -425,7 +425,7 @@ export async function requireAuthSession(
   // NIST 800-171 3.1.10 (session lock) / 3.1.11 (session termination) — enforced
   // only in a controlled (ITAR/CUI) environment. Console DEVICE sessions are
   // exempt: their lock is the operator pin-in (see console.server), and a shared
-  // shop-floor kiosk must not be force-logged-out mid-shift (spec D8).
+  // shop-floor kiosk must not be force-logged-out mid-shift.
   if (CONTROLLED_ENVIRONMENT && !authSession.console) {
     // Absolute cap (3.1.11): terminate — destroy the session, force full re-login.
     if (isSessionExpiredAbsolute(authSession)) {

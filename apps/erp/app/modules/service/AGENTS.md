@@ -75,8 +75,6 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Statuses, postings, RMA flow, MES, the grid: `apps/erp/app/modules/service/docs/service-jobs.md`
-- `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md`
-- `.ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md`
 
 ## Feature guides
 

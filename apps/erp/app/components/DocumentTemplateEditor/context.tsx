@@ -83,10 +83,11 @@ export interface SectionRef {
  */
 export const FOOTER_BLOCK_ID = "__footer__";
 
-/** A custom field available to insert (id + display name). */
+/** A custom field available to insert. */
 export interface CustomFieldRef {
   id: string;
   name: string;
+  table: string;
 }
 
 export interface TextFocus {
@@ -163,6 +164,8 @@ interface EditorData {
   sections: SectionRef[];
   /** Custom fields available to insert as blocks. */
   customFields: CustomFieldRef[];
+  /** Item custom fields a text can print as a variable. */
+  itemCustomFields: CustomFieldRef[];
   /** Real records the preview can render against. */
   previewEntities: PreviewEntity[];
   /** Company terms setting — seeds the Terms block when it has no content. */
@@ -243,6 +246,7 @@ export interface DocumentTemplateProps {
   initialFooterSectionId: string | null;
   sections: SectionRef[];
   customFields: CustomFieldRef[];
+  itemCustomFields?: CustomFieldRef[];
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
@@ -381,7 +385,8 @@ export function withHeaderPart(
 
 /** What is wrong with the draft: all of a template; only the edit, on one document. */
 export function draftProblems(
-  s: Pick<EditorState, "documentType" | "document" | "blocks" | "settings">
+  s: Pick<EditorState, "documentType" | "document" | "blocks" | "settings"> &
+    Partial<Pick<EditorData, "itemCustomFields">>
 ): TextProblem[] {
   const draft = { blocks: s.blocks, settings: s.settings };
   return s.document
@@ -390,7 +395,13 @@ export function draftProblems(
         s.document.template,
         diffDocumentEdit(s.documentType, s.document.template, draft)
       )
-    : validateTemplateText({ documentType: s.documentType, ...draft });
+    : validateTemplateText(
+        { documentType: s.documentType, ...draft },
+        {
+          customFieldIds:
+            s.itemCustomFields && new Set(s.itemCustomFields.map((f) => f.id))
+        }
+      );
 }
 
 function useDescribeProblem() {
@@ -423,6 +434,7 @@ function useDescribeProblem() {
 /** What is wrong with the draft now, keyed `${blockId}:${field}`, worded. */
 export function useTextErrors(): Record<string, string> {
   const describeProblem = useDescribeProblem();
+  const { itemCustomFields } = useEditorData();
   const draft = useEditorStore(
     useShallow((s) => ({
       documentType: s.documentType,
@@ -434,12 +446,12 @@ export function useTextErrors(): Record<string, string> {
   return useMemo(
     () =>
       Object.fromEntries(
-        draftProblems(draft).map((problem) => [
+        draftProblems({ ...draft, itemCustomFields }).map((problem) => [
           `${problem.blockId}:${problem.field}`,
           describeProblem(problem)
         ])
       ),
-    [draft, describeProblem]
+    [draft, itemCustomFields, describeProblem]
   );
 }
 
@@ -655,6 +667,7 @@ export function DocumentTemplateProvider({
     () => ({
       sections: props.sections,
       customFields: props.customFields,
+      itemCustomFields: props.itemCustomFields ?? [],
       previewEntities: props.previewEntities,
       termsSeed: props.termsSeed,
       hasWatermark: props.hasWatermark,
@@ -664,6 +677,7 @@ export function DocumentTemplateProvider({
     [
       props.sections,
       props.customFields,
+      props.itemCustomFields,
       props.previewEntities,
       props.termsSeed,
       props.hasWatermark,
@@ -707,14 +721,17 @@ export function DocumentTemplateProvider({
   // server runs the same check.
   const refuseDraft = useCallback(() => {
     const s = store.getState();
-    const first = draftProblems(s)[0];
+    const first = draftProblems({
+      ...s,
+      itemCustomFields: data.itemCustomFields
+    })[0];
     if (!first) return false;
     if (first.code !== "valueLocked" && first.code !== "invalidLayout") {
       s.focusText(first.blockId, first.field);
     }
     toast.error(describeProblem(first));
     return true;
-  }, [store, describeProblem]);
+  }, [store, data.itemCustomFields, describeProblem]);
 
   const save = useCallback(() => {
     if (refuseDraft()) return;

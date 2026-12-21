@@ -59,8 +59,9 @@ export function isCrossOriginRequestAllowed(
 
 /**
  * A top-level navigation started on another site. A loader that writes on GET
- * (the kanban QR flow, MES start/end) refuses these: a scanned QR code or typed
- * URL is `none`, and the ERP→MES redirect is `same-site`.
+ * writes nothing for these. A typed URL is `none` and the ERP→MES redirect is
+ * `same-site`, but a code scanned with a phone's camera or lens app arrives
+ * as `cross-site`, so a link printed on paper confirms instead of refusing.
  */
 export function isCrossSiteNavigation(headers: HeaderReader): boolean {
   return headers.get("sec-fetch-site") === "cross-site";
@@ -110,7 +111,17 @@ const originOf = (url: string | undefined) => {
 /**
  * The strict app policy: scripts run only when they carry this response's nonce
  * or are loaded by one that does ('strict-dynamic'), so injected markup cannot
- * run script. Why each exception exists is in .ai/plans/2026-09-28-csp-csrf.md.
+ * run script.
+ *
+ * Why it allows what it does:
+ * - 'wasm-unsafe-eval': the image codecs and the CAD import are WebAssembly.
+ * - style-src 'unsafe-inline': sonner, Radix and tiptap add inline styles.
+ * - img-src https: images in an agent's answer can come from any site.
+ * - cdn.jsdelivr.net: the configurator's Monaco editor loads from it.
+ *
+ * It sets no form-action on purpose: Chrome applies that to the redirect after
+ * the form is posted, which would block the OAuth consent page (`/authorize`)
+ * from returning to the app that asked.
  */
 export function buildContentSecurityPolicy({
   nonce,

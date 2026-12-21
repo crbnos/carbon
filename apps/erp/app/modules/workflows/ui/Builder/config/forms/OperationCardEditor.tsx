@@ -9,7 +9,11 @@ import type {
   WorkflowCatalog,
   WorkflowIssue
 } from "@carbon/ee/workflows";
-import { DATA_OPERATIONS, operationsFor } from "@carbon/ee/workflows";
+import {
+  DATA_OPERATIONS,
+  operationsFor,
+  pickableProperties
+} from "@carbon/ee/workflows";
 import {
   Button,
   IconButton,
@@ -54,8 +58,7 @@ function fieldChoicesFor(
   // catalog rather than the type. Offering only object fields left `pluck` over
   // a lookup's results validating but with nothing to choose.
   if (itemType?.kind === "entity") {
-    const entity = catalog.getEntity(itemType.of);
-    return Object.entries(entity?.properties ?? {}).map(([name, type]) => ({
+    return pickableProperties(catalog, itemType.of).map(([name, type]) => ({
       path: name,
       type
     }));
