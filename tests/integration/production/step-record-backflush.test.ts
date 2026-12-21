@@ -144,3 +144,44 @@ test("a unit with both steps recorded issues both parts in one run", async ({
   expect(await op.backflush(op.second)).toEqual({ issued: 2, failed: [] });
   expect(await op.issued()).toEqual({ loose: 2, assigned: 1 });
 });
+
+// The line was copied before its part became batch tracked.
+test("a batch part whose line still says untracked is left to its numbered issue, and the other part still issues", async ({
+  company
+}) => {
+  const op = await twoStepOperation(company);
+  const batchPart = `${company.prefix}-batch-part`;
+  await seed(company, (trx) =>
+    trx
+      .insertInto("item")
+      .values({
+        id: batchPart,
+        readableId: batchPart,
+        name: "Batch part",
+        type: "Part",
+        itemTrackingType: "Batch",
+        replenishmentSystem: "Buy",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  await company.db
+    .updateTable("jobMaterial")
+    .set({ itemId: batchPart })
+    .where("id", "=", `${company.prefix}-assigned`)
+    .execute();
+
+  await op.record(op.first, 0);
+  await op.record(op.second, 0);
+  expect(await op.backflush(op.second)).toEqual({
+    issued: 1,
+    failed: [
+      {
+        materialId: `${company.prefix}-assigned`,
+        message: expect.stringContaining("issue it by batch number")
+      }
+    ]
+  });
+  expect(await op.issued()).toEqual({ loose: 2, assigned: 0 });
+});

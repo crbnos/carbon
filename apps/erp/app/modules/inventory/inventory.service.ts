@@ -375,6 +375,7 @@ import {
   batchPropertyColumns,
   batchPropertyFilter,
   batchPropertyValue,
+  blankUnitNumberRefusal,
   clampDepth,
   type InventoryCountCsvError,
   type InventoryCountCsvRow,
@@ -386,6 +387,9 @@ import {
   serialLineShortfalls,
   serialShortfallMessage,
   spreadBatchCount,
+  stockIncreaseRefusal,
+  untrackedIssueRefusal,
+  untrackedUnscrapRefusal,
   trackedEntityItemFilter,
   writeOffRestoreQuantity
 } from "./inventory.utils";
@@ -3733,9 +3737,13 @@ export async function getTrackedEntities(
   // `sourceDocumentReadableId`.
   let query = client
     .from("trackedEntity")
-    .select((args.search ? "*, itemMatch:itemId()" : "*") as "*", {
-      count: listCount(args)
-    })
+    // The item's tracking type decides whether Unscrap asks for a number.
+    .select(
+      (args.search
+        ? "*, item(itemTrackingType), itemMatch:itemId()"
+        : "*, item(itemTrackingType)") as "*, item(itemTrackingType)",
+      { count: listCount(args) }
+    )
     .eq("companyId", companyId)
     .neq("status", "Reserved");
 
@@ -11390,11 +11398,13 @@ function isTrackedItem(itemTrackingType: string | null | undefined) {
 /**
  * Why an adjustment does not fit its item, read against the item rather than
  * what the caller says it is; null when it fits. A serial number is one unit,
- * so a serial item moves, sets or scraps at most one. A scrap, and a move
- * between storage units, of a Serial or Batch item name the serial or lot
- * they take, and any other item names none. An unscrap of a Serial or Batch
- * item may name none: it restores stock with no serial or lot, which such an
- * item can hold from before it was tracked.
+ * so a serial item moves, sets or scraps at most one. A move between storage
+ * units of a Serial or Batch item names the serial or lot it takes, and any
+ * other item names none. A scrap of a Serial or Batch item that names none
+ * takes stock with no serial or lot, which such an item can hold from before
+ * it was tracked, so it sends no number either: the number would be ignored.
+ * The posting refuses an unscrap that names none: it would add stock with no
+ * serial or lot.
  */
 function trackedAdjustmentRefusal(
   itemTrackingType: string | null | undefined,
@@ -11402,6 +11412,7 @@ function trackedAdjustmentRefusal(
     adjustmentType: string;
     quantity: number;
     trackedEntityId?: string | null;
+    readableId?: string | null;
     storageUnitId?: string | null;
     originalStorageUnitId?: string | null;
   }
@@ -11415,8 +11426,8 @@ function trackedAdjustmentRefusal(
       : null;
   }
   if (adjustment.trackedEntityId) return null;
-  if (adjustment.adjustmentType === "Scrap") {
-    return "Name the serial or lot to scrap: send trackedEntityId";
+  if (adjustment.adjustmentType === "Scrap" && adjustment.readableId?.trim()) {
+    return "Name the serial or lot to scrap by its row: send trackedEntityId";
   }
   if (
     adjustment.originalStorageUnitId &&
@@ -11440,6 +11451,7 @@ export async function refuseTrackedAdjustment(
     adjustmentType: string;
     quantity: number;
     trackedEntityId?: string;
+    readableId?: string;
     storageUnitId?: string;
     originalStorageUnitId?: string;
   }
@@ -27119,6 +27131,7 @@ async function planInventoryAdjustment(
     adjustmentType,
     quantity,
     trackedEntityId: requestedTrackedEntityId,
+    readableId,
     storageUnitId,
     originalStorageUnitId
   });
@@ -27126,14 +27139,15 @@ async function planInventoryAdjustment(
     throw new ValidationRefusal({ message: trackingRefusal });
   // Every caller gets the stock of a Serial or Batch item as a serial or lot:
   // one that names none is given a new id, as the quantities page does, which
-  // an increase creates and a decrease resolves by number in the bin. An
-  // unscrap that names none restores stock with no serial or lot: it reverses
-  // a scrap of such stock, which a tracked item may still hold from before
-  // it was tracked.
+  // an increase creates and a decrease resolves by number in the bin. A scrap
+  // that names none takes stock with no serial or lot, which a tracked item
+  // may still hold from before it was tracked; an unscrap that names none is
+  // refused in the posting.
   const trackedEntityId =
     isTrackedItem(item.itemTrackingType) &&
     !requestedTrackedEntityId &&
-    adjustmentType !== "Unscrap"
+    adjustmentType !== "Unscrap" &&
+    adjustmentType !== "Scrap"
       ? nanoid()
       : requestedTrackedEntityId;
 
@@ -27392,13 +27406,69 @@ export async function postInventoryAdjustment(
     ctx,
     postInventoryAdjustmentInput.parse(raw)
   );
-  const { adjustmentType } = plan;
+  const { adjustmentType, companyId, itemId, trackedEntityId } = plan;
   const ledgerId = await plan.db.transaction().execute(async (trx) => {
-    await assertPostingStatusUnchanged(trx, plan.companyId, plan.postingStatus);
+    await assertPostingStatusUnchanged(trx, companyId, plan.postingStatus);
+
+    // Re-read under a lock: a tracking type change writes the item row, so
+    // it and this adjustment cannot cross, and the refusals and the valuation
+    // below see the type that is committed. An untracked scrap takes the
+    // update lock assignBatchToUnnumberedStock takes, so a batch given to
+    // this stock meanwhile is not scrapped as unnumbered too. It takes it
+    // here, not after a share lock: two scraps that both held a share lock
+    // and then asked for the update lock would deadlock.
+    const trackingQuery = trx
+      .selectFrom("item")
+      .select("itemTrackingType")
+      .where("id", "=", itemId)
+      .where("companyId", "=", companyId);
+    const tracking = await (
+      adjustmentType === "Scrap" && !trackedEntityId
+        ? trackingQuery.forUpdate()
+        : trackingQuery.forShare()
+    ).executeTakeFirstOrThrow();
+    plan.item.itemTrackingType = tracking.itemTrackingType;
+    // The plan checked the type it read before this lock; a change since
+    // (Batch to Serial) must not let a serial take two units.
+    const lockedRefusal = trackedAdjustmentRefusal(tracking.itemTrackingType, {
+      adjustmentType,
+      quantity: plan.quantity,
+      trackedEntityId,
+      readableId: plan.readableId,
+      storageUnitId: plan.storageUnitId,
+      originalStorageUnitId: plan.originalStorageUnitId
+    });
+    if (lockedRefusal) throw new ValidationRefusal({ message: lockedRefusal });
+
     if (adjustmentType === "Scrap") return postScrap(trx, plan);
     if (adjustmentType === "Unscrap") return postUnscrap(trx, plan);
+
+    // The quantities were read before this transaction, so the unit is read
+    // again under the row lock its update takes: its stored row decides
+    // whether the adjustment creates it, and an increase that sends no number
+    // keeps the one it has now, never one cleared since.
+    const storedUnit = trackedEntityId
+      ? await trx
+          .selectFrom("trackedEntity")
+          .select("readableId")
+          .where("id", "=", trackedEntityId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst()
+      : undefined;
+    // Every path below writes a number sent for an existing unit: a move, a
+    // Set Quantity that leaves the quantity as it is, and an increase or a
+    // decrease.
+    if (storedUnit) {
+      const blankNumber = blankUnitNumberRefusal({
+        itemTrackingType: plan.item.itemTrackingType,
+        readableId: plan.readableId
+      });
+      if (blankNumber) throw new ValidationRefusal({ message: blankNumber });
+    }
+
     if (plan.isStorageUnitTransfer) return moveBetweenStorageUnits(trx, plan);
-    return adjustOnHand(trx, plan, adjustmentType);
+    return adjustOnHand(trx, plan, adjustmentType, storedUnit);
   });
   return {
     success: true,
@@ -27639,21 +27709,13 @@ async function postScrap(
     return booked.itemLedgerId;
   }
 
-  // Untracked scrap: negative movement from the bin's untracked stock.
+  // Untracked scrap: negative movement from the bin's untracked stock, read
+  // under the item lock postInventoryAdjustment took.
   if (quantity <= 0) {
     throw new ValidationRefusal({
       message: "Scrap quantity must be greater than zero"
     });
   }
-  // Re-read under the item lock assignBatchToUnnumberedStock takes, so a
-  // batch given to this stock meanwhile is not scrapped as unnumbered too.
-  await trx
-    .selectFrom("item")
-    .select("id")
-    .where("id", "=", itemId)
-    .where("companyId", "=", companyId)
-    .forUpdate()
-    .executeTakeFirst();
   const untracked = await trx
     .selectFrom("itemLedger")
     .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
@@ -27704,11 +27766,13 @@ async function postUnscrap(
     comment,
     scrapReasonId,
     unscrapOfItemLedgerId,
+    readableId,
     companyId,
     userId,
     ledgerBase,
     item,
     itemCost,
+    itemResult,
     scrapAccountingFor
   } = plan;
   const unscrapLedgerBase = {
@@ -27722,10 +27786,18 @@ async function postUnscrap(
   );
 
   if (trackedEntityId) {
-    // Locked: a second unscrap waits, then finds it Available.
+    // Locked: a second unscrap waits, then finds it Available, and the
+    // number checked below holds until the unit is written.
     const entity = await trx
       .selectFrom("trackedEntity")
-      .select(["id", "quantity", "status", "itemId", "sourceDocumentId"])
+      .select([
+        "id",
+        "quantity",
+        "status",
+        "itemId",
+        "sourceDocumentId",
+        "readableId"
+      ])
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
       .forUpdate()
@@ -27743,6 +27815,16 @@ async function postUnscrap(
         message: "Only scrapped tracked entities can be unscrapped"
       });
     }
+    // A batch or serial unit comes back with its number: one scrapped with
+    // none needs it sent.
+    const numberRefusal = stockIncreaseRefusal({
+      itemTrackingType: item.itemTrackingType,
+      trackedEntityId,
+      createsUnit: false,
+      readableId,
+      currentReadableId: entity.readableId
+    });
+    if (numberRefusal) throw new ValidationRefusal({ message: numberRefusal });
     const entityQuantity = Number(entity.quantity) || 0;
     if (entityQuantity <= 0) {
       throw new ValidationRefusal({
@@ -27834,7 +27916,12 @@ async function postUnscrap(
 
     await trx
       .updateTable("trackedEntity")
-      .set({ status: "Available" })
+      .set({
+        status: "Available",
+        ...(readableId !== undefined && readableId !== null
+          ? { readableId }
+          : {})
+      })
       .where("id", "=", trackedEntityId)
       .where("companyId", "=", companyId)
       .where("status", "in", trackedEntityStatus.from("Available"))
@@ -27905,6 +27992,12 @@ async function postUnscrap(
       message: "Location is required to unscrap untracked stock"
     });
   }
+  const untrackedRefusal = untrackedUnscrapRefusal({
+    itemTrackingType: item.itemTrackingType,
+    readableIdWithRevision: itemResult.data.readableIdWithRevision
+  });
+  if (untrackedRefusal)
+    throw new ValidationRefusal({ message: untrackedRefusal });
   const booked = await bookAdjustment(trx, {
     ledger: {
       ...unscrapLedgerBase,
@@ -27998,7 +28091,9 @@ async function moveBetweenStorageUnits(
 async function adjustOnHand(
   trx: Transaction<KyselyDatabase>,
   plan: AdjustmentPlan,
-  adjustmentType: "Positive Adjmt." | "Negative Adjmt." | "Set Quantity"
+  adjustmentType: "Positive Adjmt." | "Negative Adjmt." | "Set Quantity",
+  // The named unit as stored, read under its lock; none for a new unit.
+  storedUnit: { readableId: string | null } | undefined
 ): Promise<string | null> {
   const {
     itemId,
@@ -28072,6 +28167,21 @@ async function adjustOnHand(
     (readableId || !currentQuantity)
   ) {
     return reduceResolvedStock(trx, plan, { entryType, adjustmentQuantity });
+  }
+
+  // A zero-quantity new unit creates nothing: the no-op below returns
+  // success, so repeated scanner posts stay idempotent.
+  const createsNothing =
+    !!trackedEntityId && !storedUnit && round(adjustmentQuantity) === 0;
+  if (entryType === "Positive Adjmt." && !createsNothing) {
+    const refusal = stockIncreaseRefusal({
+      itemTrackingType: item.itemTrackingType,
+      trackedEntityId,
+      createsUnit: !!trackedEntityId && !storedUnit,
+      readableId,
+      currentReadableId: storedUnit?.readableId
+    });
+    if (refusal) throw new ValidationRefusal({ message: refusal });
   }
 
   let signedQuantity = adjustmentQuantity;
@@ -31037,6 +31147,10 @@ async function issueJobOperationMaterials(
         materialsToIssue.map((material) => material.itemId)
       )
       .select(["id", "item.itemTrackingType"])
+      // A tracking type change writes the item row, so it waits for this
+      // issue, then sees what it issued.
+      .orderBy("id")
+      .forShare()
       .execute()
   ]);
 
@@ -31077,6 +31191,17 @@ async function issueJobOperationMaterials(
 
   const itemIdHoldsStock = new Map(
     items.map((item) => [item.id, item.itemTrackingType === "Inventory"])
+  );
+  // A line copied before its item became batch or serial tracked still says
+  // untracked. Its units are issued by number, never by backflush.
+  const numberedItemIds = new Set(
+    items
+      .filter(
+        (item) =>
+          item.itemTrackingType === "Batch" ||
+          item.itemTrackingType === "Serial"
+      )
+      .map((item) => item.id)
   );
 
   // Company business day — item/cost ledgers and this function's journals must
@@ -31187,6 +31312,7 @@ async function issueJobOperationMaterials(
     data: { quantityIssued: number };
   }[] = [];
   for await (const material of materialsToIssue) {
+    if (numberedItemIds.has(material.itemId)) continue;
     const quantityToIssue = round(
       Math.max(
         0,
@@ -34999,6 +35125,7 @@ async function issuePartToOperation(
       .where("companyId", "=", companyId)
       .select(["locationId", "jobId", "projectId"])
       .executeTakeFirst(),
+    // A share lock holds the tracking type until the issue commits.
     trx
       .selectFrom("item")
       .where("id", "=", itemId)
@@ -35010,6 +35137,7 @@ async function issuePartToOperation(
         "readableIdWithRevision",
         "type"
       ])
+      .forShare()
       .executeTakeFirst()
   ]);
 
@@ -35145,6 +35273,25 @@ async function issuePartToOperation(
     }));
   };
 
+  // A material line is issued as its own item, whatever item the request
+  // names. Its share lock is taken before the draw lock, as the request
+  // item's is.
+  const issuedItem =
+    materialOwner && materialOwner.itemId !== item?.id
+      ? await trx
+          .selectFrom("item")
+          .where("id", "=", materialOwner.itemId)
+          .where("companyId", "=", companyId)
+          .select(["id", "itemTrackingType", "readableIdWithRevision"])
+          .forShare()
+          .executeTakeFirst()
+      : item;
+
+  // Read from the item, not the job line: a line copied before the item
+  // became batch or serial tracked still says untracked.
+  const untracked = issuedItem ? untrackedIssueRefusal(issuedItem) : null;
+  if (untracked) throw new ValidationRefusal({ message: untracked });
+
   if (!job?.locationId) {
     throw new ValidationRefusal({ message: "The job has no location" });
   }
@@ -35195,6 +35342,14 @@ async function issuePartToOperation(
         message: "The job's line for this part changed. Deliver it again."
       });
     }
+    // The tracking check read the line's item before this lock; a Get Method
+    // that repointed the line since would issue another item.
+    if (issuedItem && material.itemId !== issuedItem.id) {
+      throw new ConflictRefusal({
+        message:
+          "The material changed while it was being issued. Issue it again."
+      });
+    }
 
     let storageUnitId: string | null | undefined;
     // Prioritize material.storageUnitId if available
@@ -35206,14 +35361,14 @@ async function issuePartToOperation(
       storageUnitId =
         (await getNettableDefaultStorageUnitId(
           trx,
-          itemId,
+          material.itemId,
           job?.locationId!,
           companyId
         )) ??
         (
           await getStorageUnitWithHighestQuantity(trx, {
             companyId,
-            itemId: itemId,
+            itemId: material.itemId,
             locationId: job?.locationId!,
             stripes
           })
@@ -35224,7 +35379,7 @@ async function issuePartToOperation(
         (
           await getStorageUnitWithHighestQuantity(trx, {
             companyId,
-            itemId: itemId,
+            itemId: material.itemId,
             locationId: job?.locationId!,
             stripes
           })
@@ -35328,7 +35483,7 @@ async function issuePartToOperation(
           }
         }
       }
-      if (item?.itemTrackingType === "Inventory" && remaining !== 0) {
+      if (issuedItem?.itemTrackingType === "Inventory" && remaining !== 0) {
         const strictSettings =
           adjustmentType !== "Positive Adjmt." &&
           remaining > 0 &&
@@ -35419,7 +35574,7 @@ async function issuePartToOperation(
               : quantityToIssue)
         )
       })
-      .where("id", "=", materialId)
+      .where("id", "=", material.id)
       .where("companyId", "=", companyId)
       .execute();
 
@@ -39050,8 +39205,12 @@ export async function issueMaterial(
             .selectFrom("item")
             .where("id", "=", itemId)
             .where("companyId", "=", companyId)
-            .select(["id", "itemTrackingType"])
+            .select(["id", "itemTrackingType", "readableIdWithRevision"])
+            .forShare()
             .executeTakeFirstOrThrow();
+
+          const untracked = untrackedIssueRefusal(item);
+          if (untracked) throw new ValidationRefusal({ message: untracked });
 
           // Create the dispatch item
           const dispatchItem = await trx

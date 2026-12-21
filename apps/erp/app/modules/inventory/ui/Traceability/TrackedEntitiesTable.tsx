@@ -377,6 +377,11 @@ const TrackedEntitiesTable = memo(
               itemId={unscrapping.itemId}
               trackedEntityId={unscrapping.id}
               quantity={Number(unscrapping.quantity)}
+              needsNumber={
+                !unscrapping.readableId?.trim() &&
+                (unscrapping.item?.itemTrackingType === "Batch" ||
+                  unscrapping.item?.itemTrackingType === "Serial")
+              }
               label={
                 unscrapping.readableId ??
                 entityItemLabel(unscrapping) ??

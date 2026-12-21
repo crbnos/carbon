@@ -29,6 +29,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 ## Where to start reading
 
 - Any manual quantity change: `adjustInventory` (`inventory.server.ts`), then the posting `postInventoryAdjustment` (`inventory.service.ts`).
+- Batch and serial stock kept on a numbered unit: `stockIncreaseRefusal` and the refusals beside it (`inventory.utils.ts`).
 - Receiving and its void: `postReceipt`, `voidReceipt` (`inventory.server.ts`).
 - Shipping: `postShipment` (`inventory.server.ts`).
 - Every pick of a stock transfer: `postStockTransfer` (`inventory.service.ts`).
