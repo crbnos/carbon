@@ -66,6 +66,9 @@ msgstr "\"{taskName}\"已完成——其所有{0}个设置映射项都已配置�
 msgid "(excluded for this customer)"
 msgstr "(已为此客户排除)"
 
+msgid "(first operation, none set)"
+msgstr ""
+
 msgid "(inactive account)"
 msgstr "（已停用账户）"
 
@@ -1155,6 +1158,9 @@ msgstr "{count, plural, one {选择全部 # 行匹配项} other {选择全部 # 
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {选择全部匹配行（约 #）} other {选择全部匹配行（约 #）}}"
 
+msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
+msgstr ""
+
 msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 msgstr "{count, plural, one {流程图显示 # 条警告，不会阻止保存。} other {流程图显示 # 条警告，不会阻止保存。}}"
 
@@ -1372,6 +1378,9 @@ msgstr "{kept, plural, other {已取 # 个值。}}"
 msgid "{keptBy} kept this date. The earliest delivery date is {earliest}."
 msgstr "{keptBy} 保留了此日期。最早交货日期为 {earliest}。"
 
+msgid "{kitName} is supplied after this step."
+msgstr ""
+
 msgid "{kpiLabel} by day"
 msgstr "按日{kpiLabel}"
 
@@ -1578,6 +1587,9 @@ msgstr "已覆盖 {overrides} 项"
 msgid "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 msgstr "{owed} × {itemLabel} — {borrower} 欠 {lender}，应付期限 {due}"
 
+msgid "{part} is not in {kitName}."
+msgstr ""
+
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# 零件} other {# 零件}}"
 
@@ -1619,6 +1631,9 @@ msgstr "{purgeRowCount, plural, one {永久删除 # 行？} other {永久删除 
 
 msgid "{quantity} in non-nettable storage, not planned against"
 msgstr "{quantity} 位于不计入MRP的存储中，不参与计划"
+
+msgid "{quantity} of {required} {unit}"
+msgstr ""
 
 msgid "{quantity} without a batch"
 msgstr "{quantity} 无生产批次"
@@ -1790,6 +1805,9 @@ msgstr "{unmappedRequiredCount, plural, one {先映射剩余的 # 个必需账�
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {先映射 # 个剩余税码。} other {先映射 # 个剩余税码。}}"
 
+msgid "{unplaced} not placed: issued with the kit, used at no step"
+msgstr ""
+
 msgid "{unread} unread"
 msgstr "{unread} 条未读"
 
@@ -1838,6 +1856,9 @@ msgstr "占总计的%"
 
 msgid "% of Total"
 msgstr "占总计的%"
+
+msgid "→ Op {label} · {name}"
+msgstr ""
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -2108,6 +2129,9 @@ msgstr "90天"
 
 msgid "A \"must match\" rule on this process blocks these from sharing a batch"
 msgstr "此工序上的 \"必须匹配\" 规则阻止这些共享一个生产批次"
+
+msgid "A {itemType} is not issued to a job."
+msgstr ""
 
 msgid "A 3D model the operator can turn around"
 msgstr "操作员可以旋转查看的 3D 模型"
@@ -3660,6 +3684,9 @@ msgstr "通过在登录时要求身份验证器应用的代码来添加额外的
 msgid "Add an operation"
 msgstr "添加工序"
 
+msgid "Add an operation to say where it is consumed."
+msgstr ""
+
 msgid "Add an operation to see it on the shop floor."
 msgstr "添加工序后即可在车间中查看。"
 
@@ -3827,6 +3854,9 @@ msgstr "添加工单"
 
 msgid "Add Journal Entry"
 msgstr "添加分录"
+
+msgid "Add kit parts"
+msgstr ""
 
 msgid "Add Label Template"
 msgstr "添加标签模板"
@@ -4374,6 +4404,9 @@ msgstr "所有项目"
 
 msgid "All Items"
 msgstr "所有物料"
+
+msgid "All kits"
+msgstr ""
 
 msgid "All locations"
 msgstr "所有地点"
@@ -6387,6 +6420,9 @@ msgstr "返回可追溯性"
 msgid "Backflush"
 msgstr "倒冲"
 
+msgid "Backflush at Op {op}"
+msgstr ""
+
 msgid "Backflush each material only from the storage unit on its material line, never from another storage unit."
 msgstr "仅从每项物料行所在的存储单元倒冲，不从其他存储单元倒冲。"
 
@@ -7182,6 +7218,9 @@ msgstr "采购"
 msgid "Buy and Make"
 msgstr "采购与自制"
 
+msgid "Buy to order"
+msgstr ""
+
 msgid "Buyer"
 msgstr "采购员"
 
@@ -7576,6 +7615,9 @@ msgstr "Carbon 列"
 
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon 无法读取其保存的客户端密钥。请重新连接 Ramp。"
+
+msgid "Carbon draws stock as Op {op} records units."
+msgstr ""
 
 msgid "Carbon field"
 msgstr "Carbon 字段"
@@ -16357,6 +16399,9 @@ msgstr "灰色"
 msgid "Green"
 msgstr "绿色"
 
+msgid "Grid"
+msgstr ""
+
 msgid "Grid layout"
 msgstr "表格布局"
 
@@ -16506,6 +16551,9 @@ msgstr "隐藏图纸"
 
 msgid "Hide instructions"
 msgstr "隐藏说明"
+
+msgid "Hide kit parts"
+msgstr ""
 
 msgid "Hide lines"
 msgstr "隐藏行"
@@ -17991,6 +18039,9 @@ msgstr "签发日期"
 msgid "Issue description"
 msgstr "问题描述"
 
+msgid "Issue its parts into this job"
+msgstr ""
+
 msgid "Issue material"
 msgstr "领料"
 
@@ -18264,6 +18315,9 @@ msgstr "在变更通知下达前，其设计可能会改变。"
 msgid "Its operation is invisible, so jobs and quotes leave this step out too."
 msgstr "其所属工序为隐藏，因此工单和报价单同样不包含该步骤。"
 
+msgid "Its own method makes it in this job. No stock is drawn."
+msgstr ""
+
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "其 Ramp 应用已被替换或未保存。请重新连接 Ramp。"
 
@@ -18297,6 +18351,9 @@ msgstr "工单已完成"
 
 msgid "Job completed successfully"
 msgstr "工单已成功完成"
+
+msgid "Job completion draws what is left."
+msgstr ""
 
 msgid "Job completions"
 msgstr "工单完成"
@@ -18563,8 +18620,17 @@ msgstr "记录类型"
 msgid "Kit"
 msgstr "套件"
 
+msgid "Kit {kitName}"
+msgstr ""
+
+msgid "Kit parts used here"
+msgstr ""
+
 msgid "Kit rack"
 msgstr "套件架"
+
+msgid "Kits"
+msgstr ""
 
 msgid "label"
 msgstr "标签"
@@ -19582,6 +19648,9 @@ msgstr "散装套件"
 msgid "Loose Kit"
 msgstr "散装套件"
 
+msgid "Loose kit: a tote of parts"
+msgstr ""
+
 msgid "Loss on Disposal"
 msgstr "处置亏损"
 
@@ -19726,6 +19795,9 @@ msgstr "已生产"
 
 msgid "Made by MRP"
 msgstr "由 MRP 生成"
+
+msgid "Made in this job"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "自制零件不列入拣货单"
@@ -20314,6 +20386,9 @@ msgstr "整个方法的物料"
 msgid "Materials Issued"
 msgstr "已发料"
 
+msgid "Materials layout"
+msgstr ""
+
 msgid "Materials missing a Pull From"
 msgstr "缺少拉取来源的物料"
 
@@ -20783,6 +20858,9 @@ msgstr "更多加班"
 
 msgid "More records are waiting. Push again to continue."
 msgstr "还有更多记录在等待。请再次推送以继续。"
+
+msgid "More than {perKit} per kit is used."
+msgstr ""
 
 msgid "More than one column fits. Choose one."
 msgstr "有多列匹配，请选择一列。"
@@ -22331,6 +22409,9 @@ msgstr "没有创建工单"
 msgid "No journal lines in scope for this period"
 msgstr "此期间范围内没有凭证行"
 
+msgid "No kit parts"
+msgstr ""
+
 msgid "No label templates. Every label prints with the built-in layout."
 msgstr "没有标签模板。所有标签均使用内置版式打印。"
 
@@ -22553,6 +22634,9 @@ msgstr "没有零件"
 
 msgid "No parts changed."
 msgstr "没有零件改变。"
+
+msgid "No parts on this method."
+msgstr ""
 
 msgid "No parts or charges"
 msgstr "无零件更改。"
@@ -22866,6 +22950,9 @@ msgstr "无库存"
 msgid "No stock at this location"
 msgstr "此位置没有库存"
 
+msgid "No stock movement"
+msgstr ""
+
 msgid "No stock on hand at this location."
 msgstr "此地点没有库存。"
 
@@ -23103,6 +23190,9 @@ msgstr "非内部用途"
 
 msgid "Non-Inventory"
 msgstr "非库存"
+
+msgid "Non-Inventory: Carbon marks it issued and moves no stock."
+msgstr ""
 
 msgid "Non-nettable"
 msgstr "不计入MRP"
@@ -23966,6 +24056,9 @@ msgstr "工序 {aFrom} 与工序 {bFrom} 互换编号"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "工序 {from} 变为工序 {to}"
+
+msgid "Op {label}"
+msgstr ""
 
 msgid "Op {number}"
 msgstr "工序 {number}"
@@ -25503,6 +25596,15 @@ msgstr "选择账户"
 
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "从库中选择现有规则或创建新规则以开始对此项目强制执行检查。"
+
+msgid "Pick from {binName}"
+msgstr ""
+
+msgid "Pick from its storage unit"
+msgstr ""
+
+msgid "Pick from stock"
+msgstr ""
 
 msgid "Pick List"
 msgstr "拣货单"
@@ -27125,6 +27227,9 @@ msgstr "数量来自MES中已完成的序列号/批次，无法编辑。"
 msgid "Quantity must be greater than 0"
 msgstr "数量必须大于0"
 
+msgid "Quantity of {part}"
+msgstr ""
+
 msgid "Quantity on hand"
 msgstr "现有量"
 
@@ -28311,6 +28416,9 @@ msgstr "移除 {label}"
 
 msgid "Remove {name}"
 msgstr "移除{name}"
+
+msgid "Remove {part}"
+msgstr ""
 
 msgid "Remove API key"
 msgstr "移除API密钥"
@@ -30329,6 +30437,9 @@ msgstr "扫码序列号、生产批次或物料编号"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
 
+msgid "Scan at Op {op}"
+msgstr ""
+
 msgid "Scan or choose a batch number"
 msgstr "扫码或选择一个生产批次号"
 
@@ -30629,6 +30740,9 @@ msgstr "搜索工单和工序"
 
 msgid "Search jobs or items"
 msgstr "搜索工单或物品"
+
+msgid "Search kits..."
+msgstr ""
 
 msgid "Search Linear issues"
 msgstr "搜索 Linear 问题"
@@ -32056,6 +32170,9 @@ msgstr "在 BoM 浏览器行中显示物料 ID"
 msgid "Show keyboard shortcuts"
 msgstr "显示键盘快捷键"
 
+msgid "Show kit parts"
+msgstr ""
+
 msgid "Show legend"
 msgstr "显示图例"
 
@@ -32800,6 +32917,10 @@ msgstr "步骤{0}已在{1}处放置"
 
 msgid "Step {number}"
 msgstr "步骤 {number}"
+
+#. placeholder {0}: formatQuantity(share)
+msgid "Step {number} ×{0}"
+msgstr ""
 
 msgid "Step {step} · {name}"
 msgstr "步骤 {step} · {name}"
@@ -35300,6 +35421,12 @@ msgstr "工序的步骤遵循装配作业指导。此前从作业指导同步的
 
 msgid "The operations and steps your parts move through"
 msgstr "您的零件所经历的工序和步骤"
+
+msgid "The operator scans the lot at Op {op}. Op {op} records no output until then."
+msgstr ""
+
+msgid "The operator scans the serial at Op {op}. Op {op} records no output until then."
+msgstr ""
 
 msgid "The operator's other actions are not in the preview."
 msgstr "操作员的其他操作不在预览中。"
@@ -38369,6 +38496,9 @@ msgstr "使用申请中的值"
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "当发票已在 Carbon 中录入，而同一张账单也存在于 Ramp 中时使用此选项。下次同步时，Carbon 会将该账单与此发票进行核对，并在 Ramp 中将其标记为已同步，且不进行任何过账。此后，Ramp 的付款将用于支付此发票。"
 
+msgid "Used at"
+msgstr ""
+
 msgid "Used by"
 msgstr "使用情况"
 
@@ -39633,9 +39763,6 @@ msgstr "此维护请求的来源——操作员报告、计划、条件监控触
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "该供应商处于您的准入流程中的哪个阶段，例如潜在或合格。此列表由贵公司管理，不影响审批，也不影响您可以使用的供应商。"
-
-msgid "Where used"
-msgstr "使用位置"
 
 msgid "Where you are today"
 msgstr "你今天的位置"

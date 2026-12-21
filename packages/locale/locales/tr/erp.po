@@ -66,6 +66,9 @@ msgstr "\"{taskName}\" bitti — tüm {0} Kurulum Haritası öğesi yapılandır
 msgid "(excluded for this customer)"
 msgstr "(bu müşteri için hariç tutulmuş)"
 
+msgid "(first operation, none set)"
+msgstr ""
+
 msgid "(inactive account)"
 msgstr "(pasif hesap)"
 
@@ -1155,6 +1158,9 @@ msgstr "Eşleşen # satırın tümünü seç"
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "Eşleşen satırların tümünü seç (yaklaşık #)"
 
+msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
+msgstr ""
+
 msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 msgstr "{count, plural, one {Akış # uyarı gösteriyor. Kaydetmeyi durdurmaz.} other {Akış # uyarı gösteriyor. Bunlar kaydetmeyi durdurmaz.}}"
 
@@ -1372,6 +1378,9 @@ msgstr "{kept, plural, one {# değer alındı.} other {# değer alındı.}}"
 msgid "{keptBy} kept this date. The earliest delivery date is {earliest}."
 msgstr "{keptBy} bu tarihi korudu. En erken teslim tarihi {earliest}."
 
+msgid "{kitName} is supplied after this step."
+msgstr ""
+
 msgid "{kpiLabel} by day"
 msgstr "Güne göre {kpiLabel}"
 
@@ -1578,6 +1587,9 @@ msgstr "{overrides} geçersiz kılındı"
 msgid "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 msgstr "{owed} × {itemLabel} — {borrower}, {lender} ile borçludur, {due} vadesi"
 
+msgid "{part} is not in {kitName}."
+msgstr ""
+
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# parça} other {# parça}}"
 
@@ -1619,6 +1631,9 @@ msgstr "{purgeRowCount, plural, one {# satırı kalıcı olarak sil?} other {# s
 
 msgid "{quantity} in non-nettable storage, not planned against"
 msgstr "{quantity} MRP dışı depolamada, planlamaya dahil değil"
+
+msgid "{quantity} of {required} {unit}"
+msgstr ""
 
 msgid "{quantity} without a batch"
 msgstr "Partisi olmayan {quantity}"
@@ -1790,6 +1805,9 @@ msgstr "{unmappedRequiredCount, plural, one {Önce kalan # gerekli hesabı eşle
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Önce # kalan vergi kodunu eşleştirin.} other {Önce # kalan vergi kodlarını eşleştirin.}}"
 
+msgid "{unplaced} not placed: issued with the kit, used at no step"
+msgstr ""
+
 msgid "{unread} unread"
 msgstr "{unread} okunmamış"
 
@@ -1838,6 +1856,9 @@ msgstr "Toplamın %"
 
 msgid "% of Total"
 msgstr "% Toplam"
+
+msgid "→ Op {label} · {name}"
+msgstr ""
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -2108,6 +2129,9 @@ msgstr "90G"
 
 msgid "A \"must match\" rule on this process blocks these from sharing a batch"
 msgstr "Bu operasyon üzerinde \"eşleşmeli\" kuralı bunların bir partide paylaşılmasını engeller"
+
+msgid "A {itemType} is not issued to a job."
+msgstr ""
 
 msgid "A 3D model the operator can turn around"
 msgstr "Operatörün döndürebileceği 3D model"
@@ -3660,6 +3684,9 @@ msgstr "Oturum açarken bir kimlik doğrulayıcı uygulamadan kod isteyerek güv
 msgid "Add an operation"
 msgstr "Operasyon ekle"
 
+msgid "Add an operation to say where it is consumed."
+msgstr ""
+
 msgid "Add an operation to see it on the shop floor."
 msgstr "Atölyede görmek için bir operasyon ekleyin."
 
@@ -3827,6 +3854,9 @@ msgstr "İş Emri Ekle"
 
 msgid "Add Journal Entry"
 msgstr "Yevmiye Kaydı Ekle"
+
+msgid "Add kit parts"
+msgstr ""
 
 msgid "Add Label Template"
 msgstr "Etiket şablonu ekle"
@@ -4374,6 +4404,9 @@ msgstr "Tüm öğeler"
 
 msgid "All Items"
 msgstr "Tüm Öğeler"
+
+msgid "All kits"
+msgstr ""
 
 msgid "All locations"
 msgstr "Tüm lokasyonlar"
@@ -6387,6 +6420,9 @@ msgstr "İzlenebilirliğe geri dön"
 msgid "Backflush"
 msgstr "Geriye dönük tüketim"
 
+msgid "Backflush at Op {op}"
+msgstr ""
+
 msgid "Backflush each material only from the storage unit on its material line, never from another storage unit."
 msgstr "Her Malzemeyi yalnızca kendi Malzeme satırındaki Depolama biriminden Geriye dönük tüketin, asla başka bir Depolama biriminden değil."
 
@@ -7182,6 +7218,9 @@ msgstr "Satın Al"
 msgid "Buy and Make"
 msgstr "Satın alma ve üretim"
 
+msgid "Buy to order"
+msgstr ""
+
 msgid "Buyer"
 msgstr "Satın almacı"
 
@@ -7576,6 +7615,9 @@ msgstr "Carbon sütunu"
 
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon kaydettiği client secret'ı okuyamadı. Ramp'i yeniden bağlayın."
+
+msgid "Carbon draws stock as Op {op} records units."
+msgstr ""
 
 msgid "Carbon field"
 msgstr "Carbon alanı"
@@ -16357,6 +16399,9 @@ msgstr "Gri"
 msgid "Green"
 msgstr "Yeşil"
 
+msgid "Grid"
+msgstr ""
+
 msgid "Grid layout"
 msgstr "Tablo düzeni"
 
@@ -16506,6 +16551,9 @@ msgstr "Teknik resmi gizle"
 
 msgid "Hide instructions"
 msgstr "Talimatları gizle"
+
+msgid "Hide kit parts"
+msgstr ""
 
 msgid "Hide lines"
 msgstr "Satırları Gizle"
@@ -17991,6 +18039,9 @@ msgstr "Düzenleme Tarihi"
 msgid "Issue description"
 msgstr "Açıklama"
 
+msgid "Issue its parts into this job"
+msgstr ""
+
 msgid "Issue material"
 msgstr "Malzeme çıkışı"
 
@@ -18264,6 +18315,9 @@ msgstr "Tasarımı, değişiklik bildirisi yayınlanmadan önce değişebilir."
 msgid "Its operation is invisible, so jobs and quotes leave this step out too."
 msgstr "Operasyonu görünmez olduğundan, iş emirleri ve teklifler bu adımı da dışarıda bırakır."
 
+msgid "Its own method makes it in this job. No stock is drawn."
+msgstr ""
+
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "Ramp uygulaması değiştirildi ya da kaydedilmedi. Ramp'i yeniden bağlayın."
 
@@ -18297,6 +18351,9 @@ msgstr "İş emri tamamlandı"
 
 msgid "Job completed successfully"
 msgstr "İş emri başarıyla tamamlandı"
+
+msgid "Job completion draws what is left."
+msgstr ""
 
 msgid "Job completions"
 msgstr "İş emri tamamlamaları"
@@ -18563,8 +18620,17 @@ msgstr "Kayıt türü"
 msgid "Kit"
 msgstr "Set"
 
+msgid "Kit {kitName}"
+msgstr ""
+
+msgid "Kit parts used here"
+msgstr ""
+
 msgid "Kit rack"
 msgstr "Set rafı"
+
+msgid "Kits"
+msgstr ""
 
 msgid "label"
 msgstr "etiket"
@@ -19582,6 +19648,9 @@ msgstr "Gevşek set"
 msgid "Loose Kit"
 msgstr "Gevşek Set"
 
+msgid "Loose kit: a tote of parts"
+msgstr ""
+
 msgid "Loss on Disposal"
 msgstr "Elden Çıkarmada Zarar"
 
@@ -19726,6 +19795,9 @@ msgstr "Üretilen"
 
 msgid "Made by MRP"
 msgstr "MRP tarafından üretildi"
+
+msgid "Made in this job"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Üretilen parçalar toplama listelerine dahil edilmez"
@@ -20314,6 +20386,9 @@ msgstr "Tüm yöntem için malzemeler"
 msgid "Materials Issued"
 msgstr "Çıkan malzemeler"
 
+msgid "Materials layout"
+msgstr ""
+
 msgid "Materials missing a Pull From"
 msgstr "Çekme kaynağı olmayan malzemeler"
 
@@ -20783,6 +20858,9 @@ msgstr "Daha fazla fazla mesai"
 
 msgid "More records are waiting. Push again to continue."
 msgstr "Daha fazla kayıt bekleniyor. Devam etmek için yeniden gönderin."
+
+msgid "More than {perKit} per kit is used."
+msgstr ""
 
 msgid "More than one column fits. Choose one."
 msgstr "Birden fazla sütun uyuyor. Birini seçin."
@@ -22331,6 +22409,9 @@ msgstr "İş emri oluşturulmadı"
 msgid "No journal lines in scope for this period"
 msgstr "Bu dönem için kapsam içinde muhasebe fişi satırı yok"
 
+msgid "No kit parts"
+msgstr ""
+
 msgid "No label templates. Every label prints with the built-in layout."
 msgstr "Etiket şablonu yok. Her etiket yerleşik düzenle yazdırılır."
 
@@ -22553,6 +22634,9 @@ msgstr "Parça yok"
 
 msgid "No parts changed."
 msgstr "Hiçbir parça değiştirilmedi."
+
+msgid "No parts on this method."
+msgstr ""
 
 msgid "No parts or charges"
 msgstr "Hiç parça değiştirilmedi."
@@ -22866,6 +22950,9 @@ msgstr "Stok yok"
 msgid "No stock at this location"
 msgstr "Bu konumda stok yok"
 
+msgid "No stock movement"
+msgstr ""
+
 msgid "No stock on hand at this location."
 msgstr "Bu lokasyonda stok yoktur."
 
@@ -23103,6 +23190,9 @@ msgstr "İçsel Olmayan Kullanım"
 
 msgid "Non-Inventory"
 msgstr "Stok dışı"
+
+msgid "Non-Inventory: Carbon marks it issued and moves no stock."
+msgstr ""
 
 msgid "Non-nettable"
 msgstr "MRP dışı"
@@ -23966,6 +24056,9 @@ msgstr "Operasyon {aFrom} ile Operasyon {bFrom} numaralarını takas eder"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "Operasyon {from}, Operasyon {to} olur"
+
+msgid "Op {label}"
+msgstr ""
 
 msgid "Op {number}"
 msgstr "Op {number}"
@@ -25503,6 +25596,15 @@ msgstr "Bir hesap seçin"
 
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "Bu öğe üzerinde kontroller uygulamaya başlamak için kitaplıktan mevcut bir kural seçin veya yeni bir kural oluşturun."
+
+msgid "Pick from {binName}"
+msgstr ""
+
+msgid "Pick from its storage unit"
+msgstr ""
+
+msgid "Pick from stock"
+msgstr ""
 
 msgid "Pick List"
 msgstr "Seçim Listesi"
@@ -27125,6 +27227,9 @@ msgstr "Miktar, MES'deki tamamlanmış seri numaraları/partilerinden türetilmi
 msgid "Quantity must be greater than 0"
 msgstr "Miktar 0'dan büyük olmalıdır"
 
+msgid "Quantity of {part}"
+msgstr ""
+
 msgid "Quantity on hand"
 msgstr "Eldeki miktar"
 
@@ -28311,6 +28416,9 @@ msgstr "{label}'i Kaldır"
 
 msgid "Remove {name}"
 msgstr "{name} kaldır"
+
+msgid "Remove {part}"
+msgstr ""
 
 msgid "Remove API key"
 msgstr "API anahtarını kaldır"
@@ -30329,6 +30437,9 @@ msgstr "Bir seri numarası, parti numarası veya stok kartı numarası tarayın"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk numune sütununu eklemek için izlenen bir varlığı tarayın."
 
+msgid "Scan at Op {op}"
+msgstr ""
+
 msgid "Scan or choose a batch number"
 msgstr "Toplu iş numarasını tarayın veya seçin"
 
@@ -30629,6 +30740,9 @@ msgstr "İş ve operasyon ara"
 
 msgid "Search jobs or items"
 msgstr "İş emirlerini veya Stok kartlarını Ara"
+
+msgid "Search kits..."
+msgstr ""
 
 msgid "Search Linear issues"
 msgstr "Linear sorunlarında ara"
@@ -32056,6 +32170,9 @@ msgstr "BoM Gezgini satırlarında stok kartı kimliklerini göster"
 msgid "Show keyboard shortcuts"
 msgstr "Klavye kısayollarını göster"
 
+msgid "Show kit parts"
+msgstr ""
+
 msgid "Show legend"
 msgstr "Açıklamayı göster"
 
@@ -32800,6 +32917,10 @@ msgstr "Adım {0} şurada bırakıldı: {1}"
 
 msgid "Step {number}"
 msgstr "Adım {number}"
+
+#. placeholder {0}: formatQuantity(share)
+msgid "Step {number} ×{0}"
+msgstr ""
 
 msgid "Step {step} · {name}"
 msgstr "Adım {step} · {name}"
@@ -35300,6 +35421,12 @@ msgstr "Operasyonun adımları montaj talimatını izler. Daha önce bir talimat
 
 msgid "The operations and steps your parts move through"
 msgstr "Parçalarınızın geçtiği operasyonlar ve adımlar"
+
+msgid "The operator scans the lot at Op {op}. Op {op} records no output until then."
+msgstr ""
+
+msgid "The operator scans the serial at Op {op}. Op {op} records no output until then."
+msgstr ""
 
 msgid "The operator's other actions are not in the preview."
 msgstr "Operatörün diğer işlemleri önizlemede gösterilmez."
@@ -38369,6 +38496,9 @@ msgstr "Talebin değerini kullan"
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Fatura Carbon'da girilmişse ve aynı fatura Ramp'te de bulunuyorsa bunu kullanın. Bir sonraki senkronizasyonda Carbon, Ramp'teki faturayı bu faturayla karşılaştırır ve hiçbir şeyi muhasebeleştirmeden Ramp'te senkronize olarak işaretler. Bundan sonra Ramp'teki ödeme bu faturayı öder."
 
+msgid "Used at"
+msgstr ""
+
 msgid "Used by"
 msgstr "Tarafından kullanılan"
 
@@ -39633,9 +39763,6 @@ msgstr "Bu bakım talebinin nereden kaynaklandığı — operatör tarafından b
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "Bu tedarikçinin sizinle çalışma sürecindeki aşaması, ör. Potansiyel veya Nitelikli. Bu liste şirketiniz tarafından yönetilir; onay süreçlerini ya da kullanabileceğiniz tedarikçileri etkilemez."
-
-msgid "Where used"
-msgstr "Kullanıldığı yerler"
 
 msgid "Where you are today"
 msgstr "Bugün nerede olduğunuz"

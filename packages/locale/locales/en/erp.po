@@ -66,6 +66,9 @@ msgstr "\"{taskName}\" is done — all {0} of its Setup Map items are configured
 msgid "(excluded for this customer)"
 msgstr "(excluded for this customer)"
 
+msgid "(first operation, none set)"
+msgstr "(first operation, none set)"
+
 msgid "(inactive account)"
 msgstr "(inactive account)"
 
@@ -1155,6 +1158,9 @@ msgstr "{count, plural, one {Select all # matching row} other {Select all # matc
 msgid "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 msgstr "{count, plural, one {Select all matching rows (about #)} other {Select all matching rows (about #)}}"
 
+msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
+msgstr "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
+
 msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 msgstr "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
 
@@ -1372,6 +1378,9 @@ msgstr "{kept, plural, one {Took # value.} other {Took # values.}}"
 msgid "{keptBy} kept this date. The earliest delivery date is {earliest}."
 msgstr "{keptBy} kept this date. The earliest delivery date is {earliest}."
 
+msgid "{kitName} is supplied after this step."
+msgstr "{kitName} is supplied after this step."
+
 msgid "{kpiLabel} by day"
 msgstr "{kpiLabel} by day"
 
@@ -1578,6 +1587,9 @@ msgstr "{overrides} overridden"
 msgid "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 msgstr "{owed} × {itemLabel} — {borrower} owes {lender}, due {due}"
 
+msgid "{part} is not in {kitName}."
+msgstr "{part} is not in {kitName}."
+
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# part} other {# parts}}"
 
@@ -1619,6 +1631,9 @@ msgstr "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanent
 
 msgid "{quantity} in non-nettable storage, not planned against"
 msgstr "{quantity} in non-nettable storage, not planned against"
+
+msgid "{quantity} of {required} {unit}"
+msgstr "{quantity} of {required} {unit}"
 
 msgid "{quantity} without a batch"
 msgstr "{quantity} without a batch"
@@ -1790,6 +1805,9 @@ msgstr "{unmappedRequiredCount, plural, one {Map the # remaining required accoun
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 
+msgid "{unplaced} not placed: issued with the kit, used at no step"
+msgstr "{unplaced} not placed: issued with the kit, used at no step"
+
 msgid "{unread} unread"
 msgstr "{unread} unread"
 
@@ -1838,6 +1856,9 @@ msgstr "% of total"
 
 msgid "% of Total"
 msgstr "% of Total"
+
+msgid "→ Op {label} · {name}"
+msgstr "→ Op {label} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -2108,6 +2129,9 @@ msgstr "90D"
 
 msgid "A \"must match\" rule on this process blocks these from sharing a batch"
 msgstr "A \"must match\" rule on this process blocks these from sharing a batch"
+
+msgid "A {itemType} is not issued to a job."
+msgstr "A {itemType} is not issued to a job."
 
 msgid "A 3D model the operator can turn around"
 msgstr "A 3D model the operator can turn around"
@@ -3660,6 +3684,9 @@ msgstr "Add an extra layer of security by requiring a code from an authenticator
 msgid "Add an operation"
 msgstr "Add an operation"
 
+msgid "Add an operation to say where it is consumed."
+msgstr "Add an operation to say where it is consumed."
+
 msgid "Add an operation to see it on the shop floor."
 msgstr "Add an operation to see it on the shop floor."
 
@@ -3827,6 +3854,9 @@ msgstr "Add Job"
 
 msgid "Add Journal Entry"
 msgstr "Add Journal Entry"
+
+msgid "Add kit parts"
+msgstr "Add kit parts"
 
 msgid "Add Label Template"
 msgstr "Add Label Template"
@@ -4374,6 +4404,9 @@ msgstr "All items"
 
 msgid "All Items"
 msgstr "All Items"
+
+msgid "All kits"
+msgstr "All kits"
 
 msgid "All locations"
 msgstr "All locations"
@@ -6387,6 +6420,9 @@ msgstr "Back to traceability"
 msgid "Backflush"
 msgstr "Backflush"
 
+msgid "Backflush at Op {op}"
+msgstr "Backflush at Op {op}"
+
 msgid "Backflush each material only from the storage unit on its material line, never from another storage unit."
 msgstr "Backflush each material only from the storage unit on its material line, never from another storage unit."
 
@@ -7182,6 +7218,9 @@ msgstr "Buy"
 msgid "Buy and Make"
 msgstr "Buy and Make"
 
+msgid "Buy to order"
+msgstr "Buy to order"
+
 msgid "Buyer"
 msgstr "Buyer"
 
@@ -7576,6 +7615,9 @@ msgstr "Carbon column"
 
 msgid "Carbon couldn't read the client secret it stored. Connect Ramp again."
 msgstr "Carbon couldn't read the client secret it stored. Connect Ramp again."
+
+msgid "Carbon draws stock as Op {op} records units."
+msgstr "Carbon draws stock as Op {op} records units."
 
 msgid "Carbon field"
 msgstr "Carbon field"
@@ -16357,6 +16399,9 @@ msgstr "Gray"
 msgid "Green"
 msgstr "Green"
 
+msgid "Grid"
+msgstr "Grid"
+
 msgid "Grid layout"
 msgstr "Grid layout"
 
@@ -16506,6 +16551,9 @@ msgstr "Hide drawing"
 
 msgid "Hide instructions"
 msgstr "Hide instructions"
+
+msgid "Hide kit parts"
+msgstr "Hide kit parts"
 
 msgid "Hide lines"
 msgstr "Hide lines"
@@ -17991,6 +18039,9 @@ msgstr "Issue Date"
 msgid "Issue description"
 msgstr "Issue description"
 
+msgid "Issue its parts into this job"
+msgstr "Issue its parts into this job"
+
 msgid "Issue material"
 msgstr "Issue material"
 
@@ -18264,6 +18315,9 @@ msgstr "Its design may change before the change notice is released."
 msgid "Its operation is invisible, so jobs and quotes leave this step out too."
 msgstr "Its operation is invisible, so jobs and quotes leave this step out too."
 
+msgid "Its own method makes it in this job. No stock is drawn."
+msgstr "Its own method makes it in this job. No stock is drawn."
+
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "Its Ramp app was replaced or not saved. Connect Ramp again."
 
@@ -18297,6 +18351,9 @@ msgstr "Job completed"
 
 msgid "Job completed successfully"
 msgstr "Job completed successfully"
+
+msgid "Job completion draws what is left."
+msgstr "Job completion draws what is left."
 
 msgid "Job completions"
 msgstr "Job completions"
@@ -18563,8 +18620,17 @@ msgstr "Kind of record"
 msgid "Kit"
 msgstr "Kit"
 
+msgid "Kit {kitName}"
+msgstr "Kit {kitName}"
+
+msgid "Kit parts used here"
+msgstr "Kit parts used here"
+
 msgid "Kit rack"
 msgstr "Kit rack"
+
+msgid "Kits"
+msgstr "Kits"
 
 msgid "label"
 msgstr "label"
@@ -19582,6 +19648,9 @@ msgstr "Loose kit"
 msgid "Loose Kit"
 msgstr "Loose Kit"
 
+msgid "Loose kit: a tote of parts"
+msgstr "Loose kit: a tote of parts"
+
 msgid "Loss on Disposal"
 msgstr "Loss on Disposal"
 
@@ -19726,6 +19795,9 @@ msgstr "Made"
 
 msgid "Made by MRP"
 msgstr "Made by MRP"
+
+msgid "Made in this job"
+msgstr "Made in this job"
 
 msgid "Made parts are left off picking lists"
 msgstr "Made parts are left off picking lists"
@@ -20314,6 +20386,9 @@ msgstr "Materials for the whole method"
 msgid "Materials Issued"
 msgstr "Materials Issued"
 
+msgid "Materials layout"
+msgstr "Materials layout"
+
 msgid "Materials missing a Pull From"
 msgstr "Materials missing a Pull From"
 
@@ -20783,6 +20858,9 @@ msgstr "More overtime"
 
 msgid "More records are waiting. Push again to continue."
 msgstr "More records are waiting. Push again to continue."
+
+msgid "More than {perKit} per kit is used."
+msgstr "More than {perKit} per kit is used."
 
 msgid "More than one column fits. Choose one."
 msgstr "More than one column fits. Choose one."
@@ -22331,6 +22409,9 @@ msgstr "No jobs were created"
 msgid "No journal lines in scope for this period"
 msgstr "No journal lines in scope for this period"
 
+msgid "No kit parts"
+msgstr "No kit parts"
+
 msgid "No label templates. Every label prints with the built-in layout."
 msgstr "No label templates. Every label prints with the built-in layout."
 
@@ -22553,6 +22634,9 @@ msgstr "No parts"
 
 msgid "No parts changed."
 msgstr "No parts changed."
+
+msgid "No parts on this method."
+msgstr "No parts on this method."
 
 msgid "No parts or charges"
 msgstr "No parts or charges"
@@ -22866,6 +22950,9 @@ msgstr "No stock"
 msgid "No stock at this location"
 msgstr "No stock at this location"
 
+msgid "No stock movement"
+msgstr "No stock movement"
+
 msgid "No stock on hand at this location."
 msgstr "No stock on hand at this location."
 
@@ -23103,6 +23190,9 @@ msgstr "Non-Internal Use"
 
 msgid "Non-Inventory"
 msgstr "Non-Inventory"
+
+msgid "Non-Inventory: Carbon marks it issued and moves no stock."
+msgstr "Non-Inventory: Carbon marks it issued and moves no stock."
 
 msgid "Non-nettable"
 msgstr "Non-nettable"
@@ -23966,6 +24056,9 @@ msgstr "Op {aFrom} and Op {bFrom} trade numbers"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "Op {from} becomes Op {to}"
+
+msgid "Op {label}"
+msgstr "Op {label}"
 
 msgid "Op {number}"
 msgstr "Op {number}"
@@ -25503,6 +25596,15 @@ msgstr "Pick an account"
 
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
+
+msgid "Pick from {binName}"
+msgstr "Pick from {binName}"
+
+msgid "Pick from its storage unit"
+msgstr "Pick from its storage unit"
+
+msgid "Pick from stock"
+msgstr "Pick from stock"
 
 msgid "Pick List"
 msgstr "Pick List"
@@ -27125,6 +27227,9 @@ msgstr "Quantity is derived from completed serials/batches in MES and cannot be 
 msgid "Quantity must be greater than 0"
 msgstr "Quantity must be greater than 0"
 
+msgid "Quantity of {part}"
+msgstr "Quantity of {part}"
+
 msgid "Quantity on hand"
 msgstr "Quantity on hand"
 
@@ -28311,6 +28416,9 @@ msgstr "Remove {label}"
 
 msgid "Remove {name}"
 msgstr "Remove {name}"
+
+msgid "Remove {part}"
+msgstr "Remove {part}"
 
 msgid "Remove API key"
 msgstr "Remove API key"
@@ -30329,6 +30437,9 @@ msgstr "Scan a serial, batch or item number"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scan a tracked entity to add the first sample column."
 
+msgid "Scan at Op {op}"
+msgstr "Scan at Op {op}"
+
 msgid "Scan or choose a batch number"
 msgstr "Scan or choose a batch number"
 
@@ -30629,6 +30740,9 @@ msgstr "Search jobs and operations"
 
 msgid "Search jobs or items"
 msgstr "Search jobs or items"
+
+msgid "Search kits..."
+msgstr "Search kits..."
 
 msgid "Search Linear issues"
 msgstr "Search Linear issues"
@@ -32056,6 +32170,9 @@ msgstr "Show item IDs on BoM Explorer lines"
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
 
+msgid "Show kit parts"
+msgstr "Show kit parts"
+
 msgid "Show legend"
 msgstr "Show legend"
 
@@ -32800,6 +32917,10 @@ msgstr "Step {0} was dropped at {1}"
 
 msgid "Step {number}"
 msgstr "Step {number}"
+
+#. placeholder {0}: formatQuantity(share)
+msgid "Step {number} ×{0}"
+msgstr "Step {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Step {step} · {name}"
@@ -35300,6 +35421,12 @@ msgstr "The operation's steps follow the assembly instruction. Steps synced from
 
 msgid "The operations and steps your parts move through"
 msgstr "The operations and steps your parts move through"
+
+msgid "The operator scans the lot at Op {op}. Op {op} records no output until then."
+msgstr "The operator scans the lot at Op {op}. Op {op} records no output until then."
+
+msgid "The operator scans the serial at Op {op}. Op {op} records no output until then."
+msgstr "The operator scans the serial at Op {op}. Op {op} records no output until then."
 
 msgid "The operator's other actions are not in the preview."
 msgstr "The operator's other actions are not in the preview."
@@ -38369,6 +38496,9 @@ msgstr "Use the request's value"
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 
+msgid "Used at"
+msgstr "Used at"
+
 msgid "Used by"
 msgstr "Used by"
 
@@ -39633,9 +39763,6 @@ msgstr "Where this maintenance request originated — operator-reported, schedul
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
-
-msgid "Where used"
-msgstr "Where used"
 
 msgid "Where you are today"
 msgstr "Where you are today"
