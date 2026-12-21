@@ -24,9 +24,8 @@ import type { ChangeNotice } from "../../types";
 // -----------------------------------------------------------------------------
 
 /**
- * Matches the lock affordance BillOfMaterial / BillOfProcess render inline, so
- * every frozen card looks the same. Cards that expose a title slot use this;
- * BOM/BOP take a bare `disabledReason` and wrap it themselves.
+ * The lock affordance of a frozen card, so every frozen card looks the same.
+ * Cards that expose a title slot use this.
  */
 export function LockedHint({ reason }: { reason?: ReactNode }) {
   const { t } = useLingui();

@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Change notice stages and release: `setChangeNoticeStatus` (`items.server.ts`), then `applyChangeNotice` (`items.service.ts`).
 - What a change notice changes: `diffMethod` (`items.utils.ts`).
 - A change to any method row: `commitMethodChange` (`items.service.ts`); see `docs/method-commits.md`.
-- Editing a method in the app: `ui/MethodEditor/Workspace.tsx` on `/x/method/{make|quote|job}/{id}`, with its state in `ui/MethodEditor/state/`; see `docs/method-commits.md`. The Flow view draws the routing: `MethodFlow.tsx` over `flow-input.ts`, `flow-layout.ts` and `flow-warnings.ts`. Each part row's facts: `MaterialFacts.tsx` over `materials-list.ts`.
+- Editing a method in the app, the only screen that writes one: `ui/MethodEditor/Workspace.tsx` on `/x/method/{make|quote|job}/{id}`, with its state in `ui/MethodEditor/state/`; see `docs/method-commits.md`. The Flow view draws the routing: `MethodFlow.tsx` over `flow-input.ts`, `flow-layout.ts` and `flow-warnings.ts`. Each part row's facts: `MaterialFacts.tsx` over `materials-list.ts`.
 - A configurable part's rules: `ui/MethodEditor/InspectorRules.tsx`, keyed as `getMethod` reads them.
 - Approvals: a version's release (`requestMethodRelease`), a job method change (`submitMethodChange`); see `docs/method-commits.md`.
 
@@ -78,11 +78,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Materials: `apps/erp/app/modules/items/docs/material-tables.md`
-- Method line sourcing: `apps/erp/app/modules/items/docs/method-material-sourcing.md`
-- Revisions and method versions: `apps/erp/app/modules/items/docs/revision-system.md`
-- Method commits, history and job upgrades: `apps/erp/app/modules/items/docs/method-commits.md`
-- Supersession: `apps/erp/app/modules/items/docs/supersession-system.md`
 - Onshape sync: `packages/ee/src/onshape/AGENTS.md`
 - Change notices: `.ai/specs/implemented/2026-07-19-change-order-new-part-and-consolidation.md`, `.ai/specs/implemented/2026-10-08-change-notice-history-download-and-approvals.md`
 

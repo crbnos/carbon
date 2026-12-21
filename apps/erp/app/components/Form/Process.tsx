@@ -5,7 +5,7 @@
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import { useCallback, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useDrawerItem } from "~/hooks";
 import { batchRuleInitialValues } from "~/modules/resources/resources.models";
 import type { getProcessesList } from "~/modules/resources/resources.service";
@@ -115,17 +115,4 @@ export const useProcesses = (keepId?: string | null) => {
   );
 
   return options;
-};
-
-/**
- * A process pick replaces a description only while it is empty or a process's
- * name: text the person wrote stays.
- */
-export const useIsDefaultOperationDescription = () => {
-  const processes = useProcesses();
-  return useCallback(
-    (description?: string | null) =>
-      !description?.trim() || processes.some((p) => p.label === description),
-    [processes]
-  );
 };

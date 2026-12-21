@@ -3163,10 +3163,6 @@ msgstr "इस फ़ील्ड के बारे में"
 msgid "above {0}"
 msgstr "{0} के ऊपर"
 
-#. placeholder {0}: result.step.maxValue
-msgid "Above {0}"
-msgstr "{0} से अधिक"
-
 msgid "Above {max}"
 msgstr "{max} से ऊपर"
 
@@ -3666,9 +3662,6 @@ msgstr "प्रत्येक कार्य के भाग के लि�
 msgid "Add a line to the document"
 msgstr "दस्तावेज़ में एक पंक्ति जोड़ें"
 
-msgid "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
-msgstr "किसी ऑपरेशन में सूची, निरीक्षण या माप (न्यूनतम या अधिकतम सहित) चरण जोड़ें, ताकि उसके परिणामों को सुधारों से जोड़ा जा सके।"
-
 msgid "Add a material"
 msgstr "सामग्री जोड़ें"
 
@@ -3900,9 +3893,6 @@ msgstr "चालान जोड़ें"
 msgid "Add it to your app's redirect URLs."
 msgstr "इसे अपने ऐप के रीडायरेक्ट URL में जोड़ें।"
 
-msgid "Add Item"
-msgstr "आइटम जोड़ें"
-
 msgid "Add Job"
 msgstr "जॉब जोड़ें"
 
@@ -3977,9 +3967,6 @@ msgstr "ऑपरेशन जोड़ें"
 
 msgctxt "workflow data step"
 msgid "Add operation"
-msgstr "ऑपरेशन जोड़ें"
-
-msgid "Add Operation"
 msgstr "ऑपरेशन जोड़ें"
 
 msgid "Add operation alongside"
@@ -4140,9 +4127,6 @@ msgstr "चरण जोड़ें"
 msgid "Add step {0} to Op {number}"
 msgstr "ऑप {number} में चरण {0} जोड़ें"
 
-msgid "Add steps to preview the operator view."
-msgstr "ऑपरेटर दृश्य का पूर्वावलोकन करने के लिए चरण जोड़ें।"
-
 msgid "Add Supplier"
 msgstr "आपूर्तिकर्ता जोड़ें"
 
@@ -4161,14 +4145,8 @@ msgstr "स्थानांतरित करने के लिए आइ�
 msgid "Add the leased assets to see how each one is accounted for."
 msgstr "लीज की गई संपत्तियों को जोड़ें यह देखने के लिए कि प्रत्येक को कैसे खाता दिया गया है।"
 
-msgid "Add the materials this item uses."
-msgstr "इस आइटम द्वारा उपयोग की जाने वाली सामग्री जोड़ें।"
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "अगली क्षमता को एक ही सिस्टम पर जोड़ें, दूसरा टूल खरीदने के बजाय।"
-
-msgid "Add the operations that make this item."
-msgstr "इस आइटम को निर्माण करने वाले ऑपरेशन जोड़ें।"
 
 msgid "Add the rates before the first request."
 msgstr "पहली अनुरोध से पहले दरें जोड़ें।"
@@ -4346,9 +4324,6 @@ msgstr "5 मिनट के बाद"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "गुणवत्ता विभाग से इकाई को मंज़ूरी मिलने के बाद, उसे स्टॉक में लेने के लिए जॉब फिर से खोलें।"
-
-msgid "After the correction"
-msgstr "सुधार के बाद"
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
 msgstr "सुधार के बाद इकाई फिर से जाँच के लिए यहाँ लौटती है, अधिकतम {count} बार।"
@@ -4534,9 +4509,6 @@ msgstr "सभी समय"
 
 msgid "All time is posted"
 msgstr "सभी समय पोस्ट किए गए हैं"
-
-msgid "All tools"
-msgstr "सभी उपकरण"
 
 msgid "All transfers"
 msgstr "सभी स्थानांतरण"
@@ -4839,9 +4811,6 @@ msgstr "एक समस्या की स्थिति में परि�
 
 msgid "An issue's type changes"
 msgstr "एक समस्या के प्रकार में परिवर्तन"
-
-msgid "An item cannot be added to itself."
-msgstr "एक आइटम को स्वयं में नहीं जोड़ा जा सकता।"
 
 msgid "An item is created"
 msgstr "एक आइटम बनाया गया है"
@@ -6246,9 +6215,6 @@ msgstr "विशेषता नमूनाकरण मानक जिसक
 msgid "Attributes"
 msgstr "विशेषताएं"
 
-msgid "Attributes are inherited from the procedure."
-msgstr "विशेषताएँ कार्यविधि से विरासत में मिली हैं।"
-
 msgid "Audit and Contracts"
 msgstr "ऑडिट और अनुबंध"
 
@@ -6688,9 +6654,6 @@ msgstr "बैच ट्रैक किया गया"
 msgid "Batch tracking"
 msgstr "बैच ट्रैकिंग"
 
-msgid "Batch Tracking"
-msgstr "बैच ट्रैकिंग"
-
 msgid "Batch type"
 msgstr "बैच प्रकार"
 
@@ -6757,10 +6720,6 @@ msgstr "अभी अनुमोदित की जा रही है…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "चरणबद्ध रूप से बंद किया जा रहा है — उत्तराधिकारी: <0>{0}</0>"
-
-#. placeholder {0}: result.step.minValue
-msgid "Below {0}"
-msgstr "{0} से कम"
 
 msgid "Below {min}"
 msgstr "{min} से नीचे"
@@ -7217,9 +7176,6 @@ msgstr "बिल्ड"
 msgid "Built after this step"
 msgstr "इस चरण के बाद निर्मित"
 
-msgid "Built and costed as its own method"
-msgstr "अपनी स्वयं की विधि के रूप में निर्मित और लागत निर्धारित"
-
 msgid "Built-in"
 msgstr "अंतर्निहित"
 
@@ -7616,15 +7572,6 @@ msgstr "रद्द करना समझौते को अमान्य �
 
 msgid "Cancelling voids the lease's journal and removes the schedule. Once a payment is invoiced, a lease run has posted, or the lease has been modified or an asset ended, it cannot be cancelled; terminate its assets instead."
 msgstr "रद्द करने से पट्टा के जर्नल को अमान्य करें और शेड्यूल को निकालें। एक बार भुगतान को चालान किया जाए, एक पट्टा रन पोस्ट किया जाए, या पट्टा को संशोधित किया जाए या संपत्ति समाप्त हो जाए, इसे रद्द नहीं किया जा सकता; इसकी संपत्तियों को समाप्त करें।"
-
-msgid "Cannot add parameters to unsaved operation"
-msgstr "असहेजे गए ऑपरेशन में पैरामीटर नहीं जोड़े जा सकते"
-
-msgid "Cannot add steps to unsaved operation"
-msgstr "असहेजे गए ऑपरेशन में चरण नहीं जोड़े जा सकते"
-
-msgid "Cannot add tools to unsaved operation"
-msgstr "असहेजे गए ऑपरेशन में टूल नहीं जोड़े जा सकते"
 
 msgid "Cannot close yet"
 msgstr "अभी बंद नहीं कर सकते"
@@ -8685,23 +8632,14 @@ msgstr "विशेषताओं की तालिका को संप�
 msgid "Collapse Costs"
 msgstr "लागत को संक्षिप्त करें"
 
-msgid "Collapse Labor"
-msgstr "श्रम को संक्षिप्त करें"
-
 msgid "Collapse line"
 msgstr "पंक्ति को संपीड़न करें"
-
-msgid "Collapse Machine"
-msgstr "मशीन को संक्षिप्त करें"
 
 msgid "Collapse navigation"
 msgstr "नेविगेशन संक्षिप्त करें"
 
 msgid "Collapse row"
 msgstr "पंक्ति संक्षिप्त करें"
-
-msgid "Collapse Setup"
-msgstr "सेटअप को संक्षिप्त करें"
 
 msgid "Collapse subtree"
 msgstr "सबट्री को संक्षिप्त करें"
@@ -9452,9 +9390,6 @@ msgstr "जारी रखें"
 msgid "Continue Setup"
 msgstr "सेटअप जारी रखें"
 
-msgid "Continue to the next operation"
-msgstr "अगले ऑपरेशन पर जारी रखें"
-
 msgid "Continue with these values"
 msgstr "इन मानों के साथ जारी रखें"
 
@@ -10156,6 +10091,9 @@ msgstr "MRP से बाहर स्टोरेज यूनिट लोड 
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "प्राप्ति का पूर्वावलोकन लोड नहीं हो सका। दोबारा कोशिश करने के लिए पूर्ण करें संवाद फिर से खोलें।"
+
+msgid "Could not load this method. <0>Open it in the method editor</0>."
+msgstr "यह विधि लोड नहीं हो सकी। <0>इसे विधि संपादक में खोलें</0>।"
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "{workCenterName} पर चलने वाले डेटा को लोड नहीं कर सके।"
@@ -11772,9 +11710,6 @@ msgstr "अनुबंध हटाएँ"
 msgid "Delete Contractor"
 msgstr "ठेकेदार हटाएं"
 
-msgid "Delete correction"
-msgstr "सुधार हटाएँ"
-
 msgid "Delete Count"
 msgstr "गणना हटाएं"
 
@@ -11992,9 +11927,6 @@ msgstr "विक्रय आदेश हटाएँ"
 msgid "Delete Schedule"
 msgstr "शेड्यूल हटाएं"
 
-msgid "Delete Selected"
-msgstr "चयनित हटाएँ"
-
 msgid "Delete Service"
 msgstr "सेवा हटाएं"
 
@@ -12128,9 +12060,6 @@ msgstr "हटाया गया"
 
 msgid "Deleted attribute value"
 msgstr "विशेषता मान हटाया गया"
-
-msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
-msgstr "इस सुधार को हटाने से इसके ऑपरेशन, आइटम और परिणाम मैपिंग हट जाएँगी। जो जॉब पहले से बन चुके हैं, वे अपनी प्रति रखेंगे।"
 
 msgid "Deliver"
 msgstr "डिलीवर करें"
@@ -13398,12 +13327,6 @@ msgstr "संपर्क संपादित करें"
 
 msgid "Edit Contractor"
 msgstr "ठेकेदार संपादित करें"
-
-msgid "Edit correction"
-msgstr "सुधार संपादित करें"
-
-msgid "Edit Correction"
-msgstr "सुधार संपादित करें"
 
 msgid "Edit cost"
 msgstr "लागत संपादित करें"
@@ -14721,23 +14644,14 @@ msgstr "विशेषताओं की तालिका को विस�
 msgid "Expand Costs"
 msgstr "लागत विस्तृत करें"
 
-msgid "Expand Labor"
-msgstr "श्रम विस्तृत करें"
-
 msgid "Expand line"
 msgstr "पंक्ति को विस्तृत करें"
-
-msgid "Expand Machine"
-msgstr "मशीन का विस्तार करें"
 
 msgid "Expand Recurring Event?"
 msgstr "आवर्ती ईवेंट विस्तारित करें?"
 
 msgid "Expand row"
 msgstr "पंक्ति का विस्तार करें"
-
-msgid "Expand Setup"
-msgstr "सेटअप विस्तृत करें"
 
 msgid "Expand subtree"
 msgstr "सबट्री को विस्तृत करें"
@@ -14983,9 +14897,6 @@ msgstr "विफल"
 
 msgid "Failed characteristics"
 msgstr "विफल विशेषताएं"
-
-msgid "Failed inspection"
-msgstr "निरीक्षण विफल"
 
 #. placeholder {0}: rows.length
 msgid "Failed to add line — {addedCount} of {0} lines were added"
@@ -15249,12 +15160,6 @@ msgstr "अर्जित मूल्य सहेजने में वि�
 
 msgid "Failed to save the serial number"
 msgstr "सीरियल नंबर सहेजने में विफल"
-
-msgid "Failed to save the work instruction"
-msgstr "कार्य निर्देश सहेजने में विफल"
-
-msgid "Failed to save tools"
-msgstr "उपकरणों को सहेजने में विफल"
 
 msgid "Failed to turn on government contracting"
 msgstr "सरकारी ठेकेदारी को चालू करने में विफल"
@@ -16414,9 +16319,6 @@ msgstr "Gmail"
 
 msgid "Gmail: Send Email"
 msgstr "Gmail: ईमेल भेजें"
-
-msgid "Go back to an earlier operation"
-msgstr "किसी पिछले ऑपरेशन पर लौटें"
 
 msgid "Go live right the first time — with our team alongside you"
 msgstr "पहली बार ही सही तरीके से लाइव जाएं — हमारी टीम आपके साथ है"
@@ -17747,9 +17649,6 @@ msgstr "निर्देश का नाम"
 msgid "Instructions"
 msgstr "निर्देश"
 
-msgid "Instructions are inherited from the procedure."
-msgstr "निर्देश कार्यविधि से विरासत में मिले हैं।"
-
 msgid "Integration"
 msgstr "एकीकरण"
 
@@ -18925,9 +18824,6 @@ msgstr "श्रम स्थानांतरण"
 msgid "Labor unit"
 msgstr "श्रम इकाई"
 
-msgid "Labor Unit"
-msgstr "श्रम इकाई"
-
 msgid "Labor Warranty (months)"
 msgstr "श्रम वारंटी (महीने)"
 
@@ -19178,9 +19074,6 @@ msgstr "अगले रिवीजन को स्वचालित रू�
 
 msgid "Leave empty for exact match"
 msgstr "सटीक मिलान के लिए खाली छोड़ें"
-
-msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
-msgstr "सीमा न हो तो खाली छोड़ें। इससे अधिक होने पर MES केवल स्क्रैप या गुणवत्ता समस्या का विकल्प देता है।"
 
 msgid "Leave empty to cover every item."
 msgstr "हर आइटम पर लागू करने के लिए खाली छोड़ें।"
@@ -19933,9 +19826,6 @@ msgstr "मशीन समय इकाई"
 msgid "Machine unit"
 msgstr "मशीन इकाई"
 
-msgid "Machine Unit"
-msgstr "मशीन यूनिट"
-
 msgid "Machines, cells, stations"
 msgstr "मशीनें, सेल, स्टेशन"
 
@@ -20566,9 +20456,6 @@ msgstr "अधिकतम"
 #. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "प्रति इकाई अधिकतम {0}"
-
-msgid "Max attempts per unit"
-msgstr "प्रति इकाई अधिकतम प्रयास"
 
 msgid "Max Lead Time"
 msgstr "अधिकतम लीड टाइम"
@@ -21527,9 +21414,6 @@ msgstr "नया ठेकेदार"
 msgid "New correction"
 msgstr "नया सुधार"
 
-msgid "New Correction"
-msgstr "नया सुधार"
-
 msgid "New correction…"
 msgstr "नया सुधार…"
 
@@ -22311,9 +22195,6 @@ msgstr "कोई रूपांतरण आवश्यक नहीं ह�
 msgid "No correction"
 msgstr "कोई सुधार नहीं"
 
-msgid "No corrections yet."
-msgstr "अभी तक कोई सुधार नहीं।"
-
 msgid "No cost"
 msgstr "कोई लागत नहीं"
 
@@ -22665,9 +22546,6 @@ msgstr "कोई सामग्री नहीं"
 msgid "No materials assigned"
 msgstr "कोई सामग्री सौंपी नहीं गई"
 
-msgid "No materials yet"
-msgstr "अभी कोई वस्तुएं नहीं हैं"
-
 msgid "No members yet. A project with project stock joins the group on its Settings page."
 msgstr "अभी कोई सदस्य नहीं। प्रोजेक्ट स्टॉक वाला एक प्रोजेक्ट अपने सेटिंग्स पृष्ठ पर समूह में शामिल होता है।"
 
@@ -22984,9 +22862,6 @@ msgstr "कोई प्राप्त मात्रा क्रेडिट
 msgid "No records found"
 msgstr "कोई रिकॉर्ड नहीं मिला"
 
-msgid "No reference image"
-msgstr "कोई संदर्भ छवि नहीं"
-
 msgid "No release has been requested."
 msgstr "जारी करने का कोई अनुरोध नहीं किया गया है।"
 
@@ -23196,9 +23071,6 @@ msgstr "इस सप्ताह कोई समय नहीं"
 
 msgid "No tools"
 msgstr "कोई उपकरण नहीं"
-
-msgid "No tools for this step"
-msgstr "इस चरण के लिए कोई टूल नहीं"
 
 msgid "No trainings assigned"
 msgstr "कोई प्रशिक्षण निर्धारित नहीं"
@@ -23949,9 +23821,6 @@ msgstr "शॉप फ्लोर पर"
 msgid "On the version now: {now}"
 msgstr "अभी के संस्करण पर: {now}"
 
-msgid "On this operation"
-msgstr "इस ऑपरेशन पर"
-
 msgid "On this RMA"
 msgstr "इस RMA पर"
 
@@ -24288,10 +24157,6 @@ msgstr "खोलें"
 msgid "Open ({paymentCurrency})"
 msgstr "खुला ({paymentCurrency})"
 
-#. placeholder {0}: readableId ?? ""
-msgid "Open {0} details"
-msgstr "{0} का विवरण खोलें"
-
 msgid "Open {appName} accounts"
 msgstr "{appName} खाते खोलें"
 
@@ -24603,9 +24468,6 @@ msgstr "ऑपरेशन की आवश्यकता {neededBy} तक"
 
 msgid "Operation order"
 msgstr "ऑपरेशन ऑर्डर"
-
-msgid "Operation Order"
-msgstr "ऑपरेशन क्रम"
 
 msgid "Operation quantity"
 msgstr "ऑपरेशन मात्रा"
@@ -25155,9 +25017,6 @@ msgstr "पैरामीटर · {name}"
 
 msgid "Parameters"
 msgstr "पैरामीटर"
-
-msgid "Parameters are inherited from the procedure."
-msgstr "पैरामीटर कार्यविधि से विरासत में मिलते हैं।"
 
 msgid "Parent"
 msgstr "माता-पिता"
@@ -25848,9 +25707,6 @@ msgstr "ट्रैक किए गए आइटम को चुनें"
 msgid "Picked"
 msgstr "पिक किया गया"
 
-msgid "Picked and consumed as separate components"
-msgstr "अलग घटकों के रूप में चुना और उपभोग किया गया"
-
 msgid "Picked quantity"
 msgstr "चुना गया मात्रा"
 
@@ -26155,15 +26011,6 @@ msgstr "कृपया अपना नाम दर्ज करें"
 
 msgid "Please fill out all required fields"
 msgstr "कृपया सभी आवश्यक फ़ील्ड भरें"
-
-msgid "Please save the operation before adding parameters."
-msgstr "कृपया पैरामीटर जोड़ने से पहले ऑपरेशन को सहेजें।"
-
-msgid "Please save the operation before adding steps."
-msgstr "कृपया चरण जोड़ने से पहले ऑपरेशन को सहेजें।"
-
-msgid "Please save the operation before adding tools."
-msgstr "कृपया उपकरण जोड़ने से पहले ऑपरेशन को सहेजें।"
 
 msgid "Please select an item"
 msgstr "कृपया एक आइटम चुनें"
@@ -27337,9 +27184,6 @@ msgstr "मात्रा {0}"
 msgid "Qty {jobQuantity}"
 msgstr "मात्रा {jobQuantity}"
 
-msgid "Qty {quantity}"
-msgstr "मात्रा {quantity}"
-
 msgid "Qty On Hand"
 msgstr "हाथ में मात्रा"
 
@@ -27745,9 +27589,6 @@ msgstr "पहले खुले दिन को फिर से डेट �
 msgid "Re-inspect"
 msgstr "पुनः निरीक्षण"
 
-msgid "Re-inspect at the operation that found it"
-msgstr "जिस ऑपरेशन में यह मिला, वहीं पुनः निरीक्षण करें"
-
 msgid "Re-inspect, max {count}"
 msgstr "पुनः निरीक्षण, अधिकतम {count}"
 
@@ -27765,9 +27606,6 @@ msgstr "वर्तमान चरण क्रम में गति की 
 
 msgid "Re-send"
 msgstr "फिर से भेजें"
-
-msgid "Re-torque nut"
-msgstr "नट को पुनः टॉर्क करें"
 
 msgid "Reactivate"
 msgstr "पुनः सक्रिय करें"
@@ -29939,9 +29777,6 @@ msgstr "पुनः कार्य"
 msgid "Rework (chosen on the floor) or scrap"
 msgstr "पुनः कार्य (फ़्लोर पर चुना गया) या स्क्रैप"
 
-msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
-msgstr "केवल पुनर्कार्य वाले ऑपरेशन जो किसी चरण परिणाम से सुझाए जाते हैं, जैसे जाँच में नट ढीला मिलने पर पुनः टॉर्क। सामान्य इकाइयों पर ये कभी नहीं चलते।"
-
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "केवल पुनर्कार्य वाले ऑपरेशन जो किसी चरण परिणाम से सुझाए जाते हैं। यह जॉब निर्माण विधि से अपनी प्रति रखता है।"
 
@@ -30547,9 +30382,6 @@ msgstr "सिंक करने से पहले अपने बदला�
 
 msgid "Save signature"
 msgstr "हस्ताक्षर सहेजें"
-
-msgid "Save Step"
-msgstr "चरण सहेजें"
 
 msgid "Save the form you're editing"
 msgstr "जिस फॉर्म को आप संपादित कर रहे हैं उसे सहेजें"
@@ -31688,9 +31520,6 @@ msgstr "सीरियल ट्रैक किया गया"
 msgid "Serial tracking"
 msgstr "सीरियल ट्रैकिंग"
 
-msgid "Serial Tracking"
-msgstr "सीरियल ट्रैकिंग"
-
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "सीरियल नंबर से ट्रैक किए गए जॉब पूरी इकाइयों में पूरे किए जाने चाहिए।"
 
@@ -31982,9 +31811,6 @@ msgstr "सेटअप समय की इकाई"
 
 msgid "Setup unit"
 msgstr "सेटअप इकाई"
-
-msgid "Setup Unit"
-msgstr "सेटअप यूनिट"
 
 msgid "Severities"
 msgstr "गंभीरताएं"
@@ -32693,10 +32519,6 @@ msgstr "ग्राहक, ग्राहक प्रकार, या कि
 msgid "Slide · {name}"
 msgstr "स्लाइड · {name}"
 
-#. placeholder {0}: i + 1
-msgid "Slide {0}"
-msgstr "स्लाइड {0}"
-
 msgid "Slide {number}"
 msgstr "स्लाइड {number}"
 
@@ -32872,9 +32694,6 @@ msgid "Sourcing"
 msgstr "सोर्सिंग"
 
 msgid "Sourcing type"
-msgstr "सोर्सिंग प्रकार"
-
-msgid "Sourcing Type"
 msgstr "सोर्सिंग प्रकार"
 
 msgid "SP Metadata URL"
@@ -33208,12 +33027,6 @@ msgstr "चरण"
 
 msgid "Steps"
 msgstr "चरण"
-
-msgid "Steps are inherited from the assembly instruction."
-msgstr "चरण विधानसभा निर्देश से विरासत में मिले हैं।"
-
-msgid "Steps are inherited from the inspection plan."
-msgstr "चरण निरीक्षण योजना से विरासत में मिले हैं।"
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "चरणों को अलग से बनाया जाता है, फिर एक टुकड़े के रूप में फिट किया जाता है: उस चरण में जो इसका उपयोग करता है, या जब कोई इसका उपयोग नहीं करता है, तो इसके अपने चरणों के तुरंत बाद।"
@@ -36824,9 +36637,6 @@ msgstr "यह विधि {0} है, इसलिए यह केवल प�
 
 msgid "This method is read only."
 msgstr "यह विधि केवल पढ़ने के लिए है।"
-
-msgid "This method version is read-only. Create a new version from the method menu to make changes."
-msgstr "यह विधि संस्करण केवल-पढ़ने योग्य है। परिवर्तन करने के लिए विधि मेनू से नया संस्करण बनाएं।"
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "इस विधि के लॉक जाँचे नहीं जा सके, इसलिए यह केवल-पठन है। फिर से कोशिश करने के लिए पुनः लोड करें।"
@@ -40590,12 +40400,6 @@ msgstr "आपके पास वर्कफ़्लो संपादित
 
 msgid "You don't have permission to change this record, or it no longer exists."
 msgstr "आपके पास इस रिकॉर्ड को बदलने की अनुमति नहीं है, या यह अब मौजूद नहीं है।"
-
-msgid "You don't have permission to edit this bill of material."
-msgstr "आपके पास इस सामग्री विधि को संपादित करने की अनुमति नहीं है।"
-
-msgid "You don't have permission to edit this bill of process."
-msgstr "आपके पास इस प्रक्रिया सूची को संपादित करने की अनुमति नहीं है।"
 
 msgid "You don't have permission to view history."
 msgstr "आपके पास इतिहास देखने की अनुमति नहीं है।"

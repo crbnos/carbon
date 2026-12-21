@@ -55,7 +55,7 @@ The details pane (no line selected) is a stack of **working** cards: state → S
 | 1 | Switch facets by URL | route tabs from a `use{Entity}Navigation` hook into `DetailsTopbar` (gated by role/permission/record state, ⌘⇧ shortcuts) | `modules/items/ui/Parts/usePartNavigation.tsx:35-97`, `components/Layout/Navigation/DetailsTopbar.tsx` |
 | 2 | Edit attributes inline | Properties autosave → `path.to.bulkUpdateItems` (`{items, field, value}`), toast on error | `PartProperties.tsx:173-202`, `routes/x+/items+/update.tsx` |
 | 3 | Edit grouped settings | a Card per concern with `ValidatedForm` + explicit Save; one action routed by `intent` | `ItemManufacturingForm.tsx`, `routes/x+/part+/$itemId.details.tsx:179-238` |
-| 4 | Edit the structure (BoM / operations) | one editor for the whole method: edits collect in a private draft, then one reviewed commit; drag-reorder, undo, history | `routes/x+/method+/$rootType.$rootId.tsx` and `modules/items/ui/MethodEditor/Workspace.tsx`: a tree beside an inspector for the selected row (the old per-line `BillOfProcess.tsx` remains only for configurable parts) |
+| 4 | Edit the structure (BoM / operations) | one editor for the whole method: edits collect in a private draft, then one reviewed commit; drag-reorder, undo, history | `routes/x+/method+/$rootType.$rootId.tsx` and `modules/items/ui/MethodEditor/Workspace.tsx`: a tree beside an inspector for the selected row |
 | 5 | Navigate structure | explorer tree with URL selection (`?materialId=`) that swaps Properties to the node | `components/BoMExplorer/BoMExplorer.tsx:179-195` |
 | 6 | See and adjust stock | per-location (`?location`, user default fallback) quantities + an adjustment modal | `routes/x+/part+/$itemId.inventory.tsx:46-77`, `InventoryStorageUnits.tsx:362-559` |
 | 7 | See supply & demand over time | planning chart + Supply & Demand card with document links | `ItemPlanningChart.tsx` |
@@ -70,14 +70,14 @@ The details pane (no line selected) is a stack of **working** cards: state → S
 - **Explicit-save card**: `ValidatedForm` + zod validator from `{module}.models.ts` + `Card` + `CardFooter <Submit>`; the route action validates with `validator(schema).validate(formData)`, calls the service, `throw redirect(...)` with flash on success (`.claude/rules/conventions-forms.md`).
 - **Line form, two containers**: one component, `type="modal" | "card"`, wrapped by `ModalCardProvider`; create in a modal from the explorer, edit as a card in the content pane (`packages/react/src/ModalCard.tsx`).
 - **Status transition**: `useFetcher` or `Confirm action={path.to.xStatus(id)}` with a hidden `status` input; the route checks permissions and the transition.
-- **Optimistic state**: read `fetcher.formData` / `useFetchers()` for pending values rather than local state (`BillOfMaterial.tsx:1366-1389`).
+- **Optimistic state**: read `fetcher.formData` / `useFetchers()` for pending values rather than local state (`modules/sales/ui/Quotes/QuoteExplorer.tsx`).
 - **Where a real page's form component can be reused, reuse it** (the line form, the notes, the documents card). Redesigning a page means rearranging and improving the experience — it does not mean re-implementing validated forms and domain rules from scratch.
 
 ## 5. Locks
 
 - The client asks the model helper: `isSalesOrderLocked`, `isQuoteLocked`, `isPurchaseOrderLocked`, `isSalesReturnOrderLocked` (`modules/sales/sales.models.ts:1094`, `modules/purchasing/purchasing.models.ts`), plus `permissions.has({ "<page>": "Edit" })`. Locked forms get `isDisabled`; explorers disable Add/Delete.
 - The server enforces it: `requireUnlocked` (redirect + flash) and `requireUnlockedBulk` (error object for bulk updates) in `utils/lockedGuard.server.ts:23-67`.
-- Items: revision release lock and change-notice draft lock (`BillOfMaterial.tsx:194-198`, `ReleaseLockAlert.tsx`, `items.server.ts:202-230`); a lock icon tooltip explains why.
+- Items: revision release lock and change-notice draft lock (`ReleaseLockAlert.tsx`, `ChangeNotice/lock-ui.tsx`, `items.server.ts:202-230`); a lock icon tooltip explains why.
 - A locked control stays visible and says why (tooltip or the status pill itself).
 
 ## 6. Never acceptable

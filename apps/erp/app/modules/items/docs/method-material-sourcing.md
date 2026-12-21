@@ -30,8 +30,8 @@ The database tests have none for sourcing. Write a title as the rule ("a Draft m
 ## Domain terms
 
 - Sourcing — how a component of a Buy and Make parent is fulfilled: Specified, Drop Ship, Ship from Inventory. It is shown on the component only when a parent is Buy and Make, never because the item itself is.
-- Method type — Purchase to Order, Pull from Inventory, Make to Order. The bill of materials labels it "Finish To" for Make to Order and "Pull From" otherwise.
-- Sourcing card — the bill of materials shows it when the parent is Buy and Make (`showSourcing`). Its select writes the component item, so the change reaches every Draft method that uses the item.
+- Method type — Purchase to Order, Pull from Inventory, Make to Order.
+- Sourcing control — an item's Properties show it when the item is a component of a Buy and Make parent (`useIsComponentOfBuyAndMake`). It writes the item, so the change reaches every Draft method that uses the item.
 
 ## Never
 

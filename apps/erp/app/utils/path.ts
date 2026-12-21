@@ -1124,15 +1124,6 @@ export const path = {
       generatePath(`${x}/material/${itemId}/purchasing/${id}/delete`),
     deleteMaterialType: (id: string) =>
       generatePath(`${x}/items/types/delete/${id}`),
-    deleteMethodMaterials: `${x}/items/methods/material/delete`,
-    deleteMethodOperationParameter: (id: string) =>
-      generatePath(`${x}/items/methods/operation/parameter/delete/${id}`),
-    deleteMethodOperationStep: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/delete/${id}`),
-    deleteMethodOperationStepSlide: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/slide/delete/${id}`),
-    deleteMethodOperationTool: (id: string) =>
-      generatePath(`${x}/items/methods/operation/tool/delete/${id}`),
     deleteNoQuoteReason: (id: string) =>
       generatePath(`${x}/sales/no-quote-reasons/delete/${id}`),
     deleteNote: (id: string) => generatePath(`${x}/shared/notes/${id}/delete`),
@@ -1323,8 +1314,6 @@ export const path = {
       generatePath(`${x}/documents/search/view/${id}`),
     download: (token: string) => `/download/${token}`,
     downloadError: (reason: string) => `/download/error?reason=${reason}`,
-    duplicateMethodOperationStep: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/duplicate/${id}`),
     duplicatePriceList: `${x}/sales/price-list/duplicate`,
     editMaintenanceDispatchEvent: (dispatchId: string, eventId: string) =>
       generatePath(`${x}/maintenance/${dispatchId}/event/${eventId}`),
@@ -1935,32 +1924,8 @@ export const path = {
     memoVoid: (id: string) => generatePath(`${x}/credits/${id}/void`),
     method: (rootType: string, rootId: string) =>
       generatePath(`${x}/method/${rootType}/${rootId}`),
-    methodCorrection: (id: string) =>
-      generatePath(`${x}/items/methods/correction/${id}`),
-    methodCorrectionDelete: (id: string) =>
-      generatePath(`${x}/items/methods/correction/delete/${id}`),
-    methodCorrectionTrigger: `${x}/items/methods/correction/trigger`,
-    methodMaterial: (id: string) =>
-      generatePath(`${x}/items/methods/material/${id}`),
     methodMaterials: `${x}/items/methods/materials`,
-    methodMaterialsOrder: `${x}/items/methods/material/order`,
-    methodOperation: (id: string) =>
-      generatePath(`${x}/items/methods/operation/${id}`),
-    methodOperationWorkInstruction: (id: string) =>
-      generatePath(`${x}/items/methods/operation/${id}/work-instruction`),
-    methodOperationParameter: (id: string) =>
-      generatePath(`${x}/items/methods/operation/parameter/${id}`),
-    methodOperationStep: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/${id}`),
-    methodOperationStepMaterial: `${x}/items/methods/operation/step/material`,
-    methodOperationStepOrder: (operationId: string) =>
-      generatePath(`${x}/items/methods/operation/${operationId}/step/order`),
-    methodOperationStepTool: `${x}/items/methods/operation/step/tool`,
     methodOperations: `${x}/items/methods/operations`,
-    methodOperationsDelete: `${x}/items/methods/operation/delete`,
-    methodOperationsOrder: `${x}/items/methods/operation/order`,
-    methodOperationTool: (id: string) =>
-      generatePath(`${x}/items/methods/operation/tool/${id}`),
     mfa: "/mfa",
     mfaEnroll: "/api/mfa/enroll",
     mfaUnenroll: "/api/mfa/unenroll",
@@ -2083,13 +2048,6 @@ export const path = {
     newMaterialSupplier: (id: string) =>
       generatePath(`${x}/material/${id}/purchasing/new`),
     newMaterialType: `${x}/items/types/new`,
-    newMethodCorrection: `${x}/items/methods/correction/new`,
-    newMethodMaterial: `${x}/items/methods/material/new`,
-    newMethodOperation: `${x}/items/methods/operation/new`,
-    newMethodOperationParameter: `${x}/items/methods/operation/parameter/new`,
-    newMethodOperationStep: `${x}/items/methods/operation/step/new`,
-    newMethodOperationStepSlide: `${x}/items/methods/operation/step/slide/new`,
-    newMethodOperationTool: `${x}/items/methods/operation/tool/new`,
     newNoQuoteReason: `${x}/sales/no-quote-reasons/new`,
     newNote: `${x}/shared/notes/new`,
     newOperationBatch: `${x}/production/batches/new`,

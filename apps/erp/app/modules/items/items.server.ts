@@ -1186,6 +1186,9 @@ export const copyMethod = defineServiceFn({
           ? await service.copyMakeMethod(system, db, args)
           : await service.copyItem(system, db, args);
       if (copy.error) {
+        // The copy's own check under the version's lock refuses with why (an
+        // Active version, a release or change notice waiting): say that.
+        if (copy.error.category === "rule") return copy.error;
         return new InternalFailure({
           message: "Failed to copy method",
           cause: copy.error

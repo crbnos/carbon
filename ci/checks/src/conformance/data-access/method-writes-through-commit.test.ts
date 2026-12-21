@@ -197,13 +197,13 @@ describe("methodWritesThroughCommit", () => {
 
   it("flags a component that writes a method row with the client", () => {
     const tsx = [
-      "export function BillOfProcess() {",
+      "export function InspectorStep() {",
       '  const save = () => carbon.from("methodOperationStep").update({ name });',
       "}"
     ].join("\n");
     expect(
-      scan(tsx, "apps/erp/app/modules/items/ui/Item/BillOfProcess.tsx")
-    ).toEqual([[2, "BillOfProcess: methodOperationStep"]]);
+      scan(tsx, "apps/erp/app/modules/items/ui/MethodEditor/InspectorStep.tsx")
+    ).toEqual([[2, "InspectorStep: methodOperationStep"]]);
   });
 
   it("ignores tables that are not a method's and reads of method tables", () => {

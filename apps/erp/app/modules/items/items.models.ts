@@ -1468,7 +1468,7 @@ export const changeNoticeStatusValidator = z.object({
 // Top-to-bottom change content (v2) — affected items + per-item change type +
 // cutover + manual supersession. The user selects affected parts first; each
 // part's edits live on a REAL CO-owned Draft make method edited via the normal
-// BillOfMaterial/BillOfProcess/PartProperties editors (no staged mirror tables).
+// method editor and the PartProperties editor (no staged mirror tables).
 // All validators are flat objects (no discriminated unions / heavy generics) to
 // stay clear of TS2589 when threaded through @carbon/form's `validator()`.
 // =============================================================================

@@ -3706,20 +3706,6 @@ export function planMethodLevels(
   return { levels, changes: changesOut, refusals, created };
 }
 
-/** The field of the correction form a correction's refusal belongs to, or null. */
-export function correctionFormField(
-  refusals: readonly Pick<MethodRefusal, "code" | "message">[]
-): "name" | "targetMethodOperationId" | "maxAttempts" | null {
-  for (const refusal of refusals) {
-    if (refusal.code === "correction_target") return "targetMethodOperationId";
-    if (refusal.code === "name_taken" || refusal.code === "required_field")
-      return "name";
-    if (refusal.code === "invalid_value" && refusal.message.startsWith("Max"))
-      return "maxAttempts";
-  }
-  return null;
-}
-
 export type MethodRevisionSource =
   Database["public"]["Enums"]["methodRevisionSource"];
 

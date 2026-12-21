@@ -93,7 +93,6 @@ export const TestRegistry = {
     "materialRequest",
     "memo",
     "method.commit",
-    "method.material",
     "onboarding.company",
     "onboarding.user",
     "operation.issue",

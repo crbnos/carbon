@@ -3163,10 +3163,6 @@ msgstr "Bu alan hakkında"
 msgid "above {0}"
 msgstr "{0} üzerinde"
 
-#. placeholder {0}: result.step.maxValue
-msgid "Above {0}"
-msgstr "{0} üzeri"
-
 msgid "Above {max}"
 msgstr "{max} üzeri"
 
@@ -3666,9 +3662,6 @@ msgstr "İş bölümlerinin her biri için bir satır ekleyin: Zaman ve Malzeme,
 msgid "Add a line to the document"
 msgstr "Belgeye bir satır ekle"
 
-msgid "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
-msgstr "Sonuçlarını düzeltmelere eşlemek için bir operasyona (minimum veya maksimum değerli) Liste, Muayene veya Ölçüm adımı ekleyin."
-
 msgid "Add a material"
 msgstr "Malzeme ekle"
 
@@ -3900,9 +3893,6 @@ msgstr "Fatura Ekle"
 msgid "Add it to your app's redirect URLs."
 msgstr "Bunu uygulamanızın yönlendirme URL'leri arasına ekleyin."
 
-msgid "Add Item"
-msgstr "Öğe Ekle"
-
 msgid "Add Job"
 msgstr "İş Emri Ekle"
 
@@ -3978,9 +3968,6 @@ msgstr "Operasyon ekle"
 msgctxt "workflow data step"
 msgid "Add operation"
 msgstr "İşlem ekle"
-
-msgid "Add Operation"
-msgstr "İşlem Ekle"
 
 msgid "Add operation alongside"
 msgstr "Yanına operasyon ekle"
@@ -4140,9 +4127,6 @@ msgstr "Adım Ekle"
 msgid "Add step {0} to Op {number}"
 msgstr "Op {number} için {0}. adım ekle"
 
-msgid "Add steps to preview the operator view."
-msgstr "Operatör görünümünü önizlemek için adımlar ekleyin."
-
 msgid "Add Supplier"
 msgstr "Tedarikçi Ekle"
 
@@ -4161,14 +4145,8 @@ msgstr "Taşınacak stok kartlarını Ekleyiniz."
 msgid "Add the leased assets to see how each one is accounted for."
 msgstr "Kiralanmış varlıkları ekleyin ve her birinin nasıl muhasebeleştirildiğini görün."
 
-msgid "Add the materials this item uses."
-msgstr "Bu stok kartının kullandığı malzemeleri ekleyin."
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "Aynı sistem üzerinde bir sonraki özelliği ekleyin, başka bir araç satın almak yerine."
-
-msgid "Add the operations that make this item."
-msgstr "Bu stok kartını üreten operasyonları ekleyin."
 
 msgid "Add the rates before the first request."
 msgstr "İlk istek öncesinde oranları ekleyin."
@@ -4346,9 +4324,6 @@ msgstr "5 dakika sonra"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Kalite birimi bir ürünü serbest bıraktığında, ürünü stoğa almak için iş emrini yeniden açın."
-
-msgid "After the correction"
-msgstr "Düzeltmeden sonra"
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
 msgstr "Düzeltmeden sonra adet en fazla {count} kez yeniden kontrol edilmek üzere buraya döner."
@@ -4534,9 +4509,6 @@ msgstr "Her Zaman"
 
 msgid "All time is posted"
 msgstr "Tüm zaman muhasebeleştirildi"
-
-msgid "All tools"
-msgstr "Tüm araçlar"
 
 msgid "All transfers"
 msgstr "Tüm transferler"
@@ -4839,9 +4811,6 @@ msgstr "Bir sorunun durumu değişti"
 
 msgid "An issue's type changes"
 msgstr "Bir sorunun türü değişti"
-
-msgid "An item cannot be added to itself."
-msgstr "Bir öğe kendisine eklenemez."
 
 msgid "An item is created"
 msgstr "Bir öğe oluşturuldu"
@@ -6246,9 +6215,6 @@ msgstr "Lot Örneklem büyüklüğü ve Girdi kontrolündeki kabul/ret sayılar�
 msgid "Attributes"
 msgstr "Öznitelikler"
 
-msgid "Attributes are inherited from the procedure."
-msgstr "Öznitelikler prosedürden devralınır."
-
 msgid "Audit and Contracts"
 msgstr "Denetim ve Sözleşmeler"
 
@@ -6688,9 +6654,6 @@ msgstr "Parti takipli"
 msgid "Batch tracking"
 msgstr "Batch takibi"
 
-msgid "Batch Tracking"
-msgstr "Lot Takibi"
-
 msgid "Batch type"
 msgstr "Parti türü"
 
@@ -6757,10 +6720,6 @@ msgstr "Şu anda onaylanıyor…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "Kademeli olarak kullanımdan kaldırılıyor — ardıl: <0>{0}</0>"
-
-#. placeholder {0}: result.step.minValue
-msgid "Below {0}"
-msgstr "{0} altı"
 
 msgid "Below {min}"
 msgstr "{min} altı"
@@ -7217,9 +7176,6 @@ msgstr "Üretimler"
 msgid "Built after this step"
 msgstr "Bu adımdan sonra inşa edildi"
 
-msgid "Built and costed as its own method"
-msgstr "Kendi yöntemi olarak oluşturulmuş ve maliyetlendirilmiş"
-
 msgid "Built-in"
 msgstr "Yerleşik"
 
@@ -7616,15 +7572,6 @@ msgstr "İptal etmek, sözleşmeyi hükümsüz kılar ve birimlerini serbest bı
 
 msgid "Cancelling voids the lease's journal and removes the schedule. Once a payment is invoiced, a lease run has posted, or the lease has been modified or an asset ended, it cannot be cancelled; terminate its assets instead."
 msgstr "İptal etme kiranın muhasebe fişini hükümsüz kılar ve çizelgeyi kaldırır. Bir ödeme faturalandıktan, bir kiralama çalıştırması muhasebeleştirildi veya kiralama değiştirilip bir kıymet sonlandırıldıktan sonra, iptal edilemez; bunun yerine kıymetlerini sonlandırın."
-
-msgid "Cannot add parameters to unsaved operation"
-msgstr "Kaydedilmemiş işleme parametre eklenemez"
-
-msgid "Cannot add steps to unsaved operation"
-msgstr "Kaydedilmemiş işleme adım eklenemez"
-
-msgid "Cannot add tools to unsaved operation"
-msgstr "Kaydedilmemiş işleme araç eklenemez"
 
 msgid "Cannot close yet"
 msgstr "Henüz kapatılamaz"
@@ -8685,23 +8632,14 @@ msgstr "Özellikler tablosunu daralt"
 msgid "Collapse Costs"
 msgstr "Maliyetleri Daralt"
 
-msgid "Collapse Labor"
-msgstr "İşçilik Süresini Daralt"
-
 msgid "Collapse line"
 msgstr "Satırı daralt"
-
-msgid "Collapse Machine"
-msgstr "Makineyi Daralt"
 
 msgid "Collapse navigation"
 msgstr "Gezinmeyi daralt"
 
 msgid "Collapse row"
 msgstr "Satırı Daralt"
-
-msgid "Collapse Setup"
-msgstr "Kurulumu Daralt"
 
 msgid "Collapse subtree"
 msgstr "Alt ağacı daralt"
@@ -9452,9 +9390,6 @@ msgstr "Devam Et"
 msgid "Continue Setup"
 msgstr "Kuruluma Devam Et"
 
-msgid "Continue to the next operation"
-msgstr "Sonraki operasyona devam et"
-
 msgid "Continue with these values"
 msgstr "Bu değerlerle devam et"
 
@@ -10156,6 +10091,9 @@ msgstr "MRP dışı depolama birimleri yüklenemedi. Bazı işaretler eksik olab
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Mal kabul önizlemesi yüklenemedi. Yeniden denemek için Tamamla iletişim kutusunu yeniden açın."
+
+msgid "Could not load this method. <0>Open it in the method editor</0>."
+msgstr "Bu yöntem yüklenemedi. <0>Yöntem düzenleyicide açın</0>."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "{workCenterName} üzerinde çalışan operasyonlar yüklenemedi."
@@ -11772,9 +11710,6 @@ msgstr "Sözleşmeyi Sil"
 msgid "Delete Contractor"
 msgstr "Taşeronu sil"
 
-msgid "Delete correction"
-msgstr "Düzeltmeyi sil"
-
 msgid "Delete Count"
 msgstr "Sayımı Sil"
 
@@ -11992,9 +11927,6 @@ msgstr "Satış Siparişini Sil"
 msgid "Delete Schedule"
 msgstr "Programı Sil"
 
-msgid "Delete Selected"
-msgstr "Seçilenleri Sil"
-
 msgid "Delete Service"
 msgstr "Hizmeti Sil"
 
@@ -12128,9 +12060,6 @@ msgstr "Silindi"
 
 msgid "Deleted attribute value"
 msgstr "Öznitelik değeri silindi"
-
-msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
-msgstr "Bu düzeltmeyi silmek, operasyonlarını, malzemelerini ve sonuç eşlemelerini kaldırır. Zaten oluşturulmuş iş emirleri kendi kopyasını korur."
 
 msgid "Deliver"
 msgstr "Teslim Et"
@@ -13398,12 +13327,6 @@ msgstr "İlgili Kişiyi Düzenle"
 
 msgid "Edit Contractor"
 msgstr "Taşeron Düzenle"
-
-msgid "Edit correction"
-msgstr "Düzeltmeyi düzenle"
-
-msgid "Edit Correction"
-msgstr "Düzeltmeyi Düzenle"
 
 msgid "Edit cost"
 msgstr "Maliyeti Düzenle"
@@ -14721,23 +14644,14 @@ msgstr "Özellikler tablosunu genişlet"
 msgid "Expand Costs"
 msgstr "Maliyetleri Genişlet"
 
-msgid "Expand Labor"
-msgstr "İşçilik Genişlet"
-
 msgid "Expand line"
 msgstr "Satırı genişlet"
-
-msgid "Expand Machine"
-msgstr "Makineyi Genişlet"
 
 msgid "Expand Recurring Event?"
 msgstr "Tekrarlanan Olaylar Genişletilsin mi?"
 
 msgid "Expand row"
 msgstr "Satırı Genişlet"
-
-msgid "Expand Setup"
-msgstr "Kurulumu Genişlet"
 
 msgid "Expand subtree"
 msgstr "Alt ağacı genişlet"
@@ -14983,9 +14897,6 @@ msgstr "Başarısız"
 
 msgid "Failed characteristics"
 msgstr "Başarısız özellikler"
-
-msgid "Failed inspection"
-msgstr "Muayene başarısız"
 
 #. placeholder {0}: rows.length
 msgid "Failed to add line — {addedCount} of {0} lines were added"
@@ -15249,12 +15160,6 @@ msgstr "Kazanılan değer kaydedilemedi"
 
 msgid "Failed to save the serial number"
 msgstr "Seri numarası kaydedilemedi"
-
-msgid "Failed to save the work instruction"
-msgstr "İş talimatı kaydedilemedi"
-
-msgid "Failed to save tools"
-msgstr "Araç kaydedilemedi"
 
 msgid "Failed to turn on government contracting"
 msgstr "Hükümet tarafından sağlanan hizmetleri açmak başarısız oldu"
@@ -16414,9 +16319,6 @@ msgstr "Gmail"
 
 msgid "Gmail: Send Email"
 msgstr "Gmail: E-posta Gönder"
-
-msgid "Go back to an earlier operation"
-msgstr "Daha önceki bir operasyona geri dön"
 
 msgid "Go live right the first time — with our team alongside you"
 msgstr "İlk seferde canlı yayına geç — ekibimiz yanınızda"
@@ -17747,9 +17649,6 @@ msgstr "Talimat adı"
 msgid "Instructions"
 msgstr "Talimatlar"
 
-msgid "Instructions are inherited from the procedure."
-msgstr "Talimatlar prosedürden miras alınır."
-
 msgid "Integration"
 msgstr "Entegrasyon"
 
@@ -18925,9 +18824,6 @@ msgstr "İşçilik Transferleri"
 msgid "Labor unit"
 msgstr "İşçilik birimi"
 
-msgid "Labor Unit"
-msgstr "İşçilik Birimi"
-
 msgid "Labor Warranty (months)"
 msgstr "İşçilik Garantisi (ay)"
 
@@ -19178,9 +19074,6 @@ msgstr "Sonraki revizyonu otomatik olarak kullanmak için boş bırakın"
 
 msgid "Leave empty for exact match"
 msgstr "Tam eşleşme için boş bırakın"
-
-msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
-msgstr "Sınır yoksa boş bırakın. Bu sınırı aşarsa MES yalnızca Fire veya bir kalite sorunu sunar."
 
 msgid "Leave empty to cover every item."
 msgstr "Her stok kartını kapsamak için boş bırakın."
@@ -19933,9 +19826,6 @@ msgstr "Makine süresi birimi"
 msgid "Machine unit"
 msgstr "Makine birimi"
 
-msgid "Machine Unit"
-msgstr "Makine Birimi"
-
 msgid "Machines, cells, stations"
 msgstr "Makineler, hücreler, istasyonlar"
 
@@ -20566,9 +20456,6 @@ msgstr "Maks."
 #. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "Adet başına en fazla {0}"
-
-msgid "Max attempts per unit"
-msgstr "Adet başına en fazla deneme"
 
 msgid "Max Lead Time"
 msgstr "Maks. Tedarik Süresi"
@@ -21527,9 +21414,6 @@ msgstr "Yeni taşeron"
 msgid "New correction"
 msgstr "Yeni düzeltme"
 
-msgid "New Correction"
-msgstr "Yeni Düzeltme"
-
 msgid "New correction…"
 msgstr "Yeni düzeltme…"
 
@@ -22311,9 +22195,6 @@ msgstr "Dönüşüm gerekmiyor"
 msgid "No correction"
 msgstr "Düzeltme yok"
 
-msgid "No corrections yet."
-msgstr "Henüz düzeltme yok."
-
 msgid "No cost"
 msgstr "Maliyet yok"
 
@@ -22665,9 +22546,6 @@ msgstr "Malzeme yok"
 msgid "No materials assigned"
 msgstr "Malzeme atanmadı"
 
-msgid "No materials yet"
-msgstr "Henüz malzeme yok"
-
 msgid "No members yet. A project with project stock joins the group on its Settings page."
 msgstr "Henüz üye yok. Proje stoku olan bir proje, Ayarlar sayfasında gruba katılır."
 
@@ -22984,9 +22862,6 @@ msgstr "Alınan miktardan kredilendirilecek bir miktar kalmadı"
 msgid "No records found"
 msgstr "Kayıt bulunamadı"
 
-msgid "No reference image"
-msgstr "Referans resim yok"
-
 msgid "No release has been requested."
 msgstr "Serbest bırakma istenmedi."
 
@@ -23196,9 +23071,6 @@ msgstr "Bu hafta zaman kaydı yok"
 
 msgid "No tools"
 msgstr "Araç yok"
-
-msgid "No tools for this step"
-msgstr "Bu adım için araç yok"
 
 msgid "No trainings assigned"
 msgstr "Atanan eğitim yok"
@@ -23949,9 +23821,6 @@ msgstr "Atölyede"
 msgid "On the version now: {now}"
 msgstr "Şu anki sürümde: {now}"
 
-msgid "On this operation"
-msgstr "Bu operasyonda"
-
 msgid "On this RMA"
 msgstr "Bu RMA'da"
 
@@ -24288,10 +24157,6 @@ msgstr "Aç"
 msgid "Open ({paymentCurrency})"
 msgstr "Açık ({paymentCurrency})"
 
-#. placeholder {0}: readableId ?? ""
-msgid "Open {0} details"
-msgstr "{0} ayrıntılarını aç"
-
 msgid "Open {appName} accounts"
 msgstr "{appName} hesaplarını aç"
 
@@ -24603,9 +24468,6 @@ msgstr "Operasyon {neededBy} tarihine kadar gerekli"
 
 msgid "Operation order"
 msgstr "İşlem sırası"
-
-msgid "Operation Order"
-msgstr "Operasyon Sırası"
 
 msgid "Operation quantity"
 msgstr "İşlem miktarı"
@@ -25155,9 +25017,6 @@ msgstr "Parametre · {name}"
 
 msgid "Parameters"
 msgstr "Parametreler"
-
-msgid "Parameters are inherited from the procedure."
-msgstr "Parametreler prosedürden miras alınır."
 
 msgid "Parent"
 msgstr "Ana"
@@ -25848,9 +25707,6 @@ msgstr "Takip edilen öğeyi seç"
 msgid "Picked"
 msgstr "Toplandı"
 
-msgid "Picked and consumed as separate components"
-msgstr "Ayrı bileşenler olarak toplanmış ve tüketilmiş"
-
 msgid "Picked quantity"
 msgstr "Alınan miktar"
 
@@ -26155,15 +26011,6 @@ msgstr "Lütfen adınızı girin"
 
 msgid "Please fill out all required fields"
 msgstr "Lütfen tüm zorunlu alanları doldurun"
-
-msgid "Please save the operation before adding parameters."
-msgstr "Lütfen parametre eklemeden önce işlemi kaydedin."
-
-msgid "Please save the operation before adding steps."
-msgstr "Adımları eklemeden önce işlemi kaydedin."
-
-msgid "Please save the operation before adding tools."
-msgstr "Araçlar eklemeden önce işlemi kaydedin."
 
 msgid "Please select an item"
 msgstr "Lütfen bir ürün seçin"
@@ -27337,9 +27184,6 @@ msgstr "Miktar {0}"
 msgid "Qty {jobQuantity}"
 msgstr "Miktar {jobQuantity}"
 
-msgid "Qty {quantity}"
-msgstr "Miktar {quantity}"
-
 msgid "Qty On Hand"
 msgstr "Elde Bulunan Miktar"
 
@@ -27745,9 +27589,6 @@ msgstr "İlk açık güne yeniden tarihlendir"
 msgid "Re-inspect"
 msgstr "Yeniden muayene"
 
-msgid "Re-inspect at the operation that found it"
-msgstr "Bulduğu operasyonda yeniden muayene et"
-
 msgid "Re-inspect, max {count}"
 msgstr "Yeniden kontrol, en fazla {count}"
 
@@ -27765,9 +27606,6 @@ msgstr "Mevcut adım sırasında hareket yeniden planlaması — adımlar tamaml
 
 msgid "Re-send"
 msgstr "Yeniden gönder"
-
-msgid "Re-torque nut"
-msgstr "Somunu yeniden torkla"
 
 msgid "Reactivate"
 msgstr "Yeniden etkinleştir"
@@ -29939,9 +29777,6 @@ msgstr "Yeniden İşleme"
 msgid "Rework (chosen on the floor) or scrap"
 msgstr "Yeniden işleme (atölyede seçilen) veya fire"
 
-msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
-msgstr "Bir adım sonucunun önerdiği, yalnızca yeniden işlem operasyonları; örneğin bir kontrol somunun gevşek olduğunu bulduğunda yeniden torklama. Normal adetler bunları asla çalıştırmaz."
-
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "Bir adım sonucunun önerdiği yalnızca yeniden işlem operasyonları. Bu iş emri, üretim yönteminden kendi kopyasını korur."
 
@@ -30547,9 +30382,6 @@ msgstr "Eşitlemeden önce değişikliklerinizi kaydedin veya iptal edin."
 
 msgid "Save signature"
 msgstr "İmzayı Kaydet"
-
-msgid "Save Step"
-msgstr "Adımı Kaydet"
 
 msgid "Save the form you're editing"
 msgstr "Düzenlemekte olduğunuz formu kaydet"
@@ -31688,9 +31520,6 @@ msgstr "Seri takipli"
 msgid "Serial tracking"
 msgstr "Seri numarası takibi"
 
-msgid "Serial Tracking"
-msgstr "Seri Takibi"
-
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Seri numarasıyla izlenen iş emirleri tam birimler halinde tamamlanmalıdır."
 
@@ -31982,9 +31811,6 @@ msgstr "Hazırlık süresi birimi"
 
 msgid "Setup unit"
 msgstr "Kurulum birimi"
-
-msgid "Setup Unit"
-msgstr "Kurulum Birimi"
 
 msgid "Severities"
 msgstr "Şiddetler"
@@ -32693,10 +32519,6 @@ msgstr "Hasılatı müşteriye, müşteri türüne veya herhangi bir boyuta gör
 msgid "Slide · {name}"
 msgstr "Slayt · {name}"
 
-#. placeholder {0}: i + 1
-msgid "Slide {0}"
-msgstr "Slayt {0}"
-
 msgid "Slide {number}"
 msgstr "Slayt {number}"
 
@@ -32873,9 +32695,6 @@ msgstr "Kaynak"
 
 msgid "Sourcing type"
 msgstr "Tedarik türü"
-
-msgid "Sourcing Type"
-msgstr "Kaynak Türü"
 
 msgid "SP Metadata URL"
 msgstr "SP Meta Veri URL'si"
@@ -33208,12 +33027,6 @@ msgstr "adımlar"
 
 msgid "Steps"
 msgstr "Adımlar"
-
-msgid "Steps are inherited from the assembly instruction."
-msgstr "Adımlar montaj talimatından devralınır."
-
-msgid "Steps are inherited from the inspection plan."
-msgstr "Adımlar kontrol planından devralınır."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Adımlar kendi başlarına oluşturulur, ardından bir parça olarak takılır: onu kullanan adımda veya hiçbir şey kullanmadığında, kendi adımlarının hemen sonrasında."
@@ -36824,9 +36637,6 @@ msgstr "Bu yöntem {0} olduğundan yalnızca okunabilir."
 
 msgid "This method is read only."
 msgstr "Bu yöntem yalnızca okunabilir."
-
-msgid "This method version is read-only. Create a new version from the method menu to make changes."
-msgstr "Bu yöntem sürümü salt okunurdur. Değişiklik yapmak için yöntem menüsünden yeni bir sürüm oluşturun."
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "Bu yöntemin kilitleri kontrol edilemediği için yalnızca okunabilir. Tekrar denemek için yeniden yükleyin."
@@ -40591,12 +40401,6 @@ msgstr "İş akışlarını Düzenlemek için İzniniz yok"
 
 msgid "You don't have permission to change this record, or it no longer exists."
 msgstr "Bu kaydı değiştirmek için izniniz yok veya artık mevcut değil."
-
-msgid "You don't have permission to edit this bill of material."
-msgstr "Bu Malzeme listesini Düzenlemek için İzniniz yok."
-
-msgid "You don't have permission to edit this bill of process."
-msgstr "Bu Operasyon listesini Düzenlemek için İzniniz yok."
 
 msgid "You don't have permission to view history."
 msgstr "Geçmişi görüntüleme izniniz yok."

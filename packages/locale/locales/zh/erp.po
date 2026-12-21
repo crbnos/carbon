@@ -3163,10 +3163,6 @@ msgstr "关于此字段"
 msgid "above {0}"
 msgstr "高于 {0}"
 
-#. placeholder {0}: result.step.maxValue
-msgid "Above {0}"
-msgstr "高于 {0}"
-
 msgid "Above {max}"
 msgstr "高于 {max}"
 
@@ -3666,9 +3662,6 @@ msgstr "为工作的每个部分添加一行：时间和原材料、成本加价
 msgid "Add a line to the document"
 msgstr "在文件中添加一行"
 
-msgid "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
-msgstr "为工序添加列表、检验或测量（带最小值或最大值）步骤，以将其结果映射到纠正。"
-
 msgid "Add a material"
 msgstr "添加物料"
 
@@ -3900,9 +3893,6 @@ msgstr "添加发票"
 msgid "Add it to your app's redirect URLs."
 msgstr "将其添加到应用的重定向 URL。"
 
-msgid "Add Item"
-msgstr "添加项目"
-
 msgid "Add Job"
 msgstr "添加工单"
 
@@ -3977,9 +3967,6 @@ msgstr "添加工序"
 
 msgctxt "workflow data step"
 msgid "Add operation"
-msgstr "添加操作"
-
-msgid "Add Operation"
 msgstr "添加操作"
 
 msgid "Add operation alongside"
@@ -4140,9 +4127,6 @@ msgstr "添加步骤"
 msgid "Add step {0} to Op {number}"
 msgstr "向工序 {number} 添加步骤 {0}"
 
-msgid "Add steps to preview the operator view."
-msgstr "添加步骤以预览操作员的视图。"
-
 msgid "Add Supplier"
 msgstr "添加供应商"
 
@@ -4161,14 +4145,8 @@ msgstr "添加要移动的物料。"
 msgid "Add the leased assets to see how each one is accounted for."
 msgstr "添加租赁资产以查看每项资产的核算方式。"
 
-msgid "Add the materials this item uses."
-msgstr "添加该物料使用的原材料。"
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "在同一系统上添加下一个功能，而不是购买另一个工具。"
-
-msgid "Add the operations that make this item."
-msgstr "添加制造该物料的工序。"
 
 msgid "Add the rates before the first request."
 msgstr "在第一个请求前添加费率。"
@@ -4346,9 +4324,6 @@ msgstr "5 分钟后"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "质量部门放行后，重新打开工单，将该件产品入库。"
-
-msgid "After the correction"
-msgstr "纠正之后"
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
 msgstr "纠正后，该件返回此处重新检验，最多 {count} 次。"
@@ -4534,9 +4509,6 @@ msgstr "所有时间"
 
 msgid "All time is posted"
 msgstr "所有工时已过账"
-
-msgid "All tools"
-msgstr "所有工具"
 
 msgid "All transfers"
 msgstr "全部调拨"
@@ -4839,9 +4811,6 @@ msgstr "问题的状态已更改"
 
 msgid "An issue's type changes"
 msgstr "问题的类型已更改"
-
-msgid "An item cannot be added to itself."
-msgstr "一个项目不能添加到自身。"
 
 msgid "An item is created"
 msgstr "物品已创建"
@@ -6246,9 +6215,6 @@ msgstr "用于计算批次样本量和来料检验中接受/拒绝数量的属�
 msgid "Attributes"
 msgstr "属性"
 
-msgid "Attributes are inherited from the procedure."
-msgstr "属性从程序文件继承。"
-
 msgid "Audit and Contracts"
 msgstr "审计和合同"
 
@@ -6688,9 +6654,6 @@ msgstr "批次追踪"
 msgid "Batch tracking"
 msgstr "批次追踪"
 
-msgid "Batch Tracking"
-msgstr "批次追踪"
-
 msgid "Batch type"
 msgstr "生产批次类型"
 
@@ -6757,10 +6720,6 @@ msgstr "正在审批…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "正在逐步淘汰—后继物料：<0>{0}</0>"
-
-#. placeholder {0}: result.step.minValue
-msgid "Below {0}"
-msgstr "低于 {0}"
 
 msgid "Below {min}"
 msgstr "低于 {min}"
@@ -7217,9 +7176,6 @@ msgstr "构建"
 msgid "Built after this step"
 msgstr "在此步骤之后构建"
 
-msgid "Built and costed as its own method"
-msgstr "作为独立方法构建和计算成本"
-
 msgid "Built-in"
 msgstr "内置"
 
@@ -7616,15 +7572,6 @@ msgstr "取消将作废协议并释放其件。包含正在出租的件或已开
 
 msgid "Cancelling voids the lease's journal and removes the schedule. Once a payment is invoiced, a lease run has posted, or the lease has been modified or an asset ended, it cannot be cancelled; terminate its assets instead."
 msgstr "取消会作废租赁的凭证并移除排程。一旦付款已开票、租赁运行已过账、或租赁已修改或资产已结束，就无法取消；请改为终止其资产。"
-
-msgid "Cannot add parameters to unsaved operation"
-msgstr "无法向未保存的操作添加参数"
-
-msgid "Cannot add steps to unsaved operation"
-msgstr "无法向未保存的操作添加步骤"
-
-msgid "Cannot add tools to unsaved operation"
-msgstr "无法向未保存的操作添加工具"
 
 msgid "Cannot close yet"
 msgstr "无法关闭"
@@ -8685,23 +8632,14 @@ msgstr "折叠特性表"
 msgid "Collapse Costs"
 msgstr "折叠成本"
 
-msgid "Collapse Labor"
-msgstr "折叠人工"
-
 msgid "Collapse line"
 msgstr "折叠行"
-
-msgid "Collapse Machine"
-msgstr "折叠机器"
 
 msgid "Collapse navigation"
 msgstr "收起导航"
 
 msgid "Collapse row"
 msgstr "折叠行"
-
-msgid "Collapse Setup"
-msgstr "收起换型"
 
 msgid "Collapse subtree"
 msgstr "折叠子树"
@@ -9452,9 +9390,6 @@ msgstr "继续"
 msgid "Continue Setup"
 msgstr "继续配置"
 
-msgid "Continue to the next operation"
-msgstr "继续下一工序"
-
 msgid "Continue with these values"
 msgstr "使用这些值继续"
 
@@ -10156,6 +10091,9 @@ msgstr "无法加载不计入MRP的存储单元。部分标记可能缺失。"
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "无法加载收货预览。请重新打开“完成”对话框后重试。"
+
+msgid "Could not load this method. <0>Open it in the method editor</0>."
+msgstr "无法加载此方法。<0>在方法编辑器中打开</0>。"
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "无法加载在 {workCenterName} 上运行的内容。"
@@ -11772,9 +11710,6 @@ msgstr "删除合约"
 msgid "Delete Contractor"
 msgstr "删除外协人员"
 
-msgid "Delete correction"
-msgstr "删除纠正"
-
 msgid "Delete Count"
 msgstr "删除计数"
 
@@ -11992,9 +11927,6 @@ msgstr "删除销售订单"
 msgid "Delete Schedule"
 msgstr "删除排程"
 
-msgid "Delete Selected"
-msgstr "删除已选"
-
 msgid "Delete Service"
 msgstr "删除服务"
 
@@ -12128,9 +12060,6 @@ msgstr "已删除"
 
 msgid "Deleted attribute value"
 msgstr "已删除属性值"
-
-msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
-msgstr "删除此纠正将移除其工序、物料和结果映射。已创建的工单将保留各自的副本。"
 
 msgid "Deliver"
 msgstr "交付"
@@ -13398,12 +13327,6 @@ msgstr "编辑联系人"
 
 msgid "Edit Contractor"
 msgstr "编辑外协人员"
-
-msgid "Edit correction"
-msgstr "编辑纠正"
-
-msgid "Edit Correction"
-msgstr "编辑纠正"
 
 msgid "Edit cost"
 msgstr "编辑成本"
@@ -14721,23 +14644,14 @@ msgstr "展开特性表"
 msgid "Expand Costs"
 msgstr "展开成本"
 
-msgid "Expand Labor"
-msgstr "展开人工"
-
 msgid "Expand line"
 msgstr "展开行"
-
-msgid "Expand Machine"
-msgstr "展开机器"
 
 msgid "Expand Recurring Event?"
 msgstr "展开循环事件？"
 
 msgid "Expand row"
 msgstr "展开行"
-
-msgid "Expand Setup"
-msgstr "展开 换型"
 
 msgid "Expand subtree"
 msgstr "展开子树"
@@ -14983,9 +14897,6 @@ msgstr "失败"
 
 msgid "Failed characteristics"
 msgstr "失败的特性"
-
-msgid "Failed inspection"
-msgstr "检验不合格"
 
 #. placeholder {0}: rows.length
 msgid "Failed to add line — {addedCount} of {0} lines were added"
@@ -15249,12 +15160,6 @@ msgstr "保存已赚值失败"
 
 msgid "Failed to save the serial number"
 msgstr "保存序列号失败"
-
-msgid "Failed to save the work instruction"
-msgstr "保存作业指导书失败"
-
-msgid "Failed to save tools"
-msgstr "保存工具失败"
 
 msgid "Failed to turn on government contracting"
 msgstr "启用政府承包失败"
@@ -16414,9 +16319,6 @@ msgstr "Gmail"
 
 msgid "Gmail: Send Email"
 msgstr "Gmail: 发送电子邮件"
-
-msgid "Go back to an earlier operation"
-msgstr "返回较早的工序"
 
 msgid "Go live right the first time — with our team alongside you"
 msgstr "第一次就上线成功 — 我们的团队陪伴您"
@@ -17747,9 +17649,6 @@ msgstr "作业指导书名称"
 msgid "Instructions"
 msgstr "说明"
 
-msgid "Instructions are inherited from the procedure."
-msgstr "说明从程序文件继承。"
-
 msgid "Integration"
 msgstr "集成"
 
@@ -18925,9 +18824,6 @@ msgstr "人工转移"
 msgid "Labor unit"
 msgstr "人工单位"
 
-msgid "Labor Unit"
-msgstr "人工单位"
-
 msgid "Labor Warranty (months)"
 msgstr "人工保修（月）"
 
@@ -19178,9 +19074,6 @@ msgstr "留空以自动使用下一个修订版"
 
 msgid "Leave empty for exact match"
 msgstr "留空以精确匹配"
-
-msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
-msgstr "留空表示不设上限。超过该次数后，MES 仅提供报废或质量问题选项。"
 
 msgid "Leave empty to cover every item."
 msgstr "留空则适用于所有物料。"
@@ -19933,9 +19826,6 @@ msgstr "机器工时单位"
 msgid "Machine unit"
 msgstr "机器单位"
 
-msgid "Machine Unit"
-msgstr "机器单位"
-
 msgid "Machines, cells, stations"
 msgstr "机器、单元、工作站"
 
@@ -20566,9 +20456,6 @@ msgstr "最大值"
 #. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "每件最多 {0} 次"
-
-msgid "Max attempts per unit"
-msgstr "每件最大尝试次数"
 
 msgid "Max Lead Time"
 msgstr "最长提前期"
@@ -21527,9 +21414,6 @@ msgstr "新建外协人员"
 msgid "New correction"
 msgstr "新建返工路径"
 
-msgid "New Correction"
-msgstr "新建纠正"
-
 msgid "New correction…"
 msgstr "新建返工路径…"
 
@@ -22311,9 +22195,6 @@ msgstr "不需要转换"
 msgid "No correction"
 msgstr "无纠正"
 
-msgid "No corrections yet."
-msgstr "暂无纠正。"
-
 msgid "No cost"
 msgstr "无成本"
 
@@ -22665,9 +22546,6 @@ msgstr "无物料"
 msgid "No materials assigned"
 msgstr "未分配物料"
 
-msgid "No materials yet"
-msgstr "暂无原材料"
-
 msgid "No members yet. A project with project stock joins the group on its Settings page."
 msgstr "还没有成员。具有项目库存的项目可在其\"设置\"页面上加入该组。"
 
@@ -22984,9 +22862,6 @@ msgstr "未收到的数量已不可计入信用"
 msgid "No records found"
 msgstr "未找到记录"
 
-msgid "No reference image"
-msgstr "没有参考图像"
-
 msgid "No release has been requested."
 msgstr "尚未请求下达。"
 
@@ -23196,9 +23071,6 @@ msgstr "本周没有时间"
 
 msgid "No tools"
 msgstr "没有工具"
-
-msgid "No tools for this step"
-msgstr "此步骤没有工具"
 
 msgid "No trainings assigned"
 msgstr "未分配培训"
@@ -23949,9 +23821,6 @@ msgstr "在车间中"
 msgid "On the version now: {now}"
 msgstr "当前版本中：{now}"
 
-msgid "On this operation"
-msgstr "在此工序上"
-
 msgid "On this RMA"
 msgstr "在此 RMA 上"
 
@@ -24288,10 +24157,6 @@ msgstr "未结"
 msgid "Open ({paymentCurrency})"
 msgstr "未结 ({paymentCurrency})"
 
-#. placeholder {0}: readableId ?? ""
-msgid "Open {0} details"
-msgstr "打开 {0} 详情"
-
 msgid "Open {appName} accounts"
 msgstr "打开{appName}账户"
 
@@ -24602,9 +24467,6 @@ msgid "Operation needed by {neededBy}"
 msgstr "工序需于 {neededBy} 前完成"
 
 msgid "Operation order"
-msgstr "操作顺序"
-
-msgid "Operation Order"
 msgstr "操作顺序"
 
 msgid "Operation quantity"
@@ -25155,9 +25017,6 @@ msgstr "参数 · {name}"
 
 msgid "Parameters"
 msgstr "参数"
-
-msgid "Parameters are inherited from the procedure."
-msgstr "参数从程序文件继承。"
 
 msgid "Parent"
 msgstr "父项"
@@ -25848,9 +25707,6 @@ msgstr "拣货追踪物料"
 msgid "Picked"
 msgstr "已拣货"
 
-msgid "Picked and consumed as separate components"
-msgstr "已拣货且作为单独组件已消耗"
-
 msgid "Picked quantity"
 msgstr "已拣货数量"
 
@@ -26155,15 +26011,6 @@ msgstr "请输入您的名字"
 
 msgid "Please fill out all required fields"
 msgstr "请填写所有必填字段"
-
-msgid "Please save the operation before adding parameters."
-msgstr "请先保存操作，然后再添加参数。"
-
-msgid "Please save the operation before adding steps."
-msgstr "请先保存操作，然后再添加步骤。"
-
-msgid "Please save the operation before adding tools."
-msgstr "请先保存操作，然后再添加工具。"
 
 msgid "Please select an item"
 msgstr "请选择一个项目"
@@ -27337,9 +27184,6 @@ msgstr "数量 {0}"
 msgid "Qty {jobQuantity}"
 msgstr "数量 {jobQuantity}"
 
-msgid "Qty {quantity}"
-msgstr "数量 {quantity}"
-
 msgid "Qty On Hand"
 msgstr "现有数量"
 
@@ -27745,9 +27589,6 @@ msgstr "重新日期至第一个开放日"
 msgid "Re-inspect"
 msgstr "复检"
 
-msgid "Re-inspect at the operation that found it"
-msgstr "在发现问题的工序重新检验"
-
 msgid "Re-inspect, max {count}"
 msgstr "重新检验，最多 {count} 次"
 
@@ -27765,9 +27606,6 @@ msgstr "重新计划当前步骤顺序中的动作 — 步骤将在完成时更�
 
 msgid "Re-send"
 msgstr "重新发送"
-
-msgid "Re-torque nut"
-msgstr "重新紧固螺母"
 
 msgid "Reactivate"
 msgstr "重新激活"
@@ -29939,9 +29777,6 @@ msgstr "返工"
 msgid "Rework (chosen on the floor) or scrap"
 msgstr "返工（由车间选定）或报废"
 
-msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
-msgstr "仅用于返工的工序，由步骤结果提示，例如检验发现螺母松动时的重新紧固。正常件从不执行这些工序。"
-
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "步骤结果提示的仅用于返工的工序。此工单保留从制造方法复制的副本。"
 
@@ -30547,9 +30382,6 @@ msgstr "同步前请保存或放弃您的更改。"
 
 msgid "Save signature"
 msgstr "保存签名"
-
-msgid "Save Step"
-msgstr "保存步骤"
 
 msgid "Save the form you're editing"
 msgstr "保存您正在编辑的表单"
@@ -31688,9 +31520,6 @@ msgstr "序列号追踪"
 msgid "Serial tracking"
 msgstr "序列号追踪"
 
-msgid "Serial Tracking"
-msgstr "序列追踪"
-
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "按序列号跟踪的工单必须以整数单位完成。"
 
@@ -31981,9 +31810,6 @@ msgid "Setup time unit"
 msgstr "换型时间单位"
 
 msgid "Setup unit"
-msgstr "换型单位"
-
-msgid "Setup Unit"
 msgstr "换型单位"
 
 msgid "Severities"
@@ -32693,10 +32519,6 @@ msgstr "按客户、客户类型或任何维度划分收入"
 msgid "Slide · {name}"
 msgstr "幻灯片 · {name}"
 
-#. placeholder {0}: i + 1
-msgid "Slide {0}"
-msgstr "幻灯片 {0}"
-
 msgid "Slide {number}"
 msgstr "幻灯片 {number}"
 
@@ -32872,9 +32694,6 @@ msgid "Sourcing"
 msgstr "采购"
 
 msgid "Sourcing type"
-msgstr "采购类型"
-
-msgid "Sourcing Type"
 msgstr "采购类型"
 
 msgid "SP Metadata URL"
@@ -33208,12 +33027,6 @@ msgstr "步骤"
 
 msgid "Steps"
 msgstr "步骤"
-
-msgid "Steps are inherited from the assembly instruction."
-msgstr "步骤继承自装配说明。"
-
-msgid "Steps are inherited from the inspection plan."
-msgstr "步骤继承自检验计划。"
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "步骤独自构建，然后作为一个整体拼接：在使用它的步骤中，或者在没有东西使用它时，紧随其自身步骤之后。"
@@ -36824,9 +36637,6 @@ msgstr "此方法为{0}状态，因此为只读。"
 
 msgid "This method is read only."
 msgstr "此方法为只读。"
-
-msgid "This method version is read-only. Create a new version from the method menu to make changes."
-msgstr "此方法版本为只读。从方法菜单创建新版本以进行更改。"
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "无法检查此方法的锁定状态，因此它为只读。请重新加载以重试。"
@@ -40591,12 +40401,6 @@ msgstr "您没有权限编辑工作流"
 
 msgid "You don't have permission to change this record, or it no longer exists."
 msgstr "您没有权限更改此记录，或它已不存在。"
-
-msgid "You don't have permission to edit this bill of material."
-msgstr "您没有权限编辑此物料清单。"
-
-msgid "You don't have permission to edit this bill of process."
-msgstr "你没有权限编辑此工序清单。"
 
 msgid "You don't have permission to view history."
 msgstr "您没有权限查看历史记录。"

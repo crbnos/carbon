@@ -143,21 +143,21 @@ const NODE = "absolute top-1/2 left-5 grid size-5 -translate-y-1/2";
 const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
-const MATERIALS = "materials";
-/** The Materials tab's old name, which old links still carry. */
-const WHERE_USED = "where-used";
+const MATRIX = "matrix";
+/** The Matrix tab's old names, which old links still carry. */
+const OLD_MATRIX_VIEWS: readonly string[] = ["materials", "where-used"];
 const BOM = "bom";
 const FLOW = "flow";
-type ListView = "operations" | typeof MATERIALS | typeof BOM | typeof FLOW;
-const LIST_VIEWS: readonly string[] = [MATERIALS, BOM, FLOW];
+type ListView = "operations" | typeof MATRIX | typeof BOM | typeof FLOW;
+const LIST_VIEWS: readonly string[] = [MATRIX, BOM, FLOW];
 
-/** The list pane's view lives in the URL (`?view=materials`, `?view=bom`, `?view=flow`), beside the selection. */
+/** The list pane's view lives in the URL (`?view=matrix`, `?view=bom`, `?view=flow`), beside the selection. */
 function useListView() {
   const [params, setParams] = useSearchParams();
   const raw = params.get(VIEW);
   const view: ListView =
-    raw === WHERE_USED
-      ? MATERIALS
+    raw && OLD_MATRIX_VIEWS.includes(raw)
+      ? MATRIX
       : raw && LIST_VIEWS.includes(raw)
         ? (raw as ListView)
         : "operations";
@@ -198,8 +198,8 @@ function ViewSwitch({
       <ToggleGroupItem value="operations">
         <Trans>Operations</Trans>
       </ToggleGroupItem>
-      <ToggleGroupItem value={MATERIALS}>
-        <Trans>Materials</Trans>
+      <ToggleGroupItem value={MATRIX}>
+        <Trans>Matrix</Trans>
       </ToggleGroupItem>
       <ToggleGroupItem value={BOM}>
         <Trans>BOM</Trans>
@@ -872,7 +872,7 @@ export function MethodTree({
     );
   }
 
-  if (view === MATERIALS) {
+  if (view === MATRIX) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">

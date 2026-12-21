@@ -3163,10 +3163,6 @@ msgstr "About this field"
 msgid "above {0}"
 msgstr "above {0}"
 
-#. placeholder {0}: result.step.maxValue
-msgid "Above {0}"
-msgstr "Above {0}"
-
 msgid "Above {max}"
 msgstr "Above {max}"
 
@@ -3666,9 +3662,6 @@ msgstr "Add a line for each part of the work: Time & Materials, Cost Plus or Fix
 msgid "Add a line to the document"
 msgstr "Add a line to the document"
 
-msgid "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
-msgstr "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
-
 msgid "Add a material"
 msgstr "Add a material"
 
@@ -3900,9 +3893,6 @@ msgstr "Add Invoice"
 msgid "Add it to your app's redirect URLs."
 msgstr "Add it to your app's redirect URLs."
 
-msgid "Add Item"
-msgstr "Add Item"
-
 msgid "Add Job"
 msgstr "Add Job"
 
@@ -3978,9 +3968,6 @@ msgstr "Add operation"
 msgctxt "workflow data step"
 msgid "Add operation"
 msgstr "Add operation"
-
-msgid "Add Operation"
-msgstr "Add Operation"
 
 msgid "Add operation alongside"
 msgstr "Add operation alongside"
@@ -4140,9 +4127,6 @@ msgstr "Add Step"
 msgid "Add step {0} to Op {number}"
 msgstr "Add step {0} to Op {number}"
 
-msgid "Add steps to preview the operator view."
-msgstr "Add steps to preview the operator view."
-
 msgid "Add Supplier"
 msgstr "Add Supplier"
 
@@ -4161,14 +4145,8 @@ msgstr "Add the items to move."
 msgid "Add the leased assets to see how each one is accounted for."
 msgstr "Add the leased assets to see how each one is accounted for."
 
-msgid "Add the materials this item uses."
-msgstr "Add the materials this item uses."
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "Add the next capability on the same system instead of buying another tool."
-
-msgid "Add the operations that make this item."
-msgstr "Add the operations that make this item."
 
 msgid "Add the rates before the first request."
 msgstr "Add the rates before the first request."
@@ -4346,9 +4324,6 @@ msgstr "After 5 minutes"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "After Quality releases a unit, reopen the job to receive it."
-
-msgid "After the correction"
-msgstr "After the correction"
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
 msgstr "After the correction, the unit comes back here to be checked again, at most {count} times."
@@ -4534,9 +4509,6 @@ msgstr "All Time"
 
 msgid "All time is posted"
 msgstr "All time is posted"
-
-msgid "All tools"
-msgstr "All tools"
 
 msgid "All transfers"
 msgstr "All transfers"
@@ -4839,9 +4811,6 @@ msgstr "An issue's status changes"
 
 msgid "An issue's type changes"
 msgstr "An issue's type changes"
-
-msgid "An item cannot be added to itself."
-msgstr "An item cannot be added to itself."
 
 msgid "An item is created"
 msgstr "An item is created"
@@ -6246,9 +6215,6 @@ msgstr "Attribute sampling standard used to compute lot sample sizes and accept/
 msgid "Attributes"
 msgstr "Attributes"
 
-msgid "Attributes are inherited from the procedure."
-msgstr "Attributes are inherited from the procedure."
-
 msgid "Audit and Contracts"
 msgstr "Audit and Contracts"
 
@@ -6688,9 +6654,6 @@ msgstr "Batch tracked"
 msgid "Batch tracking"
 msgstr "Batch tracking"
 
-msgid "Batch Tracking"
-msgstr "Batch Tracking"
-
 msgid "Batch type"
 msgstr "Batch type"
 
@@ -6757,10 +6720,6 @@ msgstr "Being approved now…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "Being phased out — successor: <0>{0}</0>"
-
-#. placeholder {0}: result.step.minValue
-msgid "Below {0}"
-msgstr "Below {0}"
 
 msgid "Below {min}"
 msgstr "Below {min}"
@@ -7217,9 +7176,6 @@ msgstr "Builds"
 msgid "Built after this step"
 msgstr "Built after this step"
 
-msgid "Built and costed as its own method"
-msgstr "Built and costed as its own method"
-
 msgid "Built-in"
 msgstr "Built-in"
 
@@ -7616,15 +7572,6 @@ msgstr "Cancelling voids the agreement and releases its units. An agreement with
 
 msgid "Cancelling voids the lease's journal and removes the schedule. Once a payment is invoiced, a lease run has posted, or the lease has been modified or an asset ended, it cannot be cancelled; terminate its assets instead."
 msgstr "Cancelling voids the lease's journal and removes the schedule. Once a payment is invoiced, a lease run has posted, or the lease has been modified or an asset ended, it cannot be cancelled; terminate its assets instead."
-
-msgid "Cannot add parameters to unsaved operation"
-msgstr "Cannot add parameters to unsaved operation"
-
-msgid "Cannot add steps to unsaved operation"
-msgstr "Cannot add steps to unsaved operation"
-
-msgid "Cannot add tools to unsaved operation"
-msgstr "Cannot add tools to unsaved operation"
 
 msgid "Cannot close yet"
 msgstr "Cannot close yet"
@@ -8685,23 +8632,14 @@ msgstr "Collapse characteristics table"
 msgid "Collapse Costs"
 msgstr "Collapse Costs"
 
-msgid "Collapse Labor"
-msgstr "Collapse Labor"
-
 msgid "Collapse line"
 msgstr "Collapse line"
-
-msgid "Collapse Machine"
-msgstr "Collapse Machine"
 
 msgid "Collapse navigation"
 msgstr "Collapse navigation"
 
 msgid "Collapse row"
 msgstr "Collapse row"
-
-msgid "Collapse Setup"
-msgstr "Collapse Setup"
 
 msgid "Collapse subtree"
 msgstr "Collapse subtree"
@@ -9452,9 +9390,6 @@ msgstr "Continue"
 msgid "Continue Setup"
 msgstr "Continue Setup"
 
-msgid "Continue to the next operation"
-msgstr "Continue to the next operation"
-
 msgid "Continue with these values"
 msgstr "Continue with these values"
 
@@ -10156,6 +10091,9 @@ msgstr "Could not load the non-nettable storage units. Non-nettable markers may 
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Could not load the receipt preview. Reopen the Complete dialog to try again."
+
+msgid "Could not load this method. <0>Open it in the method editor</0>."
+msgstr "Could not load this method. <0>Open it in the method editor</0>."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "Could not load what ran on {workCenterName}."
@@ -11772,9 +11710,6 @@ msgstr "Delete Contract"
 msgid "Delete Contractor"
 msgstr "Delete Contractor"
 
-msgid "Delete correction"
-msgstr "Delete correction"
-
 msgid "Delete Count"
 msgstr "Delete Count"
 
@@ -11992,9 +11927,6 @@ msgstr "Delete Sales Order"
 msgid "Delete Schedule"
 msgstr "Delete Schedule"
 
-msgid "Delete Selected"
-msgstr "Delete Selected"
-
 msgid "Delete Service"
 msgstr "Delete Service"
 
@@ -12128,9 +12060,6 @@ msgstr "Deleted"
 
 msgid "Deleted attribute value"
 msgstr "Deleted attribute value"
-
-msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
-msgstr "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 
 msgid "Deliver"
 msgstr "Deliver"
@@ -13398,12 +13327,6 @@ msgstr "Edit Contact"
 
 msgid "Edit Contractor"
 msgstr "Edit Contractor"
-
-msgid "Edit correction"
-msgstr "Edit correction"
-
-msgid "Edit Correction"
-msgstr "Edit Correction"
 
 msgid "Edit cost"
 msgstr "Edit cost"
@@ -14721,23 +14644,14 @@ msgstr "Expand characteristics table"
 msgid "Expand Costs"
 msgstr "Expand Costs"
 
-msgid "Expand Labor"
-msgstr "Expand Labor"
-
 msgid "Expand line"
 msgstr "Expand line"
-
-msgid "Expand Machine"
-msgstr "Expand Machine"
 
 msgid "Expand Recurring Event?"
 msgstr "Expand Recurring Event?"
 
 msgid "Expand row"
 msgstr "Expand row"
-
-msgid "Expand Setup"
-msgstr "Expand Setup"
 
 msgid "Expand subtree"
 msgstr "Expand subtree"
@@ -14983,9 +14897,6 @@ msgstr "Failed"
 
 msgid "Failed characteristics"
 msgstr "Failed characteristics"
-
-msgid "Failed inspection"
-msgstr "Failed inspection"
 
 #. placeholder {0}: rows.length
 msgid "Failed to add line — {addedCount} of {0} lines were added"
@@ -15249,12 +15160,6 @@ msgstr "Failed to save the earned value"
 
 msgid "Failed to save the serial number"
 msgstr "Failed to save the serial number"
-
-msgid "Failed to save the work instruction"
-msgstr "Failed to save the work instruction"
-
-msgid "Failed to save tools"
-msgstr "Failed to save tools"
 
 msgid "Failed to turn on government contracting"
 msgstr "Failed to turn on government contracting"
@@ -16414,9 +16319,6 @@ msgstr "Gmail"
 
 msgid "Gmail: Send Email"
 msgstr "Gmail: Send Email"
-
-msgid "Go back to an earlier operation"
-msgstr "Go back to an earlier operation"
 
 msgid "Go live right the first time — with our team alongside you"
 msgstr "Go live right the first time — with our team alongside you"
@@ -17747,9 +17649,6 @@ msgstr "Instruction name"
 msgid "Instructions"
 msgstr "Instructions"
 
-msgid "Instructions are inherited from the procedure."
-msgstr "Instructions are inherited from the procedure."
-
 msgid "Integration"
 msgstr "Integration"
 
@@ -18925,9 +18824,6 @@ msgstr "Labor Transfers"
 msgid "Labor unit"
 msgstr "Labor unit"
 
-msgid "Labor Unit"
-msgstr "Labor Unit"
-
 msgid "Labor Warranty (months)"
 msgstr "Labor Warranty (months)"
 
@@ -19178,9 +19074,6 @@ msgstr "Leave blank to use the next revision automatically"
 
 msgid "Leave empty for exact match"
 msgstr "Leave empty for exact match"
-
-msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
-msgstr "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
 
 msgid "Leave empty to cover every item."
 msgstr "Leave empty to cover every item."
@@ -19933,9 +19826,6 @@ msgstr "Machine time unit"
 msgid "Machine unit"
 msgstr "Machine unit"
 
-msgid "Machine Unit"
-msgstr "Machine Unit"
-
 msgid "Machines, cells, stations"
 msgstr "Machines, cells, stations"
 
@@ -20566,9 +20456,6 @@ msgstr "Max"
 #. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "Max {0} per unit"
-
-msgid "Max attempts per unit"
-msgstr "Max attempts per unit"
 
 msgid "Max Lead Time"
 msgstr "Max Lead Time"
@@ -21527,9 +21414,6 @@ msgstr "New Contractor"
 msgid "New correction"
 msgstr "New correction"
 
-msgid "New Correction"
-msgstr "New Correction"
-
 msgid "New correction…"
 msgstr "New correction…"
 
@@ -22311,9 +22195,6 @@ msgstr "No conversion is required"
 msgid "No correction"
 msgstr "No correction"
 
-msgid "No corrections yet."
-msgstr "No corrections yet."
-
 msgid "No cost"
 msgstr "No cost"
 
@@ -22665,9 +22546,6 @@ msgstr "No materials"
 msgid "No materials assigned"
 msgstr "No materials assigned"
 
-msgid "No materials yet"
-msgstr "No materials yet"
-
 msgid "No members yet. A project with project stock joins the group on its Settings page."
 msgstr "No members yet. A project with project stock joins the group on its Settings page."
 
@@ -22984,9 +22862,6 @@ msgstr "No received quantity remains creditable"
 msgid "No records found"
 msgstr "No records found"
 
-msgid "No reference image"
-msgstr "No reference image"
-
 msgid "No release has been requested."
 msgstr "No release has been requested."
 
@@ -23196,9 +23071,6 @@ msgstr "No time this week"
 
 msgid "No tools"
 msgstr "No tools"
-
-msgid "No tools for this step"
-msgstr "No tools for this step"
 
 msgid "No trainings assigned"
 msgstr "No trainings assigned"
@@ -23949,9 +23821,6 @@ msgstr "On the shop floor"
 msgid "On the version now: {now}"
 msgstr "On the version now: {now}"
 
-msgid "On this operation"
-msgstr "On this operation"
-
 msgid "On this RMA"
 msgstr "On this RMA"
 
@@ -24288,10 +24157,6 @@ msgstr "Open"
 msgid "Open ({paymentCurrency})"
 msgstr "Open ({paymentCurrency})"
 
-#. placeholder {0}: readableId ?? ""
-msgid "Open {0} details"
-msgstr "Open {0} details"
-
 msgid "Open {appName} accounts"
 msgstr "Open {appName} accounts"
 
@@ -24603,9 +24468,6 @@ msgstr "Operation needed by {neededBy}"
 
 msgid "Operation order"
 msgstr "Operation order"
-
-msgid "Operation Order"
-msgstr "Operation Order"
 
 msgid "Operation quantity"
 msgstr "Operation quantity"
@@ -25155,9 +25017,6 @@ msgstr "Parameter · {name}"
 
 msgid "Parameters"
 msgstr "Parameters"
-
-msgid "Parameters are inherited from the procedure."
-msgstr "Parameters are inherited from the procedure."
 
 msgid "Parent"
 msgstr "Parent"
@@ -25848,9 +25707,6 @@ msgstr "Pick tracked item"
 msgid "Picked"
 msgstr "Picked"
 
-msgid "Picked and consumed as separate components"
-msgstr "Picked and consumed as separate components"
-
 msgid "Picked quantity"
 msgstr "Picked quantity"
 
@@ -26155,15 +26011,6 @@ msgstr "Please enter your name"
 
 msgid "Please fill out all required fields"
 msgstr "Please fill out all required fields"
-
-msgid "Please save the operation before adding parameters."
-msgstr "Please save the operation before adding parameters."
-
-msgid "Please save the operation before adding steps."
-msgstr "Please save the operation before adding steps."
-
-msgid "Please save the operation before adding tools."
-msgstr "Please save the operation before adding tools."
 
 msgid "Please select an item"
 msgstr "Please select an item"
@@ -27337,9 +27184,6 @@ msgstr "Qty {0}"
 msgid "Qty {jobQuantity}"
 msgstr "Qty {jobQuantity}"
 
-msgid "Qty {quantity}"
-msgstr "Qty {quantity}"
-
 msgid "Qty On Hand"
 msgstr "Qty On Hand"
 
@@ -27745,9 +27589,6 @@ msgstr "Re-date to first open day"
 msgid "Re-inspect"
 msgstr "Re-inspect"
 
-msgid "Re-inspect at the operation that found it"
-msgstr "Re-inspect at the operation that found it"
-
 msgid "Re-inspect, max {count}"
 msgstr "Re-inspect, max {count}"
 
@@ -27765,9 +27606,6 @@ msgstr "Re-planning motions in the current step order — steps update when it f
 
 msgid "Re-send"
 msgstr "Re-send"
-
-msgid "Re-torque nut"
-msgstr "Re-torque nut"
 
 msgid "Reactivate"
 msgstr "Reactivate"
@@ -29939,9 +29777,6 @@ msgstr "Rework"
 msgid "Rework (chosen on the floor) or scrap"
 msgstr "Rework (chosen on the floor) or scrap"
 
-msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
-msgstr "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
-
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 
@@ -30547,9 +30382,6 @@ msgstr "Save or discard your changes before you sync."
 
 msgid "Save signature"
 msgstr "Save signature"
-
-msgid "Save Step"
-msgstr "Save Step"
 
 msgid "Save the form you're editing"
 msgstr "Save the form you're editing"
@@ -31688,9 +31520,6 @@ msgstr "Serial tracked"
 msgid "Serial tracking"
 msgstr "Serial tracking"
 
-msgid "Serial Tracking"
-msgstr "Serial Tracking"
-
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Serial-tracked jobs must be completed in whole units."
 
@@ -31982,9 +31811,6 @@ msgstr "Setup time unit"
 
 msgid "Setup unit"
 msgstr "Setup unit"
-
-msgid "Setup Unit"
-msgstr "Setup Unit"
 
 msgid "Severities"
 msgstr "Severities"
@@ -32693,10 +32519,6 @@ msgstr "Slice revenue by customer, customer type, or any dimension"
 msgid "Slide · {name}"
 msgstr "Slide · {name}"
 
-#. placeholder {0}: i + 1
-msgid "Slide {0}"
-msgstr "Slide {0}"
-
 msgid "Slide {number}"
 msgstr "Slide {number}"
 
@@ -32873,9 +32695,6 @@ msgstr "Sourcing"
 
 msgid "Sourcing type"
 msgstr "Sourcing type"
-
-msgid "Sourcing Type"
-msgstr "Sourcing Type"
 
 msgid "SP Metadata URL"
 msgstr "SP Metadata URL"
@@ -33208,12 +33027,6 @@ msgstr "steps"
 
 msgid "Steps"
 msgstr "Steps"
-
-msgid "Steps are inherited from the assembly instruction."
-msgstr "Steps are inherited from the assembly instruction."
-
-msgid "Steps are inherited from the inspection plan."
-msgstr "Steps are inherited from the inspection plan."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
@@ -36824,9 +36637,6 @@ msgstr "This method is {0}, so it is read only."
 
 msgid "This method is read only."
 msgstr "This method is read only."
-
-msgid "This method version is read-only. Create a new version from the method menu to make changes."
-msgstr "This method version is read-only. Create a new version from the method menu to make changes."
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "This method's locks could not be checked, so it is read only. Reload to try again."
@@ -40593,12 +40403,6 @@ msgstr "You do not have permission to edit workflows"
 
 msgid "You don't have permission to change this record, or it no longer exists."
 msgstr "You don't have permission to change this record, or it no longer exists."
-
-msgid "You don't have permission to edit this bill of material."
-msgstr "You don't have permission to edit this bill of material."
-
-msgid "You don't have permission to edit this bill of process."
-msgstr "You don't have permission to edit this bill of process."
 
 msgid "You don't have permission to view history."
 msgstr "You don't have permission to view history."

@@ -3163,10 +3163,6 @@ msgstr "Об этом поле"
 msgid "above {0}"
 msgstr "выше {0}"
 
-#. placeholder {0}: result.step.maxValue
-msgid "Above {0}"
-msgstr "Выше {0}"
-
 msgid "Above {max}"
 msgstr "Выше {max}"
 
@@ -3666,9 +3662,6 @@ msgstr "Добавить строку для каждой части работ�
 msgid "Add a line to the document"
 msgstr "Добавить строку в документ"
 
-msgid "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
-msgstr "Добавьте в операцию шаг типа «Список», «Контроль» или «Измерение» (с минимумом или максимумом), чтобы сопоставить его результаты с исправлениями."
-
 msgid "Add a material"
 msgstr "Добавить материал"
 
@@ -3900,9 +3893,6 @@ msgstr "Добавить счет-фактуру"
 msgid "Add it to your app's redirect URLs."
 msgstr "Добавьте его в URL-адреса перенаправления вашего приложения."
 
-msgid "Add Item"
-msgstr "Добавить элемент"
-
 msgid "Add Job"
 msgstr "Добавить производственный заказ"
 
@@ -3977,9 +3967,6 @@ msgstr "Добавить операцию"
 
 msgctxt "workflow data step"
 msgid "Add operation"
-msgstr "Добавить операцию"
-
-msgid "Add Operation"
 msgstr "Добавить операцию"
 
 msgid "Add operation alongside"
@@ -4140,9 +4127,6 @@ msgstr "Добавить шаг"
 msgid "Add step {0} to Op {number}"
 msgstr "Добавить шаг {0} в оп. {number}"
 
-msgid "Add steps to preview the operator view."
-msgstr "Добавьте шаги для предварительного просмотра представления оператора."
-
 msgid "Add Supplier"
 msgstr "Добавить поставщика"
 
@@ -4161,14 +4145,8 @@ msgstr "Добавить номенклатуры для перемещения.
 msgid "Add the leased assets to see how each one is accounted for."
 msgstr "Добавьте арендованные активы, чтобы увидеть, как каждый учитывается."
 
-msgid "Add the materials this item uses."
-msgstr "Добавить материалы, которые использует эта номенклатура."
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "Добавьте следующую возможность в ту же систему вместо покупки другого инструмента."
-
-msgid "Add the operations that make this item."
-msgstr "Добавить операции, которые производят эту номенклатуру."
 
 msgid "Add the rates before the first request."
 msgstr "Добавьте ставки перед первым запросом."
@@ -4346,9 +4324,6 @@ msgstr "Через 5 минут"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Когда отдел качества разрешит использовать изделие, снова откройте производственный заказ, чтобы принять изделие на склад."
-
-msgid "After the correction"
-msgstr "После исправления"
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
 msgstr "После доработки единица возвращается сюда для повторной проверки не более {count} раз."
@@ -4534,9 +4509,6 @@ msgstr "Все время"
 
 msgid "All time is posted"
 msgstr "Все время проведено"
-
-msgid "All tools"
-msgstr "Все инструменты"
 
 msgid "All transfers"
 msgstr "Все перемещения"
@@ -4839,9 +4811,6 @@ msgstr "Статус проблемы изменяется"
 
 msgid "An issue's type changes"
 msgstr "Тип проблемы изменяется"
-
-msgid "An item cannot be added to itself."
-msgstr "Элемент не может быть добавлен к самому себе."
 
 msgid "An item is created"
 msgstr "Элемент создан"
@@ -6246,9 +6215,6 @@ msgstr "Стандарт выборочного контроля по атриб
 msgid "Attributes"
 msgstr "Атрибуты"
 
-msgid "Attributes are inherited from the procedure."
-msgstr "Атрибуты наследуются из процедуры."
-
 msgid "Audit and Contracts"
 msgstr "Аудит и контракты"
 
@@ -6688,9 +6654,6 @@ msgstr "Учёт по сериям"
 msgid "Batch tracking"
 msgstr "Отслеживание партии"
 
-msgid "Batch Tracking"
-msgstr "Отслеживание партий"
-
 msgid "Batch type"
 msgstr "Тип серии"
 
@@ -6757,10 +6720,6 @@ msgstr "Утверждается…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "Снимается с производства — преемник: <0>{0}</0>"
-
-#. placeholder {0}: result.step.minValue
-msgid "Below {0}"
-msgstr "Ниже {0}"
 
 msgid "Below {min}"
 msgstr "Ниже {min}"
@@ -7217,9 +7176,6 @@ msgstr "Сборки"
 msgid "Built after this step"
 msgstr "Построено после этого шага"
 
-msgid "Built and costed as its own method"
-msgstr "Построен и рассчитан как собственный метод"
-
 msgid "Built-in"
 msgstr "Встроенный"
 
@@ -7616,15 +7572,6 @@ msgstr "Отмена аннулирует договор и освобождае
 
 msgid "Cancelling voids the lease's journal and removes the schedule. Once a payment is invoiced, a lease run has posted, or the lease has been modified or an asset ended, it cannot be cancelled; terminate its assets instead."
 msgstr "Отмена аннулирует операцию аренды и удаляет график. После того как платеж выставлен счетом, запуск аренды проведен или аренда была изменена или актив завершен, его нельзя отменить; вместо этого завершите его активы."
-
-msgid "Cannot add parameters to unsaved operation"
-msgstr "Невозможно добавить параметры к несохраненной операции"
-
-msgid "Cannot add steps to unsaved operation"
-msgstr "Невозможно добавить шаги к несохраненной операции"
-
-msgid "Cannot add tools to unsaved operation"
-msgstr "Невозможно добавить инструменты к несохраненной операции"
 
 msgid "Cannot close yet"
 msgstr "Пока нельзя закрыть"
@@ -8685,23 +8632,14 @@ msgstr "Свернуть таблицу характеристик"
 msgid "Collapse Costs"
 msgstr "Свернуть себестоимость"
 
-msgid "Collapse Labor"
-msgstr "Свернуть Труд"
-
 msgid "Collapse line"
 msgstr "Свернуть строку"
-
-msgid "Collapse Machine"
-msgstr "Свернуть станок"
 
 msgid "Collapse navigation"
 msgstr "Свернуть навигацию"
 
 msgid "Collapse row"
 msgstr "Свернуть строку"
-
-msgid "Collapse Setup"
-msgstr "Свернуть настройку"
 
 msgid "Collapse subtree"
 msgstr "Свернуть поддерево"
@@ -9452,9 +9390,6 @@ msgstr "Продолжить"
 msgid "Continue Setup"
 msgstr "Продолжить настройку"
 
-msgid "Continue to the next operation"
-msgstr "Продолжить со следующей операции"
-
 msgid "Continue with these values"
 msgstr "Продолжить с этими значениями"
 
@@ -10156,6 +10091,9 @@ msgstr "Не удалось загрузить единицы хранения, 
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Не удалось загрузить предпросмотр поступления. Откройте окно «Завершить» заново и попробуйте еще раз."
+
+msgid "Could not load this method. <0>Open it in the method editor</0>."
+msgstr "Не удалось загрузить этот метод. <0>Откройте его в редакторе методов</0>."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "Не удалось загрузить то, что выполнялось на {workCenterName}."
@@ -11772,9 +11710,6 @@ msgstr "Удалить контракт"
 msgid "Delete Contractor"
 msgstr "Удалить подрядчика"
 
-msgid "Delete correction"
-msgstr "Удалить исправление"
-
 msgid "Delete Count"
 msgstr "Удалить подсчет"
 
@@ -11992,9 +11927,6 @@ msgstr "Удалить заказ покупателя"
 msgid "Delete Schedule"
 msgstr "Удалить расписание"
 
-msgid "Delete Selected"
-msgstr "Удалить выбранные"
-
 msgid "Delete Service"
 msgstr "Удалить услугу"
 
@@ -12128,9 +12060,6 @@ msgstr "Удалено"
 
 msgid "Deleted attribute value"
 msgstr "Удаленное значение атрибута"
-
-msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
-msgstr "Удаление этого исправления удалит его операции, материалы и сопоставления результатов. Уже созданные производственные заказы сохранят собственную копию."
 
 msgid "Deliver"
 msgstr "Доставить"
@@ -13398,12 +13327,6 @@ msgstr "Изменить контактное лицо"
 
 msgid "Edit Contractor"
 msgstr "Изменить подрядчика"
-
-msgid "Edit correction"
-msgstr "Изменить исправление"
-
-msgid "Edit Correction"
-msgstr "Изменить исправление"
 
 msgid "Edit cost"
 msgstr "Изменить себестоимость"
@@ -14721,23 +14644,14 @@ msgstr "Развернуть таблицу характеристик"
 msgid "Expand Costs"
 msgstr "Развернуть Себестоимость"
 
-msgid "Expand Labor"
-msgstr "Развернуть Труд"
-
 msgid "Expand line"
 msgstr "Развернуть строку"
-
-msgid "Expand Machine"
-msgstr "Развернуть Станок"
 
 msgid "Expand Recurring Event?"
 msgstr "Развернуть повторяющиеся события?"
 
 msgid "Expand row"
 msgstr "Развернуть строку"
-
-msgid "Expand Setup"
-msgstr "Развернуть Setup"
 
 msgid "Expand subtree"
 msgstr "Развернуть поддерево"
@@ -14983,9 +14897,6 @@ msgstr "Неудачно"
 
 msgid "Failed characteristics"
 msgstr "Неудачные характеристики"
-
-msgid "Failed inspection"
-msgstr "Контроль не пройден"
 
 #. placeholder {0}: rows.length
 msgid "Failed to add line — {addedCount} of {0} lines were added"
@@ -15249,12 +15160,6 @@ msgstr "Не удалось сохранить накопленную стоим
 
 msgid "Failed to save the serial number"
 msgstr "Не удалось сохранить серийный номер"
-
-msgid "Failed to save the work instruction"
-msgstr "Не удалось сохранить рабочую инструкцию"
-
-msgid "Failed to save tools"
-msgstr "Ошибка при сохранении инструментов"
 
 msgid "Failed to turn on government contracting"
 msgstr "Ошибка при включении государственного контрактования"
@@ -16414,9 +16319,6 @@ msgstr "Gmail"
 
 msgid "Gmail: Send Email"
 msgstr "Gmail: отправить письмо"
-
-msgid "Go back to an earlier operation"
-msgstr "Вернуться к предыдущей операции"
 
 msgid "Go live right the first time — with our team alongside you"
 msgstr "Запустите систему с первой попытки — с нашей командой рядом с вами"
@@ -17747,9 +17649,6 @@ msgstr "Название инструкции"
 msgid "Instructions"
 msgstr "Инструкции"
 
-msgid "Instructions are inherited from the procedure."
-msgstr "Инструкции наследуются из процедуры."
-
 msgid "Integration"
 msgstr "Интеграция"
 
@@ -18925,9 +18824,6 @@ msgstr "Передачи труда"
 msgid "Labor unit"
 msgstr "Единица труда"
 
-msgid "Labor Unit"
-msgstr "Единица труда"
-
 msgid "Labor Warranty (months)"
 msgstr "Гарантия труда (месяцы)"
 
@@ -19178,9 +19074,6 @@ msgstr "Оставить пусто, чтобы использовать сле�
 
 msgid "Leave empty for exact match"
 msgstr "Оставьте пустым для точного совпадения"
-
-msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
-msgstr "Оставьте пустым, если ограничения нет. После этого предела MES предлагает только брак или несоответствие качества."
 
 msgid "Leave empty to cover every item."
 msgstr "Оставьте пустым, чтобы охватить всю номенклатуру."
@@ -19933,9 +19826,6 @@ msgstr "Единица машинного времени"
 msgid "Machine unit"
 msgstr "Единица станка"
 
-msgid "Machine Unit"
-msgstr "Единица станка"
-
 msgid "Machines, cells, stations"
 msgstr "Машины, ячейки, станции"
 
@@ -20566,9 +20456,6 @@ msgstr "Макс."
 #. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "Не более {0} на единицу"
-
-msgid "Max attempts per unit"
-msgstr "Макс. попыток на единицу"
 
 msgid "Max Lead Time"
 msgstr "Макс. срок поставки"
@@ -21527,9 +21414,6 @@ msgstr "Новый подрядчик"
 msgid "New correction"
 msgstr "Новая корректировка"
 
-msgid "New Correction"
-msgstr "Новое исправление"
-
 msgid "New correction…"
 msgstr "Новая корректировка…"
 
@@ -22311,9 +22195,6 @@ msgstr "Преобразование не требуется"
 msgid "No correction"
 msgstr "Без исправления"
 
-msgid "No corrections yet."
-msgstr "Исправлений пока нет."
-
 msgid "No cost"
 msgstr "Нет себестоимости"
 
@@ -22665,9 +22546,6 @@ msgstr "Нет материалов"
 msgid "No materials assigned"
 msgstr "Материалы не указаны"
 
-msgid "No materials yet"
-msgstr "Нет материалов ещё"
-
 msgid "No members yet. A project with project stock joins the group on its Settings page."
 msgstr "Нет членов. Проект с проектным запасом присоединяется к группе на его странице Настроек."
 
@@ -22984,9 +22862,6 @@ msgstr "Нет полученного количества, оставшегос
 msgid "No records found"
 msgstr "Записи не найдены"
 
-msgid "No reference image"
-msgstr "Нет эталонного изображения"
-
 msgid "No release has been requested."
 msgstr "Запрос на запуск в работу не отправлялся."
 
@@ -23196,9 +23071,6 @@ msgstr "Нет времени на этой неделе"
 
 msgid "No tools"
 msgstr "Нет инструментов"
-
-msgid "No tools for this step"
-msgstr "Нет инструментов для этого шага"
 
 msgid "No trainings assigned"
 msgstr "Обучение не назначено"
@@ -23949,9 +23821,6 @@ msgstr "В цехе"
 msgid "On the version now: {now}"
 msgstr "Сейчас в версии: {now}"
 
-msgid "On this operation"
-msgstr "На эту операцию"
-
 msgid "On this RMA"
 msgstr "На этом RMA"
 
@@ -24288,10 +24157,6 @@ msgstr "Открыть"
 msgid "Open ({paymentCurrency})"
 msgstr "Открыто ({paymentCurrency})"
 
-#. placeholder {0}: readableId ?? ""
-msgid "Open {0} details"
-msgstr "Открыть подробности {0}"
-
 msgid "Open {appName} accounts"
 msgstr "Открыть аккаунты {appName}"
 
@@ -24603,9 +24468,6 @@ msgstr "Операция нужна к {neededBy}"
 
 msgid "Operation order"
 msgstr "Порядок операций"
-
-msgid "Operation Order"
-msgstr "Порядок операции"
 
 msgid "Operation quantity"
 msgstr "Количество операций"
@@ -25155,9 +25017,6 @@ msgstr "Параметр · {name}"
 
 msgid "Parameters"
 msgstr "Параметры"
-
-msgid "Parameters are inherited from the procedure."
-msgstr "Параметры наследуются из процедуры."
 
 msgid "Parent"
 msgstr "Родительский"
@@ -25848,9 +25707,6 @@ msgstr "Выбрать отслеживаемый товар"
 msgid "Picked"
 msgstr "Отобрано"
 
-msgid "Picked and consumed as separate components"
-msgstr "Подобрано и потреблено как отдельные компоненты"
-
 msgid "Picked quantity"
 msgstr "Выбранное количество"
 
@@ -26155,15 +26011,6 @@ msgstr "Пожалуйста, введите ваше имя"
 
 msgid "Please fill out all required fields"
 msgstr "Пожалуйста, заполните все обязательные поля"
-
-msgid "Please save the operation before adding parameters."
-msgstr "Пожалуйста, сохраните операцию перед добавлением параметров."
-
-msgid "Please save the operation before adding steps."
-msgstr "Пожалуйста, сохраните операцию перед добавлением шагов."
-
-msgid "Please save the operation before adding tools."
-msgstr "Пожалуйста, сохраните операцию перед добавлением инструментов."
 
 msgid "Please select an item"
 msgstr "Пожалуйста, выберите товар"
@@ -27337,9 +27184,6 @@ msgstr "Кол-во {0}"
 msgid "Qty {jobQuantity}"
 msgstr "Кол-во {jobQuantity}"
 
-msgid "Qty {quantity}"
-msgstr "Кол-во {quantity}"
-
 msgid "Qty On Hand"
 msgstr "Кол-во в наличии"
 
@@ -27745,9 +27589,6 @@ msgstr "Перенести дату на первый открытый день"
 msgid "Re-inspect"
 msgstr "Повторный контроль"
 
-msgid "Re-inspect at the operation that found it"
-msgstr "Повторный контроль на операции, где это обнаружено"
-
 msgid "Re-inspect, max {count}"
 msgstr "Повторный контроль, не более {count}"
 
@@ -27765,9 +27606,6 @@ msgstr "Переплан движений в текущем порядке ша�
 
 msgid "Re-send"
 msgstr "Отправить снова"
-
-msgid "Re-torque nut"
-msgstr "Повторная затяжка гайки"
 
 msgid "Reactivate"
 msgstr "Переактивировать"
@@ -29939,9 +29777,6 @@ msgstr "Доработка"
 msgid "Rework (chosen on the floor) or scrap"
 msgstr "Доработка (выбирается на участке) или брак"
 
-msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
-msgstr "Операции только для доработки, которые предлагает результат шага, например повторная затяжка, когда при проверке гайка оказывается слабо затянутой. Обычные единицы их никогда не выполняют."
-
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "Операции только для доработки, которые предлагает результат шага. Этот производственный заказ хранит собственную копию из метода производства."
 
@@ -30547,9 +30382,6 @@ msgstr "Сохраните или отмените изменения перед
 
 msgid "Save signature"
 msgstr "Сохранить подпись"
-
-msgid "Save Step"
-msgstr "Сохранить шаг"
 
 msgid "Save the form you're editing"
 msgstr "Сохранить редактируемую форму"
@@ -31688,9 +31520,6 @@ msgstr "Учёт по серийным номерам"
 msgid "Serial tracking"
 msgstr "Отслеживание серийных номеров"
 
-msgid "Serial Tracking"
-msgstr "Отслеживание по серийным номерам"
-
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Производственные заказы с учётом по серийным номерам должны завершаться целыми единицами."
 
@@ -31982,9 +31811,6 @@ msgstr "Единица времени наладки"
 
 msgid "Setup unit"
 msgstr "Единица настройки"
-
-msgid "Setup Unit"
-msgstr "Единица установки"
 
 msgid "Severities"
 msgstr "Серьезности"
@@ -32693,10 +32519,6 @@ msgstr "Разделить выручку по покупателям, типа�
 msgid "Slide · {name}"
 msgstr "Слайд · {name}"
 
-#. placeholder {0}: i + 1
-msgid "Slide {0}"
-msgstr "Слайд {0}"
-
 msgid "Slide {number}"
 msgstr "Слайд {number}"
 
@@ -32872,9 +32694,6 @@ msgid "Sourcing"
 msgstr "Источник"
 
 msgid "Sourcing type"
-msgstr "Тип источника"
-
-msgid "Sourcing Type"
 msgstr "Тип источника"
 
 msgid "SP Metadata URL"
@@ -33208,12 +33027,6 @@ msgstr "шаги"
 
 msgid "Steps"
 msgstr "Шаги"
-
-msgid "Steps are inherited from the assembly instruction."
-msgstr "Шаги наследуются из инструкции сборки."
-
-msgid "Steps are inherited from the inspection plan."
-msgstr "Шаги наследуются из плана контроля."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Шаги, построенные отдельно, затем собранные как одно целое: на шаге, который его использует, или, когда его ничто не использует, сразу после собственных шагов."
@@ -36824,9 +36637,6 @@ msgstr "Этот метод — {0}, поэтому он доступен тол
 
 msgid "This method is read only."
 msgstr "Этот метод доступен только для чтения."
-
-msgid "This method version is read-only. Create a new version from the method menu to make changes."
-msgstr "Эта версия метода доступна только для чтения. Создайте новую версию в меню метода, чтобы внести изменения."
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "Не удалось проверить блокировки этого метода, поэтому он доступен только для чтения. Обновите страницу, чтобы повторить попытку."
@@ -40590,12 +40400,6 @@ msgstr "У вас нет права доступа для изменения р�
 
 msgid "You don't have permission to change this record, or it no longer exists."
 msgstr "У вас нет права доступа для изменения этой записи, или она больше не существует."
-
-msgid "You don't have permission to edit this bill of material."
-msgstr "У вас нет права доступа для изменения этой спецификации материалов."
-
-msgid "You don't have permission to edit this bill of process."
-msgstr "У вас нет права доступа для изменения этого перечня операций."
 
 msgid "You don't have permission to view history."
 msgstr "У вас нет прав доступа для просмотра истории."

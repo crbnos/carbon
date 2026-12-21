@@ -13,6 +13,7 @@ import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { copyMethod } from "~/modules/items/items.server";
+import { copyMakeMethod } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 
 const ALL_PARTS = {
@@ -490,6 +491,37 @@ test("an Active version takes no copy, even when called below the operation", as
   expect(await method(company, methods.targetId)).toEqual(
     targetMethod(company)
   );
+});
+
+test("the copy below the operation refuses with its reason, which the operation passes on", async ({
+  company
+}) => {
+  const methods = await twoMethods(company);
+  await activate(company, methods.targetId);
+
+  // What `copyMethod` reads from the copy when the version's lock refuses.
+  const { error } = await copyMakeMethod(
+    getTestServiceRoleClient(),
+    company.db,
+    {
+      sourceId: methods.sourceId,
+      targetId: methods.targetId,
+      billOfMaterial: true,
+      billOfProcess: true,
+      parameters: true,
+      tools: true,
+      steps: true,
+      workInstructions: true,
+      companyId: company.companyId,
+      userId: USER
+    }
+  );
+  expect({ category: error?.category, message: error?.message }).toEqual({
+    category: "rule",
+    message: expect.stringContaining(
+      "An Active or Archived version does not change"
+    )
+  });
 });
 
 test("a Draft takes the copy below the operation", async ({ company }) => {

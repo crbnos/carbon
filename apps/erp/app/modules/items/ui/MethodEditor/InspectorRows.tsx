@@ -509,7 +509,7 @@ export function PartFields() {
 }
 
 /**
- * The selected part line as the Materials tab lists it: the same derivation,
+ * The selected part line as the Matrix tab lists it: the same derivation,
  * so the panel and the tab agree. Null until the line is in the list.
  */
 function useMaterialRow(key: RowKey): MaterialRow | null {

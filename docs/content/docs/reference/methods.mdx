@@ -81,9 +81,16 @@ With [strict backflush](/docs/reference/strict-backflush) on, a version cannot b
 - **Make an operation or step invisible** to try a different way without deleting it. Choose **"Make invisible"** (the eye icon) on the row, in its ⋯ menu, or with the eye icon at the top of the side panel. An invisible row stays on the method, greyed and marked **"Invisible"**, and keeps its number. A job or quote made from the method leaves it out, with the parts and tools listed on an invisible operation and those that only invisible steps use. **"Make visible"** brings it back. Only a Draft version of a part's method has the switch.
 - **Run operations at the same time.** Choose **"Run alongside Op 8"** in an operation's ⋯ menu, or **"Alongside"** under its name in the side panel, to run it at the same time as the operation before it. Operations that run together share a number with a letter (Op 8a, Op 8b), and each one says which it runs with, as **"Runs with Op 8b"**. The next operation, Op 9, starts when all of them are done; jobs are scheduled the same way. **"Add operation alongside"** adds a new one beside it. **"In sequence"** puts it back after the operations before it.
 - Each part in the list shows where it comes from (its bin, **"Buy to order"**, or a link to its own method's flow), its tracking and how it is consumed. A part with no operation is marked **"(first operation, none set)"**. A kit opens to its parts and the steps that use them; its uses are in operation order, and the parts placed at no step share one line, **"parts not placed: issued with the kit, used at no step"**, that opens to list them. A part linked to a step on another operation shows **"Move to Op"** and that operation: the method cannot be saved until the part is moved there. Under each step, the list shows the kit parts it takes, **"from kit"** and the kit's name. On a job, each part shows how much was issued, and its lots and serials on hover.
-- **"Materials"** shows each part and tool against the operations that use it; drag a cell to move the part to another operation.
+- The switch above the list has four views: **"Operations"** (the list), **"Matrix"**, **"BOM"** and **"Flow"**.
+- **"Matrix"** shows each part and tool against the operations that use it; drag a cell to move the part to another operation.
 - **"BOM"** lists every part under the operation that consumes it: its quantity, where it comes from, how it is tracked, when it is consumed and the steps that use it. Open a kit to see which step each of its parts goes to, and which parts no step uses.
 - **Name the kit parts a step uses.** In a step's side panel, **"Kit parts used here"** adds a part from a kit issued at or before the step's operation, with how many it uses. The operator sees the part at that step. Stock still moves with the kit, at the kit's operation.
+- **Inspection fields.** A measurement step has **"Lowest allowed"**, **"Highest allowed"** and **"Unit"**. A list step has **"Options"**. On an inspection step, each result can start a correction (see below).
+- **Corrections.** **"Add correction"** under the routing adds a correction: its own operations, steps and parts, edited in the list like the routing. Its side panel sets **"When it is done"** (**"Re-inspect"**, **"Continue"** or **"Earlier operation"**), **"Max per unit"** and **"Started by"**, the step results that send a unit through it.
+- **"Warnings"** at the top of the list shows the same warnings as the flow (see below), and more for steps and kits. Click one to select its row. Warnings never stop a save.
+- **Copy from another item.** In the version actions (the ⋯ beside the version) of a Draft, **"Copy from another item"** replaces the Draft's method with a copy of a version of another item. Choose the bill of material, the bill of process, or both. The copy is unsaved changes: review and save it as any other edit.
+- **Configuration rules.** On an item that requires configuration, each field that takes a rule has a rule button in the side panel. A rule computes the field's value from the item's configuration parameters. With no row selected, **"Configuration"** in the side panel sets which parts and operations a configured quote or job takes, and in what order.
+- **A Draft that a change notice owns** shows **"Part of change notice"** and the notice's status under the header. The Draft is read only while the notice waits for approval, when it is in Implementation, and when it is closed.
 - **"Shop floor preview"** shows the operator screen in place of the list, with sample data you can click through. It shows the operation of the row you select, and it changes as you type in the panel on the right. Click **"Shop floor preview"** again, or **"Operations"**, to go back to the list.
 
 <Callout type="warn" title="Someone else saved while you edited">
@@ -127,11 +134,9 @@ A triangle on a box marks something that looks unfinished. Point at it to read w
 
 Unsaved changes show on the flow too: each box is marked **"New"**, **"Moved"** or **"Edited"**, and a deleted operation stays in place, struck through, until you save. **"Review and save"** and an open change request have a **"Flow"** tab beside **"Changes"**, with the method as it will be after the change.
 
-The flow is read-only: edit corrections in the **"Corrections"** card of the item's make method.
+The flow is read-only: edit corrections in the list.
 
 A job's method opens in the same workspace. For a saved operation, the side panel also shows its status, assignee, events and chat, and lets you sync its procedure. A step shows the records operators made against it. Work already recorded on the floor is protected: an operation with production, a step with records, or a part with issued quantity cannot be deleted.
-
-A part that requires configuration still uses the separate bill of process and bill of material cards, where its configuration rules live.
 
 ## Releases that need approval
 

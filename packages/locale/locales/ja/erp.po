@@ -3163,10 +3163,6 @@ msgstr "このフィールドについて"
 msgid "above {0}"
 msgstr "{0}より上"
 
-#. placeholder {0}: result.step.maxValue
-msgid "Above {0}"
-msgstr "{0}超"
-
 msgid "Above {max}"
 msgstr "{max}超過"
 
@@ -3666,9 +3662,6 @@ msgstr "作業の各部分について明細を追加してください：Time &
 msgid "Add a line to the document"
 msgstr "文書に明細を追加"
 
-msgid "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
-msgstr "リスト、検査、測定（最小値または最大値あり）のステップを工程に追加すると、その結果を補正に割り当てられます。"
-
 msgid "Add a material"
 msgstr "材料を追加"
 
@@ -3900,9 +3893,6 @@ msgstr "請求書を追加"
 msgid "Add it to your app's redirect URLs."
 msgstr "アプリのリダイレクトURLに追加してください。"
 
-msgid "Add Item"
-msgstr "アイテムを追加"
-
 msgid "Add Job"
 msgstr "製造指図を追加"
 
@@ -3978,9 +3968,6 @@ msgstr "工程を追加"
 msgctxt "workflow data step"
 msgid "Add operation"
 msgstr "処理を追加"
-
-msgid "Add Operation"
-msgstr "操作を追加"
 
 msgid "Add operation alongside"
 msgstr "並行して工程を追加"
@@ -4140,9 +4127,6 @@ msgstr "ステップを追加"
 msgid "Add step {0} to Op {number}"
 msgstr "工程{number}にステップ{0}を追加"
 
-msgid "Add steps to preview the operator view."
-msgstr "作業者ビューをプレビューするためにステップを追加"
-
 msgid "Add Supplier"
 msgstr "仕入先を追加"
 
@@ -4161,14 +4145,8 @@ msgstr "移動する品目を追加してください。"
 msgid "Add the leased assets to see how each one is accounted for."
 msgstr "リース資産を追加して、それぞれがどのように計上されているかを確認してください。"
 
-msgid "Add the materials this item uses."
-msgstr "この品目で使用する部品を追加。"
-
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "同じシステム上に次の機能を追加して、別のツールを購入する代わりにします。"
-
-msgid "Add the operations that make this item."
-msgstr "この品目の工程を追加。"
 
 msgid "Add the rates before the first request."
 msgstr "最初のリクエストの前にレートを追加してください。"
@@ -4346,9 +4324,6 @@ msgstr "5分後"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "品質部門が保留を解除したら、製造指図を再度開いて対象のユニットを入庫してください。"
-
-msgid "After the correction"
-msgstr "補正後"
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
 msgstr "是正後、この1個は再検査のためここに戻ります。最大{count}回まで。"
@@ -4534,9 +4509,6 @@ msgstr "すべての期間"
 
 msgid "All time is posted"
 msgstr "すべての時間が転記済"
-
-msgid "All tools"
-msgstr "すべてのツール"
 
 msgid "All transfers"
 msgstr "全転送"
@@ -4839,9 +4811,6 @@ msgstr "問題のステータスが変更される"
 
 msgid "An issue's type changes"
 msgstr "問題のタイプが変更される"
-
-msgid "An item cannot be added to itself."
-msgstr "アイテムをそれ自体に追加することはできません。"
 
 msgid "An item is created"
 msgstr "アイテムが作成される"
@@ -6246,9 +6215,6 @@ msgstr "ロットのサンプルサイズと受入検査の承諾/却下数を�
 msgid "Attributes"
 msgstr "属性"
 
-msgid "Attributes are inherited from the procedure."
-msgstr "属性は手順書から継承されます。"
-
 msgid "Audit and Contracts"
 msgstr "監査および契約"
 
@@ -6688,9 +6654,6 @@ msgstr "バッチ管理"
 msgid "Batch tracking"
 msgstr "バッチ追跡"
 
-msgid "Batch Tracking"
-msgstr "バッチ追跡"
-
 msgid "Batch type"
 msgstr "バッチタイプ"
 
@@ -6757,10 +6720,6 @@ msgstr "承認処理中…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "段階的に廃止されます — 後継品目：<0>{0}</0>"
-
-#. placeholder {0}: result.step.minValue
-msgid "Below {0}"
-msgstr "{0}未満"
 
 msgid "Below {min}"
 msgstr "{min}未満"
@@ -7217,9 +7176,6 @@ msgstr "製造"
 msgid "Built after this step"
 msgstr "このステップの後に構築"
 
-msgid "Built and costed as its own method"
-msgstr "独自の方法として構築および原価計算"
-
 msgid "Built-in"
 msgstr "組み込み"
 
@@ -7616,15 +7572,6 @@ msgstr "キャンセルすると契約が取消になり、そのユニットが
 
 msgid "Cancelling voids the lease's journal and removes the schedule. Once a payment is invoiced, a lease run has posted, or the lease has been modified or an asset ended, it cannot be cancelled; terminate its assets instead."
 msgstr "リースをキャンセルするとリースの仕訳は取消になり、スケジュールが除去されます。支払が請求済になった後、リース実行が転記済になった後、またはリースが変更されたか資産が終了した後は、キャンセルすることはできません。代わりに、その資産を終了してください。"
-
-msgid "Cannot add parameters to unsaved operation"
-msgstr "保存されていない操作にパラメータを追加できません"
-
-msgid "Cannot add steps to unsaved operation"
-msgstr "保存されていない操作にステップを追加できません"
-
-msgid "Cannot add tools to unsaved operation"
-msgstr "保存されていない操作にツールを追加できません"
 
 msgid "Cannot close yet"
 msgstr "まだ閉じることができません"
@@ -8685,23 +8632,14 @@ msgstr "特性テーブルを折りたたむ"
 msgid "Collapse Costs"
 msgstr "原価を折りたたみ"
 
-msgid "Collapse Labor"
-msgstr "労務を折りたたみ"
-
 msgid "Collapse line"
 msgstr "明細を折りたたむ"
-
-msgid "Collapse Machine"
-msgstr "機械を折りたたむ"
 
 msgid "Collapse navigation"
 msgstr "ナビゲーションを折りたたむ"
 
 msgid "Collapse row"
 msgstr "行を折りたたむ"
-
-msgid "Collapse Setup"
-msgstr "段取りを折りたたむ"
 
 msgid "Collapse subtree"
 msgstr "サブツリーを折りたたむ"
@@ -9452,9 +9390,6 @@ msgstr "続行"
 msgid "Continue Setup"
 msgstr "セットアップを続行"
 
-msgid "Continue to the next operation"
-msgstr "次の工程に進む"
-
 msgid "Continue with these values"
 msgstr "この値で続行"
 
@@ -10156,6 +10091,9 @@ msgstr "MRP対象外の保管場所を読み込めませんでした。表示が
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "入荷のプレビューを読み込めませんでした。「完了する」ダイアログを開き直して、もう一度お試しください。"
+
+msgid "Could not load this method. <0>Open it in the method editor</0>."
+msgstr "この製法を読み込めませんでした。<0>製法エディターで開く</0>。"
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "{workCenterName}で実行された内容を読み込むことができませんでした。"
@@ -11772,9 +11710,6 @@ msgstr "契約を削除"
 msgid "Delete Contractor"
 msgstr "外部作業者を削除"
 
-msgid "Delete correction"
-msgstr "補正を削除"
-
 msgid "Delete Count"
 msgstr "カウントを削除"
 
@@ -11992,9 +11927,6 @@ msgstr "受注を削除"
 msgid "Delete Schedule"
 msgstr "スケジュールを削除"
 
-msgid "Delete Selected"
-msgstr "選択項目を削除"
-
 msgid "Delete Service"
 msgstr "サービスを削除"
 
@@ -12128,9 +12060,6 @@ msgstr "削除済み"
 
 msgid "Deleted attribute value"
 msgstr "属性値を削除"
-
-msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
-msgstr "この補正を削除すると、その工程、部品、結果の割り当ても削除されます。作成済みの製造指図は独自のコピーを保持します。"
 
 msgid "Deliver"
 msgstr "配送"
@@ -13398,12 +13327,6 @@ msgstr "担当者を編集"
 
 msgid "Edit Contractor"
 msgstr "外部作業者を編集"
-
-msgid "Edit correction"
-msgstr "補正を編集"
-
-msgid "Edit Correction"
-msgstr "補正を編集"
 
 msgid "Edit cost"
 msgstr "原価を編集"
@@ -14721,23 +14644,14 @@ msgstr "特性テーブルを展開"
 msgid "Expand Costs"
 msgstr "原価を展開"
 
-msgid "Expand Labor"
-msgstr "労務を展開"
-
 msgid "Expand line"
 msgstr "明細を展開する"
-
-msgid "Expand Machine"
-msgstr "機械を展開"
 
 msgid "Expand Recurring Event?"
 msgstr "繰返しイベントを展開しますか?"
 
 msgid "Expand row"
 msgstr "行を展開"
-
-msgid "Expand Setup"
-msgstr "段取りを展開"
 
 msgid "Expand subtree"
 msgstr "サブツリーを展開"
@@ -14983,9 +14897,6 @@ msgstr "失敗"
 
 msgid "Failed characteristics"
 msgstr "不合格の特性"
-
-msgid "Failed inspection"
-msgstr "検査不合格"
 
 #. placeholder {0}: rows.length
 msgid "Failed to add line — {addedCount} of {0} lines were added"
@@ -15249,12 +15160,6 @@ msgstr "獲得価値の保存に失敗しました"
 
 msgid "Failed to save the serial number"
 msgstr "シリアル番号を保存できませんでした"
-
-msgid "Failed to save the work instruction"
-msgstr "作業手順書を保存できませんでした"
-
-msgid "Failed to save tools"
-msgstr "ツールの保存に失敗しました"
 
 msgid "Failed to turn on government contracting"
 msgstr "Government Contractingの有効化に失敗しました"
@@ -16414,9 +16319,6 @@ msgstr "Gmail"
 
 msgid "Gmail: Send Email"
 msgstr "Gmail: メール送信"
-
-msgid "Go back to an earlier operation"
-msgstr "前の工程に戻る"
 
 msgid "Go live right the first time — with our team alongside you"
 msgstr "初回から正しく本番運用を開始 — 当社チームがサポートします"
@@ -17747,9 +17649,6 @@ msgstr "手順名"
 msgid "Instructions"
 msgstr "手順"
 
-msgid "Instructions are inherited from the procedure."
-msgstr "手順は手順書から継承されています。"
-
 msgid "Integration"
 msgstr "連携"
 
@@ -18925,9 +18824,6 @@ msgstr "労務転送"
 msgid "Labor unit"
 msgstr "労務単位"
 
-msgid "Labor Unit"
-msgstr "労務単位"
-
 msgid "Labor Warranty (months)"
 msgstr "労務保証（月）"
 
@@ -19178,9 +19074,6 @@ msgstr "空白のままにして、次のリビジョンを自動的に使用し
 
 msgid "Leave empty for exact match"
 msgstr "正確な一致のために空のままにしてください"
-
-msgid "Leave empty for no limit. Past it, MES offers only Scrap or a quality issue."
-msgstr "上限を設けない場合は空欄のままにしてください。上限を超えると、MESではスクラップまたは品質問題の登録のみが提示されます。"
 
 msgid "Leave empty to cover every item."
 msgstr "空欄の場合、すべての品目が対象になります。"
@@ -19933,9 +19826,6 @@ msgstr "機械時間の単位"
 msgid "Machine unit"
 msgstr "機械単位"
 
-msgid "Machine Unit"
-msgstr "機械ユニット"
-
 msgid "Machines, cells, stations"
 msgstr "機械、セル、ステーション"
 
@@ -20566,9 +20456,6 @@ msgstr "最大"
 #. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "1個あたり最大{0}"
-
-msgid "Max attempts per unit"
-msgstr "1個あたりの最大試行回数"
 
 msgid "Max Lead Time"
 msgstr "最大リードタイム"
@@ -21527,9 +21414,6 @@ msgstr "新規外部作業者"
 msgid "New correction"
 msgstr "新規是正"
 
-msgid "New Correction"
-msgstr "新規補正"
-
 msgid "New correction…"
 msgstr "新規是正…"
 
@@ -22311,9 +22195,6 @@ msgstr "変換は不要です"
 msgid "No correction"
 msgstr "補正なし"
 
-msgid "No corrections yet."
-msgstr "補正はまだありません。"
-
 msgid "No cost"
 msgstr "原価なし"
 
@@ -22665,9 +22546,6 @@ msgstr "物料がありません"
 msgid "No materials assigned"
 msgstr "材料が割り当てられていません"
 
-msgid "No materials yet"
-msgstr "品目はまだありません"
-
 msgid "No members yet. A project with project stock joins the group on its Settings page."
 msgstr "メンバーがまだいません。プロジェクト在庫を持つプロジェクトは、その設定ページでグループに参加します。"
 
@@ -22984,9 +22862,6 @@ msgstr "受領数量でクレジット対象が残っていません"
 msgid "No records found"
 msgstr "レコードが見つかりません"
 
-msgid "No reference image"
-msgstr "参照画像がありません"
-
 msgid "No release has been requested."
 msgstr "リリースは申請されていません。"
 
@@ -23196,9 +23071,6 @@ msgstr "今週の時間がありません"
 
 msgid "No tools"
 msgstr "ツールがありません"
-
-msgid "No tools for this step"
-msgstr "このステップのツールがありません"
 
 msgid "No trainings assigned"
 msgstr "割り当てられた教育訓練がありません"
@@ -23949,9 +23821,6 @@ msgstr "製造現場で"
 msgid "On the version now: {now}"
 msgstr "現在のバージョン: {now}"
 
-msgid "On this operation"
-msgstr "この操作で"
-
 msgid "On this RMA"
 msgstr "このRMAで"
 
@@ -24288,10 +24157,6 @@ msgstr "開く"
 msgid "Open ({paymentCurrency})"
 msgstr "オープン({paymentCurrency})"
 
-#. placeholder {0}: readableId ?? ""
-msgid "Open {0} details"
-msgstr "{0} の詳細を開く"
-
 msgid "Open {appName} accounts"
 msgstr "{appName}アカウントを開く"
 
@@ -24603,9 +24468,6 @@ msgstr "工程の必要期限: {neededBy}"
 
 msgid "Operation order"
 msgstr "オペレーション順序"
-
-msgid "Operation Order"
-msgstr "操作順序"
 
 msgid "Operation quantity"
 msgstr "オペレーション数量"
@@ -25155,9 +25017,6 @@ msgstr "パラメータ · {name}"
 
 msgid "Parameters"
 msgstr "パラメータ"
-
-msgid "Parameters are inherited from the procedure."
-msgstr "パラメータは手順書から継承されます。"
 
 msgid "Parent"
 msgstr "親"
@@ -25848,9 +25707,6 @@ msgstr "追跡品目をピック"
 msgid "Picked"
 msgstr "ピッキング済"
 
-msgid "Picked and consumed as separate components"
-msgstr "別個のコンポーネントとしてピッキングおよび消費"
-
 msgid "Picked quantity"
 msgstr "ピック数量"
 
@@ -26155,15 +26011,6 @@ msgstr "お名前を入力してください"
 
 msgid "Please fill out all required fields"
 msgstr "すべての必須フィールドに入力してください"
-
-msgid "Please save the operation before adding parameters."
-msgstr "操作を保存してからパラメータを追加してください。"
-
-msgid "Please save the operation before adding steps."
-msgstr "操作を保存してからステップを追加してください。"
-
-msgid "Please save the operation before adding tools."
-msgstr "操作を保存してからツールを追加してください。"
 
 msgid "Please select an item"
 msgstr "アイテムを選択してください"
@@ -27337,9 +27184,6 @@ msgstr "数量 {0}"
 msgid "Qty {jobQuantity}"
 msgstr "数量 {jobQuantity}"
 
-msgid "Qty {quantity}"
-msgstr "数量 {quantity}"
-
 msgid "Qty On Hand"
 msgstr "手持数量"
 
@@ -27745,9 +27589,6 @@ msgstr "最初の営業日に再日付け"
 msgid "Re-inspect"
 msgstr "再検査"
 
-msgid "Re-inspect at the operation that found it"
-msgstr "発見した工程で再検査"
-
 msgid "Re-inspect, max {count}"
 msgstr "再検査、最大 {count} 回"
 
@@ -27765,9 +27606,6 @@ msgstr "現在のステップ順序でモーション再計画—完了時にス
 
 msgid "Re-send"
 msgstr "再送信"
-
-msgid "Re-torque nut"
-msgstr "ナットの再締付け"
 
 msgid "Reactivate"
 msgstr "再度有効化"
@@ -29939,9 +29777,6 @@ msgstr "手直し"
 msgid "Rework (chosen on the floor) or scrap"
 msgstr "手直し（現場で選択）またはスクラップ"
 
-msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
-msgstr "ステップ結果が示す手直し専用の工程です（例: 点検でナットの緩みが見つかった場合の再締付け）。通常の個体では実行されません。"
-
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "ステップ結果が示す手直し専用の工程です。この製造指図は製造方法からの独自のコピーを保持します。"
 
@@ -30547,9 +30382,6 @@ msgstr "同期する前に変更を保存するか破棄してください。"
 
 msgid "Save signature"
 msgstr "署名を保存"
-
-msgid "Save Step"
-msgstr "ステップを保存"
 
 msgid "Save the form you're editing"
 msgstr "編集中のフォームを保存"
@@ -31688,9 +31520,6 @@ msgstr "シリアル管理"
 msgid "Serial tracking"
 msgstr "シリアルトラッキング"
 
-msgid "Serial Tracking"
-msgstr "シリアル追跡"
-
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "シリアル番号で管理される製造指図は、整数単位で完了する必要があります。"
 
@@ -31982,9 +31811,6 @@ msgstr "段取り時間の単位"
 
 msgid "Setup unit"
 msgstr "セットアップ単位"
-
-msgid "Setup Unit"
-msgstr "セットアップユニット"
 
 msgid "Severities"
 msgstr "重大度"
@@ -32693,10 +32519,6 @@ msgstr "売上高を得意先、得意先タイプ、またはディメンショ
 msgid "Slide · {name}"
 msgstr "スライド · {name}"
 
-#. placeholder {0}: i + 1
-msgid "Slide {0}"
-msgstr "スライド {0}"
-
 msgid "Slide {number}"
 msgstr "スライド {number}"
 
@@ -32872,9 +32694,6 @@ msgid "Sourcing"
 msgstr "ソーシング"
 
 msgid "Sourcing type"
-msgstr "調達タイプ"
-
-msgid "Sourcing Type"
 msgstr "調達タイプ"
 
 msgid "SP Metadata URL"
@@ -33208,12 +33027,6 @@ msgstr "ステップ"
 
 msgid "Steps"
 msgstr "ステップ"
-
-msgid "Steps are inherited from the assembly instruction."
-msgstr "ステップは組立指示から継承されます。"
-
-msgid "Steps are inherited from the inspection plan."
-msgstr "ステップは検査計画から継承されます。"
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "ステップは独立して構築された後、1つのピースとして適合されます。使用されるステップ内、または使用されない場合は独自のステップの直後に表示されます。"
@@ -36824,9 +36637,6 @@ msgstr "この製法は{0}のため、読み取り専用です。"
 
 msgid "This method is read only."
 msgstr "この製法は読み取り専用です。"
-
-msgid "This method version is read-only. Create a new version from the method menu to make changes."
-msgstr "このメソッドバージョンは読み取り専用です。変更を加えるには、メソッドメニューから新しいバージョンを作成してください。"
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "この製法のロックを確認できなかったため、読み取り専用です。再読み込みして再試行してください。"
@@ -40590,12 +40400,6 @@ msgstr "ワークフローを編集する権限がありません"
 
 msgid "You don't have permission to change this record, or it no longer exists."
 msgstr "このレコードを変更する権限がないか、それが存在しなくなりました。"
-
-msgid "You don't have permission to edit this bill of material."
-msgstr "この部品表を編集する権限がありません。"
-
-msgid "You don't have permission to edit this bill of process."
-msgstr "この工程表を編集する権限がありません。"
 
 msgid "You don't have permission to view history."
 msgstr "あなたには履歴を表示する権限がありません。"

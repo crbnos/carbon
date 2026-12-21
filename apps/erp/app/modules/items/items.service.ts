@@ -94,7 +94,6 @@ import { inngest } from "@carbon/lib/inngest";
 import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { NotificationEvent } from "@carbon/notifications";
-import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import {
@@ -139,7 +138,7 @@ import * as productionPostings from "../production/production.service";
 import type { nonConformancePriority } from "../quality/quality.models";
 import * as sharedPostings from "../shared/shared.service";
 import { invokePosting, updateSortOrder } from "../shared/shared.service";
-import type { MethodItemType, MethodType, SourcingType } from "../shared/types";
+import type { MethodType, SourcingType } from "../shared/types";
 import type { plmReleaseControl } from "./items.models";
 import {
   type ChangeNoticeChangeType,
@@ -204,7 +203,6 @@ import {
   type MethodChangeSize,
   conflictField,
   buildMethodSnapshot,
-  getConfigurationParameters,
   getNextRevision,
   mergeMethodUpgrade,
   METHOD_ROOT_TABLES,
@@ -2164,69 +2162,10 @@ export async function getMethodOperationsByMakeMethodId(
         "*, methodOperationTool(*, methodOperationToolStep(methodOperationStepId)), methodOperationParameter(*), methodOperationStep(*, methodOperationStepSlide(*))"
       )
       .eq("makeMethodId", makeMethodId)
-      // Corrections list their own operations (getMethodCorrectionOperations).
+      // A correction's operations belong to the correction, not the method.
       .is("methodCorrectionId", null)
       .order("order", { ascending: true })
   );
-}
-
-/**
- * Everything the Corrections editor shows for a make method: its corrections,
- * their result mappings, operations and materials.
- */
-export async function getMethodCorrectionsData(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-) {
-  const [corrections, triggers, operations, materials] = await Promise.all([
-    getMethodCorrections(client, makeMethodId, companyId),
-    getMethodCorrectionTriggers(client, makeMethodId, companyId),
-    getMethodCorrectionOperations(client, makeMethodId),
-    getMethodCorrectionMaterials(client, makeMethodId)
-  ]);
-  const error =
-    corrections.error ?? triggers.error ?? operations.error ?? materials.error;
-  if (error) return { data: null, error };
-  return {
-    data: {
-      corrections: corrections.data ?? [],
-      triggers: triggers.data ?? [],
-      operations: operations.data ?? [],
-      materials: materials.data ?? []
-    },
-    error: null
-  };
-}
-
-/** The operations of a make method's corrections, with their children. */
-export async function getMethodCorrectionOperations(
-  client: SupabaseClient<Database>,
-  makeMethodId: string
-) {
-  return client
-    .from("methodOperation")
-    .select(
-      "*, methodOperationTool(*, methodOperationToolStep(methodOperationStepId)), methodOperationParameter(*), methodOperationStep(*, methodOperationStepSlide(*))"
-    )
-    .eq("makeMethodId", makeMethodId)
-    .not("methodCorrectionId", "is", null)
-    .order("order", { ascending: true });
-}
-
-/** The materials of a make method's corrections. */
-export async function getMethodCorrectionMaterials(
-  client: SupabaseClient<Database>,
-  makeMethodId: string
-) {
-  return client
-    .from("methodMaterial")
-    .select(
-      "*, item(name, itemTrackingType, replenishmentSystem, defaultMethodType, sourcingType), methodMaterialStep(methodOperationStepId, quantity)"
-    )
-    .eq("makeMethodId", makeMethodId)
-    .not("methodCorrectionId", "is", null)
-    .order("order", { ascending: true });
 }
 
 type Method =
@@ -5404,45 +5343,6 @@ async function resolveMethodMaterialStorageUnitIds(
   return current;
 }
 
-/** A make method's corrections, in display order. */
-export async function getMethodCorrections(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-) {
-  return client
-    .from("methodCorrection")
-    .select("*")
-    .eq("makeMethodId", makeMethodId)
-    .eq("companyId", companyId)
-    .order("order", { ascending: true })
-    .order("createdAt", { ascending: true });
-}
-
-/** The step-result mappings of a make method's corrections. */
-export async function getMethodCorrectionTriggers(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-) {
-  const corrections = await getMethodCorrections(
-    client,
-    makeMethodId,
-    companyId
-  );
-  if (corrections.error) return { data: null, error: corrections.error };
-  if (corrections.data.length === 0) return { data: [], error: null };
-
-  return client
-    .from("methodCorrectionTrigger")
-    .select("*")
-    .eq("companyId", companyId)
-    .in(
-      "methodCorrectionId",
-      corrections.data.map((correction) => correction.id)
-    );
-}
-
 type MaterialPropertyPlan = {
   next: MaterialPropertyValues;
   changed: Partial<MaterialPropertyValues>;
@@ -8115,10 +8015,10 @@ export async function getChangeNoticeAffectedItems(
 }
 
 /**
- * One affected item with its CO-owned Draft make method's rows shaped as the
- * embedded BillOfMaterial / BillOfProcess editors expect (same assembly as
- * x+/part+/$itemId.make.$makeMethodId). Loaded for the open item only: a
- * change notice can hold hundreds of items.
+ * One affected item with its CO-owned Draft make method and, for an item whose
+ * attributes the notice edits, the draft item's part data. The method itself is
+ * edited in the method editor. Loaded for the open item only: a change notice
+ * can hold hundreds of items.
  */
 export async function getChangeNoticeAffectedItemDraft(
   client: SupabaseClient<Database>,
@@ -8128,7 +8028,6 @@ export async function getChangeNoticeAffectedItemDraft(
     affectedId: string;
     locations: ListItem[];
     partTags: { name: string }[];
-    operationTags: { name: string }[];
   }
 ) {
   const affected = await getChangeNoticeAffectedItems(
@@ -8151,14 +8050,6 @@ export async function getChangeNoticeAffectedItemDraft(
         affectedItem,
         draftItemId,
         makeMethod: null,
-        methodMaterials: [],
-        methodOperations: [],
-        tags: [],
-        configurable: false,
-        configurationRules: [],
-        parameters: [],
-        revisionStatus: null,
-        releaseControl: null,
         partData: null
       },
       error: null
@@ -8173,19 +8064,8 @@ export async function getChangeNoticeAffectedItemDraft(
       affectedItem.changeType === "Replacement Part" ||
       affectedItem.changeType === "New Part") &&
     affectedItem.item?.type === "Part";
-  const [
-    makeMethod,
-    methodMaterials,
-    methodOperations,
-    manufacturing,
-    revisionLock,
-    part
-  ] = await Promise.all([
+  const [makeMethod, part] = await Promise.all([
     getMakeMethodById(client, draftMakeMethodId, companyId),
-    getMethodMaterialsByMakeMethod(client, draftMakeMethodId),
-    getMethodOperationsByMakeMethodId(client, draftMakeMethodId),
-    getItemManufacturing(client, draftItemId, companyId),
-    getRevisionLock(client, { itemId: draftItemId, companyId }),
     needsAttributes
       ? Promise.all([
           getPart(client, draftItemId, companyId),
@@ -8195,13 +8075,8 @@ export async function getChangeNoticeAffectedItemDraft(
       : null
   ]);
 
-  // An empty editor must mean an empty draft, never a failed read.
   const failed =
-    makeMethod.error ??
-    methodMaterials.error ??
-    methodOperations.error ??
-    manufacturing.error ??
-    part?.find((result) => result.error)?.error;
+    makeMethod.error ?? part?.find((result) => result.error)?.error;
   if (failed) return { data: null, error: failed };
 
   const partSummary = part?.[0].data;
@@ -8218,58 +8093,11 @@ export async function getChangeNoticeAffectedItemDraft(
       }
     : null;
 
-  const config = manufacturing.data?.requiresConfiguration
-    ? await Promise.all([
-        getConfigurationParameters(client, draftItemId, companyId),
-        getConfigurationRules(client, draftItemId, companyId)
-      ]).then(([{ parameters }, configurationRules]) => ({
-        parameters,
-        configurationRules
-      }))
-    : {
-        parameters: [] as Awaited<
-          ReturnType<typeof getConfigurationParameters>
-        >["parameters"],
-        configurationRules: [] as Awaited<
-          ReturnType<typeof getConfigurationRules>
-        >
-      };
-
   return {
     data: {
       affectedItem,
       draftItemId,
       makeMethod: makeMethod.data,
-      methodMaterials:
-        methodMaterials.data?.map((m) => ({
-          ...m,
-          description: m.item?.name ?? "",
-          methodOperationId: m.methodOperationId ?? undefined,
-          methodType: m.methodType as MethodType,
-          itemType: m.itemType as MethodItemType
-        })) ?? [],
-      methodOperations:
-        methodOperations.data?.map((operation) => ({
-          ...operation,
-          description: operation.description ?? "",
-          procedureId: operation.procedureId ?? undefined,
-          assemblyInstructionId: operation.assemblyInstructionId ?? undefined,
-          inspectionDocumentId: operation.inspectionDocumentId ?? undefined,
-          operationSupplierProcessId:
-            operation.operationSupplierProcessId ?? undefined,
-          operationMinimumCost: operation.operationMinimumCost ?? 0,
-          operationLeadTime: operation.operationLeadTime ?? 0,
-          operationUnitCost: operation.operationUnitCost ?? 0,
-          tags: operation.tags ?? [],
-          workCenterId: operation.workCenterId ?? undefined,
-          workInstruction: operation.workInstruction as JSONContent | null
-        })) ?? [],
-      tags: args.operationTags,
-      configurable: manufacturing.data?.requiresConfiguration ?? false,
-      configurationRules: config.configurationRules,
-      parameters: config.parameters,
-      revisionStatus: revisionLock.revisionStatus,
-      releaseControl: revisionLock.releaseControl,
       partData
     },
     error: null

@@ -114,7 +114,7 @@ describe("method import parity with the editors", () => {
         ])
         .where("id", "=", f.itemId(readableId))
         .executeTakeFirstOrThrow();
-      // What BillOfMaterial posts once the item is picked (onItemChange).
+      // What the old per-row BOM editor posted once the item was picked.
       const form = await methodMaterialValidator.parseAsync({
         id: nanoid(),
         makeMethodId: viaEditor,
@@ -136,7 +136,7 @@ describe("method import parity with the editors", () => {
       unwrap(result);
     }
 
-    // What BillOfProcess posts after the process is picked (onProcessChange
+    // What the old per-row operation editor posted after the process was picked (onProcessChange
     // fills the description, the units and the operation type).
     const operationForms = [
       {
