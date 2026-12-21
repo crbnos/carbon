@@ -64,7 +64,7 @@ export async function action(args: ActionFunctionArgs) {
       typeof fixedAssetId === "string" && fixedAssetId
         ? fixedAssetId
         : undefined,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (!result.data) {
     return respond(args.request, result).redirect(path.to.rentalAgreements, {

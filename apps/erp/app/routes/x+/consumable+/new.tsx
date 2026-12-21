@@ -51,7 +51,7 @@ export async function action({ request }: ActionFunctionArgs) {
     {
       ...validation.data,
       companyId,
-      customFields: setCustomFields(formData),
+      customFields: setCustomFields(formData, { isCreate: true }),
       createdBy: userId
     }
   );

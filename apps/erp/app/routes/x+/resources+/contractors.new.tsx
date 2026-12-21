@@ -37,7 +37,7 @@ export async function action({ request }: ActionFunctionArgs) {
     id,
     hoursPerWeek,
     abilities: abilities ?? [],
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     companyId,
     createdBy: userId
   });

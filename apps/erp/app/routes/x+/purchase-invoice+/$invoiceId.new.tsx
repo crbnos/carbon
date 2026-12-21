@@ -79,7 +79,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     // The form posts the field: an empty one is a cleared code. A request
     // that does not takes the supplier's code.
     taxCodeId: formData.has("taxCodeId") ? (d.taxCodeId ?? "") : undefined,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   return respond(request, result).redirect(

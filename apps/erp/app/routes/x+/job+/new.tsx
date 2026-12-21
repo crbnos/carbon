@@ -82,7 +82,9 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.production.createJob({
     ...input.data,
-    customFields: input.formData ? setCustomFields(input.formData) : undefined
+    customFields: input.formData
+      ? setCustomFields(input.formData, { isCreate: true })
+      : undefined
   });
   // The item cannot be made (a change notice holds it, or it cannot complete
   // to an asset): say so on the item field.

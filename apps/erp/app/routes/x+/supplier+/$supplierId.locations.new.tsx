@@ -46,7 +46,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     companyId,
     name,
     address,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (createSupplierLocation.error) {
     return modal

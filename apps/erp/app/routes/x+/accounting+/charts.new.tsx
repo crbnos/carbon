@@ -54,7 +54,7 @@ export async function action({ request }: ActionFunctionArgs) {
     ...d,
     parentId: d.parentId || undefined,
     companyGroupId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     createdBy: userId
   });
   if (insertAccount.error) {

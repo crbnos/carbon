@@ -57,7 +57,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.items.createChangeNotice({
     ...input.data,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   if (result.error) {
     return respond(args.request, result).redirect(path.to.changeNotices);

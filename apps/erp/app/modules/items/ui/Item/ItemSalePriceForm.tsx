@@ -94,7 +94,7 @@ const ItemSalePriceForm = ({
                 />
               </>
             )}
-            <CustomFormFields table="partUnitSalePrice" />
+            <CustomFormFields table="itemUnitSalePrice" />
           </div>
         </CardContent>
         <CardFooter>

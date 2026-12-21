@@ -129,7 +129,8 @@ export async function action(args: ActionFunctionArgs) {
     lines,
     acknowledged,
     moveNow,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   // An error is toasted and the page keeps its lines.
   if (!result.data) return result;

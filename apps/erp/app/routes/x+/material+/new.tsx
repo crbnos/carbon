@@ -47,7 +47,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const material = {
     ...validation.data,
     companyId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     createdBy: userId
   };
   // With generated material IDs the derived ID and name replace the form's.

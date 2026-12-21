@@ -52,7 +52,9 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.quality.createIssue({
     ...input.data,
-    customFields: input.formData ? setCustomFields(input.formData) : undefined,
+    customFields: input.formData
+      ? setCustomFields(input.formData, { isCreate: true })
+      : undefined,
     trackedEntityIds: url.searchParams.get("trackedEntityIds")?.split(","),
     changeOrderId
   });

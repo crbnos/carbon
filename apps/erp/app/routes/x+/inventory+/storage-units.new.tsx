@@ -28,7 +28,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.inventory.createStorageUnit({
     ...storageUnit,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   // A modal reads the new unit; an error is toasted and the form stays open.
   if (result.error || input.formData?.get("type") === "modal") return result;

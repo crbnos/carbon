@@ -49,7 +49,7 @@ export async function action({ request }: ActionFunctionArgs) {
     ...d,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (insertUnitOfMeasure.isErr()) {
     const { error: failure } = insertUnitOfMeasure;

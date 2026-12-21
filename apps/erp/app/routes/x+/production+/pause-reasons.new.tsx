@@ -41,7 +41,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   const insertPauseReason = await api.production.createPauseReason({
     ...d,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (insertPauseReason.error) {
     return modal

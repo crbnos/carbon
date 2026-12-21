@@ -117648,6 +117648,10 @@ export type Database = {
           similarity: number;
         }[];
       };
+      supports_custom_field_merge: {
+        Args: { p_table: string };
+        Returns: boolean;
+      };
       sync_add_customer_account_to_group: {
         Args: {
           p_new: Json;

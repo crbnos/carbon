@@ -68,7 +68,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       companyId,
       contact,
       customerLocationId,
-      customFields: setCustomFields(formData)
+      customFields: setCustomFields(formData, { isCreate: true })
     }
   );
   if (

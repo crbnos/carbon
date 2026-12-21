@@ -1,4 +1,4 @@
--- Validates employee_employeeTypeId_fkey (20261219120001) where no employee is
+-- Validates employee_employeeTypeId_fkey (20261221140001) where no employee is
 -- on another company's role; elsewhere the manual-fix list's triage pass does.
 -- In its own transaction: VALIDATE takes SHARE UPDATE EXCLUSIVE on employee and
 -- ROW SHARE on employeeType, so reads and writes go on during the scan.

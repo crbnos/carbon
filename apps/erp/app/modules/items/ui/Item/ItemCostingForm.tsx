@@ -96,7 +96,7 @@ const ItemCostingForm = ({ initialValues }: ItemCostingFormProps) => {
             />
 
             {/* <Boolean name="costIsAdjusted" label={t`Cost Is Adjusted`} /> */}
-            <CustomFormFields table="partCost" />
+            <CustomFormFields table="itemCost" />
           </div>
         </CardContent>
         <CardFooter>

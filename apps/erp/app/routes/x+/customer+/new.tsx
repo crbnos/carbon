@@ -49,7 +49,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const createCustomer = await upsertCustomer(client, {
     ...rest,
     companyId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     createdBy: userId
   });
   if (createCustomer.error) {

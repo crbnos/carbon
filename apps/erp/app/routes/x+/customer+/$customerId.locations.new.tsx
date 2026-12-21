@@ -47,7 +47,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     name,
     address,
     taxCodeId: taxCodeId ?? null,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (createCustomerLocation.error) {
     return modal

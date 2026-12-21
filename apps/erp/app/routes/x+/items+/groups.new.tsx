@@ -47,7 +47,7 @@ export async function action({ request }: ActionFunctionArgs) {
     ...rest,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (insertItemPostingGroup.error) {
     return data(
