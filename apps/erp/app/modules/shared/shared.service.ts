@@ -10083,6 +10083,100 @@ export async function lockItemMakeMethods(
     .execute();
 }
 
+/**
+ * Makes a version Active in the transaction that locked its item's versions
+ * (`versions`, from `lockItemMakeMethods`): archives the Active version it
+ * replaces, records its snapshot and label, and points the lines that pull
+ * another Draft or Active version of the item at it. Every release of a
+ * version writes through here, so none goes Active without a snapshot and a
+ * label.
+ */
+export async function releaseLockedMakeMethod(
+  trx: Kysely<DB>,
+  args: {
+    makeMethodId: string;
+    versions: Awaited<ReturnType<typeof lockItemMakeMethods>>;
+    companyId: string;
+    userId: string;
+  }
+): Promise<MethodRelease> {
+  const { makeMethodId, versions, companyId, userId } = args;
+  const current = versions.find((version) => version.id === makeMethodId);
+  if (!current) throw new NotFoundRefusal({ message: "Make method not found" });
+  if (!makeMethodStatus.can(current.status, "Active")) {
+    throw new ValidationRefusal({
+      message: makeMethodStatus.refusal(current.status, "Active")
+    });
+  }
+  const others = versions.filter((version) => version.id !== makeMethodId);
+  const activeMakeMethodIds = others
+    .filter((version) => version.status === "Active")
+    .map((version) => version.id);
+  const relatedMakeMethodIds = others
+    .filter(
+      (version) => version.status === "Active" || version.status === "Draft"
+    )
+    .map((version) => version.id);
+
+  if (activeMakeMethodIds.length > 0) {
+    await trx
+      .updateTable("makeMethod")
+      .set({ status: "Archived" })
+      .where("id", "in", activeMakeMethodIds)
+      .where("companyId", "=", companyId)
+      .where("status", "in", makeMethodStatus.from("Archived", ["Active"]))
+      .execute();
+  }
+
+  await trx
+    .updateTable("makeMethod")
+    .set({ status: "Active" })
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    // The status read under the lock the caller holds.
+    .where("status", "=", current.status)
+    .execute();
+  await snapshotMakeMethod(trx, { makeMethodId, companyId, userId });
+  // The version it replaces is the newest Active one (one at most).
+  const replaced = others
+    .filter((version) => version.status === "Active")
+    .sort((a, b) => Number(b.version) - Number(a.version))[0];
+  const released = await labelReleasedVersion(trx, {
+    makeMethodId,
+    replacedMakeMethodId: replaced?.id ?? null,
+    companyId
+  });
+
+  if (relatedMakeMethodIds.length > 0) {
+    // Stamp first: a commit locks the method before its rows.
+    const parents = await trx
+      .selectFrom("methodMaterial")
+      .select("makeMethodId")
+      .distinct()
+      .where("materialMakeMethodId", "in", relatedMakeMethodIds)
+      .where("companyId", "=", companyId)
+      .execute();
+    await stampMakeMethods(
+      trx,
+      parents.map((p) => p.makeMethodId),
+      {
+        source: "Sync",
+        message: "Updated to the component's active version",
+        summary: { op: "sync", source: "activation", makeMethodId },
+        userId,
+        companyId
+      }
+    );
+    await trx
+      .updateTable("methodMaterial")
+      .set({ materialMakeMethodId: makeMethodId })
+      .where("materialMakeMethodId", "in", relatedMakeMethodIds)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+  return released;
+}
+
 /** `id` for the three document-to-invoice conversions, `convertedId` for the rest. */
 export type ConvertResult = { id?: string; convertedId?: string };
 
@@ -10161,86 +10255,12 @@ export async function convertDocument(
           itemIds: [itemId],
           companyId
         });
-        const current = versions.find((version) => version.id === makeMethodId);
-        if (!current)
-          throw new NotFoundRefusal({ message: "Make method not found" });
-        if (!makeMethodStatus.can(current.status, "Active")) {
-          throw new ValidationRefusal({
-            message: makeMethodStatus.refusal(current.status, "Active")
-          });
-        }
-        const others = versions.filter(
-          (version) => version.id !== makeMethodId
-        );
-        const activeMakeMethodIds = others
-          .filter((version) => version.status === "Active")
-          .map((version) => version.id);
-        const relatedMakeMethodIds = others
-          .filter(
-            (version) =>
-              version.status === "Active" || version.status === "Draft"
-          )
-          .map((version) => version.id);
-
-        if (activeMakeMethodIds.length > 0) {
-          await trx
-            .updateTable("makeMethod")
-            .set({ status: "Archived" })
-            .where("id", "in", activeMakeMethodIds)
-            .where("companyId", "=", companyId)
-            .where(
-              "status",
-              "in",
-              makeMethodStatus.from("Archived", ["Active"])
-            )
-            .execute();
-        }
-
-        await trx
-          .updateTable("makeMethod")
-          .set({ status: "Active" })
-          .where("id", "=", makeMethodId)
-          .where("companyId", "=", companyId)
-          .execute();
-        await snapshotMakeMethod(trx, { makeMethodId, companyId, userId });
-        // The version it replaces is the newest Active one (one at most).
-        const replaced = others
-          .filter((version) => version.status === "Active")
-          .sort((a, b) => Number(b.version) - Number(a.version))[0];
-        const released = await labelReleasedVersion(trx, {
+        return releaseLockedMakeMethod(trx, {
           makeMethodId,
-          replacedMakeMethodId: replaced?.id ?? null,
-          companyId
+          versions,
+          companyId,
+          userId
         });
-
-        if (relatedMakeMethodIds.length > 0) {
-          // Stamp first: a commit locks the method before its rows.
-          const parents = await trx
-            .selectFrom("methodMaterial")
-            .select("makeMethodId")
-            .distinct()
-            .where("materialMakeMethodId", "in", relatedMakeMethodIds)
-            .where("companyId", "=", companyId)
-            .execute();
-          await stampMakeMethods(
-            trx,
-            parents.map((p) => p.makeMethodId),
-            {
-              source: "Sync",
-              message: "Updated to the component's active version",
-              summary: { op: "sync", source: "activation", makeMethodId },
-              userId,
-              companyId
-            }
-          );
-          await trx
-            .updateTable("methodMaterial")
-            .set({ materialMakeMethodId: makeMethodId })
-            .where("materialMakeMethodId", "in", relatedMakeMethodIds)
-            .where("companyId", "=", companyId)
-            .execute();
-        }
-        return released;
       });
 
       break;

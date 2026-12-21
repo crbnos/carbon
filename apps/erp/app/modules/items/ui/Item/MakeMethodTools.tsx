@@ -176,7 +176,8 @@ const MakeMethodTools = ({
     activeMethod.status === "Draft"
       ? activeMethod
       : makeMethods.find((m) => m.status === "Draft");
-  const release = useMethodRelease(releaseDraft?.id ?? null);
+  // With no Draft, the version shown answers who may restore an Archived one.
+  const release = useMethodRelease(releaseDraft?.id ?? activeMethod.id);
   // A version list read straight from the table has no `nextRelease`: the
   // Draft's release read names the label it takes.
   const nameOf = (method: MakeMethod) =>
@@ -203,11 +204,20 @@ const MakeMethodTools = ({
   );
   /** A non-approver requests a Draft's release; an Archived version only an approver restores. */
   const activeAction = (method: MakeMethod) =>
-    !notApprover
-      ? "activate"
-      : method.status === "Draft" && !releasePending.has(method.id)
-        ? "request"
-        : null;
+    // Until the rule is read, offer neither: the server refuses a non-approver.
+    !release.data
+      ? null
+      : !notApprover
+        ? "activate"
+        : method.status === "Draft" && !releasePending.has(method.id)
+          ? "request"
+          : null;
+
+  // New Version releases an item's only Draft first: under a rule, only an
+  // approver may (`createMakeMethodVersion` refuses anyone else).
+  const releasesOnlyDraft =
+    makeMethods.length === 1 && makeMethods[0]?.status === "Draft";
+  const newVersionBlocked = releasesOnlyDraft && (!release.data || notApprover);
 
   const maxVersion = Math.max(...makeMethods.map((m) => m.version));
   const [selectedVersion, setSelectedVersion] =
@@ -367,7 +377,7 @@ const MakeMethodTools = ({
                         >
                           <DropdownMenuItem
                             shortcut={MENU_ITEM_SHORTCUTS.duplicate}
-                            disabled={isChangeNoticeLocked}
+                            disabled={isChangeNoticeLocked || newVersionBlocked}
                             onClick={() => {
                               flushSync(() => {
                                 setSelectedVersion(makeMethod);
@@ -459,7 +469,7 @@ const MakeMethodTools = ({
                 isLocked={isChangeNoticeLocked}
               >
                 <DropdownMenuItem
-                  disabled={isChangeNoticeLocked}
+                  disabled={isChangeNoticeLocked || newVersionBlocked}
                   onClick={newVersionModal.onOpen}
                 >
                   <DropdownMenuIcon icon={<LuCirclePlus />} />

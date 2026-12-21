@@ -1135,7 +1135,9 @@ export const updateSupplierPart = defineServiceFn({
  * each as its flag says (get-method). Refused when the target's revision is
  * released and release control enforces it, or a change notice holds it; with
  * release control on warn the copy goes ahead and `notice` says why it would
- * have been held.
+ * have been held. Refused, as a commit is, when the version it writes into
+ * is Active or Archived (make a new version) or a Draft waiting on its
+ * release (withdraw the request first).
  *
  * @mcp destructive
  */
@@ -1166,21 +1168,33 @@ export const copyMethod = defineServiceFn({
     if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const args = { ...input, companyId, userId: ctx.auditUserId };
-    const copy =
-      service.isMakeMethodId(input.sourceId) ||
-      service.isMakeMethodId(input.targetId)
-        ? await service.copyMakeMethod(system, ctx.asSystem.pg, args)
-        : await service.copyItem(system, ctx.asSystem.pg, args);
-    if (copy.error) {
-      return new InternalFailure({
-        message: "Failed to copy method",
-        cause: copy.error
-      });
-    }
-    return {
-      targetId: input.targetId,
-      notice: lock.warn ? lock.message : undefined
-    };
+    const copied = await ctx.transaction(async (tx) => {
+      const db = tx.asSystem.pg;
+      // A target a commit could not change, the copy does not change either.
+      const refusal = await service.methodCopyTargetRefusal(
+        db,
+        input.targetId,
+        companyId
+      );
+      if (refusal) return new RuleRefusal({ message: refusal });
+      const copy =
+        service.isMakeMethodId(input.sourceId) ||
+        service.isMakeMethodId(input.targetId)
+          ? await service.copyMakeMethod(system, db, args)
+          : await service.copyItem(system, db, args);
+      if (copy.error) {
+        return new InternalFailure({
+          message: "Failed to copy method",
+          cause: copy.error
+        });
+      }
+      return {
+        targetId: input.targetId,
+        notice: lock.warn ? lock.message : undefined
+      };
+    });
+    if (copied.isErr()) return copied.error;
+    return copied.value;
   }
 });
 
@@ -1191,10 +1205,15 @@ export const copyMethod = defineServiceFn({
  * @remarks
  * The new version takes `copyFromId`'s header and, through get-method, its
  * whole bill of materials and process. `activeVersionId` must be `copyFromId`:
- * a Draft source is made Active first (the item's only version, when its
- * successor is drafted). With strict backflush on, that activation is refused
- * while a pulled line has no Pull From storage unit, as `methodVersionToActive`
- * refuses it. A failed copy leaves no new version behind.
+ * a Draft source, while no other version is Active, is released first (the
+ * item's only version, when its successor is drafted), as Make Active
+ * releases it: it takes its snapshot and version label (`released.release`),
+ * and a release request waiting on it is approved (`released.approvedRequest`)
+ * and its author told. When an approval rule covers the item, only an approver
+ * of that rule may release it; anyone else is refused and nothing is written.
+ * With strict backflush on, the release is refused while a pulled line has no
+ * Pull From storage unit, as `methodVersionToActive` refuses it. A failed copy
+ * leaves no new version behind and the source unreleased.
  *
  * @mcp
  */
@@ -1239,18 +1258,31 @@ export const createMethodVersion = defineServiceFn({
         createdBy: ctx.auditUserId
       }
     );
-    // The copy runs as the system, so its refusal is ours, as `copyMethod` reads it.
+    // Only an approver releases the source under a rule: that refusal is the
+    // caller's. The copy runs as the system, so its refusal is ours.
     if (isServiceError(result.error)) {
-      return new InternalFailure({
-        message: "Failed to create new version",
-        cause: result.error
-      });
+      return result.error.category === "forbidden"
+        ? result.error
+        : new InternalFailure({
+            message: "Failed to create new version",
+            cause: result.error
+          });
     }
     // `data` is set whenever `error` is not; the null is the union's, not a case.
-    return (
-      unwrap(ctx, result) ??
-      new InternalFailure({ message: "Failed to create new version" })
-    );
+    const created = unwrap(ctx, result);
+    if (!created) {
+      return new InternalFailure({ message: "Failed to create new version" });
+    }
+    if (isServiceError(created)) return created;
+    const approved = created.released?.approvedRequest;
+    if (approved) {
+      await service.notifyMethodRelease(ctx, {
+        event: NotificationEvent.ApprovalApproved,
+        makeMethodId: copyFromId,
+        userIds: [approved.requestedBy]
+      });
+    }
+    return created;
   }
 });
 
@@ -1726,7 +1758,9 @@ export const createChangeNoticeForItem = defineServiceFn({
  * (`approvalRequested`); approving it moves the notice. Implementation → Done
  * is the release (`applyChangeNotice`): it activates each affected item's
  * draft method, reveals new revisions and parts, and writes their
- * supersessions. Cancelling, or advancing past the gate after the rule was
+ * supersessions. When an approval rule covers a drafted method's item, the
+ * notice's own approval is the release's: without it, only an approver of
+ * that item's rule may release the notice. Cancelling, or advancing past the gate after the rule was
  * turned off, withdraws a pending request. Entering Start, Implementation or
  * Done notifies the assignee and the action-task assignees.
  *

@@ -18,6 +18,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
+import { LuShieldCheck } from "react-icons/lu";
 import { path } from "~/utils/path";
 import type { MethodChangeSize } from "../../items.utils";
 import {
@@ -143,6 +144,21 @@ function ReleaseForm({
         </ModalDescription>
       </ModalHeader>
       <ModalBody className="flex flex-col gap-4">
+        {mode === "activate" &&
+          release.data?.approval.required &&
+          release.data.approval.canApprove && (
+            // Without this, an approver sees no gate and takes it for none.
+            <p className="flex items-start gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground text-pretty">
+              <LuShieldCheck className="mt-px size-3.5 shrink-0" />
+              <span>
+                <Trans>
+                  You approve releases of this item, so this releases it now,
+                  with no request. History records that you released it. Anyone
+                  else requests the release for an approver to decide.
+                </Trans>
+              </span>
+            </p>
+          )}
         {release.data && <JobImpactNote state={release.data} />}
         <div className="flex w-full flex-col gap-1.5">
           <Label htmlFor={noteId}>

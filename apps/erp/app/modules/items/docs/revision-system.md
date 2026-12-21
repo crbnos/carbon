@@ -24,7 +24,7 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 
 - A new revision: `createRevision` (`items.service.ts`), called by `revisions.new.tsx`, `updateMaterial` (sizes) and `createChangeNoticeDraftMethod` (an inactive Revision draft).
 - What a revision inherits: `copyItemPlanningAndPurchasing`.
-- Activating a version: `activateMethodVersion`, then `lockItemMakeMethods` (`shared.service.ts`). In the same transaction `snapshotMakeMethod` writes the version's `methodVersionSnapshot` (`apps/erp/app/modules/items/docs/method-commits.md`).
+- Activating a version: `activateMethodVersion`, then `lockItemMakeMethods` and `releaseLockedMakeMethod` (`shared.service.ts`). In the same transaction `snapshotMakeMethod` writes the version's `methodVersionSnapshot` and `labelReleasedVersion` its label. New Version releasing an only Draft (`createMakeMethodVersion`) writes through the same function (`apps/erp/app/modules/items/docs/method-commits.md`).
 - The display id: `getReadableIdWithRevision` (`packages/utils/src/items.ts`).
 - May a row of a released revision change: `checkRevisionLock`.
 

@@ -59,6 +59,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - While Pending, every commit to the version is refused with `details.error` `release_pending` (`methodNotEditable`).
 - `decideMethodRelease` Approved runs `releaseMethodVersion` (activation, label, Patch rollout); Rejected or `withdrawMethodRelease` unlocks. The generic `approveRequest` refuses a release.
 - The review: `getMethodRelease`, its `diff` from the Active snapshot (`snapshotChanges`).
+- Every release writes through `releaseLockedMakeMethod` (snapshot, label) and approves a Pending request on the version. New Version, change notices and Get Method close the ways around a rule: the rules are the titles in `tests/integration/items/method-release-paths.test.ts`.
 
 ## Change requests
 

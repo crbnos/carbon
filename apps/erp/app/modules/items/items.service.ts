@@ -55,7 +55,6 @@ import {
   changeOrderStatus,
   jobStatus,
   approvalRequestStatus,
-  makeMethodStatus,
   methodChangeRequestStatus
 } from "@carbon/database/lifecycle";
 import {
@@ -76,6 +75,7 @@ import {
 } from "@carbon/database/rows";
 import {
   approveRequest,
+  canApproveMethodChanges,
   canApproveRequest,
   getApproverUserIdsForRule,
   getMethodChangeRule,
@@ -5081,13 +5081,18 @@ export async function upsertItemUnitSalePrice(
 
 /**
  * A new Draft version of a make method with `copyFromId`'s header, bill of
- * materials and bill of process. With `activate`, a Draft source is set Active
- * first, so the new Draft never outranks it. The insert, the activation and the
- * copy run in one transaction, or in the one `db` already is: a failed copy
- * leaves no empty version and no source set Active. Kysely bypasses RLS, so the
- * caller's client is checked for what the makeMethod policies ask; the copy then
- * runs as the system, since the method line policies ask for no more than
- * create on the item's page, while get-method's own gate asks for production update.
+ * materials and bill of process. With `activate`, a Draft source while no
+ * other version is Active is released first, so the new Draft never outranks
+ * it: as any release, through `releaseLockedMakeMethod` (snapshot, label),
+ * and a release request waiting on it is approved by it. Under an approval
+ * rule on the item only an approver of the rule (`createdBy`) releases it;
+ * anyone else is refused before anything is written. The insert, the release
+ * and the copy run in one transaction, or in the one `db` already is: a failed
+ * copy leaves no empty version and no source released. Kysely bypasses RLS, so
+ * the caller's client is checked for what the makeMethod policies ask; the
+ * copy then runs as the system, since the method line policies ask for no
+ * more than create on the item's page, while get-method's own gate asks for
+ * production update.
  */
 export async function createMakeMethodVersion(
   client: SupabaseClient<Database>,
@@ -5108,6 +5113,12 @@ export async function createMakeMethodVersion(
         id: string;
         itemId: string;
         type: Database["public"]["Tables"]["item"]["Row"]["type"];
+        /** The source's release, when `activate` released it. */
+        released: {
+          release: MethodRelease;
+          /** The release request it approved, for its author to hear. */
+          approvedRequest: { id: string; requestedBy: string } | null;
+        } | null;
       };
       error: null;
     }
@@ -5117,7 +5128,9 @@ export async function createMakeMethodVersion(
 
   const source = await client
     .from("makeMethod")
-    .select("itemId, status, customFields, tags, changeOrderId, ...item(type)")
+    .select(
+      "itemId, status, version, customFields, tags, changeOrderId, ...item(type)"
+    )
     .eq("id", copyFromId)
     .eq("companyId", companyId)
     .single();
@@ -5141,23 +5154,52 @@ export async function createMakeMethodVersion(
       "update"
     );
     if (canActivate.error) return { data: null, error: canActivate.error };
+    const refused = await sourceReleaseRefusal(db, {
+      makeMethodId: copyFromId,
+      itemId: source.data.itemId,
+      version: source.data.version,
+      companyId,
+      userId: createdBy
+    });
+    if (refused) return { data: null, error: refused };
   }
 
   const created = await Result.tryPromise({
     try: () =>
       withTransaction(db, async (trx) => {
         // Read under the lock an activation takes: the source goes Active only
-        // while no other version of the item is.
-        const setActive =
-          activate &&
-          !(
-            await sharedPostings.lockItemMakeMethods(trx, {
+        // while it is a Draft and no other version of the item is Active.
+        const versions = activate
+          ? await sharedPostings.lockItemMakeMethods(trx, {
               itemIds: [source.data.itemId],
               companyId
             })
-          ).some(
-            (method) => method.id !== copyFromId && method.status === "Active"
-          );
+          : [];
+        const setActive =
+          activate &&
+          versions.some(
+            (method) => method.id === copyFromId && method.status === "Draft"
+          ) &&
+          !versions.some((method) => method.status === "Active");
+        // A source set Active meanwhile, or archived behind a newer Active, is
+        // not outranked by the new Draft either: nothing to release.
+        const released = setActive
+          ? {
+              release: await sharedPostings.releaseLockedMakeMethod(trx, {
+                makeMethodId: copyFromId,
+                versions,
+                companyId,
+                userId: createdBy
+              }),
+              // The version is released: a request waiting on it is decided by it.
+              approvedRequest: await closeMethodRelease(trx, {
+                makeMethodId: copyFromId,
+                to: "Approved",
+                userId: createdBy,
+                companyId
+              })
+            }
+          : null;
 
         const draft = await trx
           .insertInto("makeMethod")
@@ -5174,18 +5216,6 @@ export async function createMakeMethodVersion(
           .returning("id")
           .executeTakeFirstOrThrow();
 
-        if (setActive) {
-          // A source set Active meanwhile, or archived behind a newer Active, is
-          // not outranked by the new Draft either: nothing to refuse.
-          await trx
-            .updateTable("makeMethod")
-            .set({ status: "Active" })
-            .where("id", "=", copyFromId)
-            .where("companyId", "=", companyId)
-            .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
-            .execute();
-        }
-
         const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
           sourceId: copyFromId,
           targetId: draft.id,
@@ -5200,7 +5230,7 @@ export async function createMakeMethodVersion(
         });
         if (copy.error) throw copy.error;
 
-        return draft.id;
+        return { id: draft.id, released };
       }),
     catch: (error) => error
   });
@@ -5222,12 +5252,51 @@ export async function createMakeMethodVersion(
 
   return {
     data: {
-      id: created.value,
+      id: created.value.id,
       itemId: source.data.itemId,
-      type: source.data.type
+      type: source.data.type,
+      released: created.value.released
     },
     error: null
   };
+}
+
+/**
+ * Why `userId` may not release a Draft version on the way to a new one, or
+ * null. Under an approval rule on the item, only an approver of the rule
+ * releases a version (`activateMethodVersion`); no rule, or another version
+ * already Active (nothing is released), and anyone may.
+ */
+async function sourceReleaseRefusal(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    itemId: string;
+    version: number;
+    companyId: string;
+    userId: string;
+  }
+): Promise<ServiceError | null> {
+  const { makeMethodId, itemId, companyId, userId } = input;
+  const active = await db
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("itemId", "=", itemId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Active")
+    .executeTakeFirst();
+  if (active) return null;
+  const system = getCarbonServiceRole();
+  const covered = await methodReleaseRule(system, db, makeMethodId, companyId);
+  if (
+    !covered ||
+    (await canApproveMethodChanges(system, companyId, itemId, userId))
+  ) {
+    return null;
+  }
+  return new ForbiddenRefusal({
+    message: `Release v${input.version} before you start a new version: request its release, or ask an approver.`
+  });
 }
 
 /**
@@ -7574,7 +7643,9 @@ export async function createChangeNoticeDraftMethod(
     // outrank the base draft in `activeMakeMethods` — which falls back to the
     // highest-version draft when there is no Active — and `get-method` would hand
     // the CO's UNRELEASED edits to jobs/quotes. Freezing the base as Active keeps
-    // production on the current method until the CO is released.
+    // production on the current method until the CO is released. The base is
+    // released as any version is (snapshot, label); under an approval rule on
+    // the item only an approver may, so anyone else is refused here.
     // `createMakeMethodVersion` activates only a Draft base, and writes the new
     // Draft with the CO's id and its BoM/BoP rows in one transaction. Number it
     // above ALL existing versions (maxVersion + 1), not the Active one, so a
@@ -7601,6 +7672,10 @@ export async function createChangeNoticeDraftMethod(
         const latest = await getActiveMakeMethodId(client, itemId, companyId);
         nextVersion = (latest?.maxVersion ?? nextVersion) + 1;
         continue;
+      }
+      // Under an approval rule, only an approver releases the base Draft.
+      if (isServiceError(res.error) && res.error.category === "forbidden") {
+        return { data: null, error: ruleError(res.error.message) };
       }
       return {
         data: null,
@@ -10474,6 +10549,13 @@ export async function applyChangeNotice(
     return { data: null, error: { message: changeNoticeUpdatedElsewhere } };
   }
 
+  const unapproved = await changeNoticeReleaseRefusal(db, {
+    changeNoticeId,
+    companyId,
+    userId
+  });
+  if (unapproved) return { data: null, error: ruleError(unapproved) };
+
   // Load the affected items with change type + draft refs + cutover config.
   // v2: the draft make method already holds the edited BOM/BOP; release just
   // activates it (and reveals the new item for Revision/New Part). Idempotency
@@ -10538,6 +10620,72 @@ export async function applyChangeNotice(
   }
 
   return { data: { id: changeNoticeId }, error: null };
+}
+
+/**
+ * Why a change notice may not release the methods it drafted, or null. Under
+ * an approval rule on a drafted method's item, the notice's own approval is
+ * the release's: its latest decided request is Approved. A notice no rule
+ * gated (none was asked) releases such a method only in the hands of an
+ * approver of the item's rule, as Make Active does.
+ */
+export async function changeNoticeReleaseRefusal(
+  db: Kysely<KyselyDatabase>,
+  input: { changeNoticeId: string; companyId: string; userId: string }
+): Promise<string | null> {
+  const { changeNoticeId, companyId, userId } = input;
+  // The Drafts the notice still holds: a released one has its id cleared.
+  const drafts = await db
+    .selectFrom("makeMethod as m")
+    .innerJoin("item as i", (join) =>
+      join
+        .onRef("i.id", "=", "m.itemId")
+        .onRef("i.companyId", "=", "m.companyId")
+    )
+    .select(["m.itemId", "i.readableIdWithRevision"])
+    .distinct()
+    .where("m.changeOrderId", "=", changeNoticeId)
+    .where("m.companyId", "=", companyId)
+    .where("m.status", "=", "Draft")
+    .orderBy("i.readableIdWithRevision")
+    .execute();
+  if (drafts.length === 0) return null;
+  const latest = await db
+    .selectFrom("approvalRequest")
+    .select("status")
+    .where("documentType", "=", "changeOrder")
+    .where("documentId", "=", changeNoticeId)
+    .where("companyId", "=", companyId)
+    .where("status", "!=", "Cancelled")
+    .orderBy("requestedAt", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  if (latest?.status === "Approved") return null;
+
+  const system = getCarbonServiceRole();
+  // A notice drafts few items: one rule read and one approver check each.
+  const unapproved = await Promise.all(
+    drafts.map(async (draft) => {
+      const rule = await getMethodChangeRule(system, companyId, draft.itemId);
+      if (rule.error) {
+        throw new InternalFailure({
+          message: "Failed to read the method approval rule",
+          cause: rule.error
+        });
+      }
+      if (!rule.data) return null;
+      const approves = await canApproveMethodChanges(
+        system,
+        companyId,
+        draft.itemId,
+        userId
+      );
+      return approves ? null : (draft.readableIdWithRevision ?? draft.itemId);
+    })
+  );
+  const items = unapproved.filter((id): id is string => id !== null);
+  if (items.length === 0) return null;
+  return `The release of ${items.join(", ")} needs approval: approve this change notice, or ask an approver of ${items.length === 1 ? "that item" : "those items"} to release it.`;
 }
 
 // -----------------------------------------------------------------------------
@@ -10610,6 +10758,14 @@ async function releaseAffectedItem(
       }
     };
   }
+  // The notice released the version: a release request waiting on it is
+  // decided by it, so none is left pointing at an Active version.
+  await closeMethodRelease(db, {
+    makeMethodId: draftMakeMethodId,
+    to: "Approved",
+    userId,
+    companyId
+  });
 
   // Reveal the new item for Revision / New Part (Version edits the same item).
   if (newItemId) {
@@ -14144,6 +14300,47 @@ async function methodNotEditable(
   return verdict.ok
     ? { refusal: null, warning: verdict.warn ? verdict.message : undefined }
     : { refusal: verdict.message ?? LOCKED_REVISION_MESSAGE };
+}
+
+/**
+ * Why a get-method may not write into an item's make method version, or null:
+ * the commit's own predicate (`methodNotEditable`), so an Active or Archived
+ * version and a Draft waiting on its release are refused as a commit is. The
+ * target is `targetId` itself, or the version an item target's copy writes
+ * (`activeMakeMethods`). Run it in the copy's transaction: it takes the
+ * version's row lock first, as a commit's revision bump does, so a release
+ * request lands before the check or after the copy.
+ */
+export async function methodCopyTargetRefusal(
+  tx: Kysely<KyselyDatabase>,
+  targetId: string,
+  companyId: string
+): Promise<string | null> {
+  const makeMethodId = isMakeMethodId(targetId)
+    ? targetId
+    : (
+        await tx
+          .selectFrom("activeMakeMethods")
+          .select("id")
+          .where("itemId", "=", targetId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst()
+      )?.id;
+  // No version to write into: the copy itself says so.
+  if (!makeMethodId) return null;
+  await tx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .execute();
+  const editable = await methodNotEditable(
+    tx,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  return editable.refusal;
 }
 
 /** The (entity, lineage, field) each change writes, to match against later commits. */
