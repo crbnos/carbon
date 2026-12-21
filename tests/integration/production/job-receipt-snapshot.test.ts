@@ -6,7 +6,12 @@
 // Complete dialog decides from getJobReceiptSnapshot which units a completion
 // receives, so the snapshot must agree with complete_job_to_inventory.
 
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -26,7 +31,7 @@ async function numberedSerialJob(
     .where("jobId", "=", job.jobId)
     .where("parentMaterialId", "is", null)
     .executeTakeFirstOrThrow();
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("item")
       .set({ itemTrackingType: "Serial" })
@@ -143,7 +148,7 @@ test("offers a unit issued before receipt, and the completion receives what the 
   ]);
   const [issued, neverLeftStock] = await units(company, job.makeMethodId);
 
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     // SN-001 was finished, then issued into another job: Consumed and
     // booked out of stock, as the MES issue writes it.
     await trx
@@ -206,7 +211,7 @@ test("leaves out an issued entity of more than one unit, which the completion ne
   const job = await numberedSerialJob(company, "multi", ["SN-101", "SN-102"]);
   const [multi, single] = await units(company, job.makeMethodId);
 
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("trackedEntity")
       .set({ quantity: 2 })

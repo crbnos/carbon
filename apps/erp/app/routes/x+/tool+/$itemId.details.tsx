@@ -24,6 +24,7 @@ import {
   getItemChangeNoticeDataOnce,
   getMakeMethodByIdOnce,
   getMakeMethodsOnce,
+  getMethodCorrectionsData,
   getRevisionLock
 } from "~/modules/items/items.service";
 import type { ItemFile, MakeMethod, ToolSummary } from "~/modules/items/types";
@@ -40,9 +41,11 @@ import {
   ItemDocuments,
   ItemNotes,
   ItemRiskRegister,
-  MakeMethodTools
+  MakeMethodTools,
+  MethodCorrections
 } from "~/modules/items/ui/Item";
 import ItemManufacturingForm from "~/modules/items/ui/Item/ItemManufacturingForm";
+import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
@@ -104,17 +107,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     };
   }
 
-  const [methodMaterials, methodOperations, tags, toolManufacturing] =
-    await Promise.all([
-      api.items.getMethodMaterialsByMakeMethod({
-        makeMethodId: fullMethod.data.id
-      }),
-      api.items.getMethodOperationsByMakeMethodId({
-        makeMethodId: fullMethod.data.id
-      }),
-      api.shared.getTagsList({ table: "operation" }),
-      api.items.getItemManufacturing({ id: itemId })
-    ]);
+  const [
+    methodMaterials,
+    methodOperations,
+    methodCorrections,
+    tags,
+    toolManufacturing
+  ] = await Promise.all([
+    api.items.getMethodMaterialsByMakeMethod({
+      makeMethodId: fullMethod.data.id
+    }),
+    api.items.getMethodOperationsByMakeMethodId({
+      makeMethodId: fullMethod.data.id
+    }),
+    getMethodCorrectionsData(client, fullMethod.data.id, companyId),
+    api.shared.getTagsList({ table: "operation" }),
+    api.items.getItemManufacturing({ id: itemId })
+  ]);
 
   return {
     methodData: {
@@ -134,6 +143,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             operation.operationSupplierProcessId ?? undefined,
           workInstruction: operation.workInstruction as JSONContent | null
         })) ?? [],
+      corrections: toMethodCorrectionsProps(methodCorrections.data),
       toolManufacturing: toolManufacturing.data
     },
     tags: tags.data ?? [],
@@ -271,8 +281,11 @@ export default function ToolDetailsRoute() {
             toolData.toolSummary?.replenishmentSystem ?? ""
           ) && (
             <>
+              {/* Keyed by method version, not item: each list keeps per-version
+                  state (the work instructions it edits, unsaved lines), and
+                  switching versions must not carry it over. */}
               <BillOfProcess
-                key={`bop:${itemId}`}
+                key={`bop:${methodData.makeMethod.id}`}
                 makeMethod={methodData.makeMethod}
                 // @ts-expect-error
                 operations={methodData.methodOperations ?? []}
@@ -284,13 +297,24 @@ export default function ToolDetailsRoute() {
                 disabledReason={lockReason}
               />
               <BillOfMaterial
-                key={`bom:${itemId}`}
+                key={`bom:${methodData.makeMethod.id}`}
                 makeMethod={methodData.makeMethod}
                 // @ts-expect-error
                 materials={methodData.methodMaterials ?? []}
                 // @ts-expect-error
                 operations={methodData.methodOperations}
                 replenishmentSystem={toolData.toolSummary?.replenishmentSystem}
+                revisionStatus={revisionStatus}
+                releaseControl={releaseControl}
+                isDisabled={!!draftLock}
+                disabledReason={lockReason}
+              />
+              <MethodCorrections
+                key={`corrections:${methodData.makeMethod.id}`}
+                makeMethod={methodData.makeMethod}
+                {...methodData.corrections}
+                routingOperations={methodData.methodOperations}
+                tags={tags}
                 revisionStatus={revisionStatus}
                 releaseControl={releaseControl}
                 isDisabled={!!draftLock}

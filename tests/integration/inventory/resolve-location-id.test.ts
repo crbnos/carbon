@@ -8,7 +8,7 @@
 // `get_unscheduled_jobs`, `get_active_job_operations_by_location`, the
 // `workCenters` reads): it must belong to the caller's company.
 
-import { seed, USER } from "@tests/helpers/company";
+import { USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { resolveLocationId } from "~/modules/shared/shared.service";
@@ -37,7 +37,7 @@ test("a ?location= is taken only from the caller's company; any other falls back
   expect(await resolve(otherCompany.locationId)).toBe(company.locationId);
 
   // The user's default is the location of their job.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     // No triggers: an employee wants the groups a seed makes.
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx

@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {} from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
+import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
 import {
   type ServiceCompany,
   createServiceCompany
@@ -308,48 +310,24 @@ test("two partial returns of one part at the same time leave the line at what is
   expect(issued.error).toBeNull();
   const serviceJobItemId = issued.data?.serviceJobItemId as string;
 
-  // Hold the job's row lock while both returns start, so each one reads
-  // the line before the other has changed it.
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let locked: () => void = () => {};
-  const isLocked = new Promise<void>((resolve) => {
-    locked = resolve;
-  });
-  const holder = company.db.transaction().execute(async (trx) => {
-    await trx
-      .selectFrom("serviceJob")
-      .select("id")
-      .where("id", "=", job.id)
-      .forUpdate()
-      .execute();
-    locked();
-    await held;
-  });
-  await isLocked;
-  // The fixture's pool has one connection: each return gets its own.
-  const connections = await Promise.all([connect(), connect()]);
-  let results: { error: unknown }[];
-  const returns = Promise.all(
-    connections.map((db) =>
-      invokePosting(
-        handlesOf({
-          db,
-          companyId: company.companyId,
-          userId: company.ctx.userId
-        }),
-        "issue",
-        { type: "serviceJobUnconsume", serviceJobItemId, quantity: 1 },
-        issueMaterial
-      )
-    )
+  // Both returns start while the job's row is held, and it is released once
+  // both wait on it: each reads the line before the other has changed it.
+  const returnOne = (db: Kysely<KyselyDatabase>) =>
+    invokePosting(
+      handlesOf({
+        db,
+        companyId: company.companyId,
+        userId: company.ctx.userId
+      }),
+      "issue",
+      { type: "serviceJobUnconsume", serviceJobItemId, quantity: 1 },
+      issueMaterial
+    );
+  const results = await raceBehindRowLock(
+    connect,
+    { table: "serviceJob", id: job.id },
+    [returnOne, returnOne]
   );
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-  release();
-  await holder;
-  results = await returns;
   expect(results.map((result) => result.error)).toEqual([null, null]);
 
   // Both units are back: the line is gone, not left at a stale 1.

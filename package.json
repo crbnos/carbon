@@ -32,7 +32,8 @@
   "lint-staged": {
     "*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}": [
       "oxlint --fix --no-error-on-unmatched-pattern",
-      "oxfmt --no-error-on-unmatched-pattern"
+      "oxfmt --no-error-on-unmatched-pattern",
+      "pnpm --silent --filter @carbon/checks test-weight --staged"
     ],
     "*.{json,md}": [
       "oxfmt --no-error-on-unmatched-pattern"

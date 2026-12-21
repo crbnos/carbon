@@ -9,8 +9,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -29,7 +29,7 @@ test.beforeAll(async ({ db }) => {
   f = await createCompany(db);
   other = await createCompany(db);
   purchaseOrderId = `${f.prefix}-po-search`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -69,7 +69,7 @@ test.beforeAll(async ({ db }) => {
   });
   // A line filed under another company but pointing at this order. The list
   // routes read with RLS bypassed, so only the company check keeps it out.
-  await seed(other, async (trx) => {
+  await seedBatch(other, async (trx) => {
     await trx
       .insertInto("purchaseOrderLine")
       .values({

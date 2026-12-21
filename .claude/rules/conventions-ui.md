@@ -79,11 +79,13 @@ A popover-based dropdown with a scroll area, used in a drawer or dialog, stops `
 - Reuse `Button` for press feedback. A hand-rolled pressable scales to `0.98`, never below `0.95`.
 - Give every interactive element a hit area of about 40×40px; extend a small one with a pseudo-element.
 - Use CSS transitions for interactive states and keyframes for staged sequences. Scope a transition to its properties (`transition-transform`) rather than `transition-all`.
+- In a transition list, name the property the utility sets: `scale-*` sets `scale`, `translate-*` sets `translate`, `rotate-*` sets `rotate` (`transition-[color,scale]`). `transform` in the list animates none of them; `transition-transform` covers all four.
 - Stagger enter animations by about 100ms; keep exits subtle.
 - Take easing from the theme tokens in `packages/config/tailwind/theme.css`: `ease-out`, `ease-in-out`, `ease-drawer`. In motion props use the array form (`ease: [0.23, 1, 0.32, 1]`).
 - Button press or small toggle: 100–150ms, `ease-out`. Tooltip, dropdown, select, popover, menu, hover card: 150ms, `ease-out`, scaling from the trigger. Modal: 200ms in, 150ms out, `ease-out`, `zoom-in-95` with a fade. Drawer or bottom sheet: 300ms in, 200ms out, `ease-drawer`, sliding from one edge. Moving something already on screen: 200–300ms, `ease-in-out`.
 - Make an exit faster than its enter. Keep UI motion under 300ms, drawers aside.
-- Do not animate what a keyboard shortcut opens (`data-instant`).
+- Do not animate what a keyboard shortcut opens. A `Modal` or `Drawer` does this itself (`data-instant`, set by `DialogRoot`); any other surface reads `openedByShortcut()` when it opens.
+- Leave a tooltip its default delay: the first one waits, its neighbours open at once. Give one a `delayDuration` only when it must differ.
 - Close all parts of a Radix dialog in the same time.
 - Put a duration on its state variant (`data-[state=open]:duration-300 data-[state=closed]:duration-200`). `animate-in` and `animate-out` set their own 150ms, which beats a plain `duration-*`.
 - Import motion from `motion/react`. Pass `initial={false}` to `AnimatePresence` to skip animation on load.

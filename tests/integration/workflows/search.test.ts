@@ -15,7 +15,7 @@ import {
 } from "@carbon/ee/workflows";
 import { runSearch } from "@packages/jobs/src/workflows/actions/search";
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 
@@ -244,7 +244,7 @@ async function people(t: TwoCompanies) {
   });
   const both = person(t.company, "both");
   const elsewhere = person(t.otherCompany, "elsewhere");
-  await seed(t.company, async (trx) => {
+  await seedBatch(t.company, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx.insertInto("user").values([both, elsewhere]).execute();
     await trx

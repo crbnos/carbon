@@ -3,7 +3,6 @@
 > Status: draft
 > Author: Sid
 > Date: 2026-08-19
-> Research: [`.ai/research/2026-08-19-licensing-entitlement-models.md`](../research/2026-08-19-licensing-entitlement-models.md)
 
 ## TLDR
 
@@ -255,7 +254,7 @@ RBAC into two things that must be treated completely differently:
 
 | | What it is | Licensable? |
 |---|---|---|
-| **Enforcement** | RLS reading `userPermission` (`get_companies_with_employee_permission(...)`); `requirePermissions` reading claims | **Never.** Structurally always-on |
+| **Enforcement** | RLS reading `userPermission` (`get_companies_with_employee_permission(...)`); `authorize` reading claims | **Never.** Structurally always-on |
 | **Configurability** | defining custom roles, field/record-level rules, granular scoping beyond the built-in employee types | **Yes** — this is the sellable surface |
 
 The enforcement engine is a Postgres RLS policy reading a database table; the application
@@ -325,7 +324,7 @@ refused for seat reasons.
 | **H1** Multi-tenancy | `instanceLicense` is deliberately **not** company-scoped | A licence covers a whole deployment, not a tenant. Follows the `plan` table precedent. `companyPlan` (company-scoped) is unchanged |
 | **H2** Service shape | `resolveEntitlements(client, …)` takes client first, returns a result union, never throws | `.claude/rules/conventions-services.md` |
 | **H3** RLS | `instanceLicense`: SELECT `auth.role() = 'authenticated'`; no write policy, so service-role only | Mirrors the existing `plan` policy (`20250619100940_billing.sql:91`) exactly. Readable for banners, writable only by the check-in job |
-| **H4** Permissions | Licence admin routes use `requirePermissions(request, { update: "settings" })` | Existing scope, same as `settings+/audit-logs.tsx:71` and `settings+/backups.tsx:105`; no new module |
+| **H4** Permissions | Licence admin routes use `authorize(request, { update: "settings" })` | Existing scope, same as `settings+/audit-logs.tsx:71` and `settings+/backups.tsx:105`; no new module |
 | **H5** Forms | Licence upload uses `ValidatedForm` + `validator(zodSchema)` | `.claude/rules/conventions-forms.md` |
 | **H6** Module layout | Lives in `packages/ee/src/license/` beside existing `plan.ts` / `plan.server.ts` | EE gating already lives in `packages/ee`; not an ERP module |
 | **H7** Backward compat | `FEATURE_PLANS`, `GateSpec`, `companyHasPlan`, `requirePlan` signatures all preserved | ~80 call sites unchanged; only the internals and the off-cloud behaviour change |

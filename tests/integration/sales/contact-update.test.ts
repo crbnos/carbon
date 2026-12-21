@@ -5,8 +5,8 @@
 // A JSON caller has no `undefined`: it leaves a contact field out to keep it
 // and sends null to clear it. The contact and its link to the customer or
 // supplier are written together, or not at all. The write bypasses RLS, so the
-// update itself keeps a customer contact and a supplier contact apart, as the
-// contact's RLS rule does by isCustomer.
+// update itself keeps out another party's contact and another company's
+// location.
 
 import { type Company, seed } from "@tests/helpers/company";
 import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
@@ -132,7 +132,7 @@ const updates = {
   customer: (
     ctx: Ctx,
     contactId: string,
-    fields: Record<string, string | null>,
+    fields: Record<string, string | null | undefined>,
     locationId?: string
   ) =>
     updateCustomerContact(ctx, {
@@ -143,7 +143,7 @@ const updates = {
   supplier: (
     ctx: Ctx,
     contactId: string,
-    fields: Record<string, string | null>,
+    fields: Record<string, string | null | undefined>,
     locationId?: string
   ) =>
     updateSupplierContact(ctx, {
@@ -163,35 +163,28 @@ const ADA = {
 describe.each(["customer", "supplier"] as const)(
   "a %s contact update",
   (party) => {
-    test("clears a field sent as null and keeps one left out", async ({
-      as,
-      company
-    }) => {
-      const { contactId, first } = await contact(company, party);
+    // An API caller clears with null; the app's form sends a blank field as
+    // undefined.
+    test.for([
+      ["null", null],
+      ["a blank form field", undefined]
+    ] as const)(
+      "clears a field sent as %s and keeps one left out",
+      async ([, blank], { as, company }) => {
+        const { contactId, first } = await contact(company, party);
 
-      const result = await updates[party](as.system(), contactId, {
-        title: null
-      });
+        const result = await updates[party](as.system(), contactId, {
+          title: blank
+        });
 
-      expect(result.error).toBeNull();
-      expect(await stored(company, party, contactId)).toEqual({
-        ...ADA,
-        title: null,
-        locationId: first
-      });
-    });
-
-    test("writes a location sent without custom fields", async ({
-      as,
-      company
-    }) => {
-      const { contactId, second } = await contact(company, party);
-
-      const result = await updates[party](as.system(), contactId, {}, second);
-
-      expect(result.error).toBeNull();
-      expect((await stored(company, party, contactId)).locationId).toBe(second);
-    });
+        expect(result).toBeOk({ id: contactId });
+        expect(await stored(company, party, contactId)).toEqual({
+          ...ADA,
+          title: null,
+          locationId: first
+        });
+      }
+    );
 
     test("refuses to leave a contact with no name and no email, and moves no location", async ({
       as,
@@ -206,7 +199,7 @@ describe.each(["customer", "supplier"] as const)(
         second
       );
 
-      expect(result.error).toMatchObject({
+      expect(result).toBeRefused({
         category: "rule",
         message: "Enter a name or an email"
       });
@@ -223,9 +216,9 @@ describe.each(["customer", "supplier"] as const)(
         title: null
       });
 
-      expect(result.error).toMatchObject({
-        category: "rule",
-        message: "Contact not found"
+      expect(result).toBeRefused({
+        category: "notFound",
+        message: `No ${party} contact has this contact id`
       });
       expect((await stored(company, other(party), contactId)).title).toBe(
         "Buyer"
@@ -247,7 +240,7 @@ describe.each(["customer", "supplier"] as const)(
         foreign.second
       );
 
-      expect(result.error).toMatchObject({
+      expect(result).toBeRefused({
         category: "rule",
         message: "Location not found"
       });
@@ -278,8 +271,8 @@ describe.each(["customer", "supplier"] as const)(
       );
 
       expect(
-        results.map((result) => result.error?.message ?? null).sort()
-      ).toEqual(["Enter a name or an email", null].sort());
+        results.map((result) => (result.isErr() ? result.error.message : "ok"))
+      ).toEqual(expect.arrayContaining(["Enter a name or an email", "ok"]));
       const after = await stored(company, party, contactId);
       expect([
         ["Ada", null],

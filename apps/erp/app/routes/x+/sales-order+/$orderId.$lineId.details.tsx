@@ -6,6 +6,7 @@ import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -180,6 +181,7 @@ export default function EditSalesOrderLineRoute() {
         key={initialValues.id}
         // @ts-expect-error
         initialValues={initialValues}
+        partNumber={getSalesOrderLinePartNumber(line)}
       />
 
       <OpportunityLineNotes

@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { anyOf, type PageGate } from "@carbon/database/access";
 import {
   quoteStatus,
+  rentalAgreementStatus,
   salesOrderStatus,
   salesReturnOrderStatus,
   salesRfqStatus
@@ -210,82 +211,101 @@ export const customerBankAccountValidator = z
     swiftBic: zfd.text(z.string().optional()),
     notes: zfd.text(z.string().optional())
   })
-  .superRefine((data, ctx) => {
-    const config = getBankFieldConfig(data.countryCode);
+  .superRefine(checkBankAccount)
+  .transform(nullBankCodeOutsideCountry);
 
-    if (!data.accountNumber) {
+/** The country-specific checks of a bank account: account number, bank code
+ *  and SWIFT/BIC. Shared by the form and the API operations. */
+export function checkBankAccount(
+  data: {
+    countryCode: string;
+    accountNumber?: string;
+    bankCode?: string;
+    swiftBic?: string;
+  },
+  ctx: z.RefinementCtx
+) {
+  const config = getBankFieldConfig(data.countryCode);
+
+  if (!data.accountNumber) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "An account number is required",
+      path: ["accountNumber"]
+    });
+  } else if (
+    config.validateAccount &&
+    !config.validateAccount(data.accountNumber)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Invalid account number for the selected country",
+      path: ["accountNumber"]
+    });
+  }
+
+  if (config.bankCodeLabel !== null) {
+    // A country that defines a routing identifier always needs it — there is
+    // no scheme where it is optional.
+    if (!data.bankCode) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "An account number is required",
-        path: ["accountNumber"]
+        message: "A bank code is required for the selected country",
+        path: ["bankCode"]
       });
     } else if (
-      config.validateAccount &&
-      !config.validateAccount(data.accountNumber)
+      config.validateBankCode &&
+      !config.validateBankCode(data.bankCode)
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Invalid account number for the selected country",
-        path: ["accountNumber"]
+        message: "Invalid bank code for the selected country",
+        path: ["bankCode"]
       });
     }
+  }
 
-    if (config.bankCodeLabel !== null) {
-      // A country that defines a routing identifier always needs it — there is
-      // no scheme where it is optional.
-      if (!data.bankCode) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "A bank code is required for the selected country",
-          path: ["bankCode"]
-        });
-      } else if (
-        config.validateBankCode &&
-        !config.validateBankCode(data.bankCode)
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Invalid bank code for the selected country",
-          path: ["bankCode"]
-        });
-      }
-    }
-
-    // Cross-border payments will not route without a BIC, so where the country
-    // config demands one, absence is an error rather than a blank field.
-    if (!data.swiftBic) {
-      if (config.requiresSwift) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "A SWIFT/BIC code is required for this country",
-          path: ["swiftBic"]
-        });
-      }
-    } else if (!isValidSwiftBic(data.swiftBic)) {
+  // Cross-border payments will not route without a BIC, so where the country
+  // config demands one, absence is an error rather than a blank field.
+  if (!data.swiftBic) {
+    if (config.requiresSwift) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Invalid SWIFT/BIC code",
-        path: ["swiftBic"]
-      });
-    } else if (!bicMatchesCountry(data.swiftBic, data.countryCode)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "This SWIFT/BIC belongs to a different country",
+        message: "A SWIFT/BIC code is required for this country",
         path: ["swiftBic"]
       });
     }
-  })
-  // Countries with no routing identifier (SEPA: the IBAN carries it) unmount the
-  // input, so nothing is submitted. Left undefined, an update would skip the
-  // column entirely and strand the previous country's code on the row — so it is
-  // explicitly nulled rather than merely absent.
-  .transform((data) => ({
+  } else if (!isValidSwiftBic(data.swiftBic)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Invalid SWIFT/BIC code",
+      path: ["swiftBic"]
+    });
+  } else if (!bicMatchesCountry(data.swiftBic, data.countryCode)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "This SWIFT/BIC belongs to a different country",
+      path: ["swiftBic"]
+    });
+  }
+}
+
+/**
+ * Nulls `bankCode` for a country with no routing identifier (SEPA: the IBAN
+ * carries it). The form unmounts that input, and left undefined an update
+ * would skip the column and strand the previous country's code on the row.
+ */
+export function nullBankCodeOutsideCountry<
+  T extends { countryCode: string; bankCode?: string }
+>(data: T) {
+  return {
     ...data,
     bankCode:
       getBankFieldConfig(data.countryCode).bankCodeLabel === null
         ? null
         : (data.bankCode ?? null)
-  }));
+  };
+}
 
 export const customerPaymentValidator = z.object({
   customerId: z.string().min(1, { message: "Customer is required" }),
@@ -878,6 +898,7 @@ export const quoteFinalizeValidator = z
     notification: z.enum(["Email", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
     emailOrderOnAcceptance: zfd.checkbox()
   })
   .refine(
@@ -953,7 +974,8 @@ export const salesConfirmValidator = z
   .object({
     notification: z.enum(["Email", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
-    cc: z.array(z.string()).optional()
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
   })
   .refine(
     (data) => (data.notification === "Email" ? data.customerContact : true),
@@ -1588,6 +1610,12 @@ export const rentalAgreementStatuses = [
   "Cancelled"
 ] as const;
 
+export function isRentalAgreementLocked(
+  status: string | null | undefined
+): boolean {
+  return rentalAgreementStatus.is("locked", status);
+}
+
 export const rentalAgreementLineStatuses = [
   "Pending",
   "On Rent",
@@ -1618,7 +1646,9 @@ export const rentalEarlyInvoiceValidator = z.object({
   periods: zfd.numeric(z.number().int().min(0)),
   /** The preview's first period, so a resubmit cannot bill later periods.
    *  Drafting refuses periods > 0 without it; the preview reads none. */
-  fromPeriodStart: zfd.text(z.string().optional())
+  fromPeriodStart: zfd.text(z.string().optional()),
+  /** "false" leaves it a draft a person posts; the dialog always sends it. */
+  schedule: zfd.checkbox({ trueValue: "true" })
 });
 
 /** A rental unit's rate frequency: what one unit of its `rate` buys. */
@@ -1658,6 +1688,8 @@ export const rentalAgreementValidator = z
     id: zfd.text(z.string().optional()),
     rentalAgreementId: zfd.text(z.string().optional()),
     customerId: z.string().min(1, { message: "Customer is required" }),
+    /** The customer's PO: every invoice drafted copies it. */
+    customerReference: zfd.text(z.string().trim().max(255).optional()),
     customerLocationId: zfd.text(z.string().optional()),
     /** The primary contact: the contact on every invoice drafted. */
     customerContactId: zfd.text(z.string().optional()),
@@ -1881,6 +1913,62 @@ export const customerContractResearchFields = [
 ] as const;
 export type CustomerContractResearchField =
   (typeof customerContractResearchFields)[number];
+
+/** The terms one contract field can change from its properties panel. */
+export const contractTermFields = [
+  "name",
+  "customerId",
+  "invoiceCustomerId",
+  "invoiceCustomerContactId",
+  "invoiceCustomerLocationId",
+  "shipToCustomerLocationId",
+  "salesPersonId",
+  "projectId",
+  "customerReference",
+  "closeDate",
+  "startDate",
+  "duration",
+  "endDate",
+  "renewal",
+  "renewalUplift",
+  "billingFrequency",
+  "billingAlignment",
+  "billingTiming",
+  "firstInvoiceDate",
+  "billedThrough",
+  "recognizeRevenueFrom",
+  "paymentTermId",
+  "currencyCode",
+  "notes"
+] as const;
+
+/**
+ * The rental agreement fields a term update may set. Not `customerContactId`:
+ * the primary contact changes only through `setRentalAgreementContacts`, which
+ * checks it against the customer.
+ */
+export const rentalTermFields = [
+  "customerId",
+  "customerReference",
+  "customerLocationId",
+  "salesPersonId",
+  "locationId",
+  "startDate",
+  "endDate",
+  "billingCycle",
+  "billingTiming",
+  "paymentTermId",
+  "currencyCode",
+  "depositAmount",
+  "taxPercent",
+  "taxCodeId",
+  "discountRate",
+  "ownershipTransfers",
+  "specializedAsset",
+  "purchaseOptionAmount",
+  "purchaseOptionReasonablyCertain",
+  "notes"
+] as const;
 
 export const contractRevenueTypes = [
   "One-time",

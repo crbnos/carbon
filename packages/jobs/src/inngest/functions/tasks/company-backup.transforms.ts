@@ -40,6 +40,16 @@ import {
 /** FKs to these collapse to the importing user when re-stamping a foreign backup. */
 export const USER_REF_TABLES = new Set(["user", "employee"]);
 
+/**
+ * Tables whose `path` is a file in an Inspection step's upload folder
+ * (`{companyId}/job/{operationId}/{stepId}/…`). Left as the source company's
+ * path, the nightly cleanup finds the restored object unnamed and deletes it.
+ */
+const STEP_FILE_TABLES = new Set([
+  "jobOperationStepRecordFile",
+  "jobOperationStepResultFile"
+]);
+
 export type DanglingRef = {
   table: string;
   column: string;
@@ -430,11 +440,12 @@ export function buildRowTransforms(
     }
     if (col.name === "companyId") return () => ctx.companyId;
     if (col.name === "companyGroupId") return () => ctx.targetGroupId;
-    // A step photo's `path` is matched by table: STORAGE_PATH_COLUMNS is keyed
-    // by column name, and "path" there would rewrite every table's `path`.
+    // A step photo's or result file's `path` is matched by table:
+    // STORAGE_PATH_COLUMNS is keyed by column name, and "path" there would
+    // rewrite every table's `path`.
     if (
       STORAGE_PATH_COLUMNS.has(col.name) ||
-      (table.name === "jobOperationStepRecordFile" && col.name === "path")
+      (STEP_FILE_TABLES.has(table.name) && col.name === "path")
     ) {
       const { sourceCompanyId, companyId, idRewrite, templateIndustryId } = ctx;
       return (v) => {

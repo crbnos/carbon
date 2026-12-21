@@ -524,7 +524,7 @@ const ProductionPlanningTable = ({
     return [
       {
         accessorKey: "readableIdWithRevision",
-        header: t`Part ID`,
+        header: t`Item ID`,
         cell: ({ row }) => (
           <HStack
             className="py-1 cursor-pointer"

@@ -24,7 +24,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - A decision, calculation, parser or plan: a pure core test beside the code (`foo.ts` → `foo.test.ts`).
 - Anything whose truth is in Postgres (posting, RLS, triggers, RPC results, ordering): an integration test in `tests/integration/**` (vitest) or `tests/integration/sql/*.test.sql`.
 - A structural rule across many files ("every migration…", "no file imports…"): a conformance check in `ci/checks`.
-- A user flow across pages: an e2e test in `tests/e2e/<module>/*.e2e.ts`. Run `pnpm --filter @carbon/tests e2e` (or with paths, `sales/`) before you open a PR. CI runs them only when asked: a `/e2e` comment on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
+- A user flow across pages: an e2e test in `tests/e2e/<module>/*.e2e.ts`. Run the ones your change reaches before you open a PR (`AGENTS.md`). CI runs them only when asked: `/e2e` on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
 - "My change works": scratch, never committed. Driving the app with `/test` is scratch too.
 
 ## Do
@@ -49,9 +49,9 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 ## Mocks
 
 - Never mock a first-party module (`vi.mock("./x")`, `vi.mock("~/...")`). Extract the decision into a pure function and test it by value.
-- Stub only what a test process cannot reach: the network (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
-- If the code needs the database, a job runner and Redis faked, extract the decision, or let an integration test cover it.
-- A stateful in-memory fake at a data boundary is fine when it keeps rows, applies filters, and the test reads the resulting state.
+- Stub only what a test process cannot reach: a third-party API (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
+- Never fake the database in a unit test: it proves only that the code agrees with the fake. Extract the decision, or use an integration test.
+- If the code needs a job runner or Redis faked, extract the decision, or use an integration test.
 - A mock that exists only so a module can be imported (`@lingui/core/macro`, `@carbon/env`, `@carbon/logger`) is an import-graph problem. Import the smaller module, or fix the side effect at import time.
 
 ## Integration tests
@@ -62,7 +62,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Start a company of your own from `insertCompany` (`tests/helpers/company.ts`).
 - Name every row with `testId()` or a company's `prefix`. The run's teardown (`tests/helpers/setup.ts`) removes the run's rows. Put back what a later test in the file needs (a shared fixture's setting).
 - Keep `tests/helpers/test.ts` and what it imports free of services, or `--changed` runs every integration test.
-- Put setup that must skip the interceptors in `seed(company, (trx) => …)`. Reach a state through the real operations where you can.
+- Put setup that must skip the interceptors in `seedBatch(company, (trx) => …)`: one round trip for its rows, as its writes run when it reads or commits. Use `seed`, whose writes run when awaited, when the callback holds a write's locks, expects its error, or waits on anything but its own statements. Reach a state through the real operations where you can.
 - Call the real operation (`postReceipt`, the RPC, an insert as a role) and assert the business outcome (ledger rows, balances, what the role may see).
 - Build every row a test needs, users and permissions too. CI migrates an empty database with no seed data.
 - To fail a write part-way through an operation, use `withRefusedWrites` (`tests/helpers/database.ts`).
@@ -80,7 +80,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Put what Postgres alone decides, row-level security above all, in `tests/integration/sql/*.test.sql`. A row it looks up belongs in `tests/integration/sql/setup.sql` or in the test.
 - Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the stack reads) to `forceRerunTriggers` in `tests/vitest.config.ts`.
 - Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack. The stack's Postgres starts from a snapshot image of the migrated database, built when a migration, the authz rules or `init.sql` change; CI saves it from main (`.github/workflows/test-snapshot.yml`) and `crbn test --snapshot` builds it alone. On a pull request, CI posts the run's summary as one comment, edited by each run (`.github/workflows/integration-tests.yml`); the run's page lists every test.
-- Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS it needs host networking (Docker Desktop, or OrbStack). Two e2e runs in one checkout share `apps/*/build` and `tests/e2e/.e2e`: run one at a time. CI builds the apps once per run, or takes the build of the same files from the Actions cache, and its test machines start it with `--built` (`.github/workflows/browser-tests.yml`).
+- Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS the browsers run on the Mac, which has a GPU; elsewhere in Playwright's image. Runs take turns on a machine (`takeMachineLock`) and size their workers to it (`getWorkerConcurrency`); `--workers` overrides. CI builds the apps once per run, or takes the build of the same files from the Actions cache, and its test machines start it with `--built` and run the test files dealt to each by their last times (`dealFiles`, `.github/workflows/browser-tests.yml`).
 
 ## Never
 
@@ -109,7 +109,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `database-tests-home`: a test that needs a database lives in `tests/integration`.
 - `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
 - `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
-- `unit-test-no-database`: a test beside the code opens no database or Supabase client, and reads no `DATABASE_URL` or `SUPABASE_DB_URL`.
+- `unit-test-no-database`: a test or `*-test-fixture.ts` beside the code builds no database client, real or faked, nor reads `DATABASE_URL`.
 - `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
 ## Copy from
@@ -119,7 +119,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `it.each` over one branch: `parseVerifiedRampMinorAmount` in `packages/ee/src/ramp/lib/__tests__/money.test.ts`.
 - Worked money example: `apps/erp/app/modules/accounting/lease-liabilities.test.ts`.
 - Stubbed `fetch`: `packages/ee/src/accounting/core/oauth-refresh.test.ts`.
-- Stateful fake: `packages/ee/src/rules/sales/invoice-shipto.test.ts`.
+- Split from a query: `salesOrderShipTo` in `packages/ee/src/rules/sales/invoice-shipto.test.ts`.
 
 ## See also
 

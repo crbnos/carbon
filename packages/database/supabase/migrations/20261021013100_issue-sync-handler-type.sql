@@ -1,5 +1,5 @@
 -- Issue sync: the outbound Linear and Jira push runs on its own event-system
--- handler type, ISSUE_SYNC (.ai/specs/2026-10-17-issue-tracker-sync.md).
+-- handler type, ISSUE_SYNC (.ai/specs/implemented/2026-10-17-issue-tracker-sync.md).
 -- The list below restates the newest CHECK (20260326120000) plus ISSUE_SYNC.
 
 ALTER TABLE "eventSystemSubscription"

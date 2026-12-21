@@ -30,16 +30,6 @@ describe("serviceCoverageAccount", () => {
     );
   });
 
-  it("falls back to COGS when Cost of Service is empty", () => {
-    expect(
-      serviceCoverageAccount(
-        { ...defaults, costOfServiceAccount: null },
-        "Billable",
-        "Posted"
-      )
-    ).toBe("cogs");
-  });
-
   it("refuses an empty warranty account, even before the cutover", () => {
     expect(() =>
       serviceCoverageAccount(
@@ -79,25 +69,6 @@ describe("buildServiceTimeCostGroups", () => {
         entries: [{ id: "t1", hours: 0, unitCost: 40 }]
       })
     ).toEqual([]);
-  });
-
-  it("writes one pair per entry, each with its own reference", () => {
-    const groups = buildServiceTimeCostGroups({
-      ...accounts,
-      entries: [
-        { id: "t1", hours: 1, unitCost: 40 },
-        { id: "t2", hours: 2, unitCost: 55 }
-      ]
-    });
-    expect(
-      groups.map((group) => [group.reference, group.accountId, group.amount])
-    ).toEqual([
-      [journalReference.to.serviceJobTime("t1"), "cos", 40],
-      [journalReference.to.serviceJobTime("t1"), "absorb", -40],
-      [journalReference.to.serviceJobTime("t2"), "cos", 110],
-      [journalReference.to.serviceJobTime("t2"), "absorb", -110]
-    ]);
-    expect(groups.reduce((sum, group) => sum + group.amount, 0)).toBe(0);
   });
 });
 

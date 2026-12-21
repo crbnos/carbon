@@ -3,7 +3,6 @@
 > Status: Phases 5a, 5b, 5c and 5d implemented (2026-10-11). Every open question is resolved (Q1–Q3 answered 2026-10-09).
 > Author: Brad (with Claude)
 > Date: 2026-10-09
-> Research: `.ai/research/government-contracting-layer.md` and `.ai/research/projects-wbs-pmmo.md` (patterns 8 and 10, Answer 7). The first covers indirect rates, unallowable costs, DCAA timekeeping, CLIN/ACRN funding, budget control, earned value, R&D tax and the SF 1408 ranking.
 > Builds on:
 > - `.ai/specs/2026-10-03-projects.md` (the project ledger, timesheets, treatments; Phase 5 outline)
 > - `.ai/specs/implemented/2026-10-09-project-billing.md` (Cost Plus billing, funding, revenue by progress)
@@ -465,7 +464,7 @@ Phase 5d
 1. **Phase 5a: adequate system.** Cost objectives, unallowable, DCAA timekeeping, dilution, labor distribution with payroll import, CLIN/ACRN funding, preproduction. **Done** (2026-10-11): `.ai/plans/2026-10-09-government-contracting-phase-5a.md`, Tasks 1–34; the browser verification (Task 35) is deferred.
 2. **Phase 5b: indirect rates.** Pools, rates, computation, burden, provisional billing and ceilings, re-burden, retroactive billing, the ICE export. **Done** (2026-10-11): `.ai/plans/2026-10-09-government-contracting-phase-5b.md`, Tasks 1–21; the browser verification (Task 22) is deferred. Rule: `packages/ee/src/indirect-rates/AGENTS.md`.
 3. **Phase 5c: control and reporting.** Budget availability control, earned value (native and the export), stop-work. **Done** (2026-10-11): `.ai/plans/2026-10-09-government-contracting-phase-5c.md`, Tasks 1–22; the browser verification (Task 23) is deferred. Rule: `packages/ee/src/project-control/AGENTS.md`.
-4. **Phase 5d: R&D tax.** Tags and the two reports. **Done** (2026-10-11): `.ai/plans/2026-10-09-government-contracting-phase-5d.md`, Tasks 1–15; the browser verification (Task 16) is deferred. Rule: `apps/erp/app/modules/projects/docs/government-contracting.md` → *R&D tax*.
+4. **Phase 5d: R&D tax.** Tags and the two reports. **Done** (2026-10-11): plan Tasks 1–15; the browser verification (Task 16) is deferred. Rule: `apps/erp/app/modules/projects/docs/government-contracting.md` → *R&D tax*.
 
 ## Out of scope
 
@@ -507,7 +506,7 @@ Resolved autonomously (2026-10-09), open to veto:
   - labor transfers with an approver;
   - pool scoping by any dimension value;
   - a narrower gating recommendation.
-- 2026-10-09: Created autonomously from five research surveys, merged in `.ai/research/government-contracting-layer.md`:
+- 2026-10-09: Created autonomously from five research surveys:
   - indirect rates and unallowable costs;
   - DCAA timekeeping;
   - CLIN, funding and budget control;
@@ -519,5 +518,5 @@ Resolved autonomously (2026-10-09), open to veto:
 - 2026-10-11: Phase 5a implemented (`.ai/plans/2026-10-09-government-contracting-phase-5a.md`, Tasks 1–34). Decisions P1–P10 of the plan are recorded in *Design Decisions*. Rule: `apps/erp/app/modules/projects/docs/government-contracting.md`. The browser verification (Task 35) is deferred.
 - 2026-10-11: Phase 5b implemented (`.ai/plans/2026-10-09-government-contracting-phase-5b.md`, Tasks 1–21). Decisions B1–B15 of the plan are recorded in *Design Decisions*; *Data Model Changes* and *API / Service Changes* now name `indirectRateRun`, the burden columns, `post-project-burden` and the ee runs. Rule: `packages/ee/src/indirect-rates/AGENTS.md`. The browser verification (Task 22) is deferred.
 - 2026-10-11: Phase 5c implemented (`.ai/plans/2026-10-09-government-contracting-phase-5c.md`, Tasks 1–22). Decisions C1–C17 of the plan are recorded in *Design Decisions*; *Data Model Changes* now names `earnedValuePercent`, the `earnedValuePeriod` columns and the 2 values of `materialMeasurementPoint`; *API / Service Changes* names the ee helpers and `closeEarnedValuePeriod`. Rule: `packages/ee/src/project-control/AGENTS.md`. The browser verification (Task 23) is deferred.
-- 2026-10-11: Phase 5d implemented (`.ai/plans/2026-10-09-government-contracting-phase-5d.md`, Tasks 1–15). Decisions D1–D10 of the plan are recorded in *Design Decisions*; D8 (column 53) is confirmed: Form 6765 (Rev. 12-2024) column 53 'Total qualified wages (add line 50, line 51, and line 52)'; Instructions (12/2025). The work location FK is composite. Rule: `apps/erp/app/modules/projects/docs/government-contracting.md`. The browser verification (Task 16) is deferred. Every phase is implemented, so the spec moves to `implemented/`.
-- 2026-10-12: Browser verification of 5a–5d done (`.ai/runs/2026-10-12-defense-manufacturer-pitch.md`; playbooks `government-contracting-phase-5a.md` to `-5d.md`). Fixed from it: new time on a project On Hold, a silent PO line block, Approve all, the timesheet cell history popover and Draft contracts in the ICE schedule. Not verified: the Community upgrade overlays and the 5c snapshot freeze at period close.
+- 2026-10-11: Phase 5d implemented (plan Tasks 1–15). Decisions D1–D10 of the plan are recorded in *Design Decisions*; D8 (column 53) is confirmed: Form 6765 (Rev. 12-2024) column 53 'Total qualified wages (add line 50, line 51, and line 52)'; Instructions (12/2025). The work location FK is composite. Rule: `apps/erp/app/modules/projects/docs/government-contracting.md`. The browser verification (Task 16) is deferred. Every phase is implemented, so the spec moves to `implemented/`.
+- 2026-10-12: Browser verification of 5a–5d done. Fixed from it: new time on a project On Hold, a silent PO line block, Approve all, the timesheet cell history popover and Draft contracts in the ICE schedule. Not verified: the Community upgrade overlays and the 5c snapshot freeze at period close.

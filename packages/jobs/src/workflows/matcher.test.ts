@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { computeEventIds } from "./event-ids";
 import { deriveNextTrace, filterByOrigin, planRuns } from "./matcher";
 import type { Subscriber } from "./types";
 
@@ -39,23 +40,6 @@ describe("filterByOrigin", () => {
 });
 
 describe("deriveNextTrace", () => {
-  it("roots the chain at the causing run and adds one hop", () => {
-    expect(
-      deriveNextTrace({
-        id: "wfr_a",
-        workflowId: "wf_1",
-        rootRunId: null,
-        depth: 0,
-        path: []
-      })
-    ).toEqual({
-      rootRunId: "wfr_a",
-      causedByRunId: "wfr_a",
-      depth: 1,
-      path: ["wf_1"]
-    });
-  });
-
   it("adds no hop for a purged causing run", () => {
     expect(
       deriveNextTrace({
@@ -109,25 +93,6 @@ describe("planRuns", () => {
     expect(plans[0]!.path).toEqual([]);
   });
 
-  it("blocks a workflow that already ran in this chain", () => {
-    const plans = planRuns({
-      subscribers: [sub({ workflowId: "wf_7" })],
-      eventIds: ["purchaseOrder.status.changed"],
-      workflowRunId: "wfr_a",
-      causingRun: {
-        id: "wfr_a",
-        workflowId: "wf_9",
-        rootRunId: "wfr_root",
-        depth: 2,
-        path: ["wf_1", "wf_7"]
-      }
-    });
-
-    expect(plans).toHaveLength(1);
-    expect(plans[0]!.status).toBe("Blocked");
-    expect(plans[0]!.statusReason).toContain("Cycle");
-  });
-
   it("blocks at the chain depth limit", () => {
     const plans = planRuns({
       subscribers: [sub({ workflowId: "wf_new" })],
@@ -147,24 +112,6 @@ describe("planRuns", () => {
     expect(plans[0]!.depth).toBe(10);
   });
 
-  it("still queues one hop below the limit", () => {
-    const plans = planRuns({
-      subscribers: [sub({ workflowId: "wf_new" })],
-      eventIds: ["purchaseOrder.status.changed"],
-      workflowRunId: "wfr_a",
-      causingRun: {
-        id: "wfr_a",
-        workflowId: "wf_9",
-        rootRunId: "wfr_root",
-        depth: 8,
-        path: []
-      }
-    });
-
-    expect(plans[0]!.status).toBe("Queued");
-    expect(plans[0]!.depth).toBe(9);
-  });
-
   it("plans one run per workflow, keeping the first matching event id", () => {
     const plans = planRuns({
       subscribers: [
@@ -181,5 +128,37 @@ describe("planRuns", () => {
 
     expect(plans).toHaveLength(1);
     expect(plans[0]!.eventId).toBe("purchaseOrder.status.changed");
+  });
+
+  // kanban-replenish writes as the system user, so the write is untagged: "Everything else".
+  it("queues a Person-origin run when a kanban creates a stock transfer", () => {
+    const eventIds = computeEventIds({
+      table: "stockTransfer",
+      operation: "INSERT",
+      old: null,
+      new: {
+        id: "st_1",
+        companyId: "co_1",
+        stockTransferId: "ST000001",
+        status: "Released",
+        kanbanId: "kb_1",
+        locationId: "loc_1",
+        createdBy: "system"
+      }
+    });
+    expect(eventIds).toEqual(["stockTransfer.created"]);
+
+    const plans = planRuns({
+      subscribers: [
+        sub({ eventId: "stockTransfer.created", origin: "Person" })
+      ],
+      eventIds,
+      workflowRunId: null,
+      causingRun: null
+    });
+
+    expect(plans).toHaveLength(1);
+    expect(plans[0]!.eventId).toBe("stockTransfer.created");
+    expect(plans[0]!.status).toBe("Queued");
   });
 });

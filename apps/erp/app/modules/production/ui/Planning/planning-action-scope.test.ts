@@ -26,6 +26,21 @@ describe("resolvePlanningActionScope", () => {
     });
   });
 
+  // The date columns' range filter is a plain column filter: the grid RPC
+  // applies it as gte/lte on its own DATE columns.
+  it("passes a date range filter through to the RPC", () => {
+    const dateFilter = {
+      column: "latestOrderDate",
+      operator: "between",
+      value: "2026-12-01,2026-12-31"
+    };
+    expect(resolvePlanningActionScope({ filters: [dateFilter] })).toEqual({
+      gridFilters: [dateFilter],
+      actionTypes: undefined,
+      actionAssignees: undefined
+    });
+  });
+
   it("strips the Actions and Assignee filters into the RPC's arguments", () => {
     expect(
       resolvePlanningActionScope({

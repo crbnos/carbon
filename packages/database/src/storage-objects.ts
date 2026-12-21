@@ -78,15 +78,19 @@ function withStorageObjects(db: Kysely<KyselyDatabase>) {
   >;
 }
 
+/** What storage holds for an uploaded path: null when it recorded none. */
+export type StoredObject = { contentType: string | null; size: number | null };
+
 /**
- * The content type storage holds for each of `names` in `bucket`. A name
- * storage does not hold is absent from the map; null means the object has no
- * recorded type. What a server trusts about an upload a client only names.
+ * The content type and size storage holds for each of `names` in `bucket`: a
+ * name storage does not hold is absent from the map. Read from storage's own
+ * table, never from the request that names the upload: what a server trusts
+ * about an upload a client only names.
  */
-export async function findStoredContentTypes(
+export async function findStoredObjects(
   db: Kysely<KyselyDatabase>,
   { bucket, names }: { bucket: string; names: string[] }
-): Promise<Map<string, string | null>> {
+): Promise<Map<string, StoredObject>> {
   if (names.length === 0) return new Map();
   const rows = await withStorageObjects(db)
     .selectFrom("storage.objects")
@@ -96,9 +100,25 @@ export async function findStoredContentTypes(
     .execute();
   return new Map(
     rows.flatMap((row) =>
-      row.name === null ? [] : [[row.name, storedMimetype(row.metadata)]]
+      row.name === null
+        ? []
+        : [
+            [
+              row.name,
+              {
+                contentType: storedMimetype(row.metadata),
+                size: storedSize(row.metadata)
+              }
+            ]
+          ]
     )
   );
+}
+
+function storedSize(metadata: unknown): number | null {
+  if (metadata === null || typeof metadata !== "object") return null;
+  const size = Number((metadata as { size?: unknown }).size);
+  return Number.isFinite(size) ? size : null;
 }
 
 function storedMimetype(metadata: unknown): string | null {
@@ -109,7 +129,8 @@ function storedMimetype(metadata: unknown): string | null {
 
 /**
  * Objects in an Inspection step's upload folder
- * (`{companyId}/job/{operationId}/{stepId}/…`) that no step file names: a photo
+ * (`{companyId}/job/{operationId}/{stepId}/…`) that no step file or result
+ * file names: a photo
  * that was retaken or removed, whose record was undone, or that was uploaded
  * and never recorded. `minAgeHours` leaves a photo an operator is still about
  * to record. Reading current state makes the cleanup safe to run again.
@@ -150,6 +171,17 @@ export async function findUnusedInspectionPhotos(
             .select("f.id")
             .whereRef("f.companyId", "=", "o.bucket_id")
             .whereRef("f.path", "=", "o.name")
+        )
+      )
+    )
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("jobOperationStepResultFile as rf")
+            .select("rf.id")
+            .whereRef("rf.companyId", "=", "o.bucket_id")
+            .whereRef("rf.path", "=", "o.name")
         )
       )
     )

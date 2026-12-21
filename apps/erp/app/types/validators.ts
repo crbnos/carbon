@@ -9,6 +9,18 @@ import { zfd } from "zod-form-data";
 export type TypeOfValidator<U extends Validator<any>> =
   U extends Validator<infer T> ? T : unknown;
 
+/**
+ * An update's fields: one a form may leave blank can also be cleared with null.
+ * `Required` names the optional fields whose column is NOT NULL.
+ */
+export type Clearable<T, Required extends keyof T = never> = {
+  [K in keyof T]: K extends Required
+    ? T[K]
+    : undefined extends T[K]
+      ? T[K] | null
+      : T[K];
+};
+
 export const address = {
   addressId: zfd.text(z.string().optional()),
   addressLine1: zfd.text(z.string().optional()),
@@ -35,9 +47,9 @@ export const contact = {
 
 /** A contact needs a first name, a last name or an email. */
 export const hasContactNameOrEmail = (data: {
-  firstName?: string;
-  lastName?: string;
-  email?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
 }) =>
   Boolean(
     data.firstName?.trim() || data.lastName?.trim() || data.email?.trim()
@@ -57,7 +69,7 @@ export const contactNameOrEmailMessage = {
 };
 
 /** The rule "Require an Email on Supplier / Customer Contacts" adds. */
-export const hasContactEmail = (data: { email?: string }) =>
+export const hasContactEmail = (data: { email?: string | null }) =>
   Boolean(data.email?.trim());
 
 export const contactEmailRequiredMessage = {

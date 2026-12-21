@@ -12,10 +12,10 @@ import {
   expectProvisionalJournals,
   type Company,
   newJournals,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -29,7 +29,7 @@ import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
 /** Ships two parts back to the supplier on a purchase return order. */
 async function shipPurchaseReturn(company: Company, key: string) {
   const purchaseReturnOrderId = `${company.prefix}-pro-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseReturnOrder")
       .values({
@@ -82,7 +82,7 @@ async function receiveSalesReturn(
   beforePost?: () => Promise<void>
 ) {
   const salesReturnOrderId = `${company.prefix}-rma-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesReturnOrder")
       .values({
@@ -132,7 +132,7 @@ async function receiveSalesReturn(
  *  from the other location whose line has shipped. */
 async function receiveTransfer(company: Company, key: string) {
   const warehouseTransferId = `${company.prefix}-transfer-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({

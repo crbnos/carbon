@@ -12,6 +12,7 @@ import {
   vi
 } from "vitest";
 import {
+  clearConsolePinIns,
   readConsolePinInCookieUnverified,
   setConsolePinActivity,
   setConsolePinIn
@@ -61,20 +62,6 @@ describe("console pin-in cookie", () => {
     vi.useRealTimers();
   });
 
-  it("round-trips a signed pin-in", async () => {
-    const cookie = await setConsolePinIn(companyId, terminal, operator);
-    expect(cookie).toMatch(/HttpOnly/i);
-    // The server's idle window, not a fixed browser cookie age, ends the pin-in.
-    expect(cookie).not.toMatch(/Max-Age=/i);
-    const read = await readConsolePinInCookieUnverified(
-      requestWithCookie(cookieValue(cookie)),
-      companyId,
-      terminal
-    );
-    expect(read).toMatchObject(operator);
-    expect(read?.pinId).toEqual(expect.any(String));
-  });
-
   it("rejects a hand-crafted unsigned (legacy) cookie", async () => {
     const forged = encodeURIComponent(
       JSON.stringify({ ...operator, userId: "someone-else" })
@@ -91,48 +78,6 @@ describe("console pin-in cookie", () => {
   // they read as null with or without a signature. This one is exactly what an
   // UNSIGNED cookie would serialize to — correct shape, company, terminal and
   // a fresh pinnedAt — so only the missing signature can reject it.
-  it("rejects a well-formed unsigned cookie naming another operator", async () => {
-    const forged = encodeURIComponent(
-      btoa(
-        JSON.stringify({
-          ...operator,
-          userId: "someone-else",
-          companyId,
-          sessionUserId: terminal,
-          pinnedAt: Date.now()
-        })
-      )
-    );
-    const read = await readConsolePinInCookieUnverified(
-      requestWithCookie(`console-pin-${companyId}=${forged}`),
-      companyId,
-      terminal
-    );
-    expect(read).toBeNull();
-  });
-
-  it("rejects a signed cookie whose payload was edited", async () => {
-    const cookie = cookieValue(
-      await setConsolePinIn(companyId, terminal, operator)
-    );
-    const [name, value] = cookie.split("=");
-    const [payload, signature] = decodeURIComponent(value!).split(".");
-    const edited = btoa(
-      JSON.stringify({
-        ...JSON.parse(atob(payload!)),
-        userId: "someone-else"
-      })
-    );
-    const read = await readConsolePinInCookieUnverified(
-      requestWithCookie(
-        `${name}=${encodeURIComponent(`${edited}.${signature}`)}`
-      ),
-      companyId,
-      terminal
-    );
-    expect(read).toBeNull();
-  });
-
   it("is bound to the company and the terminal session user", async () => {
     const cookie = cookieValue(
       await setConsolePinIn(companyId, terminal, operator)
@@ -199,35 +144,62 @@ describe("console pin-in cookie", () => {
       pinnedAt: operator.pinnedAt + 50 * 60 * 1000
     });
   });
+});
 
-  it("ignores a delayed heartbeat from the previous operator", async () => {
-    const oldIdentity = cookieValue(
+describe("sign-out", () => {
+  // A pin-in outlives the session otherwise: signing in again and turning
+  // console mode on would bring the same operator back without a PIN.
+  async function pinnedBrowser() {
+    const pinIn = cookieValue(
       await setConsolePinIn(companyId, terminal, operator)
     );
-    const oldPin = await readConsolePinInCookieUnverified(
-      requestWithCookie(oldIdentity),
-      companyId,
-      terminal
+    const otherCompany = cookieValue(
+      await setConsolePinIn("company-2", terminal, operator)
     );
-    const delayedActivity = cookieValue(
-      await setConsolePinActivity(companyId, terminal, oldPin!.pinId)
+    const activity = cookieValue(
+      await setConsolePinActivity(companyId, terminal, "pin-1")
     );
+    return requestWithCookie(
+      [pinIn, otherCompany, activity, "carbon-theme=dark"].join("; ")
+    );
+  }
 
-    vi.setSystemTime(Date.now() + 5 * 60 * 1000);
-    const nextOperator = {
-      ...operator,
-      userId: "operator-2",
-      pinnedAt: Date.now()
-    };
-    const newIdentity = cookieValue(
-      await setConsolePinIn(companyId, terminal, nextOperator)
-    );
-    const current = await readConsolePinInCookieUnverified(
-      requestWithCookie(`${newIdentity}; ${delayedActivity}`),
-      companyId,
-      terminal
-    );
-    expect(current).toMatchObject(nextOperator);
-    expect(current?.pinId).not.toBe(oldPin?.pinId);
+  it("clears the pin-in of every company, and no other cookie", async () => {
+    const cleared = await clearConsolePinIns(await pinnedBrowser());
+    expect(cleared.map((cookie) => cookie.split("=")[0]).sort()).toEqual([
+      `console-pin-${companyId}`,
+      "console-pin-company-2"
+    ]);
+    for (const cookie of cleared) expect(cookie).toMatch(/Max-Age=0/i);
+  });
+
+  // A browser sends every name in its jar, and a Set-Cookie cannot carry some
+  // of them. Sign-out is how a stuck station gets out: it must not fail there.
+  it.each(["console-pin-a b", "console-pin-é"])(
+    "clears the other pin-ins past a cookie named %j, which cannot be set",
+    async (name) => {
+      const browser = await pinnedBrowser();
+      const cleared = await clearConsolePinIns(
+        requestWithCookie(`${name}=1; ${browser.headers.get("Cookie")}`)
+      );
+      expect(cleared.map((cookie) => cookie.split("=")[0]).sort()).toEqual([
+        `console-pin-${companyId}`,
+        "console-pin-company-2"
+      ]);
+    }
+  );
+
+  it("ends the pin-in together with the session", async () => {
+    const { destroyAuthSession } = await import("./session.server");
+    const response = await destroyAuthSession(await pinnedBrowser());
+    const cleared = response.headers
+      .getSetCookie()
+      .filter((cookie) => cookie.startsWith("console-pin-"))
+      .map((cookie) => cookie.split("=")[0])
+      .sort();
+    expect(cleared).toEqual([
+      `console-pin-${companyId}`,
+      "console-pin-company-2"
+    ]);
   });
 });

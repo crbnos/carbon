@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import {
   entityValue,
   listValue,
@@ -10,37 +9,11 @@ import {
   primitiveValue,
   type SearchCriterion
 } from "@carbon/ee/workflows";
-import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { runSearch } from "./search";
+import { planSearch } from "./search";
 
-// What each operator finds, and whose rows, is in the ERP's database tests
-// (workflows/search.test.ts).
-
-/** Runs a search, and counts the requests that reached PostgREST. */
-async function search(
-  criteria: SearchCriterion[],
-  { entity = "purchaseOrder", returns = "one" as "one" | "list" } = {},
-  respond = () => Response.json([])
-) {
-  let requests = 0;
-  const client = createClient<Database>("http://supabase.test", "key", {
-    global: {
-      fetch: async () => {
-        requests++;
-        return respond();
-      }
-    }
-  });
-  const outcome = await runSearch({
-    client,
-    companyId: "co1",
-    entity,
-    returns,
-    criteria
-  });
-  return { outcome, requests };
-}
+// What each operator finds, and whose rows, is in the database tests
+// (tests/integration/workflows/search.test.ts).
 
 const criterion = (overrides: Partial<SearchCriterion>): SearchCriterion => ({
   field: "supplierReference",
@@ -49,7 +22,7 @@ const criterion = (overrides: Partial<SearchCriterion>): SearchCriterion => ({
   ...overrides
 });
 
-describe("runSearch", () => {
+describe("planSearch", () => {
   it.each<[string, SearchCriterion, string]>([
     [
       "an operator it cannot express",
@@ -72,36 +45,26 @@ describe("runSearch", () => {
       }),
       'We cannot search "supplierReference" for that kind of value.'
     ]
-  ])("refuses %s without reading", async (_, rule, error) => {
-    expect(await search([rule])).toEqual({
-      outcome: { ok: false, error },
-      requests: 0
+  ])("refuses %s without reading", (_, rule, error) => {
+    expect(planSearch("purchaseOrder", "one", [rule])).toEqual({
+      answer: { ok: false, error }
     });
   });
 
-  it("refuses an entity the catalog does not describe, without reading", async () => {
-    expect(await search([], { entity: "unicorn" })).toEqual({
-      outcome: { ok: false, error: "We no longer know what a unicorn is." },
-      requests: 0
+  it("refuses an entity the catalog does not describe, without reading", () => {
+    expect(planSearch("unicorn", "one", [])).toEqual({
+      answer: { ok: false, error: "We no longer know what a unicorn is." }
     });
   });
 
-  it("finds nothing ordered against nothing, without reading, as compare does", async () => {
+  it("finds nothing ordered against nothing, without reading, as compare does", () => {
     const rule = criterion({
       field: "orderDate",
       operator: "gt",
       value: nullValue()
     });
-    expect(await search([rule])).toEqual({
-      outcome: { ok: true, value: nullValue(), matched: 0, dropped: 0 },
-      requests: 0
+    expect(planSearch("purchaseOrder", "one", [rule])).toEqual({
+      answer: { ok: true, value: nullValue(), matched: 0, dropped: 0 }
     });
-  });
-
-  it("answers a failed read as a failure", async () => {
-    const { outcome } = await search([], {}, () =>
-      Response.json({ message: "permission denied" }, { status: 403 })
-    );
-    expect(outcome).toEqual({ ok: false, error: "permission denied" });
   });
 });

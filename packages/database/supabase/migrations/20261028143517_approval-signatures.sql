@@ -1,4 +1,4 @@
--- Approval signatures. Spec: .ai/specs/2026-10-28-approval-signatures.md
+-- Approval signatures. Spec: .ai/specs/implemented/2026-10-28-approval-signatures.md
 --
 -- A user keeps one signature image at `user.signaturePath`, a key in the
 -- private `signatures` bucket under their own `{userId}/` folder. Approving a

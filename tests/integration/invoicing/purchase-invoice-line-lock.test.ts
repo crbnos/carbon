@@ -185,11 +185,11 @@ test("adds, reprices and maps a Draft invoice's lines", async ({
     ]
   });
 
-  expect([created.error, updated.error, mapped.error]).toEqual([
-    null,
-    null,
-    null
-  ]);
+  expect(created).toBeOk();
+
+  expect(updated).toBeOk();
+
+  expect(mapped).toBeOk();
   const draft = (await linesOf(company)).filter(
     (line) => line.invoiceId === id("draft")
   );
@@ -207,7 +207,7 @@ test("adds, reprices and maps a Draft invoice's lines", async ({
     }),
     // A new line goes after the last.
     expect.objectContaining({
-      id: created.data!.id,
+      id: created.unwrap()!.id,
       supplierUnitPrice: 300,
       sortOrder: 3
     })
@@ -239,11 +239,11 @@ test("refuses adding, repricing or mapping a posted invoice's lines, and writes 
     })
   ];
 
-  expect(results.map((result) => result.error?.category)).toEqual([
-    "rule",
-    "rule",
-    "rule"
-  ]);
+  expect(
+    results.map((result) =>
+      result.isErr() ? result.error.category : undefined
+    )
+  ).toEqual(["rule", "rule", "rule"]);
   expect(await linesOf(company)).toEqual(before);
 });
 
@@ -259,7 +259,7 @@ test("refuses an update that names a Draft invoice for a posted invoice's line",
     { ...partLine(company, id("draft")), id: id("posted-line") }
   );
 
-  expect(result.error?.category).toBe("notFound");
+  expect(result).toBeRefused({ category: "notFound" });
   expect(await linesOf(company)).toEqual(before);
 });
 
@@ -301,7 +301,7 @@ test("waits for a post's claim in flight, then refuses the line write", async ({
     await waitUntilBlocked(company.db, claimerPid, writerPid, () => finished);
   });
 
-  expect((await write).error?.category).toBe("rule");
+  expect(await write).toBeRefused({ category: "rule" });
   expect(await linesOf(company)).toEqual(before);
 });
 
@@ -313,7 +313,9 @@ test("changes a Draft invoice's exchange rate, currency and shipping cost", asyn
 
   const results = await reprice(as.employee(INVOICING), id("draft"));
 
-  expect(results.map((result) => result.error)).toEqual([null, null, null]);
+  expect(
+    results.map((result) => (result.isErr() ? result.error : null))
+  ).toEqual([null, null, null]);
   expect(await amountsOf(company)).toEqual([
     {
       id: id("draft"),
@@ -339,10 +341,10 @@ test("refuses changing a posted invoice's exchange rate, currency or shipping co
 
   const results = await reprice(as.employee(INVOICING), id("posted"));
 
-  expect(results.map((result) => result.error?.category)).toEqual([
-    "rule",
-    "rule",
-    "rule"
-  ]);
+  expect(
+    results.map((result) =>
+      result.isErr() ? result.error.category : undefined
+    )
+  ).toEqual(["rule", "rule", "rule"]);
   expect(await amountsOf(company)).toEqual(before);
 });

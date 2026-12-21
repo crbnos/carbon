@@ -21,9 +21,7 @@ import {
   CUSTOMER_CONTACT_EMAIL_REQUIRED,
   customerContactValidator
 } from "~/modules/sales/sales.models";
-import { updateCustomerContact } from "~/modules/sales/sales.service";
 import { CustomerContactForm } from "~/modules/sales/ui/Customer";
-import { getDatabaseClient } from "~/services/database.server";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
@@ -52,7 +50,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId } = await authorize(request, {
+  const { api } = await authorize(request, {
     "sales.customers": "Edit"
   });
 
@@ -77,8 +75,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (contactId === undefined)
     throw badRequest("contactId is undefined from form data");
 
-  const update = await updateCustomerContact(getDatabaseClient(), {
-    companyId,
+  const update = await api.sales.updateCustomerContact({
     contactId,
     contact,
     customerLocationId,

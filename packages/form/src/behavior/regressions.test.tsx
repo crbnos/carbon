@@ -3,11 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // @vitest-environment jsdom
+import { useAction } from "@carbon/query";
 import { act, cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useFetcher } from "react-router";
+import { type ActionFunction, useFetcher } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Hidden, Input, Submit } from "../components";
@@ -16,7 +17,7 @@ import { useAdditionalValidatorsContext } from "../internal/AdditionalValidators
 import { validationError } from "../server";
 import { useFormContext } from "../userFacingFormContext";
 import { ValidatedForm } from "../ValidatedForm";
-import { answerLater, renderForm } from "./renderForm";
+import { answerLater, renderForm, settle } from "./renderForm";
 
 afterEach(cleanup);
 
@@ -28,8 +29,6 @@ const save = () =>
 // The field that announces this error as its description: the error is on it.
 const fieldWithError = (label: string, error: string) =>
   screen.findByRole("textbox", { name: label, description: error });
-const settle = () =>
-  act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
 describe("errors from an action that names no form", () => {
   const refused = answerLater(
@@ -123,6 +122,29 @@ describe("a submit", () => {
       screen.getByRole("button", { name: /Save/ }).hasAttribute("disabled")
     ).toBe(false);
   });
+
+  const answers: ["onSuccess" | "onSettled", ActionFunction][] = [
+    ["onSuccess", () => ({ success: true })],
+    ["onSettled", () => null]
+  ];
+  it.each(answers)(
+    "through useAction runs %s when the action answers at once",
+    async (callback, action) => {
+      const ran = vi.fn();
+      function Form() {
+        const fetcher = useAction({ [callback]: ran });
+        return (
+          <ValidatedForm validator={anything} method="post" fetcher={fetcher}>
+            <Submit>Save</Submit>
+          </ValidatedForm>
+        );
+      }
+      renderForm(<Form />, { action });
+      await save();
+      await settle();
+      expect(ran).toHaveBeenCalledOnce();
+    }
+  );
 
   it("is not made by Enter in a form with no submit button", async () => {
     const { router } = renderForm(

@@ -22,16 +22,16 @@ test("an item's file link needs View on the item's page, and an item of the comp
     { "parts.tools": ["view"] }
   ];
   for (const held of others) {
-    expect((await link(held, company.partId)).error?.category).toBe(
-      "forbidden"
-    );
+    expect(await link(held, company.partId)).toBeRefused({
+      category: "forbidden"
+    });
   }
   const parts = { "parts.parts": ["view" as const] };
-  expect((await link(parts, otherCompany.partId)).error?.category).toBe(
-    "notFound"
-  );
+  expect(await link(parts, otherCompany.partId)).toBeRefused({
+    category: "notFound"
+  });
   // Past the gate, where a name that leaves the item's folder is refused.
-  expect(
-    (await link(parts, company.partId, "../../secret.pdf")).error?.category
-  ).toBe("validation");
+  expect(await link(parts, company.partId, "../../secret.pdf")).toBeRefused({
+    category: "validation"
+  });
 });

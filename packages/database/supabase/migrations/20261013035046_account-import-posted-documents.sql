@@ -1,5 +1,5 @@
 -- A chart of accounts import moves a merged account's references, posted
--- documents included (.ai/specs/2026-10-12-chart-of-accounts-import.md). The
+-- documents included (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md). The
 -- import runs only before the accounting cutover, so a posted document's
 -- journal is Provisional and its account moves with the journal lines.
 --

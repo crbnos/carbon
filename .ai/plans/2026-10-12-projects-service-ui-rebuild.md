@@ -2,8 +2,6 @@
 
 **Spec:** none. Brad set the scope on 2026-10-12 (see *Information architecture* and *Decisions*).
 **Research:**
-- `.ai/scratch/ui-audit/README.md`: the audit of 64 screens.
-- `.ai/scratch/ui-patterns-reference.md`: how Carbon screens are built.
 - `.ai/scratch/ui-reference/flow-*.jpg`: what good looks like.
 - `.ai/scratch/ui-reference/bad-*.jpg`: what to remove.
 **Branch:** projects-wbs-research-spec
@@ -113,17 +111,8 @@ The glossary (`docs/content/src/glossary/terms.ts`) is the source of truth. Task
 
 - Read these before Task 1:
   1. `.claude/skills/carbon-design/SKILL.md` and `references/tables-and-lists.md`, `references/actions-and-overlays.md`, `references/status-and-feedback.md`.
-  2. `.ai/scratch/ui-patterns-reference.md`.
-  3. `.ai/scratch/ui-audit/README.md`.
-  4. `apps/erp/app/modules/projects/docs/projects-system.md`, `field-service.md`, `project-billing.md`, `government-contracting.md`, `indirect-rates.md`, `project-control.md`, `commercial-licensing.md`, `date-handling.md`, `numeric-precision.md`.
-  5. `apps/erp/app/modules/projects/AGENTS.md` and `apps/erp/app/modules/service/AGENTS.md`.
-- Read these 6 lessons in `.ai/lessons.md`:
-  1. *Full-screen height calcs must subtract the app-shell inset*
-  2. *A shared executor acquires callers nobody planned for*
-  3. *Lingui: a ternary inside t\`\` bakes the English words*
-  4. *Lingui: `plural()` inside a `memo(…)` component calls the global i18n*
-  5. *The pre-commit Lingui extract reads the working tree, not the commit*
-  6. *Never hand-measure React Flow handle positions*
+  2. `apps/erp/app/modules/projects/docs/projects-system.md`, `field-service.md`, `project-billing.md`, `government-contracting.md`, `indirect-rates.md`, `project-control.md`, `commercial-licensing.md`, `date-handling.md`, `numeric-precision.md`.
+  3. `apps/erp/app/modules/projects/AGENTS.md` and `apps/erp/app/modules/service/AGENTS.md`.
 - 🛑 Never switch branches. Never stash. Never rebuild the database. Commit only the files of the current task.
 - 🛑 Before each commit, run `git status --short`. If it shows `.ts` or `.tsx` edits outside the task, STOP: the Lingui hook would extract a wrong catalog.
 - Never use JavaScript `Date` to parse, format or do arithmetic. Use `@internationalized/date` and `@carbon/utils`.
@@ -139,7 +128,6 @@ The glossary (`docs/content/src/glossary/terms.ts`) is the source of truth. Task
 - When you delete a file, grep the whole repo for each export name first. Every hit is a caller to fix.
 - If a task adds, removes or changes a service function, run `pnpm run generate:mcp`. Commit its output in the same task.
 - If a quoted line or path does not match the file, search for it. If you cannot find it, STOP and report.
-- Write a check result for every task in the run log `.ai/runs/2026-10-12-projects-service-ui-rebuild.md` (Task 1 creates it).
 
 ### The screenshot check (every UI task)
 
@@ -261,7 +249,6 @@ If an id returns 404, find the new one with `.ai/scratch/ui-audit/q.sh "<SQL>"` 
 **Depends on:** none
 **Files:**
 - Check (they exist, scratch is git-ignored): `.ai/scratch/ui-rebuild/login.sh`, `.ai/scratch/ui-rebuild/shot.sh`
-- Create: `.ai/runs/2026-10-12-projects-service-ui-rebuild.md`
 - Copy from (precedent): `.ai/scratch/ui-audit/shot.sh`, `.claude/skills/auth/SKILL.md`
 
 **Steps:**
@@ -303,7 +290,7 @@ If an id returns 404, find the new one with `.ai/scratch/ui-audit/q.sh "<SQL>"` 
 # in as the satellite demo user through the magic link that Inbucket catches.
 set -uo pipefail
 export AGENT_BROWSER_SESSION=ui-rebuild
-ROOT=/Users/barbinbrad/conductor/workspaces/carbon/kelowna
+ROOT=<repo>
 ERP=$(grep '^ERP_URL=' "$ROOT/.env.local" | cut -d= -f2)
 PORT=$(grep '^PORT_INBUCKET=' "$ROOT/.env.local" | cut -d= -f2)
 EMAIL=satellite-demo@carbonos.dev
@@ -335,7 +322,7 @@ agent-browser get url
 #!/bin/bash
 # .ai/scratch/ui-rebuild/shot.sh <erp|mes> <path> <name> [wait-seconds]
 export AGENT_BROWSER_SESSION=ui-rebuild
-ROOT=/Users/barbinbrad/conductor/workspaces/carbon/kelowna
+ROOT=<repo>
 KEY=$(echo "$1" | tr '[:lower:]' '[:upper:]')_URL
 BASE=$(grep "^$KEY=" "$ROOT/.env.local" | cut -d= -f2)
 agent-browser set viewport 1440 900 >/dev/null
@@ -1474,8 +1461,6 @@ Then the code gate. Then the screenshot check on `/x/project/prj_PkThuk8ai72VzkQ
 - Modify: `apps/erp/app/modules/inventory/docs/inventory-system.md` — "common stock" becomes "unassigned stock" in prose
 - Modify: `apps/erp/app/modules/projects/AGENTS.md` (lines 124, 168), `apps/erp/app/modules/service/AGENTS.md`
 - Modify: `.claude/skills/carbon-design/references/status-and-feedback.md:142-147` — describe the real `Empty` (illustration, title, description)
-- Modify: `.ai/lessons.md` — one lesson per new pitfall found during the run
-- Modify: `.ai/scratch/ui-patterns-reference.md` is scratch; do not edit it
 
 **Steps:**
 1. Describe committed code only. Mark anything you cannot verify `<!-- UNVERIFIED: ... -->`.
@@ -1543,9 +1528,6 @@ git diff --stat -- packages/locale/locales | tail -1
 ## Task 44: Run the final screenshot pass
 
 **Depends on:** Tasks 1–43
-**Files:**
-- Modify: `.ai/runs/2026-10-12-projects-service-ui-rebuild.md` — the final table
-
 **Steps:**
 1. Run `.ai/scratch/ui-rebuild/login.sh`.
 2. Shoot every screen of Task 1's baseline table again with the name `99-<slug>`. Add `99-project-overview`, `99-plan-tree`, `99-element-panel`, `99-approvals-billing` and `99-new-service-order`.
@@ -1585,7 +1567,7 @@ Run of 2026-10-12 (Tasks 1, 3–7, 9–13). Tasks 2 and 8 run later, so the scre
 
 - Environment: the ERP dev server ran out of heap (4 GB) twice during the gates. The restart script `/tmp/uir/start-erp.sh` sources `.env.local` first and sets `NODE_OPTIONS=--max-old-space-size=12288`. The shell exports `SUPABASE_URL`, `SUPABASE_DB_URL` and `REDIS_URL` for another stack, and those override `.env.local` in Vite.
 - Task 4 and later: the license-header fixer walks tracked files only. Run `git add -N <file>` before `pnpm --filter @carbon/checks license-headers`.
-- Task 9: `projects+/_layout.tsx` had no loader. Its new loader calls `requirePermissions(request, {})` and returns `approvalCount`; each page keeps its own permission check. Approvals is also active on `/x/projects/billing` (D13).
+- Task 9: `projects+/_layout.tsx` had no loader. Its new loader calls `authorize(request, {})` and returns `approvalCount`; each page keeps its own permission check. Approvals is also active on `/x/projects/billing` (D13).
 - Task 10: the primary action was a `Button` that opened `ProjectForm` from the table. It is now `New label="Project" to={path.to.newProject}` ("Add Project"). The drawer opens over an empty page (Open point 3).
 - Task 10: when Cost Objective is hidden in the New Project drawer, a `Hidden` field still posts its default (Direct for a Contract project).
 - Task 10: created the test project URC "UI Rebuild Check" (`prj_M5jo99bAWiZXcgCzpFnLfy`, Draft). The ERP has no project delete route.
@@ -1658,7 +1640,7 @@ Menu scrollbar check of 2026-10-12 (Brad: "this menu has scrollbars that shouldn
 - No code changed. If Brad's menu still shows scrollbars, the executor needs his screenshot or the page it was on.
 
 
-Brad's decisions of 2026-10-12, the Linear list and the element page (`.ai/scratch/ui-reference/linear-list-brief.md`, `element-page-brief.md`; they override Tasks 20, 23 and 24 where they conflict):
+Brad's decisions of 2026-10-12, the Linear list and the element page (they override Tasks 20, 23 and 24 where they conflict):
 
 - List: the Plan page's Table is now a grouped List (`ElementList.tsx`; `ElementTable.tsx` is deleted). The switch reads List / Tree / Reader; `projectLayouts` is `["list", "tree", "reader"]` and `canonicalElementsParams` sends a missing layout and the retired `table`, `board` and `timeline` to `list`. `list` was already a `projectLayout` enum value, so no migration.
 - List: one group per STATE (not per state group), in `sortStates` order, so "In Progress" and "In Review" are two groups although both are Started. The brief's header shows the state's own icon and name, which only a per-state group can do.
@@ -1750,7 +1732,7 @@ Run of 2026-10-12, Part C (Tasks 30–38):
 
 Brad's approved fixes of 2026-10-13 (one commit each):
 
-- Billing permission: the project Billing page, Approvals → Billing and `billing.update.tsx` also need `view: sales` (`requirePermissions` with `view: ["projects", "sales"]`, or `view: "sales"` added to `update: "projects"`). Without it the project sidebar has no Billing link (`useProjectSidebarLinks`), Approvals renders no tabs at all (a lone Time tab is no choice), and the routes refuse. This answers the Task 27 question. Shots `fix2-billing-tab.png`, `fix2-approvals-billing.png` (admin, so both show); the no-sales user is unverified in the browser, because the dev stack has one user and changing its permissions was out of scope.
+- Billing permission: the project Billing page, Approvals → Billing and `billing.update.tsx` also need `view: sales` (`authorize` with `view: ["projects", "sales"]`, or `view: "sales"` added to `update: "projects"`). Without it the project sidebar has no Billing link (`useProjectSidebarLinks`), Approvals renders no tabs at all (a lone Time tab is no choice), and the routes refuse. This answers the Task 27 question. Shots `fix2-billing-tab.png`, `fix2-approvals-billing.png` (admin, so both show); the no-sales user is unverified in the browser, because the dev stack has one user and changing its permissions was out of scope.
 - Service order header: `ServiceOrderHeader` is a `RecordHeader` with `toolsPlacement="end"`, as the project header. No primary button; the route tabs (`aside`), the copy button, the ⋯ menu and the Properties toggle sit at the right end. The menu opens with the status moves, the next step first: Complete (open orders), Resume (On Hold), Create Invoice or Close (Completed), Ship Back (a Depot Repair ready to ship), then Put on Hold, Reopen (Completed, not a refurbishment) and Cancel (destructive styling); a separator; View Unit, View Return Order, Print Estimate. Create Invoice and Ship Back are not status moves but were buttons, so they moved too. The permission checks and confirmations are unchanged; the header had no keyboard shortcuts of its own (the route tabs keep theirs). Reopen now shows only on a Completed order instead of always, disabled. Shots `fix2-service-header.png`, `fix2-service-header-menu.png`, `fix2-service-on-hold-menu.png`; checked on SVC000002: Put on Hold, then Resume, from the menu; it ends Draft, as it started.
 - Government contracting fields on the element page: the code already showed the group only with DCAA on and the feature not gated (with DCAA and the feature gated, only earned value's one-row upgrade entry). The rule now has one named home, `useGovernmentContractingFields()` in `ui/useGovernmentContracting.ts` (`fields` / `upgrade` / `hidden`), which reads the feature through `usePlanGate`, the same read `useGovernmentContracting` and `ElementEarnedValue.ee` use; `ElementSidebar` calls it instead of its own `usePlanGate` + `useSettings`. A loader `companyHasFeature` was not used: `ElementEarnedValue.ee` decides its locked row on the client, and two reads could disagree. Shot `fix2-element-gc.png` (DCAA on, feature on in local dev: the full group). The `hidden` and `upgrade` states are unverified in the browser: switching the shared dev company off DCAA would disturb the other sessions.
 - Small layout fixes: (1) the Tree view breadcrumb drops `max-w-48`; its crumbs shrink with `min-w-0` (the `Breadcrumbs` nav and its `ol` get `min-w-0` from the call site, so the shared component is unchanged) and truncate only when the toolbar runs out of width, each name in `TruncatedTooltipText`, so a cut name shows in full on hover. (2) The Costs tree fits its pane by a container query instead of a 63rem minimum width: Budget, Committed, Allowable and Remaining always show (Remaining is Budget − Committed − actual); Plan and Estimate from 58rem; Unallowable from 66rem. The earned value section under it, in the same container, was clipping its names into the figures even at 1440 px (ten 96 px columns); planned value, earned value, actual cost, CPI, SPI and EAC always show, BAC and VAC from 60rem, CV and SV from 72rem, and its name cell clips. (3) The Time page's "Time not posted yet" table truncates Element at 160 px and Labor Category at 120 px below a 56rem container (260 px and full above). The "Costs posted" ledger below it still scrolls sideways, at 1440 px too: it is the standard `Table` with a column chooser, shared with the Costs drawer, so it was left alone. (4) `ChoicePill` is gone (no importer). (5) The `createProject` comment no longer says it seeds six states. Shots `fix2-tree-breadcrumb.png`, `fix2-tree-breadcrumb-1024.png`, `fix2-costs-1440.png`, `fix2-costs-1024.png`, `fix2-time-1440.png`, `fix2-time-1024.png` (before: `fix2-costs-1024-before.png`, `fix2-time-1024-before.png`).

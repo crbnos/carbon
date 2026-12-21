@@ -5,7 +5,13 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { importMethods } from "~/modules/shared/shared.service";
 import type { MethodRowsAdded } from "~/modules/shared/types";
-import { insertCompany, locationOf, newCompany, USER, seed } from "./company";
+import {
+  insertCompany,
+  locationOf,
+  newCompany,
+  USER,
+  seedBatch
+} from "./company";
 import type { Db } from "./database";
 import { getTestServiceRoleClient } from "./supabase";
 
@@ -41,7 +47,7 @@ export async function createMethodImport(db: Db) {
     ["SVC", "Service", "Buy", "Purchase to Order", "EA"]
   ] as const;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company);
     await trx
       .insertInto("unitOfMeasure")

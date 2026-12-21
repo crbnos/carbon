@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Group, Object3D } from "three";
 import { GLTFLoader, MeshoptDecoder } from "three-stdlib";
+import { disposeObject } from "./dispose";
 import type { AssemblyGraph } from "./types";
 
 export type UseAssemblyResult = {
@@ -125,19 +126,4 @@ export function useAssembly(
   }, [scene]);
 
   return { scene, nodesById, graph, isLoading, error };
-}
-
-function disposeObject(root: Object3D) {
-  root.traverse((object) => {
-    const mesh = object as {
-      geometry?: { dispose: () => void };
-      material?: { dispose: () => void } | { dispose: () => void }[];
-    };
-    mesh.geometry?.dispose();
-    if (Array.isArray(mesh.material)) {
-      for (const material of mesh.material) material.dispose();
-    } else {
-      mesh.material?.dispose();
-    }
-  });
 }

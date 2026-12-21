@@ -117,14 +117,16 @@ export default function DepreciationRunDetailRoute() {
     runAmountByAsset.set(line.fixedAssetId, before + Number(line.amount));
   }
 
+  // Each row is its own grid, so every track but the name is fixed to keep
+  // the columns aligned with the header.
   const gridCols = taxDepreciationEnabled
-    ? "grid-cols-[auto_100px_1fr_1fr_120px_120px_120px_120px_120px]"
-    : "grid-cols-[auto_100px_1fr_1fr_120px_120px_120px_120px]";
+    ? "grid-cols-[auto_100px_100px_minmax(120px,1fr)_120px_120px_120px_120px_120px]"
+    : "grid-cols-[auto_100px_100px_minmax(120px,1fr)_120px_120px_120px_120px]";
   // The columns are fixed-width money; below this the table scrolls sideways
   // instead of crushing the asset names.
   const minTableWidth = taxDepreciationEnabled
-    ? "min-w-[980px]"
-    : "min-w-[860px]";
+    ? "min-w-[1072px]"
+    : "min-w-[940px]";
 
   return (
     <DocumentPage

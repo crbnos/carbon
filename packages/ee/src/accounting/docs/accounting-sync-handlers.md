@@ -26,6 +26,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration (`getPeriodExternalGlSyncReadiness`).
 - Voiding a synced invoice or bill voids the provider's copy on Rillet and Xero only (`pushXeroVoids`).
+- A files operation sends nothing once `sendAttachments` is off or the document is voided, and a storage failure other than a missing file fails it instead of refusing the file (`AttachmentSyncerBase`).
 
 ## Where to start reading
 
@@ -51,6 +52,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - Service Revenue — a service job's invoice line takes its posted Service Revenue account (`serviceRevenueAccountId`), not the Sales account.
 - externalIntegrationMapping — the one store of external ids: one row per entity type, entity, integration and company; an external id is unique unless `allowDuplicateExternalId`. Besides the entity types it holds `employeeVendor`, `merchant`, `dimension`, `dimensionValue`, `taxCode`, `salesItem` and `shippingItem` rows.
 - Card charges as provider objects — a Charge with a supplier, or a Credit, syncs as the provider's native card charge (`isDocBackedCharge`) and its journal is `DOC_BACKED`. Payment, Cashback, Repayment and a Charge with no supplier push as journals. A charge's posting and VOID journals are found through journal lines with `documentType` Charge, never `charge.journalId`, so the void is never pushed twice.
+- Files — with `sendAttachments` on (missing is off), a document push that closes Completed queues its files as `invoiceAttachments` or `billAttachments`, one row per document (`getAttachmentFollowUp`, `core/attachments.ts`). A refused file is a Warning `ATTACHMENT_REFUSED`, a grant without the file scope `ATTACHMENT_SCOPE_MISSING`; the document's own row stays Completed. A bill's files are those uploaded to it (its `document` rows) and those in its own folder, never the rest of the supplier interaction's shared folder (`selectBillFiles`). "Send files for earlier documents" queues the rest from `sendAttachmentsFrom`, voided documents left out (`accounting-attachment-backfill.ts`).
 - Payment sync-back — when a family is in `documents` mode (`isPaymentSyncbackEnabled`), provider payments pull back as a Draft that is then posted, and Carbon-born Posted payments push. A payment with a mapping is provider-known and never pushed back.
 
 ### Provider wire facts
@@ -60,6 +62,7 @@ Xero:
 - `Idempotency-Key` is forgotten after six minutes, sooner than a Retry. A document an earlier attempt may have created is first looked up by the reference Carbon writes (`recoverInvoice`, `recoverPayment`).
 - A payment's `Account` must be a BANK-type account; a mapped code that is not one parks a Warning (`providers/xero/entities/payment.ts`).
 - `Reference` is dropped on an ACCPAY invoice, so a reimbursement's create recovery keys on `InvoiceNumber` (`providers/xero/entities/reimbursement.ts`).
+- Files: at most 10 per invoice or bill, each under 10 MB; an oversized upload can drop the connection, so size is checked first. A file already on the document by name is not sent again, and there is no delete (`providers/xero/entities/attachments.ts`).
 
 Rillet:
 
@@ -104,7 +107,7 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Design records
 
-- Reconciler: `.ai/specs/2026-08-12-accounting-sync-reconciler-unification.md`
+- Reconciler: `.ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md`
 - Documents: `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`
 - Rules: `.claude/rules/event-system.md`
 - Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`

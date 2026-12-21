@@ -11,7 +11,7 @@ export async function printed(
   document: ReactElement
 ): Promise<{ lines: string[]; images: number }> {
   const pdf = await getDocumentProxy(
-    new Uint8Array(await renderToBuffer(document as never))
+    new Uint8Array(await renderToBuffer(document))
   );
   const { text } = await extractText(pdf);
   let images = 0;

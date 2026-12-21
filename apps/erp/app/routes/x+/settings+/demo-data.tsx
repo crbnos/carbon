@@ -68,8 +68,10 @@ export async function action({ request }: ActionFunctionArgs) {
     // Replaces this company's data with a demo dataset. The job snapshots first
     // so it can be reverted; the snapshot is also what makes the wipe safe.
     case "apply": {
-      const datasetKey = String(formData.get("datasetKey") ?? "");
-      if (!datasetKey || !datasetKeys().includes(datasetKey as never)) {
+      const datasetKey = datasetKeys().find(
+        (key) => key === formData.get("datasetKey")
+      );
+      if (!datasetKey) {
         return { success: false, message: "Choose a demo dataset" };
       }
 
@@ -146,17 +148,19 @@ export async function action({ request }: ActionFunctionArgs) {
     // Mirrors Backups' purgeAndRestore. No finalize first: apply overwrites a
     // failed marker, and a snapshot-guard failure never recorded a snapshot.
     case "purgeAndApply": {
-      const datasetKey = String(formData.get("datasetKey") ?? "");
+      const datasetKey = datasetKeys().find(
+        (key) => key === formData.get("datasetKey")
+      );
       const current = await getCompanyTemplateRun(client, companyId);
       const failed = current.data;
       if (
         !failed ||
         !templateRunId ||
+        !datasetKey ||
         failed.templateRunId !== templateRunId ||
         failed.status !== "failed" ||
         failed.reason !== "scope-violations" ||
-        failed.datasetKey !== datasetKey ||
-        !datasetKeys().includes(datasetKey as never)
+        failed.datasetKey !== datasetKey
       ) {
         return {
           success: false,

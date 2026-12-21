@@ -2,39 +2,25 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import { createWorkflowCatalog } from "@carbon/ee/workflows";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { createWorkflowServices } from "./services";
+import { routeAction } from "./services";
 
-function services() {
-  return createWorkflowServices({
-    // Never reached: both refusals return before any executor runs.
-    client: {} as SupabaseClient<Database>,
-    catalog: createWorkflowCatalog(),
-    companyId: "co1",
-    companyGroupId: "cg1",
-    ownerId: "u1",
-    permissions: {},
-    runId: "run1",
-    workflowId: "wf1"
-  });
-}
+const catalog = createWorkflowCatalog();
 
-describe("runAction", () => {
+describe("routeAction", () => {
   // Routing off the id's shape would send this to the update executor, which
   // would write to a table no action declared.
-  it("refuses an unknown id that merely looks like an update", async () => {
-    expect(await services().runAction("madeUp.update", {})).toEqual({
-      ok: false,
+  it("refuses an unknown id that merely looks like an update", () => {
+    expect(routeAction(catalog, "madeUp.update", undefined)).toEqual({
+      run: "refuse",
       error: "This step is no longer available."
     });
   });
 
-  it("refuses a create when the app has installed no dispatcher", async () => {
-    expect(await services().runAction("job.create", {})).toEqual({
-      ok: false,
+  it("refuses a create when the app has installed no dispatcher", () => {
+    expect(routeAction(catalog, "job.create", undefined)).toEqual({
+      run: "refuse",
       error: "This step is not available in this environment."
     });
   });

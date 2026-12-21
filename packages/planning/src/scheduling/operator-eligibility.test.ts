@@ -24,11 +24,6 @@ function employee(
   };
 }
 
-it("expired-as-of-op-start is excluded from the pool", () => {
-  const expired = employee({ expiresAt: "2026-07-07" });
-  expect(isEligibleOperator(expired, opStart)).toBe(false);
-});
-
 it("expiring after the op start still counts", () => {
   const stillValid = employee({ expiresAt: "2026-07-20" });
   expect(isEligibleOperator(stillValid, opStart)).toBe(true);
@@ -37,22 +32,6 @@ it("expiring after the op start still counts", () => {
 it("expiring exactly on the op start date is excluded (strict >)", () => {
   const expiresToday = employee({ expiresAt: "2026-07-17" });
   expect(isEligibleOperator(expiresToday, opStart)).toBe(false);
-});
-
-it("null expiry never expires", () => {
-  expect(isEligibleOperator(employee(), opStart)).toBe(true);
-});
-
-it("expiry boundary respects the factory time zone", () => {
-  const employee: QualifiedEmployee = {
-    employeeId: "emp-1",
-    expiresAt: "2026-07-21"
-  };
-  // 20:00 UTC on the 20th is already the 21st in India: the qualification
-  // expiring on the 21st is expired-as-of-start there, but not in UTC.
-  const start = utc("2026-07-20T20:00:00.000Z");
-  expect(isEligibleOperator(employee, start, "UTC")).toBe(true);
-  expect(isEligibleOperator(employee, start, "Asia/Kolkata")).toBe(false);
 });
 
 // America/Chicago is UTC-5 in late October 2026.

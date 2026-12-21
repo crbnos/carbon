@@ -287,6 +287,81 @@ function documentMarkdown(doc: JSONContent): string {
     .trim();
 }
 
+// `@[RW-010]`: a part named by its number. CommonMark leaves a bracket with no
+// link definition as text, so the parsed document still holds it verbatim.
+const PART_REF = /@\[([^[\]\n]+)\]/g;
+
+const isCode = (node: JSONContent) =>
+  node.marks?.some((mark) => mark.type === "code") ?? false;
+
+/** Every text node outside code, depth first. */
+function eachProseText(node: JSONContent, visit: (text: string) => void) {
+  if (node.type === "codeBlock") return;
+  if (node.type === "text") {
+    if (node.text && !isCode(node)) visit(node.text);
+    return;
+  }
+  for (const child of node.content ?? []) eachProseText(child, visit);
+}
+
+/**
+ * The part numbers a document names as `@[number]`, each once, in the order
+ * they first appear. Text in code is code, not a reference, and blank
+ * brackets (`@[ ]`) name nothing.
+ */
+export function partMentionRefs(doc: JSONContent): string[] {
+  const refs = new Set<string>();
+  eachProseText(doc, (text) => {
+    for (const match of text.matchAll(PART_REF)) {
+      const ref = match[1]!.trim();
+      if (ref) refs.add(ref);
+    }
+  });
+  return [...refs];
+}
+
+/**
+ * The document with each `@[number]` it has a part for turned into the part
+ * link the editor's `@` writes. A number missing from `parts` stays as text.
+ */
+export function linkPartMentions(
+  doc: JSONContent,
+  parts: ReadonlyMap<string, { id: string; label: string }>
+): JSONContent {
+  const linkText = (node: JSONContent): JSONContent[] => {
+    const text = node.text ?? "";
+    const pieces: JSONContent[] = [];
+    let from = 0;
+    for (const match of text.matchAll(PART_REF)) {
+      const part = parts.get(match[1]!.trim());
+      if (!part) continue;
+      if (match.index > from) {
+        pieces.push({ ...node, text: text.slice(from, match.index) });
+      }
+      pieces.push({
+        type: "mention",
+        attrs: { id: part.id, label: part.label, mentionSuggestionChar: "@" }
+      });
+      from = match.index + match[0].length;
+    }
+    if (from === 0) return [node];
+    if (from < text.length) pieces.push({ ...node, text: text.slice(from) });
+    return pieces;
+  };
+  const walk = (node: JSONContent): JSONContent => {
+    if (node.type === "codeBlock" || !node.content) return node;
+    return {
+      ...node,
+      content: node.content.flatMap((child) =>
+        child.type === "text" && !isCode(child)
+          ? linkText(child)
+          : [walk(child)]
+      )
+    };
+  };
+  return walk(doc);
+}
+
 /**
  * Rich text in one place: give it a stored document, a document encoded as
  * text, or text, and ask for the form you need.

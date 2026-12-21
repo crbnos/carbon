@@ -3,9 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-
-/** Postgres foreign-key violation. */
-const FK_VIOLATION = "23503";
+import { classify } from "./database-error.ts";
 
 /**
  * The API key no longer exists. `apiKeyRateLimit.apiKeyId` is
@@ -49,7 +47,7 @@ export async function checkApiKeyRateLimit(
   });
 
   if (error) {
-    if (error.code === FK_VIOLATION) throw new ApiKeyNotFoundError();
+    if (classify(error)?.kind === "noMatch") throw new ApiKeyNotFoundError();
     // Supabase hands back a plain object, not an Error. Throwing it raw reached
     // React Router's resource-route fallback, which stringified it to the
     // literal "[object Object]" — wrap it so the failure is legible.

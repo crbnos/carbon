@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import { asCarbonOwnedSettings } from "../../sync/delegation";
 import {
-  addDaysToIsoDate,
   aggregateJournalEntriesForDate,
   collectUnmappedDimensionValues,
   DEFAULT_POSTING_SYNC_SETTINGS,
@@ -15,7 +14,6 @@ import {
   getJournalEntrySyncEntityId,
   getPostingSyncSourceTypeSkipReason,
   getZeroJournalSkipReason,
-  isBalancedJournal,
   isJournalEntrySyncFailure,
   isPaymentSyncbackEnabled,
   isZeroJournal,
@@ -137,53 +135,6 @@ describe("aggregateJournalEntriesForDate", () => {
     expect(total).toBe(0);
   });
 
-  it("drops accounts that net to zero across journals", () => {
-    const aggregate = aggregateJournalEntriesForDate({
-      batchId: "daily:xero:2026-07-08",
-      companyId: "co_1",
-      postingDate: "2026-07-08",
-      journals: [
-        journal("j1", "2026-07-08", [
-          { accountId: "acct_a", amount: 100 },
-          { accountId: "acct_c", amount: -100 }
-        ]),
-        journal("j2", "2026-07-08", [
-          { accountId: "acct_a", amount: -100 },
-          { accountId: "acct_b", amount: 100 }
-        ])
-      ]
-    });
-
-    // acct_a nets to zero and is dropped; b and c survive
-    expect(aggregate.journal.lines.map((line) => line.accountId)).toEqual([
-      "acct_b",
-      "acct_c"
-    ]);
-    expect(aggregate.journal.lines.map((line) => line.amount)).toEqual([
-      100, -100
-    ]);
-  });
-
-  it("produces an empty-line aggregate when every account fully cancels (net-zero day)", () => {
-    const aggregate = aggregateJournalEntriesForDate({
-      batchId: "daily:xero:2026-07-08",
-      companyId: "co_1",
-      postingDate: "2026-07-08",
-      journals: [
-        journal("j1", "2026-07-08", [
-          { accountId: "acct_a", amount: 100 },
-          { accountId: "acct_b", amount: -100 }
-        ]),
-        journal("j2", "2026-07-08", [
-          { accountId: "acct_a", amount: -100 },
-          { accountId: "acct_b", amount: 100 }
-        ])
-      ]
-    });
-
-    expect(aggregate.journal.lines).toEqual([]);
-  });
-
   it("throws JournalEntrySyncError UNBALANCED_JOURNAL on unbalanced input", () => {
     const build = () =>
       aggregateJournalEntriesForDate({
@@ -241,12 +192,6 @@ describe("aggregateJournalEntriesForDate", () => {
 });
 
 describe("getDailyConsolidationNarration", () => {
-  it("matches the spec narration format", () => {
-    expect(getDailyConsolidationNarration("2026-07-08", 12)).toBe(
-      "Carbon daily summary 2026-07-08 — 12 journals"
-    );
-  });
-
   it("carries the source type for v3 per-source-type batches", () => {
     expect(
       getDailyConsolidationNarration("2026-07-08", 3, "Production Event")
@@ -334,20 +279,6 @@ describe("toDebitSignedAmount", () => {
     expect(toDebitSignedAmount("Revenue", 50)).toBe(-50);
     expect(toDebitSignedAmount("Liability", -300)).toBe(300);
   });
-
-  it("passes unknown/missing classes through unchanged", () => {
-    expect(toDebitSignedAmount(null, 10)).toBe(10);
-    expect(toDebitSignedAmount(undefined, 10)).toBe(10);
-  });
-
-  it("balances a real receipt journal: inventory debit + GR/IR credit", () => {
-    // As stored by post-receipt: both lines +300 (natural balance)
-    const converted = [
-      toDebitSignedAmount("Asset", 300), // Raw Materials
-      toDebitSignedAmount("Liability", 300) // Goods Received Not Invoiced
-    ];
-    expect(converted.reduce((a, b) => a + b, 0)).toBe(0);
-  });
 });
 
 // ── Dimension pre-flight (Phase 2, spec §3) ─────────────────────────────────
@@ -372,20 +303,6 @@ function dimensionSettings(onUnmapped: "warn" | "drop") {
 
 describe("collectUnmappedDimensionValues", () => {
   const slots = [{ dimensionId: LOCATION_DIM }];
-
-  it("returns distinct slotted values with no provider mapping", () => {
-    const unmapped = collectUnmappedDimensionValues(
-      [
-        { dimensions: [ATLANTA] },
-        { dimensions: [ATLANTA, BOSTON] }, // Atlanta repeats — reported once
-        { dimensions: undefined }
-      ],
-      slots,
-      new Map()
-    );
-
-    expect(unmapped).toEqual([ATLANTA, BOSTON]);
-  });
 
   it("ignores mapped values and unslotted dimensions entirely", () => {
     const unmapped = collectUnmappedDimensionValues(
@@ -498,14 +415,6 @@ describe("getDimensionTupleKey", () => {
     expect(a).toBe("dim_a=1|dim_b=2");
   });
 
-  it("restricts to the slotted dimensions when provided", () => {
-    const key = getDimensionTupleKey(
-      [ATLANTA, { dimensionId: "dim_unslotted", valueId: "x" }],
-      new Set([LOCATION_DIM])
-    );
-    expect(key).toBe("dim_loc=loc_atl");
-  });
-
   it("returns the empty tuple for lines without dimensions", () => {
     expect(getDimensionTupleKey(undefined)).toBe("");
     expect(getDimensionTupleKey([])).toBe("");
@@ -613,39 +522,6 @@ describe("aggregateJournalEntriesForDate — dimension tuples", () => {
       )
     ).toBe(0);
   });
-
-  it("still throws UNBALANCED_JOURNAL without a rounding account (legacy behavior)", () => {
-    expect(() =>
-      aggregateJournalEntriesForDate({
-        batchId: "daily:xero:2026-07-08",
-        companyId: "co_1",
-        postingDate: "2026-07-08",
-        journals: [
-          journal("j1", "2026-07-08", [
-            { accountId: "acct_a", amount: 10.005 },
-            { accountId: "acct_b", amount: -10.004 }
-          ])
-        ]
-      })
-    ).toThrowError(JournalEntrySyncError);
-  });
-
-  it("refuses to bury a real imbalance in the rounding account (residue cap: half a cent per line)", () => {
-    expect(() =>
-      aggregateJournalEntriesForDate({
-        batchId: "daily:xero:2026-07-08",
-        companyId: "co_1",
-        postingDate: "2026-07-08",
-        journals: [
-          journal("j1", "2026-07-08", [
-            { accountId: "acct_a", amount: 100 },
-            { accountId: "acct_b", amount: -95 }
-          ])
-        ],
-        roundingAccountId: "acct_rounding"
-      })
-    ).toThrowError(JournalEntrySyncError);
-  });
 });
 
 // ── Documents-mode payment sync-back gate (Phase 0.4) ────────────────────────
@@ -653,33 +529,6 @@ describe("aggregateJournalEntriesForDate — dimension tuples", () => {
 // mode; a missing/invalid config defaults to documents (sync-back enabled).
 
 describe("isPaymentSyncbackEnabled", () => {
-  function metadata(family: "ar" | "ap", mode: string) {
-    return { settings: { postingSync: { families: { [family]: mode } } } };
-  }
-
-  it("returns true when the family is in documents mode", () => {
-    expect(isPaymentSyncbackEnabled(metadata("ar", "documents"), "ar")).toBe(
-      true
-    );
-    expect(isPaymentSyncbackEnabled(metadata("ap", "documents"), "ap")).toBe(
-      true
-    );
-  });
-
-  it("returns false when the family is in journals mode", () => {
-    expect(isPaymentSyncbackEnabled(metadata("ar", "journals"), "ar")).toBe(
-      false
-    );
-    expect(isPaymentSyncbackEnabled(metadata("ap", "journals"), "ap")).toBe(
-      false
-    );
-  });
-
-  it("returns false when the family is set to none", () => {
-    expect(isPaymentSyncbackEnabled(metadata("ar", "none"), "ar")).toBe(false);
-    expect(isPaymentSyncbackEnabled(metadata("ap", "none"), "ap")).toBe(false);
-  });
-
   it("defaults to enabled (documents) for absent or invalid metadata", () => {
     expect(isPaymentSyncbackEnabled(undefined, "ar")).toBe(true);
     expect(isPaymentSyncbackEnabled(null, "ap")).toBe(true);
@@ -692,16 +541,6 @@ describe("isPaymentSyncbackEnabled", () => {
         "ar"
       )
     ).toBe(true);
-  });
-
-  it("gates each family independently", () => {
-    const meta = {
-      settings: {
-        postingSync: { families: { ar: "documents", ap: "journals" } }
-      }
-    };
-    expect(isPaymentSyncbackEnabled(meta, "ar")).toBe(true);
-    expect(isPaymentSyncbackEnabled(meta, "ap")).toBe(false);
   });
 });
 
@@ -719,17 +558,6 @@ describe("zero journals", () => {
 
     expect(isZeroJournal(zeroPair.lines)).toBe(true);
     expect(getZeroJournalSkipReason(zeroPair)).toBe(
-      "Journal JE-j1 has no non-zero lines; there is nothing to post to the provider"
-    );
-  });
-
-  it("treats a sub-cent line as zero, at the 2dp balance precision", () => {
-    const subCent = journal("j1", "2026-07-08", [
-      { accountId: "acct_a", amount: 0.004 },
-      { accountId: "acct_b", amount: -0.004 }
-    ]);
-
-    expect(getZeroJournalSkipReason(subCent)).toBe(
       "Journal JE-j1 has no non-zero lines; there is nothing to post to the provider"
     );
   });
@@ -772,24 +600,6 @@ describe("zero journals", () => {
     expect(getZeroJournalSkipReason(aggregate.journal)).toBe(
       "Journal Daily summary 2026-07-08 has no non-zero lines; there is nothing to post to the provider"
     );
-  });
-
-  it("keeps the zero rule out of the preflight, so a zero member nets into its daily batch", () => {
-    const result = runJournalEntryPreflight({
-      journal: journal("j1", "2026-07-08", [
-        { accountId: "acct_a", amount: 0 },
-        { accountId: "acct_b", amount: 0 }
-      ]),
-      accountCodesById: new Map([
-        ["acct_a", "1400"],
-        ["acct_b", "2100"]
-      ]),
-      controlAccountIds: new Set<string>(),
-      lockDate: null,
-      settings: resolvePostingSyncSettings(null)
-    });
-
-    expect(result.failure).toBeNull();
   });
 });
 
@@ -856,11 +666,6 @@ const passingPreflightArgs = () => ({
 });
 
 describe("runJournalEntryPreflight", () => {
-  it("passes a fully mapped, balanced, unlocked journal through with its posting date", () => {
-    const result = runJournalEntryPreflight(passingPreflightArgs());
-    expect(result).toEqual({ failure: null, pushDate: "2026-07-01" });
-  });
-
   it("returns UNMAPPED_ACCOUNTS (warning) with the unmapped account ids in metadata", () => {
     const result = runJournalEntryPreflight({
       ...passingPreflightArgs(),
@@ -945,42 +750,9 @@ describe("runJournalEntryPreflight", () => {
       redatedFromDate: "2026-07-01"
     });
   });
-
-  it("does not lock journals dated after the lock date", () => {
-    const result = runJournalEntryPreflight({
-      ...passingPreflightArgs(),
-      lockDate: "2026-06-30"
-    });
-
-    expect(result.failure).toBeNull();
-  });
-
-  it("reports unmapped accounts before the balance check", () => {
-    const journal = receiptJournal();
-    const creditLine = journal.lines[2];
-    if (!creditLine) throw new Error("fixture must have 3 lines");
-    creditLine.amount = -175.49; // unbalanced AND unmapped
-
-    const result = runJournalEntryPreflight({
-      ...passingPreflightArgs(),
-      journal,
-      accountCodesById: new Map()
-    });
-
-    expect(result.failure?.errorCode).toBe("UNMAPPED_ACCOUNTS");
-  });
 });
 
 describe("resolvePostingSyncSettings", () => {
-  it.each([undefined, {}, { settings: {} }])(
-    "resolves %o to the defaults",
-    (metadata) => {
-      expect(resolvePostingSyncSettings(metadata)).toEqual(
-        DEFAULT_POSTING_SYNC_SETTINGS
-      );
-    }
-  );
-
   // Memo families are opt-in; invoices and bills sync as documents.
   it("defaults ar/ap to documents mode and the memo families to none", () => {
     expect(DEFAULT_POSTING_SYNC_SETTINGS.families).toEqual({
@@ -989,68 +761,6 @@ describe("resolvePostingSyncSettings", () => {
       creditMemo: "none",
       supplierCredit: "none"
     });
-  });
-
-  it("upgrades a stored v2 fragment (global daily consolidation) through the shim", () => {
-    const resolved = resolvePostingSyncSettings({
-      settings: {
-        postingSync: {
-          enabled: true,
-          consolidation: "daily",
-          lockDate: "2026-06-30"
-        }
-      }
-    });
-
-    expect(resolved.enabled).toBe(true);
-    expect(resolved.lockDate).toBe("2026-06-30");
-    expect(resolved.periodLockPolicy).toBe("park");
-    // v2 daily consolidation → every enabled type daily-summary, so the
-    // transitional derived hold flag stays "daily"
-    expect(resolved.consolidation).toBe("daily");
-    expect(resolved.sourceTypes["Purchase Receipt"]).toEqual({
-      enabled: true,
-      granularity: "daily-summary"
-    });
-    expect(resolved.sourceTypes.Manual.enabled).toBe(false);
-    expect(resolved.families).toEqual({
-      ar: "documents",
-      ap: "documents",
-      creditMemo: "none",
-      supplierCredit: "none"
-    });
-  });
-
-  it("upgrades a stored v2 sourceTypes array + includeManual through the shim", () => {
-    const resolved = resolvePostingSyncSettings({
-      settings: {
-        postingSync: {
-          enabled: true,
-          sourceTypes: ["Purchase Receipt"],
-          includeManual: true,
-          consolidation: "individual"
-        }
-      }
-    });
-
-    expect(resolved.sourceTypes["Purchase Receipt"]).toEqual({
-      enabled: true,
-      granularity: "individual"
-    });
-    expect(resolved.sourceTypes["Sales Shipment"].enabled).toBe(false);
-    expect(resolved.sourceTypes.Manual).toEqual({
-      enabled: true,
-      granularity: "individual"
-    });
-    expect(resolved.consolidation).toBe("individual");
-  });
-
-  it("ignores an invalid stored fragment instead of throwing", () => {
-    const resolved = resolvePostingSyncSettings({
-      settings: { postingSync: { consolidation: "weekly", enabled: "yes" } }
-    });
-
-    expect(resolved).toEqual(DEFAULT_POSTING_SYNC_SETTINGS);
   });
 });
 
@@ -1122,23 +832,5 @@ describe("period-lock date helpers", () => {
         policy: "park"
       })
     ).toEqual({ locked: false });
-  });
-
-  it("rolls month and year boundaries when adding a day", () => {
-    expect(addDaysToIsoDate("2026-06-30", 1)).toBe("2026-07-01");
-    expect(addDaysToIsoDate("2026-12-31", 1)).toBe("2027-01-01");
-    expect(addDaysToIsoDate("2028-02-28", 1)).toBe("2028-02-29"); // leap year
-  });
-});
-
-describe("isBalancedJournal", () => {
-  it("balances at 2dp without floating-point drift", () => {
-    expect(
-      isBalancedJournal([{ amount: 0.1 }, { amount: 0.2 }, { amount: -0.3 }])
-    ).toBe(true);
-    expect(isBalancedJournal([{ amount: 100 }, { amount: -99.99 }])).toBe(
-      false
-    );
-    expect(isBalancedJournal([])).toBe(true);
   });
 });

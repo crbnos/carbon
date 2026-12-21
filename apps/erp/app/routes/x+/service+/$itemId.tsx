@@ -30,7 +30,7 @@ import { ResizablePanels } from "~/components/Layout";
 import { flattenTree } from "~/components/TreeView";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
 import {
-  getItemTaxable,
+  getItemFlags,
   getMakeMethodByIdOnce,
   getMakeMethodsOnce,
   streamItemSupersession
@@ -62,7 +62,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");
 
-  const taxable = getItemTaxable(client, itemId, companyId);
+  const taxable = getItemFlags(client, itemId, companyId);
 
   const { supersession, supersededBy } = streamItemSupersession(
     client,

@@ -19,7 +19,7 @@ import {
   shipFiveParts,
   type UnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { seed, USER, unwrap } from "@tests/helpers/company";
+import { seed, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -49,7 +49,7 @@ async function orderParts(
   }: { conversionFactor?: number; service?: boolean } = {}
 ) {
   const purchaseOrderId = `${f.prefix}-po`;
-  const line = await seed(f, async (trx) => {
+  const line = await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -257,7 +257,7 @@ async function invoiceAtNoPrice(
   }: { key?: string; quantity?: number; createdAt?: string } = {}
 ) {
   const invoiceId = `${f.prefix}-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -328,7 +328,7 @@ async function postInvoice(
   unitPrice: number
 ) {
   const invoiceId = `${f.prefix}-after-cutover`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -390,7 +390,7 @@ async function enable(
   lines: { account: AccountName; debit: number; credit: number }[]
 ) {
   await moveBeforeCutover(f);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("purchaseInvoice")
       // Due before today: the list shows it Overdue, as such old invoices
@@ -435,7 +435,7 @@ async function priceAfterCutover(
   invoiceId: string,
   unitPrice: number
 ) {
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("purchaseInvoiceLine")
       .set({ supplierUnitPrice: unitPrice })
@@ -555,7 +555,7 @@ async function indirectCostAccount(f: Fixture) {
 /** A supplier payment of `amount` applied to the invoice, posted. */
 async function paySupplier(f: Fixture, invoiceId: string, amount: number) {
   const paymentId = `${f.prefix}-supplier-payment`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -755,7 +755,7 @@ test("previews that an offset account is required when the company has no Migrat
     { account: "retained-earnings", debit: 0, credit: 40 }
   ]);
   await priceAfterCutover(f, invoiceId, 9);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ migrationClearingAccount: null })
@@ -959,7 +959,7 @@ test("adds each line's amount to its own asset's cost when no purchase order nam
   });
   await enable(f, []);
   // After it: the lines are priced 100 and 200 (the mill) and 500 (the lathe).
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     for (const [index, price] of [100, 200, 500].entries()) {
       await trx
         .updateTable("purchaseInvoiceLine")
@@ -979,12 +979,24 @@ test("adds each line's amount to its own asset's cost when no purchase order nam
   // Each asset takes its own lines, not every line on the class's account.
   const assets = await f.db
     .selectFrom("fixedAsset")
-    .select(["id", "status", "acquisitionCost"])
+    .select(["id", "status", "acquisitionCost", "depreciationStartDate"])
     .where("companyId", "=", f.companyId)
     .execute();
+  // Active at cost, and not in service: nothing depreciates until a person
+  // places each asset in service.
   expect(Object.fromEntries(assets.map((asset) => [asset.id, asset]))).toEqual({
-    [mill]: { id: mill, status: "Active", acquisitionCost: 300 },
-    [lathe]: { id: lathe, status: "Active", acquisitionCost: 500 }
+    [mill]: {
+      id: mill,
+      status: "Active",
+      acquisitionCost: 300,
+      depreciationStartDate: null
+    },
+    [lathe]: {
+      id: lathe,
+      status: "Active",
+      acquisitionCost: 500,
+      depreciationStartDate: null
+    }
   });
   expect(await glBalance(f, "fixed-assets")).toBeCloseTo(800, 6);
 });
@@ -1173,7 +1185,7 @@ test("accrues the units a line closed short will never receive", async ({
 }) => {
   const f = await createUnbookedCompany(db);
   const { order, invoiceId } = await halfReceived(f);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("purchaseOrderLine")
       .set({ receivedComplete: true })
@@ -1205,7 +1217,7 @@ test("does not take an amount finer than the invoice's currency for a payment", 
   // 5 at 2.00098 is 10.0049 in a currency at 0.75 to the base one: 13.3399,
   // of which 10.00 (13.3333) can be paid.
   await priceAfterCutover(f, invoiceId, 2.00098);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("purchaseInvoice")
       .set({ exchangeRate: 0.75 })
@@ -1233,7 +1245,7 @@ test("refuses an invoice whose freight is on no line it can post", async ({
   await receive(f, order);
   const invoiceId = await invoiceAtNoPrice(f, order);
   await enable(f, []);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("purchaseInvoiceDelivery")
       .set({ supplierShippingCost: 20 })
@@ -1265,7 +1277,7 @@ test("refuses an asset disposed since the invoice", async ({ db }) => {
   await enable(f, []);
   await receive(f, order);
   await priceAfterCutover(f, invoiceId, 1100);
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("fixedAsset")
       .set({ status: "Disposed" })
