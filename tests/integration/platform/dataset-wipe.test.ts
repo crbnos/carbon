@@ -9,10 +9,20 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import {
   applyDatasetTiers,
+  type Ctx,
   DATASETS,
   resolveCompanyTimeZone
 } from "@carbon/database/datasets";
+import { today } from "@internationalized/date";
 import { seedCompanyReferenceData } from "@packages/database/src/datasets/bootstrap";
+import { createItem } from "@packages/database/src/datasets/helpers/items";
+import {
+  insertId,
+  insertRow,
+  one,
+  quote
+} from "@packages/database/src/datasets/sql";
+import { buildCtx } from "@packages/database/src/datasets/types";
 import { expect, test as base } from "@tests/helpers/test";
 import { type Kysely, sql } from "kysely";
 import type { PoolClient } from "pg";
@@ -40,10 +50,24 @@ const test = base.extend("demo", async ({ transaction: { db, client } }) => {
       wipeFirst,
       tiers
     });
+  /** The dataset helpers' handle on the company, for rows a tier would write. */
+  const ctx = async () => {
+    const timeZone = await resolveCompanyTimeZone(pg, company.companyId);
+    return buildCtx(
+      pg,
+      company.companyId,
+      USER,
+      DATASETS.satellite,
+      today(timeZone),
+      timeZone,
+      () => undefined
+    );
+  };
   return {
     db,
     company,
     other,
+    ctx,
     wipe: () => run(true, []),
     apply: () => run(false, null)
   };
@@ -152,7 +176,10 @@ const count = async (
     | "taxLedger"
     | "paymentRequest"
     | "purchaseInvoice"
-    | "payment",
+    | "payment"
+    | "lease"
+    | "rentalAgreement"
+    | "revenueRecognitionSchedule",
   companyId: string
 ) => {
   const row = await db
@@ -309,6 +336,156 @@ for (const status of ["Planned", "Paid"] as const) {
   });
 }
 
+type OverrideScope = "customer" | "customerType" | "allCustomers";
+
+function seedOverrides(...scopes: OverrideScope[]) {
+  return async (ctx: Ctx): Promise<void> => {
+    const item = await createItem(ctx, {
+      readableId: "PRICE-WIPE-1",
+      name: "PRICE-WIPE-1",
+      type: "Part"
+    });
+    for (const [index, scope] of scopes.entries()) {
+      const name = `Price Wipe ${index + 1}`;
+      const target =
+        scope === "customer"
+          ? { customerId: await insertId(ctx, "customer", { name }) }
+          : scope === "customerType"
+            ? { customerTypeId: await insertId(ctx, "customerType", { name }) }
+            : {};
+      const overrideId = await insertId(ctx, "customerItemPriceOverride", {
+        itemId: item.id,
+        ...target
+      });
+      await insertRow(ctx, "customerItemPriceOverrideBreak", {
+        customerItemPriceOverrideId: overrideId,
+        quantity: 1,
+        overridePrice: 10
+      });
+    }
+  };
+}
+
+async function twoShifts(ctx: Ctx): Promise<string[]> {
+  return [
+    await insertId(ctx, "shift", {
+      name: "Day",
+      startTime: "06:00",
+      endTime: "14:00",
+      locationId: ctx.locationId
+    }),
+    await insertId(ctx, "shift", {
+      name: "Evening",
+      startTime: "14:00",
+      endTime: "22:00",
+      locationId: ctx.locationId
+    })
+  ];
+}
+
+async function seedTwoShiftAssignments(ctx: Ctx): Promise<void> {
+  const workCenterId = await insertId(ctx, "workCenter", {
+    name: "Assembly",
+    locationId: ctx.locationId
+  });
+  for (const shiftId of await twoShifts(ctx)) {
+    await insertRow(ctx, "peopleAssignment", {
+      locationId: ctx.locationId,
+      workCenterId,
+      employeeId: ctx.userId,
+      date: DATE,
+      shiftId
+    });
+  }
+}
+
+async function seedTwoShiftAbsences(ctx: Ctx): Promise<void> {
+  for (const shiftId of await twoShifts(ctx)) {
+    await insertRow(ctx, "peopleAbsence", {
+      employeeId: ctx.userId,
+      date: DATE,
+      shiftId
+    });
+  }
+}
+
+// One scrap of two lots: its rows share the idempotency key.
+async function seedScrapOfTwoLots(ctx: Ctx): Promise<void> {
+  const item = await createItem(ctx, {
+    readableId: "SCRAP-WIPE-1",
+    name: "SCRAP-WIPE-1",
+    type: "Part",
+    trackingType: "Batch"
+  });
+  const reason = await one<{ id: string }>(
+    ctx.client,
+    `SELECT id FROM "scrapReason" WHERE "companyId" = $1 ORDER BY id LIMIT 1`,
+    [ctx.companyId]
+  );
+  for (const readableId of ["LOT-1", "LOT-2"]) {
+    const trackedEntityId = await insertId(ctx, "trackedEntity", {
+      itemId: item.id,
+      readableId,
+      quantity: 5,
+      sourceDocument: "Item",
+      sourceDocumentId: item.id
+    });
+    await insertRow(ctx, "jobMaterialScrap", {
+      jobMaterialId: "scrap-wipe-material",
+      jobOperationId: "scrap-wipe-operation",
+      itemId: item.id,
+      trackedEntityId,
+      quantity: 1,
+      scrapReasonId: reason.id,
+      replacement: "Shelf",
+      idempotencyKey: "scrap-wipe"
+    });
+  }
+}
+
+// Nulling the foreign key gives these rows one index key, so the wipe deletes
+// them before its FK-nulling pass.
+test.for([
+  [
+    "two customers' overrides on one item",
+    "customerItemPriceOverride",
+    seedOverrides("customer", "customer")
+  ],
+  [
+    "a customer's and a customer type's override on one item",
+    "customerItemPriceOverride",
+    seedOverrides("customer", "customerType")
+  ],
+  [
+    "a customer's and an all-customers override on one item",
+    "customerItemPriceOverride",
+    seedOverrides("customer", "allCustomers")
+  ],
+  ["one scrap of two lots", "jobMaterialScrap", seedScrapOfTwoLots],
+  [
+    "a person's assignments to two shifts on one day",
+    "peopleAssignment",
+    seedTwoShiftAssignments
+  ],
+  [
+    "a person's absences from two shifts on one day",
+    "peopleAbsence",
+    seedTwoShiftAbsences
+  ]
+] as const)("wipes %s", async ([, table, seed], { demo: { ctx, wipe } }) => {
+  const handle = await ctx();
+  await seed(handle);
+
+  await wipe();
+
+  const left = await one<{ count: number }>(
+    handle.client,
+    `SELECT count(*)::int AS count FROM ${quote(table)} WHERE "companyId" = $1`,
+    [handle.companyId]
+  );
+  expect(left.count).toBe(0);
+});
+
 test("reverses the documents' posted journals and deletes their tax ledger rows", async ({
   demo: { db, company, other, wipe, apply }
 }) => {
@@ -356,4 +533,278 @@ test("reverses the documents' posted journals and deletes their tax ledger rows"
   expect(await balances()).toEqual([]);
   expect(await count(db, "taxLedger", company.companyId)).toBe(0);
   expect(await count(db, "taxLedger", other.companyId)).toBe(1);
+});
+
+type LeaseDocument = {
+  documentType: "Lease" | "Rental Agreement";
+  documentId: string;
+};
+
+/** A Posted journal of two natural-signed legs that name the document. Given
+ *  the journal it reverses, it marks that one Reversed, as Reverse Run does. */
+async function postJournal(
+  db: Db,
+  company: Company,
+  sourceType: "Lease" | "Lease Run",
+  document: LeaseDocument,
+  amount: number,
+  reversalOfId: string | null = null
+) {
+  const { companyId, companyGroupId } = company;
+  const account = await db
+    .selectFrom("account")
+    .select("id")
+    .where("companyGroupId", "=", companyGroupId)
+    .where("isGroup", "=", false)
+    .orderBy("number")
+    .executeTakeFirstOrThrow();
+  const journalEntryId = `JE-WIPE-${sourceType}${reversalOfId ? "-REV" : ""}`;
+  const { id } = await db
+    .insertInto("journal")
+    .values({
+      journalEntryId,
+      sourceType,
+      status: "Posted",
+      postingDate: "2026-01-31",
+      reversalOfId,
+      companyId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto("journalLine")
+    .values(
+      [1, 2].map((leg) => ({
+        journalId: id,
+        accountId: account.id,
+        amount,
+        ...document,
+        journalLineReference: `${journalEntryId}-${leg}`,
+        companyId
+      }))
+    )
+    .execute();
+  if (reversalOfId) {
+    await db
+      .updateTable("journal")
+      .set({ status: "Reversed", reversedById: id })
+      .where("id", "=", reversalOfId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+  return id;
+}
+
+/** What the lines naming that kind of document add up to in the GL, which
+ *  counts Posted and Reversed journals: they survive the wipe, and a voided
+ *  one nets to zero. */
+async function ledgerBalance(
+  db: Db,
+  companyId: string,
+  documentType: LeaseDocument["documentType"]
+) {
+  const { balance } = await db
+    .selectFrom("journalLine")
+    .innerJoin("journal", "journal.id", "journalLine.journalId")
+    .select((eb) =>
+      eb.fn
+        .coalesce(eb.fn.sum<string>("journalLine.amount"), eb.lit(0))
+        .as("balance")
+    )
+    .where("journalLine.companyId", "=", companyId)
+    .where("journalLine.documentType", "=", documentType)
+    .where("journal.status", "in", ["Posted", "Reversed"])
+    .executeTakeFirstOrThrow();
+  return Number(balance);
+}
+
+// A lessee lease's schedule rows name the lease and its schedule line together
+// (revenueRecognitionSchedule_lease_pairing_check), and a posted lease run's
+// lines restrict deleting them. The lease's journals outlive it.
+test("wipes an activated lessee lease with a posted lease run, and voids its journals", async ({
+  demo: { db, company, wipe }
+}) => {
+  const { companyId } = company;
+  const periodEnd = "2026-01-31";
+  const account = await db
+    .selectFrom("account")
+    .select("id")
+    .where("companyGroupId", "=", company.companyGroupId)
+    .where("isGroup", "=", false)
+    .orderBy("number")
+    .executeTakeFirstOrThrow();
+  const supplier = await db
+    .insertInto("supplier")
+    .values({ name: "Lessor", companyId })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const lease = await db
+    .insertInto("lease")
+    .values({
+      leaseId: "LSE-WIPE",
+      status: "Active",
+      supplierId: supplier.id,
+      commencementDate: "2026-01-01",
+      invoiceFromDate: "2026-01-01",
+      discountRate: 6,
+      currencyCode: "USD",
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const document = { documentType: "Lease", documentId: lease.id } as const;
+  await postJournal(db, company, "Lease", document, 1000);
+  const runJournalId = await postJournal(
+    db,
+    company,
+    "Lease Run",
+    document,
+    90
+  );
+  const leaseLine = await db
+    .insertInto("leaseLine")
+    .values({
+      leaseId: lease.id,
+      description: "Office space",
+      paymentAmount: 100,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const scheduleLine = await db
+    .insertInto("leaseScheduleLine")
+    .values({
+      leaseId: lease.id,
+      leaseLineId: leaseLine.id,
+      periodDate: periodEnd,
+      openingLiability: 1000,
+      paymentAmount: 100,
+      interestAmount: 5,
+      principalAmount: 95,
+      closingLiability: 905,
+      leaseCost: 100,
+      rouAmortization: 90,
+      closingRouAsset: 910,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const schedule = await db
+    .insertInto("revenueRecognitionSchedule")
+    .values({
+      type: "Amortization",
+      status: "Posted",
+      leaseId: lease.id,
+      leaseScheduleLineId: scheduleLine.id,
+      periodStart: "2026-01-01",
+      periodEnd,
+      scheduledDate: periodEnd,
+      amount: 90,
+      debitAccountId: account.id,
+      creditAccountId: account.id,
+      journalId: runJournalId,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const run = await db
+    .insertInto("revenueRecognitionRun")
+    .values({
+      runId: "LR-WIPE",
+      type: "Lease",
+      status: "Posted",
+      periodEnd,
+      journalId: runJournalId,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto("revenueRecognitionRunLine")
+    .values({
+      runId: run.id,
+      scheduleId: schedule.id,
+      amount: 90,
+      companyId,
+      createdBy: USER
+    })
+    .execute();
+
+  await wipe();
+
+  expect({
+    leases: await count(db, "lease", companyId),
+    schedules: await count(db, "revenueRecognitionSchedule", companyId),
+    leaseBalance: await ledgerBalance(db, companyId, "Lease")
+  }).toEqual({ leases: 0, schedules: 0, leaseBalance: 0 });
+});
+
+// The lessor side posts under the same two sources, but its lines name the
+// rental agreement.
+async function insertRentalAgreement(
+  db: Db,
+  companyId: string
+): Promise<LeaseDocument> {
+  await insertCustomer(db, companyId, null);
+  const customer = await db
+    .selectFrom("customer")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const location = await db
+    .selectFrom("location")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const { id } = await db
+    .insertInto("rentalAgreement")
+    .values({
+      rentalAgreementId: "RA-WIPE",
+      customerId: customer.id,
+      locationId: location.id,
+      startDate: "2026-01-01",
+      currencyCode: "USD",
+      discountRate: 6,
+      companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return { documentType: "Rental Agreement", documentId: id };
+}
+
+for (const sourceType of ["Lease", "Lease Run"] as const) {
+  test(`voids a rental agreement's ${sourceType} journal`, async ({
+    demo: { db, company, wipe }
+  }) => {
+    const { companyId } = company;
+    const agreement = await insertRentalAgreement(db, companyId);
+    await postJournal(db, company, sourceType, agreement, 500);
+    expect(await ledgerBalance(db, companyId, "Rental Agreement")).toBe(1000);
+
+    await wipe();
+
+    expect({
+      agreements: await count(db, "rentalAgreement", companyId),
+      balance: await ledgerBalance(db, companyId, "Rental Agreement")
+    }).toEqual({ agreements: 0, balance: 0 });
+  });
+}
+
+test("keeps a reversed lease run's balance at zero", async ({
+  demo: { db, company, wipe }
+}) => {
+  const { companyId } = company;
+  const agreement = await insertRentalAgreement(db, companyId);
+  const run = await postJournal(db, company, "Lease Run", agreement, 500);
+  await postJournal(db, company, "Lease Run", agreement, -500, run);
+
+  await wipe();
+
+  expect(await ledgerBalance(db, companyId, "Rental Agreement")).toBe(0);
 });
