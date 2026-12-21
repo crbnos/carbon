@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {Bitte das unten aufgeführte Problem beheben u
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# Änderung} other {# Änderungen}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# Artikel verwendet diesen Lagertyp. Beim Löschen wird der Lagertyp des Artikels entfernt.} other {# Artikel verwenden diesen Lagertyp. Beim Löschen wird der Lagertyp dieser Artikel entfernt.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: Geben Sie eine Seriennummer ein, um die Eigenschaften der Position zu speichern, oder entfernen Sie sie."
 
@@ -4170,6 +4173,9 @@ msgstr "Zuordnungsgrundlagen nach Kostenart"
 msgid "Allow lowercase item IDs"
 msgstr "Kleinbuchstaben in Artikel-IDs zulassen"
 
+msgid "Allow with a reason"
+msgstr "Mit Begründung erlauben"
+
 msgid "Allowability"
 msgstr "Zulässigkeit"
 
@@ -4665,6 +4671,9 @@ msgstr "Angewendet auf"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Angewandte Beträge sowie Rabatt- und Ausbuchungsbeträge werden in der Basiswährung des Unternehmens ({baseCurrency}) angegeben."
+
+msgid "Applies at every location."
+msgstr "Gilt an jedem Standort."
 
 msgid "Applies to"
 msgstr "Gilt für"
@@ -5215,6 +5224,10 @@ msgstr "Sind Sie sicher, dass Sie die Schicht: {name} von {locationName} lösche
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Sind Sie sicher, dass Sie die Versandart {0} löschen möchten? Dies kann nicht rückgängig gemacht werden."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Möchten Sie den Lagertyp {0} wirklich löschen? {itemsNote} Dies kann nicht rückgängig gemacht werden."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6433,9 +6446,6 @@ msgstr "Blockieren"
 
 msgid "Block with an error"
 msgstr "Mit Fehler blockieren"
-
-msgid "Block, allow override"
-msgstr "Sperren, Übersteuerung zulassen"
 
 msgid "Blocked"
 msgstr "Blockiert"
@@ -8275,6 +8285,9 @@ msgstr "Lieferantenofferte vergleichen"
 
 msgid "Compare with current"
 msgstr "Mit aktuell vergleichen"
+
+msgid "Compare with field"
+msgstr "Mit Feld vergleichen"
 
 msgid "Compare with…"
 msgstr "Vergleichen mit…"
@@ -14107,6 +14120,9 @@ msgstr "Der Verfall beginnt, wenn das ausgewählte Verfahren abgeschlossen ist."
 msgid "Expiry begins when the selected process starts."
 msgstr "Der Verfall beginnt, wenn das ausgewählte Verfahren beginnt."
 
+msgid "Expiry Date"
+msgstr "Verfalldatum"
+
 msgid "Expiry trace"
 msgstr "Verfallsdatum-Nachverfolgung"
 
@@ -17329,6 +17345,9 @@ msgstr "Problembeschreibung"
 msgid "Issue Details"
 msgstr "Details zur Nichtkonformität"
 
+msgid "Issue ID"
+msgstr "Problem-ID"
+
 msgid "Issue material"
 msgstr "Material entnehmen"
 
@@ -17337,6 +17356,9 @@ msgstr "Material entnehmen"
 
 msgid "Issue material (the open element)"
 msgstr "Material entnehmen (das offene Element)"
+
+msgid "Issue material to job"
+msgstr "Materialentnahme für Fertigungsauftrag"
 
 msgid "Issue Name"
 msgstr "Problemname"
@@ -17484,6 +17506,9 @@ msgstr "Artikel"
 
 msgid "Item / Location"
 msgstr "Artikel / Standort"
+
+msgid "Item custom fields"
+msgstr "Benutzerdefinierte Felder für Artikel"
 
 msgid "Item filters"
 msgstr "Artikelfilter"
@@ -17690,9 +17715,6 @@ msgstr "Fertigungsauftrag unterbrochen"
 msgid "Job Priority"
 msgstr "Auftragspriorität"
 
-msgid "Job readable"
-msgstr "Auftrag lesbar"
-
 msgid "Job released"
 msgstr "Fertigungsauftrag freigegeben"
 
@@ -17780,6 +17802,9 @@ msgstr "Kanban-Karte"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Kanban für {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "Kanban-ID"
 
 msgid "Kanban IDs"
 msgstr "Kanban-IDs"
@@ -19223,6 +19248,9 @@ msgstr "Eigentümerschaft verwalten"
 
 msgid "Manage shared sections"
 msgstr "Gemeinsame Abschnitte verwalten"
+
+msgid "Manage storage types"
+msgstr "Lagertypen verwalten"
 
 msgid "Manage Subscription"
 msgstr "Abonnement verwalten"
@@ -21916,9 +21944,6 @@ msgstr "Keine Forderungen"
 msgid "No received quantity remains creditable"
 msgstr "Keine empfangene Menge bleibt kreditfähig"
 
-msgid "No records found"
-msgstr "Keine Datensätze gefunden"
-
 msgid "No reference image"
 msgstr "Kein Referenzbild"
 
@@ -22237,9 +22262,6 @@ msgstr "Nom"
 
 msgid "Nominal Cost"
 msgstr "Nominalkosten"
-
-msgid "Non conformance"
-msgstr "Nichtkonformität"
 
 msgid "Non Conformance Type"
 msgstr "Nichtkonformitätstyp"
@@ -23484,6 +23506,9 @@ msgstr "Werker können jeden Schritt starten."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Werker wählen einen Grund unter Produktion → Unterbrechungsgründe, wenn sie eine Zeiterfassung unterbrechen."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Werker müssen einen Grund angeben. Der Grund wird im Verlauf des Loses gespeichert."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Werker müssen jedes Pflichtfoto aufnehmen, bevor sie den Schritt erfassen können."
 
@@ -23769,9 +23794,6 @@ msgstr "Übersteuerung der Klassifizierung von {0}"
 
 msgid "Override line {line}"
 msgstr "Position {line} überschreiben"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "Die Übersteuerung benötigt die Berechtigung Inventar:Aktualisieren und einen Grund."
 
 msgid "Override Peg"
 msgstr "Übersteuerungsverankerung"
@@ -25852,6 +25874,9 @@ msgstr "Bestellung für {supplierName}"
 msgid "Purchase Order Force Delete"
 msgstr "Bestellung zwangsweise löschen"
 
+msgid "Purchase order ID"
+msgstr "Bestell-ID"
+
 msgid "Purchase Order ID"
 msgstr "Bestellnummer"
 
@@ -26484,9 +26509,6 @@ msgstr "Lesen Sie dies durch — was Carbon für Ihr Setup kann und nicht kann. 
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Lesen Sie dies durch. Wenn alles stimmt, unterzeichnen Sie unten. Dies ist die Erklärung, auf die Ihre Geschäftsvereinbarung verweist, ohne Preise oder rechtliche Bedingungen."
-
-msgid "Readable"
-msgstr "Lesbar"
 
 msgid "Readable ID"
 msgstr "Lesbare ID"
@@ -28922,6 +28944,9 @@ msgstr "Kundenauftrag"
 msgid "Sales Order"
 msgstr "Kundenauftrag"
 
+msgid "Sales order ID"
+msgstr "Kundenauftrags-ID"
+
 msgid "Sales Order ID"
 msgstr "Kundenauftrag-ID"
 
@@ -30607,6 +30632,9 @@ msgstr "Haltbarkeits- und Verfalleinstellungen aktualisiert"
 msgid "Shelf Life Start Process"
 msgstr "Haltbarkeitsstartprozess"
 
+msgid "Shelf Life Type"
+msgstr "Haltbarkeitstyp"
+
 msgid "Shelf-Life"
 msgstr "Haltbarkeit"
 
@@ -31387,14 +31415,14 @@ msgstr "Ursprungsbeleg"
 msgid "Source Document"
 msgstr "Ursprungsbeleg"
 
+msgid "Source document ID"
+msgstr "Ursprungsbeleg-ID"
+
 msgid "Source Document ID"
 msgstr "Ursprungsbeleg-ID"
 
 msgid "Source Document Number"
 msgstr "Ursprungsbelegnummer"
-
-msgid "Source document readable"
-msgstr "Ursprungsbeleg lesbar"
 
 msgid "Source Document Type"
 msgstr "Ursprungsbelegtyp"
@@ -31800,6 +31828,9 @@ msgstr "Umlagerung"
 
 msgid "Stock Transfer"
 msgstr "Bestandsumlagerung"
+
+msgid "Stock transfer ID"
+msgstr "Bestandsumlagerungs-ID"
 
 msgid "Stock Transfer ID"
 msgstr "Lagerbestandstransfer-ID"
@@ -33864,6 +33895,9 @@ msgstr "Der Unvollendete-Arbeiten-Saldo des Fertigungsauftrags wird jetzt auf di
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "Die Art der Korrektur, die diese Regel anwendet – Rabatt, Zuschlag oder feste Übersteuerung; kombiniert mit dem Betragtyp zur Berechnung des tatsächlichen Unterschieds auf jeder Position."
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "Die Lagerart, die dieser Artikel benötigt, z. B. kühl oder gefährlich. Lagerregeln nutzen sie, um zu bestimmen, welche Lagereinheiten den Artikel aufnehmen können."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Die Art des Werts, den dieses Attribut akzeptiert (Text, Zahl, Datum, Boolesch, Liste); gesperrt, nachdem das Attribut aufgezeichnete Werte hat."

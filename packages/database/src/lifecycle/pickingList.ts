@@ -12,7 +12,7 @@ type PickingListStatus = Database["public"]["Enums"]["pickingListStatus"];
  */
 export const pickingListStatus = /* @__PURE__ */ defineMachine<
   PickingListStatus,
-  "locked"
+  "locked" | "picked"
 >({
   table: "pickingList",
   column: "status",
@@ -32,6 +32,8 @@ export const pickingListStatus = /* @__PURE__ */ defineMachine<
     Partial: ["Draft", "In Progress", "Cancelled"]
   },
   sets: {
-    locked: ["Completed", "Cancelled", "Partial"]
+    locked: ["Completed", "Cancelled", "Partial"],
+    // Lists whose lines hold picked stock: picking has started and the list is not cancelled.
+    picked: ["In Progress", "Completed", "Partial"]
   }
 });

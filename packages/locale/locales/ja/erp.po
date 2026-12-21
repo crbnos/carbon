@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {以下の問題を修正し、ファイル全�
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 変更} other {# 変更}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {この保管タイプを使用している品目は# 件です。削除すると、この品目の保管タイプは消去されます。} other {この保管タイプを使用している品目は# 件です。削除すると、これらの品目の保管タイプは消去されます。}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: 明細のプロパティを保存するにはシリアル番号を入力するか、プロパティをクリアしてください。"
 
@@ -4170,6 +4173,9 @@ msgstr "費用要素別配分基準"
 msgid "Allow lowercase item IDs"
 msgstr "品目IDの小文字を許可"
 
+msgid "Allow with a reason"
+msgstr "理由を添えて許可"
+
 msgid "Allowability"
 msgstr "許容性"
 
@@ -4665,6 +4671,9 @@ msgstr "適用先"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "適用済み金額、値引額、償却額は会社の基本通貨（{baseCurrency}）で表示されます。"
+
+msgid "Applies at every location."
+msgstr "すべての拠点に適用されます。"
 
 msgid "Applies to"
 msgstr "適用対象"
@@ -5215,6 +5224,10 @@ msgstr "シフト「{name}」を{locationName}から削除してもよろしい�
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "出荷方法: {0} を削除してもよろしいですか?これは元に戻せません。"
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "保管タイプ「{0}」を削除してもよろしいですか？ {itemsNote} この操作は元に戻せません。"
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6433,9 +6446,6 @@ msgstr "ブロック"
 
 msgid "Block with an error"
 msgstr "エラーでブロック"
-
-msgid "Block, allow override"
-msgstr "ブロック、上書き許可"
 
 msgid "Blocked"
 msgstr "ブロック中"
@@ -8275,6 +8285,9 @@ msgstr "仕入先見積を比較"
 
 msgid "Compare with current"
 msgstr "現在と比較"
+
+msgid "Compare with field"
+msgstr "フィールドと比較"
 
 msgid "Compare with…"
 msgstr "比較対象を選択"
@@ -14107,6 +14120,9 @@ msgstr "選択した工法が完了すると使用期限が開始します。"
 msgid "Expiry begins when the selected process starts."
 msgstr "選択した工法が開始すると使用期限が開始します。"
 
+msgid "Expiry Date"
+msgstr "使用期限日"
+
 msgid "Expiry trace"
 msgstr "使用期限トレース"
 
@@ -17329,6 +17345,9 @@ msgstr "課題の説明"
 msgid "Issue Details"
 msgstr "不適合の詳細"
 
+msgid "Issue ID"
+msgstr "出庫ID"
+
 msgid "Issue material"
 msgstr "材料を出庫"
 
@@ -17337,6 +17356,9 @@ msgstr "材料を出庫"
 
 msgid "Issue material (the open element)"
 msgstr "材料を出庫（オープン要素）"
+
+msgid "Issue material to job"
+msgstr "製造指図へ材料を出庫"
 
 msgid "Issue Name"
 msgstr "問題名"
@@ -17484,6 +17506,9 @@ msgstr "アイテム"
 
 msgid "Item / Location"
 msgstr "品目 / 場所"
+
+msgid "Item custom fields"
+msgstr "品目のカスタムフィールド"
 
 msgid "Item filters"
 msgstr "品目の絞り込み"
@@ -17690,9 +17715,6 @@ msgstr "製造指図は一時停止中"
 msgid "Job Priority"
 msgstr "ジョブ優先度"
 
-msgid "Job readable"
-msgstr "ジョブ読取可能"
-
 msgid "Job released"
 msgstr "製造指図がリリース済"
 
@@ -17780,6 +17802,9 @@ msgstr "かんばんカード"
 
 msgid "Kanban for {kanbanName}"
 msgstr "{kanbanName}のかんばん"
+
+msgid "Kanban ID"
+msgstr "かんばんID"
 
 msgid "Kanban IDs"
 msgstr "かんばんID"
@@ -19223,6 +19248,9 @@ msgstr "所有権を管理"
 
 msgid "Manage shared sections"
 msgstr "共有セクションを管理"
+
+msgid "Manage storage types"
+msgstr "保管タイプを管理"
 
 msgid "Manage Subscription"
 msgstr "サブスクリプションを管理"
@@ -21916,9 +21944,6 @@ msgstr "売掛金がありません"
 msgid "No received quantity remains creditable"
 msgstr "受領数量でクレジット対象が残っていません"
 
-msgid "No records found"
-msgstr "レコードが見つかりません"
-
 msgid "No reference image"
 msgstr "参照画像がありません"
 
@@ -22237,9 +22262,6 @@ msgstr "公称値"
 
 msgid "Nominal Cost"
 msgstr "名目原価"
-
-msgid "Non conformance"
-msgstr "不適合"
 
 msgid "Non Conformance Type"
 msgstr "不適合タイプ"
@@ -23484,6 +23506,9 @@ msgstr "作業者は、すべてのステップを開始できます。"
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "作業者は、タイマーを一時停止する際に、生産 → 一時停止理由から理由を選択します。"
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "作業者は理由を入力する必要があります。理由はバッチの履歴に保存されます。"
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "作業者はステップを記録する前に、必須の写真をすべて撮影する必要があります。"
 
@@ -23769,9 +23794,6 @@ msgstr "{0}の分類を上書き"
 
 msgid "Override line {line}"
 msgstr "明細{line}を上書き"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "上書きにはinventory:update権限と理由が必要です。"
 
 msgid "Override Peg"
 msgstr "上書きペグ"
@@ -25852,6 +25874,9 @@ msgstr "{supplierName}向けの発注書"
 msgid "Purchase Order Force Delete"
 msgstr "発注書の強制削除"
 
+msgid "Purchase order ID"
+msgstr "発注書ID"
+
 msgid "Purchase Order ID"
 msgstr "発注書ID"
 
@@ -26484,9 +26509,6 @@ msgstr "これを読んでください — Carbonがあなたのセットアッ�
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "これを読み通してください。正しいと思ったら、下部で署名してください。これはあなたの商業契約が指す声明であり、価格や法的条件は含まれていません。"
-
-msgid "Readable"
-msgstr "読み取り可能"
 
 msgid "Readable ID"
 msgstr "表示ID"
@@ -28922,6 +28944,9 @@ msgstr "受注"
 msgid "Sales Order"
 msgstr "受注"
 
+msgid "Sales order ID"
+msgstr "受注ID"
+
 msgid "Sales Order ID"
 msgstr "受注ID"
 
@@ -30607,6 +30632,9 @@ msgstr "保存期間と使用期限の設定が更新されました"
 msgid "Shelf Life Start Process"
 msgstr "保存期間開始プロセス"
 
+msgid "Shelf Life Type"
+msgstr "保存期間タイプ"
+
 msgid "Shelf-Life"
 msgstr "棚卸し寿命"
 
@@ -31387,14 +31415,14 @@ msgstr "参照伝票"
 msgid "Source Document"
 msgstr "参照伝票"
 
+msgid "Source document ID"
+msgstr "参照伝票ID"
+
 msgid "Source Document ID"
 msgstr "参照伝票ID"
 
 msgid "Source Document Number"
 msgstr "参照伝票番号"
-
-msgid "Source document readable"
-msgstr "参照伝票判読可能"
 
 msgid "Source Document Type"
 msgstr "参照伝票タイプ"
@@ -31800,6 +31828,9 @@ msgstr "在庫転送"
 
 msgid "Stock Transfer"
 msgstr "在庫転送"
+
+msgid "Stock transfer ID"
+msgstr "在庫転送ID"
 
 msgid "Stock Transfer ID"
 msgstr "在庫移動ID"
@@ -33864,6 +33895,9 @@ msgstr "製造指図の仕掛品残高がこの資産に移動され、製造指
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "このルールが適用する調整の種類—値引、割増、または固定上書き。Amount Typeと組み合わせて、各明細の実際の差分を計算します。"
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "品目に必要な保管の種類です（冷蔵や危険物など）。保管ルールはこの値を使って、どの保管ユニットに品目を置けるかを判定します。"
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "この属性が受け入れる値の種類（テキスト、数字、日付、ブール値、リスト）。属性に記録された値がある場合、ロック中になります。"

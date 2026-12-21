@@ -46,6 +46,14 @@ msgstr "\"{column}\" 是必需的。"
 msgid "(Inactive)"
 msgstr "（已停用）"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# 个所选生产批次已超过到期日期。} other {# 个所选生产批次已超过到期日期。}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# 个所选序列号已超过到期日期。} other {# 个所选序列号已超过到期日期。}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {再显示 # 个料箱} other {再显示 # 个料箱}}"
@@ -858,6 +866,9 @@ msgstr "选择 Carbon 如何与您联系。"
 msgid "Choose Pass or Fail"
 msgstr "选择合格或不合格"
 
+msgid "Choose stock that has not expired."
+msgstr "请选择未过期的库存。"
+
 msgid "Choose the operation to open for this unit"
 msgstr "为此单件选择要打开的工序"
 
@@ -1335,6 +1346,9 @@ msgstr "空的工作中心"
 msgid "End Operations"
 msgstr "结束工序"
 
+msgid "Enter a reason below to record the override."
+msgstr "请在下方输入原因以记录覆盖。"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "为每个工单输入值，或从第一行同时填充所有工单。空行将被跳过。"
 
@@ -1372,6 +1386,9 @@ msgstr "已过期"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "已过期 {0}"
+
+msgid "Expired stock selected"
+msgstr "已选择过期库存"
 
 msgid "Expires <0/>"
 msgstr "过期于 <0/>"
@@ -1743,6 +1760,9 @@ msgstr "领取 {partName}"
 
 msgid "Issue another material"
 msgstr "再领取一种物料"
+
+msgid "Issue anyway"
+msgstr "仍要领料"
 
 msgid "Issue Material"
 msgstr "领料"
@@ -2552,6 +2572,9 @@ msgstr "该工作中心没有计划任务"
 msgid "Nothing to scrap"
 msgstr "没有需要报废的"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "未领料。仅在替换零件时才可继续领料。"
+
 msgid "Notifications"
 msgstr "通知"
 
@@ -2730,6 +2753,9 @@ msgstr "已逾期"
 
 msgid "Overdue PMs?"
 msgstr "已逾期的PM？"
+
+msgid "Override required"
+msgstr "需要覆盖"
 
 msgid "Parameters"
 msgstr "参数"
@@ -4055,6 +4081,9 @@ msgstr "检验将标记为已通过，其件将释放为可用。"
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "检验将标记为已通过。其件将释放为可用，但未通过样本检验的 {fails} 件仍保持已拒绝状态。"
+
+msgid "The issue will go through with a warning."
+msgstr "领料将继续进行，但会显示警告。"
 
 msgid "the job"
 msgstr "该工单"

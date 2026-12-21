@@ -47,6 +47,39 @@ export function getLineMergeFields(
   return row ? fields.filter((f) => f.token.startsWith(`${row}.`)) : fields;
 }
 
+/**
+ * The variable an item custom field prints as in a text, or null where it cannot
+ * print: a packing slip line row, or anywhere on a tracking label.
+ */
+export function itemCustomFieldToken(
+  documentType: string,
+  row: string | undefined,
+  fieldId: string
+): string | null {
+  if (documentType === "packingSlip" && row === "line") {
+    return `${ITEM_CUSTOM_FIELD_PREFIX.packingSlip}${fieldId}`;
+  }
+  if (documentType === "trackingLabel") {
+    return `${ITEM_CUSTOM_FIELD_PREFIX.trackingLabel}${fieldId}`;
+  }
+  return null;
+}
+
+/** The prefix of an item custom field variable, per document that prints one. */
+export const ITEM_CUSTOM_FIELD_PREFIX = {
+  packingSlip: "line.custom.",
+  trackingLabel: "item.custom."
+} as const;
+
+/**
+ * The field id an item custom field variable names, or null. An id is word
+ * characters, as `TOKEN_RE` reads a variable: base58 (`VCE7bU3N3hmDy3QSZF1hs8`)
+ * or a legacy `cf_…`.
+ */
+export function itemCustomFieldId(token: string): string | null {
+  return /^(?:line|item)\.custom\.(\w+)$/.exec(token)?.[1] ?? null;
+}
+
 /** The variable names one document type offers, as a type. */
 export type MergeToken<D extends DocumentTemplateType> =
   (typeof MERGE_FIELDS)[D][number]["token"];
