@@ -60,7 +60,9 @@ An agreement in a foreign currency can be saved as a draft but not activated: re
 
 **"Close"** needs every unit returned or sold, every billing period and charge invoiced, and no open shipment or receipt of the agreement that still holds a unit.
 
-**"Cancel"** works on a draft, or on an active agreement while nothing is on rent, sold, invoiced, or recognized; it removes the undelivered units so they read Available again. An active agreement with a unit treated as a sale cannot be cancelled at all, because that unit was already derecognized at activation. Both buttons ask you to confirm with **"Close Agreement"** or **"Cancel Agreement"**. **"Delete Agreement"**, in the header menu, is for drafts only.
+**"Cancel"** works on an active agreement while nothing is on rent, sold, invoiced, or recognized, and on a draft that holds a deposit; it removes the undelivered units so they read Available again. An active agreement with a unit treated as a sale cannot be cancelled at all, because that unit was already derecognized at activation. Both buttons ask you to confirm with **"Close Agreement"** or **"Cancel Agreement"**.
+
+**"Delete Agreement"**, in the header menu, needs Full on rental agreements. It deletes a draft, a cancelled agreement that was never activated, or a cancelled agreement with no units left. An agreement with a deposit that is not voided is never deleted: a draft that holds one is cancelled instead, so the payment keeps its link.
 
 ## Units and the fleet
 
@@ -410,8 +412,11 @@ Close blockers. Return units, then use **"Invoice"** (**"All"** on a fixed term)
 ### Cancelling a rental agreement is refused
 Cancel blockers: "A unit is on rent; return it before cancelling the agreement", "The agreement has been invoiced; it can be closed, not cancelled", "Rental income has been recognized on this agreement; it can be closed, not cancelled", "A unit on this agreement was sold". Once anything is billed or accrued the agreement is closed instead.
 
-### "Only a Draft rental agreement can be deleted. Cancel it instead."
-Delete is Draft-only.
+### "Only a Draft rental agreement, or a cancelled one that was never activated or has no units, can be deleted"
+An activated agreement keeps its billing periods and may have invoices, so it is cancelled or closed, not deleted. A cancelled one can be deleted only when it was never activated, or when cancelling dropped every unit. A unit returned before the cancel stays as a Returned line and keeps the agreement.
+
+### "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
+Delete is refused while a deposit or refund that is not voided is linked to the agreement. Void the payment first, or cancel a draft instead.
 
 ### Creating a rental shipment or receipt is refused
 Header Deliver / Return or the per-unit shortcut (`create` types `shipmentFromRentalAgreement` / `receiptFromRentalAgreement`). A shipment takes Pending units not on another open rental shipment; a receipt takes On Rent and Pending units. The agreement must be Active. The messages: "No units to deliver", "No units to return", "Only a Pending unit can be delivered", "Only a Pending or On Rent unit can be returned", "The unit is already on an open shipment", "The unit is already on an open receipt", "Rental agreement RA… is STATUS; units are delivered from an Active agreement".
