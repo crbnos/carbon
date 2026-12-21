@@ -43,6 +43,11 @@ export type ResolvedSyncProvider = {
     entityTypes: AccountingEntityType[];
     direction: SyncOperationDirection;
   };
+  /** Work that waits for a pushed record to exist at the provider. */
+  afterCreate?: {
+    entityType: AccountingEntityType;
+    event: "carbon/ramp-attachments";
+  };
 };
 
 /**
@@ -96,19 +101,24 @@ export async function resolveSyncProvider(
     const topology = await loadIntegrationTopology(client, companyId);
     const scope = topology.identityScope(providerId);
 
+    const provider = new RampProvider(
+      integration.client,
+      companyId,
+      integration.metadata,
+      {
+        codingIdentityIntegrationId:
+          scope.kind === "delegated" ? scope.toIntegrationId : undefined
+      }
+    );
     return {
-      provider: new RampProvider(
-        integration.client,
-        companyId,
-        integration.metadata,
-        {
-          codingIdentityIntegrationId:
-            scope.kind === "delegated" ? scope.toIntegrationId : undefined
-        }
-      ),
+      provider,
       metadata: integration.metadata,
       updatedBy: row.data?.updatedBy ?? null,
-      drainOnly: SPEND_DRAIN_ONLY
+      drainOnly: SPEND_DRAIN_ONLY,
+      // An order can have files before Ramp has the order.
+      afterCreate: provider.fileTargets.includes("Purchase Order")
+        ? { entityType: "purchaseOrder", event: "carbon/ramp-attachments" }
+        : undefined
     };
   }
 

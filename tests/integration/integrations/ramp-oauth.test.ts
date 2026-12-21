@@ -265,6 +265,28 @@ test("stores what Ramp granted, its tokens in the vault, and only once", async (
   expect(calls.filter((call) => call.endsWith("/token"))).toHaveLength(1);
 });
 
+// RFC 6749 §3.3: no scope in the answer means all that was requested.
+test("takes a grant that names no scopes as the mode's whole request", async ({
+  company,
+  callback
+}) => {
+  ramp = (path) =>
+    isToken(path)
+      ? Response.json({ access_token: "a", refresh_token: "r" })
+      : undefined;
+  await callback({ mode: "push-only" });
+  const { grantedScopes } = (await stored(company))!.metadata;
+  expect(grantedScopes).toContain("unified_requests:write");
+  expect(grantedScopes).not.toContain("accounting:write");
+});
+
+test("names the missing scope when the Ramp app lacks one", async ({
+  callback
+}) => {
+  const { location } = await callback({ query: { error: "invalid_scope" } });
+  expect(location).toContain("error=missing-scope");
+});
+
 // A mode the user could edit would let push-only's narrow consent record a
 // provider install.
 test("takes the mode from the signed state and never from the query", async ({

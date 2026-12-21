@@ -31,9 +31,10 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 
 - Install and every settings save: `convergeRamp` (`hooks.server.ts`).
 - The sync coordinator and its step order: `rampSyncFunction` (`packages/jobs/src/inngest/functions/integrations/ramp-sync.ts`).
-- Coding and amounts off the wire: `codeSelections` (`packages/ee/src/ramp/lib/coding.ts`), `normalizeRampTransactionAmount` (`packages/ee/src/ramp/lib/money.ts`).
+- Coding and amounts off the wire: `codeSelections` (`lib/coding.ts`), `normalizeRampTransactionAmount` (`lib/money.ts`).
 - The outbound push: `RampPurchaseOrderSyncer` (`packages/ee/src/ramp/entities/purchase-order.ts`), `RampBillSyncer` (`packages/ee/src/ramp/entities/bill.ts`); the Carbon half is in `packages/ee/src/spend/`.
-- Payment requests to bills: the `ramp-payment-requests` step (`packages/ee/src/ramp/lib/payment-requests.ts`).
+- Payment requests to bills: the `ramp-payment-requests` step (`lib/payment-requests.ts`).
+- Invoice files to bills, order files to orders: `pushRampAttachments` (`lib/attachments.ts`).
 - Card posting: `postCharge`, `buildChargeJournal` (`apps/erp/app/modules/accounting/accounting.service.ts`).
 
 ## Domain terms

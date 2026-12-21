@@ -81,6 +81,17 @@ export const RAMP_PUSH_ONLY_SCOPES = [
 ] as const;
 
 /**
+ * For the files of purchase orders. Ramp takes a file on the request behind an
+ * order, not on the order itself. Both modes ask for them, and nothing else
+ * needs them, so a grant from before they existed is not a broken one:
+ * `missingRampScopes` leaves them out and order files wait for a reconnect.
+ */
+const RAMP_ORDER_FILE_SCOPES = [
+  "unified_requests:read",
+  "unified_requests:write"
+] as const;
+
+/**
  * Legacy alias. The stored client-credentials path predates modes and is always
  * provider-shaped; new code should name the mode.
  */
@@ -98,11 +109,13 @@ export const RAMP_SCOPES = RAMP_PROVIDER_SCOPES;
  */
 export const RAMP_OAUTH_SCOPES = [
   ...RAMP_PROVIDER_SCOPES,
+  ...RAMP_ORDER_FILE_SCOPES,
   "offline_access"
 ] as const;
 
 export const RAMP_PUSH_ONLY_OAUTH_SCOPES = [
   ...RAMP_PUSH_ONLY_SCOPES,
+  ...RAMP_ORDER_FILE_SCOPES,
   "offline_access"
 ] as const;
 
@@ -119,4 +132,14 @@ export function missingRampScopes(
   const required: readonly string[] =
     mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES;
   return required.filter((scope) => !have.has(scope));
+}
+
+/**
+ * Whether the grant lets Carbon send the files of purchase orders. A grant with
+ * no scopes recorded is older than these, so it does not.
+ */
+export function canSendRampOrderFiles(
+  granted: readonly string[] | undefined
+): boolean {
+  return RAMP_ORDER_FILE_SCOPES.every((scope) => granted?.includes(scope));
 }
