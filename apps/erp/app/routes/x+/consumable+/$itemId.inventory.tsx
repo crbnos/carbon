@@ -23,7 +23,7 @@ import {
   type shelfLifeModes
 } from "~/modules/items/items.models";
 import {
-  upsertPickMethod,
+  initializePickMethod,
   upsertPickMethodWithShelfLife
 } from "~/modules/items/items.service";
 import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
@@ -103,12 +103,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getItemStorageUnitQuantities(client, itemId, companyId, locationId)
     ]);
 
-  if (consumableInventory.error || !consumableInventory.data) {
-    const insertPickMethod = await upsertPickMethod(client, {
+  if (!consumableInventory.error && !consumableInventory.data) {
+    const insertPickMethod = await initializePickMethod(client, {
       itemId,
       companyId,
       locationId,
-      customFields: {},
       createdBy: userId
     });
 
@@ -123,18 +122,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
 
     consumableInventory = await api.items.getPickMethod({ itemId, locationId });
-    if (consumableInventory.error || !consumableInventory.data) {
-      throw redirect(
-        path.to.consumable(itemId),
-        await flash(
-          request,
-          error(
-            consumableInventory.error,
-            "Failed to load consumable inventory"
-          )
-        )
-      );
-    }
+  }
+
+  if (consumableInventory.error || !consumableInventory.data) {
+    throw redirect(
+      path.to.consumable(itemId),
+      await flash(
+        request,
+        error(consumableInventory.error, "Failed to load consumable inventory")
+      )
+    );
   }
 
   if (quantities.error) {

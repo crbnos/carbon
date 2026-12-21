@@ -246,7 +246,7 @@ const PickMethodForm = ({
               />
             )}
 
-            <CustomFormFields table="partInventory" />
+            <CustomFormFields table="pickMethod" />
           </div>
         </CardContent>
         <CardFooter>
