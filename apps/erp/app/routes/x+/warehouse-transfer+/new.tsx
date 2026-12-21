@@ -40,7 +40,8 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.inventory.insertWarehouseTransfer({
     ...transfer,
     transferId: transferId || undefined,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   if (result.error) {
     return respond(args.request, result).redirect(path.to.warehouseTransfers);

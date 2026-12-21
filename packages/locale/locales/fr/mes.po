@@ -46,6 +46,14 @@ msgstr "« {column} » est requise."
 msgid "(Inactive)"
 msgstr "(Inactif)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lot de production sélectionné a dépassé sa date d'expiration.} other {# lots de production sélectionnés ont dépassé leur date d'expiration.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# numéro de série sélectionné a dépassé sa date d'expiration.} other {# numéros de série sélectionnés ont dépassé leur date d'expiration.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Afficher # casier de plus} other {Afficher # casiers de plus}}"
@@ -858,6 +866,9 @@ msgstr "Choisissez comment Carbon vous contacte."
 msgid "Choose Pass or Fail"
 msgstr "Choisir Conforme ou Non conforme"
 
+msgid "Choose stock that has not expired."
+msgstr "Choisissez du stock qui n'est pas expiré."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Choisissez l'opération à ouvrir pour cette unité"
 
@@ -1335,6 +1346,9 @@ msgstr "Postes de travail vides"
 msgid "End Operations"
 msgstr "Arrêter les opérations"
 
+msgid "Enter a reason below to record the override."
+msgstr "Saisissez un motif ci-dessous pour enregistrer la substitution."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Entrez la valeur de chaque ordre de fabrication, ou remplissez tous les ordres à la fois à partir de la première ligne. Les lignes vides sont ignorées."
 
@@ -1372,6 +1386,9 @@ msgstr "Expiré"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Expiré {0}"
+
+msgid "Expired stock selected"
+msgstr "Stock expiré sélectionné"
 
 msgid "Expires <0/>"
 msgstr "Expire <0/>"
@@ -1743,6 +1760,9 @@ msgstr "Sortir {partName} du stock"
 
 msgid "Issue another material"
 msgstr "Sortir une autre matière du stock"
+
+msgid "Issue anyway"
+msgstr "Sortir quand même"
 
 msgid "Issue Material"
 msgstr "Distribuer le matériau"
@@ -2552,6 +2572,9 @@ msgstr "Rien de programmé à ce poste de travail"
 msgid "Nothing to scrap"
 msgstr "Rien à rebuter"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Aucune sortie de stock n’a été effectuée. Ne sortez davantage que pour remplacer une pièce."
+
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -2730,6 +2753,9 @@ msgstr "En retard"
 
 msgid "Overdue PMs?"
 msgstr "PM en retard ?"
+
+msgid "Override required"
+msgstr "Substitution requise"
 
 msgid "Parameters"
 msgstr "Paramètres"
@@ -4055,6 +4081,9 @@ msgstr "Le contrôle sera marqué Réussi et ses unités passeront à Disponible
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Le contrôle sera marqué Réussi. Ses unités passeront à Disponible, sauf les {fails} ayant échoué à un échantillon, qui restent Rejetées."
+
+msgid "The issue will go through with a warning."
+msgstr "La sortie de stock sera validée avec un avertissement."
 
 msgid "the job"
 msgstr "l'ordre de fabrication"

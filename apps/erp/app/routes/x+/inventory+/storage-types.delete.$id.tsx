@@ -20,6 +20,7 @@ import {
   useRouteDialog
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -28,13 +29,19 @@ import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { ConfirmDelete } from "~/components/Modals";
 import { storageTypesGate } from "~/modules/inventory/inventory.models";
-import { getStorageTypeUsage } from "~/modules/inventory/inventory.service";
+import {
+  getStorageTypeItemCount,
+  getStorageTypeUsage
+} from "~/modules/inventory/inventory.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
+  // The item count is a company fact: under RLS an inventory-only viewer reads
+  // 0 and deletes the type off every item unwarned. Both reads pin companyId.
   const { client, companyId, api } = await authorize(
     request,
-    storageTypesGate("View")
+    storageTypesGate("View"),
+    { bypassRls: true }
   );
   const { id } = params;
   if (!id) throw notFound("id not found");
@@ -50,12 +57,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const usage = await getStorageTypeUsage(client, id, companyId);
+  const [usage, items] = await Promise.all([
+    getStorageTypeUsage(client, id, companyId),
+    getStorageTypeItemCount(client, id, companyId)
+  ]);
+  if (usage.error || items.error) {
+    throw redirect(
+      path.to.storageTypes,
+      await flash(
+        request,
+        error(usage.error ?? items.error, "Failed to load storage type usage")
+      )
+    );
+  }
 
   return {
     storageType: storageType.data,
     usageCount: usage.count ?? 0,
-    sampleUnits: usage.data ?? []
+    sampleUnits: usage.data ?? [],
+    itemCount: items.count ?? 0
   };
 }
 
@@ -82,7 +102,7 @@ export default function DeleteStorageTypeRoute() {
   const { id } = useParams();
   if (!id) throw new Error("id not found");
 
-  const { storageType, usageCount, sampleUnits } =
+  const { storageType, usageCount, sampleUnits, itemCount } =
     useLoaderData<typeof loader>();
   const dialog = useRouteDialog();
   const { t } = useLingui();
@@ -90,6 +110,15 @@ export default function DeleteStorageTypeRoute() {
   if (!storageType) return null;
 
   const onCancel = () => dialog.close();
+  // Deleting the type clears it off every item (ON DELETE CASCADE): say so.
+  const itemsNote =
+    itemCount > 0
+      ? t`${plural(itemCount, {
+          one: "# item uses this storage type. Deleting it clears the item's storage type.",
+          other:
+            "# items use this storage type. Deleting it clears their storage type."
+        })}`
+      : null;
 
   if (usageCount === 0) {
     return (
@@ -97,7 +126,11 @@ export default function DeleteStorageTypeRoute() {
         action={path.to.deleteStorageType(id)}
         isOpen={dialog.open}
         name={storageType.name}
-        text={t`Are you sure you want to delete the storage type: ${storageType.name}? This cannot be undone.`}
+        text={
+          itemsNote
+            ? t`Are you sure you want to delete the storage type: ${storageType.name}? ${itemsNote} This cannot be undone.`
+            : t`Are you sure you want to delete the storage type: ${storageType.name}? This cannot be undone.`
+        }
         onCancel={onCancel}
       />
     );
@@ -109,6 +142,7 @@ export default function DeleteStorageTypeRoute() {
       name={storageType.name}
       usageCount={usageCount}
       sampleUnits={sampleUnits}
+      itemsNote={itemsNote}
       open={dialog.open}
       onCancel={onCancel}
     />
@@ -120,6 +154,7 @@ type CascadeConfirmDeleteProps = {
   name: string;
   usageCount: number;
   sampleUnits: { id: string; name: string }[];
+  itemsNote: string | null;
   open: boolean;
   onCancel: () => void;
 };
@@ -129,6 +164,7 @@ function CascadeConfirmDelete({
   name,
   usageCount,
   sampleUnits,
+  itemsNote,
   open,
   onCancel
 }: CascadeConfirmDeleteProps) {
@@ -170,6 +206,7 @@ function CascadeConfirmDelete({
                 )}
               </ul>
             )}
+            {itemsNote && <p className="text-muted-foreground">{itemsNote}</p>}
             <fetcher.Form
               id="cascade-delete-form"
               method="post"

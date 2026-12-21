@@ -46,6 +46,14 @@ msgstr "«{column}»은(는) 필수입니다."
 msgid "(Inactive)"
 msgstr "(비활성)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 배치 #개가 만료일이 지났습니다.} other {선택한 배치 #개가 만료일이 지났습니다.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 시리얼 #개가 만료일이 지났습니다.} other {선택한 시리얼 #개가 만료일이 지났습니다.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {빈 #개 더 보기} other {빈 #개 더 보기}}"
@@ -858,6 +866,9 @@ msgstr "Carbon과의 소통 방식을 선택하세요."
 msgid "Choose Pass or Fail"
 msgstr "합격 또는 불합격 선택"
 
+msgid "Choose stock that has not expired."
+msgstr "만료되지 않은 재고를 선택하세요."
+
 msgid "Choose the operation to open for this unit"
 msgstr "이 유닛에 대해 열 공정을 선택하세요"
 
@@ -1335,6 +1346,9 @@ msgstr "빈 작업장"
 msgid "End Operations"
 msgstr "공정작업 종료"
 
+msgid "Enter a reason below to record the override."
+msgstr "재정의를 기록하려면 아래에 사유를 입력하세요."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "각 작업 지시의 값을 입력하거나, 첫 번째 행에서 모든 작업 지시를 한 번에 채우세요. 빈 행은 건너뜁니다."
 
@@ -1372,6 +1386,9 @@ msgstr "만료됨"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "만료됨 {0}"
+
+msgid "Expired stock selected"
+msgstr "만료된 재고 선택됨"
 
 msgid "Expires <0/>"
 msgstr "만료 <0/>"
@@ -1743,6 +1760,9 @@ msgstr "{partName} 불출"
 
 msgid "Issue another material"
 msgstr "다른 자재 불출"
+
+msgid "Issue anyway"
+msgstr "그대로 불출"
 
 msgid "Issue Material"
 msgstr "자재 출고"
@@ -2552,6 +2572,9 @@ msgstr "이 작업장에 예정된 작업이 없습니다"
 msgid "Nothing to scrap"
 msgstr "스크랩할 것이 없습니다"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "불출된 것이 없습니다. 부품을 교체할 때만 추가로 불출하세요."
+
 msgid "Notifications"
 msgstr "알림"
 
@@ -2730,6 +2753,9 @@ msgstr "기한 초과"
 
 msgid "Overdue PMs?"
 msgstr "기한 초과된 PM이 있나요?"
+
+msgid "Override required"
+msgstr "재정의 필요"
 
 msgid "Parameters"
 msgstr "파라미터"
@@ -4055,6 +4081,9 @@ msgstr "검사가 통과 상태로 표시되고, 해당 단위는 가용 상태�
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "검사가 통과 상태로 표시됩니다. 샘플 검사에 실패한 {fails}개 단위를 제외한 나머지 단위는 가용 상태로 전환되며, 해당 {fails}개 단위는 거부됨 상태로 유지됩니다."
+
+msgid "The issue will go through with a warning."
+msgstr "경고가 표시된 상태로 불출이 진행됩니다."
 
 msgid "the job"
 msgstr "작업 지시"

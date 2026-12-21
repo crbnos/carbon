@@ -16,7 +16,7 @@ import { path } from "~/utils/path";
 import { getStockTransferLabelItems } from "./labels.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
+  const { client, role, companyId, api } = await authorize(request, {
     "inventory.stockTransfers": "View"
   });
 
@@ -48,6 +48,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const items = await getStockTransferLabelItems(
     client,
+    role,
     companyId,
     id,
     lineIdParam ?? undefined

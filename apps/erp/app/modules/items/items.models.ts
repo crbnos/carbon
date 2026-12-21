@@ -1072,7 +1072,8 @@ export const pickMethodWithShelfLifeValidator = pickMethodValidator
       shelfLifeDays: zfd.numeric(z.number().positive().optional()),
       shelfLifeTriggerProcessId: zfd.text(z.string().optional()),
       shelfLifeTriggerTiming: z.enum(shelfLifeTriggerTimings).optional(),
-      shelfLifeCalculateFromBom: zfd.checkbox()
+      shelfLifeCalculateFromBom: zfd.checkbox(),
+      storageTypeId: zfd.text(z.string().optional())
     })
   )
   .refine(

@@ -9,6 +9,7 @@ import {
   type BatchRules,
   resolveBatchRules
 } from "@carbon/utils/batch-compatibility";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { isValidTimeZone } from "@carbon/utils/geo";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -300,7 +301,12 @@ export const maintenanceScheduleValidator = z
     priority: z.enum(maintenanceDispatchPriority),
     estimatedDuration: zfd.numeric(z.number().optional()),
     takesWorkCenterOffline: zfd.checkbox(),
-    nextDueAt: zfd.text(z.string().optional()),
+    nextDueAt: zfd.text(
+      z
+        .string()
+        .optional()
+        .refine(isDateInYearRange, { message: dateYearRangeMessage })
+    ),
     active: zfd.checkbox(),
     // Day-of-week fields for daily frequency
     monday: zfd.checkbox(),

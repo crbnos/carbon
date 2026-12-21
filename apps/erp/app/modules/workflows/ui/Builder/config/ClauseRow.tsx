@@ -5,7 +5,8 @@
 import type { Clause, ValueType, WorkflowIssue } from "@carbon/ee/workflows";
 import {
   expectedClauseRightType,
-  operatorsForType
+  operatorsForType,
+  pickableProperties
 } from "@carbon/ee/workflows";
 import { Combobox, cn, IconButton } from "@carbon/react";
 import type { Operator } from "@carbon/utils/rules";
@@ -123,19 +124,21 @@ function ClauseRowImpl({
   }, [leftType, comparable, availableOps, clause.operator, index, onChange]);
 
   // Column options for "column" mode
+  const savedColumn =
+    clause.left?.kind === "literal" && typeof clause.left.value === "string"
+      ? clause.left.value
+      : undefined;
   const columnOptions = useMemo(() => {
     if (leftMode !== "column" || !entity) return [];
-    return Object.entries(catalog.getEntity(entity)?.properties ?? {}).map(
-      ([col]) => ({
-        // A custom field has no translated key — fall back to the customer's own name.
-        label: label(
-          propertyLabelKey(entity, col),
-          catalog.getPropertyLabel(entity, col) ?? col
-        ),
-        value: col
-      })
-    );
-  }, [leftMode, entity, label, catalog]);
+    return pickableProperties(catalog, entity, savedColumn).map(([col]) => ({
+      // A custom field has no translated key — fall back to the customer's own name.
+      label: label(
+        propertyLabelKey(entity, col),
+        catalog.getPropertyLabel(entity, col) ?? col
+      ),
+      value: col
+    }));
+  }, [leftMode, entity, label, catalog, savedColumn]);
 
   const currentColumn =
     leftMode === "column" &&

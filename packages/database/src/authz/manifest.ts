@@ -881,6 +881,7 @@ export const manifest = {
   itemReplenishment: company(),
   itemSerialSequence: company({ read: "employee" }),
   itemShelfLife: company(),
+  itemStorage: company(),
   itemStockQuantities: policies({ select: inCompany("companyId", "employee") }),
   itemSupersession: company({ read: "employee" }),
   itemUnitSalePrice: company(),

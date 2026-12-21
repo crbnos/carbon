@@ -2,15 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn, IconButton } from "@carbon/react";
+import { cn, IconButton, ToggleGroup, ToggleGroupItem } from "@carbon/react";
 import {
   availableOperators,
+  canCompareFields,
   type FieldDef,
   getFieldDef
 } from "@carbon/utils/field-registry";
 import {
   type Condition,
   getFieldSurfaceNotes,
+  getFieldsForTargetTypeAndSurfaces,
   isFieldAvailableOnSurfaces,
   type Operator,
   SURFACES_BY_TARGET_TYPE,
@@ -42,6 +44,13 @@ const SURFACE_LABEL: Record<TransactionSurface, string> = {
 
 const pickDefaultOp = (ops: Operator[]): Operator =>
   ops.includes("eq") ? "eq" : (ops[0] ?? "eq");
+
+const TOGGLE_ITEM_CLASS = cn(
+  "h-6 rounded-full px-2.5 text-xs font-medium",
+  "bg-transparent text-muted-foreground",
+  "hover:bg-active hover:text-active-foreground hover:data-[state=on]:bg-active",
+  "data-[state=on]:bg-active data-[state=on]:text-active-foreground data-[state=on]:shadow-sm"
+);
 
 export const CONDITION_GRID_CLASS =
   "grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1fr)]";
@@ -101,6 +110,20 @@ function ConditionRowImpl({
     () => (fieldDef ? availableOperators(fieldDef) : []),
     [fieldDef]
   );
+
+  // Storage rules only: on a bin's field, the item's field from the same list
+  // (its storage type against the bin's) can stand in for a fixed value.
+  const compareFields = useMemo<FieldDef[]>(() => {
+    if (fields || !targetType) return [];
+    return getFieldsForTargetTypeAndSurfaces(targetType, surfaces ?? []).filter(
+      (f) => canCompareFields(condition.field, f.path)
+    );
+  }, [fields, targetType, surfaces, condition.field]);
+  const comparesField = !!condition.valueField;
+  // Equality only: a field holds one value, never a list to pick from.
+  const offerCompare =
+    (condition.op === "eq" || condition.op === "neq") &&
+    (comparesField || compareFields.length > 0);
 
   const valueOptions = useMemo(
     () =>
@@ -162,7 +185,8 @@ function ConditionRowImpl({
               onChange(index, {
                 field: path,
                 op: pickDefaultOp(nextOps),
-                value: undefined
+                value: undefined,
+                valueField: undefined
               });
             }}
           />
@@ -170,20 +194,55 @@ function ConditionRowImpl({
           <OperatorCombobox
             value={condition.op}
             onChange={(op: Operator) =>
-              onChange(index, { op, value: undefined })
+              onChange(index, { op, value: undefined, valueField: undefined })
             }
             available={availableOps}
             disabled={!fieldDef}
           />
 
-          <ValueInput
-            fieldDef={fieldDef}
-            op={condition.op}
-            value={condition.value}
-            options={valueOptions}
-            onChange={(next) => onChange(index, { value: next })}
-          />
+          {comparesField ? (
+            <FieldCombobox
+              value={condition.valueField ?? ""}
+              fields={compareFields}
+              onChange={(path) =>
+                onChange(index, { valueField: path, value: undefined })
+              }
+            />
+          ) : (
+            <ValueInput
+              fieldDef={fieldDef}
+              op={condition.op}
+              value={condition.value}
+              options={valueOptions}
+              onChange={(next) => onChange(index, { value: next })}
+            />
+          )}
         </div>
+
+        {offerCompare && (
+          <ToggleGroup
+            type="single"
+            value={comparesField ? "field" : "value"}
+            onValueChange={(mode) => {
+              if (mode === "value") {
+                onChange(index, { valueField: undefined });
+              } else if (mode === "field" && compareFields[0]) {
+                onChange(index, {
+                  valueField: compareFields[0].path,
+                  value: undefined
+                });
+              }
+            }}
+            className="mt-2 inline-flex gap-0 rounded-full border border-border bg-muted p-0.5"
+          >
+            <ToggleGroupItem value="value" className={TOGGLE_ITEM_CLASS}>
+              {t`Value`}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="field" className={TOGGLE_ITEM_CLASS}>
+              {t`Compare with field`}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
 
         {fieldUnavailable && (
           <p className="mt-2 text-xs font-medium leading-none text-destructive">

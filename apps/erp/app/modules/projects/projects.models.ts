@@ -20,6 +20,7 @@ import {
   toPlanSnapshot
 } from "@carbon/database/project-plan";
 import { stripCsvFormulaPrefix } from "@carbon/files/csv";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { formatPercent, formatQuantity } from "@carbon/utils/format";
 import { estimateAtCompletion } from "@carbon/utils/project-billing";
 import {
@@ -320,8 +321,18 @@ export const projectMilestoneValidator = z
   .object({
     id: zfd.text(z.string().optional()),
     name: z.string().trim().min(1, { message: "Name is required" }),
-    startDate: zfd.text(z.string().optional()),
-    endDate: zfd.text(z.string().optional())
+    startDate: zfd.text(
+      z
+        .string()
+        .optional()
+        .refine(isDateInYearRange, { message: dateYearRangeMessage })
+    ),
+    endDate: zfd.text(
+      z
+        .string()
+        .optional()
+        .refine(isDateInYearRange, { message: dateYearRangeMessage })
+    )
   })
   .refine(
     (data) =>

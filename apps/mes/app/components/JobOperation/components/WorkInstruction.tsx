@@ -16,17 +16,13 @@ import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { createContext, type ReactNode, useContext, useState } from "react";
-import {
-  LuGitBranchPlus,
-  LuPackageSearch,
-  LuPackageX,
-  LuQrCode
-} from "react-icons/lu";
+import { LuPackageSearch, LuPackageX } from "react-icons/lu";
 import { MethodItemTypeIcon } from "#/components/Icons";
 import type { JobMaterial } from "#/services/types";
 import { useItems } from "#/stores";
-import { canScrapParts, issueOf, materialForItem } from "#/utils/jobMaterial";
+import { canScrapParts, materialForItem } from "#/utils/jobMaterial";
 import { getPrivateUrl } from "#/utils/path";
+import { IssueMaterialButton } from "./Materials";
 import type { PresetItem } from "./NeedMaterialModal";
 
 // Long enough that sweeping the pointer across a paragraph opens nothing.
@@ -348,20 +344,16 @@ function PartActions({
   onScrap: (material: JobMaterial) => void;
   onRequest: () => void;
 }) {
-  const issue = material && issueOf(material);
   const scrap = material && canScrapParts(material);
   return (
     <div className="grid auto-cols-fr grid-flow-col gap-2 border-t bg-muted/40 p-3">
-      {material && issue && (
-        <Button
-          variant="secondary"
+      {material && (
+        <IssueMaterialButton
+          material={material}
+          onIssue={onIssue}
+          disabled={disabled}
           size="lg"
-          leftIcon={issue === "scan" ? <LuQrCode /> : <LuGitBranchPlus />}
-          isDisabled={disabled}
-          onClick={() => onIssue(material)}
-        >
-          <Trans>Issue</Trans>
-        </Button>
+        />
       )}
       {material && scrap && (
         <Button

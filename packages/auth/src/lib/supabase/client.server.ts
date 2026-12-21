@@ -37,6 +37,75 @@ const isRead = (url: string, method: string) =>
   isStorageRead(url, method) ||
   (url.includes("/rest/v1/") && (method === "GET" || method === "HEAD"));
 
+/** Only record edits submit a partial map. Properties-panel deletes use their
+ * own RPC. Inserts (including creating a new item under an old number) and
+ * direct API replacements keep their normal semantics. */
+export function isErpFormRequest(request?: Request) {
+  if (!request || request.method !== "POST") return false;
+  const type = request.headers
+    .get("content-type")
+    ?.split(";")[0]
+    ?.trim()
+    .toLowerCase();
+  if (
+    type !== "application/x-www-form-urlencoded" &&
+    type !== "multipart/form-data"
+  )
+    return false;
+  const path = new URL(request.url).pathname.replace(/(?:\.data)?\/?$/, "");
+  return path.startsWith("/x/") && path !== "/x/settings/custom-fields";
+}
+
+// PostgREST replaces a JSON column even on PATCH. Request a merge outside
+// the value map, and never send a partial map to a pre-migration database.
+async function patchCustomFields(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  table: string,
+  body: string
+) {
+  const row = JSON.parse(body);
+  const fields = row?.customFields;
+  if (!fields || typeof fields !== "object" || Array.isArray(fields))
+    return storageReadFetch(input, init);
+  if (!Object.keys(fields).length) {
+    delete row.customFields;
+    return storageReadFetch(input, { ...init, body: JSON.stringify(row) });
+  }
+
+  const headers = new Headers(init.headers);
+  // Contract operations also merge outside forms and check the schema themselves.
+  if (headers.get("x-carbon-custom-fields") === "merge")
+    return storageReadFetch(input, init);
+  const endpoint = new URL(
+    "rpc/supports_custom_field_merge",
+    input instanceof Request ? input.url : input
+  );
+  const checkHeaders = new Headers({ "content-type": "application/json" });
+  for (const name of ["authorization", "apikey", "carbon-key"]) {
+    const value = headers.get(name);
+    if (value) checkHeaders.set(name, value);
+  }
+  const check = await storageReadFetch(endpoint, {
+    method: "POST",
+    headers: checkHeaders,
+    body: JSON.stringify({ p_table: table }),
+    signal: init.signal
+  });
+  if (!check.ok || (await check.json()) !== true) {
+    return Response.json(
+      {
+        code: "CUSTOM_FIELD_MERGE_UNAVAILABLE",
+        message:
+          "The database cannot safely save custom fields. Check that migrations are up to date."
+      },
+      { status: 409 }
+    );
+  }
+  headers.set("x-carbon-custom-fields", "merge");
+  return storageReadFetch(input, { ...init, headers });
+}
+
 /**
  * The fetch for a client built while handling `request` (by default the one
  * being handled; undefined outside a request, for jobs' own work and scripts).
@@ -68,6 +137,15 @@ export function requestFetch(
     return limit(() => {
       started?.();
       const { url, method } = urlAndMethod(input, init);
+      if (
+        method === "PATCH" &&
+        typeof init?.body === "string" &&
+        init.body.includes('"customFields"') &&
+        isErpFormRequest(request)
+      ) {
+        const table = new URL(url).pathname.match(/\/rest\/v1\/(\w+)$/)?.[1];
+        if (table) return patchCustomFields(input, init, table, init.body);
+      }
       if (!signal || !isRead(url, method)) return storageReadFetch(input, init);
       return storageReadFetch(input, {
         ...init,

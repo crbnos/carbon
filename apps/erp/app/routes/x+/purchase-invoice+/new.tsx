@@ -81,7 +81,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.invoicing.createPurchaseInvoice({
     ...input.data,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     lines: extractedLines(formData.get("extractedLineItems")),
     taxAmount:
       Number.parseFloat(String(formData.get("extractedTaxAmount") ?? "")) || 0,

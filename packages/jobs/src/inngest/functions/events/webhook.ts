@@ -113,8 +113,9 @@ export const webhookFunction = inngest.createFunction(
       }
 
       // A webhook may not reach into Carbon's own network (loopback, private
-      // ranges, cloud metadata). A retry would be refused the same way, so a
-      // refusal counts one failure and stops. A failed lookup is retried.
+      // ranges, cloud metadata) unless a self-hosted install lists the address in
+      // WEBHOOK_ALLOWED_PRIVATE_ADDRESSES. A retry would be refused the same way,
+      // so a refusal counts one failure and stops. A failed lookup is retried.
       const verdict = await checkWebhookUrl(payload.url);
       if (!verdict.ok && !verdict.retryable) {
         logger.warn("Webhook refused", { webhookId, reason: verdict.reason });

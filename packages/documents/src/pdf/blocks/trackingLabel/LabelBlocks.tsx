@@ -5,6 +5,7 @@
 import { Image, Text, View } from "@react-pdf/renderer";
 import { generateBarcode } from "../../../qr/barcode";
 import type {
+  CustomFieldBlock,
   FieldBlock,
   LabelBarcodeBlock as LabelBarcodeBlockType,
   LabelEntityIdBlock as LabelEntityIdBlockType,
@@ -54,6 +55,26 @@ export function LabelFieldBlock({
     <LabelFieldRow
       name={block.label || undefined}
       value={interpolateString(block.value ?? "", data.vars)}
+      data={data}
+    />
+  );
+}
+
+/**
+ * An item custom field as a label row, left out when the item has no value,
+ * as the ZPL label prints it.
+ */
+export function LabelCustomFieldBlock({
+  block,
+  data
+}: {
+  block: CustomFieldBlock;
+  data: LabelData;
+}) {
+  return (
+    <LabelFieldRow
+      name={block.label || undefined}
+      value={data.item.customFields?.[block.fieldId] ?? ""}
       data={data}
     />
   );

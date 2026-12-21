@@ -5,7 +5,6 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import type { Json } from "@carbon/database";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -82,11 +81,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     id,
     companyId,
     updatedBy: userId,
-    // Merged, so a field the form did not render is kept.
-    customFields: {
-      ...((current.data.customFields ?? {}) as Record<string, unknown>),
-      ...setCustomFields(formData)
-    } as NonNullable<Json>
+    customFields: setCustomFields(formData)
   });
   if (update.error) {
     throw redirect(

@@ -30,6 +30,23 @@ describe("pickControl", () => {
     expect(pickControl(NUMBER_LIST, undefined, undefined)).toBe("pick");
   });
 
+  // A person knows a job by its number, so they may choose one by hand.
+  it("lets a record named by a number be picked by hand", () => {
+    expect(
+      pickControl({ kind: "entity", of: "job" }, undefined, undefined)
+    ).toBe("literal");
+    expect(
+      pickControl({ kind: "entity", of: "salesOrder" }, undefined, undefined)
+    ).toBe("literal");
+  });
+
+  // Many jobs share an operation's description, so a list of them picks nothing.
+  it("keeps a job operation variable-only", () => {
+    expect(
+      pickControl({ kind: "entity", of: "jobOperation" }, undefined, undefined)
+    ).toBe("pick");
+  });
+
   it("shows a bound variable as a chip whatever the list holds", () => {
     expect(
       pickControl(

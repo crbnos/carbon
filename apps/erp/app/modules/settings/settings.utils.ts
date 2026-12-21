@@ -246,15 +246,51 @@ export const documentEditPermissions = Object.fromEntries(
   ])
 ) as Record<DocumentEditType, PageGate>;
 
-/** The custom fields a document's table defines, as a custom field block's
- *  panel names them. */
+const ITEM_CUSTOM_FIELD_TABLES = [
+  "part",
+  "material",
+  "tool",
+  "consumable",
+  "service"
+] as const;
+
+/**
+ * The tables whose custom fields a document offers: `header` to its custom field
+ * block, `rows` to its item variables (`{line.custom.<id>}`, `{item.custom.<id>}`).
+ */
+export const DOCUMENT_CUSTOM_FIELD_TABLES: Partial<
+  Record<DocumentTemplateType, { header: string[]; rows: string[] }>
+> = {
+  packingSlip: { header: ["shipment"], rows: [...ITEM_CUSTOM_FIELD_TABLES] },
+  trackingLabel: {
+    header: [...ITEM_CUSTOM_FIELD_TABLES],
+    rows: [...ITEM_CUSTOM_FIELD_TABLES]
+  }
+};
+
+/** Any other document offers its own table's fields to its header, and none to rows. */
+export function documentCustomFieldTables(documentType: string): {
+  header: string[];
+  rows: string[];
+} {
+  return (
+    DOCUMENT_CUSTOM_FIELD_TABLES[documentType as DocumentTemplateType] ?? {
+      header: [documentType],
+      rows: []
+    }
+  );
+}
+
+/** The custom fields the tables define, as the editor names them. */
 export function customFieldNames(
   schemas: { table: string | null; fields: unknown }[],
-  table: string
-): { id: string; name: string }[] {
-  const fields = (schemas.find((schema) => schema.table === table)?.fields ??
-    []) as { id: string; name: string }[];
-  return fields.map(({ id, name }) => ({ id, name }));
+  tables: readonly string[]
+): { id: string; name: string; table: string }[] {
+  return tables.flatMap((table) => {
+    const fields = (schemas.find((schema) => schema.table === table)?.fields ??
+      []) as { id: string; name: string }[];
+    return fields.map(({ id, name }) => ({ id, name, table }));
+  });
 }
 
 // Backup areas

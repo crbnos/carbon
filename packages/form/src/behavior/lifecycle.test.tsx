@@ -34,6 +34,7 @@ import {
   TextAreaControlled,
   TimePicker
 } from "../components";
+import { useSubmitStatus } from "../hooks";
 import { FieldArray } from "../internal/state/fieldArray";
 import { ValidatedForm } from "../ValidatedForm";
 import { answerLater, renderForm, settle } from "./renderForm";
@@ -65,6 +66,48 @@ function shown(label: string) {
 }
 
 describe("submitting", () => {
+  it("keeps edits after a form-level refusal and reports success only on retry", async () => {
+    function Status() {
+      return <output>{useSubmitStatus()}</output>;
+    }
+
+    const saves: FormData[] = [];
+    renderForm(
+      <ValidatedForm
+        validator={anything}
+        method="post"
+        defaultValues={{ name: "Duplicate", "custom-note": "A" }}
+      >
+        <Input name="name" label="Name" />
+        <Input name="custom-note" label="Note" />
+        <Status />
+        <Submit>Save</Submit>
+      </ValidatedForm>,
+      {
+        action: async (args) => {
+          const form = await args.request.formData();
+          saves.push(form);
+          return answerLater(
+            form.get("name") === "Duplicate"
+              ? { formError: { message: "Name already taken", reason: null } }
+              : null
+          )(args);
+        }
+      }
+    );
+    const save = () =>
+      userEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await userEvent.type(screen.getByLabelText("Note"), "X");
+    await save();
+    await settle();
+    expect(screen.getByRole("status").textContent).toBe("error");
+    await userEvent.type(screen.getByLabelText("Name"), " 2");
+    await save();
+    await settle();
+    expect(screen.getByRole("status").textContent).toBe("success");
+    expect(saves.map((form) => form.get("custom-note"))).toEqual(["AX", "AX"]);
+  });
+
   it("puts every field back to its default with resetAfterSubmit", async () => {
     renderForm(
       <ValidatedForm

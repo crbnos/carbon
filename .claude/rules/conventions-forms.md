@@ -26,7 +26,7 @@ Applies when you build a form: a zod validator in `.models.ts`, a `ValidatedForm
 - Pass the raw schema to `ValidatedForm`: `validator={thingValidator}`. The `validator(...)` wrapper is for actions.
 - Type form props with `z.infer<typeof thingValidator>`.
 - Add `<Hidden name="id" />` for edit support, and `<Hidden name="type" value={type} />` when the action branches on a modal versus a page submission.
-- Render `<CustomFormFields table="{tableName}" />` when the table has custom fields, and save them in the action with `setCustomFields(input.formData)` (`~/utils/form`).
+- Render `<CustomFormFields table="{tableName}" />` when the table has custom fields, and collect them in the action with `setCustomFields(input.formData)` (`~/utils/form`). Pass `{ isCreate: true }` as the second argument on creates to keep defaults. Edits send only changed controls.
 - Drive `isDisabled` on `<Submit>` from a permission check.
 - Inside a `ValidatedForm`, submit with `<Submit>`. On a `fetcher.Form` or `<Form>`, bind the button to the submission: `isLoading={fetcher.state !== "idle"}`, or `navigation.formAction` for a navigation form.
 - Pass a `fetcher` to a form in a drawer or modal. A plain page form may omit it.

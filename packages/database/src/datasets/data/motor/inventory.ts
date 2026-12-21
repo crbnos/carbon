@@ -104,7 +104,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
 
 /** LOT-CU18-2609 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
-  { item: "MAT-CU-18AWG", days: 270 }
+  { item: "MAT-CU-18AWG", days: 270, storageType: "Shelf" }
 ];
 
 export const KANBAN_ITEMS: KanbanItemSpec[] = [

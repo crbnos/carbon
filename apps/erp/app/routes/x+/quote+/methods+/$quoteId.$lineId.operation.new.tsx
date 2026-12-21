@@ -18,6 +18,8 @@ export async function action(args: ActionFunctionArgs) {
     ...input.data,
     quoteId: input.params.quoteId,
     quoteLineId: input.params.lineId,
-    customFields: input.formData ? setCustomFields(input.formData) : undefined
+    customFields: input.formData
+      ? setCustomFields(input.formData, { isCreate: true })
+      : undefined
   });
 }

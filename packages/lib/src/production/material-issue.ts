@@ -4,19 +4,13 @@
 
 // Material issued to a job operation, and the lots it would draw. One body
 // for the MES's Issue dialog and scans (`apps/mes/app/services/issue.server.ts`)
-// and the ERP's `production_issueJobMaterial`, `production_issueTrackedJobMaterial`
-// and `production_getSuggestedIssueLots`.
+// and the ERP's `production_issueJobMaterial` and `production_issueTrackedJobMaterial`.
+// The lots an issue would draw are in `./issue-lots.server`.
 
-import type { Database } from "@carbon/database";
-import { getLocationTimeZone } from "@carbon/database";
+import { type Database, fetchAllByIds } from "@carbon/database";
+import type { SuggestedAllocationLot } from "@carbon/database/pick-order";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  greedyFillAllocation,
-  type SuggestedAllocationLot,
-  sortLotsByPickMethod
-} from "./issue-allocation";
 import {
   abilityRefusal,
   type FloorRefusal,
@@ -69,6 +63,47 @@ export async function getJobOperationIssueScope(
     stripes: project?.data?.projectStock ? [job!.projectId, null] : [null],
     error: operation.error ?? project?.error ?? null
   };
+}
+
+/** A split keeps its printed number. Only repeated numbers in this picker
+ * need a second read to tell actual splits from separate receipts. */
+export async function withSplitParents<
+  T extends { trackedEntityId: string; readableId: string | null }
+>(client: Client, companyId: string, lots: T[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const lot of lots) {
+    if (!lot.readableId) continue;
+    if (seen.has(lot.readableId)) repeated.add(lot.readableId);
+    seen.add(lot.readableId);
+  }
+  if (!repeated.size) return lots;
+
+  const ids = lots
+    .filter((lot) => lot.readableId && repeated.has(lot.readableId))
+    .map((lot) => lot.trackedEntityId);
+  const result = await fetchAllByIds(ids, (batch) =>
+    client
+      .from("trackedEntity")
+      .select('id, splitFromEntityId:attributes->>"Split From Entity ID"')
+      .eq("companyId", companyId)
+      .in("id", batch)
+      .order("id")
+  );
+  if (result.error) {
+    log.error("Failed to read the parent batches", {
+      companyId,
+      error: result.error
+    });
+    throw result.error;
+  }
+  const parents = new Map(
+    result.data.map((row) => [row.id, row.splitFromEntityId])
+  );
+  return lots.map((lot) => ({
+    ...lot,
+    splitFromEntityId: parents.get(lot.trackedEntityId) ?? null
+  }));
 }
 
 /**
@@ -133,135 +168,6 @@ function readPickOrder(
     .eq("locationId", args.locationId)
     .eq("companyId", args.companyId)
     .maybeSingle();
-}
-
-/**
- * On-the-fly batch/lot suggestion for issuing a single tracked material when no
- * picking list has allocated it — the same allocation the picking list would make,
- * computed per material. Sources the ordered, allocation-netted, warehouse-only
- * pool from `get_available_tracked_entities` honoring the item's `pickMethod`
- * sort, then greedily fills `quantity` across lots. Returns [] for non-tracked
- * items, zero/negative quantity, or when nothing is available.
- */
-export async function getSuggestedAllocationForMaterial(
-  client: SupabaseClient<Database>,
-  args: Parameters<typeof readSuggestedAllocation>[1]
-): Promise<SuggestedAllocationLot[]> {
-  const { lots, error } = await readSuggestedAllocation(client, args);
-  // A screen's suggestion only seeds the picker: the operator picks by hand.
-  if (error) {
-    log.warning("Suggesting lots failed", {
-      companyId: args.companyId,
-      itemId: args.itemId,
-      error
-    });
-  }
-  return lots;
-}
-
-/** `getSuggestedAllocationForMaterial`, with the read that failed as `error`. */
-async function readSuggestedAllocation(
-  client: SupabaseClient<Database>,
-  args: {
-    itemId: string;
-    companyId: string;
-    locationId: string;
-    quantity: number;
-    // The job's stock stripes, in draw order (getJobOperationIssueScope).
-    // Common stock only when omitted.
-    projectIds?: (string | null)[];
-  }
-): Promise<{ lots: SuggestedAllocationLot[]; error: unknown }> {
-  if (args.quantity <= 0) return { lots: [], error: null };
-
-  const pickOrder = await readPickOrder(client, {
-    itemId: args.itemId,
-    locationId: args.locationId,
-    companyId: args.companyId
-  });
-  if (pickOrder.error) return { lots: [], error: pickOrder.error };
-  const sortMethod = pickOrder.data?.sortMethod ?? "Default";
-
-  const { data, error } = await getAvailableTrackedEntities(client, {
-    itemId: args.itemId,
-    companyId: args.companyId,
-    locationId: args.locationId,
-    excludeLineside: true,
-    excludeNonNettable: true,
-    excludeAllocated: true,
-    sortMethod,
-    projectIds: args.projectIds
-  });
-  if (error) return { lots: [], error };
-
-  // Never suggest an expired lot. FEFO puts the earliest expiry FIRST, so with
-  // expired stock on hand the greedy fill would suggest exactly the lots the
-  // issue modal refuses to offer (expiredEntityPolicy 'Block' drops them from
-  // the options), netting the seed to nothing. An expired lot is never the
-  // "correct batch to use" — skip them regardless of policy.
-  const today = datetime
-    .today(await getLocationTimeZone(client, args.locationId, args.companyId))
-    .toString();
-  const unexpired = data.filter(
-    (row) => !row.expirationDate || row.expirationDate >= today
-  );
-
-  // Sort in the app: the RPC's internal ORDER BY is not guaranteed through
-  // PostgREST (SQL-function inlining), so ordering is authoritative here.
-  const ordered = sortLotsByPickMethod(
-    unexpired.map((row) => ({
-      trackedEntityId: row.trackedEntityId,
-      readableId: row.readableId,
-      availableQuantity: Number(row.availableQuantity ?? 0),
-      expirationDate: row.expirationDate,
-      createdAt: row.createdAt,
-      storageUnitId: row.storageUnitId,
-      storageUnitName: row.storageUnitName
-    })),
-    sortMethod
-  );
-
-  return { lots: greedyFillAllocation(ordered, args.quantity), error: null };
-}
-
-/**
- * The lots an issue of `quantity` of a tracked item to a job operation would
- * draw: the job's own location and stock stripes, the item's pick order
- * (FEFO, FIFO), never an expired or allocated lot. Empty when nothing is in
- * stock there; a failed read is refused, never read as no stock.
- */
-export async function suggestIssueLots(
-  client: Client,
-  args: {
-    companyId: string;
-    jobOperationId: string;
-    itemId: string;
-    quantity: number;
-  }
-): Promise<{ ok: true; lots: SuggestedAllocationLot[] } | FloorRefusal> {
-  const scope = await getJobOperationIssueScope(client, {
-    jobOperationId: args.jobOperationId,
-    companyId: args.companyId
-  });
-  if (scope.error) {
-    return floorRefusal("internal", "Failed to read the job's location", {
-      cause: scope.error
-    });
-  }
-  if (!scope.locationId) return { ok: true, lots: [] };
-  const suggested = await readSuggestedAllocation(client, {
-    itemId: args.itemId,
-    companyId: args.companyId,
-    locationId: scope.locationId,
-    quantity: args.quantity,
-    projectIds: scope.stripes
-  });
-  if (suggested.error) {
-    return floorRefusal("internal", "Failed to read the lots in stock", {
-      cause: suggested.error
-    });
-  }
-  return { ok: true, lots: suggested.lots };
 }
 
 export type IssueDeps = {

@@ -5,7 +5,7 @@
 import { type EnvName, type EnvVar, FEATURES, resolve, schema } from "./schema";
 
 type Problem = {
-  /** Report heading: "Required", "Invalid" or a half-configured feature. */
+  /** Report heading: "Required", "Invalid", "Ignored" or a half-configured feature. */
   section: string;
   name: string;
   message: string;
@@ -47,6 +47,15 @@ export function validateEnv(
         name,
         // A secret's value never reaches the report.
         message: issue.message + (spec.secret ? "" : ` (got "${value}")`),
+        level: "warn"
+      });
+    }
+    const ignored = spec.ignored?.(source);
+    if (ignored) {
+      problems.push({
+        section: "Ignored",
+        name,
+        message: ignored,
         level: "warn"
       });
     }

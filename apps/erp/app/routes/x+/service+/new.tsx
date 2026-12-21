@@ -46,7 +46,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const createService = await upsertService(client, getDatabaseClient(), {
     ...validation.data,
     companyId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     createdBy: userId
   });
   if (createService.error) {

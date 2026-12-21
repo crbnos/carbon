@@ -18,7 +18,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.people.createHoliday({
     ...holiday,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   return respond(args.request, result).redirect(path.to.holidays, {
     message: "Holiday created"

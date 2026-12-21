@@ -22,7 +22,11 @@ import {
 import { isCompanyAdmin } from "@carbon/ee/permissions.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
-import type { CompanyLock, WorkflowIssue } from "@carbon/ee/workflows";
+import type {
+  CompanyLock,
+  WORKFLOW_ENTITY_REGISTRY,
+  WorkflowIssue
+} from "@carbon/ee/workflows";
 import {
   createWorkflowCatalog,
   INTEGRATION_CONNECTION_INPUT,
@@ -42,6 +46,7 @@ import {
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -115,6 +120,35 @@ export async function getWorkflow(
     .eq("id", id)
     .eq("companyId", companyId)
     .maybeSingle();
+}
+
+/** Editors look up records as themselves. Running a workflow uses its owner's permissions. */
+export async function checkWorkflowTestAccess(
+  client: SupabaseClient<Database>,
+  {
+    companyId,
+    workflowId,
+    userId,
+    intent
+  }: {
+    companyId: string;
+    workflowId: string;
+    userId: string;
+    intent: "lookup" | "run";
+  }
+) {
+  const workflow = await getWorkflow(client, workflowId, companyId);
+  if (workflow.error || !workflow.data) {
+    return { ok: false, status: 404, message: "Workflow not found" } as const;
+  }
+  if (intent === "run" && workflow.data.ownerId !== userId) {
+    return {
+      ok: false,
+      status: 403,
+      message: "Only the owner of this workflow can test it"
+    } as const;
+  }
+  return { ok: true } as const;
 }
 
 export async function getWorkflowVersions(
@@ -448,6 +482,54 @@ export async function getWorkflowLastRuns(
 
 const recordRowsSchema = z.array(z.record(z.string(), z.unknown()));
 
+export type WorkflowTable =
+  (typeof WORKFLOW_ENTITY_REGISTRY)[keyof typeof WORKFLOW_ENTITY_REGISTRY]["table"];
+
+function recordLabel(row: Record<string, unknown>, columns: readonly string[]) {
+  return columns
+    .map((column) => row[column])
+    .filter((value) => value !== null && value !== undefined && value !== "")
+    .join(" ");
+}
+
+/** Search the caller's visible records before limiting the result to one page. */
+export async function getWorkflowRecordOptions(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  table: Exclude<WorkflowTable & FkDisplayTable, "user">,
+  { q, selected }: { q?: string | null; selected?: string | null }
+) {
+  const columns: readonly string[] = fkDisplayRegistry[table];
+  if (columns.length === 0) return { data: [], error: null };
+  const records = () =>
+    client
+      .from(table)
+      .select(["id", ...columns].join(", "))
+      .eq("companyId", companyId);
+  const term = q?.trim();
+  const query = term
+    ? records().or(searchFilter([...columns], term))
+    : records();
+
+  // A saved value needs its label even when it falls outside the newest matches.
+  const [page, choice] = await Promise.all([
+    query.order("createdAt", { ascending: false }).order("id").limit(50),
+    selected ? records().eq("id", selected) : null
+  ]);
+  if (page.error) return { data: null, error: page.error };
+  if (choice?.error) return { data: null, error: choice.error };
+  const rows = recordRowsSchema.parse([...page.data, ...(choice?.data ?? [])]);
+  const options = new Map<string, string>();
+  for (const row of rows) {
+    const id = String(row.id);
+    options.set(id, recordLabel(row, columns) || id);
+  }
+  return {
+    data: Array.from(options, ([value, label]) => ({ value, label })),
+    error: null
+  };
+}
+
 /** Resolves record ids to the name a person recognises. Keyed `${table}:${id}`.
  * Tables absent from `fkDisplayRegistry` resolve to nothing and keep their raw id —
  * a missing name is better than a wrong one. */
@@ -473,28 +555,27 @@ export async function getWorkflowRunRecordNames(
       const columns: readonly string[] = fkDisplayRegistry[table];
       if (columns.length === 0) return;
       const select = ["id", ...columns].join(", ");
-      // These tables have no `companyId`; RLS scopes them.
-      const rows =
-        table === "user" || table === "account" || table === "company"
-          ? await client
-              .from(table)
-              .select(select)
-              .in("id", [...ids])
-          : await client
-              .from(table)
-              .select(select)
-              .in("id", [...ids])
-              .eq("companyId", companyId);
+      const rows = await fetchAllByIds([...ids], (batch) => {
+        // These tables have no `companyId`; RLS scopes them.
+        const query =
+          table === "user" || table === "account" || table === "company"
+            ? client.from(table).select(select)
+            : client.from(table).select(select).eq("companyId", companyId);
+        return query.in("id", batch).order("id");
+      });
+      if (rows.error) {
+        logger.error("Failed to load workflow record names", {
+          table,
+          companyId,
+          error: rows.error
+        });
+        return;
+      }
 
       for (const row of recordRowsSchema.parse(rows.data ?? [])) {
         const id = row.id;
         if (typeof id !== "string") continue;
-        const display = columns
-          .map((column) => row[column])
-          .filter(
-            (value) => value !== null && value !== undefined && value !== ""
-          )
-          .join(" ");
+        const display = recordLabel(row, columns);
         if (display !== "") names[`${table}:${id}`] = display;
       }
     })

@@ -456,3 +456,71 @@ describe("a server client starts no timer", () => {
     expect(setInterval).not.toHaveBeenCalled();
   });
 });
+
+describe("custom fields on form writes", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function save(method: string, fields: object, path = "/x/part/1.data") {
+    const request = new Request("http://erp.test" + path, {
+      method: "POST",
+      body: new FormData()
+    });
+    return requestFetch(request)!("http://db.test/rest/v1/part?id=eq.1", {
+      method,
+      headers: {
+        Authorization: "Bearer user",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ name: "Part", customFields: fields })
+    });
+  }
+
+  it("omits an empty patch without checking the schema", async () => {
+    const send = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", send);
+    await save("PATCH", {});
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(send.mock.calls[0]![1].body)).toEqual({ name: "Part" });
+  });
+
+  it.each([404, 200])(
+    "refuses a partial write without an installed trigger (check returned %i)",
+    async (status) => {
+      const send = vi.fn().mockResolvedValue(Response.json(false, { status }));
+      vi.stubGlobal("fetch", send);
+      expect((await save("PATCH", { color: "blue" })).ok).toBe(false);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(String(send.mock.calls[0]![0])).toBe(
+        "http://db.test/rest/v1/rpc/supports_custom_field_merge"
+      );
+    }
+  );
+
+  it("checks the same database before requesting a merge", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(true))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", send);
+    expect((await save("PATCH", { color: "" })).ok).toBe(true);
+    expect(JSON.parse(send.mock.calls[0]![1].body)).toEqual({
+      p_table: "part"
+    });
+    const patch = send.mock.calls[1]![1];
+    expect(patch.headers.get("x-carbon-custom-fields")).toBe("merge");
+    expect(patch.headers.get("authorization")).toBe("Bearer user");
+    expect(JSON.parse(patch.body).customFields).toEqual({ color: "" });
+  });
+
+  it.each([
+    ["POST", "/x/part/new"],
+    ["PATCH", "/api/v1/part"],
+    ["PATCH", "/x/settings/custom-fields.data"]
+  ])("leaves %s from %s unchanged", async (method, path) => {
+    const send = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", send);
+    await save(method!, {}, path);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(send.mock.calls[0]![1].body).customFields).toEqual({});
+  });
+});

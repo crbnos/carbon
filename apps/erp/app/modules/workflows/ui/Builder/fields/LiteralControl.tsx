@@ -25,9 +25,12 @@ import { toZoned } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import type { KeyboardEvent, ReactNode } from "react";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
+import { useParams } from "react-router";
 import { useCompanyTimeZone } from "~/hooks";
 import { asCalendarDate, asCalendarDateTime, isWritableList } from "./control";
+import { hasSearchPicker } from "./recordPickerEntities";
 import { RECORD_PICKERS } from "./recordPickers";
+import { SearchRecordPicker } from "./SearchRecordPicker";
 
 type LiteralControlProps = {
   type: ValueType;
@@ -60,6 +63,8 @@ export function LiteralControl({
 }: LiteralControlProps) {
   const { t } = useLingui();
   const companyTimeZone = useCompanyTimeZone();
+  // The builder's route names its workflow; the search picker reads through it.
+  const { id: workflowId } = useParams();
 
   function emit(raw: string | number | boolean | null | undefined) {
     if (raw === undefined || raw === "" || raw === null) {
@@ -260,10 +265,21 @@ export function LiteralControl({
   // 4. Entity → the Carbon selector for that record
   if (type.kind === "entity") {
     const Picker = RECORD_PICKERS[type.of];
+    const strValue = typeof value === "string" ? value : undefined;
     if (Picker) {
-      const strValue = typeof value === "string" ? value : undefined;
       return shell(
         <Picker
+          value={strValue}
+          onChange={(id) => emit(id ?? undefined)}
+          isDisabled={isReadOnly}
+        />
+      );
+    }
+    if (workflowId && hasSearchPicker(type.of)) {
+      return shell(
+        <SearchRecordPicker
+          workflowId={workflowId}
+          entity={type.of}
           value={strValue}
           onChange={(id) => emit(id ?? undefined)}
           isDisabled={isReadOnly}

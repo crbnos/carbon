@@ -52,7 +52,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 
 ## Never
 
-- Import `@carbon/jobs/inngest` or `@carbon/jobs/integrations` into browser code. App code imports `@carbon/jobs` only.
+- Import `@carbon/jobs/inngest` or `@carbon/jobs/integrations` into browser code. App code imports `@carbon/jobs` only, and `@carbon/jobs/url-guard` from a server action that checks a URL a person typed.
 - Close the shared pool from a job function.
 - Give a workflow action a service-role or untagged client for business data. It bypasses the owner's permissions and the loop guards.
 - Read and replace the whole Ramp metadata object. Use `patchRampCursor`.

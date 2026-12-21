@@ -6,8 +6,10 @@
 
 // A published workflow runs as its owner, so only its owner publishes it.
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import {
+  checkWorkflowTestAccess,
   OWNER_ONLY_PUBLISH_MESSAGE,
   publishWorkflowVersion
 } from "~/modules/workflows/workflows.service";
@@ -51,6 +53,36 @@ async function workflow(company: Company, key: string) {
   });
   return { workflowId, versionId };
 }
+
+// A picker reads as the editor. A run would act with the owner's permissions.
+test("a workflow editor can look up records but cannot run another owner's draft", async ({
+  company,
+  otherCompany
+}) => {
+  const draft = await workflow(company, "draft");
+  const foreign = await workflow(otherCompany, "foreign");
+  const { client, userId } = await employeeSession(company, [
+    { module: "Workflows", page: "workflows.workflows", level: "Edit" }
+  ]);
+  const access = (intent: "lookup" | "run", workflowId = draft.workflowId) =>
+    checkWorkflowTestAccess(client, {
+      companyId: company.companyId,
+      userId,
+      workflowId,
+      intent
+    });
+  expect(await access("lookup")).toEqual({ ok: true });
+  expect(await access("run")).toEqual({
+    ok: false,
+    status: 403,
+    message: "Only the owner of this workflow can test it"
+  });
+  expect(await access("lookup", foreign.workflowId)).toEqual({
+    ok: false,
+    status: 404,
+    message: "Workflow not found"
+  });
+});
 
 test("only the owner publishes a workflow, and only its own version in its own company", async ({
   client,

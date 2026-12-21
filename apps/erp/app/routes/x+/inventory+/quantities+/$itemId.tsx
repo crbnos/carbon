@@ -22,8 +22,6 @@ import { useSetAppBarOverride } from "~/components/Layout/Mobile";
 import { RecordHero } from "~/components/Layout/RecordHeader";
 import { useUrlParams } from "~/hooks";
 import InventoryItemHeader from "~/modules/inventory/ui/Inventory/InventoryItemHeader";
-import { getPickMethod, upsertPickMethod } from "~/modules/items/items.service";
-import { resolveLocationId } from "~/modules/shared/shared.service";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
 
@@ -34,53 +32,12 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
+  const { api } = await authorize(request, {
     "inventory.quantities": "View"
   });
 
   const { itemId } = params;
   if (!itemId) throw notFound("itemId not found");
-
-  const url = new URL(request.url);
-  const searchParams = new URLSearchParams(url.search);
-  const locationId = await resolveLocationId(client, request, {
-    searchParams,
-    userId,
-    companyId,
-    onDefaultsError: path.to.inventory,
-    onNoLocations: path.to.inventory
-  });
-
-  // Ensure pick method exists for this item/location combination
-  const ensurePickMethod = await upsertPickMethod(client, {
-    itemId,
-    companyId,
-    locationId,
-    customFields: {},
-    createdBy: userId
-  });
-
-  if (ensurePickMethod.error) {
-    throw redirect(
-      path.to.inventory,
-      await flash(
-        request,
-        error(ensurePickMethod.error, "Failed to ensure pick method exists")
-      )
-    );
-  }
-
-  // Now get the pick method (it should definitely exist)
-  const pickMethod = await getPickMethod(client, itemId, companyId, locationId);
-  if (pickMethod.error || !pickMethod.data) {
-    throw redirect(
-      path.to.inventory,
-      await flash(
-        request,
-        error(pickMethod.error, "Failed to load pick method")
-      )
-    );
-  }
 
   const item = await api.items.getItem({ id: itemId });
   if (item.error || !item.data) {
@@ -91,7 +48,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   return {
-    pickMethod: pickMethod.data,
     item: item.data
   };
 }

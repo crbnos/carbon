@@ -46,6 +46,14 @@ msgstr "\"{column}\" è obbligatorio."
 msgid "(Inactive)"
 msgstr "(Inattivo)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lotto di produzione selezionato ha superato la data di scadenza.} other {# lotti di produzione selezionati hanno superato la data di scadenza.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# matricola selezionata ha superato la data di scadenza.} other {# matricole selezionate hanno superato la data di scadenza.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Mostra # altro contenitore} other {Mostra altri # contenitori}}"
@@ -858,6 +866,9 @@ msgstr "Scegli come Carbon ti raggiunge."
 msgid "Choose Pass or Fail"
 msgstr "Scegli Conforme o Non conforme"
 
+msgid "Choose stock that has not expired."
+msgstr "Scegli giacenza non scaduta."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Scegli l'operazione da aprire per questa unità"
 
@@ -1335,6 +1346,9 @@ msgstr "Centri di lavoro vuoti"
 msgid "End Operations"
 msgstr "Termina Operazioni"
 
+msgid "Enter a reason below to record the override."
+msgstr "Inserisci un motivo qui sotto per registrare la forzatura."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Inserisci il valore di ogni ordine di produzione, o compila ogni ordine di produzione tutto insieme dalla prima riga. Le righe vuote vengono saltate."
 
@@ -1372,6 +1386,9 @@ msgstr "Scaduto"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Scaduto {0}"
+
+msgid "Expired stock selected"
+msgstr "Giacenza scaduta selezionata"
 
 msgid "Expires <0/>"
 msgstr "Scade <0/>"
@@ -1743,6 +1760,9 @@ msgstr "Scarico {partName}"
 
 msgid "Issue another material"
 msgstr "Registra un altro scarico di materiale"
+
+msgid "Issue anyway"
+msgstr "Scarica comunque"
 
 msgid "Issue Material"
 msgstr "Preleva Materiale"
@@ -2552,6 +2572,9 @@ msgstr "Niente pianificato in questo centro di lavoro"
 msgid "Nothing to scrap"
 msgstr "Nulla da scartare"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Non è stato effettuato alcuno scarico. Scarica di più solo per sostituire un componente."
+
 msgid "Notifications"
 msgstr "Notifiche"
 
@@ -2730,6 +2753,9 @@ msgstr "In ritardo"
 
 msgid "Overdue PMs?"
 msgstr "Manutenzioni preventive in ritardo?"
+
+msgid "Override required"
+msgstr "Forzatura richiesta"
 
 msgid "Parameters"
 msgstr "Parametri"
@@ -4055,6 +4081,9 @@ msgstr "Il controllo sarà contrassegnato come Superato e le sue unità saranno 
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Il controllo sarà contrassegnato come Superato. Le sue unità vengono rese Disponibili, tranne le {fails} che non hanno superato un campione, che restano Rifiutate."
+
+msgid "The issue will go through with a warning."
+msgstr "Lo scarico procederà con un avviso."
 
 msgid "the job"
 msgstr "l'ordine di produzione"

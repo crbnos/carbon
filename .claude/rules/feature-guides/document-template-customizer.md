@@ -2,6 +2,7 @@
 paths:
   - "apps/erp/app/routes/x+/templates+/**"
   - "apps/erp/app/components/DocumentTemplateEditor/**"
+  - "apps/erp/app/modules/settings/settings.utils.ts"
   - "apps/erp/app/utils/document-formats.ts"
   - "apps/erp/app/modules/settings/ui/Company/DocumentFormatsCard.tsx"
 ---

@@ -35318,6 +35318,69 @@ async function readInChunks<T>(
 }
 
 /**
+ * What issuing an item to a job reads first: the job, the item, and the job's
+ * lines of the item that are not Make to Order. Null when the job or the item
+ * is not the company's.
+ */
+export async function getJobMaterialIssue(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; jobId: string; itemId: string }
+) {
+  const [job, item, lines] = await Promise.all([
+    db
+      .selectFrom("job")
+      .select(["id", "jobId", "status", "locationId", "projectId"])
+      .where("id", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("item")
+      .select(["id", "readableIdWithRevision", "itemTrackingType"])
+      .where("id", "=", args.itemId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("jobMaterial")
+      .select([
+        "id",
+        "jobOperationId",
+        "jobMakeMethodId",
+        "estimatedQuantity",
+        "quantity",
+        "quantityIssued",
+        "unitOfMeasureCode"
+      ])
+      .where("jobId", "=", args.jobId)
+      .where("itemId", "=", args.itemId)
+      .where("companyId", "=", args.companyId)
+      .where("methodType", "!=", "Make to Order")
+      .orderBy("id")
+      .execute()
+  ]);
+  return job && item ? { job, item, lines } : null;
+}
+
+/** The ids of a make method's units that are not consumed, rejected or scrapped. */
+export async function getLiveMakeMethodUnits(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; jobMakeMethodId: string }
+): Promise<string[]> {
+  const rows = await db
+    .selectFrom("trackedEntity")
+    .select("id")
+    .where("companyId", "=", args.companyId)
+    .where(
+      sql<string>`"attributes"->>'Job Make Method'`,
+      "=",
+      args.jobMakeMethodId
+    )
+    .where("status", "not in", trackedEntityStatus.sets.spent)
+    .orderBy("id")
+    .execute();
+  return rows.map((row) => row.id);
+}
+
+/**
  * Queues the issue of the untracked parts a recorded step owns (the
  * `step-record-backflush` job). The record has committed: a failed send is
  * logged and never fails it, and the parts stay manually issuable.

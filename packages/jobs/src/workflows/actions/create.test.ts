@@ -55,6 +55,19 @@ describe("runCreateAction", () => {
     });
   });
 
+  it("uses the summary the operation returns", async () => {
+    const { outcome } = await create({
+      success: true,
+      data: { id: "job_1", summary: "Issued 5 kg of RM-100 (LOT-A) to J-001." }
+    });
+
+    expect(outcome).toEqual({
+      ok: true,
+      outputs: { record: { kind: "entity", of: "job", id: "job_1" } },
+      summary: "Issued 5 kg of RM-100 (LOT-A) to J-001."
+    });
+  });
+
   it("surfaces a dispatcher that refused", async () => {
     const { outcome } = await create({
       success: false,

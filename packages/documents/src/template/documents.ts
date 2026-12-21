@@ -311,6 +311,8 @@ const TRACKING_LABEL_MERGE_FIELDS = [
   value("label.number", "Serial / Batch Number", "Label"),
   value("label.trackedEntityId", "Tracked Entity ID", "Label"),
   value("label.travelerUrl", "Traveler Link", "Label"),
+  value("label.expirationDate", "Expiry Date", "Label"),
+  value("item.shelfLifeType", "Shelf Life Type", "Item"),
   value("company.name", "Company Name", "Company"),
   value("company.city", "Company City", "Company"),
   value("company.country", "Company Country", "Company")
@@ -365,6 +367,8 @@ const LINE = {
   orderQuantity: figure("line.orderQuantity", "Ordered Quantity", "Line"),
   serialBatch: locked("line.serialBatch", "Serial / Batch Number", "Line"),
   trackedEntityId: locked("line.trackedEntityId", "Tracked Entity ID", "Line"),
+  expirationDate: locked("line.expirationDate", "Expiry Date", "Line"),
+  shelfLifeType: value("line.shelfLifeType", "Shelf Life Type", "Line"),
   // A summary row per tax component (`taxComponent`).
   taxName: locked("tax.name", "Tax Component", "Tax"),
   taxRate: locked("tax.rate", "Tax Component Rate", "Tax"),
@@ -524,6 +528,8 @@ const PACKING_SLIP_LINE_MERGE_FIELDS = [
   LINE.unit,
   LINE.serialBatch,
   LINE.trackedEntityId,
+  LINE.expirationDate,
+  LINE.shelfLifeType,
   value("unit.name", "Rental Unit Name", "Rental Unit"),
   value("unit.assetId", "Rental Asset ID", "Rental Unit"),
   figure("unit.quantity", "Rental Quantity", "Rental Unit"),

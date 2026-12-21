@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { DocumentBlockType } from "../../../template";
-import { CustomFieldBlock } from "../CustomFieldBlock";
 import {
   LabelBarcodeBlock,
+  LabelCustomFieldBlock,
   LabelEntityIdBlock,
   LabelFieldBlock,
   LabelHeadingBlock,
@@ -76,10 +76,7 @@ export const trackingLabelBlockRegistry: Record<
     ) : null,
   customField: ({ block, data }) =>
     block.type === "customField" ? (
-      <CustomFieldBlock
-        block={block}
-        customFields={(data.item.customFields ?? {}) as Record<string, unknown>}
-      />
+      <LabelCustomFieldBlock block={block} data={data} />
     ) : null,
   richText: () => null,
   keyValue: () => null,

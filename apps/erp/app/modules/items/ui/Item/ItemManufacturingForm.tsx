@@ -92,7 +92,7 @@ const ItemManufacturingForm = ({
                 className="col-span-3 max-md:col-span-1"
               />
             )}
-            <CustomFormFields table="partReplenishment" />
+            <CustomFormFields table="itemReplenishment" />
           </div>
         </CardContent>
         <CardFooter className="flex justify-between">

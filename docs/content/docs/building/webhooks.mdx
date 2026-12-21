@@ -49,7 +49,7 @@ Create and manage webhooks under **Settings → Webhooks**. A webhook has:
 
 - **Name:** a label, unique within your company.
 - **Table:** the one table to watch.
-- **URL:** where the `POST` is sent; must be an `http` or `https` URL that resolves to a public address. Carbon refuses to deliver to loopback, private-network, link-local and cloud metadata addresses.
+- **URL:** where the `POST` is sent; must be an `http` or `https` URL that resolves to a public address. Carbon refuses to deliver to loopback, private-network, link-local and cloud metadata addresses. A self-hosted install can open chosen private addresses (see below).
 - **Triggers:** any of insert, update, delete (at least one).
 - **Active:** webhooks are on by default; switch off to pause delivery.
 - **Signing secret:** reveal or roll it from the webhook's edit drawer (see below).
@@ -68,6 +68,16 @@ Delivery is **at least once**. If the endpoint does not return a success status 
 The success and error counters record one outcome per change, not per attempt, so a retried-then-delivered event counts once as a success.
 
 Carbon does not follow redirects. A `3xx` response is a failed attempt, so configure the final URL. A delivery to a refused address is not retried; it counts once as an error.
+
+### Private addresses on a self-hosted install
+
+A self-hosted install can send webhooks to systems on its own network, such as shop-floor services or an on-premise server. The server administrator lists the allowed addresses in the `WEBHOOK_ALLOWED_PRIVATE_ADDRESSES` [environment variable](/docs/platform/self-hosting/environment-variables), separated by commas. An entry is one of:
+
+- An IP address: `192.168.1.50`.
+- A CIDR range: `10.20.0.0/16` or `fd12:3456::/48`.
+- A host name: `mes.plant.local`. Carbon then delivers to any private address that name resolves to, except loopback. To allow loopback, list the address itself, such as `127.0.0.1`.
+
+Carbon checks the address it actually connects to. A name that changes its answer cannot reach a private address unless that address, or the name itself, is listed. An entry opens every port on its addresses, so list only the systems that receive webhooks. Link-local and cloud metadata addresses, such as `169.254.169.254`, are refused even when listed. Saving a webhook whose address is refused shows the reason under the URL. The list applies to every company on the install; no company can change it. Carbon Cloud ignores it.
 
 ## Verifying deliveries
 

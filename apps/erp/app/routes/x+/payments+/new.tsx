@@ -211,7 +211,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.invoicing.createPayment({
     ...input.data,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     // Set by the loader, so the action can seed applications without
     // reading the URL again.
     seedInvoiceIds: String(formData.get("seedInvoiceIds") ?? "")

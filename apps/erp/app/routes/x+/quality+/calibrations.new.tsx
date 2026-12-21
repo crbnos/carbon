@@ -65,7 +65,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // permission.
   const createGauge = await api.quality.createGaugeCalibrationRecord({
     ...d,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (createGauge.error || !createGauge.data) {

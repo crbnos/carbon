@@ -117,7 +117,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const result = await api.invoicing.insertSalesInvoice({
     ...d,
     invoiceId: d.invoiceId || undefined,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (result.error || !result.data) {

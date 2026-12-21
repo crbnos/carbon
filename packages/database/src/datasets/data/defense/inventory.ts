@@ -92,7 +92,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
 
 /** LOT-BAT-2608 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
-  { item: "BAT-SMART-11AH", days: 365 }
+  { item: "BAT-SMART-11AH", days: 365, storageType: "Bin" }
 ];
 
 export const KANBAN_ITEMS: KanbanItemSpec[] = [

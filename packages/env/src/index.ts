@@ -9,7 +9,11 @@ import { Edition } from "@carbon/utils/types";
 import { type BrowserEnvName, type EnvName, resolve, schema } from "./schema";
 import { formatReport, validateEnv } from "./validate";
 
-export { schema } from "./schema";
+export {
+  allowedPrivateAddressEntries,
+  normalizePrivateAddressEntry,
+  schema
+} from "./schema";
 export { formatReport, validateEnv } from "./validate";
 
 // VERCEL_URL and VERCEL_ENV are the deprecated names of APP_URL and APP_ENV;
@@ -145,6 +149,11 @@ export const TENANT_TYPE = getEnv("TENANT_TYPE");
 export const SINGLE_TENANT = TENANT_TYPE === "single";
 
 export const SYSTEM_STATUS_URL = getEnv("SYSTEM_STATUS_URL");
+
+/** Parsed and enforced by the outbound URL guard (`@carbon/jobs`, `url-guard.ts`). */
+export const WEBHOOK_ALLOWED_PRIVATE_ADDRESSES = getEnv(
+  "WEBHOOK_ALLOWED_PRIVATE_ADDRESSES"
+);
 
 /**
  * A fallback beside the `integration-early-access` flag until a flags source

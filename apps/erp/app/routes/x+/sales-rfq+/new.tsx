@@ -32,7 +32,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.sales.createSalesRfq({
     ...input.data,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     lines: extractedLines(formData.get("extractedLineItems")),
     documentPath:
       (formData.get("extractedStoragePath") as string | null) || undefined

@@ -42,7 +42,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     ...d,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (createSupplierProcess.error) {
