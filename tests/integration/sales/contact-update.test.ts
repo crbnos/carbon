@@ -250,6 +250,63 @@ describe.each(["customer", "supplier"] as const)(
       });
     });
 
+    // A quoting integration reuses a contact it finds by email, so one contact
+    // can be linked to two customers.
+    test(`moves the contact at the location's ${party} only`, async ({
+      as,
+      company
+    }) => {
+      const { contactId, second } = await contact(company, party);
+      const twinId = `${company.prefix}-${party}-twin`;
+      const twin = {
+        id: twinId,
+        readableId: twinId,
+        name: twinId,
+        companyId: company.companyId
+      };
+      const link = { contactId, companyId: company.companyId };
+      await seed(company, async (trx) => {
+        if (party === "customer") {
+          await trx.insertInto("customer").values(twin).execute();
+          await trx
+            .insertInto("customerContact")
+            .values({ ...link, customerId: twinId })
+            .execute();
+        } else {
+          await trx.insertInto("supplier").values(twin).execute();
+          await trx
+            .insertInto("supplierContact")
+            .values({ ...link, supplierId: twinId })
+            .execute();
+        }
+      });
+
+      const result = await updates[party](as.system(), contactId, {}, second);
+
+      expect(result).toBeOk({ id: contactId });
+      const links =
+        party === "customer"
+          ? await company.db
+              .selectFrom("customerContact")
+              .select(["customerId as partyId", "customerLocationId as at"])
+              .where("contactId", "=", contactId)
+              .where("companyId", "=", company.companyId)
+              .execute()
+          : await company.db
+              .selectFrom("supplierContact")
+              .select(["supplierId as partyId", "supplierLocationId as at"])
+              .where("contactId", "=", contactId)
+              .where("companyId", "=", company.companyId)
+              .execute();
+      expect(
+        Object.fromEntries(links.map((row) => [row.partyId, row.at]))
+      ).toEqual({
+        [party === "customer" ? company.customerId : company.supplierId]:
+          second,
+        [twinId]: null
+      });
+    });
+
     // Each clear alone leaves a name or an email; both together leave neither.
     test("refuses the second of two updates that together clear the name and the email", async ({
       as,

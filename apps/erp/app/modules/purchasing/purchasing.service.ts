@@ -3446,6 +3446,7 @@ export async function updateSupplierContact(
     throw new RuleRefusal({ message: SUPPLIER_CONTACT_EMAIL_REQUIRED });
   }
 
+  let supplierId: string | undefined;
   if (supplierLocationId !== undefined) {
     // One of the contact's supplier's locations, as on insert.
     const location = await db
@@ -3455,13 +3456,14 @@ export async function updateSupplierContact(
         "supplierContact.supplierId",
         "supplierLocation.supplierId"
       )
-      .select("supplierLocation.id")
+      .select("supplierLocation.supplierId")
       .where("supplierLocation.id", "=", supplierLocationId)
       .where("supplierLocation.companyId", "=", companyId)
       .where("supplierContact.contactId", "=", contactId)
       .where("supplierContact.companyId", "=", companyId)
       .executeTakeFirst();
     if (!location) throw new RuleRefusal({ message: "Location not found" });
+    supplierId = location.supplierId;
   }
 
   if (Object.keys(person).length > 0) {
@@ -3472,7 +3474,8 @@ export async function updateSupplierContact(
       .where("companyId", "=", companyId)
       .execute();
   }
-  // Left out, the location and custom fields keep their values.
+  // Left out, the location and custom fields keep their values. A contact can
+  // be linked to several suppliers: a location is saved at its own.
   const link = {
     ...(customFields ? { customFields } : {}),
     ...(supplierLocationId !== undefined ? { supplierLocationId } : {})
@@ -3483,6 +3486,9 @@ export async function updateSupplierContact(
       .set(link)
       .where("contactId", "=", contactId)
       .where("companyId", "=", companyId)
+      .$if(supplierId !== undefined, (qb) =>
+        qb.where("supplierId", "=", supplierId!)
+      )
       .execute();
   }
   return { id: contactId };
