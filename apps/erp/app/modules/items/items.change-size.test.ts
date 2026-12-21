@@ -191,6 +191,119 @@ describe("changeSizeBetween", () => {
   });
 });
 
+describe("changeSizeBetween, a correction's own rows", () => {
+  const rework = {
+    lineage: "c-o1",
+    order: 1,
+    description: "Regrind",
+    laborTime: 5,
+    active: true
+  };
+  const check = {
+    lineage: "c-s1",
+    operation: "c-o1",
+    name: "Measure",
+    sortOrder: 1,
+    active: true
+  };
+  const routing = { lineage: "o1", order: 1, description: "Press" };
+  const withCorrection = (
+    own: Partial<MethodSnapshot["rows"]>,
+    links: Partial<Omit<MethodSnapshot, "rows">> = {}
+  ): MethodSnapshot => ({
+    ...snapshot({ operation: [routing] }),
+    correctionRows: { Regrind: snapshot(own, links) }
+  });
+  const base = withCorrection({ operation: [rework], step: [check] });
+
+  it("is null when a correction's own rows did not change", () => {
+    expect(changeSizeBetween(base, structuredClone(base))).toBeNull();
+  });
+
+  it("is Minor at most when a correction's own operation or step is added, removed or moved", () => {
+    expect(
+      changeSizeBetween(
+        base,
+        withCorrection({
+          operation: [rework, { ...rework, lineage: "c-o2", order: 2 }],
+          step: [check]
+        })
+      )
+    ).toBe("Minor");
+    expect(
+      changeSizeBetween(base, withCorrection({ operation: [rework] }))
+    ).toBe("Minor");
+    expect(
+      changeSizeBetween(
+        base,
+        withCorrection({
+          operation: [rework],
+          step: [{ ...check, sortOrder: 2, active: false }]
+        })
+      )
+    ).toBe("Minor");
+    expect(
+      changeSizeBetween(
+        snapshot({ operation: [routing] }),
+        withCorrection({ operation: [rework] })
+      )
+    ).toBe("Minor");
+  });
+
+  it("is Minor when a correction's own part, tool or parameter changes", () => {
+    expect(
+      changeSizeBetween(
+        base,
+        withCorrection({
+          operation: [rework],
+          step: [check],
+          material: [{ lineage: "c-m1", operation: "c-o1", itemId: "i1" }]
+        })
+      )
+    ).toBe("Minor");
+    expect(
+      changeSizeBetween(
+        base,
+        withCorrection(
+          { operation: [rework], step: [check] },
+          { toolSteps: [{ tool: "c-t1", step: "c-s1" }] }
+        )
+      )
+    ).toBe("Minor");
+    expect(
+      changeSizeBetween(
+        base,
+        withCorrection({
+          operation: [{ ...rework, laborTime: 6 }],
+          step: [check]
+        })
+      )
+    ).toBe("Minor");
+  });
+
+  it("is a Patch when only the words of a correction's own rows change", () => {
+    expect(
+      changeSizeBetween(
+        base,
+        withCorrection({
+          operation: [{ ...rework, description: "Regrind the face" }],
+          step: [{ ...check, name: "Measure the face" }]
+        })
+      )
+    ).toBe("Patch");
+  });
+
+  it("never pairs a correction's own row with a routing row of the same lineage", () => {
+    const shadow = { ...routing, lineage: "c-o1" };
+    const before: MethodSnapshot = {
+      ...snapshot({ operation: [routing, shadow] }),
+      correctionRows: { Regrind: snapshot({ operation: [rework] }) }
+    };
+    // The routing loses an operation: Major, though the correction holds one of its lineage.
+    expect(changeSizeBetween(before, base)).toBe("Major");
+  });
+});
+
 describe("bumpVersionLabel", () => {
   it("bumps the part the size names and resets the parts after it", () => {
     expect(bumpVersionLabel("1.2.3", "Patch")).toBe("1.2.4");
@@ -285,6 +398,45 @@ describe("snapshotChanges", () => {
         lineageId: "m1:s1",
         op: "create",
         fields: { quantity: { before: null, after: 1 } }
+      }
+    ]);
+  });
+});
+
+describe("snapshotChanges, a correction's own rows", () => {
+  const rework = { lineage: "c-o1", order: 1, description: "Regrind" };
+  const routing = { lineage: "o1", order: 1, description: "Press" };
+
+  it("names a correction's own row with the correction's name", () => {
+    const base: MethodSnapshot = {
+      ...snapshot({ operation: [routing] }),
+      correctionRows: { Regrind: snapshot({ operation: [rework] }) }
+    };
+    const next: MethodSnapshot = {
+      ...snapshot({ operation: [routing] }),
+      correctionRows: {
+        Regrind: snapshot({
+          operation: [{ ...rework, description: "Regrind the face" }]
+        })
+      }
+    };
+    expect(snapshotChanges(base, next)).toEqual([
+      {
+        entity: "operation",
+        lineageId: "c-o1",
+        op: "update",
+        fields: {
+          description: { before: "Regrind", after: "Regrind the face" }
+        },
+        correctionId: "Regrind"
+      }
+    ]);
+    expect(snapshotChanges(base, snapshot({ operation: [routing] }))).toEqual([
+      {
+        entity: "operation",
+        lineageId: "c-o1",
+        op: "delete",
+        correctionId: "Regrind"
       }
     ]);
   });

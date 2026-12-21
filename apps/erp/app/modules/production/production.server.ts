@@ -10229,7 +10229,9 @@ const saveMethodInput = z.object({
  * rewrites the item's bill of material and process, and Edit on Jobs. The
  * target takes it only while a commit could change it: a Draft version, not
  * waiting on its release, outside a locked change notice and the release
- * control.
+ * control. Each sub-assembly is saved to a Draft of its item: its newest one
+ * a commit could change, else a new one copied from its Active version. No
+ * Active version changes.
  *
  * @mcp destructive
  */
@@ -10261,7 +10263,8 @@ export const upsertMakeMethodFromJob = defineServiceFn({
  * @remarks
  * Overwrites make method `targetId` with job make method `sourceId`, the
  * parts `parts` names. Needs Edit on the page of the item's type and on Jobs,
- * and is refused where `upsertMakeMethodFromJob` is.
+ * is refused where `upsertMakeMethodFromJob` is, and saves sub-assemblies as
+ * it does.
  *
  * @mcp destructive
  */

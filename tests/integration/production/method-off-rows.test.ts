@@ -482,6 +482,12 @@ test("a job saved back to its item keeps the item's rows that are off", async ()
     .where("makeMethodId", "=", sourceMethodId)
     .where("description", "=", "Cut")
     .executeTakeFirstOrThrow();
+  // A save-back writes into no Active version: the item's method is a Draft.
+  await f.db
+    .updateTable("makeMethod")
+    .set({ status: "Draft" })
+    .where("id", "=", sourceMethodId)
+    .execute();
 
   await getMethod(context(), {
     type: "jobToItem",

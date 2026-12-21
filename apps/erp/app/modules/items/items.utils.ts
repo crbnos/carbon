@@ -684,7 +684,20 @@ export type MethodSnapshot = {
   corrections?: SnapshotCorrection[];
   /** The step results that suggest a correction: its name, the step's lineage. */
   correctionTriggers?: SnapshotCorrectionTrigger[];
+  /**
+   * Each correction's own operations, steps, parts, tools and parameters, by
+   * the correction's name: apart from the routing's rows, so a row of one
+   * never pairs with a row of the other. Only corrections with rows; absent
+   * when none has any, so older snapshots keep their hash.
+   */
+  correctionRows?: Record<string, SnapshotContent>;
 };
+
+/** The rows of one level of a snapshot: the routing's, or a correction's own. */
+export type SnapshotContent = Pick<
+  MethodSnapshot,
+  "rows" | "toolSteps" | "materialSteps" | "materialUses"
+>;
 
 export type SnapshotCorrection = {
   name: string;
@@ -722,46 +735,33 @@ const SNAPSHOT_DROPPED = new Set([
   "quoteLineId"
 ]);
 
+// Code-unit order, not localeCompare: the hash must not depend on the locale.
+const byKey = <T>(rows: T[], key: (row: T) => string) =>
+  rows.toSorted((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+const linkKey = (link: Record<string, unknown>) =>
+  Object.values(link).join(":");
+
 /**
  * The content of a method, with every row named by its lineage and every
  * reference to another row by that row's lineage. Arrays sort by lineage, so
  * the same method gives the same snapshot whatever its ids or read order.
+ * `correctionDocs` are the own documents of `doc`'s corrections, by
+ * correction id (`readCorrectionDocuments`): a release compares them too.
  */
-export function buildMethodSnapshot(doc: MethodDocument): MethodSnapshot {
-  const lineageOf = new Map<string, string>();
-  for (const rows of Object.values(doc.rows)) {
-    for (const row of rows) lineageOf.set(row.id, row.lineageId);
-  }
-  const lineage = (id: unknown) =>
-    (typeof id === "string" && lineageOf.get(id)) || null;
-  const refs: Record<string, string> = {
-    operationId: "operation",
-    stepId: "step",
-    [METHOD_ROOT_TABLES[doc.root.type].materialOperation]: "operation"
-  };
-  // Code-unit order, not localeCompare: the hash must not depend on the locale.
-  const byKey = <T>(rows: T[], key: (row: T) => string) =>
-    rows.toSorted((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-
-  const rows = Object.fromEntries(
-    METHOD_ROW_ENTITIES.map((entity) => [
-      entity,
-      byKey(doc.rows[entity], (row) => row.lineageId).map((row) => {
-        const content: Record<string, unknown> = { lineage: row.lineageId };
-        for (const [field, value] of Object.entries(row)) {
-          if (SNAPSHOT_DROPPED.has(field)) continue;
-          if (field in refs) content[refs[field]!] = lineage(value);
-          else content[field] = value;
-        }
-        return content;
-      })
-    ])
-  ) as MethodSnapshot["rows"];
-
-  const linkKey = (link: Record<string, unknown>) =>
-    Object.values(link).join(":");
+export function buildMethodSnapshot(
+  doc: MethodDocument,
+  correctionDocs?: ReadonlyMap<string, MethodDocument>
+): MethodSnapshot {
+  const { lineage, content } = snapshotContent(doc);
   const corrections = doc.correctionRows?.correction ?? [];
   const nameOf = new Map(corrections.map((c) => [c.id, c.name]));
+  const correctionRows: Record<string, SnapshotContent> = {};
+  for (const [correctionId, correctionDoc] of correctionDocs ?? []) {
+    const name = nameOf.get(correctionId);
+    if (name === undefined) continue;
+    const own = snapshotContent(correctionDoc).content;
+    if (!isEmptyContent(own)) correctionRows[name] = own;
+  }
   return {
     ...(corrections.length > 0 && {
       corrections: byKey(
@@ -787,6 +787,64 @@ export function buildMethodSnapshot(doc: MethodDocument): MethodSnapshot {
         linkKey
       )
     }),
+    ...(Object.keys(correctionRows).length > 0 && { correctionRows }),
+    ...content
+  };
+}
+
+const EMPTY_CONTENT: SnapshotContent = {
+  rows: Object.fromEntries(
+    METHOD_ROW_ENTITIES.map((entity) => [entity, []])
+  ) as unknown as SnapshotContent["rows"],
+  toolSteps: [],
+  materialSteps: [],
+  materialUses: []
+};
+
+function isEmptyContent(content: SnapshotContent) {
+  return (
+    METHOD_ROW_ENTITIES.every(
+      (entity) => (content.rows[entity] ?? []).length === 0
+    ) &&
+    content.toolSteps.length === 0 &&
+    content.materialSteps.length === 0 &&
+    content.materialUses.length === 0
+  );
+}
+
+/** One level's rows and links, by lineage, and the lineage of each of its row ids. */
+function snapshotContent(doc: MethodDocument): {
+  lineage: (id: unknown) => string | null;
+  content: SnapshotContent;
+} {
+  const lineageOf = new Map<string, string>();
+  for (const rows of Object.values(doc.rows)) {
+    for (const row of rows) lineageOf.set(row.id, row.lineageId);
+  }
+  const lineage = (id: unknown) =>
+    (typeof id === "string" && lineageOf.get(id)) || null;
+  const refs: Record<string, string> = {
+    operationId: "operation",
+    stepId: "step",
+    [METHOD_ROOT_TABLES[doc.root.type].materialOperation]: "operation"
+  };
+
+  const rows = Object.fromEntries(
+    METHOD_ROW_ENTITIES.map((entity) => [
+      entity,
+      byKey(doc.rows[entity], (row) => row.lineageId).map((row) => {
+        const content: Record<string, unknown> = { lineage: row.lineageId };
+        for (const [field, value] of Object.entries(row)) {
+          if (SNAPSHOT_DROPPED.has(field)) continue;
+          if (field in refs) content[refs[field]!] = lineage(value);
+          else content[field] = value;
+        }
+        return content;
+      })
+    ])
+  ) as MethodSnapshot["rows"];
+
+  const content: SnapshotContent = {
     rows,
     toolSteps: byKey(
       doc.toolSteps.map((link) => ({
@@ -813,6 +871,7 @@ export function buildMethodSnapshot(doc: MethodDocument): MethodSnapshot {
       linkKey
     )
   };
+  return { lineage, content };
 }
 
 type MethodRefusalCode =
@@ -1026,12 +1085,47 @@ export function changeSizeOfChangeset(
 /**
  * PURE. How big the change from one released version to the next is, by the
  * rules of `changeSizeOf`, pairing rows on their lineage. Links between parts,
- * tools and steps are Minor.
+ * tools and steps are Minor. A correction's own rows pair under its name and,
+ * as in a commit, are Minor at most.
  */
 export function changeSizeBetween(
   base: MethodSnapshot,
   next: MethodSnapshot
 ): MethodChangeSize | null {
+  const sizes = contentChangeSizes(base, next, false);
+  for (const name of correctionRowNames(base, next)) {
+    sizes.push(
+      ...contentChangeSizes(
+        base.correctionRows?.[name] ?? EMPTY_CONTENT,
+        next.correctionRows?.[name] ?? EMPTY_CONTENT,
+        true
+      )
+    );
+  }
+  for (const change of correctionSnapshotChanges(base, next)) {
+    sizes.push(
+      rowChangeSize(change.entity, change.op, Object.keys(change.fields ?? {}))
+    );
+  }
+  return largest(sizes);
+}
+
+/** The names of the corrections either snapshot holds own rows of. */
+function correctionRowNames(base: MethodSnapshot, next: MethodSnapshot) {
+  return [
+    ...new Set([
+      ...Object.keys(base.correctionRows ?? {}),
+      ...Object.keys(next.correctionRows ?? {})
+    ])
+  ].sort();
+}
+
+/** Each row's and link's change size between two levels' content; a correction's own rows are Minor at most. */
+function contentChangeSizes(
+  base: SnapshotContent,
+  next: SnapshotContent,
+  onCorrection: boolean
+): (MethodChangeSize | null)[] {
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   const sizes: (MethodChangeSize | null)[] = [];
@@ -1045,7 +1139,7 @@ export function changeSizeBetween(
     for (const [lineage, row] of after) {
       const old = before.get(lineage);
       if (!old) {
-        sizes.push(rowChangeSize(entity, "create", []));
+        sizes.push(rowChangeSize(entity, "create", [], onCorrection));
         continue;
       }
       const keys = new Set([...Object.keys(old), ...Object.keys(row)]);
@@ -1059,24 +1153,21 @@ export function changeSizeBetween(
         rowChangeSize(
           entity,
           "update",
-          fields.map((f) => (f === "operation" ? "operationId" : f))
+          fields.map((f) => (f === "operation" ? "operationId" : f)),
+          onCorrection
         )
       );
     }
     for (const lineage of before.keys()) {
-      if (!after.has(lineage)) sizes.push(rowChangeSize(entity, "delete", []));
+      if (!after.has(lineage))
+        sizes.push(rowChangeSize(entity, "delete", [], onCorrection));
     }
   }
   const links = ["toolSteps", "materialSteps", "materialUses"] as const;
   for (const key of links) {
     if (!same(base[key], next[key])) sizes.push("Minor");
   }
-  for (const change of correctionSnapshotChanges(base, next)) {
-    sizes.push(
-      rowChangeSize(change.entity, change.op, Object.keys(change.fields ?? {}))
-    );
-  }
-  return largest(sizes);
+  return sizes;
 }
 
 /** PURE. The corrections and triggers one snapshot changes from another, paired by the correction's name. */
@@ -1172,10 +1263,29 @@ function correctionSnapshotChanges(
  * reference to another row is that row's lineage, under the column a commit
  * names (`operationId`, `methodOperationId`, `stepId`). A link is named as the
  * planner names it: `tool:step`, `material:step`, `kitMaterial:item:step`.
+ * A correction's own rows carry the correction's name as `correctionId`.
  */
 export function snapshotChanges(
   base: MethodSnapshot,
   next: MethodSnapshot
+): RevisionChange[] {
+  const ownRows = correctionRowNames(base, next).flatMap((name) =>
+    contentChanges(
+      base.correctionRows?.[name] ?? EMPTY_CONTENT,
+      next.correctionRows?.[name] ?? EMPTY_CONTENT
+    ).map((change) => ({ ...change, correctionId: name }))
+  );
+  return [
+    ...contentChanges(base, next),
+    ...correctionSnapshotChanges(base, next),
+    ...ownRows
+  ];
+}
+
+/** The rows and links one level's content changes from another, paired on lineage. */
+function contentChanges(
+  base: SnapshotContent,
+  next: SnapshotContent
 ): RevisionChange[] {
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -1249,12 +1359,12 @@ export function snapshotChanges(
   const links = [
     {
       entity: "toolStep",
-      rows: (s: MethodSnapshot) =>
+      rows: (s: SnapshotContent) =>
         s.toolSteps.map((l) => ({ key: `${l.tool}:${l.step}`, quantity: null }))
     },
     {
       entity: "materialStep",
-      rows: (s: MethodSnapshot) =>
+      rows: (s: SnapshotContent) =>
         s.materialSteps.map((l) => ({
           key: `${l.material}:${l.step}`,
           quantity: l.quantity
@@ -1262,7 +1372,7 @@ export function snapshotChanges(
     },
     {
       entity: "materialUse",
-      rows: (s: MethodSnapshot) =>
+      rows: (s: SnapshotContent) =>
         s.materialUses.map((u) => ({
           key: `${u.kitMaterial}:${u.itemId}:${u.step}`,
           quantity: u.quantity
@@ -1295,7 +1405,7 @@ export function snapshotChanges(
       }
     }
   }
-  return [...changes, ...correctionSnapshotChanges(base, next)];
+  return changes;
 }
 
 /** A snapshot row's field. A snapshot taken before rows could be made invisible has no `active`: its rows were all visible. */

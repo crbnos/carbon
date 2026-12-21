@@ -235,6 +235,10 @@ msgstr "{0, plural, one {# 参数} other {# 参数}}"
 msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
 msgstr "{0, plural, one {# 个零件未放置：随套件领用，未用于任何步骤} other {# 个零件未放置：随套件领用，未用于任何步骤}}"
 
+#. placeholder {0}: parts.length
+msgid "{0, plural, one {# part on no operation} other {# parts on no operation}}"
+msgstr "{0, plural, one {# 个零件未分配工序} other {# 个零件未分配工序}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {缺 # 个零件} other {缺 # 个零件}}"
@@ -1473,6 +1477,9 @@ msgstr "另外 {more} 项"
 msgid "{moved, plural, one {# moved} other {# moved}}"
 msgstr "{moved, plural, one {已移动 # 项} other {已移动 # 项}}"
 
+msgid "{name} (copy)"
+msgstr "{name}（副本）"
+
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
 
@@ -1730,6 +1737,9 @@ msgstr "{statusTotal, plural, other {共 # 个不合格项}}"
 
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} 将保持未结"
+
+msgid "{step}: {label}"
+msgstr "{step}：{label}"
 
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# 个步骤} other {# 个步骤}}"
@@ -2263,6 +2273,9 @@ msgstr "一份在业绩期间内对项目工作进行开票的合同。其行为
 
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "外协人员是具有特定技能和可用工时的供应商联系人。"
+
+msgid "A correction is the rework a step result sends a unit through: a failed inspection, an option of a list, a measurement out of range."
+msgstr "返工路径是工序结果将单件送去返工的情形：检验不合格、列表选项或测量超出范围。"
 
 msgid "A correction or rework operation"
 msgstr "返工或纠正工序"
@@ -3142,6 +3155,9 @@ msgstr "高于 {0}"
 msgid "Above {0}"
 msgstr "高于 {0}"
 
+msgid "Above {max}"
+msgstr "高于 {max}"
+
 msgid "Above maximum"
 msgstr "超过最大值"
 
@@ -3803,6 +3819,9 @@ msgstr "添加联系人"
 msgid "Add Contractor"
 msgstr "添加外协人员"
 
+msgid "Add correction"
+msgstr "添加返工路径"
+
 msgid "Add cost"
 msgstr "添加成本"
 
@@ -3951,6 +3970,9 @@ msgstr "添加操作"
 msgid "Add operation alongside"
 msgstr "并行添加工序"
 
+msgid "Add operation to C{number}"
+msgstr "向 C{number} 添加工序"
+
 msgid "Add operations"
 msgstr "添加操作"
 
@@ -3966,6 +3988,9 @@ msgstr "添加选项"
 
 msgid "Add options above first"
 msgstr "先添加选项"
+
+msgid "Add options to send a result to a correction."
+msgstr "添加选项，以将结果送入返工路径。"
 
 msgid "Add otherwise"
 msgstr "添加其他情况"
@@ -4153,6 +4178,9 @@ msgstr "添加到库存以供将来使用"
 
 msgid "Add tools"
 msgstr "添加工具"
+
+msgid "Add trigger"
+msgstr "添加触发条件"
 
 msgid "Add under"
 msgstr "添加到下方"
@@ -6719,6 +6747,9 @@ msgstr "正在逐步淘汰—后继物料：<0>{0}</0>"
 msgid "Below {0}"
 msgstr "低于 {0}"
 
+msgid "Below {min}"
+msgstr "低于 {min}"
+
 msgid "Below level"
 msgstr "低于水位线"
 
@@ -7331,6 +7362,28 @@ msgstr "按存储单元"
 
 msgid "By you · edited <0/>"
 msgstr "由你·编辑于<0/>"
+
+#. placeholder {0}: correction.number
+msgid "C{0}"
+msgstr "C{0}"
+
+msgid "C{correction}"
+msgstr "C{correction}"
+
+msgid "C{correction} · {own}"
+msgstr "C{correction} · {own}"
+
+msgid "C{correction} · Op {number}"
+msgstr "C{correction} · Op {number}"
+
+msgid "C{number}"
+msgstr "C{number}"
+
+msgid "C{number} · {name}"
+msgstr "C{number} · {name}"
+
+msgid "C{number} · Op {order}"
+msgstr "C{number} · Op {order}"
 
 msgid "CAD model"
 msgstr "CAD 模型"
@@ -8301,6 +8354,12 @@ msgstr "先选择物料"
 msgid "Choose the new parent"
 msgstr "选择新的父项"
 
+msgid "Choose the operation to go back to"
+msgstr "选择要返回的工序"
+
+msgid "Choose the operation to go back to."
+msgstr "选择要返回的工序。"
+
 msgid "Choose the posted payment that paid this request."
 msgstr "选择已过账且用于支付此请求的付款。"
 
@@ -8450,6 +8509,9 @@ msgstr "点击或拖动以替换"
 
 msgid "Click to edit it."
 msgstr "点击进行编辑。"
+
+msgid "Click to edit the correction."
+msgstr "点击编辑返工路径。"
 
 msgid "Click to edit the step."
 msgstr "点击编辑此步骤。"
@@ -9850,8 +9912,18 @@ msgstr "已修正数量"
 msgid "Correction"
 msgstr "纠正"
 
+msgid "Correction · {name}"
+msgstr "返工路径 · {name}"
+
 msgid "Correction {correctionNumber}"
 msgstr "修正 {correctionNumber}"
+
+#. placeholder {0}: resultText(result, row.values)
+msgid "Correction for {0}"
+msgstr "{0} 的返工路径"
+
+msgid "Correction name"
+msgstr "返工路径名称"
 
 msgid "Correction reason"
 msgstr "更正原因"
@@ -13142,6 +13214,9 @@ msgstr "每周以其 ISO 8601 年度周数作为标题：第 44 周、第 45 周
 msgid "Each, lb, ft…"
 msgstr "每个、磅、英尺…"
 
+msgid "Earlier operation"
+msgstr "较早的工序"
+
 msgid "Earlier weeks are consumed first."
 msgstr "较早的周次先被消耗。"
 
@@ -16353,6 +16428,9 @@ msgstr "上线日期"
 msgid "Go-live timing holds if each gate is cleared on schedule"
 msgstr "如果每个关键节点都按计划完成，上线时间是稳定的"
 
+msgid "Goes back to"
+msgstr "返回至"
+
 msgid "Going live on Carbon"
 msgstr "在 Carbon 上线"
 
@@ -16583,6 +16661,9 @@ msgstr "隐藏图纸"
 
 msgid "Hide instructions"
 msgstr "隐藏说明"
+
+msgid "Hide its operations"
+msgstr "隐藏其工序"
 
 msgid "Hide kit parts"
 msgstr "隐藏套件零件"
@@ -16852,6 +16933,9 @@ msgstr "构建一个工单的父物料需要多少这种原材料；乘以工单
 
 msgid "How many of this part replace one old part"
 msgstr "此零件中有多少个替代一个旧零件"
+
+msgid "How many times one unit may run it. Empty: no limit."
+msgstr "单件可执行此路径的次数。留空：不限次数。"
 
 msgid "How many units each individual job in the bulk batch builds; the last job's quantity may be smaller if Total Quantity doesn't divide evenly."
 msgstr "批量生产批次中每个单独工单生产的件数；如果总数量不能均匀整除，最后一个工单的数量可能较小。"
@@ -18196,6 +18280,9 @@ msgstr "它仍然被「{table}」记录使用；请先删除它。"
 
 msgid "It is still used by another record; remove that first."
 msgstr "它仍被另一条记录使用；请先移除该记录。"
+
+msgid "It must come before every operation whose result starts this correction."
+msgstr "它必须位于所有结果会触发此返工路径的工序之前。"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "它不会影响供应商一方的账目。请先作废该订单的发货和预付款，并从采购发票中移除其行。在完成这些操作之前，系统将拒绝执行。"
@@ -20434,6 +20521,7 @@ msgid "Max"
 msgstr "最大值"
 
 #. placeholder {0}: correction.maxAttempts
+#. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "每件最多 {0} 次"
 
@@ -20442,6 +20530,9 @@ msgstr "每件最大尝试次数"
 
 msgid "Max Lead Time"
 msgstr "最长提前期"
+
+msgid "Max per unit"
+msgstr "单件最多次数"
 
 msgid "Max Qty"
 msgstr "最大数量"
@@ -21391,8 +21482,14 @@ msgstr "新合约"
 msgid "New Contractor"
 msgstr "新建外协人员"
 
+msgid "New correction"
+msgstr "新建返工路径"
+
 msgid "New Correction"
 msgstr "新建纠正"
+
+msgid "New correction…"
+msgstr "新建返工路径…"
 
 msgid "New Cost Center"
 msgstr "新建成本中心"
@@ -22460,6 +22557,9 @@ msgstr "尚未过账租赁运行"
 msgid "No leave element is set up. On an Indirect project, open the element for time off and turn on Leave."
 msgstr "未设置休假元素。在间接项目中，打开休假元素并启用\"休假\"功能。"
 
+msgid "No limit"
+msgstr "不限"
+
 msgid "No line of this document has an item yet."
 msgstr "此单据的行中还没有物料。"
 
@@ -22480,6 +22580,9 @@ msgstr "尚无行。确认合同前请添加一行。"
 
 msgid "No list variables available upstream."
 msgstr "上游没有可用的列表变量。"
+
+msgid "No List, Inspection or Measurement step"
+msgstr "没有列表、检验或测量类步骤"
 
 msgid "No locations found."
 msgstr "未找到位置。"
@@ -22628,6 +22731,9 @@ msgstr "未选择操作"
 
 msgid "No operations yet"
 msgstr "暂无工序"
+
+msgid "No operations yet."
+msgstr "尚无工序。"
 
 msgid "No operators."
 msgstr "没有操作员。"
@@ -22955,6 +23061,9 @@ msgstr "此期间没有报表"
 
 msgid "No step result leads to this correction."
 msgstr "没有步骤结果会导向此纠正。"
+
+msgid "No step result starts it yet. Map a List, Inspection or Measurement result to it here, or in that step."
+msgstr "尚无工序结果触发它。请在此处或相应步骤中，将列表、检验或测量结果映射至此。"
 
 msgid "No step results suggest this correction."
 msgstr "没有步骤结果建议此纠正。"
@@ -23518,6 +23627,9 @@ msgstr "未安排任何事项——在下方添加工位。"
 msgid "Nothing selected yet"
 msgstr "尚未选择任何内容"
 
+msgid "Nothing starts it yet"
+msgstr "尚无触发来源"
+
 msgid "Nothing to approve"
 msgstr "无需审批"
 
@@ -24080,7 +24192,6 @@ msgstr "哎呀！您尝试访问的链接已过期或不再有效。"
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "哎呀！您尝试访问的链接无效。"
 
-#. placeholder {0}: opLabels.get(key) ?? ""
 #. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
@@ -24105,8 +24216,17 @@ msgstr "工序 {number} · {0}"
 msgid "Op {number} · {description}"
 msgstr "工序 {number} · {description}"
 
+msgid "Op {number} · {index}"
+msgstr "Op {number} · {index}"
+
+msgid "Op {number} · {name}"
+msgstr "Op {number} · {name}"
+
 msgid "Op {op}"
 msgstr "工序 {op}"
+
+msgid "Op {operation} · {name}"
+msgstr "Op {operation} · {name}"
 
 msgid "Op {order}"
 msgstr "工序 {order}"
@@ -25155,6 +25275,9 @@ msgstr "零件和物料"
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "在某一日期前需支付的未付余额部分。"
+
+msgid "Parts on no operation"
+msgstr "未分配工序的零件"
 
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "零件逐一运行 — 例如锯床或激光台。"
@@ -27562,6 +27685,9 @@ msgstr "重新转换模型"
 msgid "Re-date to first open day"
 msgstr "重新日期至第一个开放日"
 
+msgid "Re-inspect"
+msgstr "复检"
+
 msgid "Re-inspect at the operation that found it"
 msgstr "在发现问题的工序重新检验"
 
@@ -28607,6 +28733,9 @@ msgstr "已移除"
 msgid "Removed line"
 msgstr "已移除的行"
 
+msgid "Removed on save"
+msgstr "保存时移除"
+
 msgid "Removed signature"
 msgstr "已移除签名"
 
@@ -29308,6 +29437,9 @@ msgstr "重新提交 {0}"
 
 msgid "Result"
 msgstr "结果"
+
+msgid "Result · {name}"
+msgstr "结果 · {name}"
 
 msgid "Result mappings"
 msgstr "结果映射"
@@ -31291,6 +31423,9 @@ msgstr "销售利润：<0/>"
 msgid "Send"
 msgstr "发送"
 
+msgid "Send a result to the correction the operator is asked to run."
+msgstr "将结果送入操作员需执行的返工路径。"
+
 msgid "Send all to"
 msgstr "全部发送至"
 
@@ -31582,6 +31717,9 @@ msgstr "在此退货上设置客户以从发货中添加。"
 
 msgid "Set a customer on this return to add from its assets."
 msgstr "在该退货上设置客户以从其资产中添加。"
+
+msgid "Set a lowest or highest allowed value to send an out-of-range result to a correction."
+msgstr "设置最低或最高允许值，以将超出范围的结果送入返工路径。"
 
 msgid "Set a Pull From on each one through a new version."
 msgstr "通过新版本为每个物料设置拉取来源。"
@@ -32194,6 +32332,9 @@ msgstr "显示说明"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "在 BoM 浏览器行中显示物料 ID"
+
+msgid "Show its operations"
+msgstr "显示其工序"
 
 msgid "Show keyboard shortcuts"
 msgstr "显示键盘快捷键"
@@ -32836,6 +32977,9 @@ msgstr "从以下开始"
 msgid "Started"
 msgstr "开始于"
 
+msgid "Started by"
+msgstr "触发来源"
+
 msgid "started labor"
 msgstr "已开始人工"
 
@@ -33098,6 +33242,9 @@ msgstr "停止发货"
 
 msgid "Stop shop floor work on a serial unit while an issue linked to it is open."
 msgstr "当带序列号的单元关联的问题未关闭时，停止该单元的车间作业。"
+
+msgid "Stop this result starting the correction"
+msgstr "停止此结果触发返工路径"
 
 #. placeholder {0}: used.title
 msgid "Stop using {0} in this step"
@@ -34412,6 +34559,9 @@ msgstr "该列表为空。"
 msgid "That name is already used by another step."
 msgstr "该名称已被另一个步骤使用。"
 
+msgid "That operation is deleted. Choose another."
+msgstr "该工序已删除，请选择其他工序。"
+
 msgid "That storage unit is not at this count's location"
 msgstr "该存储单元不在此盘点的地点"
 
@@ -34711,6 +34861,9 @@ msgstr "此批次/序列号的修正有效期；更改后，现有库存会根�
 
 msgid "The correction becomes the next version. The confirmed version stays as it is."
 msgstr "更正将成为下一版本。已确认的版本保持不变。"
+
+msgid "The correction's own operations, steps and parts, edited in the list like the routing's."
+msgstr "返工路径自身的工序、步骤和零件，与工艺路线一样在列表中编辑。"
 
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "项目小时的成本等级，例如工程师 II，具有有效期的按小时成本率，在过账时对时间进行定价。"
@@ -35886,6 +36039,9 @@ msgstr "每个项目和服务订单使用的状态。每个组的默认值是新
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "该工作站从其班次的工作时间，减去使其脱机的假日和维护。配置的小时数（您分配的人员）显示在下方。"
 
+msgid "The step results that send a unit through this correction."
+msgstr "将单件送入此返工路径的工序步骤结果。"
+
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "步骤的设置 — 此运行早于记录其使用的值。"
 
@@ -36002,6 +36158,12 @@ msgstr "协议激活后，单位及其费率被固定。"
 
 msgid "The unit goes back into stock at its net book value and the asset is closed with no gain or loss."
 msgstr "该件按其账面净值返回库存，资产已关闭，无收益或损失。"
+
+msgid "The unit goes back to the step that found the problem and is checked again."
+msgstr "单件返回发现问题的步骤，并重新检验。"
+
+msgid "The unit goes on to the operation after the one that found the problem."
+msgstr "单件转入发现问题的工序之后的工序。"
 
 msgid "The unit has no other use to you once the term ends."
 msgstr "期限结束后，该单位对您没有其他用途。"
@@ -36831,11 +36993,11 @@ msgstr "这会使这个版本成为只读，并将任何原材料的制造方法
 msgid "This will overwrite the existing job method"
 msgstr "这将覆盖现有的工作方法"
 
-msgid "This will overwrite the existing manufacturing method and the latest versions of all subassemblies."
-msgstr "这将覆盖现有的制造方法和所有子组件的最新版本。"
-
 msgid "This will overwrite the existing quote method"
 msgstr "这将覆盖现有的报价方法"
+
+msgid "This will overwrite the target manufacturing method. Each subassembly is saved to a Draft version of its item."
+msgstr "这将覆盖目标制造方法。每个子装配件将保存为其物料的草稿版本。"
 
 #. placeholder {0}: run.runId
 #. placeholder {1}: formatDate(run.periodEnd)
@@ -38171,6 +38333,9 @@ msgstr "直到{0}"
 
 msgid "Untitled"
 msgstr "未命名"
+
+msgid "Untitled correction"
+msgstr "未命名返工路径"
 
 msgid "Untitled Diagram"
 msgstr "未命名图表"
@@ -39541,6 +39706,9 @@ msgstr "录入错误的内容，以及为何无法改为更正或关闭订单"
 msgid "What we're assuming"
 msgstr "我们的假设"
 
+msgid "What went wrong, and what the rework fixes"
+msgstr "出现了什么问题，以及返工要修复什么"
+
 msgid "What you need to do"
 msgstr "你需要做的事情"
 
@@ -39585,6 +39753,9 @@ msgstr "启用后，判定为报废或退回供应商的产品在问题关闭后
 
 msgid "When expired stock is used"
 msgstr "当使用已过期库存时"
+
+msgid "When it is done"
+msgstr "完成后"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "当MRP开始将此零件用于旧零件的需求时"
@@ -39678,6 +39849,9 @@ msgstr "当收货地点期望库存到达时；驱动目的地的 MRP 可用性�
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "租赁何时开始，以及是否有结束日期。"
+
+msgid "When the result is…"
+msgstr "当结果为…时"
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
 msgstr "当操作员的计时器运行时，若车间应用长时间未被使用，系统会询问其是否仍在工作。一分钟内未作回应，其换型时间和人工工时将停止在最后一次输入处。若应用已关闭，计时将在几分钟后停止。"
@@ -39780,6 +39954,9 @@ msgstr "项目成本在政府合同报告中的归属科目"
 
 msgid "Where the service is delivered"
 msgstr "服务交付的位置"
+
+msgid "Where the unit goes after its last correction operation."
+msgstr "单件在最后一个返工工序之后的去向。"
 
 msgid "Where the units are delivered"
 msgstr "设备的交付地点"

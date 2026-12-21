@@ -19,8 +19,10 @@ import * as items from "~/modules/items/items.server";
 import {
   commitMethodChange,
   insertMethodReleaseRequest,
+  readMakeMethodSnapshot,
   readMethodDocument
 } from "~/modules/items/items.service";
+import { changeSizeBetween } from "~/modules/items/items.utils";
 
 /**
  * A Draft method on `ASSY`: Cut (op-a, a Task step), Join (op-b, a List step
@@ -740,4 +742,46 @@ test("the correction operations commit through the method's history", async ({
     ]
   ]);
   expect(await triggers(m, s)).toEqual([]);
+});
+
+test("a release compares each correction's own rows, apart from the routing, at Minor at most", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const s = await seedMethod(m);
+
+  const before = await readMakeMethodSnapshot(
+    m.db,
+    s.makeMethodId,
+    m.companyId
+  );
+  expect(before?.rows.operation.map((r) => r.description)).toEqual([
+    "Cut",
+    "Join",
+    "Check"
+  ]);
+  // Rework has no rows of its own.
+  expect(Object.keys(before?.correctionRows ?? {})).toEqual(["Redo"]);
+  expect(
+    before?.correctionRows?.Redo?.rows.operation.map((r) => r.description)
+  ).toEqual(["Re-cut"]);
+  expect(
+    before?.correctionRows?.Redo?.rows.step.map((r) => [r.name, r.operation])
+  ).toEqual([["Re-saw", s.lin("op-redo")]]);
+
+  const result = await commit(m, s, [
+    {
+      op: "create",
+      level: { lineageId: s.id("redo") },
+      entity: "operation",
+      ref: "redo-op-2",
+      fields: {
+        processId: m.processId("machining"),
+        description: "Deburr"
+      }
+    }
+  ]);
+  expect(result.ok).toBe(true);
+  const after = await readMakeMethodSnapshot(m.db, s.makeMethodId, m.companyId);
+  expect(changeSizeBetween(before!, after!)).toBe("Minor");
 });

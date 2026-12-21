@@ -235,6 +235,10 @@ msgstr "{0, plural, one {# parametre} other {# parametreler}}"
 msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
 msgstr "{0, plural, one {# parça yerleştirilmedi: set ile çıkış yapıldı, hiçbir adımda kullanılmıyor} other {# parça yerleştirilmedi: set ile çıkış yapıldı, hiçbir adımda kullanılmıyor}}"
 
+#. placeholder {0}: parts.length
+msgid "{0, plural, one {# part on no operation} other {# parts on no operation}}"
+msgstr "{0, plural, one {Operasyonsuz # parça} other {Operasyonsuz # parça}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {# parça eksik} other {# parça eksik}}"
@@ -1473,6 +1477,9 @@ msgstr "{more} daha"
 msgid "{moved, plural, one {# moved} other {# moved}}"
 msgstr "{moved, plural, one {# taşındı} other {# taşındı}}"
 
+msgid "{name} (copy)"
+msgstr "{name} (kopya)"
+
 msgid "{name} at {station}"
 msgstr "{name} adlı {station}"
 
@@ -1730,6 +1737,9 @@ msgstr "{statusTotal, plural, one {# uygunsuzluk toplamda} other {# uygunsuzluk 
 
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} açık kalacak"
+
+msgid "{step}: {label}"
+msgstr "{step}: {label}"
 
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {# adım} other {# adım}}"
@@ -2263,6 +2273,9 @@ msgstr "Bir projenin çalışmasını bir performans döneminde faturalayan bir 
 
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "Taşeron, belirli yetkinliklere ve kullanılabilir saatlere sahip bir tedarikçi ilgili kişisidir."
+
+msgid "A correction is the rework a step result sends a unit through: a failed inspection, an option of a list, a measurement out of range."
+msgstr "Düzeltme, bir adım sonucunun birimi yeniden işleme gönderdiği yoldur: başarısız muayene, listedeki bir seçenek veya aralık dışı bir ölçüm."
 
 msgid "A correction or rework operation"
 msgstr "Düzeltme veya yeniden işleme operasyonu"
@@ -3142,6 +3155,9 @@ msgstr "{0} üzerinde"
 msgid "Above {0}"
 msgstr "{0} üzeri"
 
+msgid "Above {max}"
+msgstr "{max} üzeri"
+
 msgid "Above maximum"
 msgstr "Maksimumun üzeri"
 
@@ -3803,6 +3819,9 @@ msgstr "İlgili kişi ekle"
 msgid "Add Contractor"
 msgstr "Taşeron Ekle"
 
+msgid "Add correction"
+msgstr "Düzeltme ekle"
+
 msgid "Add cost"
 msgstr "Maliyet ekle"
 
@@ -3951,6 +3970,9 @@ msgstr "İşlem Ekle"
 msgid "Add operation alongside"
 msgstr "Yanına operasyon ekle"
 
+msgid "Add operation to C{number}"
+msgstr "C{number}'a operasyon ekle"
+
 msgid "Add operations"
 msgstr "Operasyon ekle"
 
@@ -3966,6 +3988,9 @@ msgstr "Seçenek Ekle"
 
 msgid "Add options above first"
 msgstr "Önce yukarıda seçenekler ekleyin"
+
+msgid "Add options to send a result to a correction."
+msgstr "Sonucu bir düzeltmeye göndermek için seçenek ekleyin."
 
 msgid "Add otherwise"
 msgstr "Aksi takdirde ekle"
@@ -4153,6 +4178,9 @@ msgstr "Gelecekteki kullanım için stoğa ekle"
 
 msgid "Add tools"
 msgstr "Araç ekle"
+
+msgid "Add trigger"
+msgstr "Tetikleyici ekle"
 
 msgid "Add under"
 msgstr "Altına ekle"
@@ -6719,6 +6747,9 @@ msgstr "Kademeli olarak kullanımdan kaldırılıyor — ardıl: <0>{0}</0>"
 msgid "Below {0}"
 msgstr "{0} altı"
 
+msgid "Below {min}"
+msgstr "{min} altı"
+
 msgid "Below level"
 msgstr "Seviyenin altında"
 
@@ -7331,6 +7362,28 @@ msgstr "Depolama birimine göre"
 
 msgid "By you · edited <0/>"
 msgstr "Sizin tarafından · düzenlenmiş <0/>"
+
+#. placeholder {0}: correction.number
+msgid "C{0}"
+msgstr "C{0}"
+
+msgid "C{correction}"
+msgstr "C{correction}"
+
+msgid "C{correction} · {own}"
+msgstr "C{correction} · {own}"
+
+msgid "C{correction} · Op {number}"
+msgstr "C{correction} · Op {number}"
+
+msgid "C{number}"
+msgstr "C{number}"
+
+msgid "C{number} · {name}"
+msgstr "C{number} · {name}"
+
+msgid "C{number} · Op {order}"
+msgstr "C{number} · Op {order}"
 
 msgid "CAD model"
 msgstr "CAD modeli"
@@ -8301,6 +8354,12 @@ msgstr "Önce stok kartını seçin"
 msgid "Choose the new parent"
 msgstr "Yeni üst öğeyi seç"
 
+msgid "Choose the operation to go back to"
+msgstr "Geri dönülecek operasyonu seçin"
+
+msgid "Choose the operation to go back to."
+msgstr "Geri dönülecek operasyonu seçin."
+
 msgid "Choose the posted payment that paid this request."
 msgstr "Bu talebi ödeyen, muhasebeleştirilmiş ödemeyi seçin."
 
@@ -8450,6 +8509,9 @@ msgstr "Değiştirmek için tıklayın veya sürükleyin"
 
 msgid "Click to edit it."
 msgstr "Düzenlemek için tıklayın."
+
+msgid "Click to edit the correction."
+msgstr "Düzeltmeyi düzenlemek için tıklayın."
 
 msgid "Click to edit the step."
 msgstr "Adımı düzenlemek için tıklayın."
@@ -9850,8 +9912,18 @@ msgstr "Düzeltilen Miktar"
 msgid "Correction"
 msgstr "Düzeltme"
 
+msgid "Correction · {name}"
+msgstr "Düzeltme · {name}"
+
 msgid "Correction {correctionNumber}"
 msgstr "Düzeltme {correctionNumber}"
+
+#. placeholder {0}: resultText(result, row.values)
+msgid "Correction for {0}"
+msgstr "{0} için düzeltme"
+
+msgid "Correction name"
+msgstr "Düzeltme adı"
 
 msgid "Correction reason"
 msgstr "Düzeltme nedeni"
@@ -13142,6 +13214,9 @@ msgstr "Her hafta, yılın ISO 8601 haftasıyla başlıklandırılır: Hafta 44,
 msgid "Each, lb, ft…"
 msgstr "Her, lb, ft…"
 
+msgid "Earlier operation"
+msgstr "Önceki operasyon"
+
 msgid "Earlier weeks are consumed first."
 msgstr "Daha önceki haftalar önce tüketilir."
 
@@ -16353,6 +16428,9 @@ msgstr "Başlangıç Tarihi"
 msgid "Go-live timing holds if each gate is cleared on schedule"
 msgstr "Canlı yayına geçiş zamanlaması, her kapı zamanında açılırsa geçerli kalır"
 
+msgid "Goes back to"
+msgstr "Geri döner"
+
 msgid "Going live on Carbon"
 msgstr "Carbon'da canlı yayına geçme"
 
@@ -16583,6 +16661,9 @@ msgstr "Teknik resmi gizle"
 
 msgid "Hide instructions"
 msgstr "Talimatları gizle"
+
+msgid "Hide its operations"
+msgstr "Operasyonlarını gizle"
 
 msgid "Hide kit parts"
 msgstr "Set parçalarını gizle"
@@ -16852,6 +16933,9 @@ msgstr "İşin ana öğesinin birini oluşturmak için bu malzemeden ne kadar ge
 
 msgid "How many of this part replace one old part"
 msgstr "Bu parçadan kaçı bir eski parçayı değiştirir"
+
+msgid "How many times one unit may run it. Empty: no limit."
+msgstr "Bir birim bunu en fazla kaç kez çalıştırabilir. Boş: sınır yok."
 
 msgid "How many units each individual job in the bulk batch builds; the last job's quantity may be smaller if Total Quantity doesn't divide evenly."
 msgstr "Toplu batch'teki her bireysel iş kaç birim oluşturur; toplam miktar eşit olarak bölünmezse, son işin miktarı daha küçük olabilir."
@@ -18196,6 +18280,9 @@ msgstr "Yine de bir «{table}» kaydı tarafından kullanılıyor; önce bunu ka
 
 msgid "It is still used by another record; remove that first."
 msgstr "Hâlâ başka bir kayıt tarafından kullanılıyor; önce onu kaldırın."
+
+msgid "It must come before every operation whose result starts this correction."
+msgstr "Sonucu bu düzeltmeyi başlatan her operasyondan önce gelmelidir."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Tedarikçiye ait muhasebe tarafına hiçbir zaman dokunmaz. Önce siparişin sevkiyatlarını ve avanslarını hükümsüz kılın ve satırlarını alış faturalarından kaldırın. Bunu yapana kadar reddedilir."
@@ -20434,6 +20521,7 @@ msgid "Max"
 msgstr "Maks."
 
 #. placeholder {0}: correction.maxAttempts
+#. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "Adet başına en fazla {0}"
 
@@ -20442,6 +20530,9 @@ msgstr "Adet başına en fazla deneme"
 
 msgid "Max Lead Time"
 msgstr "Maks. Tedarik Süresi"
+
+msgid "Max per unit"
+msgstr "Birim başına en fazla"
 
 msgid "Max Qty"
 msgstr "Maks. Miktar"
@@ -21391,8 +21482,14 @@ msgstr "Yeni Sözleşme"
 msgid "New Contractor"
 msgstr "Yeni taşeron"
 
+msgid "New correction"
+msgstr "Yeni düzeltme"
+
 msgid "New Correction"
 msgstr "Yeni Düzeltme"
+
+msgid "New correction…"
+msgstr "Yeni düzeltme…"
 
 msgid "New Cost Center"
 msgstr "Yeni Maliyet Merkezi"
@@ -22460,6 +22557,9 @@ msgstr "Henüz kiralama çalıştırması muhasebeleştirilmedi"
 msgid "No leave element is set up. On an Indirect project, open the element for time off and turn on Leave."
 msgstr "Hiçbir izin öğesi ayarlanmadı. Dolaylı bir projede, zaman kaydı öğesini açın ve İzni etkinleştirin."
 
+msgid "No limit"
+msgstr "Sınır yok"
+
 msgid "No line of this document has an item yet."
 msgstr "Bu belgenin hiçbir satırında henüz kalem yok."
 
@@ -22480,6 +22580,9 @@ msgstr "Henüz satır yok. Sözleşmeyi onaylamadan önce bir satır ekleyin."
 
 msgid "No list variables available upstream."
 msgstr "Yukarı akışta kullanılabilir liste değişkeni yok."
+
+msgid "No List, Inspection or Measurement step"
+msgstr "Liste, Muayene veya Ölçüm adımı yok"
 
 msgid "No locations found."
 msgstr "Konum bulunamadı."
@@ -22628,6 +22731,9 @@ msgstr "Seçilen operasyon yok"
 
 msgid "No operations yet"
 msgstr "Henüz operasyon yok"
+
+msgid "No operations yet."
+msgstr "Henüz operasyon yok."
 
 msgid "No operators."
 msgstr "Hiç operatör yok."
@@ -22955,6 +23061,9 @@ msgstr "Bu dönem için ekstre yok"
 
 msgid "No step result leads to this correction."
 msgstr "Bu düzeltmeye yol açan adım sonucu yok."
+
+msgid "No step result starts it yet. Map a List, Inspection or Measurement result to it here, or in that step."
+msgstr "Henüz hiçbir adım sonucu bunu başlatmıyor. Liste, Muayene veya Ölçüm sonucunu buraya ya da ilgili adıma eşleyin."
 
 msgid "No step results suggest this correction."
 msgstr "Hiçbir adım sonucu bu düzeltmeyi önermiyor."
@@ -23518,6 +23627,9 @@ msgstr "Hiçbir şey zamanlanmadı — aşağıya bir istasyon ekleyin."
 msgid "Nothing selected yet"
 msgstr "Henüz hiçbir şey seçilmedi"
 
+msgid "Nothing starts it yet"
+msgstr "Henüz başlatan yok"
+
 msgid "Nothing to approve"
 msgstr "Onaylanacak bir şey yok"
 
@@ -24080,7 +24192,6 @@ msgstr "Hata! Erişmeye çalıştığınız bağlantı Süresi doldu veya artık
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Üzgünüz! Erişim sağlamaya çalıştığınız bağlantı geçerli değil."
 
-#. placeholder {0}: opLabels.get(key) ?? ""
 #. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
@@ -24105,8 +24216,17 @@ msgstr "Op {number} · {0}"
 msgid "Op {number} · {description}"
 msgstr "Op {number} · {description}"
 
+msgid "Op {number} · {index}"
+msgstr "Op {number} · {index}"
+
+msgid "Op {number} · {name}"
+msgstr "Op {number} · {name}"
+
 msgid "Op {op}"
 msgstr "Op {op}"
+
+msgid "Op {operation} · {name}"
+msgstr "Op {operation} · {name}"
 
 msgid "Op {order}"
 msgstr "Op {order}"
@@ -25155,6 +25275,9 @@ msgstr "Parçalar ve ürünler"
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "Ödenmemiş bakiyenin bir tarihe kadar ödenecek kısımları."
+
+msgid "Parts on no operation"
+msgstr "Operasyonsuz parçalar"
 
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Parçalar birbir ardına çalışır — örneğin testere veya lazer masası."
@@ -27562,6 +27685,9 @@ msgstr "Modeli yeniden dönüştür"
 msgid "Re-date to first open day"
 msgstr "İlk açık güne yeniden tarihlendir"
 
+msgid "Re-inspect"
+msgstr "Yeniden muayene"
+
 msgid "Re-inspect at the operation that found it"
 msgstr "Bulduğu operasyonda yeniden muayene et"
 
@@ -28607,6 +28733,9 @@ msgstr "Kaldırıldı"
 msgid "Removed line"
 msgstr "Kaldırılan Satır"
 
+msgid "Removed on save"
+msgstr "Kaydetmede kaldırıldı"
+
 msgid "Removed signature"
 msgstr "İmza kaldırıldı"
 
@@ -29308,6 +29437,9 @@ msgstr "{0} yeniden gönder"
 
 msgid "Result"
 msgstr "Sonuç"
+
+msgid "Result · {name}"
+msgstr "Sonuç · {name}"
 
 msgid "Result mappings"
 msgstr "Sonuç eşlemeleri"
@@ -31291,6 +31423,9 @@ msgstr "Satış karı: <0/>"
 msgid "Send"
 msgstr "Gönder"
 
+msgid "Send a result to the correction the operator is asked to run."
+msgstr "Sonucu, operatörün çalıştırması istenen düzeltmeye gönderin."
+
 msgid "Send all to"
 msgstr "Tümünü şuraya gönder"
 
@@ -31582,6 +31717,9 @@ msgstr "Sevkiyattan eklemek için bu iade işlemine bir müşteri belirleyin."
 
 msgid "Set a customer on this return to add from its assets."
 msgstr "Müşteri varlıklarından eklemek için bu iadenin üzerine bir müşteri belirleyin."
+
+msgid "Set a lowest or highest allowed value to send an out-of-range result to a correction."
+msgstr "Aralık dışı bir sonucu düzeltmeye göndermek için en düşük veya en yüksek izin verilen değeri belirleyin."
 
 msgid "Set a Pull From on each one through a new version."
 msgstr "Her biri için yeni bir sürüm üzerinden çekme kaynağı belirleyin."
@@ -32194,6 +32332,9 @@ msgstr "Talimatları göster"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM Gezgini satırlarında stok kartı kimliklerini göster"
+
+msgid "Show its operations"
+msgstr "Operasyonlarını göster"
 
 msgid "Show keyboard shortcuts"
 msgstr "Klavye kısayollarını göster"
@@ -32836,6 +32977,9 @@ msgstr "Başla"
 msgid "Started"
 msgstr "Başlangıç"
 
+msgid "Started by"
+msgstr "Başlatan"
+
 msgid "started labor"
 msgstr "işçilik başlatıldı"
 
@@ -33098,6 +33242,9 @@ msgstr "Gönderimi Durdur"
 
 msgid "Stop shop floor work on a serial unit while an issue linked to it is open."
 msgstr "Seri numaralı bir birime bağlı bir sorun açıkken o birimdeki atölye işini durdurur."
+
+msgid "Stop this result starting the correction"
+msgstr "Bu sonucun düzeltmeyi başlatmasını durdur"
 
 #. placeholder {0}: used.title
 msgid "Stop using {0} in this step"
@@ -34412,6 +34559,9 @@ msgstr "Bu liste boştu."
 msgid "That name is already used by another step."
 msgstr "Bu ad başka bir adım tarafından zaten kullanılıyor."
 
+msgid "That operation is deleted. Choose another."
+msgstr "Bu operasyon silindi. Başka birini seçin."
+
 msgid "That storage unit is not at this count's location"
 msgstr "Bu depolama birimi bu sayım konumunda değil"
 
@@ -34711,6 +34861,9 @@ msgstr "Bu lot/seri numarası için düzeltilmiş son kullanma tarihi; mevcut el
 
 msgid "The correction becomes the next version. The confirmed version stays as it is."
 msgstr "Düzeltme bir sonraki sürüm olur. Teyit edilen sürüm olduğu gibi kalır."
+
+msgid "The correction's own operations, steps and parts, edited in the list like the routing's."
+msgstr "Düzeltmenin kendi operasyonları, adımları ve parçaları, rotadaki gibi listede düzenlenir."
 
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Bir proje saatinin maliyet sınıfı, örneğin Mühendis II, muhasebeleştirildiğinde saati fiyatlandıran yürürlükteki tarihli saatlik maliyet oranı ile."
@@ -35886,6 +36039,9 @@ msgstr "Her projenin ve hizmet emrinin kullandığı durumlar. Her grubun varsay
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "istasyonun vardiyalarından çalışma saatleri, eksi tatiller ve çevrimdışı olması gereken bakım. Atanan saatler (atadığınız personel) aşağıda gösterilir."
 
+msgid "The step results that send a unit through this correction."
+msgstr "Birimi bu düzeltmeye gönderen adım sonuçları."
+
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "Adımın ayarları — bu çalıştırma, kullanılan değerleri kaydetmekten öncedir."
 
@@ -36002,6 +36158,12 @@ msgstr "Sözleşme etkinleştirildikten sonra adet ve oranları sabitlenir."
 
 msgid "The unit goes back into stock at its net book value and the asset is closed with no gain or loss."
 msgstr "Birim, net defter değerindeki stoka geri gider ve varlık kar veya zarar olmaksızın kapatılır."
+
+msgid "The unit goes back to the step that found the problem and is checked again."
+msgstr "Birim, sorunu bulan adıma geri döner ve yeniden kontrol edilir."
+
+msgid "The unit goes on to the operation after the one that found the problem."
+msgstr "Birim, sorunu bulan operasyondan sonraki operasyona geçer."
 
 msgid "The unit has no other use to you once the term ends."
 msgstr "Dönem sona erdikten sonra birim'in sizin için başka hiçbir kullanımı yoktur."
@@ -36831,11 +36993,11 @@ msgstr "Bu sürümü salt okunur yapacak ve herhangi bir malzeme üretim yöntem
 msgid "This will overwrite the existing job method"
 msgstr "Bu, mevcut iş yöntemini geçersiz kılacaktır"
 
-msgid "This will overwrite the existing manufacturing method and the latest versions of all subassemblies."
-msgstr "Bu, mevcut üretim yöntemini ve tüm alt montajların en son sürümlerini geçersiz kılacaktır."
-
 msgid "This will overwrite the existing quote method"
 msgstr "Bu, mevcut teklif yöntemini geçersiz kılacaktır"
+
+msgid "This will overwrite the target manufacturing method. Each subassembly is saved to a Draft version of its item."
+msgstr "Bu işlem hedef üretim yönteminin üzerine yazacak. Her alt montaj, ait olduğu öğenin bir Taslak sürümüne kaydedilir."
 
 #. placeholder {0}: run.runId
 #. placeholder {1}: formatDate(run.periodEnd)
@@ -38171,6 +38333,9 @@ msgstr "{0}'e kadar"
 
 msgid "Untitled"
 msgstr "Başlıksız"
+
+msgid "Untitled correction"
+msgstr "Adsız düzeltme"
 
 msgid "Untitled Diagram"
 msgstr "Başlıksız Diyagram"
@@ -39541,6 +39706,9 @@ msgstr "Yanlış girilen şey ve neden siparişin düzeltilemediği ya da bunun 
 msgid "What we're assuming"
 msgstr "Neyi varsaydığımız"
 
+msgid "What went wrong, and what the rework fixes"
+msgstr "Ne ters gitti ve yeniden işleme neyi düzeltiyor"
+
 msgid "What you need to do"
 msgstr "Yapmanız gereken şeyler"
 
@@ -39585,6 +39753,9 @@ msgstr "Bu ayar açıkken hurdaya ayrılan veya tedarikçiye iade edilecek birim
 
 msgid "When expired stock is used"
 msgstr "Süresi dolmuş Stok kullanıldığında"
+
+msgid "When it is done"
+msgstr "Tamamlandığında"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "MRP bu parçayı eski parçanın talebinde kullanmaya başladığında"
@@ -39678,6 +39849,9 @@ msgstr "Mal kabul lokasyonunun stokun teslim alınmasını beklediği zaman; var
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "Kiralamanın ne zaman başladığı ve bir sonu olup olmadığı."
+
+msgid "When the result is…"
+msgstr "Sonuç şu olduğunda…"
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
 msgstr "Operatörün zamanlayıcısı çalışırken Atölye uygulaması kullanılmadan kalırsa, uygulama operatörün hâlâ çalışıp çalışmadığını sorar. Bir dakika içinde yanıt verilmezse, hazırlık ve işçilik süreleri son girişlerinde durur. Uygulama kapatıldıysa süre birkaç dakika sonra durur."
@@ -39780,6 +39954,9 @@ msgstr "Projenin maliyetinin hükümet sözleşmesi raporlaması için nereye in
 
 msgid "Where the service is delivered"
 msgstr "Hizmetin nerede sağlandığı"
+
+msgid "Where the unit goes after its last correction operation."
+msgstr "Birim, son düzeltme operasyonundan sonra nereye gider."
 
 msgid "Where the units are delivered"
 msgstr "Adetlerin nereye teslim edileceği"

@@ -1101,6 +1101,73 @@ describe("buildMethodSnapshot", () => {
   });
 });
 
+describe("buildMethodSnapshot, a correction's own rows", () => {
+  const correction = {
+    id: "mcor_1",
+    name: "Regrind",
+    description: null,
+    returnTo: "Re-inspect" as const,
+    targetMethodOperationId: null,
+    maxAttempts: null,
+    order: 1
+  };
+  const withCorrection = methodDoc({
+    correctionRows: { correction: [correction], correctionTrigger: [] }
+  });
+  const own = methodDoc({
+    rows: {
+      operation: [
+        { id: "cop", lineageId: "L-cop", order: 1, description: "Regrind" }
+      ],
+      step: [],
+      slide: [],
+      parameter: [],
+      tool: [],
+      material: []
+    },
+    toolSteps: [],
+    materialSteps: []
+  });
+
+  it("keeps the snapshot of a method whose corrections have no rows of their own", () => {
+    const empty = methodDoc({
+      rows: {
+        operation: [],
+        step: [],
+        slide: [],
+        parameter: [],
+        tool: [],
+        material: []
+      },
+      toolSteps: [],
+      materialSteps: []
+    });
+    expect(
+      buildMethodSnapshot(withCorrection, new Map([["mcor_1", empty]]))
+    ).toEqual(buildMethodSnapshot(withCorrection));
+    expect(buildMethodSnapshot(methodDoc(), new Map())).toEqual(
+      buildMethodSnapshot(methodDoc())
+    );
+  });
+
+  it("holds each correction's own rows under its name, apart from the routing's", () => {
+    const snapshot = buildMethodSnapshot(
+      withCorrection,
+      new Map([["mcor_1", own]])
+    );
+    expect(snapshot.correctionRows?.Regrind?.rows.operation).toEqual([
+      { lineage: "L-cop", order: 1, description: "Regrind" }
+    ]);
+    expect(snapshot.rows).toEqual(buildMethodSnapshot(withCorrection).rows);
+  });
+
+  it("leaves out the rows of a correction the method does not hold", () => {
+    expect(
+      buildMethodSnapshot(methodDoc(), new Map([["mcor_1", own]]))
+    ).toEqual(buildMethodSnapshot(methodDoc()));
+  });
+});
+
 describe("mergeMethodUpgrade", () => {
   type Rows = MethodDocument["rows"];
   // A method with one entity's rows changed.

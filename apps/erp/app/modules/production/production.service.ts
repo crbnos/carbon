@@ -253,9 +253,10 @@ import type { MethodRoot } from "~/modules/items/items.models";
 import {
   commitMethodRows,
   getUnreleasedChangeOrderItems,
+  createMakeMethodVersion,
   MethodReleasePending,
   type MethodRowChange,
-  pendingMethodReleases,
+  makeMethodsNotEditable,
   RELEASE_PENDING_MESSAGE,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
@@ -284,6 +285,7 @@ import {
   refuseUnlessOwned,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR,
   invokePosting,
+  lockItemMakeMethods,
   updateSortOrder
 } from "~/modules/shared/shared.service";
 import type { StorageItem } from "~/types";
@@ -18271,10 +18273,13 @@ export async function copyMethodCorrections(
         })
       )
     );
+    // Lineage goes with each row, as the routing's copy keeps it: a version's
+    // snapshot and a job upgrade pair a correction's rows on it.
     children.tools.push(
       ...tools.map((tool) => ({
         row: {
           toolId: tool.toolId,
+          lineageId: tool.lineageId,
           quantity: tool.quantity,
           order: tool.order,
           operationId: operationIdMap.get(tool.operationId)!,
@@ -18290,6 +18295,7 @@ export async function copyMethodCorrections(
       ...parameters.map((parameter) => ({
         operationId: operationIdMap.get(parameter.operationId)!,
         key: parameter.key,
+        lineageId: parameter.lineageId,
         value: parameter.value,
         companyId,
         createdBy: userId
@@ -18844,16 +18850,17 @@ export function matchOperationsByOrder(
 }
 
 /**
- * The result mappings of a make method's corrections, with what identifies
+ * The result mappings of make methods' corrections, with what identifies
  * each mapped step apart from its id. Read before the routing is replaced
  * (the step delete cascades to the mappings), then restored with
  * `restoreCorrectionMappings`.
  */
 async function readCorrectionMappings(
   trx: Transaction<KyselyDatabase>,
-  makeMethodId: string,
+  makeMethodIds: readonly string[],
   companyId: string
 ) {
+  if (makeMethodIds.length === 0) return [];
   return trx
     .selectFrom("methodCorrectionTrigger")
     .innerJoin(
@@ -18874,70 +18881,87 @@ async function readCorrectionMappings(
       "methodOperationStep.name",
       "methodOperationStep.type",
       "methodOperationStep.sortOrder",
-      "methodOperation.order"
+      "methodOperation.order",
+      "methodOperation.makeMethodId"
     ])
-    .where("methodOperation.makeMethodId", "=", makeMethodId)
+    .where("methodOperation.makeMethodId", "in", [...makeMethodIds])
     .where("methodOperation.methodCorrectionId", "is", null)
     .where("methodCorrectionTrigger.companyId", "=", companyId)
     .execute();
 }
 
 /**
- * Puts mappings read by `readCorrectionMappings` back on the make method's
- * new routing: each goes to the step with the same operation order, name and
- * type (`matchStepsByName`); a mapping whose step is gone is dropped.
+ * Puts mappings read by `readCorrectionMappings` back on each make method's
+ * new routing: each goes to the step of the same method with the same
+ * operation order, name and type (`matchStepsByName`); a mapping whose step
+ * is gone is dropped.
  */
 async function restoreCorrectionMappings(
   trx: Transaction<KyselyDatabase>,
   args: {
     mappings: Awaited<ReturnType<typeof readCorrectionMappings>>;
-    makeMethodId: string;
     companyId: string;
     userId: string;
   }
 ) {
-  const { mappings, makeMethodId, companyId, userId } = args;
+  const { mappings, companyId, userId } = args;
   if (mappings.length === 0) return;
-  const newSteps = await trx
-    .selectFrom("methodOperationStep")
-    .innerJoin(
-      "methodOperation",
-      "methodOperation.id",
-      "methodOperationStep.operationId"
-    )
-    .select([
-      "methodOperationStep.id",
-      "methodOperationStep.name",
-      "methodOperationStep.type",
-      "methodOperationStep.sortOrder",
-      "methodOperation.order"
-    ])
-    .where("methodOperation.makeMethodId", "=", makeMethodId)
-    .where("methodOperation.methodCorrectionId", "is", null)
-    .where("methodOperation.companyId", "=", companyId)
-    .execute();
-  const oldSteps = [
-    ...new Map(mappings.map((m) => [m.stepId, m])).values()
-  ].map((m) => ({
-    id: m.stepId,
-    name: m.name,
-    type: m.type,
-    sortOrder: Number(m.sortOrder ?? 0),
-    operationOrder: Number(m.order)
-  }));
-  const stepMap = matchStepsByName(
-    oldSteps,
-    newSteps.map((step) => ({
-      id: step.id,
-      name: step.name,
-      type: step.type,
-      sortOrder: Number(step.sortOrder ?? 0),
-      operationOrder: Number(step.order)
-    }))
+  const makeMethodIds = [...new Set(mappings.map((m) => m.makeMethodId))];
+  const newSteps = groupBy(
+    await trx
+      .selectFrom("methodOperationStep")
+      .innerJoin(
+        "methodOperation",
+        "methodOperation.id",
+        "methodOperationStep.operationId"
+      )
+      .select([
+        "methodOperationStep.id",
+        "methodOperationStep.name",
+        "methodOperationStep.type",
+        "methodOperationStep.sortOrder",
+        "methodOperation.order",
+        "methodOperation.makeMethodId"
+      ])
+      .where("methodOperation.makeMethodId", "in", makeMethodIds)
+      .where("methodOperation.methodCorrectionId", "is", null)
+      .where("methodOperation.companyId", "=", companyId)
+      .execute(),
+    (step) => step.makeMethodId
   );
+  const stepMap: Record<string, string> = {};
+  for (const [makeMethodId, own] of Object.entries(
+    groupBy(mappings, (m) => m.makeMethodId)
+  )) {
+    const oldSteps = [...new Map(own.map((m) => [m.stepId, m])).values()].map(
+      (m) => ({
+        id: m.stepId,
+        name: m.name,
+        type: m.type,
+        sortOrder: Number(m.sortOrder ?? 0),
+        operationOrder: Number(m.order)
+      })
+    );
+    Object.assign(
+      stepMap,
+      matchStepsByName(
+        oldSteps,
+        (newSteps[makeMethodId] ?? []).map((step) => ({
+          id: step.id,
+          name: step.name,
+          type: step.type,
+          sortOrder: Number(step.sortOrder ?? 0),
+          operationOrder: Number(step.order)
+        }))
+      )
+    );
+  }
   const rows = mappings.flatMap((mapping) => {
     const methodOperationStepId = stepMap[mapping.stepId];
-    if (!methodOperationStepId) return [];
+    // A step that survived the replacement (one that is off) kept its mapping.
+    if (!methodOperationStepId || methodOperationStepId === mapping.stepId) {
+      return [];
+    }
     return [
       {
         methodOperationStepId,
@@ -18955,16 +18979,17 @@ async function restoreCorrectionMappings(
 }
 
 /**
- * A make method's Earlier Operation corrections with the order of the routing
+ * Make methods' Earlier Operation corrections with the order of the routing
  * operation each goes back to. Read before the routing is replaced (the
  * operation delete empties the target), then restored with
  * `restoreCorrectionTargets`.
  */
 async function readCorrectionTargets(
   trx: Transaction<KyselyDatabase>,
-  makeMethodId: string,
+  makeMethodIds: readonly string[],
   companyId: string
 ) {
+  if (makeMethodIds.length === 0) return [];
   return trx
     .selectFrom("methodCorrection")
     .innerJoin(
@@ -18974,57 +18999,68 @@ async function readCorrectionTargets(
     )
     .select([
       "methodCorrection.id",
+      "methodCorrection.makeMethodId",
       "methodCorrection.targetMethodOperationId",
       "methodOperation.order"
     ])
-    .where("methodCorrection.makeMethodId", "=", makeMethodId)
+    .where("methodCorrection.makeMethodId", "in", [...makeMethodIds])
     .where("methodCorrection.companyId", "=", companyId)
     .execute();
 }
 
 /**
- * Points each target read by `readCorrectionTargets` at the new routing's
- * operation with the same order, in one statement. A target with no match
- * stays empty, which the flow warns about and the posting refuses.
+ * Points each target read by `readCorrectionTargets` at its method's new
+ * routing operation with the same order, in one statement. A target with no
+ * match stays empty, which the flow warns about and the posting refuses.
  */
 async function restoreCorrectionTargets(
   trx: Transaction<KyselyDatabase>,
   args: {
     targets: Awaited<ReturnType<typeof readCorrectionTargets>>;
-    makeMethodId: string;
     companyId: string;
   }
 ) {
-  const { targets, makeMethodId, companyId } = args;
+  const { targets, companyId } = args;
   if (targets.length === 0) return;
-  const operations = await trx
-    .selectFrom("methodOperation")
-    .select(["id", "order"])
-    .where("makeMethodId", "=", makeMethodId)
-    .where("methodCorrectionId", "is", null)
-    .where("companyId", "=", companyId)
-    .execute();
-  const operationMap = matchOperationsByOrder(
-    targets.map((target) => ({
-      id: target.targetMethodOperationId!,
-      order: target.order
-    })),
-    operations
+  const operations = groupBy(
+    await trx
+      .selectFrom("methodOperation")
+      .select(["id", "order", "makeMethodId"])
+      .where("makeMethodId", "in", [
+        ...new Set(targets.map((target) => target.makeMethodId))
+      ])
+      .where("methodCorrectionId", "is", null)
+      .where("companyId", "=", companyId)
+      .execute(),
+    (operation) => operation.makeMethodId
   );
-  const pairs = targets.flatMap((target) => {
-    const operationId = operationMap[target.targetMethodOperationId!];
-    return operationId ? [{ id: target.id, operationId }] : [];
+  const pairs = Object.entries(
+    groupBy(targets, (target) => target.makeMethodId)
+  ).flatMap(([makeMethodId, own]) => {
+    const operationMap = matchOperationsByOrder(
+      own.map((target) => ({
+        id: target.targetMethodOperationId!,
+        order: target.order
+      })),
+      operations[makeMethodId] ?? []
+    );
+    return own.flatMap((target) => {
+      const operationId = operationMap[target.targetMethodOperationId!];
+      return operationId ? [{ id: target.id, makeMethodId, operationId }] : [];
+    });
   });
   if (pairs.length === 0) return;
   await sql`
     UPDATE "methodCorrection" AS c
     SET "targetMethodOperationId" = v."operationId"::text
     FROM (VALUES ${sql.join(
-      pairs.map((pair) => sql`(${pair.id}, ${pair.operationId})`)
-    )}) AS v("id", "operationId")
+      pairs.map(
+        (pair) => sql`(${pair.id}, ${pair.makeMethodId}, ${pair.operationId})`
+      )
+    )}) AS v("id", "makeMethodId", "operationId")
     WHERE c."id" = v."id"::text
       AND c."companyId" = ${companyId}
-      AND c."makeMethodId" = ${makeMethodId}
+      AND c."makeMethodId" = v."makeMethodId"::text
       AND c."returnTo" = 'Earlier Operation'
   `.execute(trx);
 }
@@ -19525,19 +19561,32 @@ type SaveBackNode<N> = {
 /**
  * Where a job or quote saved back to an item writes each of its make method
  * levels (job or quote make method id -> item make method id): the root into
- * the target, a sub-assembly into its item's active method. Operations and BOM
+ * the target, a sub-assembly into a Draft of its item. Operations and BOM
  * lines are both placed by level, so they land in the same method whichever
  * version the job or quote was made from.
+ *
+ * No save-back writes into a version a commit could not change
+ * (`makeMethodsNotEditable`): an Active version stays as it was released. A
+ * sub-assembly takes its item's newest Draft that a commit could change, else
+ * a new Draft copied from the version the item is made by
+ * (`activeMakeMethods`), so its lineage survives. Every version of every item
+ * is locked first, in id order (`lockItemMakeMethods`), and read under the
+ * locks: a release request or a release lands before the read or after the
+ * save. With `write` false nothing is written and no Draft is made.
  */
 async function saveBackTargets<N extends SaveBackNode<N>>(
-  db: Kysely<KyselyDatabase>,
+  trx: Transaction<KyselyDatabase>,
   args: {
+    client: SupabaseClient<Database>;
     tree: N;
     level: (node: N) => string;
-    rootTarget: string;
+    root: { id: string; itemId: string };
+    write: boolean;
     companyId: string;
+    userId: string;
   }
 ) {
+  const { companyId, root } = args;
   const levels: N[] = [];
   const walk = (node: N) => {
     if (node.data.methodType === "Make to Order") levels.push(node);
@@ -19545,19 +19594,78 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
   };
   walk(args.tree);
 
-  const active = await many(
-    db,
-    "activeMakeMethods",
-    {
-      itemId: [...new Set(levels.map((node) => node.data.itemId))],
-      companyId: args.companyId
-    },
-    { columns: ["id", "itemId"] }
-  );
-  if (active.error) throw new Error("Failed to get make methods");
-  const byItemId: Record<string, string> = {};
-  for (const m of active.data ?? []) {
-    if (m.itemId && m.id) byItemId[m.itemId] = m.id;
+  // A level of the root's own item saves with the root.
+  const subItemIds = [
+    ...new Set(
+      levels.filter((node) => !node.data.isRoot).map((node) => node.data.itemId)
+    )
+  ].filter((itemId) => itemId !== root.itemId);
+  const byItemId: Record<string, string> = { [root.itemId]: root.id };
+
+  if (args.write) {
+    const versions = await lockItemMakeMethods(trx, {
+      itemIds: [root.itemId, ...subItemIds],
+      companyId
+    });
+    const editable = await makeMethodsNotEditable(
+      trx,
+      versions
+        .filter((method) => method.status === "Draft")
+        .map((method) => method.id),
+      companyId
+    );
+    for (const itemId of subItemIds) {
+      const own = versions.filter((method) => method.itemId === itemId);
+      const newest = (list: typeof own) =>
+        list.reduce<(typeof own)[number] | undefined>(
+          (best, method) =>
+            !best || Number(method.version) > Number(best.version)
+              ? method
+              : best,
+          undefined
+        );
+      const draft = newest(
+        own.filter(
+          (method) =>
+            method.status === "Draft" &&
+            editable.get(method.id)?.refusal === null
+        )
+      );
+      if (draft) {
+        byItemId[itemId] = draft.id;
+        continue;
+      }
+      // As `activeMakeMethods` ranks: the Active version, else the newest
+      // that is not archived. None: the item has no method to save into.
+      const source =
+        own.find((method) => method.status === "Active") ??
+        newest(own.filter((method) => method.status !== "Archived"));
+      if (!source) continue;
+      const created = await createMakeMethodVersion(args.client, trx, {
+        copyFromId: source.id,
+        version: Number(newest(own)?.version ?? 0) + 1,
+        companyId,
+        createdBy: args.userId
+      });
+      if (created.error) {
+        if (isServiceError(created.error)) throw created.error;
+        throw new Error(
+          `Failed to make a Draft version: ${created.error.message}`
+        );
+      }
+      byItemId[itemId] = created.data.id;
+    }
+  } else {
+    const active = await many(
+      trx,
+      "activeMakeMethods",
+      { itemId: subItemIds, companyId },
+      { columns: ["id", "itemId"] }
+    );
+    if (active.error) throw new Error("Failed to get make methods");
+    for (const m of active.data ?? []) {
+      if (m.itemId && m.id) byItemId[m.itemId] = m.id;
+    }
   }
 
   const byLevel = new Map<
@@ -19567,17 +19675,50 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
   for (const node of levels) {
     byLevel.set(args.level(node), {
       itemReadableId: node.data.itemReadableId,
-      target: node.data.isRoot ? args.rootTarget : byItemId[node.data.itemId]
+      target: node.data.isRoot ? root.id : byItemId[node.data.itemId]
     });
   }
+  const methods = [
+    ...new Set([...byLevel.values()].flatMap(({ target }) => target ?? []))
+  ];
+
+  if (args.write) {
+    // The backstop of every save-back, whoever calls it: the root and each
+    // Draft taken above, read under the locks.
+    const written = [...new Set([root.id, ...methods])];
+    const refusals = await makeMethodsNotEditable(trx, written, companyId);
+    const refused = written.flatMap((id) => {
+      const verdict = refusals.get(id);
+      return verdict?.refusal ? [{ id, ...verdict }] : [];
+    });
+    if (refused.length > 0) {
+      const rootRefusal = refused.find((method) => method.id === root.id);
+      const readable = (id: string) =>
+        [...byLevel.values()].find((entry) => entry.target === id)
+          ?.itemReadableId ?? id;
+      const message = rootRefusal
+        ? rootRefusal.refusal!
+        : refused
+            .map((method) => `${readable(method.id)}: ${method.refusal}`)
+            .join("; ");
+      if (refused.some((method) => method.releasePending)) {
+        throw new MethodReleasePending({
+          message: rootRefusal?.releasePending
+            ? RELEASE_PENDING_MESSAGE
+            : message,
+          error: "release_pending"
+        });
+      }
+      throw new RuleRefusal({ message });
+    }
+  }
+
   return {
     byItemId,
     levels: [...byLevel.keys()],
     // A level with nothing to save needs no method: an item that is not
     // made, a Material say, has none.
-    methods: [
-      ...new Set([...byLevel.values()].flatMap(({ target }) => target ?? []))
-    ],
+    methods,
     of(level: string) {
       const entry = byLevel.get(level);
       if (!entry?.target) {
@@ -19975,6 +20116,8 @@ async function replaceOperationsKeepingOffSteps(
 async function saveBackMethod(
   db: Kysely<KyselyDatabase>,
   args: {
+    /** Vouches for the Draft versions a sub-assembly saves into. */
+    client: SupabaseClient<Database>;
     type: SaveBackType;
     sourceId: string;
     targetId: string;
@@ -20012,10 +20155,13 @@ async function saveBackMethod(
       parts
     );
     const targets = await saveBackTargets(trx, {
+      client: args.client,
       tree: source.tree,
       level: (node) => node.data.sourceLevelId,
-      rootTarget: target.id,
-      companyId
+      root: { id: target.id, itemId: target.itemId },
+      write: parts.billOfMaterial || parts.billOfProcess,
+      companyId,
+      userId
     });
     const operations = await readSaveBackOperations(
       trx,
@@ -20096,31 +20242,15 @@ async function saveBackMethod(
       makeMethodId: string;
       order: number;
     }[] = [];
+    let correctionMappings: Awaited<ReturnType<typeof readCorrectionMappings>> =
+      [];
+    let correctionTargets: Awaited<ReturnType<typeof readCorrectionTargets>> =
+      [];
     if (
       targets.methods.length > 0 &&
       (parts.billOfMaterial || parts.billOfProcess)
     ) {
-      await trx
-        .selectFrom("makeMethod")
-        .select("id")
-        .where("id", "in", targets.methods)
-        .where("companyId", "=", companyId)
-        .orderBy("id")
-        .forNoKeyUpdate()
-        .execute();
-      // A version waiting on its release holds still for its approver, as a
-      // commit does (`methodNotEditable`). Read under the locks: a request is
-      // inserted under the version's row lock, so it lands before this read
-      // or after the save.
-      const held = await pendingMethodReleases(trx, targets.methods, companyId);
-      if (held.length > 0) {
-        throw new MethodReleasePending({
-          message: held.some((method) => method.makeMethodId === target.id)
-            ? RELEASE_PENDING_MESSAGE
-            : `${held.map((method) => method.readableId).join(", ")}: its make method is waiting for release approval. Withdraw the request to change it.`,
-          error: "release_pending"
-        });
-      }
+      // The versions are locked, and checked editable, in saveBackTargets.
       // Version the parent even when its children are empty: a competing
       // snapshot must retry, rather than append a second replacement graph.
       await trx
@@ -20138,6 +20268,21 @@ async function saveBackMethod(
           { type: args.type, id: args.sourceId },
           companyId,
           userId
+        );
+      }
+      // Each method keeps its corrections. Their result mappings go with the
+      // steps the replacement deletes, and their Earlier Operation targets
+      // are emptied: read both to put back on the new routing.
+      if (parts.billOfProcess) {
+        correctionMappings = await readCorrectionMappings(
+          trx,
+          targets.methods,
+          companyId
+        );
+        correctionTargets = await readCorrectionTargets(
+          trx,
+          targets.methods,
+          companyId
         );
       }
       // The item's rows that are off were never on the job or quote, so they
@@ -20250,6 +20395,15 @@ async function saveBackMethod(
         makeMethodId: row.makeMethodId,
         order: row.order
       })),
+      companyId
+    });
+    await restoreCorrectionMappings(trx, {
+      mappings: correctionMappings,
+      companyId,
+      userId
+    });
+    await restoreCorrectionTargets(trx, {
+      targets: correctionTargets,
       companyId
     });
   };
@@ -20561,7 +20715,7 @@ export async function getMethod(
         const correctionMappings = parts.billOfProcess
           ? await readCorrectionMappings(
               trx,
-              targetMakeMethod.data.id!,
+              [targetMakeMethod.data.id!],
               companyId
             )
           : [];
@@ -20569,7 +20723,7 @@ export async function getMethod(
         const correctionTargets = parts.billOfProcess
           ? await readCorrectionTargets(
               trx,
-              targetMakeMethod.data.id!,
+              [targetMakeMethod.data.id!],
               companyId
             )
           : [];
@@ -20732,13 +20886,11 @@ export async function getMethod(
         }
         await restoreCorrectionMappings(trx, {
           mappings: correctionMappings,
-          makeMethodId: targetMakeMethod.data.id!,
           companyId,
           userId
         });
         await restoreCorrectionTargets(trx, {
           targets: correctionTargets,
-          makeMethodId: targetMakeMethod.data.id!,
           companyId
         });
         // Copy materials from source to target, dropping any zero-quantity
@@ -24238,6 +24390,7 @@ export async function getMethod(
     case "quoteLineToItem":
     case "quoteMakeMethodToItem": {
       await saveBackMethod(db, {
+        client: ctx.asSystem.supabase,
         type,
         sourceId,
         targetId,

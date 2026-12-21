@@ -12337,6 +12337,31 @@ export function hashMethodSnapshot(snapshot: MethodSnapshot): string {
 }
 
 /**
+ * A make method's content as a release compares it: its routing, and each of
+ * its corrections with that correction's own rows (`readCorrectionDocuments`).
+ * Null when the method is not the company's.
+ */
+export async function readMakeMethodSnapshot(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<MethodSnapshot | null> {
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  if (!doc) return null;
+  const correctionDocs = await readCorrectionDocuments(
+    db,
+    makeMethodId,
+    (doc.correctionRows?.correction ?? []).map((c) => c.id),
+    companyId
+  );
+  return buildMethodSnapshot(doc, correctionDocs);
+}
+
+/**
  * Records a make method's content as its version snapshot, the base a job or
  * quote copied from it upgrades from. Run it in the activation's transaction:
  * an Active version no longer changes. A second call keeps the first snapshot.
@@ -12347,13 +12372,9 @@ export async function snapshotMakeMethod(
   args: { makeMethodId: string; companyId: string; userId: string }
 ): Promise<void> {
   const { makeMethodId, companyId, userId } = args;
-  const doc = await readMethodDocument(
-    db,
-    { type: "make", id: makeMethodId },
-    companyId
-  );
-  if (!doc) throw new NotFoundRefusal({ message: "Make method not found" });
-  const snapshot = buildMethodSnapshot(doc);
+  const snapshot = await readMakeMethodSnapshot(db, makeMethodId, companyId);
+  if (!snapshot)
+    throw new NotFoundRefusal({ message: "Make method not found" });
   await sql`
     INSERT INTO "methodVersionSnapshot"
       ("companyId", "makeMethodId", "itemId", "version", "revision", "contentHash", "snapshot", "createdBy")
@@ -12473,17 +12494,10 @@ export async function previewVersionRelease(
     .orderBy("m.version", "desc")
     .executeTakeFirst();
   if (!active) return { versionLabel: "1.0.0", changeSize: "Major" };
-  const doc = await readMethodDocument(
-    db,
-    { type: "make", id: makeMethodId },
-    companyId
-  );
-  if (!doc) return null;
+  const next = await readMakeMethodSnapshot(db, makeMethodId, companyId);
+  if (!next) return null;
   const changeSize: MethodChangeSize = active.snapshot
-    ? (changeSizeBetween(
-        active.snapshot as MethodSnapshot,
-        buildMethodSnapshot(doc)
-      ) ?? "Patch")
+    ? (changeSizeBetween(active.snapshot as MethodSnapshot, next) ?? "Patch")
     : "Major";
   return {
     versionLabel: bumpVersionLabel(
@@ -14188,48 +14202,106 @@ async function methodNotEditable(
     };
   }
 
+  return (
+    (await makeMethodsNotEditable(tx, [root.id], companyId)).get(root.id) ?? {
+      refusal: "The method is not found"
+    }
+  );
+}
+
+type MethodEditability = {
+  refusal: string | null;
+  warning?: string;
+  releasePending?: true;
+};
+
+/**
+ * `methodNotEditable` for several item make methods, in a fixed number of
+ * reads: make method id -> why it may not take a write, or null. A version
+ * takes writes while Draft, not waiting on its release, outside a locked
+ * change notice, and past the release control. A missing id has no entry.
+ * Read it under the versions' row locks: a release request is inserted under
+ * them, so it lands before the read or after the write.
+ */
+export async function makeMethodsNotEditable(
+  tx: Kysely<KyselyDatabase>,
+  makeMethodIds: readonly string[],
+  companyId: string
+): Promise<Map<string, MethodEditability>> {
+  const ids = [...new Set(makeMethodIds)];
+  const result = new Map<string, MethodEditability>();
+  if (ids.length === 0) return result;
   const { rows } = await sql<{
+    id: string;
     status: string;
     changeOrderId: string | null;
     changeOrderStatus: string | null;
     revisionStatus: ItemRevisionStatus | null;
     releaseControl: ReleaseControl | null;
   }>`
-    SELECT m.status::text AS status, m."changeOrderId", co.status::text AS "changeOrderStatus",
+    SELECT m.id, m.status::text AS status, m."changeOrderId", co.status::text AS "changeOrderStatus",
       i."revisionStatus", cs."plmReleaseControl"::text AS "releaseControl"
     FROM "makeMethod" m
     JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
     LEFT JOIN "changeOrder" co ON co.id = m."changeOrderId" AND co."companyId" = m."companyId"
     LEFT JOIN "companySettings" cs ON cs.id = m."companyId"
-    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}`.execute(tx);
-  const method = rows[0];
-  if (!method) return { refusal: "The method is not found" };
-  if (method.status !== "Draft") {
-    return {
-      refusal:
-        "An Active or Archived version does not change: make a new version"
-    };
-  }
+    WHERE m.id IN (${sql.join(ids)}) AND m."companyId" = ${companyId}`.execute(
+    tx
+  );
+  const drafts = rows.filter((method) => method.status === "Draft");
   // The approver approves the version they reviewed: it holds still until
-  // they decide or the author withdraws. The request was inserted under the
-  // version's row lock, which the commit's revision bump also takes.
-  if (await pendingMethodRelease(tx, root.id, companyId)) {
-    return { refusal: RELEASE_PENDING_MESSAGE, releasePending: true };
-  }
-  if (method.changeOrderId) {
-    const locked = await getChangeNoticeEngineeringLock(
-      method.changeOrderId,
-      method.changeOrderStatus
+  // they decide or the author withdraws.
+  const pending = new Set(
+    (
+      await pendingMethodReleases(
+        tx,
+        drafts.map((method) => method.id),
+        companyId
+      )
+    ).map((method) => method.makeMethodId)
+  );
+  const noticeLocks = await getChangeNoticeEngineeringLocks(
+    companyId,
+    drafts.flatMap((method) =>
+      method.changeOrderId
+        ? [{ id: method.changeOrderId, status: method.changeOrderStatus }]
+        : []
+    )
+  );
+  for (const method of rows) {
+    if (method.status !== "Draft") {
+      result.set(method.id, {
+        refusal:
+          "An Active or Archived version does not change: make a new version"
+      });
+      continue;
+    }
+    if (pending.has(method.id)) {
+      result.set(method.id, {
+        refusal: RELEASE_PENDING_MESSAGE,
+        releasePending: true
+      });
+      continue;
+    }
+    const locked = method.changeOrderId
+      ? noticeLocks.get(method.changeOrderId)
+      : null;
+    if (locked) {
+      result.set(method.id, { refusal: locked });
+      continue;
+    }
+    const verdict = getLockVerdict({
+      isLocked: method.revisionStatus === "Production",
+      releaseControl: method.releaseControl ?? "enforce"
+    });
+    result.set(
+      method.id,
+      verdict.ok
+        ? { refusal: null, warning: verdict.warn ? verdict.message : undefined }
+        : { refusal: verdict.message ?? LOCKED_REVISION_MESSAGE }
     );
-    if (locked) return { refusal: locked };
   }
-  const verdict = getLockVerdict({
-    isLocked: method.revisionStatus === "Production",
-    releaseControl: method.releaseControl ?? "enforce"
-  });
-  return verdict.ok
-    ? { refusal: null, warning: verdict.warn ? verdict.message : undefined }
-    : { refusal: verdict.message ?? LOCKED_REVISION_MESSAGE };
+  return result;
 }
 
 /** The version a write into `targetId` takes: the make method itself, or the item's `activeMakeMethods` version. */
@@ -17031,16 +17103,14 @@ export async function methodReleaseChanges(
     .orderBy("m.version", "desc")
     .executeTakeFirst();
   if (!active) return [];
-  const [base, doc] = await Promise.all([
+  const [base, next] = await Promise.all([
     active.snapshot
       ? (active.snapshot as MethodSnapshot)
-      : readMethodDocument(db, { type: "make", id: active.id }, companyId).then(
-          (d) => (d ? buildMethodSnapshot(d) : null)
-        ),
-    readMethodDocument(db, { type: "make", id: makeMethodId }, companyId)
+      : readMakeMethodSnapshot(db, active.id, companyId),
+    readMakeMethodSnapshot(db, makeMethodId, companyId)
   ]);
-  if (!base || !doc) return [];
-  return snapshotChanges(base, buildMethodSnapshot(doc));
+  if (!base || !next) return [];
+  return snapshotChanges(base, next);
 }
 
 export type MethodReleaseRequest = {

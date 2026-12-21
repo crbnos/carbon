@@ -235,6 +235,10 @@ msgstr "{0, plural, one {# パラメータ} other {# パラメータ}}"
 msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
 msgstr "{0, plural, one {# 個の部品が未配置：キットと一緒に出庫、どのステップでも使用しない} other {# 個の部品が未配置：キットと一緒に出庫、どのステップでも使用しない}}"
 
+#. placeholder {0}: parts.length
+msgid "{0, plural, one {# part on no operation} other {# parts on no operation}}"
+msgstr "{0, plural, one {工程に割り当てられていない部品 #点} other {工程に割り当てられていない部品 #点}}"
+
 #. placeholder {0}: job.shortItems
 msgid "{0, plural, one {# part short} other {# parts short}}"
 msgstr "{0, plural, one {部品 # 点が不足} other {部品 # 点が不足}}"
@@ -1473,6 +1477,9 @@ msgstr "他 {more} 件"
 msgid "{moved, plural, one {# moved} other {# moved}}"
 msgstr "{moved, plural, one {#件移動} other {#件移動}}"
 
+msgid "{name} (copy)"
+msgstr "{name}（コピー）"
+
 msgid "{name} at {station}"
 msgstr "{name}（{station}）"
 
@@ -1730,6 +1737,9 @@ msgstr "{statusTotal, plural, other {合計 # 件の不適合}}"
 
 msgid "{stayOpen} will stay open"
 msgstr "{stayOpen} はオープンのままになります"
+
+msgid "{step}: {label}"
+msgstr "{step}：{label}"
 
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr "{stepCount, plural, one {#ステップ} other {#ステップ}}"
@@ -2263,6 +2273,9 @@ msgstr "プロジェクトの作業を遂行期間内に請求する契約。そ
 
 msgid "A contractor is a supplier contact with particular abilities and available hours"
 msgstr "外部作業者は、特定のスキルと利用可能な時間を持つ仕入先の担当者です。"
+
+msgid "A correction is the rework a step result sends a unit through: a failed inspection, an option of a list, a measurement out of range."
+msgstr "是正とは、工程の結果によって個体が通る手直しのことです。例：検査不合格、リストの選択肢、測定値の範囲外。"
 
 msgid "A correction or rework operation"
 msgstr "是正または手直しの工程"
@@ -3142,6 +3155,9 @@ msgstr "{0}より上"
 msgid "Above {0}"
 msgstr "{0}超"
 
+msgid "Above {max}"
+msgstr "{max}超過"
+
 msgid "Above maximum"
 msgstr "上限超過"
 
@@ -3803,6 +3819,9 @@ msgstr "担当者を追加"
 msgid "Add Contractor"
 msgstr "外部作業者を追加"
 
+msgid "Add correction"
+msgstr "是正を追加"
+
 msgid "Add cost"
 msgstr "原価を追加"
 
@@ -3951,6 +3970,9 @@ msgstr "操作を追加"
 msgid "Add operation alongside"
 msgstr "並行して工程を追加"
 
+msgid "Add operation to C{number}"
+msgstr "C{number}に工程を追加"
+
 msgid "Add operations"
 msgstr "工程を追加"
 
@@ -3966,6 +3988,9 @@ msgstr "オプションを追加"
 
 msgid "Add options above first"
 msgstr "上記のオプションを追加してください"
+
+msgid "Add options to send a result to a correction."
+msgstr "結果を是正に送るには、選択肢を追加してください。"
 
 msgid "Add otherwise"
 msgstr "デフォルトを追加"
@@ -4153,6 +4178,9 @@ msgstr "将来の使用のためにストックに追加"
 
 msgid "Add tools"
 msgstr "ツールを追加"
+
+msgid "Add trigger"
+msgstr "トリガーを追加"
 
 msgid "Add under"
 msgstr "以下に追加"
@@ -6719,6 +6747,9 @@ msgstr "段階的に廃止されます — 後継品目：<0>{0}</0>"
 msgid "Below {0}"
 msgstr "{0}未満"
 
+msgid "Below {min}"
+msgstr "{min}未満"
+
 msgid "Below level"
 msgstr "レベル以下"
 
@@ -7331,6 +7362,28 @@ msgstr "保管ユニット別"
 
 msgid "By you · edited <0/>"
 msgstr "あなた · 編集済 <0/>"
+
+#. placeholder {0}: correction.number
+msgid "C{0}"
+msgstr "C{0}"
+
+msgid "C{correction}"
+msgstr "C{correction}"
+
+msgid "C{correction} · {own}"
+msgstr "C{correction} · {own}"
+
+msgid "C{correction} · Op {number}"
+msgstr "C{correction} · Op {number}"
+
+msgid "C{number}"
+msgstr "C{number}"
+
+msgid "C{number} · {name}"
+msgstr "C{number} · {name}"
+
+msgid "C{number} · Op {order}"
+msgstr "C{number} · Op {order}"
 
 msgid "CAD model"
 msgstr "CADモデル"
@@ -8301,6 +8354,12 @@ msgstr "最初に品目を選択してください"
 msgid "Choose the new parent"
 msgstr "新しい親を選択"
 
+msgid "Choose the operation to go back to"
+msgstr "戻り先の工程を選択"
+
+msgid "Choose the operation to go back to."
+msgstr "戻り先の工程を選択してください。"
+
 msgid "Choose the posted payment that paid this request."
 msgstr "この依頼を支払った転記済の支払を選択してください。"
 
@@ -8450,6 +8509,9 @@ msgstr "クリックまたはドラッグして置き換え"
 
 msgid "Click to edit it."
 msgstr "クリックして編集します。"
+
+msgid "Click to edit the correction."
+msgstr "クリックして是正を編集"
 
 msgid "Click to edit the step."
 msgstr "クリックしてステップを編集します。"
@@ -9850,8 +9912,18 @@ msgstr "訂正された数量"
 msgid "Correction"
 msgstr "修正"
 
+msgid "Correction · {name}"
+msgstr "是正 · {name}"
+
 msgid "Correction {correctionNumber}"
 msgstr "訂正 {correctionNumber}"
+
+#. placeholder {0}: resultText(result, row.values)
+msgid "Correction for {0}"
+msgstr "{0}の是正"
+
+msgid "Correction name"
+msgstr "是正名"
 
 msgid "Correction reason"
 msgstr "修正理由"
@@ -13142,6 +13214,9 @@ msgstr "各週の見出しには ISO 8601 の年間週番号が表示されま�
 msgid "Each, lb, ft…"
 msgstr "各、ポンド、フィート…"
 
+msgid "Earlier operation"
+msgstr "前の工程"
+
 msgid "Earlier weeks are consumed first."
 msgstr "早い週から消費されます。"
 
@@ -16353,6 +16428,9 @@ msgstr "運用開始日"
 msgid "Go-live timing holds if each gate is cleared on schedule"
 msgstr "各ゲートがスケジュール通りにクリアされれば、本番稼働のタイミングは維持されます"
 
+msgid "Goes back to"
+msgstr "戻り先"
+
 msgid "Going live on Carbon"
 msgstr "Carbonで本番稼働"
 
@@ -16583,6 +16661,9 @@ msgstr "図面を非表示"
 
 msgid "Hide instructions"
 msgstr "作業指示を非表示"
+
+msgid "Hide its operations"
+msgstr "工程を非表示"
 
 msgid "Hide kit parts"
 msgstr "キット部品を非表示"
@@ -16852,6 +16933,9 @@ msgstr "ジョブの親アイテムの1つを構築するために必要なこ�
 
 msgid "How many of this part replace one old part"
 msgstr "旧部品1個を置き換えるのに、この部品は何個必要か"
+
+msgid "How many times one unit may run it. Empty: no limit."
+msgstr "1個あたりの実行可能回数です。空欄は無制限。"
 
 msgid "How many units each individual job in the bulk batch builds; the last job's quantity may be smaller if Total Quantity doesn't divide evenly."
 msgstr "バルク一括処理の各個別ジョブが構築するユニット数; 総数量が均等に分割されない場合、最後のジョブの数量は小さくなります。"
@@ -18196,6 +18280,9 @@ msgstr "「{table}」レコードで引き続き使用されています。先�
 
 msgid "It is still used by another record; remove that first."
 msgstr "別のレコードで引き続き使用されています。先にそれを除去してください。"
+
+msgid "It must come before every operation whose result starts this correction."
+msgstr "この是正を開始する結果を持つすべての工程より前に置く必要があります。"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "仕入先側の帳簿には一切影響しません。先に注文の出荷と前払金を取消し、仕入先請求書から明細を除去してください。それまでは拒否されます。"
@@ -20434,6 +20521,7 @@ msgid "Max"
 msgstr "最大"
 
 #. placeholder {0}: correction.maxAttempts
+#. placeholder {0}: v.maxAttempts
 msgid "Max {0} per unit"
 msgstr "1個あたり最大{0}"
 
@@ -20442,6 +20530,9 @@ msgstr "1個あたりの最大試行回数"
 
 msgid "Max Lead Time"
 msgstr "最大リードタイム"
+
+msgid "Max per unit"
+msgstr "1個あたりの上限"
 
 msgid "Max Qty"
 msgstr "最大数量"
@@ -21391,8 +21482,14 @@ msgstr "新規契約"
 msgid "New Contractor"
 msgstr "新規外部作業者"
 
+msgid "New correction"
+msgstr "新規是正"
+
 msgid "New Correction"
 msgstr "新規補正"
+
+msgid "New correction…"
+msgstr "新規是正…"
 
 msgid "New Cost Center"
 msgstr "新規原価センター"
@@ -22460,6 +22557,9 @@ msgstr "リース実行はまだ転記済ではありません。"
 msgid "No leave element is set up. On an Indirect project, open the element for time off and turn on Leave."
 msgstr "休暇エレメントが設定されていません。間接プロジェクトで休暇時間のエレメントを開き、「休暇」をオンにしてください。"
 
+msgid "No limit"
+msgstr "無制限"
+
 msgid "No line of this document has an item yet."
 msgstr "この帳票の明細には、まだ品目がありません。"
 
@@ -22480,6 +22580,9 @@ msgstr "まだ明細がありません。契約を確認する前に明細を追
 
 msgid "No list variables available upstream."
 msgstr "アップストリームで利用可能なリスト変数がありません。"
+
+msgid "No List, Inspection or Measurement step"
+msgstr "リスト、検査、測定の工程はありません"
 
 msgid "No locations found."
 msgstr "ロケーションが見つかりません。"
@@ -22628,6 +22731,9 @@ msgstr "工程が選択されていません"
 
 msgid "No operations yet"
 msgstr "工程はまだありません"
+
+msgid "No operations yet."
+msgstr "工程はまだありません。"
 
 msgid "No operators."
 msgstr "作業者がいません。"
@@ -22955,6 +23061,9 @@ msgstr "この期間の明細書がありません"
 
 msgid "No step result leads to this correction."
 msgstr "この是正につながるステップの結果はありません。"
+
+msgid "No step result starts it yet. Map a List, Inspection or Measurement result to it here, or in that step."
+msgstr "まだこの是正を開始する工程結果がありません。リスト、検査、測定の結果をここ、またはその工程で割り当ててください。"
 
 msgid "No step results suggest this correction."
 msgstr "この補正を提案するステップ結果はありません。"
@@ -23518,6 +23627,9 @@ msgstr "スケジュールがありません。以下にステーションを追
 msgid "Nothing selected yet"
 msgstr "まだ選択されていません"
 
+msgid "Nothing starts it yet"
+msgstr "まだ開始するものがありません"
+
 msgid "Nothing to approve"
 msgstr "承認するものがありません"
 
@@ -24080,7 +24192,6 @@ msgstr "申し訳ございません。アクセスしようとしているリン
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "申し訳ございません。アクセスしようとしているリンクは無効です。"
 
-#. placeholder {0}: opLabels.get(key) ?? ""
 #. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
@@ -24105,8 +24216,17 @@ msgstr "工程{number} · {0}"
 msgid "Op {number} · {description}"
 msgstr "工程{number} · {description}"
 
+msgid "Op {number} · {index}"
+msgstr "Op {number} · {index}"
+
+msgid "Op {number} · {name}"
+msgstr "Op {number} · {name}"
+
 msgid "Op {op}"
 msgstr "工程 {op}"
+
+msgid "Op {operation} · {name}"
+msgstr "Op {operation} · {name}"
 
 msgid "Op {order}"
 msgstr "工程{order}"
@@ -25155,6 +25275,9 @@ msgstr "部品・品目"
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "期日までに支払う未払残高の一部です。"
+
+msgid "Parts on no operation"
+msgstr "工程に割り当てられていない部品"
 
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "部品が1台のマシン上で順番に実行されます。例：ソーまたはレーザーテーブル。"
@@ -27562,6 +27685,9 @@ msgstr "モデルを再変換"
 msgid "Re-date to first open day"
 msgstr "最初の営業日に再日付け"
 
+msgid "Re-inspect"
+msgstr "再検査"
+
 msgid "Re-inspect at the operation that found it"
 msgstr "発見した工程で再検査"
 
@@ -28607,6 +28733,9 @@ msgstr "削除済み"
 msgid "Removed line"
 msgstr "除去された明細"
 
+msgid "Removed on save"
+msgstr "保存時に削除されます"
+
 msgid "Removed signature"
 msgstr "署名が削除されました"
 
@@ -29308,6 +29437,9 @@ msgstr "{0}を再提出"
 
 msgid "Result"
 msgstr "結果"
+
+msgid "Result · {name}"
+msgstr "結果 · {name}"
 
 msgid "Result mappings"
 msgstr "結果の割り当て"
@@ -31291,6 +31423,9 @@ msgstr "売却利益: <0/>"
 msgid "Send"
 msgstr "送信"
 
+msgid "Send a result to the correction the operator is asked to run."
+msgstr "作業者に実行を求める是正へ結果を送ります。"
+
 msgid "Send all to"
 msgstr "すべてを次へ移動"
 
@@ -31582,6 +31717,9 @@ msgstr "出荷から追加するにはこのリターンに得意先を設定し
 
 msgid "Set a customer on this return to add from its assets."
 msgstr "このリターンに得意先を設定して、その資産から追加します。"
+
+msgid "Set a lowest or highest allowed value to send an out-of-range result to a correction."
+msgstr "許容範囲の下限または上限を設定すると、範囲外の結果を是正へ送ることができます。"
 
 msgid "Set a Pull From on each one through a new version."
 msgstr "新しいバージョンで各々に引き出し元を設定してください。"
@@ -32194,6 +32332,9 @@ msgstr "作業指示を表示"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "部品表エクスプローラーの行に品目IDを表示"
+
+msgid "Show its operations"
+msgstr "工程を表示"
 
 msgid "Show keyboard shortcuts"
 msgstr "キーボードショートカットを表示"
@@ -32836,6 +32977,9 @@ msgstr "まず"
 msgid "Started"
 msgstr "開始"
 
+msgid "Started by"
+msgstr "開始元"
+
 msgid "started labor"
 msgstr "労務を開始"
 
@@ -33098,6 +33242,9 @@ msgstr "配送を停止"
 
 msgid "Stop shop floor work on a serial unit while an issue linked to it is open."
 msgstr "リンクされた問題が未解決の間、シリアル番号付きユニットの現場作業を止めます。"
+
+msgid "Stop this result starting the correction"
+msgstr "この結果で是正が開始されないようにする"
 
 #. placeholder {0}: used.title
 msgid "Stop using {0} in this step"
@@ -34412,6 +34559,9 @@ msgstr "そのリストは空でした。"
 msgid "That name is already used by another step."
 msgstr "その名前は別のステップで既に使用されています。"
 
+msgid "That operation is deleted. Choose another."
+msgstr "その工程は削除されています。別の工程を選択してください。"
+
 msgid "That storage unit is not at this count's location"
 msgstr "その保管ユニットはこのカウントの拠点にありません"
 
@@ -34711,6 +34861,9 @@ msgstr "このロット/シリアル番号の修正された有効期限。変�
 
 msgid "The correction becomes the next version. The confirmed version stays as it is."
 msgstr "修正は次のバージョンになります。確定済みのバージョンはそのまま残ります。"
+
+msgid "The correction's own operations, steps and parts, edited in the list like the routing's."
+msgstr "是正独自の工程、ステップ、部品です。工順と同じくリストで編集します。"
 
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Engineer IIなどのプロジェクト時間の原価クラス。有効日付付きの時間当たり原価レートを持ち、転記時に時間の価格を決定します。"
@@ -35886,6 +36039,9 @@ msgstr "すべてのプロジェクトおよび外注サービスオーダーが
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "シフトからのステーションの営業時間から、休日とステーションをオフラインにする保全を差し引いたもの。割当済みの人員の時間が下に表示されます。"
 
+msgid "The step results that send a unit through this correction."
+msgstr "個体をこの是正に送る工程結果です。"
+
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "ステップの設定。この実行は、使用された値の記録より前のものです。"
 
@@ -36002,6 +36158,12 @@ msgstr "契約が有効化されるとユニットと料率は確定します。
 
 msgid "The unit goes back into stock at its net book value and the asset is closed with no gain or loss."
 msgstr "この品目は未償却残高で在庫に戻り、資産はゲインまたはロスなくクローズされます。"
+
+msgid "The unit goes back to the step that found the problem and is checked again."
+msgstr "個体は問題を見つけた工程に戻され、再度検査されます。"
+
+msgid "The unit goes on to the operation after the one that found the problem."
+msgstr "個体は問題を見つけた工程の次の工程に進みます。"
 
 msgid "The unit has no other use to you once the term ends."
 msgstr "契約期間が終了すると、その単位はあなたにとって他に用途がありません。"
@@ -36831,11 +36993,11 @@ msgstr "このバージョンは読み取り専用になり、すべての材料
 msgid "This will overwrite the existing job method"
 msgstr "これは既存のジョブメソッドを上書きします"
 
-msgid "This will overwrite the existing manufacturing method and the latest versions of all subassemblies."
-msgstr "これは既存の製造方法とすべてのサブアセンブリの最新バージョンを上書きします。"
-
 msgid "This will overwrite the existing quote method"
 msgstr "これは既存の見積方法を上書きします"
+
+msgid "This will overwrite the target manufacturing method. Each subassembly is saved to a Draft version of its item."
+msgstr "対象の製法を上書きします。各サブアセンブリは、その品目の下書きバージョンとして保存されます。"
 
 #. placeholder {0}: run.runId
 #. placeholder {1}: formatDate(run.periodEnd)
@@ -38171,6 +38333,9 @@ msgstr "{0}まで"
 
 msgid "Untitled"
 msgstr "無題"
+
+msgid "Untitled correction"
+msgstr "無題の是正"
 
 msgid "Untitled Diagram"
 msgstr "無題の図"
@@ -39541,6 +39706,9 @@ msgstr "誤って入力された内容と、代わりに受注を修正または
 msgid "What we're assuming"
 msgstr "私たちが想定していること"
 
+msgid "What went wrong, and what the rework fixes"
+msgstr "何が問題だったか、そして手直しで何を直すか"
+
 msgid "What you need to do"
 msgstr "あなたがすべきこと"
 
@@ -39585,6 +39753,9 @@ msgstr "有効にすると、廃棄または仕入先への返品と判定され
 
 msgid "When expired stock is used"
 msgstr "期限切れの在庫が使用される場合"
+
+msgid "When it is done"
+msgstr "完了時"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "MRPがこの部品を旧部品の所要量に使用し始めるとき"
@@ -39678,6 +39849,9 @@ msgstr "入荷拠点が在庫到着を予想する日時。目的地でのMRP在
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "レンタルが開始されるとき、そしてそれに終了があるかどうか。"
+
+msgid "When the result is…"
+msgstr "結果が次の場合…"
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
 msgstr "作業者のタイマーが動いている間に製造現場アプリが操作されていない場合、作業を継続しているかを確認します。1分以内に回答がなければ、段取り時間と労務時間は最後の入力時点で停止します。アプリが閉じられている場合は、数分後に時間が停止します。"
@@ -39780,6 +39954,9 @@ msgstr "政府契約報告のためにプロジェクトのコストが記録さ
 
 msgid "Where the service is delivered"
 msgstr "外注サービスが提供される場所"
+
+msgid "Where the unit goes after its last correction operation."
+msgstr "個体が最後の是正工程の後に進む先です。"
 
 msgid "Where the units are delivered"
 msgstr "個がどこに配送されるか"

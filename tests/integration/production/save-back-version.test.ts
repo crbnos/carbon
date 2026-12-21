@@ -4,6 +4,7 @@
 
 // A job saved back to its item writes its operations and BOM lines into the
 // same method, the target, even when the job was made from an older version.
+// No save writes into an Active version: a sub-assembly lands in a Draft.
 
 import {
   type Actor,
@@ -149,7 +150,7 @@ async function contents(makeMethodId: string) {
   };
 }
 
-test("a job made from version 1 saves back into the active version 2", async ({
+test("a job made from version 1 saves back into a Draft version 2", async ({
   db
 }) => {
   const { jobId } = await createJob(f, "v1");
@@ -172,17 +173,6 @@ test("a job made from version 1 saves back into the active version 2", async ({
     createdBy: USER
   });
   expect(version2.error).toBeNull();
-  // As activating version 2 does: the old Active version is archived.
-  await f.db
-    .updateTable("makeMethod")
-    .set({ status: "Archived" })
-    .where("id", "=", version1)
-    .execute();
-  await f.db
-    .updateTable("makeMethod")
-    .set({ status: "Active" })
-    .where("id", "=", version2.data!.id)
-    .execute();
 
   await getMethod(context(), {
     type: "jobToItem",
@@ -195,9 +185,43 @@ test("a job made from version 1 saves back into the active version 2", async ({
   expect(await contents(version1)).toEqual(before);
 });
 
-test("a sub-assembly saves into its own item's active method, with its job or alone", async ({
-  db
-}) => {
+test("a job's method saves into no Active version, even when called below the operation", async () => {
+  const { jobId } = await createJob(f, "into-active");
+  const before = await contents(version1);
+  const revision = async () =>
+    (
+      await f.db
+        .selectFrom("makeMethod")
+        .select("revision")
+        .where("id", "=", version1)
+        .executeTakeFirstOrThrow()
+    ).revision;
+  const revisionBefore = await revision();
+
+  await expect(
+    getMethod(context(), {
+      type: "jobToItem",
+      sourceId: jobId,
+      targetId: version1,
+      parts: ALL_PARTS
+    })
+  ).rejects.toThrow("An Active or Archived version does not change");
+  expect(await contents(version1)).toEqual(before);
+  expect(await revision()).toBe(revisionBefore);
+});
+
+/** An item's make method versions, oldest first. */
+async function versionsOf(itemId: string) {
+  return f.db
+    .selectFrom("makeMethod")
+    .select(["id", "version", "status"])
+    .where("itemId", "=", itemId)
+    .where("companyId", "=", f.companyId)
+    .orderBy("version")
+    .execute();
+}
+
+test("a sub-assembly's Active version is untouched: its changes land in a new Draft, then in that Draft again", async () => {
   const subId = `${f.prefix}-sub`;
   const topId = `${f.prefix}-top`;
   const jobId = `${f.prefix}-job-top`;
@@ -222,18 +246,23 @@ test("a sub-assembly saves into its own item's active method, with its job or al
         }))
       )
       .execute();
-    const activate = async (itemId: string) =>
+    const methodOf = async (itemId: string) =>
       (
         await trx
-          .updateTable("makeMethod")
-          .set({ status: "Active" })
+          .selectFrom("makeMethod")
+          .select("id")
           .where("itemId", "=", itemId)
           .where("companyId", "=", f.companyId)
-          .returning("id")
           .executeTakeFirstOrThrow()
       ).id;
-    subVersion1 = await activate(subId);
-    topMethod = await activate(topId);
+    subVersion1 = await methodOf(subId);
+    await trx
+      .updateTable("makeMethod")
+      .set({ status: "Active" })
+      .where("id", "=", subVersion1)
+      .execute();
+    // The top item's method stays a Draft: the save-back's target.
+    topMethod = await methodOf(topId);
     await addRouting(trx, subVersion1, "Weld", {
       itemId: f.partId,
       methodType: "Pull from Inventory",
@@ -268,32 +297,18 @@ test("a sub-assembly saves into its own item's active method, with its job or al
   });
   const top = await contents(topMethod);
   const sub = await contents(subVersion1);
-  expect(top).toEqual({
-    operations: ["Assemble"],
-    materials: [{ itemId: subId, quantity: 1, atOwnOperation: true }]
-  });
   expect(sub).toEqual({
     operations: ["Weld"],
     materials: [{ itemId: f.partId, quantity: 3, atOwnOperation: true }]
   });
-
-  const subVersion2 = await createMakeMethodVersion(client, db, {
-    copyFromId: subVersion1,
-    version: 2,
-    companyId: f.companyId,
-    createdBy: USER
-  });
-  expect(subVersion2.error).toBeNull();
+  // The job's sub-assembly changes: the save must carry it to a Draft.
   await f.db
-    .updateTable("makeMethod")
-    .set({ status: "Archived" })
-    .where("id", "=", subVersion1)
+    .updateTable("jobOperation")
+    .set({ description: "Weld and grind" })
+    .where("jobId", "=", jobId)
+    .where("description", "=", "Weld")
     .execute();
-  await f.db
-    .updateTable("makeMethod")
-    .set({ status: "Active" })
-    .where("id", "=", subVersion2.data!.id)
-    .execute();
+  const changed = { ...sub, operations: ["Weld and grind"] };
 
   await getMethod(context(), {
     type: "jobToItem",
@@ -301,8 +316,38 @@ test("a sub-assembly saves into its own item's active method, with its job or al
     targetId: topMethod,
     parts: ALL_PARTS
   });
+  expect(await contents(subVersion1)).toEqual(sub);
+  const afterFirst = await versionsOf(subId);
+  expect(
+    afterFirst.map(({ version, status }) => ({ version, status }))
+  ).toEqual([
+    { version: 1, status: "Active" },
+    { version: 2, status: "Draft" }
+  ]);
+  const subDraft = afterFirst[1]!.id;
+  expect(await contents(subDraft)).toEqual(changed);
   expect(await contents(topMethod)).toEqual(top);
-  expect(await contents(subVersion2.data!.id)).toEqual(sub);
+  // The top method's line makes the sub-assembly by the Draft it saved.
+  const line = await f.db
+    .selectFrom("methodMaterial")
+    .select("materialMakeMethodId")
+    .where("makeMethodId", "=", topMethod)
+    .where("itemId", "=", subId)
+    .executeTakeFirstOrThrow();
+  expect(line.materialMakeMethodId).toBe(subDraft);
+
+  // A second save reuses the Draft: no third version.
+  await getMethod(context(), {
+    type: "jobToItem",
+    sourceId: jobId,
+    targetId: topMethod,
+    parts: ALL_PARTS
+  });
+  expect((await versionsOf(subId)).map(({ id }) => id)).toEqual([
+    subVersion1,
+    subDraft
+  ]);
+  expect(await contents(subDraft)).toEqual(changed);
   expect(await contents(subVersion1)).toEqual(sub);
 
   // Saved on its own, the sub-assembly brings only its own operations.
@@ -315,11 +360,132 @@ test("a sub-assembly saves into its own item's active method, with its job or al
   await getMethod(context(), {
     type: "jobMakeMethodToItem",
     sourceId: subLevel.id,
-    targetId: subVersion2.data!.id,
+    targetId: subDraft,
     parts: ALL_PARTS
   });
-  expect(await contents(subVersion2.data!.id)).toEqual(sub);
+  expect(await contents(subDraft)).toEqual(changed);
   expect(await contents(topMethod)).toEqual(top);
+});
+
+test("a sub-assembly saves into its item's newest Draft a commit can change", async () => {
+  const subId = `${f.prefix}-reuse-sub`;
+  const topId = `${f.prefix}-reuse-top`;
+  const jobId = `${f.prefix}-job-reuse`;
+  let subActive = "";
+  let topMethod = "";
+  await seed(f, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values(
+        [
+          { id: subId, name: "Gusset" },
+          { id: topId, name: "Stand" }
+        ].map((item) => ({
+          ...item,
+          readableId: item.id.toUpperCase(),
+          type: "Part" as const,
+          itemTrackingType: "Inventory" as const,
+          replenishmentSystem: "Make" as const,
+          unitOfMeasureCode: "EA",
+          companyId: f.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+    const methodOf = async (itemId: string) =>
+      (
+        await trx
+          .selectFrom("makeMethod")
+          .select("id")
+          .where("itemId", "=", itemId)
+          .where("companyId", "=", f.companyId)
+          .executeTakeFirstOrThrow()
+      ).id;
+    subActive = await methodOf(subId);
+    await trx
+      .updateTable("makeMethod")
+      .set({ status: "Active" })
+      .where("id", "=", subActive)
+      .execute();
+    topMethod = await methodOf(topId);
+    await addRouting(trx, subActive, "Bend", {
+      itemId: f.partId,
+      methodType: "Pull from Inventory",
+      quantity: 1
+    });
+    await addRouting(trx, topMethod, "Assemble", {
+      itemId: subId,
+      methodType: "Make to Order",
+      quantity: 2,
+      materialMakeMethodId: subActive
+    });
+    await trx
+      .insertInto("job")
+      .values({
+        id: jobId,
+        jobId: "J-reuse",
+        itemId: topId,
+        quantity: 1,
+        unitOfMeasureCode: "EA",
+        locationId: f.locationId,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  await getMethod(context(), {
+    type: "itemToJob",
+    sourceId: topId,
+    targetId: jobId,
+    parts: ALL_PARTS
+  });
+  const sub = await contents(subActive);
+  const draft2 = await createMakeMethodVersion(client, f.db, {
+    copyFromId: subActive,
+    version: 2,
+    companyId: f.companyId,
+    createdBy: USER
+  });
+  const draft3 = await createMakeMethodVersion(client, f.db, {
+    copyFromId: subActive,
+    version: 3,
+    companyId: f.companyId,
+    createdBy: USER
+  });
+  expect(draft2.error).toBeNull();
+  expect(draft3.error).toBeNull();
+  // Version 3 waits on its release: it holds still, so version 2 takes it.
+  await f.db
+    .insertInto("approvalRequest")
+    .values({
+      documentType: "methodRelease",
+      documentId: draft3.data!.id,
+      status: "Pending",
+      requestedBy: USER,
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .execute();
+  await f.db
+    .updateTable("methodOperation")
+    .set({ description: "Old bend" })
+    .where("makeMethodId", "=", draft2.data!.id)
+    .execute();
+
+  await getMethod(context(), {
+    type: "jobToItem",
+    sourceId: jobId,
+    targetId: topMethod,
+    parts: ALL_PARTS
+  });
+  expect((await versionsOf(subId)).map(({ id }) => id)).toEqual([
+    subActive,
+    draft2.data!.id,
+    draft3.data!.id
+  ]);
+  expect(await contents(draft2.data!.id)).toEqual(sub);
+  expect(await contents(draft3.data!.id)).toEqual(sub);
+  expect(await contents(subActive)).toEqual(sub);
 });
 
 test("a sub-assembly with no make method left fails the save-back only when its BOM is saved", async () => {
@@ -358,7 +524,15 @@ test("a sub-assembly with no make method left fails the save-back only when its 
           .executeTakeFirstOrThrow()
       ).id;
     subMethod = await activate(subId);
-    topMethod = await activate(topId);
+    // The top item's method stays a Draft: the save-back's target.
+    topMethod = (
+      await trx
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("itemId", "=", topId)
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow()
+    ).id;
     // The sub-assembly has BOM lines but no operations.
     await trx
       .insertInto("methodMaterial")
