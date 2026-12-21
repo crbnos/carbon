@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261221161500",
+  "schemaVersion": "20261221223215",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-21T16:09:04.067Z",
+  "exportedAt": "2026-12-21T19:04:33.659Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -3212,6 +3212,19 @@
         "updatedAt",
         "customFields",
         "calculateFromBom"
+      ]
+    },
+    {
+      "name": "itemStorage",
+      "rows": 0,
+      "columns": [
+        "itemId",
+        "companyId",
+        "storageTypeId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {

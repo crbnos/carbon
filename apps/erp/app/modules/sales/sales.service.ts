@@ -182,6 +182,7 @@ import {
   leasePaymentTerms,
   salesTypeRequirementError
 } from "@carbon/utils/lessor-lease";
+import { pick } from "@carbon/utils/object";
 import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import {
   BILLABLE_REASON_FUNDING_LIMIT,
@@ -265,7 +266,10 @@ import {
 } from "~/modules/shared/shared.service";
 import { getUser } from "~/modules/users/users.service";
 import {
+  type Clearable,
+  CONTACT_NAME_OR_EMAIL_REQUIRED,
   contactNameOrEmailMessage,
+  hasContactEmail,
   hasContactNameOrEmail
 } from "~/types/validators";
 import { path } from "~/utils/path";
@@ -3416,7 +3420,10 @@ export async function upsertCustomer(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay"> & {
+    | (Clearable<
+        Omit<z.infer<typeof customerValidator>, "id" | "partNumberDisplay">,
+        "readableId"
+      > & {
         partNumberDisplay?: PartNumberDisplay | null;
         id: string;
         updatedBy: string;
@@ -3758,137 +3765,135 @@ export async function getCustomerItemPriceOverridesList(
   return query;
 }
 
-/** A contact's person fields: left out keeps the stored value, null clears it. */
+/** A contact's person fields: left out keeps the stored value, blank or null
+ *  clears it. */
 type ContactPerson = {
-  firstName?: string;
-  lastName?: string;
-  title?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  title?: string | null;
   email?: string | null;
-  mobilePhone?: string;
-  homePhone?: string;
-  workPhone?: string;
-  notes?: string;
+  mobilePhone?: string | null;
+  homePhone?: string | null;
+  workPhone?: string | null;
+  notes?: string | null;
 };
 
 /**
- * Why a customer contact's details cannot be saved, or null when they can: it
- * would have neither a name nor an email, or no email while the company
- * requires one. Read-only; `updateCustomerContact` writes.
- */
-export async function customerContactRefusal(
-  client: SupabaseClient<Database>,
-  customerContact: {
-    contactId: string;
-    companyId: string;
-    contact: ContactPerson;
-  }
-) {
-  if (customerContact.contact.email?.trim()) return null;
-  const [owner, settings] = await Promise.all([
-    client
-      .from("customerContact")
-      .select("contact(firstName, lastName, email)")
-      .eq("contactId", customerContact.contactId)
-      .eq("companyId", customerContact.companyId)
-      .maybeSingle(),
-    client
-      .from("companySettings")
-      .select("requireCustomerContactEmail")
-      .eq("id", customerContact.companyId)
-      .maybeSingle()
-  ]);
-  if (owner.error) return owner.error;
-  if (settings.error) return settings.error;
-  // A field left out of the update keeps the stored value; a blank one
-  // clears it.
-  const stored = owner.data?.contact;
-  const { contact } = customerContact;
-  const merged = {
-    firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
-    lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
-    email: "email" in contact ? contact.email : stored?.email
-  };
-  if (
-    !hasContactNameOrEmail({
-      firstName: merged.firstName ?? undefined,
-      lastName: merged.lastName ?? undefined,
-      email: merged.email ?? undefined
-    })
-  ) {
-    return ruleError(contactNameOrEmailMessage.message);
-  }
-  if (settings.data?.requireCustomerContactEmail && !merged.email?.trim()) {
-    return ruleError(CUSTOMER_CONTACT_EMAIL_REQUIRED);
-  }
-  return null;
-}
-
-/**
- * Saves a customer contact: its link's location and custom fields, then the
- * person. Only a contact linked to a customer of `companyId` is written; any
- * other contact id returns null and writes nothing. Run it in a transaction:
- * the writes go together.
+ * Saves a customer contact: the person, then its link's location and custom
+ * fields. Only a contact linked to a customer of `companyId` is written; any
+ * other contact id returns null and writes nothing. Refuses a contact left
+ * with neither a name nor an email, or with no email while the company requires
+ * one, and a location that is not the customer's. Run it in a transaction: the
+ * lock and the writes go together.
  */
 export async function updateCustomerContact(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   customerContact: {
     contactId: string;
+    /** The link to write, for a contact with several. Left out, a location
+     *  picks the link of its own customer, and custom fields alone go to all. */
+    customerContactId?: string;
     contact: ContactPerson;
     customerLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
-  const { contactId, customerLocationId, customFields } = customerContact;
+  const {
+    contactId,
+    customerContactId,
+    contact,
+    customerLocationId,
+    customFields
+  } = customerContact;
+  // Locked, so an update that clears another field at the same time is seen
+  // by the name and email check.
+  const stored = await db
+    .selectFrom("contact")
+    .select(["firstName", "lastName", "email"])
+    .where("id", "=", contactId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  let links = await db
+    .selectFrom("customerContact")
+    .select(["id", "customerId", "customerLocationId"])
+    .where("contactId", "=", contactId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (!stored || links.length === 0) return null;
+  if (customerContactId !== undefined) {
+    links = links.filter((link) => link.id === customerContactId);
+    if (links.length === 0) {
+      throw new NotFoundRefusal({ message: "Customer contact not found" });
+    }
+  }
+
+  // Only the person's own columns. A form sends a blank field as undefined.
+  const person = sanitize(
+    pick(contact, [
+      "firstName",
+      "lastName",
+      "title",
+      "email",
+      "mobilePhone",
+      "homePhone",
+      "workPhone",
+      "notes"
+    ])
+  );
+  const merged = { ...stored, ...person };
+  if (!hasContactNameOrEmail(merged)) {
+    throw new RuleRefusal({ message: CONTACT_NAME_OR_EMAIL_REQUIRED });
+  }
+  if (
+    !hasContactEmail(merged) &&
+    (await isContactEmailRequired(db, companyId, "customer"))
+  ) {
+    throw new RuleRefusal({ message: CUSTOMER_CONTACT_EMAIL_REQUIRED });
+  }
+
+  // The link named can already hold another customer's location, which the edit
+  // form sends back with the rest: kept, so the edit still saves.
+  const keepsLocation =
+    customerContactId !== undefined &&
+    links[0]?.customerLocationId === customerLocationId;
+  if (customerLocationId !== undefined && !keepsLocation) {
+    const location = await db
+      .selectFrom("customerLocation")
+      .select("customerId")
+      .where("id", "=", customerLocationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    // One of the customer's own locations, as on insert.
+    links = links.filter((link) => link.customerId === location?.customerId);
+    if (links.length === 0) {
+      throw new RuleRefusal({ message: "Location not found" });
+    }
+  }
+
+  if (Object.keys(person).length > 0) {
+    await db
+      .updateTable("contact")
+      .set(person)
+      .where("id", "=", contactId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   // Left out, the location and custom fields keep their values.
   const linkFields = {
     ...(customFields ? { customFields } : {}),
     ...(customerLocationId !== undefined ? { customerLocationId } : {})
   };
-  const link =
-    Object.keys(linkFields).length > 0
-      ? await db
-          .updateTable("customerContact")
-          .set(linkFields)
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .returning("id")
-          .executeTakeFirst()
-      : await db
-          .selectFrom("customerContact")
-          .select("id")
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .executeTakeFirst();
-  if (!link) return null;
-
-  // Only the person's own columns: a field left out (undefined) keeps its
-  // value, a null clears it.
-  const {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  } = customerContact.contact;
-  const person = {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  };
-  if (Object.values(person).some((value) => value !== undefined)) {
+  if (Object.keys(linkFields).length > 0) {
     await db
-      .updateTable("contact")
-      .set(person)
-      .where("id", "=", contactId)
+      .updateTable("customerContact")
+      .set(linkFields)
+      .where(
+        "id",
+        "in",
+        links.map((link) => link.id)
+      )
       .where("companyId", "=", companyId)
       .execute();
   }
@@ -3908,12 +3913,12 @@ export async function updateCustomerLocation(
     addressId: string;
     name: string;
     address: {
-      addressLine1?: string;
-      addressLine2?: string;
-      city?: string;
-      stateProvince?: string;
-      countryCode?: string;
-      postalCode?: string;
+      addressLine1?: string | null;
+      addressLine2?: string | null;
+      city?: string | null;
+      stateProvince?: string | null;
+      countryCode?: string | null;
+      postalCode?: string | null;
     };
     /** Omit to leave the location's tax code as it is; null clears it. */
     taxCodeId?: string | null;
@@ -3935,18 +3940,30 @@ export async function updateCustomerLocation(
     .executeTakeFirst();
   if (!location) return null;
 
-  await db
-    .updateTable("address")
-    .set(sanitize(address))
-    .where("id", "=", addressId)
-    .where("companyId", "=", companyId)
-    .execute();
+  const fields = sanitize(
+    pick(address, [
+      "addressLine1",
+      "addressLine2",
+      "city",
+      "stateProvince",
+      "countryCode",
+      "postalCode"
+    ])
+  );
+  if (Object.keys(fields).length > 0) {
+    await db
+      .updateTable("address")
+      .set(fields)
+      .where("id", "=", addressId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   return { id: addressId };
 }
 
 export async function updateCustomerPayment(
   client: SupabaseClient<Database>,
-  customerPayment: z.infer<typeof customerPaymentValidator> & {
+  customerPayment: Clearable<z.infer<typeof customerPaymentValidator>> & {
     updatedBy: string;
   }
 ) {
@@ -3958,7 +3975,7 @@ export async function updateCustomerPayment(
 
 export async function updateCustomerShipping(
   client: SupabaseClient<Database>,
-  customerShipping: z.infer<typeof customerShippingValidator> & {
+  customerShipping: Clearable<z.infer<typeof customerShippingValidator>> & {
     updatedBy: string;
   }
 ) {
@@ -3970,7 +3987,9 @@ export async function updateCustomerShipping(
 
 export async function updateCustomerTax(
   client: SupabaseClient<Database>,
-  customerTax: Omit<z.infer<typeof customerTaxValidator>, "taxExempt"> & {
+  customerTax: Clearable<
+    Omit<z.infer<typeof customerTaxValidator>, "taxExempt">
+  > & {
     taxExempt?: boolean;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;
@@ -8582,7 +8601,7 @@ export async function getCreditableQuantities(
 /**
  * Issue Credit: AR memos (direction Credit, linked via
  * memo.salesReturnOrderId) + per-line salesReturnOrderCreditLine breakdown.
- * One memo per tax rate (spec "Memo tax": a memo has one code and one rate):
+ * One memo per tax rate (a memo has one code and one rate):
  * each RMA line takes the code and rate of the invoice line it returns, else
  * of its sales order line. A memo's net is rounded ONCE at the currency's
  * decimals (settlement boundary), its tax computed forward from the net, and
@@ -9803,7 +9822,7 @@ export async function createOpportunityLineDocumentUploadUrl(
 }
 
 // ----------------------------------------------------------------------
-// Rental agreements (spec §3). Lifecycle changes — activate, return, close,
+// Rental agreements. Lifecycle changes — activate, return, close,
 // cancel — go through the post-rental-agreement edge function; invoices are
 // generated by the `create-rental-invoices` server function. These are the plain reads and
 // the Draft-stage writes.
@@ -11094,11 +11113,11 @@ export async function getRentalAgreementRelatedDocuments(
 }
 
 // ----------------------------------------------------------------------
-// Customer contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III). Confirm, schedule
-// edits, amend, cancel and revert go through the `post-customer-contract`
-// server function; invoices are drafted by `create-contract-invoices`. These
-// are the plain reads and the Draft-stage writes. They are MCP tools, so they
-// carry their own guards and build every row from an explicit field picker.
+// Customer contracts. Confirm, schedule edits, amend, cancel and revert go
+// through the `post-customer-contract` server function; invoices are drafted by
+// `create-contract-invoices`. These are the plain reads and the Draft-stage
+// writes. They are MCP tools, so they carry their own guards and build every
+// row from an explicit field picker.
 // ----------------------------------------------------------------------
 
 export const CONTRACTS_PAGING: Paging = {
@@ -12129,7 +12148,7 @@ async function lockBillingLine(
 
 /**
  * Adds or changes a funding action on a billing line, then writes the line's
- * funded totals, in one transaction. Refuses a Fixed line (decision P10). A
+ * funded totals, in one transaction. Refuses a Fixed line. A
  * funding action never moves to another line. Kysely bypasses RLS: the
  * `upsertContractFunding` operation's Edit on Service Contracts is the auth gate.
  */
@@ -12198,7 +12217,7 @@ export async function upsertContractFunding(
 
 /**
  * Deletes a funding action, then writes the line's funded totals, in one
- * transaction. Refuses a Fixed line (decision P10). Kysely bypasses RLS: the
+ * transaction. Refuses a Fixed line. Kysely bypasses RLS: the
  * `deleteContractFunding` operation's Full on Service Contracts is the auth gate.
  */
 export async function deleteContractFunding(
@@ -12594,7 +12613,7 @@ export async function insertContractLines(
 // `import-csv` server function with direct Kysely writes), quotes are created
 // through the real sales services so their side effects — opportunity,
 // quotePayment, quoteShipment, external portal link, sequence number — are
-// preserved (see `.ai/specs/2026-07-28-quote-bulk-import.md`, Option B).
+// preserved.
 //
 // Three modes, discriminated by the `table` arg:
 //   - `quote`          header rows only (one quote per row)
@@ -14372,8 +14391,7 @@ export async function generateRentalInvoicesNow(
  * A contract's planned invoice goes back to Planned only once none of its
  * rows is still stamped — deleting one contract line from a Draft leaves the
  * planned invoice Invoiced while its other lines are still on that Draft.
- * `voidedSalesInvoiceId` is left alone, so a re-bill hold stays (rental
- * decision 8).
+ * `voidedSalesInvoiceId` is left alone, so a re-bill hold stays.
  */
 async function releaseRecurringInvoiceStamps(
   trx: KyselyTx,
@@ -14792,8 +14810,8 @@ export async function generateContractInvoicesNow(
 }
 
 /**
- * Cost Plus billing and Percent Complete revenue need `PROJECT_REVENUE`
- * (plan decision P2). Returns the upgrade message when the company is not
+ * Cost Plus billing and Percent Complete revenue need `PROJECT_REVENUE`.
+ * Returns the upgrade message when the company is not
  * entitled and a line asks for either, else null. The lock lives in
  * `@carbon/ee` (`requireProjectRevenueEntitlement`); this only turns its
  * `EntitlementError` into a message a route can flash.
@@ -14964,7 +14982,7 @@ function salesOrderStatusFromLines(
 }
 
 /**
- * Creates a Draft contract from a sales order's Service lines (decision 7).
+ * Creates a Draft contract from a sales order's Service lines.
  * The lines taken are marked `invoicedComplete`, so `convert` never invoices
  * them and the order's rollup counts them as invoiced; when that leaves every
  * line invoiced, the order's status is recomputed. Deleting the Draft
@@ -15277,7 +15295,7 @@ async function lockDraftContract(
 
 /**
  * Deletes a Draft contract and, in the same transaction, hands the
- * sales-order lines it took back to their order (decision 7) so they can be
+ * sales-order lines it took back to their order so they can be
  * invoiced again. Throws on a missing or non-Draft contract.
  */
 export async function deleteContractReleasingSalesOrderLines(
@@ -16507,7 +16525,7 @@ type DeliveryCheckCandidate = {
 };
 
 /**
- * Run the delivery date check for candidate lines (spec sections 3 and 6).
+ * Run the delivery date check for candidate lines.
  * A line that ships no item, has no date or location, a level of None, or a
  * Make to Order job already holding its date gets no result. With
  * `capacity: "defer"`, a line that needs the capacity simulation comes back
@@ -16798,7 +16816,7 @@ export type DeliveryDateSave = {
 /**
  * The delivery date columns a line save writes in the same row write, with
  * the fast levels decided now and the capacity simulation left `Pending` for
- * the background job (spec section 6). `lineId` is null for a new line.
+ * the background job. `lineId` is null for a new line.
  */
 export async function deliveryDateColumnsForSave(
   ctx: ServiceContext,
@@ -16975,7 +16993,7 @@ export const checkSalesOrderDeliveryDatesPermission = "system" as const;
 
 /**
  * Check the delivery dates of a sales order's lines and write every result in
- * one row update per line set (spec sections 6 and 7). The background job
+ * one row update per line set. The background job
  * runs it with `capacity: "run"` after a save or a conversion; a conversion
  * runs it first with `capacity: "defer"`. Raises
  * `sales.deliveryDateOverridden` for each newly kept date. Returns the lines
@@ -19392,7 +19410,7 @@ export function interestRows(
   );
 }
 
-/** The amounts a fleet unit's commencement books (spec §4). C is the unit's
+/** The amounts a fleet unit's commencement books. C is the unit's
  *  carrying amount (net book value); the gain the disposal records is the
  *  selling profit. */
 export function commencementAmounts(args: {
@@ -19504,7 +19522,7 @@ function toPostingLines(legs: Leg[], label: string): PostingLine[] {
 
 /**
  * The commencement journal of a sales-type line whose unit comes off the
- * fleet (spec §4):
+ * fleet:
  *
  *   Dr Net Investment in Leases        NI
  *   Dr Cost of Goods Sold              C − PVres
@@ -19654,7 +19672,7 @@ export function buildResidualReturnLines(args: {
  * A sales-type unit comes back at the END of the term — before it, the net
  * investment still carries unpaid rent, and booking that into the fleet or
  * stock would overstate the unit, so early termination stays a manual
- * journal (spec §4).
+ * journal.
  */
 export function salesTypeReturnError(args: {
   classification: string | null;
@@ -19906,7 +19924,7 @@ export async function returnRentalUnit(
 }
 
 /**
- * End of a sales-type term with the unit coming back (spec §4): the closing
+ * End of a sales-type term with the unit coming back: the closing
  * net investment — the schedule's balance on the return date
  * (`netInvestmentAt`: the closing of the last schedule line dated on or
  * before it, which at or after the end date is the closing target; the
@@ -20363,7 +20381,7 @@ export const unitReturnValidator = z
   );
 
 /** A Pending unit that never left the yard: stop its billing at
- *  `returnedAt` and free the unit, with no document (spec Q8). */
+ *  `returnedAt` and free the unit, with no document. */
 export const releaseValidator = z.object({
   type: z.literal("release"),
   rentalAgreementLineId: z.string().min(1),
@@ -20410,8 +20428,7 @@ export const CLOSABLE_LINE_STATUSES: ReadonlySet<
   validatorsEnums["rentalAgreementLineStatus"]
 > = new Set(["Returned", "Sold"] as const);
 
-/** Asset statuses a unit can go on rent from (spec §2 "Fleet register":
- *  Available means Active / Fully Depreciated with nothing else holding it —
+/** Asset statuses a unit can go on rent from (Available means Active / Fully Depreciated with nothing else holding it —
  *  the view's `fleetStatus` alone reads a Draft asset as Available). */
 export const RENTABLE_ASSET_STATUSES: ReadonlySet<
   validatorsEnums["fixedAssetStatus"]
@@ -20612,7 +20629,7 @@ export function openRentalDocumentBlocker(args: {
 }
 
 /** Why a unit on a rental receipt cannot be returned, or null.
- *  A receipt returns a Pending or an On Rent unit (spec Q8). */
+ *  A receipt returns a Pending or an On Rent unit. */
 export function receiptReturnError(
   label: string,
   status: validatorsEnums["rentalAgreementLineStatus"]
@@ -20631,7 +20648,7 @@ export function futureReleaseError(
   return releasedOn > today ? "The release date cannot be in the future" : null;
 }
 
-/** Why a unit cannot be released, or null (spec Q8, plan decisions P1 and P2). */
+/** Why a unit cannot be released, or null. */
 export function releaseBlocker(args: {
   label: string;
   status: validatorsEnums["rentalAgreementLineStatus"];
@@ -20649,7 +20666,7 @@ export function releaseBlocker(args: {
   }
   return null;
 }
-// The lifecycle of a rental agreement (spec §3, §4). Four actions, each ONE
+// The lifecycle of a rental agreement. Four actions, each ONE
 // transaction that locks the agreement row first:
 //
 //   activate  Draft → Active: every unit Available and priced (its own
@@ -20772,7 +20789,7 @@ async function activate(
         message: "Add at least one fleet unit before activating the agreement"
       });
     }
-    // Every line rents a fleet unit (spec §3). A sales-type lease straight
+    // Every line rents a fleet unit. A sales-type lease straight
     // out of stock — a line with a tracked entity and no asset — has no
     // entry point in v1, so it is refused here with every other asset-less
     // line rather than half-supported.
@@ -21018,7 +21035,7 @@ async function activate(
 }
 
 /**
- * Commences every sales-type line of an activating agreement (spec §4), in
+ * Commences every sales-type line of an activating agreement, in
  * the caller's transaction: derecognizes the fleet unit (asset Disposed by
  * Sale with a disposal row; the tracked unit Consumed into the lease), posts
  * the 'Lease' commencement journal (Provisional before the accounting
@@ -21384,7 +21401,7 @@ async function releaseUnit(
       : undefined;
 
     // A unit an open rental document still holds would be Returned while
-    // the document names it (plan decision P2).
+    // the document names it.
     const openShipment = await trx
       .selectFrom("shipment as s")
       .innerJoin("shipmentFixedAssetLine as l", (join) =>
@@ -21944,7 +21961,7 @@ export async function ensureRevenue(
 }
 
 /**
- * Reconcile, never rewrite (D9), for each line in `lineIds`: kept rows
+ * Reconcile, never rewrite, for each line in `lineIds`: kept rows
  * (Recognized, Recognized Externally, Planned before `from`'s month) stay; the
  * line's Planned rows from that month on are replaced by the new plan; any
  * difference to the new plan's total lands on the first month on or after
@@ -22955,7 +22972,7 @@ const firstOfMonth = z
     "Use the first day of a month (YYYY-MM-01)"
   );
 
-/** One edit to a Draft revenue plan (plan D11). Rows are keyed by
+/** One edit to a Draft revenue plan. Rows are keyed by
  *  (line, month), so no position refs are needed. */
 const revenueEdit = z.discriminatedUnion("intent", [
   z.object({
@@ -23139,14 +23156,14 @@ function rangesOverlap(
 /**
  * The problems of the project billing lines among `lines` (Time & Materials,
  * Cost Plus, and Percent Complete lines), for confirm and amend:
- * 1. the contract must be in the company's base currency (plan P5);
+ * 1. the contract must be in the company's base currency;
  * 2. a billing line needs a billing element of a Contract-treatment project;
  * 3. its element must not be the same as, above or below the element of
  *    another billing line or Fixed Percent Complete line of an Active
- *    contract whose dates overlap (P7): both would earn revenue on, and
+ *    contract whose dates overlap: both would earn revenue on, and
  *    relieve, the same cost. A Fixed Percent Complete line takes part in
  *    this check only;
- * 4. a Time & Materials line recognizes revenue by Right to Invoice (P6).
+ * 4. a Time & Materials line recognizes revenue by Right to Invoice.
  * Other lines are read with their stored end dates, so an amendment checks
  * after it writes the end dates of the lines it ends.
  */
@@ -23386,7 +23403,7 @@ async function confirm(
     const terms = toTerms(contract);
     const through = horizon(terms, payload.asOf);
 
-    // Billed through must fall on a period end (spec decision 8): a period
+    // Billed through must fall on a period end: a period
     // is billed elsewhere or here, never half of each. The day before the
     // start means nothing was billed elsewhere.
     if (
@@ -23444,7 +23461,7 @@ async function confirm(
     }
 
     // 2b. A revenue plan edited while Draft must still recognize what each
-    // line bills (D11). Checked before the discount ends below re-plan any
+    // line bills. Checked before the discount ends below re-plan any
     // line, so an edit is never hidden by a reconciliation.
     const revenueStored = await hasStoredRevenue(trx, scope, contract.id);
     if (revenueStored) {
@@ -23511,7 +23528,7 @@ async function confirm(
     }
 
     // 4b. The revenue plan: written now when none is stored, else re-planned
-    // for the lines a discount end split (D9). Then checked again — a plan
+    // for the lines a discount end split. Then checked again — a plan
     // written from lines whose revenue dates bill nothing cannot conserve.
     if (!revenueBefore) {
       await materializeRevenue(trx, scope, contract, lines);
@@ -23530,7 +23547,7 @@ async function confirm(
     }
     await refuseRevenueResiduals(trx, scope, contract.id, lineLabel);
 
-    // 4c. A migrated contract's opening position (D8).
+    // 4c. A migrated contract's opening position.
     await writeOpeningEntries(trx, scope, contract);
 
     // 5. Active.
@@ -23549,7 +23566,7 @@ async function confirm(
       .where("status", "in", customerContractStatus.from("Active", ["Draft"]))
       .execute();
 
-    // 6. Bill the work posted before the contract was confirmed (P15).
+    // 6. Bill the work posted before the contract was confirmed.
     for (const line of lines) {
       if (line.billingMethod !== "Time & Materials") continue;
       await generateTimeAndMaterialsItems(trx, {
@@ -24078,10 +24095,10 @@ async function resetSchedule(
 }
 
 // ---------------------------------------------------------------------------
-// edit-revenue (plan D11)
+// edit-revenue
 
 /** Edits a Draft's revenue plan. Rows are keyed by (line, month). The first
- *  edit writes the live plan (D1), then applies the edit; `reset` deletes
+ *  edit writes the live plan, then applies the edit; `reset` deletes
  *  every row, so the page plans live again. */
 async function editRevenue(
   db: Db,
@@ -24408,7 +24425,7 @@ async function amend(
 
       // A change re-plans a line at its whole price on a new line, but a
       // delivery has already moved part of that price onto its delivery
-      // date (spec section 10.4, D34): the delivered share would bill twice.
+      // date: the delivered share would bill twice.
       const changedIds = payload.changes.flatMap((change) =>
         change.op === "change" ? [change.lineId] : []
       );
@@ -24446,7 +24463,7 @@ async function amend(
         if (change.op === "change") {
           const line = openLine(change.lineId, "change");
           // A change replaces the line with a new id; billable items point at
-          // the old one (plan decision P9).
+          // the old one.
           if (line.billingMethod !== "Fixed") {
             throw new ValidationRefusal({
               message:
@@ -24682,7 +24699,7 @@ async function amend(
           )
           .returning(["id", "billingMethod"])
           .execute();
-        // An added T&M line bills the work posted before it (P15).
+        // An added T&M line bills the work posted before it.
         for (const line of added) {
           if (line.billingMethod !== "Time & Materials") continue;
           await generateTimeAndMaterialsItems(trx, {
@@ -24729,7 +24746,7 @@ async function amend(
       ).length;
       await applyReconciliation(trx, scope, contract.id, result);
 
-      // Reconcile the revenue of every line the amendment changed (D9).
+      // Reconcile the revenue of every line the amendment changed.
       await reconcileRevenue(
         trx,
         scope,
@@ -24781,7 +24798,7 @@ async function amend(
 // cancel / revert-cancellation (Task 11)
 
 /** What a cancellation changed, stored on its amendment so it can be
- *  reverted (plan decision 11). */
+ *  reverted. */
 const previousStateSchema = z.object({
   contractEndDate: z.string().nullable(),
   renewal: z.enum(["Renew", "End"]),
@@ -24998,9 +25015,9 @@ async function cancelContractWrites(
         { adjustmentMemoIds }
       );
 
-      // 7. Reconcile revenue from the new end (D9): months after it are
+      // 7. Reconcile revenue from the new end: months after it are
       // removed, the month it falls in is re-cut, and a month already
-      // recognized past it is caught up in the next Planned month (D7).
+      // recognized past it is caught up in the next Planned month.
       await reconcileRevenue(
         trx,
         scope,
@@ -25028,8 +25045,8 @@ async function cancelContractWrites(
 }
 
 /**
- * The credit memos a cancellation drafts for its unused billed time (spec
- * "Memo tax"): one per tax rate, since a memo has one code and one rate.
+ * The credit memos a cancellation drafts for its unused billed time: one per
+ * tax rate, since a memo has one code and one rate.
  * Each adjustment row takes its line's code at the code's rate on the memo
  * date, the memo's tax point (so a credit across a rate change does not
  * reverse at the billed rate); a line with no code keeps its stored percent.
@@ -25304,7 +25321,7 @@ async function revertCancellation(
       })
     );
 
-    // 5. Re-plan revenue from the cancelled end date (D9).
+    // 5. Re-plan revenue from the cancelled end date.
     await reconcileRevenue(
       trx,
       scope,
@@ -25655,7 +25672,7 @@ async function renewDueTerms(
         )
       })
     );
-    // Revenue follows the renewed term from its first day (D9).
+    // Revenue follows the renewed term from its first day.
     await reconcileRevenue(
       trx,
       scope,
@@ -25732,7 +25749,7 @@ async function rollHorizon(
     adjustments: []
   });
   // The appended periods extend each open-ended line's revenue: re-plan it
-  // from the first appended period (D9).
+  // from the first appended period.
   const firstAppended = create
     .flatMap((invoice) => invoice.rows.map((row) => row.periodStart))
     .reduce((earliest, date) => (date < earliest ? date : earliest));
@@ -26124,7 +26141,7 @@ export async function previewContractInvoiceTotals(
   });
 }
 
-/** One schedule row as a Service sales-invoice line (plan decision 10). */
+/** One schedule row as a Service sales-invoice line. */
 function invoiceLineValues(
   row: DueRow,
   line: ContractLineRow,
@@ -26295,7 +26312,6 @@ export async function createContractInvoices(
 // or before the latest billing period end, within each line's funding. Shared
 // by the contract page and the nightly recurring billing job. Posting stays
 // with post-sales-invoice.
-// Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 10, P10, P11).
 
 export type ProjectBillingInvoiceArgs = {
   companyId: string;
@@ -26828,7 +26844,6 @@ export type GenerateContractBillableItemsResult = {
  * rows of its billing element subtree posted on or before `through` that have
  * none yet. A second call writes nothing. A Cost Plus line is refused: its
  * items come from the commercial generator, which the ERP calls.
- * Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 9).
  */
 export async function generateContractBillableItems(
   ctx: ServiceContext,
@@ -26998,7 +27013,6 @@ export async function plannedContractSchedule(
 // separate amount per contract line item number, and allocates each CLIN's
 // amount to its ACRNs, oldest funds first (PGI 204.7108). Pure, so the
 // invoice and its test agree.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 27).
 // Used by `createProjectBillingInvoices` (sales.service.ts).
 
 /** One ACRN of a contract line: what it funds and what it has billed. */
@@ -27168,8 +27182,8 @@ export function acrnPositions(
 
 // Contract delivery billing
 
-// A Fixed Price part CLIN bills when its part is delivered (spec section 10.4,
-// D34). The line's schedule holds its price as Planned billing events, and an
+// A Fixed Price part CLIN bills when its part is delivered. The line's schedule
+// holds its price as Planned billing events, and an
 // Active contract's events cannot be edited, so posting a delivery moves the
 // delivered units' share of the next Planned event to the delivery date. Void
 // puts it back. The line's billed total never changes, so the revenue plan

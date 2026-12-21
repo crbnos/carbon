@@ -9,7 +9,7 @@ cd packages/logger && pnpm exec vitest list
 ```
 
 - No folder of `tests/integration/` tests this package.
-- `no-interpolated-error-log` (`ci/checks/`) fails an error log whose message interpolates a value.
+- The `carbon/no-interpolated-error-log` lint rule fails an error log whose message interpolates a value.
 
 ## Rules no test proves yet
 

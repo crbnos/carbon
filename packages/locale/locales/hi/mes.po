@@ -46,6 +46,14 @@ msgstr "«{column}» आवश्यक है।"
 msgid "(Inactive)"
 msgstr "(निष्क्रिय)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित बैच की समाप्ति तिथि निकल चुकी है।} other {# चयनित बैचों की समाप्ति तिथि निकल चुकी है।}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित सीरियल की समाप्ति तिथि निकल चुकी है।} other {# चयनित सीरियलों की समाप्ति तिथि निकल चुकी है।}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# और बिन दिखाएँ} other {# और बिन दिखाएँ}}"
@@ -858,6 +866,9 @@ msgstr "चुनें कि Carbon आपको कैसे पहुंच�
 msgid "Choose Pass or Fail"
 msgstr "उत्तीर्ण या अनुत्तीर्ण चुनें"
 
+msgid "Choose stock that has not expired."
+msgstr "ऐसा स्टॉक चुनें जो समाप्त न हुआ हो।"
+
 msgid "Choose the operation to open for this unit"
 msgstr "इस इकाई के लिए खोलने का ऑपरेशन चुनें"
 
@@ -1335,6 +1346,9 @@ msgstr "खाली वर्क सेंटर"
 msgid "End Operations"
 msgstr "ऑपरेशन समाप्त करें"
 
+msgid "Enter a reason below to record the override."
+msgstr "ओवरराइड दर्ज करने के लिए नीचे कारण लिखें।"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "प्रत्येक जॉब का मान दर्ज करें, या पहली पंक्ति से सभी जॉब्स को एक बार में भरें। खाली पंक्तियां छोड़ दी जाती हैं।"
 
@@ -1372,6 +1386,9 @@ msgstr "समाप्त"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "समाप्त {0}"
+
+msgid "Expired stock selected"
+msgstr "समाप्त स्टॉक चयनित"
 
 msgid "Expires <0/>"
 msgstr "समाप्त होता है <0/>"
@@ -1743,6 +1760,9 @@ msgstr "{partName} निर्गत करें"
 
 msgid "Issue another material"
 msgstr "एक और सामग्री निर्गत करें"
+
+msgid "Issue anyway"
+msgstr "फिर भी निर्गम करें"
 
 msgid "Issue Material"
 msgstr "सामग्री जारी करें"
@@ -2449,9 +2469,6 @@ msgstr "कोई इकाई नहीं चुनी गई"
 msgid "No value recorded"
 msgstr "कोई मान दर्ज नहीं किया गया"
 
-msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
-msgstr "इस आइटम के लिए कोई गोदाम स्टॉक रिकॉर्ड पर नहीं है। गणना ठीक होने तक इसकी पिकिंग नहीं की जा सकती।"
-
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "इस आइटम के लिए कोई गोदाम स्टॉक रिकॉर्ड पर नहीं है। आप इसे अभी भी चुन सकते हैं — ऑन-हैंड नकारात्मक हो जाएगा जब तक गिनती समेकित नहीं हो जाती।"
 
@@ -2554,6 +2571,9 @@ msgstr "इस वर्क सेंटर पर कुछ भी शेड्
 
 msgid "Nothing to scrap"
 msgstr "स्क्रैप करने के लिए कुछ नहीं"
+
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "कोई निर्गम नहीं हुआ। केवल किसी पार्ट को बदलने के लिए ही अधिक निर्गम करें।"
 
 msgid "Notifications"
 msgstr "सूचनाएं"
@@ -2733,6 +2753,9 @@ msgstr "अतिदेय"
 
 msgid "Overdue PMs?"
 msgstr "अतिदेय PMs?"
+
+msgid "Override required"
+msgstr "ओवरराइड आवश्यक है"
 
 msgid "Parameters"
 msgstr "पैरामीटर"
@@ -3834,11 +3857,20 @@ msgstr "सुधार शुरू करें"
 msgid "Start Job"
 msgstr "जॉब शुरू करें"
 
+msgid "Start Labor"
+msgstr "श्रम शुरू करें"
+
+msgid "Start Machine"
+msgstr "मशीन शुरू करें"
+
 msgid "Start maintenance"
 msgstr "रखरखाव शुरू करें"
 
 msgid "Start or pause the operation"
 msgstr "ऑपरेशन को शुरू करें या रोकें"
+
+msgid "Start Setup"
+msgstr "सेटअप शुरू करें"
 
 msgid "Start work"
 msgstr "कार्य शुरू करें"
@@ -4058,6 +4090,9 @@ msgstr "निरीक्षण को उत्तीर्ण चिह्न
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "निरीक्षण को उत्तीर्ण चिह्नित किया जाएगा। इसकी इकाइयाँ उपलब्ध कर दी जाएँगी, सिवाय उन {fails} इकाइयों के जो एक नमूने में विफल रहीं; वे अस्वीकृत रहेंगी।"
+
+msgid "The issue will go through with a warning."
+msgstr "निर्गम चेतावनी के साथ पूरा हो जाएगा।"
 
 msgid "the job"
 msgstr "जॉब"
@@ -4480,9 +4515,9 @@ msgstr "हस्ताक्षर अपलोड किया गया"
 msgid "Uploaded: {0}"
 msgstr "अपलोड किया गया: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "अपलोड किया जा रहा है {0}"
 

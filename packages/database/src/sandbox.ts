@@ -21,7 +21,7 @@ export type CompanySandbox = {
  * A missing company is an error, never a live company: callers fail closed.
  * Never read `isSandbox` or `sandboxRecipients` in server code anywhere else
  * (a select, or a field of a row read another way): the
- * `sandbox-read-through-helper` check refuses it. The flag is `enabled` here
+ * `sandbox-read-through-helper` lint rule refuses it. The flag is `enabled` here
  * so that a raw column read stands out.
  */
 export async function getCompanySandbox(

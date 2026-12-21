@@ -4,6 +4,10 @@ paths:
   - "apps/erp/app/routes/_public+/**"
   - "apps/erp/app/routes/_oauth+/**"
   - "apps/erp/app/routes/api+/mcp+/**"
+  - "apps/erp/app/routes/api+/kanban*"
+  - "apps/mes/app/routes/x+/start.$operationId.tsx"
+  - "apps/mes/app/routes/x+/end.$operationId.tsx"
+  - "packages/react/src/ScanConfirmation.tsx"
 ---
 
 # Authentication System
@@ -56,6 +60,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - OAuth token — the MCP remote connector's credential. It carries no permissions; each request re-checks the user's live claims in the token's company.
 - Console pin-in — the operator pinned at a terminal, in a signed cookie bound to the company and the terminal's user.
 - CSRF and CSP — the strict Content-Security-Policy is sent as `Content-Security-Policy-Report-Only`, so it blocks nothing yet (`setStrictContentSecurityPolicy`). React Router checks the origin only on document and `.data` actions, never on a resource route: every `api+` action relies on `securityMiddleware` alone.
+- Printed codes — a phone's camera or lens app opens a scanned link as a cross-site navigation. A GET writer behind a printed code (a traveler's start and end, a kanban card) calls `mustConfirmScan` before `authorize`: it redirects such a link to itself marked to confirm, writes nothing while the mark is there, and shows the scan with `ScanConfirmation` (`@carbon/react`); the confirm posts to the route's action from the same site. The mark rides in the URL because Back, a reload, a revalidation and the return from sign-in all arrive from this site. A link that forwards to a GET writer redirects on the server, so the writer still sees the navigation as cross-site. Copy `apps/mes/app/routes/x+/start.$operationId.tsx`.
 - GET writers left unguarded on purpose — `apps/erp/app/routes/api+/link.ts` (the company switch from email links: webmail clicks arrive cross-site) and `apps/erp/app/routes/api+/integrations.stripe-connect.connect.ts` (Stripe's refresh link sends the browser there from stripe.com). Do not add the guard, and do not copy either as a pattern.
 - Self-signup blocklist — Cloud only: a new self-signup on a free email domain is refused (`isSelfSignupBlockedForEmail`).
 
@@ -64,7 +69,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - Use a service-role client unless `authorize` passed `bypassRls` for an employee: it skips RLS, so company scoping is then yours.
 - Treat an API key with no grants as full access, or pass `allowPortalAccounts` on a route that returns company data.
 - Change a membership or role without `clearClaims`.
-- Write on a GET without `rejectCrossSiteNavigation`, drop `securityMiddleware`, or add a webhook to `CROSS_ORIGIN_ENDPOINTS`.
+- Write on a GET without `rejectCrossSiteNavigation`, or without `mustConfirmScan` behind a printed code; drop `securityMiddleware`; or add a webhook to `CROSS_ORIGIN_ENDPOINTS`.
 - Classify a session as SSO with `getSsoProviderIdFromUser`. Use `getSsoProviderIdFromSession`, which reads the session's `amr`.
 - Start BotID in the browser where the server cannot verify it. The page uses the loader's `botProtection` value in `useBotProtection`.
 - Write the session cookie without `SESSION_MAX_AGE`, flash writes included.
@@ -100,6 +105,4 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 - `packages/auth/AGENTS.md`, `packages/account/AGENTS.md`
 - Identity graph: `.claude/rules/user-employee-job-relationships.md`
-- SSO: `.ai/specs/implemented/2026-08-21-enterprise-saml-sso.md`, `.ai/specs/implemented/2026-08-27-sso-domain-verification.md`, `.ai/specs/implemented/2026-08-29-saml-sso-account-linking.md`
-- Page permissions: `.ai/specs/implemented/2026-10-18-page-level-permissions.md`
 - MCP tools: `.claude/rules/mcp-tools-reference.md`

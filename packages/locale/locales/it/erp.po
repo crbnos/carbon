@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {Correggi il problema indicato di seguito e car
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# modifica} other {# modifiche}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# articolo usa questo tipo di stoccaggio. Eliminandolo si cancella il tipo di stoccaggio dell'articolo.} other {# articoli usano questo tipo di stoccaggio. Eliminandolo si cancella il loro tipo di stoccaggio.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: inserisci un numero di serie per salvare le proprietà della riga, oppure cancellale."
 
@@ -2426,6 +2429,12 @@ msgstr "I tag dell'ordine di acquisto cambiano"
 
 msgid "A purchase order's type changes"
 msgstr "Il tipo di ordine di acquisto cambia"
+
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Un problema di qualità — una deroga o un difetto registrati con un flusso di lavoro configurabile di indagine e attività di intervento."
@@ -4170,6 +4179,9 @@ msgstr "Basi di allocazione per elemento di costo"
 msgid "Allow lowercase item IDs"
 msgstr "Consenti ID articolo in minuscolo"
 
+msgid "Allow with a reason"
+msgstr "Consenti con una motivazione"
+
 msgid "Allowability"
 msgstr "Ammissibilità"
 
@@ -4665,6 +4677,9 @@ msgstr "Applicato A"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Gli importi applicati, gli sconti e gli stralci sono espressi nella valuta di base dell'azienda ({baseCurrency})."
+
+msgid "Applies at every location."
+msgstr "Si applica a ogni ubicazione."
 
 msgid "Applies to"
 msgstr "Si applica a"
@@ -5215,6 +5230,10 @@ msgstr "Sei sicuro di voler eliminare il turno: {name} da {locationName}? Questa
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Sei sicuro di voler eliminare il metodo di spedizione: {0}? Questa azione non può essere annullata."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Vuoi eliminare il tipo di stoccaggio: {0}? {itemsNote} Questa operazione non può essere annullata."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6431,14 +6450,8 @@ msgstr "Conteggio Cieco"
 msgid "Block"
 msgstr "Blocca"
 
-msgid "Block picks beyond stock"
-msgstr "Blocca i prelievi oltre la giacenza"
-
 msgid "Block with an error"
 msgstr "Blocca con un errore"
-
-msgid "Block, allow override"
-msgstr "Blocca, consenti forzatura"
 
 msgid "Blocked"
 msgstr "Bloccato"
@@ -8278,6 +8291,9 @@ msgstr "Confronta Offerte del fornitore"
 
 msgid "Compare with current"
 msgstr "Confronta con il corrente"
+
+msgid "Compare with field"
+msgstr "Confronta con campo"
 
 msgid "Compare with…"
 msgstr "Confronta con…"
@@ -14110,6 +14126,9 @@ msgstr "La scadenza inizia quando il processo selezionato si completa."
 msgid "Expiry begins when the selected process starts."
 msgstr "La scadenza inizia quando il processo selezionato si avvia."
 
+msgid "Expiry Date"
+msgstr "Data di scadenza"
+
 msgid "Expiry trace"
 msgstr "Traccia scadenza"
 
@@ -17332,6 +17351,9 @@ msgstr "Descrizione del problema"
 msgid "Issue Details"
 msgstr "Dettagli della non conformità"
 
+msgid "Issue ID"
+msgstr "ID problema"
+
 msgid "Issue material"
 msgstr "Scarico materiale"
 
@@ -17340,6 +17362,9 @@ msgstr "Scarico materiale"
 
 msgid "Issue material (the open element)"
 msgstr "Scarico materiale (l'elemento aperto)"
+
+msgid "Issue material to job"
+msgstr "Scarico materiale su ordine di produzione"
 
 msgid "Issue Name"
 msgstr "Nome Problema"
@@ -17487,6 +17512,9 @@ msgstr "Articolo"
 
 msgid "Item / Location"
 msgstr "Articolo / Ubicazione"
+
+msgid "Item custom fields"
+msgstr "Campi personalizzati dell'articolo"
 
 msgid "Item filters"
 msgstr "Filtri articoli"
@@ -17693,9 +17721,6 @@ msgstr "Ordine di produzione sospeso"
 msgid "Job Priority"
 msgstr "Priorità del lavoro"
 
-msgid "Job readable"
-msgstr "Lavoro leggibile"
-
 msgid "Job released"
 msgstr "Ordine di produzione rilasciato"
 
@@ -17783,6 +17808,9 @@ msgstr "Cartellino Kanban"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Kanban per {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "ID Kanban"
 
 msgid "Kanban IDs"
 msgstr "ID Kanban"
@@ -19227,6 +19255,9 @@ msgstr "Gestisci Proprietà"
 msgid "Manage shared sections"
 msgstr "Gestisci sezioni condivise"
 
+msgid "Manage storage types"
+msgstr "Gestisci tipi di archiviazione"
+
 msgid "Manage Subscription"
 msgstr "Gestisci Abbonamento"
 
@@ -20337,6 +20368,9 @@ msgstr "Data di necessità"
 msgid "Needed {0}"
 msgstr "Necessario entro {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Necessario entro"
 
@@ -21026,6 +21060,9 @@ msgstr "Nessun {0} ancora"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Nessun lavoro di {departmentName} è programmato in questa ubicazione."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Nessun {title} ancora"
@@ -21919,9 +21956,6 @@ msgstr "Nessun credito"
 msgid "No received quantity remains creditable"
 msgstr "Nessuna quantità ricevuta rimane credibile"
 
-msgid "No records found"
-msgstr "Nessun record trovato"
-
 msgid "No reference image"
 msgstr "Nessuna immagine di riferimento"
 
@@ -22171,9 +22205,6 @@ msgstr "Nessuna versione disponibile"
 msgid "No video added"
 msgstr "Nessun video aggiunto"
 
-msgid "No warehouse stock is on record for this item. It cannot be picked until the count is corrected."
-msgstr "Non c'è giacenza in deposito registrata per questo articolo. Non può essere prelevato finché il conteggio non viene corretto."
-
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Non c'è giacenza in deposito registrata per questo articolo. Puoi comunque farne un prelievo — la giacenza andrà negativa fino a quando il conteggio non sarà riconciliato."
 
@@ -22243,9 +22274,6 @@ msgstr "Nom"
 
 msgid "Nominal Cost"
 msgstr "Costo Nominale"
-
-msgid "Non conformance"
-msgstr "Non conformità"
 
 msgid "Non Conformance Type"
 msgstr "Tipo di Non Conformità"
@@ -23490,6 +23518,9 @@ msgstr "Gli operatori possono avviare qualsiasi passo."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Gli operatori scelgono un motivo da Produzione → Motivi di sospensione quando sospendono un cronometro."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Gli operatori devono inserire un motivo. Il motivo viene salvato nella cronologia del lotto di produzione."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Gli operatori devono scattare ogni foto obbligatoria prima di poter registrare il passo."
 
@@ -23775,9 +23806,6 @@ msgstr "Forzatura della classificazione di {0}"
 
 msgid "Override line {line}"
 msgstr "Forzatura riga {line}"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "La forzatura richiede l'autorizzazione inventory:update e un motivo."
 
 msgid "Override Peg"
 msgstr "Forzatura del pegging"
@@ -24606,17 +24634,8 @@ msgstr "Liste di prelievo al rilascio disattivate"
 msgid "Picking lists on release enabled"
 msgstr "Liste di prelievo al rilascio attivate"
 
-msgid "Picking more of an untracked item than the location has in stock is refused: the picker corrects the count, or marks the line Short. When off, on-hand goes below zero until the count is reconciled."
-msgstr "Non si può prelevare più di un articolo non tracciato di quanto l'ubicazione ha in giacenza: l'addetto corregge il conteggio oppure segna la riga come incompleta. Se disattivato, la giacenza scende sotto zero fino alla riconciliazione del conteggio."
-
 msgid "Picking offers tracked entities earliest-expiry-first, so the soonest-to-expire stock leaves first by default."
 msgstr "Il prelievo offre le entità tracciate con scadenza più prossima per prima, quindi la giacenza prossima alla scadenza esce per prima per impostazione predefinita."
-
-msgid "Picks beyond stock are now allowed"
-msgstr "I prelievi oltre la giacenza ora sono consentiti"
-
-msgid "Picks beyond stock are now blocked"
-msgstr "I prelievi oltre la giacenza ora sono bloccati"
 
 msgid "Pieces per run. Leave empty for no limit."
 msgstr "Pezzi per corsa. Lasciare vuoto per nessun limite."
@@ -25867,8 +25886,14 @@ msgstr "Ordine di acquisto per {supplierName}"
 msgid "Purchase Order Force Delete"
 msgstr "Eliminazione forzata ordine di acquisto"
 
+msgid "Purchase order ID"
+msgstr "ID ordine di acquisto"
+
 msgid "Purchase Order ID"
 msgstr "ID Ordine di Acquisto"
+
+msgid "Purchase order line"
+msgstr ""
 
 msgid "Purchase Order Line"
 msgstr "Riga di Ordine di Acquisto"
@@ -25920,6 +25945,9 @@ msgstr "Quantità Acquisto"
 
 msgid "Purchase receipts"
 msgstr "Entrate merci"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Reso di acquisto"
@@ -26499,9 +26527,6 @@ msgstr "Leggi tutto — cosa Carbon farà e non farà per la tua configurazione.
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Leggi tutto. Quando è corretto, firma in fondo. È la dichiarazione a cui il tuo accordo commerciale fa riferimento, senza prezzi o termini legali qui."
-
-msgid "Readable"
-msgstr "Leggibile"
 
 msgid "Readable ID"
 msgstr "ID leggibile"
@@ -27686,6 +27711,9 @@ msgstr "Sostituisce l'istantanea revisionata con i dati attuali dell'ordine di p
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "La sostituzione del PDF rimuove tutti i posizionamenti dei palloni su questo documento. Le righe caratteristiche e i loro valori rimangono; puoi posizionare di nuovo i palloni sul nuovo disegno."
+
+msgid "Replenish"
+msgstr "Rifornisci"
 
 msgid "Replenishment"
 msgstr "Rifornimento"
@@ -28936,6 +28964,9 @@ msgstr "Ordine di vendita"
 
 msgid "Sales Order"
 msgstr "Ordine di vendita"
+
+msgid "Sales order ID"
+msgstr "ID ordine di vendita"
 
 msgid "Sales Order ID"
 msgstr "ID Ordine di Vendita"
@@ -30622,6 +30653,9 @@ msgstr "Impostazioni di durata di conservazione e scadenza aggiornate"
 msgid "Shelf Life Start Process"
 msgstr "Processo di inizio della durata di conservazione"
 
+msgid "Shelf Life Type"
+msgstr "Tipo di durata di conservazione"
+
 msgid "Shelf-Life"
 msgstr "Durata di Conservazione"
 
@@ -31402,14 +31436,14 @@ msgstr "Documento di origine"
 msgid "Source Document"
 msgstr "Documento di Origine"
 
+msgid "Source document ID"
+msgstr "ID documento di origine"
+
 msgid "Source Document ID"
 msgstr "ID Documento Origine"
 
 msgid "Source Document Number"
 msgstr "Numero Documento di Origine"
-
-msgid "Source document readable"
-msgstr "Documento di origine leggibile"
 
 msgid "Source Document Type"
 msgstr "Tipo Documento di Origine"
@@ -31815,6 +31849,9 @@ msgstr "Trasferimento di giacenza"
 
 msgid "Stock Transfer"
 msgstr "Trasferimento giacenza"
+
+msgid "Stock transfer ID"
+msgstr "ID trasferimento di giacenza"
 
 msgid "Stock Transfer ID"
 msgstr "ID Trasferimento Magazzino"
@@ -33879,6 +33916,9 @@ msgstr "Il saldo lavori in corso dell'ordine di produzione si sposta su questo a
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "Il tipo di rettifica che questa regola applica — sconto, sovrapprezzo o forzatura fissa; combinato con il tipo di importo per calcolare il delta effettivo su ogni riga."
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "Il tipo di archiviazione di cui questo articolo ha bisogno, ad esempio refrigerato o pericoloso. Le regole di archiviazione lo usano per decidere quali unità di stoccaggio possono contenere l'articolo."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Il tipo di valore che questo attributo accetta (testo, numero, data, booleano, elenco); bloccato dopo che l'attributo ha valori registrati."
@@ -36857,9 +36897,9 @@ msgstr "Caricato: {0}"
 msgid "Uploading"
 msgstr "Caricamento in corso"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Caricamento {0}"
 
@@ -38745,7 +38785,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Non hai ancora creato alcun contatto."
 
 msgid "You haven't requested anything yet"
-msgstr "Non hai ancora richiesto nulla"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Mantieni l'unità nei tuoi registri e la ammortizzi. L'affitto è ricavi man mano che vengono guadagnati."

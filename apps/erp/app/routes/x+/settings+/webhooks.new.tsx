@@ -8,6 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { upsertWebhook } from "@carbon/ee/webhooks.server";
 import { validationError, validator } from "@carbon/form";
+import { checkWebhookUrl } from "@carbon/jobs/url-guard";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -41,6 +42,13 @@ export async function action({ request }: ActionFunctionArgs) {
 
   if (validation.error) {
     return validationError(validation.error);
+  }
+
+  // Delivery refuses a private address; say so while the URL is on screen. A
+  // failed lookup may pass later, so it does not block the save.
+  const urlVerdict = await checkWebhookUrl(validation.data.url);
+  if (!urlVerdict.ok && !urlVerdict.retryable) {
+    return validationError({ fieldErrors: { url: urlVerdict.reason } });
   }
 
   const createWebhook = await upsertWebhook(client, {

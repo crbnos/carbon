@@ -194,9 +194,9 @@ export async function completeRampConnect(args: {
  * Which system Ramp reports as holding its accounting connection, or
  * undefined for both "no peer" and "Carbon could not tell": the caller must
  * not record a guess either way. Whether a token without `accounting:write`
- * may read this at all is open (`.ai/plans/implemented/2026-09-23-spend-push-only-mode.md`),
- * and recording "no peer" from a 403 would make every push-only install
- * report itself broken. The healthcheck re-reads it live.
+ * may read this at all is open, and recording "no peer" from a 403 would make
+ * every push-only install report itself broken. The healthcheck re-reads it
+ * live.
  *
  * Never throws: the grant is valid by now, and failing the connect over an
  * informational read would strand it.

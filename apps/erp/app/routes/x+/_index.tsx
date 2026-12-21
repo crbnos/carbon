@@ -346,7 +346,7 @@ function OnboardAgentWidget({ dismissed: initial }: { dismissed: boolean }) {
   if (dismissed) return null;
 
   const handleCopy = () => {
-    copyToClipboard(buildAgentSetupMessage(getAppUrl()), () => {
+    void copyToClipboard(buildAgentSetupMessage(getAppUrl()), () => {
       toast.success(t`Copied setup prompt to your clipboard`);
     });
   };

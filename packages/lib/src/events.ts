@@ -1255,13 +1255,14 @@ export type Events = {
   };
 
   // Invoice automation: post (and email) one drafted recurring invoice.
-  // Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part II
   "carbon/invoice.automate": {
     data: {
       companyId: string;
       invoiceId: string;
       /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
+      /** Set for a contract's invoices, so they post one at a time. */
+      contractId?: string;
     };
   };
 

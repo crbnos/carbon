@@ -349,7 +349,7 @@ export function memoKeepsStoredTaxRate(
 }
 
 /**
- * The one decision for a memo's stored amounts (spec "Memo tax"), shared by
+ * The one decision for a memo's stored amounts, shared by
  * `upsertMemo` and `MemoForm` so the form shows what a save stores. Stored tax
  * is never dropped silently:
  *

@@ -5,7 +5,7 @@ description: 'Use to "explain this spec/plan", "make it readable" or "visualize 
 
 # explain — turn a spec or plan into a page a human can understand fast
 
-Input: one markdown file in `.ai/specs/`, `.ai/plans/` or `.ai/research/`. Output: `{same path}.html` beside it — one self-contained file that lives and goes with its source (a plan's page is deleted with the plan before the PR is ready). The page explains the source. It never adds to it or replaces it: `/plan` and `/execute` keep reading the `.md`.
+Input: one markdown file in `.ai/specs/`, `.ai/plans/` or `.ai/research/`. Output: `{same path}.html` beside it — one self-contained file, git-ignored like its source: send the page itself to share it. The page explains the source. It never adds to it or replaces it: `/plan` and `/execute` keep reading the `.md`.
 
 The idea (from Andrej Karpathy): as agents write more of the work, humans spend more time understanding it. Three layers help, in order: controlled plain writing (STE-80), a diagram, and an interactive page. This skill produces all three in one file.
 
@@ -210,7 +210,7 @@ done
 # Expected: no output. Each STALE line names a page to regenerate.
 ```
 
-For each stale page, run this skill again on its source. When a spec moves to `.ai/specs/implemented/`, move its `.html` too and update the source path in the meta, the kicker and the footer.
+For each stale page, run this skill again on its source.
 
 ## Failure → action
 

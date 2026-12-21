@@ -20,6 +20,7 @@ export const jobStatus = /* @__PURE__ */ defineMachine<
   | "reopenable"
   | "locked"
   | "active"
+  | "issuable"
 >({
   table: "job",
   column: "status",
@@ -57,6 +58,7 @@ export const jobStatus = /* @__PURE__ */ defineMachine<
     cancellable: ["Draft", "Ready", "In Progress", "Paused", "Planned"],
     reopenable: ["Completed", "Cancelled"],
     locked: ["Completed", "Cancelled", "Closed"],
-    active: ["Ready", "In Progress", "Paused"]
+    active: ["Ready", "In Progress", "Paused"],
+    issuable: ["Planned", "Ready", "In Progress", "Paused"]
   }
 });

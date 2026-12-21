@@ -104,7 +104,7 @@ export function TestRunPanel() {
                   compacted={false}
                   stepsPurged={false}
                   truncated={result.truncated}
-                  recordNames={{}}
+                  recordNames={result.recordNames}
                 />
               </>
             )

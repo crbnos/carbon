@@ -23,7 +23,7 @@ cd tests && pnpm exec vitest list integration/workflows/update integration/workf
 
 - Routing an action: `createWorkflowServices` (`actions/services.ts`). It routes off the catalog through `getActionRoute`, never off the shape of the id.
 - Updating a record: `runUpdateAction` (`actions/update.ts`). Its order is the contract: entity, record, record in this company, values, every foreign key in this company, then the write.
-- Creating a record: `runCreateAction`, through `getWorkflowDispatch`.
+- Creating a record: `runCreateAction`, through `getWorkflowDispatch`. The step's summary is the `summary` the operation returns, else "Created {id}.". `job.issueMaterial` uses this route: it calls `issueItemToJob` (production) and reports what it issued.
 - Operations: `runOperation`; each needs a declaration in `WORKFLOW_OPERATIONS` and an entry in `COMPUTATIONS`.
 - The Find step: `runSearch` (`actions/search.ts`).
 - Outbound calls: `runWebhookAction`, `checkOutboundUrl`, `guardedLookup`.
@@ -36,7 +36,7 @@ cd tests && pnpm exec vitest list integration/workflows/update integration/workf
 - Company membership — `user` has no `companyId`; it belongs through `userToCompany` (`COMPANY_MEMBERSHIP`). Every company-scoped read goes through `selectInCompany`. `user` RLS shows every user who shares any company with the reader, so the company filter is the only fence.
 - Recipient — a role is a group, and each user has an identity group with their own id, so `notify` sends to groups only. In-app is always added; the builder shows it ticked and disabled.
 - The webhook action — an outbound https call from a workflow, guarded, with no signing (a customer adds an auth header). Header values are masked in run history by `redactForLog`.
-- The SSRF guard — two layers: `checkOutboundUrl` before the call, and `guardedLookup` on the dispatcher the socket itself resolves with, so the address approved is the address dialled. A literal IP skips the second layer, which is why the first must stay.
+- The SSRF guard — two layers: `checkOutboundUrl` before the call, and `guardedLookup` on the dispatcher the socket itself resolves with, so the address approved is the address dialled. A literal IP skips the second layer, which is why the first must stay. Both layers take the install's allow-list (`WEBHOOK_ALLOWED_PRIVATE_ADDRESSES`, `parsePrivateAllowList`; ignored on Cloud): an IP or CIDR entry opens its addresses, a host name entry opens what that name resolves to except loopback. Link-local, cloud metadata and reserved addresses (`NEVER`) stay closed whatever is listed. The list is install-level only; never make it a company setting.
 - Three webhooks — the workflow action (`actions/webhook.ts`), the event-system `WEBHOOK` handler (signed, http allowed, retried; see `.claude/rules/event-system.md`) and inbound integration routes (`apps/erp/app/routes/api+/webhook.*`). The first two share only the guard.
 
 ## Never
@@ -63,8 +63,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
-- `.ai/specs/implemented/2026-07-31-workflows-builder-ux-overhaul.md` (the webhook action's inputs)
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
 
 ## Code outside this folder

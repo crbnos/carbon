@@ -329,6 +329,7 @@ import {
   ResizablePanelGroup
 } from "./Resizable";
 import { type MentionAttrs, RichText } from "./RichText";
+import { ScanConfirmation } from "./ScanConfirmation";
 import { ScrollArea, ScrollBar } from "./ScrollArea";
 import {
   Select,
@@ -736,6 +737,7 @@ export {
   ResizablePanelGroup,
   RichTextView,
   reactNodeToString,
+  ScanConfirmation,
   ScrollArea,
   ScrollBar,
   Select,

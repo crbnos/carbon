@@ -11,6 +11,7 @@ import {
   isShippableEntityStatus,
   type NonNettableUnit,
   nonNettableSource,
+  receiptLinesMissingDefaultBin,
   shippableEntityStatuses,
   trackedEntityItemFilter,
   trackedEntityItemId,
@@ -281,5 +282,60 @@ describe("trackedEntityItemFilter", () => {
 
   it("leaves another operator to the column filter", () => {
     expect(trackedEntityItemFilter("neq", "item-1")).toBeNull();
+  });
+});
+
+describe("receiptLinesMissingDefaultBin", () => {
+  const facts = {
+    defaults: new Set(["item_rm100:loc_main"]),
+    nonInventory: new Set(["item_ni"]),
+    readableIds: new Map([
+      ["item_rm100", "RM-100"],
+      ["item_ni", "NI-1"]
+    ])
+  };
+  const line = {
+    itemId: "item_rm100",
+    locationId: "loc_main",
+    storageUnitId: null,
+    receivedQuantity: 5
+  };
+
+  it("a line with no bin refuses when its item has a default bin there", () => {
+    expect(receiptLinesMissingDefaultBin([line, line], facts)).toEqual([
+      "RM-100"
+    ]);
+    expect(
+      receiptLinesMissingDefaultBin([{ ...line, storageUnitId: "su_1" }], facts)
+    ).toEqual([]);
+  });
+
+  it("a Non-Inventory line passes", () => {
+    const defaults = new Set([...facts.defaults, "item_ni:loc_main"]);
+    expect(
+      receiptLinesMissingDefaultBin([{ ...line, itemId: "item_ni" }], {
+        ...facts,
+        defaults
+      })
+    ).toEqual([]);
+  });
+
+  it("a line with quantity 0 passes", () => {
+    expect(
+      receiptLinesMissingDefaultBin(
+        [
+          { ...line, receivedQuantity: 0 },
+          { ...line, receivedQuantity: "0" },
+          { ...line, receivedQuantity: null }
+        ],
+        facts
+      )
+    ).toEqual([]);
+  });
+
+  it("a default at another location does not count", () => {
+    expect(
+      receiptLinesMissingDefaultBin([{ ...line, locationId: "loc_b" }], facts)
+    ).toEqual([]);
   });
 });

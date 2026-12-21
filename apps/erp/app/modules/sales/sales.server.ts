@@ -4645,7 +4645,7 @@ export const createContract = defineServiceFn({
           }
         : posted;
 
-    // Spec decision 17: suggested from the customer's previous contracts, and
+    // Suggested from the customer's previous contracts, and
     // editable afterwards. A type the input set is kept.
     let contractType = data.contractType;
     if (!contractType) {
@@ -6132,8 +6132,8 @@ export const deliverRentalUnit = defineServiceFn({
  * Deliver a part CLIN.
  *
  * @remarks
- * Opens the contract's Draft delivery with this line on it, or makes one
- * (spec section 10.4): the line at what its jobs completed and it has not
+ * Opens the contract's Draft delivery with this line on it, or makes one:
+ * the line at what its jobs completed and it has not
  * delivered yet. The part moves no stock; its job consumed it to the
  * project.
  *
@@ -8750,13 +8750,13 @@ export const updateCustomer = defineServiceFn({
     .looseObject({
       readableId: z.string().optional(),
       name: z.string().min(1),
-      customerStatusId: z.string().optional(),
-      customerTypeId: z.string().optional(),
-      accountManagerId: z.string().optional(),
-      currencyCode: z.string().optional(),
+      customerStatusId: z.string().nullable().optional(),
+      customerTypeId: z.string().nullable().optional(),
+      accountManagerId: z.string().nullable().optional(),
+      currencyCode: z.string().nullable().optional(),
       taxPercent: z.number().min(0).max(1),
-      salesContactId: z.string().optional(),
-      website: z.string().optional(),
+      salesContactId: z.string().nullable().optional(),
+      website: z.string().nullable().optional(),
       partNumberDisplay: z
         .enum(PART_NUMBER_DISPLAYS)
         .describe(
@@ -8889,11 +8889,15 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
  * Change a customer contact's details.
  *
  * @remarks
- * A field left out keeps its stored value; a blank one clears it. Refused
- * when the contact has no email and the company requires one.
+ * A field left out keeps its stored value; null clears it. Refused
+ * when the contact would have neither a name nor an email, or no email while
+ * the company requires one, or when the location is not one of the customer's.
  *
  * @param contactId - The contact record to change, not the customer
  *   contact link.
+ * @param customerContactId - The customer contact link to change, for a
+ *   contact linked to several customers. Left out, a location is saved for
+ *   its own customer, and custom fields without a location for every one.
  * @param contact - The person: name, title, email and phone numbers.
  *
  * @mcp
@@ -8901,22 +8905,24 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
 export const updateCustomerContact = defineServiceFn({
   input: z.looseObject({
     contactId: z.string(),
+    customerContactId: z.string().optional(),
     contact: z.looseObject({
       id: z.string().optional(),
       contactId: z.string().optional(),
-      firstName: z.string().optional(),
-      lastName: z.string().optional(),
-      title: z.string().optional(),
+      firstName: z.string().nullable().optional(),
+      lastName: z.string().nullable().optional(),
+      title: z.string().nullable().optional(),
       // Blank means no email: stored as NULL, never ''.
       email: z
         .string()
         .trim()
         .transform((v) => v || null)
+        .nullable()
         .optional(),
-      mobilePhone: z.string().optional(),
-      homePhone: z.string().optional(),
-      workPhone: z.string().optional(),
-      notes: z.string().optional(),
+      mobilePhone: z.string().nullable().optional(),
+      homePhone: z.string().nullable().optional(),
+      workPhone: z.string().nullable().optional(),
+      notes: z.string().nullable().optional(),
       customerLocationId: z.string().optional()
     }),
     customerLocationId: z.string().optional(),
@@ -8925,18 +8931,10 @@ export const updateCustomerContact = defineServiceFn({
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
     const companyId = ctx.company.id;
-    const refused = await service.customerContactRefusal(
-      ctx.asCaller.supabase,
-      {
-        contactId: input.contactId,
-        companyId,
-        contact: input.contact
-      }
-    );
-    if (refused) return unwrap(ctx, { data: null, error: refused });
     const settled = await ctx.transaction((tx) =>
       service.updateCustomerContact(tx.asSystem.pg, companyId, {
         contactId: input.contactId,
+        customerContactId: input.customerContactId,
         contact: input.contact,
         customerLocationId: input.customerLocationId,
         customFields: input.customFields
@@ -8965,12 +8963,12 @@ export const updateCustomerLocation = defineServiceFn({
     addressId: z.string(),
     name: z.string(),
     address: z.looseObject({
-      addressLine1: z.string().optional(),
-      addressLine2: z.string().optional(),
-      city: z.string().optional(),
-      stateProvince: z.string().optional(),
-      countryCode: z.string().optional(),
-      postalCode: z.string().optional()
+      addressLine1: z.string().nullable().optional(),
+      addressLine2: z.string().nullable().optional(),
+      city: z.string().nullable().optional(),
+      stateProvince: z.string().nullable().optional(),
+      countryCode: z.string().nullable().optional(),
+      postalCode: z.string().nullable().optional()
     }),
     taxCodeId: z
       .string()
@@ -9026,10 +9024,10 @@ export const updateCustomerLocation = defineServiceFn({
 export const updateCustomerPayment = defineServiceFn({
   input: z.looseObject({
     customerId: z.string().min(1),
-    invoiceCustomerId: z.string().optional(),
-    invoiceCustomerLocationId: z.string().optional(),
-    invoiceCustomerContactId: z.string().optional(),
-    paymentTermId: z.string().optional()
+    invoiceCustomerId: z.string().nullable().optional(),
+    invoiceCustomerLocationId: z.string().nullable().optional(),
+    invoiceCustomerContactId: z.string().nullable().optional(),
+    paymentTermId: z.string().nullable().optional()
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
@@ -9056,10 +9054,10 @@ export const updateCustomerPayment = defineServiceFn({
 export const updateCustomerShipping = defineServiceFn({
   input: z.looseObject({
     customerId: z.string().min(1),
-    shippingCustomerId: z.string().optional(),
-    shippingCustomerLocationId: z.string().optional(),
-    shippingCustomerContactId: z.string().optional(),
-    shippingMethodId: z.string().optional(),
+    shippingCustomerId: z.string().nullable().optional(),
+    shippingCustomerLocationId: z.string().nullable().optional(),
+    shippingCustomerContactId: z.string().nullable().optional(),
+    shippingMethodId: z.string().nullable().optional(),
     incoterm: z
       .enum([
         "EXW",
@@ -9074,8 +9072,9 @@ export const updateCustomerShipping = defineServiceFn({
         "DPU",
         "DDP"
       ])
+      .nullable()
       .optional(),
-    incotermLocation: z.string().optional()
+    incotermLocation: z.string().nullable().optional()
   }),
   permission: { "sales.customers": "Edit" },
   async run(ctx, input) {
@@ -9102,9 +9101,9 @@ export const updateCustomerShipping = defineServiceFn({
 export const updateCustomerTax = defineServiceFn({
   input: z.looseObject({
     customerId: z.string().min(1),
-    taxId: z.string().optional(),
-    vatNumber: z.string().optional(),
-    eori: z.string().optional(),
+    taxId: z.string().nullable().optional(),
+    vatNumber: z.string().nullable().optional(),
+    eori: z.string().nullable().optional(),
     taxExempt: z.boolean().optional(),
     taxExemptionReason: z
       .enum([
@@ -9121,7 +9120,7 @@ export const updateCustomerTax = defineServiceFn({
       ])
       .nullable()
       .optional(),
-    taxExemptionCertificateNumber: z.string().optional(),
+    taxExemptionCertificateNumber: z.string().nullable().optional(),
     taxExemptionCertificatePath: z.string().nullable().optional()
   }),
   permission: { "sales.customers": "Edit" },
@@ -12249,7 +12248,7 @@ export const getContractLine = defineServiceFn({
  *
  * @remarks
  * The job is charged to the task the user picks under the line's project
- * and linked to the CLIN (spec section 10.2). It consumes to the project and
+ * and linked to the CLIN. It consumes to the project and
  * gets its own Make to Order plan line on the task, so the user sets nothing
  * but the task, quantity, due date and location. Only a line that names a
  * part, on an Active contract.
