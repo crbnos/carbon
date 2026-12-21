@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { CameraStatus } from "#/utils/camera";
 import { startCamera } from "#/utils/camera";
@@ -18,7 +18,9 @@ export function useCameraStream(onLive?: () => void) {
   const videoElement = useRef<HTMLVideoElement | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const onLiveRef = useRef(onLive);
-  onLiveRef.current = onLive;
+  useEffect(() => {
+    onLiveRef.current = onLive;
+  });
 
   const videoRef = useCallback((video: HTMLVideoElement | null) => {
     stopRef.current?.();

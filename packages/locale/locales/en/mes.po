@@ -777,6 +777,9 @@ msgstr "By signing in, you agree to the <0>Terms of Service</0> and <1>Privacy P
 msgid "By?"
 msgstr "By?"
 
+msgid "Camera Scanning"
+msgstr "Camera Scanning"
+
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -4047,8 +4050,8 @@ msgstr "The accent color used across Carbon."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "The browser blocked the camera. Allow camera access in the address bar and try again."
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "The camera is not sending a picture. Try again."

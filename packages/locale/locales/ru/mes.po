@@ -777,6 +777,9 @@ msgstr "Выполняя вход, вы соглашаетесь с <0>Усло�
 msgid "By?"
 msgstr "Кем?"
 
+msgid "Camera Scanning"
+msgstr "Сканирование камерой"
+
 msgid "Cancel"
 msgstr "Отмена"
 
@@ -4047,8 +4050,8 @@ msgstr "Цвет акцента, используемый во всём Carbon."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в адресной строке и повторите попытку или выберите файл."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в адресной строке и повторите попытку."
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "Браузер заблокировал камеру. Разрешите доступ к камере в настройках браузера или устройства и повторите попытку."
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "Камера не передаёт изображение. Повторите попытку."

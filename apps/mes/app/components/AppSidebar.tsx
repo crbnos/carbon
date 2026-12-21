@@ -188,9 +188,9 @@ export function AppSidebar({
           locations={locations}
           pinnedInUser={pinnedInUser}
         >
-          <CameraScanNavItem />
           {timeCard}
           {tools}
+          <CameraScanNavItem />
         </MoreSheet>
       </>
     );
@@ -210,9 +210,11 @@ export function AppSidebar({
           canSwitch={!(consoleMode && pinnedInUser)}
         />
       }
-      sticky={<CameraScanNavItem />}
       footer={
         <>
+          {/* In the footer, which never scrolls: the list is longer than a
+              tablet is tall. First, so the rows below it stay put. */}
+          <CameraScanNavItem />
           <BackToErpLink />
           {timeCard}
           <UserNav

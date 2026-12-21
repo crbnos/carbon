@@ -777,6 +777,9 @@ msgstr "Mit der Anmeldung stimmen Sie den <0>Nutzungsbedingungen</0> und der <1>
 msgid "By?"
 msgstr "Von?"
 
+msgid "Camera Scanning"
+msgstr "Kamera-Scan"
+
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -4047,8 +4050,8 @@ msgstr "Die in Carbon verwendete Akzentfarbe."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Der Browser hat die Kamera blockiert. Erlauben Sie den Kamerazugriff in der Adressleiste und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "Der Browser hat die Kamera blockiert. Erlauben Sie den Kamerazugriff in der Adressleiste und versuchen Sie es erneut."
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "Der Browser hat die Kamera blockiert. Erlauben Sie den Kamerazugriff in den Browser- oder Geräteeinstellungen und versuchen Sie es erneut."
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "Die Kamera sendet kein Bild. Versuchen Sie es erneut."

@@ -25,6 +25,20 @@ In console mode an operator identifies themselves with a **4-digit PIN**, not a 
 A shared station is meant to hand off. **"Switch Operator"** re-prompts for a PIN so the next person takes over, and **"Pin Out"** clears the current operator. Ending the shift also pins out automatically. The PIN identifies *who did the work*; it is not a substitute for the person's real account. While an operator is pinned in, the station acts with that operator's own access levels, not the signed-in account's: a manager who pins in can use manager actions such as **Complete all steps**, and an operator pinned in on a manager's station cannot.
 </Callout>
 
+### Scanning with the camera
+
+A tablet, phone or laptop with a camera can scan without a hand-held scanner. **"Camera Scanning"** is off until someone turns it on for the device.
+
+<Steps>
+  <Step>Open the account menu, or **"More"** on a phone, and turn on **"Camera Scanning"**. The switch shows only when the browser reports a camera and the MES is served over HTTPS.</Step>
+  <Step>Choose **"Scan"** near the bottom of the sidebar (in **"More"** on a phone), or the camera button in a serial or batch field of the issue dialog.</Step>
+  <Step>Allow the camera when the browser asks, and hold one label inside the frame.</Step>
+</Steps>
+
+Carbon handles the code as a hand-held scanner's scan: a start label starts the timer, and a serial fills its field. With two codes in the frame it reads neither and asks for one.
+
+The device remembers the switch after sign-out, for everyone who uses it. Clearing the browser's data turns it off.
+
 ## The operations board
 
 Released work appears on the **Schedule** board, with one column per <Term>work center</Term>. Each column lists queued <Term id="job-operation">operations</Term> by dispatch priority; the first card is the next scheduled operation.

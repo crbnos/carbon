@@ -85,7 +85,9 @@ function useDecodeLoop(
 ): boolean {
   const [crowded, setCrowded] = useState(false);
   const onDetectRef = useRef(onDetect);
-  onDetectRef.current = onDetect;
+  useEffect(() => {
+    onDetectRef.current = onDetect;
+  });
 
   useEffect(() => {
     if (!read) return;
@@ -187,7 +189,9 @@ function CameraScannerBody({
             <div
               aria-hidden
               style={RETICLE_STYLE}
-              className="pointer-events-none absolute rounded-xl border-2 border-white/80"
+              // The shade outside it shows the frame on white paper, where a
+              // white line alone disappears.
+              className="pointer-events-none absolute rounded-xl border-2 border-white shadow-[0_0_0_100vmax_rgb(0_0_0/0.45)]"
             />
           )}
           {crowded && (
@@ -223,7 +227,7 @@ function CameraScannerBody({
                 {status === "denied" ? (
                   <Trans>
                     The browser blocked the camera. Allow camera access in the
-                    address bar and try again.
+                    browser or device settings and try again.
                   </Trans>
                 ) : status === "busy" ? (
                   <Trans>

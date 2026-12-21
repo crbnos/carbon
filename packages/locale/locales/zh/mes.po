@@ -777,6 +777,9 @@ msgstr "登录即表示您同意<0>服务条款</0>和<1>隐私政策。</1>"
 msgid "By?"
 msgstr "谁？"
 
+msgid "Camera Scanning"
+msgstr "摄像头扫描"
+
 msgid "Cancel"
 msgstr "取消"
 
@@ -4047,8 +4050,8 @@ msgstr "整个 Carbon 中使用的强调色。"
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "浏览器已阻止摄像头。请在地址栏中允许摄像头访问后重试，或改为选择文件。"
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "浏览器已阻止摄像头。请在地址栏中允许摄像头访问后重试。"
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "浏览器阻止了摄像头。请在浏览器或设备设置中允许使用摄像头，然后重试。"
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "摄像头没有传送画面。请重试。"

@@ -777,6 +777,9 @@ msgstr "Al iniciar sesión, acepta los <0>Términos de servicio</0> y la <1>Pol�
 msgid "By?"
 msgstr "¿Por quién?"
 
+msgid "Camera Scanning"
+msgstr "Escaneo con cámara"
+
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -4047,8 +4050,8 @@ msgstr "El color de acento utilizado en toda Carbon."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "El navegador bloqueó la cámara. Permita el acceso a la cámara en la barra de direcciones e inténtelo de nuevo, o elija un archivo en su lugar."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "El navegador bloqueó la cámara. Permita el acceso a la cámara en la barra de direcciones e inténtelo de nuevo."
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "El navegador bloqueó la cámara. Permita el acceso a la cámara en los ajustes del navegador o del dispositivo e inténtelo de nuevo."
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "La cámara no envía imagen. Inténtelo de nuevo."

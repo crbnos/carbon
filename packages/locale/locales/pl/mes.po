@@ -777,6 +777,9 @@ msgstr "Logując się, akceptujesz <0>Regulamin</0> i <1>Politykę prywatności.
 msgid "By?"
 msgstr "Przez?"
 
+msgid "Camera Scanning"
+msgstr "Skanowanie kamerą"
+
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -4047,8 +4050,8 @@ msgstr "Kolor akcentu używany w Carbon."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Przeglądarka zablokowała kamerę. Zezwól na dostęp do kamery na pasku adresu i spróbuj ponownie lub zamiast tego wybierz plik."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "Przeglądarka zablokowała kamerę. Zezwól na dostęp do kamery na pasku adresu i spróbuj ponownie."
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "Przeglądarka zablokowała kamerę. Zezwól na dostęp do kamery w ustawieniach przeglądarki lub urządzenia i spróbuj ponownie."
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "Kamera nie przesyła obrazu. Spróbuj ponownie."

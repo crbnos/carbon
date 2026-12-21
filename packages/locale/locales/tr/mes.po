@@ -777,6 +777,9 @@ msgstr "Oturum açarak <0>Hizmet Şartları</0> ve <1>Gizlilik Politikası</1>'n
 msgid "By?"
 msgstr "Tarafından?"
 
+msgid "Camera Scanning"
+msgstr "Kamerayla Tarama"
+
 msgid "Cancel"
 msgstr "İptal"
 
@@ -4047,8 +4050,8 @@ msgstr "Carbon'da kullanılan vurgu rengi."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verip tekrar deneyin veya bunun yerine bir dosya seçin."
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verip tekrar deneyin."
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "Tarayıcı kamerayı engelledi. Tarayıcı veya cihaz ayarlarından kamera erişimine izin verip tekrar deneyin."
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "Kamera görüntü göndermiyor. Tekrar deneyin."

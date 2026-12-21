@@ -777,6 +777,9 @@ msgstr "साइन इन करके, आप <0>सेवा की शर�
 msgid "By?"
 msgstr "द्वारा?"
 
+msgid "Camera Scanning"
+msgstr "कैमरा स्कैनिंग"
+
 msgid "Cancel"
 msgstr "रद्द करें"
 
@@ -4047,8 +4050,8 @@ msgstr "Carbon में उपयोग किया जाने वाला 
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। एड्रेस बार में कैमरा एक्सेस की अनुमति दें और फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
-msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
-msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। एड्रेस बार में कैमरा एक्सेस की अनुमति दें और फिर से प्रयास करें।"
+msgid "The browser blocked the camera. Allow camera access in the browser or device settings and try again."
+msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। ब्राउज़र या डिवाइस की सेटिंग में कैमरे की अनुमति दें और फिर से कोशिश करें।"
 
 msgid "The camera is not sending a picture. Try again."
 msgstr "कैमरा कोई चित्र नहीं भेज रहा है। फिर से प्रयास करें।"
