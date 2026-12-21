@@ -330,6 +330,10 @@ msgstr "{0, plural, one {# 個の資産について} other {# 個の資産につ
 msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
 msgstr "{0, plural, one {この依頼の変更 # 件は表示またはマージできません。} other {この依頼の変更 # 件は表示またはマージできません。}}"
 
+#. placeholder {0}: kitParts.length
+msgid "{0, plural, one {Kit of # part} other {Kit of # parts}}"
+msgstr "{0, plural, other {# 部品のキット}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {# 日間不在に設定} other {# 日間不在に設定}}"
@@ -1805,9 +1809,6 @@ msgstr "{unmappedRequiredCount, plural, one {残りの # 個の必須勘定科�
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {残りの # 個の税コードをまずマップしてください。} other {残りの # 個の税コードをまずマップしてください。}}"
 
-msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr "未配置 {unplaced}：キットと一緒に出庫、どのステップでも使用しない"
-
 msgid "{unread} unread"
 msgstr "{unread}件未読"
 
@@ -1857,8 +1858,8 @@ msgstr "全体の %"
 msgid "% of Total"
 msgstr "総量比"
 
-msgid "→ Op {label} · {name}"
-msgstr "→ 工程 {label} · {name}"
+msgid "→ Op {op} · {name}"
+msgstr "→ 工程 {op} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -15848,6 +15849,9 @@ msgstr "得意先から"
 msgid "From date"
 msgstr "開始日"
 
+msgid "from kit {kit}"
+msgstr "キット {kit} から"
+
 msgid "From Location"
 msgstr "出発地"
 
@@ -16399,9 +16403,6 @@ msgstr "グレー"
 msgid "Green"
 msgstr "緑"
 
-msgid "Grid"
-msgstr "グリッド"
-
 msgid "Grid layout"
 msgstr "グリッドレイアウト"
 
@@ -16551,9 +16552,6 @@ msgstr "図面を非表示"
 
 msgid "Hide instructions"
 msgstr "作業指示を非表示"
-
-msgid "Hide kit parts"
-msgstr "キット部品を非表示"
 
 msgid "Hide lines"
 msgstr "明細を非表示"
@@ -20386,9 +20384,6 @@ msgstr "製法全体の材料"
 msgid "Materials Issued"
 msgstr "払出材料"
 
-msgid "Materials layout"
-msgstr "部品レイアウト"
-
 msgid "Materials missing a Pull From"
 msgstr "引き出し元未設定の材料"
 
@@ -22635,9 +22630,6 @@ msgstr "部品がありません"
 msgid "No parts changed."
 msgstr "部品に変更がありません。"
 
-msgid "No parts on this method."
-msgstr "この製法には部品がありません。"
-
 msgid "No parts or charges"
 msgstr "部品は変更されていません。"
 
@@ -23307,6 +23299,9 @@ msgstr "製造指図に属さない"
 
 msgid "Not on the page"
 msgstr "ページにありません"
+
+msgid "not placed: issued with the kit, used at no step"
+msgstr "未配置：キットと一緒に出庫、どのステップでも使用しない"
 
 msgid "Not posted"
 msgstr "未転記"
@@ -24056,9 +24051,6 @@ msgstr "工程 {aFrom} と工程 {bFrom} が番号を入れ替えます"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "工程 {from} は工程 {to} になります"
-
-msgid "Op {label}"
-msgstr "工程 {label}"
 
 msgid "Op {number}"
 msgstr "工程{number}"
@@ -32167,9 +32159,6 @@ msgstr "部品表エクスプローラーの行に品目IDを表示"
 msgid "Show keyboard shortcuts"
 msgstr "キーボードショートカットを表示"
 
-msgid "Show kit parts"
-msgstr "キット部品を表示"
-
 msgid "Show legend"
 msgstr "凡例を表示"
 
@@ -32914,10 +32903,6 @@ msgstr "ステップ {0} が {1} にドロップされました"
 
 msgid "Step {number}"
 msgstr "ステップ {number}"
-
-#. placeholder {0}: formatQuantity(share)
-msgid "Step {number} ×{0}"
-msgstr "ステップ {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "ステップ {step} · {name}"
@@ -38492,9 +38477,6 @@ msgstr "依頼の値を使用"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "請求書が Carbon に入力済みで、同じ請求書が Ramp にもある場合に使用します。次回の同期時に Carbon はその請求書とこの請求書を照合し、何も転記せずに Ramp 上で同期済みとマークします。その後、Ramp の支払いでこの請求書が支払われます。"
-
-msgid "Used at"
-msgstr "使用箇所"
 
 msgid "Used by"
 msgstr "で使用"

@@ -48,6 +48,7 @@ import { createPortal } from "react-dom";
 import {
   LuArrowDown,
   LuChevronRight,
+  LuCornerDownRight,
   LuCopy,
   LuEllipsis,
   LuGitFork,
@@ -61,10 +62,18 @@ import {
   LuEyeOff
 } from "react-icons/lu";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useShallow } from "zustand/react/shallow";
+import { useQuantityFormatter } from "~/hooks";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
 import { canWriteField } from "../../items.utils";
-import { MaterialsView } from "./MaterialsView";
+import {
+  IssuedQuantity,
+  MaterialFactsProvider,
+  MaterialMarks,
+  useMaterialFacts
+} from "./MaterialFacts";
+import type { KitPart } from "./materials-list";
 import { MethodFlow } from "./MethodFlow";
 import { nextSelection, useSelection } from "./selection";
 import {
@@ -92,8 +101,10 @@ import {
   type RowPlace,
   listedRows,
   rowsListedUnder,
+  rowValues,
   savedOperationLabel
 } from "./state/model";
+import { WhereUsed } from "./WhereUsed";
 
 /**
  * One grid for the whole list: the name, then a part's or tool's place and
@@ -124,7 +135,7 @@ const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
 const MATERIALS = "materials";
-/** The Materials tab's old name: `MaterialsView` opens it on Grid. */
+/** The Materials tab's old name, which old links still carry. */
 const WHERE_USED = "where-used";
 const FLOW = "flow";
 type ListView = "operations" | typeof MATERIALS | typeof FLOW;
@@ -781,13 +792,17 @@ export function MethodTree({
   const root = useMethodEditor((s) => s.root);
   const selectOne = useCallback((key: RowKey) => select([key]), [select]);
   // A Make part's own method, in the flow, with the way back to this view.
-  const openChild = (childMethodId: string) =>
-    navigate(
-      `${path.to.method(root.type, childMethodId)}?${new URLSearchParams({
-        view: FLOW,
-        from: `${location.pathname}${location.search}`
-      })}`
-    );
+  const here = `${location.pathname}${location.search}`;
+  const openChild = useCallback(
+    (childMethodId: string) =>
+      navigate(
+        `${path.to.method(root.type, childMethodId)}?${new URLSearchParams({
+          view: FLOW,
+          from: here
+        })}`
+      ),
+    [navigate, root.type, here]
+  );
 
   if (view === FLOW) {
     return (
@@ -803,16 +818,13 @@ export function MethodTree({
 
   if (view === MATERIALS) {
     return (
-      <MaterialsView
-        isDisabled={isDisabled}
-        onOpenChild={openChild}
-        header={
-          <>
-            {toolbar}
-            <ViewSwitch view={view} onChange={setView} />
-          </>
-        }
-      />
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
+          {toolbar}
+          <ViewSwitch view={view} onChange={setView} />
+        </div>
+        <WhereUsed isDisabled={isDisabled} />
+      </div>
     );
   }
 
@@ -832,34 +844,36 @@ export function MethodTree({
         </button>
       </div>
       <TreeDnd isDisabled={isDisabled}>
-        <div className={cn(GRID, "min-h-0 flex-1 overflow-auto pb-6")}>
-          <div
-            ref={treeRef}
-            role="tree"
-            aria-multiselectable
-            onKeyDown={onKeyDown}
-            className={cn(ROW, "content-start")}
-          >
-            {operations.map((opKey) => (
-              <Operation
-                key={opKey}
-                opKey={opKey}
-                open={!closed.has(opKey)}
+        <MaterialFactsProvider onOpenChild={openChild}>
+          <div className={cn(GRID, "min-h-0 flex-1 overflow-auto pb-6")}>
+            <div
+              ref={treeRef}
+              role="tree"
+              aria-multiselectable
+              onKeyDown={onKeyDown}
+              className={cn(ROW, "content-start")}
+            >
+              {operations.map((opKey) => (
+                <Operation
+                  key={opKey}
+                  opKey={opKey}
+                  open={!closed.has(opKey)}
+                  selected={selected}
+                  tabStop={tabStop}
+                  isDisabled={isDisabled}
+                  handlers={handlers}
+                />
+              ))}
+              <WholeMethod
                 selected={selected}
                 tabStop={tabStop}
                 isDisabled={isDisabled}
-                handlers={handlers}
+                onAdd={onAddMaterial}
+                onSelect={handlers.onSelect}
               />
-            ))}
-            <WholeMethod
-              selected={selected}
-              tabStop={tabStop}
-              isDisabled={isDisabled}
-              onAdd={onAddMaterial}
-              onSelect={handlers.onSelect}
-            />
+            </div>
           </div>
-        </div>
+        </MaterialFactsProvider>
       </TreeDnd>
     </div>
   );
@@ -1211,9 +1225,100 @@ const Step = memo(function Step({
         tabStop={tabStop}
         onSelect={onSelect}
       />
+      <StepKitUses stepKey={stepKey} onSelect={onSelect} />
     </>
   );
 });
+
+/**
+ * The kit parts a step takes from a kit line: read-only here, set in the
+ * step's panel. A click selects the kit.
+ */
+function StepKitUses({
+  stepKey,
+  onSelect
+}: {
+  stepKey: RowKey;
+  onSelect: RowHandlers["onSelect"];
+}) {
+  const uses = useMaterialFacts()?.kitUses.get(stepKey);
+  const labels = useLabels();
+  const kits = useMethodEditor(
+    useShallow((s) =>
+      (uses ?? []).map((use) => {
+        const row = s.model.rows.get(use.kit);
+        return row
+          ? text(rowValues(row, s.model.edits.get(use.kit)).itemId)
+          : "";
+      })
+    )
+  );
+  const formatQuantity = useQuantityFormatter();
+  if (!uses?.length) return null;
+  return (
+    <>
+      {uses.map((use, i) => {
+        const id = labels.items[use.itemId]?.readableIdWithRevision ?? "…";
+        const kit = labels.items[kits[i]]?.readableIdWithRevision ?? "…";
+        const quantity = formatQuantity(use.quantity);
+        return (
+          <SubLine
+            key={`${use.kit}:${use.itemId}`}
+            place="step"
+            onClick={(event) => onSelect(use.kit, event)}
+          >
+            <LuCornerDownRight aria-hidden className="size-3.5 shrink-0" />
+            <span className="shrink-0 font-mono text-foreground">{id}</span>
+            <span className="shrink-0 tabular-nums">×{quantity}</span>
+            <span className="truncate">
+              <Trans>from kit {kit}</Trans>
+            </span>
+          </SubLine>
+        );
+      })}
+    </>
+  );
+}
+
+/** A read-only line under a part or step: a kit part, or a step's use of one. */
+function SubLine({
+  place,
+  tone,
+  onClick,
+  children
+}: {
+  place: LinePlace;
+  tone?: string;
+  onClick?: (event: MouseEvent) => void;
+  children: ReactNode;
+}) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a shortcut to the kit row, which the keyboard reaches in the tree
+    <div
+      onClick={onClick}
+      className={cn(
+        ROW,
+        GUTTER,
+        "relative h-7 text-xs text-muted-foreground",
+        onClick && "cursor-pointer hover:bg-accent",
+        tone
+      )}
+    >
+      {place !== "method" && (
+        <span aria-hidden className={cn(RAIL, "top-0 bottom-0")} />
+      )}
+      <span
+        className={cn(
+          NAME,
+          "flex min-w-0 items-center gap-1.5",
+          place === "method" ? "pl-7" : "pl-[60px]"
+        )}
+      >
+        {children}
+      </span>
+    </div>
+  );
+}
 
 /** Where a part or tool row sits: under a step, under its operation, or on the whole method. */
 type LinePlace = "step" | "operation" | "method";
@@ -1409,37 +1514,125 @@ const Material = memo(function Material({
   const row = useRow(materialKey);
   const labels = useLabels();
   const linked = useLinkQuantity(step, materialKey);
+  const material = useMaterialFacts()?.rows.get(materialKey);
+  const [kitOpen, setKitOpen] = useState(false);
   if (!row) return null;
   const item = labels.items[text(row.values.itemId)];
   const id = item?.readableIdWithRevision ?? t`Choose a part`;
+  const kitParts = material?.kitParts?.length ? material.kitParts : null;
+  // A step's share of the line is its own; the job's issue is the line's.
+  const issued = !linked && material?.issued ? material : null;
   return (
-    <TreeRow
-      rowKey={materialKey}
-      label={id}
-      selected={selected}
-      tabStop={tabStop}
-      onSelect={onSelect}
-      className="h-8"
-      takes={place === "method" ? METHOD_TAKES : LINE_TAKES}
-      listedUnder={step}
-    >
-      <LineName
-        place={place}
-        icon={PART_ICON}
-        id={id}
-        name={item?.name}
+    <>
+      <TreeRow
+        rowKey={materialKey}
+        label={id}
         selected={selected}
-      />
-      <span className={META}>
-        <span className="min-w-12 text-right tabular-nums text-foreground">
-          {text(linked ?? row.values.quantity)}{" "}
-          {text(row.values.unitOfMeasureCode)}
+        tabStop={tabStop}
+        onSelect={onSelect}
+        className="h-8"
+        takes={place === "method" ? METHOD_TAKES : LINE_TAKES}
+        listedUnder={step}
+      >
+        <LineName
+          place={place}
+          icon={PART_ICON}
+          id={id}
+          name={item?.name}
+          selected={selected}
+        />
+        <span className={META}>
+          {kitParts && (
+            <button
+              type="button"
+              aria-expanded={kitOpen}
+              onClick={() => setKitOpen((open) => !open)}
+              className="flex shrink-0 items-center gap-0.5 rounded px-1 text-xs hover:bg-muted hover:text-foreground"
+            >
+              <Plural
+                value={kitParts.length}
+                one="Kit of # part"
+                other="Kit of # parts"
+              />
+              <LuChevronRight
+                aria-hidden
+                className={cn(
+                  "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                  kitOpen && "rotate-90"
+                )}
+              />
+            </button>
+          )}
+          {material && <MaterialMarks row={material} />}
+          <span className="min-w-12 text-right tabular-nums text-foreground">
+            {issued ? (
+              <IssuedQuantity row={issued} />
+            ) : (
+              <>
+                {text(linked ?? row.values.quantity)}{" "}
+                {text(row.values.unitOfMeasureCode)}
+              </>
+            )}
+          </span>
         </span>
-      </span>
-      <ChangeMark rowKey={materialKey} />
-    </TreeRow>
+        <ChangeMark rowKey={materialKey} />
+      </TreeRow>
+      {kitParts &&
+        kitOpen &&
+        kitParts.map((part) => (
+          <KitPartLines key={part.itemId} part={part} place={place} />
+        ))}
+    </>
   );
 });
+
+/** A kit part under its kit: each step that uses it, and what no step uses. */
+function KitPartLines({ part, place }: { part: KitPart; place: LinePlace }) {
+  const labels = useLabels();
+  const operations = useMaterialFacts()?.operations;
+  const formatQuantity = useQuantityFormatter();
+  const steps = useMethodEditor(
+    useShallow((s) =>
+      part.uses.map((use) => {
+        const row = s.model.rows.get(use.step);
+        return row
+          ? text(rowValues(row, s.model.edits.get(use.step)).name)
+          : "";
+      })
+    )
+  );
+  const id = labels.items[part.itemId]?.readableIdWithRevision ?? "…";
+  const unplaced = formatQuantity(part.unplaced);
+  return (
+    <>
+      {part.uses.map((use, i) => {
+        const op = use.operation ? (operations?.get(use.operation) ?? "") : "";
+        const name = steps[i];
+        const quantity = formatQuantity(use.quantity);
+        return (
+          <SubLine key={use.step} place={place}>
+            <span className="shrink-0 font-mono text-foreground">{id}</span>
+            <span className="shrink-0 tabular-nums">×{quantity}</span>
+            <span className="truncate">
+              <Trans>
+                → Op {op} · {name}
+              </Trans>
+            </span>
+          </SubLine>
+        );
+      })}
+      {part.unplaced > 0 && (
+        <SubLine place={place} tone={part.uses.length ? "text-amber-600" : ""}>
+          <span className="shrink-0 font-mono text-foreground">{id}</span>
+          <span className="shrink-0 tabular-nums">×{unplaced}</span>
+          <span className="truncate">
+            <Trans>not placed: issued with the kit, used at no step</Trans>
+          </span>
+        </SubLine>
+      )}
+    </>
+  );
+}
 
 const Tool = memo(function Tool({
   toolKey,

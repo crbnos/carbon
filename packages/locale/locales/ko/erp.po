@@ -330,6 +330,10 @@ msgstr "{0, plural, one {# 자산} other {# 자산}}"
 msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
 msgstr "{0, plural, one {이 요청의 #개 변경 사항은 표시하거나 병합할 수 없습니다.} other {이 요청의 #개 변경 사항은 표시하거나 병합할 수 없습니다.}}"
 
+#. placeholder {0}: kitParts.length
+msgid "{0, plural, one {Kit of # part} other {Kit of # parts}}"
+msgstr "{0, plural, other {부품 #개 키트}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {# 일 동안 결근 표시됨} other {# 일 동안 결근 표시됨}}"
@@ -1805,9 +1809,6 @@ msgstr "{unmappedRequiredCount, plural, one {먼저 # 남은 필수 계정을 �
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {먼저 남은 # 개의 세금 코드를 매핑하세요.} other {먼저 남은 # 개의 세금 코드를 매핑하세요.}}"
 
-msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr "{unplaced} 미배치: 키트와 함께 불출, 어떤 단계에서도 사용되지 않음"
-
 msgid "{unread} unread"
 msgstr "{unread} 미읽음"
 
@@ -1857,8 +1858,8 @@ msgstr "총계의 %"
 msgid "% of Total"
 msgstr "전체의 %"
 
-msgid "→ Op {label} · {name}"
-msgstr "→ 공정 {label} · {name}"
+msgid "→ Op {op} · {name}"
+msgstr "→ 공정 {op} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -15848,6 +15849,9 @@ msgstr "고객으로부터"
 msgid "From date"
 msgstr "시작일"
 
+msgid "from kit {kit}"
+msgstr "키트 {kit}에서"
+
 msgid "From Location"
 msgstr "출발 위치"
 
@@ -16399,9 +16403,6 @@ msgstr "회색"
 msgid "Green"
 msgstr "녹색"
 
-msgid "Grid"
-msgstr "그리드"
-
 msgid "Grid layout"
 msgstr "그리드 레이아웃"
 
@@ -16551,9 +16552,6 @@ msgstr "도면 숨기기"
 
 msgid "Hide instructions"
 msgstr "작업 지침 숨기기"
-
-msgid "Hide kit parts"
-msgstr "키트 부품 숨기기"
 
 msgid "Hide lines"
 msgstr "라인 숨기기"
@@ -20386,9 +20384,6 @@ msgstr "방법 전체의 품목"
 msgid "Materials Issued"
 msgstr "자재 출고"
 
-msgid "Materials layout"
-msgstr "자재 배치"
-
 msgid "Materials missing a Pull From"
 msgstr "출처가 없는 자재"
 
@@ -22635,9 +22630,6 @@ msgstr "부품 없음"
 msgid "No parts changed."
 msgstr "변경된 부품이 없습니다."
 
-msgid "No parts on this method."
-msgstr "이 방법에는 부품이 없습니다."
-
 msgid "No parts or charges"
 msgstr "부품 또는 비용 없음"
 
@@ -23307,6 +23299,9 @@ msgstr "작업 지시 미배정"
 
 msgid "Not on the page"
 msgstr "페이지에 없음"
+
+msgid "not placed: issued with the kit, used at no step"
+msgstr "미배치: 키트와 함께 불출, 어떤 단계에서도 사용되지 않음"
 
 msgid "Not posted"
 msgstr "전기되지 않음"
@@ -24056,9 +24051,6 @@ msgstr "공정 {aFrom}과 공정 {bFrom}이 번호를 맞바꿈"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "공정 {from}이 공정 {to}로 변경됨"
-
-msgid "Op {label}"
-msgstr "공정 {label}"
 
 msgid "Op {number}"
 msgstr "공정 {number}"
@@ -32167,9 +32159,6 @@ msgstr "BoM 탐색기 라인에 품목 ID 표시"
 msgid "Show keyboard shortcuts"
 msgstr "키보드 단축키 표시"
 
-msgid "Show kit parts"
-msgstr "키트 부품 표시"
-
 msgid "Show legend"
 msgstr "범례 표시"
 
@@ -32914,10 +32903,6 @@ msgstr "단계 {0}이(가) {1}에서 드롭되었습니다"
 
 msgid "Step {number}"
 msgstr "단계 {number}"
-
-#. placeholder {0}: formatQuantity(share)
-msgid "Step {number} ×{0}"
-msgstr "단계 {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "단계 {step} · {name}"
@@ -38492,9 +38477,6 @@ msgstr "요청의 값 사용"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "송장을 Carbon에 입력했고 같은 청구서가 Ramp에도 있을 때 사용하세요. 다음 동기화 때 Carbon은 해당 청구서를 이 송장과 대조하고, 아무것도 전기하지 않은 채 Ramp에서 동기화됨으로 표시합니다. 이후 Ramp에서 하는 지불이 이 송장을 결제합니다."
-
-msgid "Used at"
-msgstr "사용 위치"
 
 msgid "Used by"
 msgstr "사용처"

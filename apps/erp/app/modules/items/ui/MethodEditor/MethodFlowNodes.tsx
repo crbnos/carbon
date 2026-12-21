@@ -26,24 +26,20 @@ import {
   type ReactNode
 } from "react";
 import {
-  LuArrowDownToLine,
-  LuFactory,
-  LuMinus,
   LuNetwork,
   LuRotateCcw,
-  LuScanLine,
   LuTriangleAlert,
   LuTruck
 } from "react-icons/lu";
 import { OperationTypeIcon, ProcedureStepTypeIcon } from "~/components/Icons";
-import type { FlowOperation, FlowPart } from "./flow-input";
+import type { FlowOperation } from "./flow-input";
 import type { FlowNode } from "./flow-layout";
 import type { FlowWarningCode } from "./flow-warnings";
+import { ConsumptionMark } from "./MaterialFacts";
 import { useFlowEdgeLabel } from "./MethodFlowEdges";
 import { useSelection } from "./selection";
 import { useLabels } from "./state/hooks";
 import type { RowKey } from "./state/model";
-import { useConsumptionLabel } from "./useConsumptionLabel";
 
 /** A box's width; `MethodFlow` spaces the columns by it. */
 export const BOX_WIDTH = 260;
@@ -337,41 +333,6 @@ function ChangeMark({
 
 const MAX_PARTS = 4;
 
-const CONSUMPTION_ICONS = {
-  scan: LuScanLine,
-  backflush: LuArrowDownToLine,
-  made: LuFactory,
-  noStock: LuMinus,
-  notIssued: LuMinus
-} satisfies Record<FlowPart["consumption"]["consumption"]["type"], unknown>;
-
-/** How the floor consumes a part at its operation, as a mark with its words. */
-function ConsumptionMark({
-  type,
-  number
-}: {
-  type: FlowPart["consumption"]["consumption"]["type"];
-  /** The label of the operation that holds the part. */
-  number: string;
-}) {
-  const label = useConsumptionLabel()(type, number);
-  const Icon = CONSUMPTION_ICONS[type];
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          role="img"
-          aria-label={label}
-          className="nodrag flex shrink-0 text-muted-foreground"
-        >
-          <Icon className="size-3" />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 function OperationNodeImpl(props: NodeProps) {
   const { node, warnings, onSelect, onOpenChild } =
     nodeData<"operation">(props);
@@ -531,7 +492,8 @@ function OperationNodeImpl(props: NodeProps) {
                 <Chip key={part.key} title={labels.items[part.itemId]?.name}>
                   <ConsumptionMark
                     type={part.consumption.consumption.type}
-                    number={number}
+                    operation={number}
+                    className="nodrag [&>svg]:size-3"
                   />
                   <span className="truncate">
                     {labels.items[part.itemId]?.readableIdWithRevision ??

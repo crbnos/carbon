@@ -330,6 +330,10 @@ msgstr "{0, plural, one {针对 # 项资产} other {针对 # 项资产}}"
 msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
 msgstr "{0, plural, one {其 # 项变更无法显示或合并。} other {其 # 项变更无法显示或合并。}}"
 
+#. placeholder {0}: kitParts.length
+msgid "{0, plural, one {Kit of # part} other {Kit of # parts}}"
+msgstr "{0, plural, other {含 # 个零件的套件}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {标记缺席 # 天} other {标记缺席 # 天}}"
@@ -1805,9 +1809,6 @@ msgstr "{unmappedRequiredCount, plural, one {先映射剩余的 # 个必需账�
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {先映射 # 个剩余税码。} other {先映射 # 个剩余税码。}}"
 
-msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr "{unplaced} 未放置：随套件领用，未用于任何步骤"
-
 msgid "{unread} unread"
 msgstr "{unread} 条未读"
 
@@ -1857,8 +1858,8 @@ msgstr "占总计的%"
 msgid "% of Total"
 msgstr "占总计的%"
 
-msgid "→ Op {label} · {name}"
-msgstr "→ 工序 {label} · {name}"
+msgid "→ Op {op} · {name}"
+msgstr "→ 工序 {op} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -15848,6 +15849,9 @@ msgstr "来自客户"
 msgid "From date"
 msgstr "开始日期"
 
+msgid "from kit {kit}"
+msgstr "来自套件 {kit}"
+
 msgid "From Location"
 msgstr "从位置"
 
@@ -16399,9 +16403,6 @@ msgstr "灰色"
 msgid "Green"
 msgstr "绿色"
 
-msgid "Grid"
-msgstr "网格"
-
 msgid "Grid layout"
 msgstr "表格布局"
 
@@ -16551,9 +16552,6 @@ msgstr "隐藏图纸"
 
 msgid "Hide instructions"
 msgstr "隐藏说明"
-
-msgid "Hide kit parts"
-msgstr "隐藏套件零件"
 
 msgid "Hide lines"
 msgstr "隐藏行"
@@ -20386,9 +20384,6 @@ msgstr "整个方法的物料"
 msgid "Materials Issued"
 msgstr "已发料"
 
-msgid "Materials layout"
-msgstr "物料布局"
-
 msgid "Materials missing a Pull From"
 msgstr "缺少拉取来源的物料"
 
@@ -22635,9 +22630,6 @@ msgstr "没有零件"
 msgid "No parts changed."
 msgstr "没有零件改变。"
 
-msgid "No parts on this method."
-msgstr "此方法中无零件。"
-
 msgid "No parts or charges"
 msgstr "无零件更改。"
 
@@ -23307,6 +23299,9 @@ msgstr "不属于任何工单"
 
 msgid "Not on the page"
 msgstr "不在页面上"
+
+msgid "not placed: issued with the kit, used at no step"
+msgstr "未放置：随套件领用，未用于任何步骤"
 
 msgid "Not posted"
 msgstr "未过账"
@@ -24056,9 +24051,6 @@ msgstr "工序 {aFrom} 与工序 {bFrom} 互换编号"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "工序 {from} 变为工序 {to}"
-
-msgid "Op {label}"
-msgstr "工序 {label}"
 
 msgid "Op {number}"
 msgstr "工序 {number}"
@@ -32167,9 +32159,6 @@ msgstr "在 BoM 浏览器行中显示物料 ID"
 msgid "Show keyboard shortcuts"
 msgstr "显示键盘快捷键"
 
-msgid "Show kit parts"
-msgstr "显示套件零件"
-
 msgid "Show legend"
 msgstr "显示图例"
 
@@ -32914,10 +32903,6 @@ msgstr "步骤{0}已在{1}处放置"
 
 msgid "Step {number}"
 msgstr "步骤 {number}"
-
-#. placeholder {0}: formatQuantity(share)
-msgid "Step {number} ×{0}"
-msgstr "步骤 {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "步骤 {step} · {name}"
@@ -38492,9 +38477,6 @@ msgstr "使用申请中的值"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "当发票已在 Carbon 中录入，而同一张账单也存在于 Ramp 中时使用此选项。下次同步时，Carbon 会将该账单与此发票进行核对，并在 Ramp 中将其标记为已同步，且不进行任何过账。此后，Ramp 的付款将用于支付此发票。"
-
-msgid "Used at"
-msgstr "使用位置"
 
 msgid "Used by"
 msgstr "使用情况"

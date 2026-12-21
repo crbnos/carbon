@@ -330,6 +330,10 @@ msgstr "{0, plural, one {para # ativo} other {para # ativos}}"
 msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
 msgstr "{0, plural, one {Sua # alteração não pode ser exibida nem mesclada.} other {Suas # alterações não podem ser exibidas nem mescladas.}}"
 
+#. placeholder {0}: kitParts.length
+msgid "{0, plural, one {Kit of # part} other {Kit of # parts}}"
+msgstr "{0, plural, one {Kit de # peça} other {Kit de # peças}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {Marcado ausente por # dia} other {Marcado ausente por # dias}}"
@@ -1805,9 +1809,6 @@ msgstr "{unmappedRequiredCount, plural, one {Mapeie primeiro a # conta obrigató
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Mapeie o # código de imposto restante primeiro.} other {Mapeie os # códigos de imposto restantes primeiro.}}"
 
-msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr "{unplaced} sem posição: requisitadas com o kit, usadas em nenhuma etapa"
-
 msgid "{unread} unread"
 msgstr "{unread} não lido"
 
@@ -1857,8 +1858,8 @@ msgstr "% do total"
 msgid "% of Total"
 msgstr "% do Total"
 
-msgid "→ Op {label} · {name}"
-msgstr "→ Op {label} · {name}"
+msgid "→ Op {op} · {name}"
+msgstr "→ Op {op} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -15848,6 +15849,9 @@ msgstr "Do cliente"
 msgid "From date"
 msgstr "Data inicial"
 
+msgid "from kit {kit}"
+msgstr "do kit {kit}"
+
 msgid "From Location"
 msgstr "De Localização"
 
@@ -16399,9 +16403,6 @@ msgstr "Cinza"
 msgid "Green"
 msgstr "Verde"
 
-msgid "Grid"
-msgstr "Grade"
-
 msgid "Grid layout"
 msgstr "Layout da grade"
 
@@ -16551,9 +16552,6 @@ msgstr "Ocultar desenho"
 
 msgid "Hide instructions"
 msgstr "Ocultar instruções"
-
-msgid "Hide kit parts"
-msgstr "Ocultar peças de kit"
 
 msgid "Hide lines"
 msgstr "Ocultar linhas"
@@ -20386,9 +20384,6 @@ msgstr "Materiais de todo o método"
 msgid "Materials Issued"
 msgstr "Materiais baixados"
 
-msgid "Materials layout"
-msgstr "Layout de materiais"
-
 msgid "Materials missing a Pull From"
 msgstr "Materiais sem origem"
 
@@ -22635,9 +22630,6 @@ msgstr "Nenhuma peça"
 msgid "No parts changed."
 msgstr "Nenhuma peça foi alterada."
 
-msgid "No parts on this method."
-msgstr "Este método não tem peças."
-
 msgid "No parts or charges"
 msgstr "Nenhuma peça ou cobrança"
 
@@ -23307,6 +23299,9 @@ msgstr "Sem ordem de produção"
 
 msgid "Not on the page"
 msgstr "Não está na página"
+
+msgid "not placed: issued with the kit, used at no step"
+msgstr "sem posição: requisitada com o kit, usada em nenhuma etapa"
 
 msgid "Not posted"
 msgstr "Não contabilizado"
@@ -24056,9 +24051,6 @@ msgstr "Op. {aFrom} e Op. {bFrom} trocam de número"
 
 msgid "Op {from} becomes Op {to}"
 msgstr "Op. {from} passa a ser Op. {to}"
-
-msgid "Op {label}"
-msgstr "Op {label}"
 
 msgid "Op {number}"
 msgstr "Op {number}"
@@ -32167,9 +32159,6 @@ msgstr "Mostrar IDs de item nas linhas do BoM Explorer"
 msgid "Show keyboard shortcuts"
 msgstr "Mostrar atalhos do teclado"
 
-msgid "Show kit parts"
-msgstr "Mostrar peças de kit"
-
 msgid "Show legend"
 msgstr "Mostrar legenda"
 
@@ -32914,10 +32903,6 @@ msgstr "A Etapa {0} foi solta em {1}"
 
 msgid "Step {number}"
 msgstr "Etapa {number}"
-
-#. placeholder {0}: formatQuantity(share)
-msgid "Step {number} ×{0}"
-msgstr "Etapa {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "Etapa {step} · {name}"
@@ -38492,9 +38477,6 @@ msgstr "Usar o valor da solicitação"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Use isto quando a fatura foi lançada no Carbon e a mesma fatura está no Ramp. Na próxima sincronização, o Carbon confere a fatura do Ramp com esta fatura e a marca como sincronizada no Ramp, sem contabilizar nada. O pagamento feito pelo Ramp então paga esta fatura."
-
-msgid "Used at"
-msgstr "Usado em"
 
 msgid "Used by"
 msgstr "Usado por"

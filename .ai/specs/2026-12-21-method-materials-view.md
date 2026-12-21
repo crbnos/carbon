@@ -274,3 +274,4 @@ Archetype: the document workspace (`carbon-design`, `page-archetypes.md`), the s
 - 2026-12-21: Created after the open questions were answered.
 - 2026-12-21: Built. A line with no operation is listed under the first operation, not in its own group.
 - 2026-12-21: The method document labels each line's bins by name, so the tab and the panel read "Pick from {bin}". A Make to Order row opens its own method's flow.
+- 2026-12-21: The List moved into the Operations tree, at the user's request: one screen. Each part row shows its source, tracking and consumption; a kit opens to its parts; a step lists the kit parts it takes. The Materials tab keeps only the grid.

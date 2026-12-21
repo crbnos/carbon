@@ -330,6 +330,10 @@ msgstr "{0, plural, one {# संपत्ति के लिए} other {# स�
 msgid "{0, plural, one {Its # change cannot be shown or merged.} other {Its # changes cannot be shown or merged.}}"
 msgstr "{0, plural, one {इसका # परिवर्तन दिखाया या मर्ज नहीं किया जा सकता।} other {इसके # परिवर्तन दिखाए या मर्ज नहीं किए जा सकते।}}"
 
+#. placeholder {0}: kitParts.length
+msgid "{0, plural, one {Kit of # part} other {Kit of # parts}}"
+msgstr "{0, plural, one {# पार्ट की किट} other {# पार्ट्स की किट}}"
+
 #. placeholder {0}: counts.created ?? 0
 msgid "{0, plural, one {Marked absent for # day} other {Marked absent for # days}}"
 msgstr "{0, plural, one {# दिन के लिए अनुपस्थित चिह्नित} other {# दिनों के लिए अनुपस्थित चिह्नित}}"
@@ -1805,9 +1809,6 @@ msgstr "{unmappedRequiredCount, plural, one {पहले # शेष आवश�
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {पहले # शेष कर कोड को मैप करें।} other {पहले # शेष कर कोड को मैप करें।}}"
 
-msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr "{unplaced} नहीं रखे गए: किट के साथ निर्गत, किसी चरण में उपयोग नहीं"
-
 msgid "{unread} unread"
 msgstr "{unread} अपठित"
 
@@ -1857,8 +1858,8 @@ msgstr "कुल का %"
 msgid "% of Total"
 msgstr "कुल का %"
 
-msgid "→ Op {label} · {name}"
-msgstr "→ ऑपरेशन {label} · {name}"
+msgid "→ Op {op} · {name}"
+msgstr "→ ऑपरेशन {op} · {name}"
 
 #. placeholder {0}: numberFormatter.format(redirectedTotal)
 #. placeholder {1}: redirectedParts.join(", ")
@@ -15848,6 +15849,9 @@ msgstr "ग्राहक से"
 msgid "From date"
 msgstr "आरंभ तिथि"
 
+msgid "from kit {kit}"
+msgstr "किट {kit} से"
+
 msgid "From Location"
 msgstr "स्थान से"
 
@@ -16399,9 +16403,6 @@ msgstr "ग्रे"
 msgid "Green"
 msgstr "हरा"
 
-msgid "Grid"
-msgstr "ग्रिड"
-
 msgid "Grid layout"
 msgstr "ग्रिड लेआउट"
 
@@ -16551,9 +16552,6 @@ msgstr "ड्राइंग छिपाएं"
 
 msgid "Hide instructions"
 msgstr "निर्देश छिपाएँ"
-
-msgid "Hide kit parts"
-msgstr "किट के पार्ट्स छिपाएँ"
 
 msgid "Hide lines"
 msgstr "पंक्तियां छुपाएं"
@@ -20386,9 +20384,6 @@ msgstr "पूरी विधि की सामग्री"
 msgid "Materials Issued"
 msgstr "जारी की गई सामग्री"
 
-msgid "Materials layout"
-msgstr "सामग्री लेआउट"
-
 msgid "Materials missing a Pull From"
 msgstr "Pull From के बिना सामग्री"
 
@@ -22635,9 +22630,6 @@ msgstr "कोई पार्ट्स नहीं"
 msgid "No parts changed."
 msgstr "कोई पार्ट नहीं बदला।"
 
-msgid "No parts on this method."
-msgstr "इस विधि में कोई पार्ट्स नहीं।"
-
 msgid "No parts or charges"
 msgstr "कोई पार्ट्स नहीं बदले गए।"
 
@@ -23307,6 +23299,9 @@ msgstr "किसी जॉब में नहीं"
 
 msgid "Not on the page"
 msgstr "पृष्ठ पर नहीं"
+
+msgid "not placed: issued with the kit, used at no step"
+msgstr "नहीं रखा गया: किट के साथ निर्गत, किसी चरण में उपयोग नहीं"
 
 msgid "Not posted"
 msgstr "पोस्ट नहीं किया गया"
@@ -24056,9 +24051,6 @@ msgstr "ऑप {aFrom} और ऑप {bFrom} नंबर बदलते है
 
 msgid "Op {from} becomes Op {to}"
 msgstr "ऑप {from} बदलकर ऑप {to} हो जाता है"
-
-msgid "Op {label}"
-msgstr "ऑपरेशन {label}"
 
 msgid "Op {number}"
 msgstr "ऑप {number}"
@@ -32167,9 +32159,6 @@ msgstr "BoM Explorer की पंक्तियों पर आइटम ID �
 msgid "Show keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट दिखाएँ"
 
-msgid "Show kit parts"
-msgstr "किट के पार्ट्स दिखाएँ"
-
 msgid "Show legend"
 msgstr "संकेत दिखाएँ"
 
@@ -32914,10 +32903,6 @@ msgstr "चरण {0} को {1} पर ड्रॉप किया गया �
 
 msgid "Step {number}"
 msgstr "चरण {number}"
-
-#. placeholder {0}: formatQuantity(share)
-msgid "Step {number} ×{0}"
-msgstr "चरण {number} ×{0}"
 
 msgid "Step {step} · {name}"
 msgstr "चरण {step} · {name}"
@@ -38492,9 +38477,6 @@ msgstr "अनुरोध का मान उपयोग करें"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "इसका उपयोग तब करें जब चालान Carbon में दर्ज किया गया हो और वही बिल Ramp में भी हो। अगले सिंक पर Carbon इस चालान के मुकाबले बिल की जाँच करता है और बिना कुछ पोस्ट किए उसे Ramp में सिंक्ड चिह्नित कर देता है। इसके बाद Ramp का भुगतान इस चालान का भुगतान करेगा।"
-
-msgid "Used at"
-msgstr "में प्रयुक्त"
 
 msgid "Used by"
 msgstr "द्वारा प्रयुक्त"
