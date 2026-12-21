@@ -1060,6 +1060,8 @@ export type RentalAgreementSpec = {
   customer: string;
   /** The lastName of the primary customer contact. */
   primaryContact: string;
+  /** The customer's PO, printed as Customer Ref on every invoice drafted. */
+  customerReference?: string;
   /** The other contacts, by lastName, in the order they were added. */
   contacts?: { contact: string; role?: string }[];
   status: "Draft" | "Active";

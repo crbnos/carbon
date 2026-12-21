@@ -73,6 +73,7 @@ import {
   plannedOrderStatus,
   planningActionStatus,
   productionRecordStatus,
+  purchaseOrderStatus,
   timesheetEntryStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
@@ -91,6 +92,7 @@ import {
 } from "@carbon/database/methods";
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
+import { Result } from "@carbon/database/postgrest";
 import { equals, round, scrapAllowance } from "@carbon/database/precision";
 import {
   PRODUCTION_RECORD_FORMAT_VERSION,
@@ -140,6 +142,7 @@ import {
   type SupersessionRow,
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
+import { rewriteValueEditRowKeys } from "@carbon/documents/template";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import {
   deleteDemandProjections,
@@ -152,6 +155,7 @@ import { storage } from "@carbon/files";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { inngest } from "@carbon/lib/inngest";
+import * as completion from "@carbon/lib/production/completion";
 import {
   lockOperationJobs,
   readMachineOccupancy
@@ -160,6 +164,19 @@ import {
   blockingOccupant,
   machineBusyMessage
 } from "@carbon/lib/production/occupancy";
+import {
+  type OperationLabelDeps,
+  printOperationLabel
+} from "@carbon/lib/production/operation-label";
+import {
+  quantityStepOrderRefusal,
+  setJobOperationStatus as setOperationStatus
+} from "@carbon/lib/production/operation-status";
+import {
+  type FloorRefusal,
+  type FloorRefusalCode,
+  type PostIssue
+} from "@carbon/lib/production/refusal";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
@@ -182,6 +199,7 @@ import {
   subtractDates,
   subtractIntervals
 } from "@carbon/planning";
+import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
 import type { JSONContent } from "@carbon/react";
 import { credit, debit } from "@carbon/utils/accounting";
 import { chunkArray } from "@carbon/utils/arrays";
@@ -4339,7 +4357,8 @@ export type JobReleaseReadiness = {
     materialsWithoutStorageUnit: { id: string; description: string }[];
   }[];
   // Suppliers whose outside operations release will put on a purchase order,
-  // with the Draft POs the planner may add them to instead of a new one.
+  // with the Draft or Planned Outside Processing POs in the supplier's
+  // currency the planner may add them to instead of a new one.
   suppliers: {
     supplierId: string;
     draftPurchaseOrders: { id: string; purchaseOrderId: string }[];
@@ -4425,11 +4444,17 @@ async function getMaterialsWithoutStorageUnit(
  * What stands between these jobs and release, read in one query per table for
  * any number of jobs. The job Release dialog and batch release both read it, so
  * a job released through a batch is held to the job page's rules.
+ *
+ * @param systemClient - Reads the currency of the jobs' suppliers. Viewing a
+ * supplier takes Purchasing. A planner without it may still see the orders,
+ * through Receipts or Purchase Invoices, and the caller's view of the
+ * suppliers would then hide every one.
  */
 export async function getJobReleaseReadiness(
   client: SupabaseClient<Database>,
   jobIds: string[],
-  companyId: string
+  companyId: string,
+  systemClient: SupabaseClient<Database>
 ): Promise<{ data: JobReleaseReadiness | null; error: PostgrestError | null }> {
   if (jobIds.length === 0)
     return { data: { jobs: [], suppliers: [] }, error: null };
@@ -4578,16 +4603,44 @@ export async function getJobReleaseReadiness(
     ({ op }) => op.jobId
   );
   const resolvedByJob = groupBy(resolved, ({ op }) => op.jobId);
-  const drafts = await fetchAllByIds(supplierIds, (batch) =>
+  // Only an order release can add to (`outsideProcessingTargetRefusal`): a
+  // Draft or Planned Outside Processing order in the supplier's currency.
+  const [drafts, supplierCurrencies, company] = await Promise.all([
+    fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("purchaseOrder")
+        .select("id, purchaseOrderId, supplierId, currencyCode")
+        .eq("purchaseOrderType", "Outside Processing")
+        .in("status", [...purchaseOrderStatus.sets.staging])
+        .in("supplierId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierIds, (batch) =>
+      systemClient
+        .from("supplier")
+        .select("id, currencyCode")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
     client
-      .from("purchaseOrder")
-      .select("id, purchaseOrderId, supplierId")
-      .eq("status", "Draft")
-      .in("supplierId", batch)
-      .eq("companyId", companyId)
-      .order("id")
-  );
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", companyId)
+      .single()
+  ]);
   if (drafts.error) return { data: null, error: drafts.error };
+  if (supplierCurrencies.error) {
+    return { data: null, error: supplierCurrencies.error };
+  }
+  if (company.error) return { data: null, error: company.error };
+  const supplierCurrency = new Map(
+    (supplierCurrencies.data ?? []).map((supplier) => [
+      supplier.id,
+      supplier.currencyCode ?? company.data.baseCurrencyCode
+    ])
+  );
 
   const materialsByJob = groupBy(materials.data ?? [], (m) => m.jobId ?? "");
   const operationsByJob = groupBy(operations.data ?? [], (op) => op.jobId);
@@ -4646,12 +4699,89 @@ export async function getJobReleaseReadiness(
       suppliers: supplierIds.map((supplierId) => ({
         supplierId,
         draftPurchaseOrders: (drafts.data ?? [])
-          .filter((po) => po.supplierId === supplierId)
+          .filter(
+            (po) =>
+              po.supplierId === supplierId &&
+              (po.currencyCode ?? company.data.baseCurrencyCode) ===
+                supplierCurrency.get(supplierId)
+          )
           .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId }))
       }))
     },
     error: null
   };
+}
+
+/**
+ * The currency of each supplier a job's outside operations can go to: every
+ * supplier of their processes, and the supplier process an operation names.
+ * The job Release dialog offers a supplier only its orders in that currency.
+ *
+ * @param systemClient - Reads the suppliers, which the job names, never the
+ * request. Viewing a supplier takes Purchasing. A planner without it may
+ * still see the supplier's orders, through Receipts or Purchase Invoices.
+ */
+export async function getJobSupplierCurrencies(
+  client: SupabaseClient<Database>,
+  systemClient: SupabaseClient<Database>,
+  jobId: string,
+  companyId: string
+): Promise<{
+  data: { id: string; currencyCode: string | null }[] | null;
+  error: PostgrestError | null;
+}> {
+  const operations = await client
+    .from("jobOperation")
+    .select("processId, operationSupplierProcessId")
+    .eq("jobId", jobId)
+    .eq("operationType", "Outside Processing")
+    .eq("companyId", companyId);
+  if (operations.error) return { data: null, error: operations.error };
+
+  const processIds = [
+    ...new Set(operations.data.flatMap((op) => op.processId ?? []))
+  ];
+  const supplierProcessIds = [
+    ...new Set(
+      operations.data.flatMap((op) => op.operationSupplierProcessId ?? [])
+    )
+  ];
+  const [byProcess, byId] = await Promise.all([
+    fetchAllByIds(processIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("processId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierProcessIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
+  ]);
+  if (byProcess.error) return { data: null, error: byProcess.error };
+  if (byId.error) return { data: null, error: byId.error };
+
+  const supplierIds = [
+    ...new Set(
+      [...byProcess.data, ...byId.data].map((process) => process.supplierId)
+    )
+  ];
+  const suppliers = await fetchAllByIds(supplierIds, (batch) =>
+    systemClient
+      .from("supplier")
+      .select("id, currencyCode")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+  if (suppliers.error) return { data: null, error: suppliers.error };
+  return { data: suppliers.data, error: null };
 }
 
 /**
@@ -16455,58 +16585,6 @@ export async function refuseForeignProductionEvent(
     : new RuleRefusal({ message: "Choose an employee of this company" });
 }
 
-/**
- * Moves a job operation's status with its job's row locked first, as every
- * other writer of a job's time and status locks it (a Start, an office edit,
- * MES Finish, batch completion). Done ends the operation's running timers
- * and, on the job's last operation, locks and completes the job
- * (`sync_finish_job_operation`): written without the job locked first, that
- * order waits in a cycle with a writer holding the job. The move is guarded by
- * the operation's machine; nothing returned means the operation is not found
- * or cannot move to `status`.
- */
-export async function setJobOperationStatusLocked(
-  db: Kysely<KyselyDatabase>,
-  args: {
-    companyId: string;
-    userId: string;
-    id: string;
-    status: Parameters<typeof jobOperationStatus.from>[0];
-  }
-): Promise<{ id: string } | undefined> {
-  return withTransaction(db, async (trx) => {
-    // FOR UPDATE, as the finish handler takes it: a weaker lock would be
-    // upgraded there, while another writer may hold a share of it.
-    await trx
-      .selectFrom("job")
-      .select("job.id")
-      .where(
-        "job.id",
-        "=",
-        trx
-          .selectFrom("jobOperation")
-          .select("jobOperation.jobId")
-          .where("jobOperation.id", "=", args.id)
-          .where("jobOperation.companyId", "=", args.companyId)
-      )
-      .where("job.companyId", "=", args.companyId)
-      .forUpdate()
-      .execute();
-    return trx
-      .updateTable("jobOperation")
-      .set({
-        status: args.status,
-        updatedBy: args.userId,
-        updatedAt: datetime.timestamp()
-      })
-      .where("id", "=", args.id)
-      .where("companyId", "=", args.companyId)
-      .where("status", "in", jobOperationStatus.from(args.status))
-      .returning("id")
-      .executeTakeFirst();
-  });
-}
-
 /** Post an ended event's time to the GL; a skip or failure is the reason, not an error. */
 export async function postEndedEvent(
   ctx: ServiceContext,
@@ -16634,6 +16712,336 @@ export function operationTimerDeps(ctx: ServiceContext) {
     }
   };
   return { deps, postingErrors };
+}
+
+/**
+ * What the shared shop-floor writes (`@carbon/lib/production/completion`,
+ * `material-issue`, `step-record`) run with in the ERP: the `issue` posting
+ * in process, where the MES posts it over HTTP.
+ */
+export function floorWriteDeps(ctx: ServiceContext) {
+  const post: PostIssue = (input) =>
+    invokePosting(ctx, "issue", input, inventoryPostings.issueMaterial);
+  return {
+    client: ctx.asCaller.supabase,
+    serviceRole: ctx.asSystem.supabase,
+    db: () => ctx.asSystem.pg,
+    post
+  };
+}
+
+// The shop-floor refusals an API caller branches on; each `_tag`, the shared
+// write's own code, goes out as the error's `code`.
+class UnitRequired extends Refusal("UnitRequired", "rule") {}
+class UnitNotOpen extends Refusal("UnitNotOpen", "rule") {}
+class AbilityRequired extends Refusal("AbilityRequired", "forbidden") {}
+class RuleBlocked extends Refusal("RuleBlocked", "rule") {}
+class OverIssue extends Refusal("OverIssue", "conflict") {}
+class ScansRequired extends Refusal("ScansRequired", "rule") {}
+class OperatorRequired extends Refusal("OperatorRequired", "forbidden") {}
+
+const FLOOR_REFUSALS = {
+  UnitRequired,
+  UnitNotOpen,
+  AbilityRequired,
+  RuleBlocked,
+  OverIssue,
+  ScansRequired
+} as const satisfies Record<FloorRefusalCode, unknown>;
+
+/** A shared shop-floor refusal as the operation's error, named by its code. */
+export function floorError(floor: FloorRefusal): ServiceError {
+  // A caller has no dialog to list blocking rules in: the message names each.
+  const ruleMessages = floor.ruleBlock?.violations
+    .map((violation) => violation.message)
+    .filter(Boolean)
+    .join(" ");
+  const props = {
+    message: ruleMessages || floor.message,
+    cause: floor.cause
+  };
+  return floor.code
+    ? new FLOOR_REFUSALS[floor.code](props)
+    : refusal(floor.category, props);
+}
+
+/** The refusal of a required-scan shortfall (`getRequiredScanShortfall`). */
+export function scanShortfallError(
+  message: string,
+  error: unknown
+): ServiceError {
+  return error
+    ? new InternalFailure({ message, cause: error })
+    : new ScansRequired({ message });
+}
+
+/**
+ * The context a shop-floor write (a timer, a material issue, a completion, a
+ * step record) runs in: the caller's, recording the operator who did the
+ * work. That is the signed-in user, or the active employee an API key names
+ * in `employeeId`. A key acts as its creator, who did not do the work, so a
+ * key that names no one is refused before anything is read, unless
+ * `required` is false (an untracked completion, which a key recorded as its
+ * creator before operators could be named).
+ */
+export async function floorContext(
+  ctx: ServiceContext,
+  employeeId: string | undefined,
+  { required = true }: { required?: boolean } = {}
+): Promise<ServiceContext> {
+  if (ctx.actor.type === "user") {
+    if (employeeId && employeeId !== ctx.actor.userId) {
+      throw new ValidationRefusal({
+        message:
+          "Send employeeId only with an API key: a signed-in operator records as themselves"
+      });
+    }
+    return ctx;
+  }
+  if (!employeeId) {
+    if (!required) return ctx;
+    throw new OperatorRequired({
+      message:
+        "This is recorded against the operator who did it: send their employeeId with the API key, or call with the operator's own sign-in"
+    });
+  }
+  const employee = await Result.tryPromise({
+    try: () =>
+      ctx.asSystem.pg
+        .selectFrom("employee")
+        .select("id")
+        .where("id", "=", employeeId)
+        .where("companyId", "=", ctx.company.id)
+        .where("active", "=", true)
+        .executeTakeFirst(),
+    catch: (error) => error
+  });
+  if (employee.isErr()) {
+    throw new InternalFailure({
+      message: "Failed to read the employee",
+      cause: employee.error
+    });
+  }
+  if (!employee.value) {
+    throw new NotFoundRefusal({
+      message: "No active employee of this company has that employeeId"
+    });
+  }
+  return ctx.recordedAs(employeeId);
+}
+
+/**
+ * Queues a completed unit's label at the work center's printer, when its
+ * printer assignment has auto-print on (`printOperationLabel` decides
+ * whether the label prints).
+ */
+function operationLabelDeps(ctx: ServiceContext): OperationLabelDeps {
+  const serviceRole = ctx.asSystem.supabase;
+  return {
+    serviceRole,
+    queuePrint: async ({ trackedEntityId, locationId, workCenterId }) => {
+      const config = await getCachedPrinterConfig(
+        serviceRole,
+        ctx.company.id,
+        locationId,
+        "workCenter",
+        workCenterId
+      );
+      if (!(config?.autoPrint ?? true)) return;
+      await trigger("print-job", {
+        sourceDocument: "Job",
+        sourceDocumentId: trackedEntityId,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        locationId,
+        workCenterId
+      });
+    }
+  };
+}
+
+type OperationStatus = Parameters<typeof jobOperationStatus.refusal>[0];
+
+/**
+ * `completeOperation` for a serial or batch tracked item, in the operator's
+ * context (`floorContext`): the MES station's checks and posting
+ * (`@carbon/lib/production/completion`), its label print, then this app's
+ * finish.
+ */
+export async function completeTrackedOperation(
+  ctx: ServiceContext,
+  args: {
+    operation: { id: string; jobId: string; status: OperationStatus };
+    trackingType: "Serial" | "Batch";
+    trackedEntityId?: string;
+    quantity: number;
+    notes?: string;
+    setupProductionEventId?: string;
+    laborProductionEventId?: string;
+    machineProductionEventId?: string;
+  }
+) {
+  if (args.trackingType === "Serial" && args.quantity !== 1) {
+    throw new ValidationRefusal({
+      message:
+        "A serial item is completed one unit at a time: send quantity 1 with the unit's trackedEntityId"
+    });
+  }
+
+  const deps = floorWriteDeps(ctx);
+  const checked = await completion.checkCompletion(deps.serviceRole, {
+    companyId: ctx.company.id,
+    userId: ctx.auditUserId,
+    jobOperationId: args.operation.id,
+    quantity: args.quantity,
+    trackingType: args.trackingType,
+    trackedEntityId: args.trackedEntityId,
+    productionEventIds: [
+      args.setupProductionEventId,
+      args.laborProductionEventId,
+      args.machineProductionEventId
+    ].filter((id): id is string => Boolean(id))
+  });
+  if (!checked.ok) throw floorError(checked);
+  if (!checked.trackingType || !checked.trackedEntityId) {
+    throw new UnitRequired({ message: "Name the unit or batch to complete" });
+  }
+
+  const labels = operationLabelDeps(ctx);
+  const posted = await completion.postTrackedCompletion(
+    {
+      post: deps.post,
+      printLabel: ({ trackedEntityId, operation }) =>
+        printOperationLabel(labels, {
+          trackedEntityId,
+          jobOperationId: operation.id,
+          jobMakeMethodId: operation.jobMakeMethodId,
+          workCenterId: operation.workCenterId ?? undefined,
+          companyId: ctx.company.id
+        }),
+      // A refusal here throws on to the operation: the quantity is recorded.
+      finish: async () => ({
+        ok: true,
+        warning: (await finishCompletedOperation(ctx, args.operation)).warning
+      })
+    },
+    {
+      ...checked,
+      trackingType: checked.trackingType,
+      trackedEntityId: checked.trackedEntityId
+    },
+    {
+      quantity: args.quantity,
+      notes: args.notes,
+      setupProductionEventId: args.setupProductionEventId,
+      laborProductionEventId: args.laborProductionEventId,
+      machineProductionEventId: args.machineProductionEventId
+    }
+  );
+  if (!posted.ok) throw floorError(posted);
+  return {
+    operationId: args.operation.id,
+    done: posted.done,
+    warning: posted.warning,
+    trackedEntityId: checked.trackedEntityId
+  };
+}
+
+/**
+ * Sets a job operation Done once its quantity is recorded, which completes
+ * the job when it was the last operation; refused (thrown) when it cannot be
+ * set Done. Then posts its ended production events to the GL and returns the
+ * picked material it did not consume; a failure there is the `warning`.
+ */
+export async function finishCompletedOperation(
+  ctx: ServiceContext,
+  operation: { id: string; jobId: string; status: OperationStatus }
+): Promise<{ warning: string | null }> {
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const operationId = operation.id;
+
+  const finished = await Result.tryPromise({
+    try: () =>
+      setOperationStatus(ctx.asSystem.pg, {
+        companyId,
+        userId,
+        id: operationId,
+        status: "Done"
+      }),
+    catch: (error) => error
+  });
+  if (finished.isErr()) {
+    throw new InternalFailure({
+      message:
+        "The quantity is recorded, but the operation could not be finished",
+      cause: finished.error
+    });
+  }
+  if (!finished.value.ok) {
+    throw new RuleRefusal({
+      message: `The quantity is recorded, but the operation could not be finished: ${finished.value.message}`
+    });
+  }
+
+  const warnings: string[] = [];
+  const unposted = await ctx.asSystem.supabase
+    .from("productionEvent")
+    .select("id")
+    .eq("jobOperationId", operationId)
+    .eq("companyId", companyId)
+    .not("endTime", "is", null)
+    .eq("postedToGL", false);
+  const postingFailures = unposted.error
+    ? [unposted.error.message]
+    : (
+        await async.map(unposted.data, (event) => postEndedEvent(ctx, event.id))
+      ).filter((reason) => reason !== null);
+  if (postingFailures.length > 0) {
+    logger.error("Posting an operation's production events failed", {
+      companyId,
+      operationId,
+      failures: postingFailures
+    });
+    warnings.push("its time was not posted to the GL");
+  }
+
+  const sweep = await returnPickedRemaindersForOperation(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    { jobOperationId: operationId, userId, companyId }
+  );
+  if (sweep.error) {
+    logger.error("Returning picked material failed after an operation", {
+      companyId,
+      operationId,
+      error: sweep.error
+    });
+    warnings.push("its picked material was not returned");
+  }
+
+  await raiseMoment("production.jobOperationCompleted", {
+    outputs: {
+      job: { id: operation.jobId },
+      jobOperation: { id: operationId },
+      completedBy: { id: userId }
+    },
+    companyId,
+    actorId: userId
+  });
+  trackWorkEvent("job_operation_finished", {
+    companyId,
+    userId,
+    jobOperationId: operationId,
+    jobId: operation.jobId
+  });
+
+  return {
+    warning:
+      warnings.length > 0
+        ? `The operation is done, but ${warnings.join(" and ")}.`
+        : null
+  };
 }
 
 type OwnedTable =
@@ -26200,11 +26608,12 @@ export async function getMethod(
         if (asRevision) {
           await copyDocumentEdit(trx, {
             companyId,
-            documentType: "quote",
-            fromId: sourceQuoteId,
-            toId: newQuoteId,
+            from: { documentType: "quote", documentId: sourceQuoteId },
+            to: { documentType: "quote", documentId: newQuoteId },
             userId,
-            rowIds: newLineIds
+            mapValueEdits: (edits) =>
+              edits &&
+              rewriteValueEditRowKeys(edits, (id) => newLineIds.get(id))
           });
         }
       });
@@ -30021,16 +30430,27 @@ async function cloneReworkOperations(
       .execute()
   ]);
 
+  // Ids made here so each copy's slides (step pictures) can follow it:
+  // RETURNING has no order guarantee to pair copies with their source steps.
+  const stepIds = await newIds(trx, STEP_ID_PREFIX.job, allSteps.length);
+  const copiedSteps = allSteps.map((step, i) => ({
+    sourceStepId: step.id,
+    stepId: stepIds[i]!
+  }));
   const stepValues = allSteps.map(
-    ({
-      id: _id,
-      operationId,
-      createdAt: _ca,
-      updatedAt: _ua,
-      updatedBy: _ub,
-      ...step
-    }) => ({
+    (
+      {
+        id: _id,
+        operationId,
+        createdAt: _ca,
+        updatedAt: _ua,
+        updatedBy: _ub,
+        ...step
+      },
+      i
+    ) => ({
       ...step,
+      id: stepIds[i]!,
       operationId: sourceToCloneMap.get(operationId)!,
       createdBy: userId
     })
@@ -30063,6 +30483,14 @@ async function cloneReworkOperations(
       ? trx.insertInto("jobOperationParameter").values(paramValues).execute()
       : null
   ]);
+  await copyStepSlides(
+    trx,
+    copiedSteps,
+    "jobOperationStepSlide",
+    "jobOperationStepSlide",
+    companyId,
+    userId
+  );
 
   // 7. Wire the rework operations into the DAG
   // First rework op has no dependencies — it's an independent parallel branch.
@@ -31957,6 +32385,18 @@ async function completeBatch(
       throw new ValidationRefusal({
         message: `Job ${closed.jobId} is ${closed.status}. Review the batch before completing it.`
       });
+    // Phase 1 records the members' good quantity, which can finish them: step
+    // order under Block refuses it as it refuses Done. A resume has nothing
+    // left to record.
+    if (phase === "slice") {
+      const outOfOrder = await quantityStepOrderRefusal(trx, {
+        companyId,
+        jobOperationIds: members
+          .filter((m) => m.quantity > 0)
+          .map((m) => m.jobOperationId)
+      });
+      if (outOfOrder) throw new RuleRefusal({ message: outOfOrder });
+    }
 
     // A member can name the serial its output belongs to. Check before
     // phase 1 commits any quantity, timer split or status transition.
@@ -34773,10 +35213,10 @@ export async function createAutoJobs(
 /**
  * The MRP-made jobs that pass the release checks, and the purchase order each
  * supplier's outside operations go on. Follows the kanban card's release: there
- * is no PO picker, so a supplier's newest Draft PO is reused, else a new one is
- * made. A job that fails a check stays Planned, and its problems are logged.
- * Returns null when no job is ready. Throws on a failed read, so a retry is
- * safe.
+ * is no PO picker, so the supplier's newest Draft or Planned Outside
+ * Processing PO in its currency is reused, else a new one is made. A job that
+ * fails a check stays Planned, and its problems are logged. Returns null when
+ * no job is ready. Throws on a failed read, so a retry is safe.
  */
 export async function planAutoReleases(
   ctx: ServiceContext,
@@ -34789,7 +35229,8 @@ export async function planAutoReleases(
   const readiness = await getJobReleaseReadiness(
     ctx.asSystem.supabase,
     jobIds,
-    companyId
+    companyId,
+    ctx.asSystem.supabase
   );
   if (readiness.error || !readiness.data) {
     throw readiness.error ?? new Error("Job release readiness not returned");

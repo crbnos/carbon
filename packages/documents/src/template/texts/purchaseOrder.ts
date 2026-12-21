@@ -7,77 +7,77 @@ import type { DocumentTextCatalog } from "./types";
 
 export const purchaseOrderTexts = {
   document: [
-    { key: "title", kind: "heading", default: "Purchase Order" },
-    { key: "documentNumber", kind: "field", default: "{order.number}" },
+    { key: "title", role: "heading", default: "Purchase Order" },
+    { key: "documentNumber", role: "field", default: "{order.number}" },
     ...FOOTER_TEXTS
   ],
   parties: [
-    { key: "supplier", kind: "heading", default: "Supplier" },
+    { key: "supplier", role: "heading", default: "Supplier" },
     ...addressTexts("supplier"),
     {
       key: "supplierTaxId",
-      kind: "field",
+      role: "field",
       default: "Tax ID: {supplier.taxId}"
     },
-    { key: "supplierVat", kind: "field", default: "VAT: {supplier.vatNumber}" },
-    { key: "supplierEori", kind: "field", default: "EORI: {supplier.eori}" },
+    { key: "supplierVat", role: "field", default: "VAT: {supplier.vatNumber}" },
+    { key: "supplierEori", role: "field", default: "EORI: {supplier.eori}" },
     {
       key: "supplierContact",
-      kind: "field",
+      role: "field",
       default: "Contact: {supplier.contactName}"
     },
     {
       key: "supplierEmail",
-      kind: "field",
+      role: "field",
       default: "Email: {supplier.contactEmail}"
     },
-    { key: "orderInfo", kind: "heading", default: "Order Info" },
-    { key: "poNumber", kind: "field", default: "PO Number: {order.id}" },
-    { key: "date", kind: "field", default: "Date: {order.date}" },
-    { key: "currency", kind: "field", default: "Currency: {order.currency}" },
+    { key: "orderInfo", role: "heading", default: "Order Info" },
+    { key: "poNumber", role: "field", default: "PO Number: {order.id}" },
+    { key: "date", role: "field", default: "Date: {order.date}" },
+    { key: "currency", role: "field", default: "Currency: {order.currency}" },
     {
       key: "reference",
-      kind: "field",
+      role: "field",
       default: "Reference: {order.supplierReference}"
     },
     {
       key: "requested",
-      kind: "field",
+      role: "field",
       default: "Requested: {order.requestedDate}"
     },
     {
       key: "promised",
-      kind: "field",
+      role: "field",
       default: "Promised: {order.promisedDate}"
     },
     {
       key: "paymentTerms",
-      kind: "field",
+      role: "field",
       default: "Payment Terms: {order.paymentTerms}"
     },
-    { key: "incoterm", kind: "field", default: "Incoterm: {order.incoterm}" },
-    { key: "companyVat", kind: "field", default: "VAT: {company.vatNumber}" },
-    { key: "companyEori", kind: "field", default: "EORI: {company.eori}" },
-    { key: "buyerContact", kind: "field", default: "Contact: {buyer.name}" },
-    { key: "buyerEmail", kind: "field", default: "Email: {buyer.email}" },
-    { key: "buyerPhone", kind: "field", default: "Phone: {buyer.phone}" },
+    { key: "incoterm", role: "field", default: "Incoterm: {order.incoterm}" },
+    { key: "companyVat", role: "field", default: "VAT: {company.vatNumber}" },
+    { key: "companyEori", role: "field", default: "EORI: {company.eori}" },
+    { key: "buyerContact", role: "field", default: "Contact: {buyer.name}" },
+    { key: "buyerEmail", role: "field", default: "Email: {buyer.email}" },
+    { key: "buyerPhone", role: "field", default: "Phone: {buyer.phone}" },
     {
       key: "billingEnquiries",
-      kind: "field",
+      role: "field",
       default: "Billing documents and enquiries:"
     },
     valueOf("billingEmail", "{order.billingEmail}", "billingEnquiries"),
-    { key: "deliverTo", kind: "heading", default: "Deliver To" },
+    { key: "deliverTo", role: "heading", default: "Deliver To" },
     ...addressTexts("deliverTo")
   ],
   notes: [
-    { key: "notes", kind: "heading", default: "Notes" },
-    { key: "none", kind: "text", default: "None" }
+    { key: "notes", role: "heading", default: "Notes" },
+    { key: "none", role: "text", default: "None" }
   ],
   lineItems: [
-    { key: "number", kind: "column", default: "#" },
+    { key: "number", role: "column", default: "#" },
     cell("numberCell", "{line.number}", "number", "line"),
-    { key: "description", kind: "text", default: "Description" },
+    { key: "description", role: "text", default: "Description" },
     cell("descriptionCell", "{line.description}", "description", "line"),
     cell("detailsCell", "{line.details}", "description", "line"),
     cell(
@@ -88,35 +88,35 @@ export const purchaseOrderTexts = {
     ),
     cell("operationCell", "{line.operation}", "description", "line"),
     cell("shipping", "Shipping: {line.shipping}", "description", "line"),
-    { key: "qty", kind: "column", default: "Qty" },
+    { key: "qty", role: "column", default: "Qty" },
     cell("qtyCell", "{line.quantity}", "qty", "line"),
-    { key: "uom", kind: "column", default: "UOM" },
+    { key: "uom", role: "column", default: "UOM" },
     cell("uomCell", "{line.unit}", "uom", "line"),
-    { key: "required", kind: "column", default: "Required" },
+    { key: "required", role: "column", default: "Required" },
     cell("requiredCell", "{line.requiredDate}", "required", "line"),
-    { key: "unitPrice", kind: "column", default: "Unit Price" },
+    { key: "unitPrice", role: "column", default: "Unit Price" },
     cell("unitPriceCell", "{line.unitPrice}", "unitPrice", "line"),
-    { key: "netValue", kind: "column", default: "Net Value" },
+    { key: "netValue", role: "column", default: "Net Value" },
     cell("netValueCell", "{line.netValue}", "netValue", "line"),
-    { key: "taxValue", kind: "column", default: "Tax Value" },
+    { key: "taxValue", role: "column", default: "Tax Value" },
     cell("taxValueCell", "{line.taxAmount}", "taxValue", "line"),
     cell("taxPercentCell", "{line.taxPercent}", "taxValue", "line"),
-    { key: "total", kind: "column", default: "Total" },
+    { key: "total", role: "column", default: "Total" },
     cell("totalCell", "{line.total}", "total", "line")
   ],
   summary: [
-    { key: "subtotal", kind: "text", default: "Subtotal ({order.currency})" },
+    { key: "subtotal", role: "text", default: "Subtotal ({order.currency})" },
     valueOf("subtotalValue", "{order.subtotal}", "subtotal"),
-    { key: "shipping", kind: "text", default: "Shipping ({order.currency})" },
+    { key: "shipping", role: "text", default: "Shipping ({order.currency})" },
     valueOf("shippingValue", "{order.shipping}", "shipping"),
-    { key: "taxValue", kind: "value", default: "{order.tax}" },
-    { key: "total", kind: "text", default: "Total ({order.currency})" },
+    { key: "taxValue", role: "value", default: "{order.tax}" },
+    { key: "total", role: "text", default: "Total ({order.currency})" },
     valueOf("totalValue", "{order.total}", "total")
   ],
   terms: [
     {
       key: "termsAndConditions",
-      kind: "heading",
+      role: "heading",
       default: "Terms & Conditions"
     }
   ]

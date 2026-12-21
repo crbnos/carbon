@@ -11,6 +11,7 @@
 
 import {
   batchOperationsInput,
+  completeIssueWithDispositionInput,
   createInput,
   issueInput,
   postInventoryAdjustmentInput,
@@ -33,6 +34,7 @@ import * as production from "./production/production.service";
 import * as projects from "./projects/projects.service";
 import * as purchasing from "./purchasing/purchasing.service";
 import * as quality from "./quality/quality.server";
+import * as qualityService from "./quality/quality.service";
 import * as resources from "./resources/resources.service";
 import * as sales from "./sales/sales.service";
 import * as service from "./service/service.service";
@@ -74,6 +76,8 @@ export const postingPermissions = {
   "trigger-rework": production.triggerReworkPermission,
   "trigger-correction": production.triggerCorrectionPermission,
   "reject-inspection": quality.rejectInspection.permission,
+  "complete-issue-with-disposition":
+    qualityService.completeIssueWithDispositionPermission,
   "save-timesheet-entry": projects.saveTimesheetEntryPermission,
   "submit-timesheet-week": projects.submitTimesheetWeekPermission,
   "post-timesheet": projects.postTimesheetPermission
@@ -314,6 +318,19 @@ export const postings: Postings = {
       {
         as: postingPermissions["reject-inspection"],
         schema: quality.rejectInspection.input
+      }
+    ),
+  // An integration that owns an issue's outcome (Mount) completes it with the
+  // disposition it decided, through the same close as the Complete button.
+  "complete-issue-with-disposition": (handles, input) =>
+    invokePosting(
+      handles,
+      "complete-issue-with-disposition",
+      input,
+      qualityService.completeIssueWithDisposition,
+      {
+        as: postingPermissions["complete-issue-with-disposition"],
+        schema: completeIssueWithDispositionInput
       }
     ),
   "trigger-rework": (handles, input) =>

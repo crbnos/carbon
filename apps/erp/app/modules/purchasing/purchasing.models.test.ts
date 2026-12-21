@@ -16,6 +16,9 @@ import {
   leaseEndDate,
   leaseLineValidator,
   leaseModifyValidator,
+  outsideProcessingTargetRefusal,
+  purchaseOrderLineMoveRefusal,
+  purchaseOrderMoveSourceRefusal,
   leasePaymentValidator,
   leasePurchaseValidator,
   leaseTermColumns,
@@ -1145,5 +1148,149 @@ describe("withDefaultSupplierPrintFields", () => {
       supplierCountryCode: "US",
       supplierCountryName: "United States"
     });
+  });
+});
+
+// Outside processing lines go only on an order the supplier has not seen yet,
+// for the same supplier and currency, and of the Outside Processing type:
+// receipt posting reads the type to post the cost to the job.
+describe("outsideProcessingTargetRefusal", () => {
+  const expected = { supplierId: "sup_1", currencyCode: "USD" };
+  const target = (
+    over: Partial<Parameters<typeof outsideProcessingTargetRefusal>[0]> = {}
+  ) => ({
+    purchaseOrderId: "PO-2",
+    status: "Draft",
+    supplierId: "sup_1",
+    currencyCode: "USD",
+    purchaseOrderType: "Outside Processing",
+    ...over
+  });
+
+  it.each(["Draft", "Planned"])("takes a %s order", (status) => {
+    expect(
+      outsideProcessingTargetRefusal(target({ status }), expected)
+    ).toBeNull();
+  });
+
+  it.each(["To Receive", "Needs Approval", "Completed", "Closed"])(
+    "refuses a %s order",
+    (status) => {
+      expect(outsideProcessingTargetRefusal(target({ status }), expected)).toBe(
+        `PO-2 is ${status}. Outside processing lines go only on a Draft or Planned purchase order.`
+      );
+    }
+  );
+
+  it("refuses an order of another type", () => {
+    expect(
+      outsideProcessingTargetRefusal(
+        target({ purchaseOrderType: "Purchase" }),
+        expected
+      )
+    ).toBe("PO-2 is not an outside processing purchase order");
+  });
+
+  it("refuses an order for another supplier", () => {
+    expect(
+      outsideProcessingTargetRefusal(target({ supplierId: "sup_2" }), expected)
+    ).toBe("PO-2 is for another supplier");
+  });
+
+  it("refuses an order in another currency", () => {
+    expect(
+      outsideProcessingTargetRefusal(target({ currencyCode: "EUR" }), expected)
+    ).toBe("PO-2 is in EUR, not USD");
+  });
+
+  it("refuses an order it cannot find", () => {
+    expect(outsideProcessingTargetRefusal(null, expected)).toBe(
+      "Purchase order not found"
+    );
+  });
+});
+
+// Lines move only before the order goes to the supplier.
+describe("purchaseOrderMoveSourceRefusal", () => {
+  it("lets lines move off a Draft order", () => {
+    expect(
+      purchaseOrderMoveSourceRefusal({
+        purchaseOrderId: "PO-1",
+        status: "Draft"
+      })
+    ).toBeNull();
+  });
+
+  it("refuses an order the supplier has", () => {
+    expect(
+      purchaseOrderMoveSourceRefusal({
+        purchaseOrderId: "PO-1",
+        status: "To Receive"
+      })
+    ).toBe(
+      "PO-1 is To Receive. Lines move only off a Draft or Planned purchase order."
+    );
+  });
+});
+
+// A shipment, receipt, invoice, non-conformance or return names the line under
+// the order it is on, so a line another document names stays.
+describe("purchaseOrderLineMoveRefusal", () => {
+  const line = (
+    over: Partial<Parameters<typeof purchaseOrderLineMoveRefusal>[0]> = {}
+  ) => ({
+    jobReadableId: "J-1",
+    jobOperationId: "op_1",
+    quantityShipped: 0,
+    quantityReceived: 0,
+    quantityInvoiced: 0,
+    shipmentOrReceiptLines: 0,
+    purchaseInvoiceLines: 0,
+    nonConformanceLines: 0,
+    purchaseReturnLines: 0,
+    ...over
+  });
+
+  it("lets an outside processing line no document names move", () => {
+    expect(purchaseOrderLineMoveRefusal(line())).toBeNull();
+  });
+
+  it("refuses a line with no job operation", () => {
+    expect(purchaseOrderLineMoveRefusal(line({ jobOperationId: null }))).toBe(
+      "Only an outside processing line can move to another purchase order"
+    );
+  });
+
+  it.each([
+    [
+      { quantityShipped: 1 },
+      "Job J-1 has a quantity shipped, received or invoiced on this purchase order"
+    ],
+    [
+      { quantityReceived: 1 },
+      "Job J-1 has a quantity shipped, received or invoiced on this purchase order"
+    ],
+    [
+      { quantityInvoiced: 1 },
+      "Job J-1 has a quantity shipped, received or invoiced on this purchase order"
+    ],
+    [
+      { shipmentOrReceiptLines: 1 },
+      "Job J-1 has a shipment or receipt line on this purchase order"
+    ],
+    [
+      { purchaseInvoiceLines: 1 },
+      "Job J-1 has a purchase invoice line on this purchase order"
+    ],
+    [
+      { nonConformanceLines: 1 },
+      "Job J-1 has a non-conformance on this purchase order"
+    ],
+    [
+      { purchaseReturnLines: 1 },
+      "Job J-1 has a purchase return line on this purchase order"
+    ]
+  ])("refuses a line with %o", (over, message) => {
+    expect(purchaseOrderLineMoveRefusal(line(over))).toBe(message);
   });
 });

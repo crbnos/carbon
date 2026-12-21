@@ -50,6 +50,25 @@ type OnshapeDrawingSyncData = {
  * Event definitions for the Carbon inngest functions.
  * Each event has a name and a typed data payload.
  */
+export type SalesInvoiceSendRequest = {
+  companyId: string;
+  invoiceId: string;
+  /** The person sending it: the reply address of last resort, and a copy. */
+  senderUserId: string;
+} & (
+  | { via: "Stripe" }
+  | {
+      via: "Email";
+      /** The contact the person chose, not the invoice's stored contact. */
+      customerContactId: string;
+      /** Exactly the CC the person chose; null: the default CC and receivables. */
+      cc: string[] | null;
+      /** Exactly the BCC the person chose, beside the sender's own copy;
+       *  null: the company's default BCC. */
+      bcc: string[] | null;
+    }
+);
+
 export type Events = {
   // Notification events
   "carbon/notify": {
@@ -800,6 +819,15 @@ export type Events = {
     };
   };
 
+  // Send the files of documents already in the ledger, from the date the
+  // company set (`sendAttachmentsFrom`), when it has files turned on.
+  "carbon/accounting-attachment-backfill": {
+    data: {
+      companyId: string;
+      provider: string;
+    };
+  };
+
   // Journal posting-disposition repair back to postingSync.syncFromDate —
   // the history behind the outbound sweep's 7-day window.
   "carbon/accounting-journal-backfill": {
@@ -820,7 +848,40 @@ export type Events = {
       userId?: string;
       // Echoed into the run record so the page can find its own run.
       requestId?: string;
-      trigger?: "manual" | "schedule";
+      trigger?: "manual" | "schedule" | "change";
+    };
+  };
+
+  // Mount push on change: the event-queue drainer's MOUNT_PUBLISH records,
+  // queued changes to customers, suppliers and parts of companies with
+  // "Push changes as they happen" on
+  "carbon/event-mount-publish": {
+    data: {
+      records: Array<{
+        event: {
+          table: string;
+          recordId: string;
+          operation: "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE";
+          [key: string]: unknown;
+        };
+        companyId: string;
+      }>;
+    };
+  };
+
+  // One company's changed entity type, debounced into one push
+  "carbon/mount-publish.changed": {
+    data: {
+      companyId: string;
+      entityType: "customer" | "supplier" | "item";
+    };
+  };
+
+  // Mount NC loop (mount-nc-sweep every minute, or "Send and read NCs now"):
+  // send new NCs to Mount, read Mount's status, complete the NCs Mount closed
+  "carbon/mount-nc-sync": {
+    data: {
+      companyId: string;
     };
   };
 
@@ -1201,13 +1262,16 @@ export type Events = {
       invoiceId: string;
       /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
-      /**
-       * The invoice's Send action: retry a failed send of a posted invoice —
-       * via Stripe when that is the effective mode, else by email.
-       */
-      resend?: boolean;
       /** Set for a contract's invoices, so they post one at a time. */
       contractId?: string;
+    };
+  };
+
+  // Send one posted invoice as a person asked (Send, or Post with Email).
+  "carbon/sales-invoice.send": {
+    data: SalesInvoiceSendRequest & {
+      /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
+      queuedAt: string;
     };
   };
 };

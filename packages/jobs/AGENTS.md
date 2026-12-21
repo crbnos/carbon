@@ -34,12 +34,12 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Sending an event from app code: `trigger`, `batchTrigger` (`packages/lib/src/trigger.ts`).
 - The queue drain and its fan-out by handler type: `src/inngest/functions/events/queue.ts`.
 - One workflow run: `src/workflows/engine/execute.ts`, then `getOwnerClient`.
-- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`).
+- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`). A person's send (Post with Email, or the invoice's Send) runs the `sales-invoice-send` function (`src/inngest/functions/tasks/sales-invoice-send.ts`), which calls `emailPostedInvoice` or `sendPostedInvoiceViaStripe`.
 - Table export and bulk actions: `setTableJobHandlers`, `src/table-jobs/` (`packages/jobs/src/table-jobs/handlers.ts`).
 
 ## Domain terms
 
-- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING or ISSUE_SYNC. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
+- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING, ISSUE_SYNC or MOUNT_PUBLISH. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
 - Posting — an ERP operation a job calls in-process through `posting` or `postingOrThrow`. The ERP registers each one at start with `registerPostings`. No HTTP call is made. A posting with a `client` runs as that caller, else as the system.
 - Seam — this package cannot import `~/modules`. The ERP fills `setTableJobHandlers` and `setWorkflowDispatch` in `apps/erp/app/routes/api+/inngest.ts`.
 - Owner-scoped client — a workflow reads and writes business data as its owner, tagged with the run id (`getOwnerClient`). The privileged database is for the run and step ledger only.

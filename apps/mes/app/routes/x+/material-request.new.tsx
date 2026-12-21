@@ -14,13 +14,18 @@ import type { ActionFunctionArgs } from "react-router";
 import { userContext } from "#/context";
 import { materialRequestValidator } from "#/services/models";
 import { resolveWorkUnit } from "#/services/work-unit.server";
-import { path, requestReferrer } from "#/utils/path";
+import { requestReferrer } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
   // The user's own client: the materialRequest RLS policy decides who may
   // raise a request.
-  const { client, companyId, userId } = await authorize(request, {});
+  const { client, companyId, permissions, userId } = await authorize(
+    request,
+    {}
+  );
+  const active = queueOrHome("active", permissions, companyId);
 
   const formData = await request.formData();
   const validation = await validator(materialRequestValidator).validate(
@@ -42,7 +47,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
 
   const refuse = async (message: string | null) =>
     redirect(
-      requestReferrer(request) ?? path.to.active,
+      requestReferrer(request) ?? active,
       await flash(
         request,
         error(message, "Failed to request material", { jobOperationId })

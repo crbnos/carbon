@@ -49,6 +49,10 @@ import {
   Submit
 } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { UpgradeOverlayRow } from "~/components/UpgradeOverlay";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
@@ -378,51 +382,21 @@ export default function AccountingSettingsRoute() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Show Trailing Zeros</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Show trailing zeros`}
+            description={
               <Trans>
-                Pad amounts to their currency's decimal places, so 300 appears
-                as 300.00 and columns of figures stay aligned. Turn this off to
-                show only the digits that carry value. Printed documents and
-                stored amounts are unaffected either way.
+                Amounts show every decimal place, like 300.00, so columns line
+                up. Printed documents and stored amounts don't change.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {companySettings.showCurrencyTrailingZeros ? (
-                    <Trans>Trailing zeros are shown</Trans>
-                  ) : (
-                    <Trans>Trailing zeros are hidden</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {companySettings.showCurrencyTrailingZeros ? (
-                    <Trans>
-                      Amounts are padded to their currency's decimal places.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Amounts show only the digits that carry value.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Show Trailing Zeros`}
-                checked={companySettings.showCurrencyTrailingZeros}
-                onCheckedChange={handleTrailingZerosToggle}
-                disabled={fetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            help={t`When off, amounts show only the digits they need, like 300.`}
+            checked={companySettings.showCurrencyTrailingZeros}
+            onCheckedChange={handleTrailingZerosToggle}
+            disabled={fetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
         <ValidatedForm
           data-testid={getTestId("form", "settings.leasePolicy")}

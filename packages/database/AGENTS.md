@@ -38,6 +38,7 @@ cd packages/database && pnpm exec vitest list src/access
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
 - Where a status may move: its machine in `src/lifecycle/<table>.ts` (`./lifecycle`).
+- Who writes a sales invoice's send state: `src/sales-invoice-send.ts`.
 
 ## Domain terms
 

@@ -30,6 +30,7 @@ export { stepRecordBackflushFunction } from "./step-record-backflush";
 export { printJobFunction } from "./print-job";
 export { printJobDeliverFunction } from "./print-job-deliver";
 export { recalculateFunction } from "./recalculate";
+export { salesInvoiceSendFunction } from "./sales-invoice-send";
 export { salesOrderDeliveryDateCheckFunction } from "./sales-order-delivery-date-check";
 export { tableBulkActionFunction } from "./table-bulk-action";
 export { tableExportFunction } from "./table-export";
