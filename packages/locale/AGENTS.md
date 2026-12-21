@@ -4,18 +4,18 @@ The Lingui runtime for the apps: which languages exist, which one a request gets
 
 ## The rules are the test titles
 
-This package has no tests. The apps' builds compile the catalogs; `pnpm lingui:check` extracts and compiles them on demand. A feature's pull request leaves them alone: a translation pull request (`pnpm translate`) extracts its new strings.
+`createI18n` is tested in `src/i18n.test.ts`, in production mode too. The apps' builds compile the catalogs; `pnpm lingui:check` extracts and compiles them on demand. A feature's pull request leaves them alone: a translation pull request (`pnpm translate`) extracts its new strings.
 
 ## Rules no test proves yet
 
 - `resolveLanguage` drops the region ("pt-BR" is "pt") and answers `defaultLanguage` for a language that is not supported.
 - `defaultLanguage` is `DEFAULT_LANGUAGE` when that is a supported language, else English.
-- `LocaleProvider` makes a new Lingui instance for each render and activates it. Nothing uses the global instance.
+- `LocaleProvider` makes a new Lingui instance for each language and catalog. Nothing uses the global instance.
 
 ## Where to start reading
 
 - The language list and the fallback: `src/config.ts`.
-- The provider: `LocaleProvider` in `src/i18n.tsx`.
+- The provider, `LocaleProvider`, and the runtime it uses, `createI18n`: `src/i18n.tsx`.
 - Which sources feed which catalog: `lingui.config.js` at the repo root.
 - Loading a catalog on the server and in the browser: `apps/erp/app/services/lingui.ts` (`preloadCatalog`, `getCatalog`, `useCatalog`).
 
@@ -31,6 +31,7 @@ This package has no tests. The apps' builds compile the catalogs; `pnpm lingui:c
 ## Never
 
 - Call `t` imported from `@lingui/core/macro`. It reads the global instance, which is never activated, and can crash a server render. Use `useLingui` or `Trans` from `@lingui/react/macro`.
+- Make a runtime with `setupI18n`: use `createI18n`. Without its message compiler, production shows a string missing from the catalog as `Delete {name}?`. oxlint reports it.
 - Write user-facing text outside `msg`, `useLingui` or `Trans`.
 - Commit a compiled catalog.
 - Add or remove a language, or change the fallback or `LocaleProvider`, without asking. Every app mounts it in `root.tsx`.

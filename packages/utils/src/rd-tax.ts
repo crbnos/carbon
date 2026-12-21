@@ -14,7 +14,7 @@ export type RdActivityRole = Database["public"]["Enums"]["rdActivityRole"];
 
 /**
  * The United States, Puerto Rico and the US possessions. IRC §41(d)(4)(F)
- * defines foreign research as research outside these (decision D1).
+ * defines foreign research as research outside these.
  */
 export const DOMESTIC_COUNTRY_CODES = [
   "US",
@@ -60,7 +60,7 @@ export function workCountryClass(countryCode: string | null): WorkCountryClass {
 }
 
 /**
- * The tax year that starts in `startMonth` of `year` (decision D9): twelve
+ * The tax year that starts in `startMonth` of `year`: twelve
  * months, as `YYYY-MM-DD` dates.
  */
 export function taxYearBounds(

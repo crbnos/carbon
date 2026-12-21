@@ -97,7 +97,7 @@ export function buildFundingNotices(
       override: null
     };
     const eac = estimateAtCompletion(cost);
-    // The plan caps the expected cost only when the subtree has one (P14).
+    // The plan caps the expected cost only when the subtree has one.
     const remainingPlan =
       cost.plan > 0 || cost.override !== null
         ? Math.max(eac - position.incurred, 0)

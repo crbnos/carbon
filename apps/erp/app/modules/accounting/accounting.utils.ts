@@ -2832,7 +2832,7 @@ function groupByAsset<T extends { leaseLineId: string }>(rows: T[]) {
 }
 
 /**
- * The lessee's lease balances as of `asOf` (spec §11). One row per leased
+ * The lessee's lease balances as of `asOf`. One row per leased
  * asset classified Operating or Finance whose lease has commenced by `asOf`
  * and that is still on the books: it has schedule months after `asOf`, or it
  * ends after `asOf` (`endedOn`). A Terminated or Purchased asset drops out on

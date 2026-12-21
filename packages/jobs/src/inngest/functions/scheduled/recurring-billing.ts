@@ -486,7 +486,7 @@ export const recurringBillingFunction = inngest.createFunction(
         }
       }
 
-      // The FAR 52.232-20/-22 funding notices, once a day (P12).
+      // The FAR 52.232-20/-22 funding notices, once a day.
       if (company.hasProjectBilling) {
         try {
           const notices = await step.run(
@@ -638,7 +638,7 @@ export const recurringBillingFunction = inngest.createFunction(
       if (companyFailed) failed.push(company.id);
 
       // Posts and emails (or sends via Stripe) per the source's invoice
-      // automation (spec 2026-10-02-rental-invoice-automation). Draft Only
+      // automation. Draft Only
       // drafts wait for a person and are not reported; a draft the planner
       // held this run is.
       const results: InvoiceRunResult[] = [...leaseDrafts];

@@ -29,7 +29,6 @@ cd packages/jobs && pnpm exec vitest list src/workflows/event-ids
 ```bash
 pnpm run generate:workflow-catalog   # writes the *.generated.ts files, then lints and formats them
 pnpm run check:workflow-catalog
-pnpm run lingui:extract && pnpm run lingui:clean   # after a label changed
 ```
 
 ## Domain terms

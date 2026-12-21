@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The repair for a company enabled before the enable wrote the journals of
-// legacy documents (spec section 5a). The company enables with nothing to
+// legacy documents. The company enables with nothing to
 // journal, then posts after the cutover, and the journals and the shipment's
 // "Sale" cost row are taken away again, as an enable that predates step 1a
 // left them. `journal-legacy-documents` writes them: Posted, in a period,

@@ -225,7 +225,7 @@ function gridPeriods(
  *  period at a per-Year rate is 1/12, a quarterly period at a per-Month rate
  *  is 3); a Week frequency with a Week rate gives 1. Anything else — a Day
  *  rate, or weeks mixed with months — returns null, and the caller counts with
- *  `periodUnits`. This is decision 9's intent, "Anniversary … no proration":
+ *  `periodUnits`. An anniversary period is never prorated:
  *  a clamped period such as 28 Feb–30 Mar (from a 31 Jan anchor) is one
  *  month, although `periodUnits` counting from its own start would say
  *  1 + 3/31. */
@@ -243,7 +243,7 @@ export function wholePeriodUnits(
  *
  *  - Day: days. Week: days ÷ 7.
  *  - Month / Quarter / Year: whole months counted from `periodStart`, then the
- *    remaining days as a fraction of the month that follows (decision 9):
+ *    remaining days as a fraction of the month that follows:
  *    `n` = the largest integer with `periodStart + n months − 1 day ≤
  *    periodEnd`; `rest` = days from `periodStart + n months` to `periodEnd`;
  *    `restBase` = days in `[periodStart + n months, periodStart + (n+1) months
@@ -293,7 +293,7 @@ export function averageDayUnits(
   );
 }
 
-/** Prices a schedule row: two roundings at internal scale (decision 10).
+/** Prices a schedule row: two roundings at internal scale.
  *  `unitPrice = round(rate × units)` is the list price per contract-line unit
  *  for the period; `amount = round(quantity × unitPrice × (1 −
  *  discountPercent))` is the net merchandise. */
@@ -308,7 +308,7 @@ export function rowPricing(
 
 /** The first grid due date on or after `date`, else `date` itself. A row that
  *  falls between due dates (a mid-period start, a reconciliation row) lands on
- *  the next regular invoice date, never on a day of its own (decision 8). */
+ *  the next regular invoice date, never on a day of its own. */
 export function nextInvoiceDate(gridDueDates: string[], date: string): string {
   let best: string | null = null;
   for (const due of gridDueDates) {

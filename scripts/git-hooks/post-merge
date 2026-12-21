@@ -14,11 +14,3 @@ if echo "$changed" | grep -q '\.service\.ts$'; then
     # Using turbo to cache this so we can avoid type-checking the ERP again
     pnpm exec turbo run //#generate:mcp --output-logs=errors-only
 fi
-
-# The merge commit is already made, so any normalization above is unstaged.
-# Leave it for review rather than silently amending the merge.
-if ! git diff --quiet; then
-    echo ""
-    echo "✅ Post-merge normalization produced changes. Review and commit them:"
-    echo "     git add -A && git commit -m 'chore: normalize catalogs after merge'"
-fi

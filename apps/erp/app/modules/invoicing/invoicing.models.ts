@@ -580,7 +580,7 @@ export const memoValidator = z
     exchangeRate: zfd.numeric(z.number().positive().default(1)),
     // The memo form enters the NET and a tax code; `upsertMemo` computes the
     // tax forward from the code's rate on the memo date and stores
-    // amount = net + tax (spec "Memo tax"). A caller that sends `amount` and
+    // amount = net + tax. A caller that sends `amount` and
     // no `netAmount` keeps the old meaning: a gross with no tax — refused on
     // an update of a memo that carries tax (`resolveMemoTaxAmounts` in invoicing.utils).
     netAmount: zfd.numeric(

@@ -23,5 +23,5 @@ The UI part of `write-time-checklist.md`: answer it the same way, before you wri
 ## Types, copy, names
 
 - Status, type and mode values use `Database["public"]["Enums"][…]` and `z.enum(tuple)`, and accept `| null` rather than `?? ""`.
-- Every literal that reaches the UI is wrapped (`t`, `<Trans>`, `<Plural>` for counts, `msg` outside components), and the `.po` catalogs are filled in the same commit. Route-action `message` strings stay plain. [i18n-lingui-system]
+- Every literal that reaches the UI is wrapped (`t`, `<Trans>`, `<Plural>` for counts, `msg` outside components), and the `.po` catalogs stay out of the change: a translation pull request fills them. Route-action `message` strings stay plain. [i18n-lingui-system]
 - One name per concept. Grep the label across `` t` ``, `aria-label`, `.claude/rules` and `docs/content` before the UI is done.

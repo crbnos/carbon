@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Lessee lease balances at the cutover (spec 2026-10-11-lessee-leases, Leases
-// live at cutover): the liability, the right-of-use asset at cost and its
+// Lessee balances of leases live at the cutover: the liability, the right-of-use asset at cost and its
 // accumulated amortization come from the lease rows, not from journals, so a
 // lease commenced before the reset opens with what its schedule says.
 

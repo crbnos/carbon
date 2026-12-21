@@ -15,7 +15,7 @@ type ContractBillingMethod =
  * The transaction price a Percent Complete line recognizes against:
  * - Fixed: the line's scheduled total (its contract value);
  * - Cost Plus: the estimate at completion × (1 + fee), capped at the ceiling.
- * A Time & Materials line never uses Percent Complete (decision P6).
+ * A Time & Materials line never uses Percent Complete.
  */
 export function percentCompletePrice(args: {
   billingMethod: ContractBillingMethod;

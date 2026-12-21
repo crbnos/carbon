@@ -100,7 +100,7 @@ export type ReconcileEntityInput = {
   latestOperation: ReconcileLatestOperation | null;
   /**
    * journalEntry only: whether ANY op row exists for the plain id and for
-   * the `${id}:reversal` id (spec I1 coverage — one disposition each).
+   * the `${id}:reversal` id (one disposition each).
    */
   journalCoverage?: { normalCovered: boolean; reversalCovered: boolean };
   /**
@@ -214,7 +214,7 @@ export function computeReconcileDecision(
 }
 
 /**
- * Journals (spec I1): every Posted/Reversed journal carries exactly one
+ * Journals: every Posted/Reversed journal carries exactly one
  * recorded disposition per push identity (the plain id, and `:reversal` for
  * Reversed journals). Missing dispositions route through the SAME policy
  * core the event path and backfill use (planJournalPostingFromState) — push

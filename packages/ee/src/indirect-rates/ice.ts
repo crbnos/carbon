@@ -95,7 +95,7 @@ function statementCells(line: IceStatementLine): (string | number)[] {
       : line.lineType === "Absorbed Overhead"
         ? `Absorbed overhead${line.accountName ? ` (${line.accountName})` : ""}`
         : (line.accountName ?? "");
-  // Absorbed overhead is shown, never claimed (B7).
+  // Absorbed overhead is shown, never claimed.
   const claimed =
     line.lineType === "Absorbed Overhead"
       ? 0
@@ -226,7 +226,7 @@ export function buildScheduleE({
 }
 
 // -----------------------------------------------------------------------------
-// Schedule G: the reconciliation of direct cost to the books (B15)
+// Schedule G: the reconciliation of direct cost to the books
 // -----------------------------------------------------------------------------
 
 export type DirectCostTotals = {
@@ -387,7 +387,7 @@ export function buildScheduleI({
   ratesByYear: Map<number, Map<string, number>>;
   contracts: (IceContract & {
     bucketsByYear: Map<number, ContractBuckets>;
-    /** The Overhead ledger rows of each year (B7). */
+    /** The Overhead ledger rows of each year. */
     absorbedByYear?: Map<number, number>;
     billed: number;
   })[];

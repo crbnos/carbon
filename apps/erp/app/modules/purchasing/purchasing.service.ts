@@ -4687,7 +4687,7 @@ async function readPurchaseTaxDocument(
   return {
     data: {
       supplierId: invoice.data.supplierId,
-      // The invoice's tax point (plan decision 1).
+      // The invoice's tax point.
       date: invoice.data.dateIssued ?? invoice.data.postingDate ?? null,
       currencyCode: invoice.data.currencyCode
     },
@@ -7607,7 +7607,7 @@ export async function getCreditableQuantitiesForPurchaseReturn(
 
 /**
  * Issue supplier credit: AP memos + per-line purchaseReturnOrderCreditLine
- * breakdown. One memo per tax rate (spec "Memo tax": a memo has one code and
+ * breakdown. One memo per tax rate (a memo has one code and
  * one rate): each return line takes the code and rate of the purchase invoice
  * line it returns, else of its purchase order line. A memo's net is rounded
  * once at the currency's decimals, its tax computed forward from the net, and
@@ -12286,7 +12286,7 @@ export type LeaseRow = {
   supplierId: string;
   locationId: string | null;
   commencementDate: string;
-  /** Null is open-ended: every asset is short-term (spec Addendum A10). */
+  /** Null is open-ended: every asset is short-term. */
   endDate: string | null;
   invoiceFromDate: string;
   paymentFrequency: Enums["leasePaymentFrequency"];
@@ -12660,8 +12660,8 @@ export type AssetSchedule = {
 
 /**
  * Writes each asset's schedule lines, and two `revenueRecognitionSchedule`
- * rows per line (Interest and Amortization, each on its own accounts — spec
- * §3) that the lease run posts. A row with no amount is not written. Rows
+ * rows per line (Interest and Amortization, each on its own accounts)
+ * that the lease run posts. A row with no amount is not written. Rows
  * dated before `postedBefore` are written Posted with no journal, and their
  * lines with `postedAt`: their entries are in an opening balance, as the
  * enable's step 5 does for rows before the cutover.
@@ -13136,8 +13136,8 @@ export function commencementLines(args: {
   );
 }
 
-/** Opening balance of a lease that commenced before the accounting cutover
- *  (spec Q8): the balances its schedule reaches on the as-of date, with the
+/** Opening balance of a lease that commenced before the accounting cutover:
+ *  the balances its schedule reaches on the as-of date, with the
  *  difference — the lease cost of the months before it, already in the
  *  opening equity — to retained earnings.
  *
@@ -13238,7 +13238,7 @@ export function purchaseLines(args: {
   };
 }
 
-/** The accounts of one month's two schedule rows (spec §3): an operating
+/** The accounts of one month's two schedule rows: an operating
  *  lease books both to the lease cost; a finance lease books interest and
  *  amortization separately. */
 export function scheduleRowAccounts(
@@ -13541,7 +13541,7 @@ async function insertEvents(
 }
 
 /** Ends one asset and, when it was the last active one, the lease: the lease
- *  takes the last asset's status and end date (spec Addendum A8). */
+ *  takes the last asset's status and end date. */
 async function endAsset(
   trx: Trx,
   args: {
@@ -14365,7 +14365,7 @@ export function activateBlocker(args: {
 //              asset and write each asset's monthly schedule with its lease
 //              run rows. A Short-Term asset posts nothing: its invoices go to
 //              lease expense. A lease that started before the accounting
-//              cutover posts an opening balance instead (spec Q8).
+//              cutover posts an opening balance instead.
 //   cancel     Active with nothing invoiced, posted by a run, modified or
 //              ended → Cancelled, the commencement journal voided. A Draft
 //              is deleted instead (the app's delete route).
@@ -14492,7 +14492,7 @@ async function activate(
       companyId
     );
     // An open-ended lease can be ended on notice, so every asset is
-    // short-term (spec Addendum A10); it needs the expedient.
+    // short-term; it needs the expedient.
     const endDate = lease.endDate;
     if (!endDate && !shortTermExpedient) {
       throw new ValidationRefusal({ message: OPEN_ENDED_NEEDS_EXPEDIENT });
@@ -14528,7 +14528,7 @@ async function activate(
       const span = lesseeScheduleSpan(lease.commencementDate, endDate);
 
       // A lease that started before the accounting cutover opens with the
-      // balances its schedules reach on the as-of date (spec Q8) — the
+      // balances its schedules reach on the as-of date — the
       // cutover, or the first open period after it — and the months before
       // that are already in the opening equity: written Posted with no
       // journal. The payments those months pay are in that balance too, so

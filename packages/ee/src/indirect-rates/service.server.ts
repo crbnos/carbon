@@ -317,7 +317,7 @@ export async function deleteContractRateCeiling(
 }
 
 // -----------------------------------------------------------------------------
-// Burden settings (B9)
+// Burden settings
 // -----------------------------------------------------------------------------
 
 export async function updateBurdenSettings(
@@ -629,7 +629,7 @@ async function upsertRateRun(
 }
 
 /**
- * Posts the YTD burden catch-up of one Locked period (B8, B10): for each
+ * Posts the YTD burden catch-up of one Locked period: for each
  * element of a burdened project, the target burden at the period's YTD rate
  * less the Burden rows the fiscal year already holds. The rows go through
  * the `post-project-burden` posting, which writes them and, when

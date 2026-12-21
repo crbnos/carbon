@@ -109,9 +109,9 @@ jobs:
       - run: pnpm exec oxfmt --check
       - name: Conformance checks
         run: pnpm --filter @carbon/checks gate
-      # A plan, run log or review is committed on its branch so another worktree
-      # or session can pick the work up, and deleted before the merge so main
-      # never holds one. A draft may carry them; a ready pull request may not.
+      # .ai/ holds one person's specs, plans and run logs and is git-ignored, so
+      # a file arrives from it only by `git add -f` or from a branch older than
+      # that. A draft may still carry one; a ready pull request may not.
       # HEAD^1 is the base (see the checkout above).
       - name: Working files
         if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
@@ -134,28 +134,34 @@ jobs:
       # permission. Generated, never committed: the job summary lists the
       # lines this pull request changes against its base, for review. The
       # base's is generated only when the pull request changes what
-      # generate:mcp reads (its inputs in turbo.json). Built here, not
-      # restored from Turborepo's cache, and last for this pull request:
-      # Catalog reads the manifest it writes.
+      # generate:mcp reads (its inputs in turbo.json). A base whose contract
+      # does not generate is main's fault, so it costs only the list; this
+      # pull request's own must generate. Built here, not restored from
+      # Turborepo's cache, and last for this pull request: Catalog reads the
+      # manifest it writes.
       - name: API contract changes
         if: ${{ !cancelled() }}
         run: |
           digest=apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
+          base="$RUNNER_TEMP/base-digest.json"
           affected=$(pnpm --silent exec turbo run generate:mcp --affected --dry=json | jq '.tasks | length')
           if [ "$affected" != 0 ]; then
             head=$(git rev-parse HEAD)
             git checkout --quiet --detach HEAD^1
-            pnpm --silent run generate:mcp > /dev/null
-            cp "$digest" "$RUNNER_TEMP/base-digest.json"
-            git checkout --quiet --detach "$head"
+            if pnpm --silent run generate:mcp > /dev/null; then
+              cp "$digest" "$base"
+            else
+              echo "::warning::The base's API contract does not generate, so this pull request's changes to it are not listed."
+            fi
+            git checkout --quiet --force --detach "$head"
           fi
           pnpm run generate:mcp
-          if [ "$affected" != 0 ] && ! diff -q "$RUNNER_TEMP/base-digest.json" "$digest" > /dev/null; then
+          if [ -f "$base" ] && ! diff -q "$base" "$digest" > /dev/null; then
             {
               echo "### API contract changes"
               echo "Each published operation this pull request adds, removes or changes (\`tool-manifest.digest.json\`, from \`pnpm generate:mcp\`):"
               echo '```diff'
-              diff "$RUNNER_TEMP/base-digest.json" "$digest" | grep -E '^[<>]' | sed 's/^</-/; s/^>/+/'
+              diff "$base" "$digest" | grep -E '^[<>]' | sed 's/^</-/; s/^>/+/'
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::notice::This pull request changes the API contract: the job summary lists each operation."

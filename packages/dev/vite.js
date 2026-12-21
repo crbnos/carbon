@@ -861,7 +861,7 @@ export async function carbon({
     dropStalledHmrClients(),
     // Production keeps each message's English text beside its id, so a string
     // a pull request adds shows in English before a translation PR extracts
-    // it into the catalogs (measured: +2% of the ERP's JavaScript).
+    // it into the catalogs. The cost is that text in every client bundle.
     linguiWithoutIdQuery(
       lingui({ macroTransform: { macro: { descriptorFields: "message" } } })
     ),

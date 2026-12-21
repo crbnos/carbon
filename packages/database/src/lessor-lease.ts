@@ -64,7 +64,7 @@ function annuity(
   return timing === "Advance" ? immediate * (1 + r) : immediate;
 }
 
-/** The lessor's present values at commencement (spec §4):
+/** The lessor's present values at commencement:
  *  - `pvRent`: the fixed rent stream alone;
  *  - `pvPayments` (PVpay): rent + the purchase option (pass it only when it
  *    is reasonably certain) + the guaranteed residual, both discounted from
@@ -172,7 +172,7 @@ export type LessorScheduleLine = {
   closingNetInvestment: number;
 };
 
-/** The effective-interest schedule of a Sale line (spec §4). Arrears:
+/** The effective-interest schedule of a Sale line. Arrears:
  *  interest accrues on the opening balance, then the payment lands. Advance:
  *  the payment lands first and interest accrues on what remains. Each line is
  *  rounded as it is cut and the next opens on that rounded close; the last
@@ -310,7 +310,7 @@ export type LeasePaymentTerms = {
  *   period is not part of the level-payment stream.
  *
  * An open-ended agreement, or a term shorter than one period, is valued over
- * one period (spec §4: open-ended ⇒ one month ⇒ always Rental) — the
+ * one period (open-ended ⇒ one month ⇒ always Rental) — the
  * present value needs at least one payment.
  */
 export function leasePaymentTerms(args: {
@@ -388,7 +388,7 @@ export type ClassificationInputs = {
 };
 
 /** The purchase option that counts as a lease payment: only one reasonably
- *  certain to be exercised (spec §4, test b). */
+ *  certain to be exercised. */
 export function certainPurchaseOption(agreement: {
   purchaseOptionAmount: number | null;
   purchaseOptionReasonablyCertain: boolean;

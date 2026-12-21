@@ -51,7 +51,7 @@ export function LeaseCommencementPreview({
   );
   // A lease that started before accounting was set up posts an opening
   // balance on the cutover (or the first open period after it), not a
-  // commencement journal (post-lease, spec Q8).
+  // commencement journal (post-lease).
   const cutoverDate = policy.accountingCutoverDate;
   const opensAtCutover =
     !!cutoverDate &&

@@ -23,7 +23,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Use existing components: search `packages/react/src/` and `apps/erp/app/components/` before writing UI.
 - A new record type copies, file for file, the routes and UI of its closest sibling (sales order ↔ purchase order). Name it in spec and plan; ask before deviating.
 - Enter plan mode for a non-trivial task (3+ steps or an architectural decision). If something goes wrong, stop and re-plan.
-- `.ai/` is git-ignored: a spec, plan, run log or research note there stays on your machine, and CI fails a PR that adds one. Copy what a reviewer needs into the PR body, and what must last into a test, a comment or a guide. Never name a `.ai/` file in code or a guide.
+- `.ai/` is git-ignored: a spec, plan, run log or research note there stays on your machine, and CI fails a ready PR that adds one. Copy what a reviewer needs into the PR body, and what must last into a test, a comment or a guide. Never name a `.ai/` file in code or a guide.
 - Send independent searches and reads in one message. Go in sequence only when a call needs another's result; never guess a parameter.
 - Use subagents to keep the main context clean: one task each.
 - Prove a change with the check that covers it, before you call it done:

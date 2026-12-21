@@ -59,8 +59,8 @@ import {
 const OK: BudgetCheckResult = { status: "ok", overruns: [] };
 
 /**
- * Checks each charge against the budget of its nearest budgeted element
- * (C2–C4). The element's committed cost (open PO lines and the open
+ * Checks each charge against the budget of its nearest budgeted element.
+ * The element's committed cost (open PO lines and the open
  * planning group supply pegged to the project) and actual cost (ledger rows
  * without Burden) cover its whole subtree. The reads are 5 queries over all
  * the charged projects. The `db` client bypasses RLS, so
@@ -325,7 +325,7 @@ export async function formatBudgetCheckMessage(
 }
 
 /**
- * The budget check of a saved timesheet entry (C4). The amount is hours × the
+ * The budget check of a saved timesheet entry. The amount is hours × the
  * labor category's cost rate on the entry date: the rate with the latest
  * `effectiveFrom` on or before it, the rule `post-timesheet` posts with. A
  * timesheet is never refused: the status is "ok" or "warn". `notices` are
@@ -448,12 +448,12 @@ function controlAccountAbove(
 }
 
 /**
- * The earned value of one project at `periodEnd` (C6–C10). A work package is
- * an element with a technique whose nearest ancestor is a control account
- * (C7). BAC and the dates come from the baseline; the technique, the percent,
+ * The earned value of one project at `periodEnd`. A work package is
+ * an element with a technique whose nearest ancestor is a control account.
+ * BAC and the dates come from the baseline; the technique, the percent,
  * the base element and the state come from the live element. ACWP is the
  * direct cost of the work package's subtree: element budgets are direct
- * budgets (C3), so burden stays out of ACWP and CPI. `acwpByElement` keeps
+ * budgets, so burden stays out of ACWP and CPI. `acwpByElement` keeps
  * every element of cost, burden included. Apportioned work packages are
  * computed last, from their base element's BCWP.
  */
@@ -709,7 +709,7 @@ export async function getEarnedValueSnapshots(
 }
 
 /**
- * Writes the earned value snapshot of a Locked period (C13): one
+ * Writes the earned value snapshot of a Locked period: one
  * `earnedValuePeriod` row per work package of every Released, On Hold or
  * Technically Complete project, cumulative to the period end. A rerun
  * replaces the period's rows. The freeze trigger refuses any write once the
@@ -965,7 +965,7 @@ export const ACWP_EXPORT_FIELDS = [
 ];
 
 /**
- * The period-closed ACWP for Cobra (C15): one row per charge number × element
+ * The period-closed ACWP for Cobra: one row per charge number × element
  * of cost with a non-zero amount, in hours (Labor rows only) and dollars,
  * marked Direct or Burden. The projects are the Direct cost objective ones,
  * or only `projectId` when it is set. Refuses unless the period is Closed.

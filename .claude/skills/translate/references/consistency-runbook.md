@@ -6,7 +6,7 @@
 
 Carbon's UI is translated into 12 languages. Those translations were produced by a cheap model with no domain context, so the same English term came out differently depending on which chunk translated it — Chinese rendered "Job" six ways across 165 strings, and often chose the wrong ERP word entirely (工作, "employment", instead of the shop-floor work-order term).
 
-`packages/locale/locales/glossary.json` now holds **448 approved domain terms in all 12 languages**. The repair is: find every translated string that disagrees with the approved term, blank it, and re-translate it with the glossary attached.
+`packages/locale/locales/glossary.json` holds the approved domain terms in all 12 languages. The repair is: find every translated string that disagrees with the approved term, blank it, and re-translate it with the glossary attached.
 
 **Do not delete whole catalogs and start over.** Blanking everything produces an 88,000-line diff nobody can review and re-spends on strings that are already fine. The tooling is built around fixing only what is wrong.
 
@@ -45,7 +45,7 @@ Two rules about these:
 
 The checker matches on the word's stem, so a correctly inflected form passes (German `Auftrag` → `Aufträge`, Russian `заказ` → `заказа`). A translation is supposed to inflect the approved term, not paste it in.
 
-**Only 30 of the 448 terms carry an `ambiguity` note today**, so "enforced" is currently far wider than "unambiguous". That is what Phase 0 exists to fix, and until it is done the enforced counts below overstate the real defect count.
+**A term that also has an ordinary English sense needs an `ambiguity` note.** Without one it counts as enforced, so a correct translation is reported as a defect. Phase 0 adds the missing notes; until they are all there, read an enforced count as an upper bound.
 
 ---
 
@@ -59,18 +59,12 @@ Concrete misses from the zh run, all reported as hard defects when the Chinese w
 
 Adding a note is a reviewed decision — get the user's sign-off, apply, then re-measure the backlog before choosing a language.
 
-**Status: done on 2026-08-27.** 31 notes added across two rounds, taking the glossary from 30 noted terms to **61**:
+**First done on 2026-08-27, in two rounds.** Repeat it when the false positives you sample come from the English side.
 
-- Round 1 (`8426a12e6`) — `Inventory`, `Open`, `Pick`, `Material`, `Total`, `Standard`, `Posted`, `View`, `Setup`, `Planned`, `Closed`, `Picked`, `Move`, `Schedule`, `Person`, `Items`, plus the placeholder-masking fix.
-- Round 2 (`afac560b9`) — statuses and actions that double as ordinary verbs: `Close`, `Active`, `Assigned`, `Released`, `Disposed`, `Team`, `Credit`, `Consumed`, `Rejected`, `Pass`, `Split`, `Ordered`, `Role`, `Monthly`, `Buy`.
+- Round 1: `Inventory`, `Open`, `Pick`, `Material`, `Total`, `Standard`, `Posted`, `View`, `Setup`, `Planned`, `Closed`, `Picked`, `Move`, `Schedule`, `Person`, `Items`, plus the placeholder-masking fix.
+- Round 2, statuses and actions that double as ordinary verbs: `Close`, `Active`, `Assigned`, `Released`, `Disposed`, `Team`, `Credit`, `Consumed`, `Rejected`, `Pass`, `Split`, `Ordered`, `Role`, `Monthly`, `Buy`.
 
-Backlog after Phase 0, with NO translation work in between — measure from these, not from the pre-Phase-0 table below:
-
-```
-ja 2296   ru 2155   ko 1727   de 1623   fr 1348   zh 103
-```
-
-(zh also had its catalogs repaired, `3c9315ce3`; the others are untouched, so their drop is purely the checker no longer crying wolf.)
+The notes alone cut the enforced count of every language, with no translation work: the checker stopped reporting correct text.
 
 One divergence fixed at the same time: `Item` had an `ambiguity` note and `Items` did not, so the same sentence passed or failed depending on which form the English used. `Items` got a mirroring note. Do NOT "simplify" this by folding `Items` into `Item` as an `englishVariants` — their translations genuinely differ in six locales (`fr` Article/Articles, `pt` Item/Itens, `tr` Stok kartı/Stok kartları, and `es`/`it`/`pl`), because `Items` is the plural module name.
 
@@ -80,33 +74,17 @@ Not solvable with a note, and still open: **negation**. `{0} problems — not pu
 
 ## Do one language per run
 
-Backlog of enforced violations as first measured on 2026-08-27, BEFORE Phase 0. **Historical only — do not plan against these.** Use the post-Phase-0 numbers in the section above.
+Measure the backlog before you choose a language, with `check-glossary.mjs --locale <locale> --max 0` for each one.
 
-```
-ja 2837   ru 2569   ko 2204   de 2091   zh 2069   pl 1869
-hi 1871   fr 1797   tr 1680   pt 1558   it 1485   es 1282
-```
-
-They are kept as the record of how much of an "enforced violation" count can be the checker rather than the translation: `zh` went 2069 → 103, and roughly half of that came from Phase 0 alone.
-
-Finish a language end to end, commit it, and **stop and ask the user before starting the next one**. This is a hard gate, not a courtesy: one language is ~1,000–2,300 strings, which is already a large diff; two is unreviewable, and a failure halfway through leaves both in an unknown state. It is also the only point where a human sees what the terminology actually produced before the next language repeats it.
+Finish a language end to end, commit it, and **stop and ask the user before starting the next one**. This is a hard gate, not a courtesy: one language can be more than a thousand strings, which is already a large diff; two is unreviewable, and a failure halfway through leaves both in an unknown state. It is also the only point where a human sees what the terminology actually produced before the next language repeats it.
 
 At that gate, report: the before/after enforced count, how many strings changed, the commit hash, what the residual is made of, and the remaining backlog. Then wait. Do not start the next language on your own initiative, even if the user previously said "do them all" — that is the instruction to work through the list, not permission to skip the gate.
 
 ## The order
 
-`zh` went first because a real Chinese customer reported the bug, so it is the one language where feedback on the fix is available. It is **done** (`3c9315ce3`).
+Take the language with the most enforced violations first, unless a customer reported one.
 
-Remaining, and the order to take them in:
-
-```
-de 1623   ja 2296   ru 2155   ko 1727   pl 1538   hi 1509
-fr 1348   tr 1292   pt 1257   it 1177   es 990
-```
-
-`de` is deliberately NOT the biggest. It goes next because it is the first Latin-script language through this pipeline, and Latin-script languages take a completely different code path in the checker: CJK matches the approved term whole, everything else matches on a ~60% stem prefix (`stemOf` in `lib-glossary.mjs`) so an inflected form still passes. German is the most inflection-heavy and compound-heavy of the large backlogs, so it is the best stress test of a path `zh` never touched. Find the stem bugs on the language most likely to expose them, before spending five more languages on them.
-
-After `de`, work down by size.
+After a change to the checker, run `de` first. Latin-script languages take a different code path from CJK: CJK matches the approved term whole, everything else matches on a ~60% stem prefix (`stemOf` in `lib-glossary.mjs`), so an inflected form still passes. German is the most inflection-heavy and compound-heavy of them, so it is the language most likely to expose a stem bug.
 
 ---
 
@@ -183,7 +161,7 @@ The skill has its own progress watcher and its own retry cap. Let it finish.
 Three things the zh run hit that the skill's own docs do not warn you about:
 
 - **`extract-missing.mjs` has no `--locale` flag** — it always chunks all twelve locales. To honour one-language-per-run, read the `manifest.json` it writes and dispatch only the entries whose `locale` matches yours. The other locales' chunks stay unwritten, which is fine: the merge skips them.
-- **Skip `pnpm run lingui:extract`** unless source strings actually changed. You are refilling existing entries, and on this branch it dumps a large unrelated catalog diff that breaks Phase 4's "only `msgstr` changed" check.
+- **Skip `pnpm run lingui:extract`** unless source strings actually changed. You are refilling existing entries, and it adds every string that feature pull requests left out of the catalogs, which breaks Phase 4's "only `msgstr` changed" check.
 - **Read the merge output's `Missing/invalid chunk outputs` list.** A subagent that writes unparseable JSON has its whole chunk dropped in silence — 3 of 44 chunks failed this way on the zh run, 120 strings, all of it from bare ASCII `"` inside a value. The retry round catches them; not reading the list means you never learn they were dropped.
 
 Record in the ledger: how many it filled, and any residual it reported.
@@ -200,7 +178,7 @@ node .claude/skills/translate/scripts/check-glossary.mjs --locale <locale>
 
 What each proves: `linguito check` proves nothing is **empty**; the glossary check proves the filled ones **agree**. You need both — the original bug shipped through a green `linguito check`.
 
-`linguito check` is repo-wide and was **already red before this work started** (~52 pre-existing empty strings per locale, ~572 across the eleven you are not touching), so it cannot pass on a single-language run and is not a gate here. Check your own locale directly instead — one hit per file is the PO header:
+`linguito check` is repo-wide, so another locale's empty strings fail it too, and it is not a gate for a single-language run. Check your own locale directly instead — one hit per file is the PO header:
 
 ```bash
 grep -c '^msgstr ""$' packages/locale/locales/<locale>/erp.po packages/locale/locales/<locale>/mes.po
@@ -241,8 +219,8 @@ Then update the ledger to `Status: done` and **stop**. Do not start another lang
 
 ## Honest limits — tell the user these, do not paper over them
 
-- This fixes **terminology only**. A translation that is wrong for some other reason is invisible to the checker, which only knows the 448 glossary terms.
+- This fixes **terminology only**. A translation that is wrong for some other reason is invisible to the checker, which only knows the glossary's terms.
 - The checker reads the ENGLISH with no sense of context, so a term without an `ambiguity` note flags correct translations as defects — and pushes the subagent to write the wrong word. Until Phase 0 lands, "enforced" does not mean "defect". Never quote an enforced count as a defect count.
-- Roughly **71% of strings** contain a glossary term. The other 29% are unconstrained and can still drift.
+- Only a string that contains a glossary term is constrained. The rest can still drift.
 - The approved terms were chosen by a model, not a native speaker. They are consistent and domain-aware, but unverified by a human. Chinese is the one language where a real customer can confirm them — ask.
 - `nl` is excluded everywhere: it is not in `supportedLanguages` and its catalog is stale.

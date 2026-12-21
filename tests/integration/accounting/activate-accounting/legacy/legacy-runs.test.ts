@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Legacy asset and revenue runs dated on or after the cutover (spec section
-// 5a). Their journals existed and the reset deleted them, leaving the runs
+// Legacy asset and revenue runs dated on or after the cutover. Their journals
+// existed and the reset deleted them, leaving the runs
 // Posted with no journal. The enable writes them again, and the opening
 // balance is as of the day before the cutover, so nothing after it counts
 // twice: the accumulated depreciation account equals the register, and

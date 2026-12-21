@@ -2041,7 +2041,7 @@ export async function updateSequence(
     .eq("table", table);
 }
 
-// ── Planning ownership + tolerance (spec §P1.3 / §P1.6) ────────────────────
+// ── Planning ownership + tolerance ────────────────────
 // The responsibleEmployee ladder's configurable rungs: company default →
 // per-location → per-(location, item group). The item-group tier is
 // LOCATION-SPECIFIC, stored sparsely in itemPostingGroupResponsibility — an

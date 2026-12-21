@@ -38,8 +38,8 @@ import {
  * create, allocation, recovery) is identical, so it lives once here rather
  * than being copied into two files that would drift.
  *
- * Three Xero rules drive the shape (from a survey of its API): 1. A credit note
- * is created directly AUTHORISED — Xero will not allocate a
+ * Three Xero rules drive the shape (from a survey of its API):
+ *  1. A credit note is created directly AUTHORISED — Xero will not allocate a
  *     DRAFT one, and it forbids create-and-allocate in one request.
  *  2. Allocation is a separate `PUT /CreditNotes/{id}/Allocations` and is
  *     ADDITIVE, not a reconcile, so idempotency is ours to own (one mapping row

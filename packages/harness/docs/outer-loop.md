@@ -2,6 +2,8 @@
 
 How the `carbon-agent` autonomous builder works. The outer loop runs on OpenClaw (scheduling, webhooks, state) and dispatches Claude Code headless (`claude -p`) for all coding work.
 
+<!-- UNVERIFIED: the OpenClaw side (its schedule, webhooks, lockfile and budget caps) is configured outside this repository, so no code here confirms it. -->
+
 ## Interface
 
 **Assign a GitHub issue to `carbon-agent` → it builds it.** Assign nothing → it grooms the backlog so there's good work ready to assign.

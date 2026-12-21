@@ -111,6 +111,16 @@ const originOf = (url: string | undefined) => {
  * The strict app policy: scripts run only when they carry this response's nonce
  * or are loaded by one that does ('strict-dynamic'), so injected markup cannot
  * run script.
+ *
+ * Why it allows what it does:
+ * - 'wasm-unsafe-eval': the image codecs and the CAD import are WebAssembly.
+ * - style-src 'unsafe-inline': sonner, Radix and tiptap add inline styles.
+ * - img-src https: images in an agent's answer can come from any site.
+ * - cdn.jsdelivr.net: the configurator's Monaco editor loads from it.
+ *
+ * It sets no form-action on purpose: Chrome applies that to the redirect after
+ * the form is posted, which would block the OAuth consent page (`/authorize`)
+ * from returning to the app that asked.
  */
 export function buildContentSecurityPolicy({
   nonce,

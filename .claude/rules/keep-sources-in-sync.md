@@ -35,7 +35,7 @@ The sources of truth, highest first: the code and database schema; the product d
 
 ## Never
 
-- Never name a file under `.ai/` in code, a guide or a rule: the folder is git-ignored, so nobody else has it.
+- Never name a file under `.ai/` in code, a guide or a rule: the folder is git-ignored, so nobody else has it. Applied migrations and a few handlers in `packages/database/src/event-system/handlers/` still do, because a handler's text changes only with a migration. Remove a handler's mention in the next migration that changes it.
 - Never keep a pitfall as a note. It becomes a check, a test, or a comment beside the code.
 - Never hand-edit the `*.generated.ts` files under `docs/lib/`. `docs/scripts/generate-api-docs.mjs` writes them from the OpenAPI schema and the MCP tool metadata (`pnpm --filter docs generate:api`; `dev` and `build` run it).
 - Never copy a stale reference into a new doc.

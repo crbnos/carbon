@@ -247,7 +247,7 @@ export type LesseeScheduleLine = {
   closingRouAsset: number;
 };
 
-/** The monthly effective-interest schedule of a capitalized lease (spec §3).
+/** The monthly effective-interest schedule of a capitalized lease.
  *  Month `m` pays the payments at point `m` first (Advance) and the ones at
  *  point `m + 1` last (Arrears, and an end-of-term purchase option) —
  *  `scheduleMonthOfPayment`. Each line is rounded as it is cut; the last

@@ -16593,7 +16593,7 @@ export async function createDocument(
       });
     }
     case "shipmentFromCustomerContract": {
-      // A contract delivery (spec section 10.4): one Draft shipment per
+      // A contract delivery: one Draft shipment per
       // contract holds its part CLINs, each at what its jobs completed and
       // it has not delivered yet. The part moves no stock: the job consumed
       // it to the project. A per-CLIN shortcut adds its line to the Draft.
@@ -16813,7 +16813,7 @@ export async function createDocument(
     }
     case "receiptFromRentalAgreement": {
       // A rental return: one Draft receipt per agreement holds the units
-      // that can come back — On Rent ticked, Pending unticked (spec Q8). A
+      // that can come back — On Rent ticked, Pending unticked. A
       // per-unit shortcut adds (or ticks) its unit on it.
       const { rentalAgreementId, rentalAgreementLineId } = payload;
 

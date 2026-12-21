@@ -215,7 +215,7 @@ export type JournalPostingPolicyDecision =
     };
 
 /**
- * The v3 posting policy decision for one posted journal (spec §1–2): every
+ * The v3 posting policy decision for one posted journal: every
  * journal gets exactly one disposition. Pure — the caller resolves the
  * settings, the doc-sync flags, and (for Payment journals when the AR/AP
  * family modes diverge) which side the journal's control-account lines
@@ -1012,7 +1012,7 @@ export function getDimensionTupleKey(
  *
  * - sums signed line amounts per (account, dimension tuple) across every
  *   member (cents math) — summaries preserve exactly the analytical
- *   granularity the provider will see (spec §4). The tuple covers the
+ *   granularity the provider will see. The tuple covers the
  *   dimensions in `slottedDimensionIds` when provided, else every
  *   dimension present on the lines; lines without dimensions keep the
  *   legacy per-account bucket;

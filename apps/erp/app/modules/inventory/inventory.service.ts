@@ -36686,7 +36686,7 @@ export async function issueMaterial(
         //    backflush cost + prior operations\' estimated material cost
         //    (jobMaterial per-unit quantity × itemCost.unitCost). Labor and
         //    overhead already absorbed stay in WIP and settle via close-job
-        //    variance (spec decision 6).
+        //    variance.
         let priorUnitMaterialCost = 0;
         const priorOperations = await trx
           .selectFrom("jobOperation")
@@ -38019,7 +38019,7 @@ export async function issueMaterial(
         } else {
           // CONSUMED → the material cost was moved into WIP at consumption.
           // Relieve it to scrap (Dr scrapAccount / Cr WIP at the item's unit
-          // cost — materials-only, spec decision 6) and reopen the material
+          // cost — materials only) and reopen the material
           // requirement so a replacement can be issued.
           await relieveConsumedToScrap(trx, {
             companyId,
@@ -41554,11 +41554,11 @@ export async function upsertShippedCustomerAssets(
 // Shipment customer contract
 
 // A contract delivery hands over the parts of an Active project contract's
-// part CLINs (spec section 10.4). The job that built each part consumed it to
+// part CLINs. The job that built each part consumed it to
 // the project, so nothing moves in stock and no journal is posted: the
 // delivery records custody, the typed serial and the date. A Fixed Price
 // line's delivered units move their share of its next billing event to the
-// delivery date (D34); void puts it back.
+// delivery date; void puts it back.
 
 export async function postContractShipment(
   db: Kysely<KyselyDatabase>,

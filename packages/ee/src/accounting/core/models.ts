@@ -581,7 +581,7 @@ export const POSTING_POLICY: Record<
     defaultEnabled: false,
     defaultGranularity: "individual"
   },
-  // Project close (audit D11): Dr cost of goods sold / Cr Project WIP for the
+  // Project close: Dr cost of goods sold / Cr Project WIP for the
   // cost no progress contract line relieves. Off by default for the same
   // reason as 'Revenue Recognition'.
   "Project Close": {
@@ -890,7 +890,7 @@ const PostingSyncStoredSchema = z.object({
   enabled: z.boolean().default(true),
   syncFromDate: z.string().optional(),
   /**
-   * AR/AP family representation (spec §2): documents (default — native
+   * AR/AP family representation: documents (default — native
    * provider documents; journals are DOC_BACKED), journals (documents NOT
    * pushed; the journals push, forced individual), none (explicit opt-out —
    * journals record FAMILY_OFF). Explicit, never derived from entity sync

@@ -24,7 +24,7 @@ import {
   type EarnedValueTechnique
 } from "./models";
 
-/** The actual cost of work performed of one project element (C11). */
+/** The actual cost of work performed of one project element. */
 export type AcwpTotals = {
   /** Labor hours (Σ `quantity` of the Labor rows). */
   hours: number;
@@ -81,7 +81,7 @@ function dayBefore(date: string): string {
  *
  * - The element of cost comes from the ledger cost type (`acwpElementFor`,
  *   C11); a Burden row takes its pool's type.
- * - Material point of measurement Issue (C12): for a project with
+ * - Material point of measurement Issue: for a project with
  *   `materialMeasurementPoint = 'Issue'` and `chargeAtReceipt`, the Purchase
  *   Receipt Material rows are taken out and come back as the project stock
  *   issues consume them (`holdUntilIssued`, first in first out). A period
@@ -290,7 +290,7 @@ export type EarnedValueElement = {
   stateGroup: ProjectStateGroup;
 };
 
-/** The parts of a baseline snapshot earned value reads (C6). */
+/** The parts of a baseline snapshot earned value reads. */
 export type EarnedValueBaseline = {
   id: string;
   /** Baseline element id → its `budget` and `parentId`. */
@@ -367,7 +367,7 @@ export function parseEarnedValueBaseline(
 
 /**
  * The elements, with their state group, and the qualifying baseline of each
- * project (C6, C7). Two reads for any number of projects: the elements
+ * project. Two reads for any number of projects: the elements
  * joined to their state, and the latest baseline per project with
  * `formatVersion` ≥ 2 whose `createdAt` falls on or before `asOf` on the
  * company's calendar.
