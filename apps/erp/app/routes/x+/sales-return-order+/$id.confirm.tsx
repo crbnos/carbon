@@ -6,7 +6,6 @@ import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 
@@ -15,8 +14,7 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
   const result = await api.sales.confirmReturnOrder({
-    salesReturnOrderId: input.params.id,
-    locale: getPreferenceHeaders(args.request).locale
+    salesReturnOrderId: input.params.id
   });
   // The shared confirm dialog shows the flash.
   const problem = result.error

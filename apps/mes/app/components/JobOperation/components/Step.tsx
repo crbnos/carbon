@@ -43,6 +43,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import {
   isCurrentStepFile,
   parsePhotoCaptures
@@ -83,6 +84,10 @@ import { useItems, usePeople } from "#/stores";
 import { getPrivateUrl, path } from "#/utils/path";
 import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
+import {
+  InspectionResultBody,
+  InspectionResultChips
+} from "./InspectionResults";
 import type { PhotoSequenceFile } from "./PhotoSequence";
 import {
   EarlierPhotos,
@@ -211,6 +216,7 @@ export function StepsListItem({
     stepNumber === undefined ? name : t`step ${stepNumber}: ${name}`;
 
   const hasDescription = hasStepDescription(description);
+  const resultStep = recordsResults(step.inspectionSpec);
   const disclosure = useDisclosure({
     defaultIsOpen: hasDescription
   });
@@ -249,13 +255,43 @@ export function StepsListItem({
                 <span className="text-xs text-muted-foreground">{limits}</span>
               )}
             </VStack>
-            {!compact && (
-              <PreviewStepRecord step={step} activeStep={activeStep} />
+            {resultStep ? (
+              <InspectionResultChips step={step} activeStep={activeStep} />
+            ) : (
+              !compact && (
+                <PreviewStepRecord step={step} activeStep={activeStep} />
+              )
             )}
           </HStack>
         </HStack>
         <div className="flex items-center justify-end gap-2">
-          {record ? (
+          {resultStep ? (
+            <>
+              <Button
+                variant="secondary"
+                size="lg"
+                rightIcon={<LuCircleCheck />}
+                isDisabled={disabled}
+                onClick={() => onRecord(step)}
+                data-step-action={record ? undefined : true}
+                aria-label={t`Results for ${stepLabel}`}
+              >
+                <Trans>Results</Trans>
+              </Button>
+              {record && (
+                <IconButton
+                  aria-label={t`Delete ${stepLabel}`}
+                  variant="secondary"
+                  size="lg"
+                  icon={<LuTrash />}
+                  // The results wrote this record, not one operator: any
+                  // operator here may clear it to fire the unit again.
+                  isDisabled={disabled}
+                  onClick={() => onDelete(step)}
+                />
+              )}
+            </>
+          ) : record ? (
             <div className="flex items-center gap-2">
               {type !== "Task" &&
                 (compact ? (
@@ -546,8 +582,6 @@ export function PreviewStepRecord({
   activeStep: number;
   step: JobOperationStep;
 }) {
-  const [employees] = usePeople();
-  const numberFormatter = useNumberFormatter();
   const record = step.jobOperationStepRecord?.find(
     (r) => r.index === activeStep
   );
@@ -562,46 +596,7 @@ export function PreviewStepRecord({
 
   return (
     <div className="min-w-[200px] truncate text-right font-medium">
-      {step.type === "Task" && (
-        <span className="inline-flex items-center gap-1 text-sm text-emerald-500">
-          <LuCircleCheck aria-hidden="true" />
-          <Trans>Completed</Trans>
-        </span>
-      )}
-      {step.type === "Checkbox" && (
-        <span className="text-sm">
-          {record?.booleanValue ? <Trans>Yes</Trans> : <Trans>No</Trans>}
-        </span>
-      )}
-      {step.type === "Value" && <p className="text-sm">{record?.value}</p>}
-      {step.type === "Measurement" &&
-        typeof record?.numericValue === "number" && (
-          <p
-            className={cn(
-              "text-sm",
-              step.minValue !== null &&
-                record?.numericValue < step.minValue &&
-                "text-red-500",
-              step.maxValue !== null &&
-                record?.numericValue > step.maxValue &&
-                "text-red-500"
-            )}
-          >
-            {numberFormatter.format(record?.numericValue)}{" "}
-            {step.unitOfMeasureCode}
-          </p>
-        )}
-      {step.type === "Timestamp" && (
-        <p className="text-sm">
-          <DateTime value={record?.value} variant="absolute" />
-        </p>
-      )}
-      {step.type === "List" && <p className="text-sm">{record?.value}</p>}
-      {step.type === "Person" && (
-        <p className="text-sm">
-          {employees.find((e) => e.id === record?.userValue)?.name}
-        </p>
-      )}
+      {record && <StepRecordValue step={step} record={record} />}
       {step.type === "File" && record?.value && (
         <div className="flex justify-end gap-2 text-sm">
           <LuPaperclip className="size-4 text-muted-foreground" />
@@ -626,6 +621,76 @@ export function PreviewStepRecord({
       )}
     </div>
   );
+}
+
+/**
+ * What was recorded, as text. A File or an Inspection step renders nothing
+ * here: its file and photos are the caller's to show.
+ */
+export function StepRecordValue({
+  step,
+  record
+}: {
+  step: Pick<
+    JobOperationStep,
+    "type" | "minValue" | "maxValue" | "unitOfMeasureCode"
+  >;
+  record: Pick<
+    JobOperationStep["jobOperationStepRecord"][number],
+    "value" | "numericValue" | "booleanValue" | "userValue"
+  >;
+}) {
+  const [employees] = usePeople();
+  const numberFormatter = useNumberFormatter();
+
+  switch (step.type) {
+    case "Task":
+      return (
+        <span className="inline-flex items-center gap-1 text-sm text-emerald-500">
+          <LuCircleCheck aria-hidden="true" />
+          <Trans>Completed</Trans>
+        </span>
+      );
+    case "Checkbox":
+      return (
+        <span className="text-sm">
+          {record.booleanValue ? <Trans>Yes</Trans> : <Trans>No</Trans>}
+        </span>
+      );
+    case "Value":
+    case "List":
+      return <p className="text-sm">{record.value}</p>;
+    case "Measurement":
+      return typeof record.numericValue === "number" ? (
+        <p
+          className={cn(
+            "text-sm",
+            step.minValue !== null &&
+              record.numericValue < step.minValue &&
+              "text-red-500",
+            step.maxValue !== null &&
+              record.numericValue > step.maxValue &&
+              "text-red-500"
+          )}
+        >
+          {numberFormatter.format(record.numericValue)} {step.unitOfMeasureCode}
+        </p>
+      ) : null;
+    case "Timestamp":
+      return (
+        <p className="text-sm">
+          <DateTime value={record.value} variant="absolute" />
+        </p>
+      );
+    case "Person":
+      return (
+        <p className="text-sm">
+          {employees.find((e) => e.id === record.userValue)?.name}
+        </p>
+      );
+    default:
+      return null;
+  }
 }
 
 export function RecordModal({
@@ -675,7 +740,9 @@ export function RecordModal({
         size={
           attribute.type !== "Inspection"
             ? undefined
-            : inspectionWindowSize(attribute.photoCaptures)
+            : recordsResults(attribute.inspectionSpec)
+              ? "xlarge"
+              : inspectionWindowSize(attribute.photoCaptures)
         }
       >
         {suggestion ? (
@@ -684,6 +751,14 @@ export function RecordModal({
             onClose={close}
             onScrap={onScrap}
             onQualityIssue={onQualityIssue}
+          />
+        ) : recordsResults(attribute.inspectionSpec) ? (
+          <InspectionResultBody
+            step={attribute}
+            activeStep={activeStep}
+            unitId={unitId}
+            onClose={close}
+            onSuggestCorrection={setSuggestion}
           />
         ) : (
           <RecordBody

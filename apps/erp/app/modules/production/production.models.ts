@@ -27,6 +27,8 @@ import {
   procedureStepType,
   standardFactorType,
   stepListValues,
+  stepInspectionSpecInput,
+  stepKeyInput,
   stepPhotoCapturesInput,
   toTiptapDoc
 } from "../shared/shared.models";
@@ -1258,6 +1260,8 @@ export const procedureStepValidator = z
     maxValue: zfd.numeric(z.number().min(0).optional()),
     listValues: stepListValues,
     photoCaptures: stepPhotoCapturesInput,
+    inspectionSpec: stepInspectionSpecInput,
+    key: stepKeyInput,
     sortOrder: zfd.numeric(z.number().min(0).optional())
   })
   .refine(
@@ -1874,6 +1878,8 @@ const assemblyInstructionStepFields = z.object({
   maxValue: zfd.numeric(z.number().min(0).optional()),
   listValues: stepListValues,
   photoCaptures: stepPhotoCapturesInput,
+  inspectionSpec: stepInspectionSpecInput,
+  key: stepKeyInput,
   componentNodeIds: jsonInput(z.array(z.string()).optional()),
   motion: jsonInput(motionSchema.optional()),
   camera: jsonInput(cameraSchema.nullable().optional()),
@@ -2382,3 +2388,11 @@ export const productionRecordActionValidator = z
       });
     }
   });
+
+/**
+ * The input a shop-floor write takes to name its operator: with an API key,
+ * the employee who did the work (`floorContext`).
+ */
+export const floorOperatorInput = {
+  employeeId: z.string().min(1).optional()
+};

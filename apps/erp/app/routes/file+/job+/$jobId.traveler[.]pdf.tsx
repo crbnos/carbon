@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderJobTravelerPdf } from "~/modules/production/production.pdf";
 
@@ -15,7 +14,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const { body, fileName } = await renderJobTravelerPdf(
     await getCarbonServiceRole(),
-    { companyId, jobId, locale: getPreferenceHeaders(request).locale }
+    { companyId, jobId }
   );
 
   return new Response(new Uint8Array(body), {

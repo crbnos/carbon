@@ -35,25 +35,28 @@ export function companySettings({ app, ui }: RecordContext) {
      *  Pull From storage unit, which must hold enough. */
     async strictBackflush(on: boolean) {
       await app.goto("/x/settings/items");
-      await ui.sees(on ? "Strict backflush is off" : "Strict backflush is on");
-      await ui.press("Strict backflush", { saves: true });
-      await ui.sees(on ? "Strict backflush is on" : "Strict backflush is off");
+      const strict = ui.switch("Use strict backflush");
+      await expect(strict).toBeChecked({ checked: !on });
+      await ui.press("Use strict backflush", { saves: true });
+      await expect(strict).toBeChecked({ checked: on });
     },
     /** Turns console (shared-station) mode on. The signed-in person gets a
      *  console PIN, shown once; it is closed unread. */
     async enableConsoleMode() {
       await app.goto("/x/settings/people");
-      await ui.sees("Console mode is disabled");
-      await ui.press("Console Mode", { saves: true });
+      const consoleMode = ui.switch("Use console mode");
+      await expect(consoleMode).not.toBeChecked();
+      await ui.press("Use console mode", { saves: true });
       await ui.press("Done");
-      await ui.sees("Console mode is enabled");
+      await expect(consoleMode).toBeChecked();
     },
     /** Turns console (shared-station) mode off again. */
     async disableConsoleMode() {
       await app.goto("/x/settings/people");
-      await ui.sees("Console mode is enabled");
-      await ui.press("Console Mode", { saves: true });
-      await ui.sees("Console mode is disabled");
+      const consoleMode = ui.switch("Use console mode");
+      await expect(consoleMode).toBeChecked();
+      await ui.press("Use console mode", { saves: true });
+      await expect(consoleMode).not.toBeChecked();
     },
     /** Which promised dates a sales order line is warned about, for an
      *  item that sets no check of its own. A new company checks none. */
@@ -70,9 +73,9 @@ export function companySettings({ app, ui }: RecordContext) {
     /** Turns pre-selecting tracked material in the MES on or off. */
     async preselectMaterial(on: boolean) {
       await app.goto(production);
-      await ui.sees(
-        on ? "Operators start on the Scan tab" : "Material is pre-selected"
-      );
+      await expect(ui.switch("Pre-select material")).toBeChecked({
+        checked: !on
+      });
       await ui.press("Pre-select material", { saves: true });
     },
     /** What the MES does when an operator finishes a pick with material left. */
@@ -88,13 +91,11 @@ export function companySettings({ app, ui }: RecordContext) {
     /** Blocks picking more untracked stock than there is, or allows it. A new
      *  company allows it. */
     async blockPicksBeyondStock(on: boolean) {
-      const [before, after] = on
-        ? ["allowed", "blocked"]
-        : ["blocked", "allowed"];
       await app.goto(inventory);
-      await ui.sees(`Picks beyond stock are ${before}`);
-      await ui.press("Picking more than is in stock", { saves: true });
-      await ui.sees(`Picks beyond stock are ${after}`);
+      const block = ui.switch("Block picks beyond stock");
+      await expect(block).toBeChecked({ checked: !on });
+      await ui.press("Block picks beyond stock", { saves: true });
+      await expect(block).toBeChecked({ checked: on });
     },
     /** When material picked to a work center and not used goes back. */
     async returnPickedMaterial(
@@ -122,9 +123,9 @@ export function companySettings({ app, ui }: RecordContext) {
       /** The production settings page says whether material is pre-selected. */
       async preselectsMaterial(on: boolean) {
         await app.goto(production);
-        await ui.sees(
-          on ? "Material is pre-selected" : "Operators start on the Scan tab"
-        );
+        await expect(ui.switch("Pre-select material")).toBeChecked({
+          checked: on
+        });
       },
       /** The accounting settings page is open on the short-term lease
        *  expedient, `on` or off. */

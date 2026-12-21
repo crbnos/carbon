@@ -833,8 +833,14 @@ test("under strict backflush, a non-nettable Pull From blocks activation and rel
     .where("companyId", "=", company.companyId)
     .execute();
   const readiness = async () =>
-    (await getJobReleaseReadiness(client, [job.jobId], company.companyId)).data
-      ?.jobs[0]?.materialsWithoutStorageUnit;
+    (
+      await getJobReleaseReadiness(
+        client,
+        [job.jobId],
+        company.companyId,
+        client
+      )
+    ).data?.jobs[0]?.materialsWithoutStorageUnit;
   const gaps = async () =>
     (await getStrictBackflushGapCounts(db, company.companyId)).data?.jobs;
 

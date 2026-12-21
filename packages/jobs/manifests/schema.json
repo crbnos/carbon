@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261216182332",
+  "schemaVersion": "20261221084517",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-16T18:35:11.316Z",
+  "exportedAt": "2026-12-21T16:09:04.067Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -534,6 +534,10 @@
         "stepOrderPolicy",
         "requirePauseReason",
         "requireNextJob",
+        "language",
+        "dateFormat",
+        "numberFormat",
+        "defaultInvoiceBcc",
         "preventNegativePicking"
       ]
     },
@@ -2580,7 +2584,9 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -2772,7 +2778,9 @@
         "usedInStepId",
         "isSubAssembly",
         "orientation",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -2943,7 +2951,8 @@
         "revisionStatus",
         "changeOrderId",
         "taxable",
-        "looseKit"
+        "looseKit",
+        "operatorPicksScrapReplacement"
       ]
     },
     {
@@ -4204,6 +4213,26 @@
       ]
     },
     {
+      "name": "jobOperationStepResultFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "resultId",
+        "captureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "size",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "jobOperationStepSlide",
       "rows": 0,
       "columns": [
@@ -4695,7 +4724,8 @@
         "updatedAt",
         "customFields",
         "invoiceAutomation",
-        "taxCodeId"
+        "taxCodeId",
+        "customerReference"
       ]
     },
     {
@@ -6145,7 +6175,9 @@
         "updatedBy",
         "description",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6247,7 +6279,9 @@
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -6270,6 +6304,34 @@
       "name": "jobMaterialStep",
       "rows": 0,
       "columns": ["jobMaterialId", "jobOperationStepId", "quantity"]
+    },
+    {
+      "name": "jobOperationStepResult",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobOperationStepId",
+        "unitIndex",
+        "jobId",
+        "stepKey",
+        "trackedEntityId",
+        "position",
+        "attempt",
+        "verdict",
+        "verdictSource",
+        "metrics",
+        "data",
+        "failureReason",
+        "source",
+        "idempotencyKey",
+        "requestHash",
+        "occurredAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "nonConformancePurchaseReturnOrderLine",
@@ -8133,7 +8195,9 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "photoCaptures"
+        "photoCaptures",
+        "key",
+        "inspectionSpec"
       ]
     },
     {
@@ -8319,7 +8383,10 @@
         "sentAt",
         "sentTo",
         "sendError",
-        "customerContractId"
+        "customerContractId",
+        "sendQueuedAt",
+        "sendVia",
+        "automateOn"
       ]
     },
     {

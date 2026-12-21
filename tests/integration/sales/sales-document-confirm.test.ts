@@ -8,7 +8,12 @@
 // where it was; one it can do without (a return's PDF) only says so.
 
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import {
+  type Company,
+  USER,
+  seedBatch,
+  withEmail
+} from "@tests/helpers/company";
 import {
   receivedEvents,
   refusingEvents
@@ -116,45 +121,118 @@ describe("setting an RFQ Ready for Quote", () => {
   });
 });
 
-test("a quote whose PDF cannot be made is not sent", async ({
-  as,
-  company
-}) => {
-  const quoteId = `${company.prefix}-quote`;
-  await seedBatch(company, async (trx) => {
-    await trx
-      .insertInto("quote")
-      .values({
-        id: quoteId,
-        quoteId: "Q-1",
-        customerId: company.customerId,
-        status: "Draft",
-        currencyCode: "USD",
-        exchangeRate: 1,
-        companyId: company.companyId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("quotePayment")
-      .values({ id: quoteId, companyId: company.companyId })
-      .execute();
-    await trx
-      .insertInto("quoteShipment")
-      .values({ id: quoteId, companyId: company.companyId })
-      .execute();
+describe("finalizing a quote", () => {
+  async function draftQuote(company: Company, expirationDate?: string) {
+    const id = `${company.prefix}-quote`;
+    await seedBatch(company, async (trx) => {
+      const opportunity = await trx
+        .insertInto("opportunity")
+        .values({
+          customerId: company.customerId,
+          companyId: company.companyId
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("quote")
+        .values({
+          id,
+          quoteId: "Q-1",
+          customerId: company.customerId,
+          status: "Draft",
+          currencyCode: "USD",
+          exchangeRate: 1,
+          expirationDate,
+          opportunityId: opportunity.id,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("quotePayment")
+        .values({ id, companyId: company.companyId })
+        .execute();
+      await trx
+        .insertInto("quoteShipment")
+        .values({ id, companyId: company.companyId })
+        .execute();
+    });
+    return id;
+  }
+
+  /** A contact of the customer's that can be emailed. */
+  async function customerContact(company: Company) {
+    const id = `${company.prefix}-contact`;
+    await seedBatch(company, async (trx) => {
+      const contact = await trx
+        .insertInto("contact")
+        .values({
+          firstName: "Ada",
+          lastName: "Buyer",
+          email: "ada@buyer.test",
+          isCustomer: true,
+          companyId: company.companyId
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("customerContact")
+        .values({
+          id,
+          customerId: company.customerId,
+          contactId: contact.id,
+          companyId: company.companyId
+        })
+        .execute();
+    });
+    return id;
+  }
+
+  test("is refused when its PDF cannot be made, and stays a Draft", async ({
+    as,
+    company
+  }) => {
+    const quoteId = await draftQuote(company);
+
+    const result = await sales.finalizeAndSendQuote(
+      as.employee(SALES, { caller: readsFailing("quoteCustomerDetails") }),
+      { quoteId }
+    );
+
+    expect(result).toBeRefused({
+      category: "internal",
+      message: "Failed to generate PDF"
+    });
+    expect(await statusOf(company, "quote", quoteId)).toBe("Draft");
   });
 
-  const result = await sales.finalizeAndSendQuote(
-    as.employee(SALES, { caller: readsFailing("quoteCustomerDetails") }),
-    { quoteId }
-  );
+  test("emails its expiration date in the company's date format", async ({
+    as,
+    company
+  }) => {
+    await withEmail(company);
+    const quoteId = await draftQuote(company, "2099-12-31");
+    const contactId = await customerContact(company);
+    await seedBatch(company, (trx) =>
+      trx
+        .updateTable("companySettings")
+        .set({ dateFormat: "dd.MM.yyyy" })
+        .where("id", "=", company.companyId)
+        .execute()
+    );
 
-  expect(result).toBeRefused({
-    category: "internal",
-    message: "Failed to generate PDF"
+    const result = await sales.finalizeAndSendQuote(as.employee(SALES), {
+      quoteId,
+      notification: "Email",
+      customerContact: contactId
+    });
+
+    expect(result).toBeOk({ quoteId, warning: null });
+    const emails = receivedEvents({ companyId: company.companyId })
+      .filter((event) => event.name === "carbon/send-email")
+      .map(({ data }) => data.html);
+    expect(emails).toEqual([expect.stringContaining("31.12.2099")]);
   });
-  expect(await statusOf(company, "quote", quoteId)).toBe("Draft");
 });
 
 test("a sales order whose PDF cannot be made is not confirmed", async ({

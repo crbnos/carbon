@@ -68,7 +68,7 @@ By default a pick of untracked material can take more than is in stock, and on-h
 
 ### Block picks beyond stock
 
-To stop a pick instead, open **Settings → Inventory**, find **Picking more than is in stock** under Traceability, and turn it on. It is off by default. The card then reads **"Picks beyond stock are blocked"**, and the rule applies to every pick of untracked material, in the ERP, on the shop floor and through the API.
+To stop a pick instead, open **Settings → Inventory** and turn on **Block picks beyond stock** under Traceability. It is off by default. The rule applies to every pick of untracked material, in the ERP, on the shop floor and through the API. A scan that picks several lines at once is refused whole, and none of them is picked.
 
 A pick may take what the list's location has in stock for the line, in all its storage units together. Stock already picked to a lineside storage unit does not count, nor does stock in an inactive or <Term id="non-nettable">non-nettable</Term> storage unit, or stock that belongs to another project. Putting a pick back is never blocked. A serial or batch can never be picked beyond what it holds, whatever the setting.
 

@@ -13,13 +13,13 @@ import {
   useContext,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore
 } from "react";
 import { createPortal } from "react-dom";
+import { useIsomorphicLayoutEffect } from "./hooks/useIsomorphicLayoutEffect";
 import { cn } from "./utils/cn";
 import { mergeRefs, reactNodeToString } from "./utils/react";
 import { useViewport } from "./Viewport";
@@ -130,9 +130,6 @@ const TooltipTextContext = createContext<{
 
 /** True inside the hidden copy, where popup-only parts (the arrow) render nothing. */
 const HiddenCopyContext = createContext(false);
-
-const useIsomorphicLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const noop = () => undefined;
 const subscribeNothing = () => noop;

@@ -114,7 +114,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: ownedOperation.error
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(ownedOperation.error, "Operation not found"))
     );
   }
@@ -300,12 +300,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   if (job.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(job.error, "Failed to fetch job"))
     );
   if (operation.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
 
@@ -317,13 +317,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (notOnFloor) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, notOnFloor))
     );
   }
 
   const op = operation.data?.[0];
-  if (!op) throw redirect(path.to.operations);
+  if (!op) throw redirect(path.to.authenticatedRoot);
   // The early redirect used the ownership read's type; check the row this
   // page renders too.
   if (resolveOperationView(op.operationType) !== "assembly") {

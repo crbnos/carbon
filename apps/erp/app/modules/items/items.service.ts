@@ -64,6 +64,10 @@ import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import {
+  inspectionSpecColumn,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
+import {
   getReadableIdWithRevision,
   getMaterialId,
   getMaterialDescription
@@ -580,7 +584,7 @@ export async function createRevision(
       | "thumbnailPath"
       | "mpn"
       | "modelUploadId"
-    > & { looseKit?: boolean };
+    > & { looseKit?: boolean; operatorPicksScrapReplacement?: boolean };
     revision: string;
     createdBy: string;
     // Change-order draft revisions are created inactive so they don't surface
@@ -654,6 +658,8 @@ export async function createRevision(
           thumbnailPath: item.thumbnailPath,
           mpn: item.mpn,
           looseKit: item.looseKit ?? false,
+          operatorPicksScrapReplacement:
+            item.operatorPicksScrapReplacement ?? false,
           active,
           modelUploadId: item.modelUploadId,
           companyId,
@@ -1127,7 +1133,9 @@ export async function getItem(client: SupabaseClient<Database>, id: string) {
 
 /**
  * The item's flags: whether sales and purchase lines for it take tax
- * (`taxable`), and whether it is a kit of loose parts (`looseKit`).
+ * (`taxable`), whether it is a kit of loose parts (`looseKit`), and whether
+ * an operator who scraps it may take its replacement from the shelf
+ * (`operatorPicksScrapReplacement`).
  */
 export async function getItemFlags(
   client: SupabaseClient<Database>,
@@ -1136,7 +1144,7 @@ export async function getItemFlags(
 ) {
   return client
     .from("item")
-    .select("taxable, looseKit")
+    .select("taxable, looseKit, operatorPicksScrapReplacement")
     .eq("id", itemId)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -5693,19 +5701,29 @@ export async function upsertMethodOperationStep(
       })
 ) {
   if ("createdBy" in methodOperationStep) {
-    const { photoCaptures, ...step } = methodOperationStep;
+    const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
     return client
       .from("methodOperationStep")
-      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      .insert({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
       .select("id")
       .single();
   }
 
-  const { photoCaptures, ...step } = methodOperationStep;
+  const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
   return client
     .from("methodOperationStep")
     .update(
-      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      sanitize({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
     )
     .eq("id", step.id)
     .select("id")
@@ -5755,6 +5773,8 @@ export async function duplicateMethodOperationStep(
       maxValue: src.maxValue,
       listValues: src.listValues,
       photoCaptures: src.photoCaptures,
+
+      inspectionSpec: src.inspectionSpec,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy
@@ -8135,6 +8155,7 @@ export async function createChangeNoticeDraftMethod(
       thumbnailPath: source.data.thumbnailPath,
       mpn: source.data.mpn,
       looseKit: source.data.looseKit,
+      operatorPicksScrapReplacement: source.data.operatorPicksScrapReplacement,
       active: false,
       revisionStatus: "Design",
       changeOrderId: changeNoticeId,

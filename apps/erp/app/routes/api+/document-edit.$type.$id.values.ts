@@ -8,10 +8,10 @@ import {
   getDocumentEdit
 } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
+  draftFormats,
   renderDocumentWithEdit,
   requireDocumentEditRecord
 } from "~/modules/settings/document-edit.pdf";
@@ -22,7 +22,8 @@ const logger = getLogger("erp", "document-edit", "values");
  * The record's own values, for the pencils and preview clicks of "Edit document". Only a render
  * holds them, because a table row's variables are built as it prints. It
  * prints every block, so a block the user shows later already has its values,
- * and none of the changed values, so the section can tell what changed.
+ * none of the changed values, so the section can tell what changed, and the
+ * draft's formats, so a value reads as the preview prints it.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyGroupId, key } = await requireDocumentEditRecord(
@@ -41,7 +42,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       documentId: key.documentId,
       companyId: key.companyId,
       companyGroupId,
-      locale: getPreferenceHeaders(request).locale,
       edit: {
         blocks: Object.fromEntries(
           template.blocks.map((block) => [
@@ -49,7 +49,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             { ...saved?.blocks[block.id], visible: true }
           ])
         ),
-        settings: { ...saved?.settings, valueEdits: undefined }
+        settings: {
+          ...saved?.settings,
+          valueEdits: undefined,
+          formats: draftFormats(request)
+        }
       },
       valueCollector: collector
     });

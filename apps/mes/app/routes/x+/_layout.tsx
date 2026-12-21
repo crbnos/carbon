@@ -63,7 +63,7 @@ import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import posthog from "posthog-js";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Suspense, useEffect, useState } from "react";
 import type {
   LoaderFunctionArgs,
@@ -94,6 +94,7 @@ import { userContext } from "#/context";
 import { useIdle } from "#/hooks";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
+import { ADJUST_INVENTORY_GATE } from "#/services/inventory.service";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -106,11 +107,13 @@ import { getOpenServiceJobsCount } from "#/services/service.service";
 import {
   CONSOLE_PIN_CHANNEL,
   CONSOLE_PIN_PAUSE_EVENTS,
-  CONSOLE_PIN_SOURCE_ID
+  CONSOLE_PIN_SOURCE_ID,
+  consolePinChangedSince
 } from "#/utils/console-pin-activity";
 import { parseItemCode } from "#/utils/itemScan";
 import { kanbanScanPath } from "#/utils/kanban";
 import { ERP_URL, MES_URL, path } from "#/utils/path";
+import { allowedQueues } from "#/utils/queues";
 import { parseTravelerCode } from "#/utils/traveler";
 import { postTravelerScan } from "#/utils/travelerScan";
 
@@ -153,7 +156,10 @@ export const shouldRevalidate: ShouldRevalidateFunction = deferRootActionPost(
     // Only a mutation can change what the shell returns, so a GET re-runs it
     // only once the data has aged out — that covers out-of-band changes.
     if (!formMethod || formMethod === "GET") {
-      return Date.now() - shellLoadedAt > SHELL_MAX_AGE_MS;
+      return (
+        Date.now() - shellLoadedAt > SHELL_MAX_AGE_MS ||
+        consolePinChangedSince(shellLoadedAt)
+      );
     }
 
     return defaultShouldRevalidate;
@@ -274,13 +280,25 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   // Entering console mode needs Settings → People at Edit on the SESSION user (the
   // console.toggle action enforces it); the sidebar only offers the switch to
   // them, or to a terminal already in console mode so it can always leave.
+  const sessionClaims = await getUserClaims(userId, companyId);
   const canEnterConsoleMode =
     consoleEnabled &&
     holdsGate(
-      (await getUserClaims(userId, companyId)).permissions,
+      sessionClaims.permissions,
       { "settings.people": "Edit" },
       companyId
     );
+  // The menu follows the acting user: on a console, the pinned operator.
+  const actingPermissions =
+    effectiveUserId === userId
+      ? sessionClaims.permissions
+      : (await getUserClaims(effectiveUserId, companyId)).permissions;
+  const queues = allowedQueues(actingPermissions, companyId);
+  const canAdjustInventory = holdsGate(
+    actingPermissions,
+    ADJUST_INVENTORY_GATE,
+    companyId
+  );
 
   // Org-enforced MFA, mirroring the ERP shell. Enrollment itself lives only in
   // the ERP (MES has no account settings), so the gate here points there.
@@ -328,6 +346,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
+    queues,
+    canAdjustInventory,
     company,
     companies: companies.data ?? [],
     consoleEnabled,
@@ -476,6 +496,7 @@ export default function AuthenticatedRoute() {
   const navigate = useNavigate();
   const onOperationPage =
     pathname.startsWith("/x/operation/") || pathname.startsWith("/x/assembly/");
+  const onPickingList = /^\/x\/picking\/[^/]+\/?$/.test(pathname);
   // A traveler label goes to the scan endpoint, from any origin and also from
   // a focused text field. The operation and assembly pages take it themselves.
   const sendScan = async (code: string) => {
@@ -516,8 +537,8 @@ export default function AuthenticatedRoute() {
       !input.includes("/kanban/complete/") && // we handle this more gracefully in JobOperation
       !parseTravelerCode(input) &&
       // Both pages take a scanned item sticker themselves: the operator
-      // stays on the job.
-      !(onOperationPage && parseItemCode(input)),
+      // stays on the job. An open picking list picks it.
+      !((onOperationPage || onPickingList) && parseItemCode(input)),
     inTextFields: true,
     onUnrecognized: (input) => {
       const travelerId = parseTravelerCode(input);
@@ -534,18 +555,6 @@ export default function AuthenticatedRoute() {
     path.to.api.systemStatus,
     { invalidate: false, refetchInterval: RefreshRate.Low }
   );
-  const { locale } = useLocale();
-  const moveDate = systemStatus.data?.accountMoveDate;
-  // The account move outranks the deployment-wide announcement, and cannot
-  // be dismissed: it stays until the date is cleared on the company.
-  const announcement = moveDate
-    ? {
-        id: `account-move:${moveDate}`,
-        severity: "warning" as const,
-        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
-        dismissible: false
-      }
-    : systemStatus.data?.announcement;
   const userEmail = user?.email;
   const userFullName = user ? `${user.firstName} ${user.lastName}` : undefined;
   const companyId = company?.companyId;
@@ -697,13 +706,12 @@ export default function AuthenticatedRoute() {
                       {/* A company switch stays on the same page. Without the key the page
                           keeps its state, so a form still held the previous company's
                           values and saving wrote them to the new one. */}
-                      <AnnouncementBar
-                        announcement={announcement}
+                      <ShellAnnouncement
+                        moveDate={systemStatus.data?.accountMoveDate}
+                        announcement={systemStatus.data?.announcement}
                         // The pinned-in operator on a console, so one
                         // operator's dismissal is not everyone's.
                         userId={loaderData.effectiveUserId ?? user?.id ?? ""}
-                        dismissLabel={t`Dismiss`}
-                        defaultLinkLabel={t`Learn more`}
                       />
                       <Outlet key={companyId} />
                     </main>
@@ -767,5 +775,41 @@ export default function AuthenticatedRoute() {
         </CarbonProvider>
       )}
     </div>
+  );
+}
+
+// Its own component, not part of the layout: react-aria's useLocale reads
+// useIsSSR, which re-renders synchronously right after hydration. In the layout
+// that re-render reached the deferred <Await> boundaries still hydrating below
+// it and threw "This Suspense boundary received an update before it finished
+// hydrating" (React #421) on every page load.
+function ShellAnnouncement({
+  moveDate,
+  announcement,
+  userId
+}: {
+  moveDate: string | null | undefined;
+  announcement: ComponentProps<typeof AnnouncementBar>["announcement"];
+  userId: string;
+}) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  // The account move outranks the deployment-wide announcement, and cannot
+  // be dismissed: it stays until the date is cleared on the company.
+  const shown = moveDate
+    ? {
+        id: `account-move:${moveDate}`,
+        severity: "warning" as const,
+        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
+        dismissible: false
+      }
+    : announcement;
+  return (
+    <AnnouncementBar
+      announcement={shown}
+      userId={userId}
+      dismissLabel={t`Dismiss`}
+      defaultLinkLabel={t`Learn more`}
+    />
   );
 }

@@ -394,6 +394,7 @@ export const Constants = {
       inspectionDocumentStatus: ["Draft", "Active", "Archived"],
       inspectionDocumentUsage: ["Receipt"],
       inspectionLevel: ["I", "II", "III", "S1", "S2", "S3", "S4"],
+      inspectionResultVerdictSource: ["Caller", "Limits"],
       inspectionSampleStatusType: ["Pending", "Passed", "Failed"],
       inspectionSeverity: ["Normal", "Tightened", "Reduced"],
       inspectionSourceDocument: ["Receipt", "Job Operation", "Manual"],
@@ -685,7 +686,8 @@ export const Constants = {
         "Printing",
         "Workflows",
         "Projects",
-        "Service"
+        "Service",
+        "Mes"
       ],
       month: [
         "January",

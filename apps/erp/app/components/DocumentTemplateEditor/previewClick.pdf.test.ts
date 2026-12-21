@@ -8,6 +8,7 @@ import {
   type DocumentTemplateType,
   resolveTemplate
 } from "@carbon/documents/template";
+import { DEFAULT_DOCUMENT_FORMATS } from "@carbon/documents/utils";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { TextItem } from "pdfjs-dist/types/src/display/api";
@@ -24,7 +25,11 @@ async function readPdf(
 ) {
   const { Component, sample } = DOCUMENT_PDFS[documentType];
   const template = resolveTemplate(documentType, null);
-  const props = { locale: "en-US", ...sample, ...sampleProps };
+  const props = {
+    formats: DEFAULT_DOCUMENT_FORMATS,
+    ...sample,
+    ...sampleProps
+  };
   const { collector, collected } = collectValues();
   await renderToBuffer(
     createElement(Component, {
@@ -118,7 +123,7 @@ describe("clicking a real PDF", () => {
           target === `${text.scope}:${text.key}`;
         // A record's value also prints where no text holds it (the letterhead).
         const opens =
-          text.kind === "value" || text.onlyValue
+          text.role === "value" || text.onlyValue
             ? targets.some(opensOwn)
             : targets.every(opensOwn);
         if (!opens) wrong.push({ text, targets });
