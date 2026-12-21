@@ -35,6 +35,8 @@ import {
   type RowPlace,
   redoCommand,
   removeKitUse,
+  type ReplaceParts,
+  replaceMethod,
   type StepLink,
   type StepResult,
   setFields,
@@ -146,6 +148,11 @@ export type MethodEditorState = {
     listedUnder?: RowKey | null,
     copyName?: (name: string) => string
   ) => RowKey | null;
+  /**
+   * One undo step: the method's parts, operations or both replaced by a copy
+   * of another method's (`replaceMethod`). False when nothing changed.
+   */
+  replace: (source: MethodHead, parts: ReplaceParts) => boolean;
   /** One undo step: links a step to a tool or part of its operation, or sets a part link's quantity. */
   link: (step: RowKey, link: StepLink) => void;
   /** One undo step: takes a link off a step. */
@@ -421,6 +428,24 @@ export function createMethodEditorStore({
             : null;
         land([copy]);
         return copy;
+      },
+      replace: (source, parts) => {
+        const copied = run(
+          replaceMethod(
+            get().model,
+            buildModel(source, source.levels),
+            newLineageId,
+            parts
+          )
+        );
+        // The copied rows name the source's items, processes and work
+        // centers; an open form shows a kept correction's new values.
+        if (copied)
+          set({
+            labels: mergeLabels(get().labels, headLabels(source)),
+            ...bumped()
+          });
+        return copied;
       },
       link: (step, link) => {
         run(linkStep(get().model, step, link));

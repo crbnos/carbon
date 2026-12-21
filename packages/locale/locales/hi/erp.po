@@ -1592,6 +1592,9 @@ msgstr "{openTimeCount, plural, one {# समय प्रविष्टि अ
 msgid "{operationCount, plural, one {# operation} other {# operations}}"
 msgstr "{operationCount, plural, one {# ऑपरेशन} other {# ऑपरेशन}}"
 
+msgid "{operations} operations of this Draft are replaced by {sourceOperations} from {sourceName}."
+msgstr "इस ड्राफ्ट के {operations} ऑपरेशन {sourceName} के {sourceOperations} से बदले जाएँगे।"
+
 msgid "{order} has {amount} of shipping that is not on any invoice"
 msgstr "{order} में {amount} की शिपिंग है, जो किसी भी चालान में शामिल नहीं है"
 
@@ -1616,6 +1619,9 @@ msgstr "{part} {kitName} में नहीं है।"
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# पार्ट} other {# पार्ट्स}}"
+
+msgid "{parts} parts of this Draft are replaced by {sourceParts} from {sourceName}."
+msgstr "इस ड्राफ्ट के {parts} पार्ट्स {sourceName} के {sourceParts} से बदले जाएँगे।"
 
 msgid "{passing} of {total} assets"
 msgstr "{total} संपत्तियों में से {passing}"
@@ -2727,6 +2733,9 @@ msgstr "एक उद्धरण भेजा गया है"
 msgid "A quote line contains pricing and lead times for a particular part"
 msgstr "एक कोटेशन पंक्ति एक विशेष पार्ट के लिए मूल्य निर्धारण और लीड टाइम शामिल करती है"
 
+msgid "A quote or job of this part is configured from these parameters. A field's rule sets its value from them; a field with a rule shows a filled mark."
+msgstr "इस पार्ट का कोटेशन या जॉब इन पैरामीटर्स से कॉन्फ़िगर किया जाता है। किसी फ़ील्ड का नियम इन्हीं से उसका मान सेट करता है; नियम वाले फ़ील्ड पर भरा हुआ चिह्न दिखता है।"
+
 msgid "A quote's assignee changes"
 msgstr "कोटेशन के असाइनी में परिवर्तन"
 
@@ -3686,6 +3695,9 @@ msgstr "एक पंक्ति जोड़ें"
 
 msgid "Add a row for each charge number you worked on."
 msgstr "आपके द्वारा काम किए गए प्रत्येक चार्ज संख्या के लिए एक पंक्ति जोड़ें।"
+
+msgid "Add a rule for {label}"
+msgstr "{label} के लिए नियम जोड़ें"
 
 msgid "Add a step"
 msgstr "एक चरण जोड़ें"
@@ -6789,6 +6801,9 @@ msgstr "कारण, आइटम या वर्क सेंटर के �
 msgid "Bill calendar months, with a part month first. Off, each period starts on the start date's day of the month."
 msgstr "कैलेंडर महीनों के अनुसार बिल करें, पहले आंशिक महीने के साथ। बंद होने पर, प्रत्येक अवधि प्रारंभ तिथि के दिन से शुरू होती है।"
 
+msgid "Bill of material"
+msgstr "सामग्री सूची"
+
 msgid "Bill of Material"
 msgstr "सामग्री की बिल"
 
@@ -6800,6 +6815,9 @@ msgstr "सामग्री की सूची"
 
 msgid "Bill of Process"
 msgstr "प्रक्रिया सूची"
+
+msgid "Bill of process: operations, steps, tools and corrections"
+msgstr "प्रक्रिया सूची: ऑपरेशन, चरण, टूल और सुधार"
 
 msgid "Bill rate"
 msgstr "बिलिंग दर"
@@ -8203,6 +8221,9 @@ msgstr "शॉप का शेड्यूल जाँचा जा रहा 
 msgid "Checking the Stripe customer link…"
 msgstr "Stripe ग्राहक लिंक की जांच जारी है…"
 
+msgid "Checking this version's locks…"
+msgstr "इस वर्शन के लॉक जाँचे जा रहे हैं…"
+
 msgid "Checking your changes…"
 msgstr "आपके परिवर्तन जाँचे जा रहे हैं…"
 
@@ -8297,6 +8318,9 @@ msgstr "हर टकराव के लिए एक मान चुनें
 msgid "Choose an item"
 msgstr "एक आइटम चुनें"
 
+msgid "Choose an item first"
+msgstr "पहले एक आइटम चुनें"
+
 msgid "Choose an operation"
 msgstr "एक ऑपरेशन चुनें"
 
@@ -8305,6 +8329,9 @@ msgstr "एक विकल्प चुनें"
 
 msgid "Choose another file"
 msgstr "दूसरी फ़ाइल चुनें"
+
+msgid "Choose another item than this one."
+msgstr "इससे अलग कोई आइटम चुनें।"
 
 msgid "Choose at least one part and a supplier."
 msgstr "कम से कम एक पार्ट और एक आपूर्तिकर्ता चुनें।"
@@ -9679,6 +9706,12 @@ msgstr "प्रविष्टि कॉपी करें"
 
 msgid "Copy from"
 msgstr "से प्रतिलिपि बनाएँ"
+
+msgid "Copy from another item"
+msgstr "किसी अन्य आइटम से कॉपी करें"
+
+msgid "Copy from another item…"
+msgstr "किसी अन्य आइटम से कॉपी करें…"
 
 msgid "Copy id"
 msgstr "ID की प्रतिलिपि बनाएँ"
@@ -13690,6 +13723,9 @@ msgstr "कर कोड संपादित करें"
 
 msgid "Edit Tax Registration"
 msgstr "कर पंजीकरण संपादित करें"
+
+msgid "Edit the rule for {label}"
+msgstr "{label} का नियम संपादित करें"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "\"सभी पर लागू\" फ़्लैग को निकालने के लिए नियम संपादित करें"
@@ -23602,6 +23638,9 @@ msgstr "अभी कुछ भी नहीं हटाया गया है
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "कुछ भी देय नहीं है। जब अवधि आती है, तो चालान स्वचालित रूप से बनाए जाते हैं।"
 
+msgid "Nothing is saved until you Review and save. Undo takes the copy back."
+msgstr "समीक्षा करके सहेजने तक कुछ भी सेव नहीं होता। पूर्ववत करने पर कॉपी वापस हो जाती है।"
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "{0} के लिए कुछ भी कम नहीं है"
@@ -24074,6 +24113,9 @@ msgstr "वहाँ सीरियल नंबर वाले केवल {
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "ऑर्डर पर चालान के लिए केवल {remaining} बचा है"
+
+msgid "Only a Draft takes a copy."
+msgstr "केवल ड्राफ्ट ही कॉपी ले सकता है।"
 
 msgid "Only an approver of this item can make it active."
 msgstr "केवल इस आइटम का अनुमोदक इसे सक्रिय कर सकता है।"
@@ -25288,6 +25330,9 @@ msgstr "बकाया शेष राशि का वह हिस्सा 
 msgid "Parts on no operation"
 msgstr "बिना ऑपरेशन के पार्ट्स"
 
+msgid "Parts on replaced operations stay, on no operation."
+msgstr "बदले गए ऑपरेशन के पार्ट्स बने रहेंगे, पर किसी ऑपरेशन से नहीं जुड़े होंगे।"
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "पार्ट्स एक के बाद एक चलते हैं — उदा. आरा या लेजर टेबल।"
 
@@ -26143,6 +26188,9 @@ msgstr "पीओ पीडीएफ"
 
 msgid "Point of use {name}"
 msgstr "उपयोग स्थान {name}"
+
+msgid "Points of use of kit parts are not copied: add them after you save."
+msgstr "किट पार्ट्स के उपयोग-बिंदु कॉपी नहीं होते: सहेजने के बाद उन्हें जोड़ें।"
 
 msgid "Policy"
 msgstr "नीति"
@@ -28968,6 +29016,9 @@ msgstr "PDF को बदलें"
 msgid "Replace this company's data with a demo dataset — snapshotted first, so you can revert."
 msgstr "इस कंपनी के डेटा को डेमो डेटासेट से बदलें — पहले स्नैपशॉट लिया जाता है, ताकि आप पूर्ववत् कर सकें।"
 
+msgid "Replace this Draft's method with a copy of another item's version."
+msgstr "इस ड्राफ्ट की विधि को किसी अन्य आइटम के वर्शन की कॉपी से बदलें।"
+
 msgid "Replace with"
 msgstr "के साथ बदलें"
 
@@ -30067,11 +30118,17 @@ msgstr "नियम हर ग्राहक पर लागू होता 
 msgid "Rule applies to every item."
 msgstr "नियम हर आइटम पर लागू होता है।"
 
+msgid "Rule for {label}"
+msgstr "{label} के लिए नियम"
+
 msgid "Rule Type"
 msgstr "नियम प्रकार"
 
 msgid "Rules"
 msgstr "नियम"
+
+msgid "Rules belong to the item, not this version. A rule saves at once, apart from the method's changes."
+msgstr "नियम आइटम के होते हैं, इस वर्शन के नहीं। नियम विधि के बदलावों से अलग, तुरंत सहेजा जाता है।"
 
 msgid "Rules that adjust prices automatically by quantity or customer"
 msgstr "नियम जो मात्रा या ग्राहक के आधार पर कीमतों को स्वचालित रूप से समायोजित करते हैं"
@@ -30496,6 +30553,9 @@ msgstr "चरण सहेजें"
 
 msgid "Save the form you're editing"
 msgstr "जिस फॉर्म को आप संपादित कर रहे हैं उसे सहेजें"
+
+msgid "Save the method first"
+msgstr "पहले विधि सहेजें"
 
 msgid "Save Trial Balance"
 msgstr "ट्रायल बैलेंस सहेजें"
@@ -32790,6 +32850,9 @@ msgstr "स्रोत दस्तावेज़ पठनीय"
 msgid "Source Document Type"
 msgstr "स्रोत दस्तावेज़ प्रकार"
 
+msgid "Source item"
+msgstr "स्रोत आइटम"
+
 msgid "Source Job"
 msgstr "स्रोत जॉब"
 
@@ -32801,6 +32864,9 @@ msgstr "स्रोत विधि"
 
 msgid "Source types"
 msgstr "स्रोत प्रकार"
+
+msgid "Source version"
+msgstr "स्रोत वर्शन"
 
 msgid "Sourcing"
 msgstr "सोर्सिंग"
@@ -35632,6 +35698,9 @@ msgstr "ऑपरेशन का क्रमबद्ध अनुक्रम
 msgid "The original model file is no longer available"
 msgstr "मूल मॉडल फ़ाइल अब उपलब्ध नहीं है"
 
+msgid "The other item's method could not be read. Try again."
+msgstr "दूसरे आइटम की विधि पढ़ी नहीं जा सकी। फिर से कोशिश करें।"
+
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "बाहरी पोस्टिंग दस्तावेज़ जो स्टॉक से माल को ग्राहक के पास ले जाता है, रास्ते में COGS पोस्ट करता है।"
 
@@ -36159,8 +36228,20 @@ msgstr "प्रकार इस व्यक्ति की पहुँच �
 msgid "The typical number of days between sending work to this supplier for this process and getting it back; planning offsets demand by this much when picking a supplier."
 msgstr "इस प्रक्रिया के लिए इस आपूर्तिकर्ता को काम भेजने और इसे वापस पाने के बीच दिनों की विशिष्ट संख्या; योजना आपूर्तिकर्ता चुनते समय इस मात्रा से मांग को ऑफसेट करती है।"
 
+msgid "the unique identifier for the procedure. you can get this from the URL when editing a procedure"
+msgstr "कार्यविधि का अद्वितीय पहचानकर्ता। इसे कार्यविधि संपादित करते समय URL से प्राप्त कर सकते हैं"
+
+msgid "the unique identifier for the process. you can get this from the URL when editing a process"
+msgstr "प्रक्रिया का अद्वितीय पहचानकर्ता। इसे प्रक्रिया संपादित करते समय URL से प्राप्त कर सकते हैं"
+
+msgid "the unique identifier for the work center. you can get this from the URL when editing a work center"
+msgstr "वर्क सेंटर का अद्वितीय पहचानकर्ता। इसे वर्क सेंटर संपादित करते समय URL से प्राप्त कर सकते हैं"
+
 msgid "The unique identifier on this physical unit; one row per serial, quantity is always 1."
 msgstr "इस भौतिक इकाई पर अद्वितीय पहचानकर्ता; प्रति सीरीज़ नंबर एक पंक्ति, मात्रा हमेशा 1 होती है।"
+
+msgid "the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel."
+msgstr "आइटम का अद्वितीय पहचानकर्ता (पार्ट नंबर नहीं)। आइटम आईडी प्रॉपर्टीज़ पैनल में की (key) आइकन से प्राप्त करें।"
 
 msgid "The unit a routing time is expressed in, such as Hours/Piece or Total Hours, telling Carbon whether the time scales with quantity or is fixed per run."
 msgstr "वह इकाई जिसमें रूटिंग समय व्यक्त किया जाता है, जैसे घंटे/टुकड़ा या कुल घंटे, कार्बन को बताता है कि समय मात्रा के साथ बढ़ता है या प्रति रन निश्चित है।"
@@ -36676,6 +36757,9 @@ msgstr "यह आइटम"
 msgid "This item has no batches here yet"
 msgstr "इस आइटम के यहाँ अभी कोई बैच नहीं हैं"
 
+msgid "This item has no method"
+msgstr "इस आइटम की कोई विधि नहीं है"
+
 msgid "This item is built via a configurator and resolves its components per-order; jobs created for it inherit the configurator's resolved BOM."
 msgstr "यह आइटम एक कॉन्फ़िगरेटर के माध्यम से बनाया गया है और अपने घटकों को प्रति-ऑर्डर के आधार पर हल करता है; इसके लिए बनाई गई जॉब कॉन्फ़िगरेटर के हल किए गए BOM को प्राप्त करती हैं।"
 
@@ -36746,6 +36830,9 @@ msgstr "यह विधि संस्करण केवल-पढ़ने �
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "इस विधि के लॉक जाँचे नहीं जा सके, इसलिए यह केवल-पठन है। फिर से कोशिश करने के लिए पुनः लोड करें।"
+
+msgid "This method's locks could not be checked. Reload to try again."
+msgstr "इस विधि के लॉक जाँचे नहीं जा सके। फिर से कोशिश करने के लिए रीलोड करें।"
 
 msgid "This Month"
 msgstr "इस महीने"
@@ -36953,6 +37040,9 @@ msgstr "अनुरोध के दौरान यह संस्करण �
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "अनुरोध के दौरान यह संस्करण बदल गया। अनुमोदक तय करता है कि क्या रखना है।"
 
+msgid "This version could not be read. Try again."
+msgstr "यह वर्शन पढ़ा नहीं जा सका। फिर से कोशिश करें।"
+
 #. placeholder {0}: head.status
 msgid "This version is {0}, so it is read only. Make a new version to change it."
 msgstr "यह संस्करण {0} है, इसलिए यह केवल पढ़ने के लिए है। इसे बदलने के लिए नया संस्करण बनाएँ।"
@@ -36968,6 +37058,9 @@ msgstr "यह संस्करण प्रकाशित है"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "यह संस्करण प्रकाशित है। संपादित करने के लिए एक नया संस्करण बनाएँ।"
+
+msgid "This version is read only."
+msgstr "यह वर्शन केवल पढ़ने के लिए है।"
 
 msgid "This version is waiting for release approval, so it is read only."
 msgstr "यह संस्करण जारी करने के अनुमोदन की प्रतीक्षा में है, इसलिए यह केवल-पठन है।"
@@ -40051,6 +40144,12 @@ msgstr "कौन सी विनिर्माण घटना शेल्�
 msgid "Which operation was this?"
 msgstr "यह कौन-सा ऑपरेशन था?"
 
+msgid "Which operations, by name, in order"
+msgstr "किन ऑपरेशन के नाम, क्रम में"
+
+msgid "Which parts, by part number, in order"
+msgstr "किन पार्ट्स के पार्ट नंबर, क्रम में"
+
 msgid "Which process does this operation do?"
 msgstr "यह ऑपरेशन कौन-सी प्रक्रिया करता है?"
 
@@ -40690,6 +40789,9 @@ msgstr "आपकी टीम के नेता पहले इन-ऐप �
 
 msgid "Your team, structure, and access."
 msgstr "आपकी टीम, संरचना, और पहुंच।"
+
+msgid "Your unsaved changes to the rows it replaces are replaced too."
+msgstr "जिन पंक्तियों को यह बदलता है, उनमें आपके असहेजे बदलाव भी बदल दिए जाएँगे।"
 
 msgid "Your value"
 msgstr "आपका मान"

@@ -1592,6 +1592,9 @@ msgstr "{openTimeCount, plural, one {# запись времени еще не �
 msgid "{operationCount, plural, one {# operation} other {# operations}}"
 msgstr "{operationCount, plural, one {# операция} few {# операции} many {# операций} other {# операции}}"
 
+msgid "{operations} operations of this Draft are replaced by {sourceOperations} from {sourceName}."
+msgstr "{operations} операций этого Черновика заменяются на {sourceOperations} из {sourceName}."
+
 msgid "{order} has {amount} of shipping that is not on any invoice"
 msgstr "В заказе {order} есть доставка на сумму {amount}, которой нет ни в одном счете-фактуре"
 
@@ -1616,6 +1619,9 @@ msgstr "{part} не входит в {kitName}."
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# деталь} other {# деталей}}"
+
+msgid "{parts} parts of this Draft are replaced by {sourceParts} from {sourceName}."
+msgstr "{parts} деталей этого Черновика заменяются на {sourceParts} из {sourceName}."
 
 msgid "{passing} of {total} assets"
 msgstr "{passing} из {total} активов"
@@ -2727,6 +2733,9 @@ msgstr "Предложение отправлено"
 msgid "A quote line contains pricing and lead times for a particular part"
 msgstr "Строка предложения содержит ценообразование и сроки поставки для конкретной детали"
 
+msgid "A quote or job of this part is configured from these parameters. A field's rule sets its value from them; a field with a rule shows a filled mark."
+msgstr "Коммерческое предложение или производственный заказ по этой детали настраивается по этим параметрам. Правило поля задаёт его значение на их основе; поле с правилом отображает отметку о заполнении."
+
 msgid "A quote's assignee changes"
 msgstr "Исполнитель коммерческого предложения изменяется"
 
@@ -3686,6 +3695,9 @@ msgstr "Добавить строку"
 
 msgid "Add a row for each charge number you worked on."
 msgstr "Добавьте строку для каждого номера расчета, над которым вы работали."
+
+msgid "Add a rule for {label}"
+msgstr "Добавить правило для {label}"
 
 msgid "Add a step"
 msgstr "Добавить шаг"
@@ -6789,6 +6801,9 @@ msgstr "Основные причины брака по типу, номенкл
 msgid "Bill calendar months, with a part month first. Off, each period starts on the start date's day of the month."
 msgstr "Выставлять счета по календарным месяцам с неполным месяцем в начале. Отключено: каждый период начинается в число даты начала."
 
+msgid "Bill of material"
+msgstr "Спецификация материалов"
+
 msgid "Bill of Material"
 msgstr "Спецификация материалов"
 
@@ -6800,6 +6815,9 @@ msgstr "Спецификация материалов"
 
 msgid "Bill of Process"
 msgstr "Перечень операций"
+
+msgid "Bill of process: operations, steps, tools and corrections"
+msgstr "Перечень операций: операции, шаги, инструменты и корректировки"
 
 msgid "Bill rate"
 msgstr "Ставка выставления счета"
@@ -8203,6 +8221,9 @@ msgstr "Проверка графика цеха…"
 msgid "Checking the Stripe customer link…"
 msgstr "Проверка связи с клиентом Stripe…"
 
+msgid "Checking this version's locks…"
+msgstr "Проверка блокировок этой версии…"
+
 msgid "Checking your changes…"
 msgstr "Проверяем ваши изменения…"
 
@@ -8297,6 +8318,9 @@ msgstr "Выберите значение для каждого конфликт
 msgid "Choose an item"
 msgstr "Выберите номенклатуру"
 
+msgid "Choose an item first"
+msgstr "Сначала выберите номенклатуру"
+
 msgid "Choose an operation"
 msgstr "Выберите операцию"
 
@@ -8305,6 +8329,9 @@ msgstr "Выберите опцию"
 
 msgid "Choose another file"
 msgstr "Выбрать другой файл"
+
+msgid "Choose another item than this one."
+msgstr "Выберите номенклатуру, отличную от этой."
 
 msgid "Choose at least one part and a supplier."
 msgstr "Выберите хотя бы одну деталь и поставщика."
@@ -9679,6 +9706,12 @@ msgstr "Копировать проводку"
 
 msgid "Copy from"
 msgstr "Копировать из"
+
+msgid "Copy from another item"
+msgstr "Копировать из другой номенклатуры"
+
+msgid "Copy from another item…"
+msgstr "Копировать из другой номенклатуры…"
 
 msgid "Copy id"
 msgstr "Копировать id"
@@ -13690,6 +13723,9 @@ msgstr "Изменить код налога"
 
 msgid "Edit Tax Registration"
 msgstr "Изменить налоговую регистрацию"
+
+msgid "Edit the rule for {label}"
+msgstr "Изменить правило для {label}"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Измените правило, чтобы удалить флаг «Применяется ко всем»"
@@ -23602,6 +23638,9 @@ msgstr "Пока ничего не удалено. Оно будет удале�
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ничего не требуется. Счета-фактуры создаются автоматически при наступлении периода."
 
+msgid "Nothing is saved until you Review and save. Undo takes the copy back."
+msgstr "Ничего не сохраняется, пока вы не проверите и не сохраните. Отмена откатывает копирование."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "Для {0} нехватки нет"
@@ -24074,6 +24113,9 @@ msgstr "Там только {quantity} с серийным номером"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "В заказе для выставления счета-фактуры осталось только {remaining}"
+
+msgid "Only a Draft takes a copy."
+msgstr "Копировать может только Черновик."
 
 msgid "Only an approver of this item can make it active."
 msgstr "Только утверждающий этой номенклатуры может сделать её активной."
@@ -25288,6 +25330,9 @@ msgstr "Части неоплаченного остатка, которые н�
 msgid "Parts on no operation"
 msgstr "Детали без операции"
 
+msgid "Parts on replaced operations stay, on no operation."
+msgstr "Детали в заменённых операциях остаются, но без операции."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Детали работают одна за другой — например, на пиле или лазерном столе."
 
@@ -26143,6 +26188,9 @@ msgstr "ПО PDF"
 
 msgid "Point of use {name}"
 msgstr "Точка использования {name}"
+
+msgid "Points of use of kit parts are not copied: add them after you save."
+msgstr "Места использования деталей комплекта не копируются: добавьте их после сохранения."
 
 msgid "Policy"
 msgstr "Политика"
@@ -28968,6 +29016,9 @@ msgstr "Заменить PDF"
 msgid "Replace this company's data with a demo dataset — snapshotted first, so you can revert."
 msgstr "Заменить данные этой организации демонаборами данных — сначала сделав снимок, чтобы вы могли отменить."
 
+msgid "Replace this Draft's method with a copy of another item's version."
+msgstr "Заменить метод этого Черновика копией версии другой номенклатуры."
+
 msgid "Replace with"
 msgstr "Заменить на"
 
@@ -30067,11 +30118,17 @@ msgstr "Правило применяется к каждому покупате
 msgid "Rule applies to every item."
 msgstr "Правило применяется ко всем товарам."
 
+msgid "Rule for {label}"
+msgstr "Правило для {label}"
+
 msgid "Rule Type"
 msgstr "Тип правила"
 
 msgid "Rules"
 msgstr "Правила"
+
+msgid "Rules belong to the item, not this version. A rule saves at once, apart from the method's changes."
+msgstr "Правила принадлежат номенклатуре, а не этой версии. Правило сохраняется сразу, отдельно от изменений метода."
 
 msgid "Rules that adjust prices automatically by quantity or customer"
 msgstr "Правила, которые автоматически корректируют цены по количеству или покупателю"
@@ -30496,6 +30553,9 @@ msgstr "Сохранить шаг"
 
 msgid "Save the form you're editing"
 msgstr "Сохранить редактируемую форму"
+
+msgid "Save the method first"
+msgstr "Сначала сохраните метод"
 
 msgid "Save Trial Balance"
 msgstr "Сохранить пробный баланс"
@@ -32790,6 +32850,9 @@ msgstr "Читаемый документ-основание"
 msgid "Source Document Type"
 msgstr "Тип документа-основания"
 
+msgid "Source item"
+msgstr "Исходная номенклатура"
+
 msgid "Source Job"
 msgstr "Исходный производственный заказ"
 
@@ -32801,6 +32864,9 @@ msgstr "Исходный метод"
 
 msgid "Source types"
 msgstr "Типы источников"
+
+msgid "Source version"
+msgstr "Исходная версия"
 
 msgid "Sourcing"
 msgstr "Источник"
@@ -35632,6 +35698,9 @@ msgstr "Упорядоченная последовательность опер
 msgid "The original model file is no longer available"
 msgstr "Исходный файл модели больше недоступен"
 
+msgid "The other item's method could not be read. Try again."
+msgstr "Не удалось прочитать метод другой номенклатуры. Повторите попытку."
+
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "Исходящий документ проведения, который выводит товары из запаса покупателю, проводя COGS по пути."
 
@@ -36159,8 +36228,20 @@ msgstr "Тип задает доступ этого сотрудника, и и�
 msgid "The typical number of days between sending work to this supplier for this process and getting it back; planning offsets demand by this much when picking a supplier."
 msgstr "Типичное количество дней между отправкой работы этому поставщику для этого процесса и ее возвратом; планирование смещает спрос на эту величину при выборе поставщика."
 
+msgid "the unique identifier for the procedure. you can get this from the URL when editing a procedure"
+msgstr "уникальный идентификатор процедуры. Его можно получить из URL при редактировании процедуры"
+
+msgid "the unique identifier for the process. you can get this from the URL when editing a process"
+msgstr "уникальный идентификатор процесса. Его можно получить из URL при редактировании процесса"
+
+msgid "the unique identifier for the work center. you can get this from the URL when editing a work center"
+msgstr "уникальный идентификатор рабочего центра. Его можно получить из URL при редактировании рабочего центра"
+
 msgid "The unique identifier on this physical unit; one row per serial, quantity is always 1."
 msgstr "Уникальный идентификатор на этом физическом устройстве; одна строка на серийный номер, количество всегда 1."
+
+msgid "the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel."
+msgstr "уникальный идентификатор номенклатуры (не номер детали). Идентификатор номенклатуры можно получить по значку ключа на панели свойств."
 
 msgid "The unit a routing time is expressed in, such as Hours/Piece or Total Hours, telling Carbon whether the time scales with quantity or is fixed per run."
 msgstr "Единица, в которой выражается время маршрута, например часы/деталь или всего часов, указывающая Carbon, масштабируется ли время с количеством или фиксировано за один запуск."
@@ -36676,6 +36757,9 @@ msgstr "этот товар"
 msgid "This item has no batches here yet"
 msgstr "У этой номенклатуры здесь пока нет серий."
 
+msgid "This item has no method"
+msgstr "У этой номенклатуры нет метода"
+
 msgid "This item is built via a configurator and resolves its components per-order; jobs created for it inherit the configurator's resolved BOM."
 msgstr "Эта номенклатура собирается через конфигуратор и разрешает свои компоненты для каждого заказа; производственные заказы, созданные для нее, наследуют разрешенный BOM конфигуратора."
 
@@ -36746,6 +36830,9 @@ msgstr "Эта версия метода доступна только для ч
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "Не удалось проверить блокировки этого метода, поэтому он доступен только для чтения. Обновите страницу, чтобы повторить попытку."
+
+msgid "This method's locks could not be checked. Reload to try again."
+msgstr "Не удалось проверить блокировки этого метода. Перезагрузите страницу и повторите попытку."
 
 msgid "This Month"
 msgstr "Этот месяц"
@@ -36953,6 +37040,9 @@ msgstr "Версия изменилась во время запроса. Выб
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "Версия изменилась во время запроса. Утверждающий выбирает, что оставить."
 
+msgid "This version could not be read. Try again."
+msgstr "Не удалось прочитать эту версию. Повторите попытку."
+
 #. placeholder {0}: head.status
 msgid "This version is {0}, so it is read only. Make a new version to change it."
 msgstr "Эта версия — {0}, поэтому её можно только просматривать. Создайте новую версию, чтобы её изменить."
@@ -36968,6 +37058,9 @@ msgstr "Эта версия опубликована"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "Эта версия опубликована. Создайте новую версию для редактирования."
+
+msgid "This version is read only."
+msgstr "Эта версия доступна только для чтения."
 
 msgid "This version is waiting for release approval, so it is read only."
 msgstr "Эта версия ожидает утверждения запуска в работу, поэтому она доступна только для чтения."
@@ -40051,6 +40144,12 @@ msgstr "Какое производственное событие запуск�
 msgid "Which operation was this?"
 msgstr "Какая это была операция?"
 
+msgid "Which operations, by name, in order"
+msgstr "Какие операции, по названию, по порядку"
+
+msgid "Which parts, by part number, in order"
+msgstr "Какие детали, по номеру детали, по порядку"
+
 msgid "Which process does this operation do?"
 msgstr "Какой процесс выполняет эта операция?"
 
@@ -40690,6 +40789,9 @@ msgstr "Лидеры вашей команды сначала изучают Car
 
 msgid "Your team, structure, and access."
 msgstr "Ваша команда, структура и доступ."
+
+msgid "Your unsaved changes to the rows it replaces are replaced too."
+msgstr "Ваши несохранённые изменения в строках, которые он заменяет, тоже будут заменены."
 
 msgid "Your value"
 msgstr "Ваше значение"

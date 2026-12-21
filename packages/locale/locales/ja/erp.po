@@ -1592,6 +1592,9 @@ msgstr "{openTimeCount, plural, one {# 件のタイムエントリはまだ転�
 msgid "{operationCount, plural, one {# operation} other {# operations}}"
 msgstr "{operationCount, plural, one {#工程} other {#工程}}"
 
+msgid "{operations} operations of this Draft are replaced by {sourceOperations} from {sourceName}."
+msgstr "この下書きの{operations}件の工程は、{sourceName}の{sourceOperations}に置き換えられます。"
+
 msgid "{order} has {amount} of shipping that is not on any invoice"
 msgstr "{order}には、どの請求書にも含まれていない送料が{amount}あります"
 
@@ -1616,6 +1619,9 @@ msgstr "{part} は {kitName} に含まれていません。"
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# 部品} other {# 部品}}"
+
+msgid "{parts} parts of this Draft are replaced by {sourceParts} from {sourceName}."
+msgstr "この下書きの{parts}個の部品は、{sourceName}の{sourceParts}に置き換えられます。"
 
 msgid "{passing} of {total} assets"
 msgstr "{passing}/{total}の資産"
@@ -2727,6 +2733,9 @@ msgstr "見積が送信される"
 msgid "A quote line contains pricing and lead times for a particular part"
 msgstr "見積明細には特定の部品の価格設定とリードタイムが含まれている"
 
+msgid "A quote or job of this part is configured from these parameters. A field's rule sets its value from them; a field with a rule shows a filled mark."
+msgstr "この部品の見積または製造指図は、これらのパラメータから設定されます。フィールドのルールはこれらの値を設定し、ルールのあるフィールドには塗りつぶしマークが表示されます。"
+
 msgid "A quote's assignee changes"
 msgstr "見積の担当者が変更される"
 
@@ -3686,6 +3695,9 @@ msgstr "行を追加"
 
 msgid "Add a row for each charge number you worked on."
 msgstr "作業した各チャージ番号について行を追加してください。"
+
+msgid "Add a rule for {label}"
+msgstr "{label}のルールを追加"
 
 msgid "Add a step"
 msgstr "ステップを追加"
@@ -6789,6 +6801,9 @@ msgstr "理由、品目、または作業区別の最大スクラップ原因"
 msgid "Bill calendar months, with a part month first. Off, each period starts on the start date's day of the month."
 msgstr "暦月で請求し、最初は端数月。オフの場合、各期間は開始日の月の日から始まります。"
 
+msgid "Bill of material"
+msgstr "部品表"
+
 msgid "Bill of Material"
 msgstr "材料表"
 
@@ -6800,6 +6815,9 @@ msgstr "部品表"
 
 msgid "Bill of Process"
 msgstr "工程表"
+
+msgid "Bill of process: operations, steps, tools and corrections"
+msgstr "工程表: 工程、ステップ、工具、修正"
 
 msgid "Bill rate"
 msgstr "請求率"
@@ -8203,6 +8221,9 @@ msgstr "工場のスケジュールを確認しています…"
 msgid "Checking the Stripe customer link…"
 msgstr "Stripe顧客リンクを確認中…"
 
+msgid "Checking this version's locks…"
+msgstr "このバージョンのロックを確認しています…"
+
 msgid "Checking your changes…"
 msgstr "変更を確認しています…"
 
@@ -8297,6 +8318,9 @@ msgstr "競合ごとに値を選択してから、続行してください。"
 msgid "Choose an item"
 msgstr "品目を選択"
 
+msgid "Choose an item first"
+msgstr "先に品目を選択してください"
+
 msgid "Choose an operation"
 msgstr "工程を選択"
 
@@ -8305,6 +8329,9 @@ msgstr "オプションを選択"
 
 msgid "Choose another file"
 msgstr "別のファイルを選択"
+
+msgid "Choose another item than this one."
+msgstr "この品目以外の品目を選択してください。"
 
 msgid "Choose at least one part and a supplier."
 msgstr "部品を1つ以上と仕入先を選択してください。"
@@ -9679,6 +9706,12 @@ msgstr "仕訳を複写"
 
 msgid "Copy from"
 msgstr "...からコピー"
+
+msgid "Copy from another item"
+msgstr "他の品目からコピー"
+
+msgid "Copy from another item…"
+msgstr "他の品目からコピー…"
 
 msgid "Copy id"
 msgstr "IDをコピー"
@@ -13690,6 +13723,9 @@ msgstr "税コードを編集"
 
 msgid "Edit Tax Registration"
 msgstr "税登録を編集"
+
+msgid "Edit the rule for {label}"
+msgstr "{label}のルールを編集"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "ルールを編集して、\"すべてに適用\" フラグを削除します"
@@ -23602,6 +23638,9 @@ msgstr "まだ削除されていません。次の管理者のいずれかが承
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "期限が来ていません。期間が到来すると請求書が自動作成されます。"
 
+msgid "Nothing is saved until you Review and save. Undo takes the copy back."
+msgstr "「確認して保存」するまで何も保存されません。元に戻すと、コピーが取り消されます。"
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "{0}に対して不足はありません"
@@ -24074,6 +24113,9 @@ msgstr "そこにはシリアル番号付きの{quantity}のみ"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "受注の請求可能残高は{remaining}のみです"
+
+msgid "Only a Draft takes a copy."
+msgstr "コピーできるのは下書きだけです。"
 
 msgid "Only an approver of this item can make it active."
 msgstr "この品目の承認者のみが有効にできます。"
@@ -25288,6 +25330,9 @@ msgstr "期日までに支払う未払残高の一部です。"
 msgid "Parts on no operation"
 msgstr "工程に割り当てられていない部品"
 
+msgid "Parts on replaced operations stay, on no operation."
+msgstr "置き換えられた工程の部品は、工程なしで残ります。"
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "部品が1台のマシン上で順番に実行されます。例：ソーまたはレーザーテーブル。"
 
@@ -26143,6 +26188,9 @@ msgstr "PO PDF"
 
 msgid "Point of use {name}"
 msgstr "使用場所 {name}"
+
+msgid "Points of use of kit parts are not copied: add them after you save."
+msgstr "キット部品の使用箇所はコピーされません。保存後に追加してください。"
 
 msgid "Policy"
 msgstr "ポリシー"
@@ -28968,6 +29016,9 @@ msgstr "PDFを置き換える"
 msgid "Replace this company's data with a demo dataset — snapshotted first, so you can revert."
 msgstr "この会社のデータをデモデータセットで置き換えます — 最初にスナップショットが取得されるため、元に戻すことができます。"
 
+msgid "Replace this Draft's method with a copy of another item's version."
+msgstr "この下書きの製法を、他の品目のバージョンのコピーで置き換えます。"
+
 msgid "Replace with"
 msgstr "で置き換える"
 
@@ -30067,11 +30118,17 @@ msgstr "ルールはすべての得意先に適用されます。"
 msgid "Rule applies to every item."
 msgstr "ルールはすべてのアイテムに適用されます。"
 
+msgid "Rule for {label}"
+msgstr "{label}のルール"
+
 msgid "Rule Type"
 msgstr "ルールタイプ"
 
 msgid "Rules"
 msgstr "ルール"
+
+msgid "Rules belong to the item, not this version. A rule saves at once, apart from the method's changes."
+msgstr "ルールはこのバージョンではなく品目に属します。ルールは製法の変更とは別に、すぐに保存されます。"
 
 msgid "Rules that adjust prices automatically by quantity or customer"
 msgstr "数量または得意先によって価格を自動調整するルール"
@@ -30496,6 +30553,9 @@ msgstr "ステップを保存"
 
 msgid "Save the form you're editing"
 msgstr "編集中のフォームを保存"
+
+msgid "Save the method first"
+msgstr "先に製法を保存してください"
 
 msgid "Save Trial Balance"
 msgstr "試算表を保存"
@@ -32790,6 +32850,9 @@ msgstr "参照伝票判読可能"
 msgid "Source Document Type"
 msgstr "参照伝票タイプ"
 
+msgid "Source item"
+msgstr "ソース品目"
+
 msgid "Source Job"
 msgstr "ソース製造指図"
 
@@ -32801,6 +32864,9 @@ msgstr "ソース方法"
 
 msgid "Source types"
 msgstr "ソースタイプ"
+
+msgid "Source version"
+msgstr "ソースバージョン"
 
 msgid "Sourcing"
 msgstr "ソーシング"
@@ -35632,6 +35698,9 @@ msgstr "製造指図が実行する工程の順序（製法の工程表からコ
 msgid "The original model file is no longer available"
 msgstr "元のモデルファイルはもう利用できません。"
 
+msgid "The other item's method could not be read. Try again."
+msgstr "他の品目の製法を読み込めませんでした。もう一度お試しください。"
+
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "商品を得意先に出荷して在庫から除去し、その過程で売上原価を転記する出荷文書です。"
 
@@ -36159,8 +36228,20 @@ msgstr "タイプがこの人のアクセス権を決めます。タイプへの
 msgid "The typical number of days between sending work to this supplier for this process and getting it back; planning offsets demand by this much when picking a supplier."
 msgstr "この工法のためにこの仕入先に作業を送ってから返ってくるまでの一般的な日数。計画機能は仕入先を選択する際、需要をこの日数だけオフセットします。"
 
+msgid "the unique identifier for the procedure. you can get this from the URL when editing a procedure"
+msgstr "手順書の一意の識別子です。手順書の編集時にURLから取得できます"
+
+msgid "the unique identifier for the process. you can get this from the URL when editing a process"
+msgstr "工法の一意の識別子です。工法の編集時にURLから取得できます"
+
+msgid "the unique identifier for the work center. you can get this from the URL when editing a work center"
+msgstr "作業区の一意の識別子です。作業区の編集時にURLから取得できます"
+
 msgid "The unique identifier on this physical unit; one row per serial, quantity is always 1."
 msgstr "この物理ユニットの一意の識別子。シリアル番号ごとに1行、数量は常に1です。"
+
+msgid "the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel."
+msgstr "品目の一意の識別子です(部品番号ではありません)。プロパティパネルのキーアイコンから品目IDを取得できます。"
 
 msgid "The unit a routing time is expressed in, such as Hours/Piece or Total Hours, telling Carbon whether the time scales with quantity or is fixed per run."
 msgstr "工順時間が表現される単位で、例えば「時間/個」または「総時間」など、時間が数量に応じてスケールするか、実行単位で固定されるかを示します。"
@@ -36676,6 +36757,9 @@ msgstr "このアイテム"
 msgid "This item has no batches here yet"
 msgstr "この品目はまだこの拠点にバッチがありません。"
 
+msgid "This item has no method"
+msgstr "この品目には製法がありません"
+
 msgid "This item is built via a configurator and resolves its components per-order; jobs created for it inherit the configurator's resolved BOM."
 msgstr "この品目はコンフィグレータを通じて構築され、その部品は注文ごとに解決されます。これに対して作成された製造指図は、コンフィグレータの解決されたBOMを継承します。"
 
@@ -36746,6 +36830,9 @@ msgstr "このメソッドバージョンは読み取り専用です。変更を
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "この製法のロックを確認できなかったため、読み取り専用です。再読み込みして再試行してください。"
+
+msgid "This method's locks could not be checked. Reload to try again."
+msgstr "この製法のロックを確認できませんでした。再読み込みしてもう一度お試しください。"
 
 msgid "This Month"
 msgstr "今月"
@@ -36953,6 +37040,9 @@ msgstr "依頼中にこのバージョンが変更されました。残す内容
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "依頼中にこのバージョンが変更されました。残す内容は承認者が選択します。"
 
+msgid "This version could not be read. Try again."
+msgstr "このバージョンを読み込めませんでした。もう一度お試しください。"
+
 #. placeholder {0}: head.status
 msgid "This version is {0}, so it is read only. Make a new version to change it."
 msgstr "このバージョンは{0}のため、読み取り専用です。変更するには新しいバージョンを作成してください。"
@@ -36968,6 +37058,9 @@ msgstr "このバージョンは公開済です"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "このバージョンは公開済です。編集するには新しいバージョンを作成してください。"
+
+msgid "This version is read only."
+msgstr "このバージョンは読み取り専用です。"
 
 msgid "This version is waiting for release approval, so it is read only."
 msgstr "このバージョンはリリース承認待ちのため、読み取り専用です。"
@@ -40051,6 +40144,12 @@ msgstr "どの製造イベントが保存期間時計を開始するか — た�
 msgid "Which operation was this?"
 msgstr "これはどの工程でしたか?"
 
+msgid "Which operations, by name, in order"
+msgstr "工程の名前を順番に指定"
+
+msgid "Which parts, by part number, in order"
+msgstr "部品の部品番号を順番に指定"
+
 msgid "Which process does this operation do?"
 msgstr "この工程ではどの工法を行いますか？"
 
@@ -40690,6 +40789,9 @@ msgstr "チームリーダーがまずアプリ内ガイドとアカデミーを
 
 msgid "Your team, structure, and access."
 msgstr "あなたのチーム、構造、およびアクセス。"
+
+msgid "Your unsaved changes to the rows it replaces are replaced too."
+msgstr "置き換えられる行に対する未保存の変更も置き換えられます。"
 
 msgid "Your value"
 msgstr "入力値"

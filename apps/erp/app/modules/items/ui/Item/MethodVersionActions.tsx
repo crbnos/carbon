@@ -41,6 +41,7 @@ import {
   LuCopy,
   LuEllipsis,
   LuGitPullRequestArrow,
+  LuImport,
   LuRocket,
   LuStar,
   LuTriangleAlert
@@ -159,7 +160,7 @@ export function useMethodVersions<T extends MethodVersionRow>({
  * The version actions of an item's method, on the version shown: new and
  * duplicate versions, its release (Make Active, or a request under an approval
  * rule), rolling it out to open jobs, and a new change notice. A ⋯ menu with
- * its dialogs.
+ * its dialogs. The method editor adds Copy from another item.
  */
 export function MethodVersionActions({
   itemId,
@@ -167,7 +168,8 @@ export function MethodVersionActions({
   makeMethods,
   currentMethodId,
   changeNoticeLock,
-  beforeAction
+  beforeAction,
+  copyFromItem
 }: {
   itemId: string;
   type: ItemType;
@@ -176,6 +178,8 @@ export function MethodVersionActions({
   changeNoticeLock: ChangeNoticeLockState;
   /** Runs before a dialog opens: the editor saves its draft, so a copy or a release takes it. */
   beforeAction?: () => Promise<void>;
+  /** The editor's Copy from another item: what opens it, and why it is off (null: on). */
+  copyFromItem?: { onSelect: () => void; disabledReason: string | null };
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -270,6 +274,22 @@ export function MethodVersionActions({
                 </DropdownMenuPortal>
               </DropdownMenuSub>
             </ItemChangeNoticeLock>
+          )}
+          {copyFromItem && (
+            <DropdownMenuItem
+              disabled={copyFromItem.disabledReason !== null}
+              onClick={copyFromItem.onSelect}
+            >
+              <DropdownMenuIcon icon={<LuImport />} />
+              <span className="flex flex-col">
+                <Trans>Copy from another item…</Trans>
+                {copyFromItem.disabledReason && (
+                  <span className="text-xs text-muted-foreground">
+                    {copyFromItem.disabledReason}
+                  </span>
+                )}
+              </span>
+            </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
           <ItemChangeNoticeLock

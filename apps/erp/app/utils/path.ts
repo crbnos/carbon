@@ -348,6 +348,10 @@ export const path = {
         )}`,
       methodVersions: (makeMethodId: string) =>
         generatePath(`${api}/methods/make/${makeMethodId}/versions`),
+      methodEditability: (makeMethodId: string) =>
+        generatePath(`${api}/methods/make/${makeMethodId}/editability`),
+      methodItemVersions: (itemId: string) =>
+        generatePath(`${api}/methods/item/${itemId}/versions`),
       methodApproval: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/approval`),
       methodDraft: (rootType: string, rootId: string) =>

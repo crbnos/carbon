@@ -1592,6 +1592,9 @@ msgstr "{openTimeCount, plural, one {# 시간 항목이 아직 전기되지 않�
 msgid "{operationCount, plural, one {# operation} other {# operations}}"
 msgstr "{operationCount, plural, one {공정 #개} other {공정 #개}}"
 
+msgid "{operations} operations of this Draft are replaced by {sourceOperations} from {sourceName}."
+msgstr "이 초안의 {operations} 공정은 {sourceName}의 {sourceOperations}(으)로 대체됩니다."
+
 msgid "{order} has {amount} of shipping that is not on any invoice"
 msgstr "{order} 주문에는 어떤 송장에도 포함되지 않은 배송비가 {amount} 있습니다"
 
@@ -1616,6 +1619,9 @@ msgstr "{part}은(는) {kitName}에 없습니다."
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# 부품} other {# 부품}}"
+
+msgid "{parts} parts of this Draft are replaced by {sourceParts} from {sourceName}."
+msgstr "이 초안의 {parts} 부품은 {sourceName}의 {sourceParts}(으)로 대체됩니다."
 
 msgid "{passing} of {total} assets"
 msgstr "총 {total}개 자산 중 {passing}개"
@@ -2727,6 +2733,9 @@ msgstr "견적이 전송되었습니다"
 msgid "A quote line contains pricing and lead times for a particular part"
 msgstr "견적 라인은 특정 부품의 가격 책정 및 리드타임을 포함합니다."
 
+msgid "A quote or job of this part is configured from these parameters. A field's rule sets its value from them; a field with a rule shows a filled mark."
+msgstr "이 부품의 견적서 또는 작업 지시는 이 매개변수로 구성됩니다. 필드의 규칙은 이 값으로 필드 값을 설정하며, 규칙이 있는 필드에는 채워진 표시가 나타납니다."
+
 msgid "A quote's assignee changes"
 msgstr "견적의 담당자가 변경되었습니다"
 
@@ -3686,6 +3695,9 @@ msgstr "행 추가"
 
 msgid "Add a row for each charge number you worked on."
 msgstr "작업한 각 청구 번호에 대해 라인을 추가하세요."
+
+msgid "Add a rule for {label}"
+msgstr "{label}에 대한 규칙 추가"
 
 msgid "Add a step"
 msgstr "단계 추가"
@@ -6789,6 +6801,9 @@ msgstr "이유, 품목 또는 작업장별 스크랩의 가장 큰 원인"
 msgid "Bill calendar months, with a part month first. Off, each period starts on the start date's day of the month."
 msgstr "달력 월 단위로 청구하며, 첫 달은 부분 월입니다. 비활성화된 경우 각 기간은 시작일의 월별 날짜부터 시작됩니다."
 
+msgid "Bill of material"
+msgstr "자재명세서"
+
 msgid "Bill of Material"
 msgstr "자재명세서"
 
@@ -6800,6 +6815,9 @@ msgstr "자재 명세서"
 
 msgid "Bill of Process"
 msgstr "공정 목록"
+
+msgid "Bill of process: operations, steps, tools and corrections"
+msgstr "공정 목록: 공정, 단계, 공구 및 수정 사항"
 
 msgid "Bill rate"
 msgstr "청구 요금"
@@ -8203,6 +8221,9 @@ msgstr "생산 일정을 확인하는 중…"
 msgid "Checking the Stripe customer link…"
 msgstr "Stripe 고객 연결 확인 중…"
 
+msgid "Checking this version's locks…"
+msgstr "이 버전의 잠금 상태를 확인하는 중…"
+
 msgid "Checking your changes…"
 msgstr "회원님의 변경 사항 확인 중…"
 
@@ -8297,6 +8318,9 @@ msgstr "각 충돌에 대한 값을 선택한 후 계속하세요."
 msgid "Choose an item"
 msgstr "품목 선택"
 
+msgid "Choose an item first"
+msgstr "먼저 품목을 선택하세요"
+
 msgid "Choose an operation"
 msgstr "공정 선택"
 
@@ -8305,6 +8329,9 @@ msgstr "옵션 선택"
 
 msgid "Choose another file"
 msgstr "다른 파일을 선택하세요"
+
+msgid "Choose another item than this one."
+msgstr "이 품목이 아닌 다른 품목을 선택하세요."
 
 msgid "Choose at least one part and a supplier."
 msgstr "부품 하나 이상과 공급업체를 선택하세요."
@@ -9679,6 +9706,12 @@ msgstr "전표 복사"
 
 msgid "Copy from"
 msgstr "복사 원본"
+
+msgid "Copy from another item"
+msgstr "다른 품목에서 복사"
+
+msgid "Copy from another item…"
+msgstr "다른 품목에서 복사…"
 
 msgid "Copy id"
 msgstr "ID 복사"
@@ -13690,6 +13723,9 @@ msgstr "세금 코드 편집"
 
 msgid "Edit Tax Registration"
 msgstr "세금 등록 편집"
+
+msgid "Edit the rule for {label}"
+msgstr "{label}의 규칙 편집"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "규칙을 편집하여 「모든 항목에 적용」 플래그를 제거하세요"
@@ -23602,6 +23638,9 @@ msgstr "아직 삭제되지 않았습니다. 다음 관리자 중 한 명이 승
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "기한이 없습니다. 송장은 기간이 도래하면 자동으로 생성됩니다."
 
+msgid "Nothing is saved until you Review and save. Undo takes the copy back."
+msgstr "검토하고 저장하기 전에는 아무것도 저장되지 않습니다. 실행 취소하면 복사가 되돌아갑니다."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "{0} 기준 부족한 항목이 없습니다"
@@ -24074,6 +24113,9 @@ msgstr "여기에서 시리얼 번호가 있는 수량은 {quantity}뿐입니다
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "주문에 남은 송장 발행 가능 금액은 {remaining}뿐입니다"
+
+msgid "Only a Draft takes a copy."
+msgstr "초안만 복사할 수 있습니다."
 
 msgid "Only an approver of this item can make it active."
 msgstr "이 품목의 승인자만 활성 상태로 전환할 수 있습니다."
@@ -25288,6 +25330,9 @@ msgstr "기한별로 지급할 미지급 잔액의 일부입니다."
 msgid "Parts on no operation"
 msgstr "공정이 없는 부품"
 
+msgid "Parts on replaced operations stay, on no operation."
+msgstr "대체된 공정의 부품은 유지되지만 어떤 공정에도 속하지 않습니다."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "부품은 차례대로 실행됩니다 — 예: 톱 또는 레이저 테이블."
 
@@ -26143,6 +26188,9 @@ msgstr "PO PDF"
 
 msgid "Point of use {name}"
 msgstr "사용 지점 {name}"
+
+msgid "Points of use of kit parts are not copied: add them after you save."
+msgstr "키트 부품의 사용 위치는 복사되지 않습니다: 저장한 후 추가하세요."
 
 msgid "Policy"
 msgstr "정책"
@@ -28968,6 +29016,9 @@ msgstr "PDF 교체"
 msgid "Replace this company's data with a demo dataset — snapshotted first, so you can revert."
 msgstr "이 회사의 데이터를 데모 데이터셋으로 교체합니다 — 먼저 스냅샷을 저장하여 나중에 복원할 수 있습니다."
 
+msgid "Replace this Draft's method with a copy of another item's version."
+msgstr "이 초안의 방법을 다른 품목 버전의 복사본으로 바꿉니다."
+
 msgid "Replace with"
 msgstr "다음으로 교체"
 
@@ -30067,11 +30118,17 @@ msgstr "규칙이 모든 고객에게 적용됩니다."
 msgid "Rule applies to every item."
 msgstr "규칙이 모든 품목에 적용됩니다."
 
+msgid "Rule for {label}"
+msgstr "{label}의 규칙"
+
 msgid "Rule Type"
 msgstr "규칙 유형"
 
 msgid "Rules"
 msgstr "규칙"
+
+msgid "Rules belong to the item, not this version. A rule saves at once, apart from the method's changes."
+msgstr "규칙은 이 버전이 아니라 품목에 속합니다. 규칙은 방법의 변경 사항과 별도로 즉시 저장됩니다."
 
 msgid "Rules that adjust prices automatically by quantity or customer"
 msgstr "수량이나 고객에 따라 가격을 자동으로 조정하는 규칙"
@@ -30496,6 +30553,9 @@ msgstr "단계 저장"
 
 msgid "Save the form you're editing"
 msgstr "편집 중인 양식 저장"
+
+msgid "Save the method first"
+msgstr "먼저 방법을 저장하세요"
 
 msgid "Save Trial Balance"
 msgstr "시산표 저장"
@@ -32790,6 +32850,9 @@ msgstr "원본 문서 읽기 가능"
 msgid "Source Document Type"
 msgstr "원본 문서 유형"
 
+msgid "Source item"
+msgstr "원본 품목"
+
 msgid "Source Job"
 msgstr "원본 작업 지시"
 
@@ -32801,6 +32864,9 @@ msgstr "소스 방법"
 
 msgid "Source types"
 msgstr "소스 유형"
+
+msgid "Source version"
+msgstr "원본 버전"
 
 msgid "Sourcing"
 msgstr "소싱"
@@ -35632,6 +35698,9 @@ msgstr "작업 지시가 실행하는 공정의 순서(방법의 공정 목록�
 msgid "The original model file is no longer available"
 msgstr "원본 모델 파일을 더 이상 사용할 수 없습니다."
 
+msgid "The other item's method could not be read. Try again."
+msgstr "다른 품목의 방법을 읽을 수 없습니다. 다시 시도하세요."
+
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "재고에서 물품을 고객으로 빼내고 COGS를 전기하는 출고 전기 문서입니다."
 
@@ -36159,8 +36228,20 @@ msgstr "이 유형이 이 사용자의 접근 권한을 설정하며, 유형을 
 msgid "The typical number of days between sending work to this supplier for this process and getting it back; planning offsets demand by this much when picking a supplier."
 msgstr "이 공급업체에 이 공법의 작업을 보낸 후 반품을 받을 때까지의 일반적인 일 수; 공급업체를 선택할 때 계획이 이만큼 소요량을 계획 오프셋합니다."
 
+msgid "the unique identifier for the procedure. you can get this from the URL when editing a procedure"
+msgstr "절차서의 고유 식별자입니다. 절차서를 편집할 때 URL에서 확인할 수 있습니다"
+
+msgid "the unique identifier for the process. you can get this from the URL when editing a process"
+msgstr "공법의 고유 식별자입니다. 공법을 편집할 때 URL에서 확인할 수 있습니다"
+
+msgid "the unique identifier for the work center. you can get this from the URL when editing a work center"
+msgstr "작업장의 고유 식별자입니다. 작업장을 편집할 때 URL에서 확인할 수 있습니다"
+
 msgid "The unique identifier on this physical unit; one row per serial, quantity is always 1."
 msgstr "이 실물 유닛의 고유 식별자입니다. 일련번호당 한 행이며, 수량은 항상 1입니다."
+
+msgid "the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel."
+msgstr "품목의 고유 식별자입니다(부품 번호 아님). 속성 패널의 열쇠 아이콘에서 품목 ID를 확인할 수 있습니다."
 
 msgid "The unit a routing time is expressed in, such as Hours/Piece or Total Hours, telling Carbon whether the time scales with quantity or is fixed per run."
 msgstr "라우팅 시간이 표현되는 단위(예: 시간/개 또는 총 시간)로, 시간이 수량에 따라 변하는지 또는 실행당 고정인지를 Carbon에 알려줍니다."
@@ -36676,6 +36757,9 @@ msgstr "이 항목"
 msgid "This item has no batches here yet"
 msgstr "이 품목은 아직 여기에 배치가 없습니다."
 
+msgid "This item has no method"
+msgstr "이 품목에는 방법이 없습니다"
+
 msgid "This item is built via a configurator and resolves its components per-order; jobs created for it inherit the configurator's resolved BOM."
 msgstr "이 품목은 컨피그레이터를 통해 구성되며 주문당 구성 요소를 해석합니다. 이를 위해 생성된 작업 지시는 컨피그레이터의 해석된 BOM을 상속합니다."
 
@@ -36746,6 +36830,9 @@ msgstr "이 방법 버전은 읽기 전용입니다. 변경하려면 방법 메�
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "이 방법의 잠금을 확인할 수 없어 읽기 전용입니다. 다시 시도하려면 새로고침하세요."
+
+msgid "This method's locks could not be checked. Reload to try again."
+msgstr "이 방법의 잠금 상태를 확인할 수 없습니다. 다시 시도하려면 새로고침하세요."
 
 msgid "This Month"
 msgstr "이번 달"
@@ -36953,6 +37040,9 @@ msgstr "요청 중에 이 버전이 변경되었습니다. 유지할 항목을 �
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "요청 중에 이 버전이 변경되었습니다. 승인자가 유지할 항목을 선택합니다."
 
+msgid "This version could not be read. Try again."
+msgstr "이 버전을 읽을 수 없습니다. 다시 시도하세요."
+
 #. placeholder {0}: head.status
 msgid "This version is {0}, so it is read only. Make a new version to change it."
 msgstr "이 버전은 {0} 상태이므로 읽기 전용입니다. 변경하려면 새 버전을 만드세요."
@@ -36968,6 +37058,9 @@ msgstr "이 버전은 게시됨입니다."
 
 msgid "This version is published. Create a new version to edit."
 msgstr "이 버전은 게시됨입니다. 편집하려면 새 버전을 생성하세요."
+
+msgid "This version is read only."
+msgstr "이 버전은 읽기 전용입니다."
 
 msgid "This version is waiting for release approval, so it is read only."
 msgstr "이 버전은 릴리스 승인을 기다리는 중이라 읽기 전용입니다."
@@ -40051,6 +40144,12 @@ msgstr "유효기간 계산이 시작되는 제조 이벤트 — 예를 들어 �
 msgid "Which operation was this?"
 msgstr "어떤 공정이었나요?"
 
+msgid "Which operations, by name, in order"
+msgstr "이름으로 된 공정, 순서대로"
+
+msgid "Which parts, by part number, in order"
+msgstr "부품 번호로 된 부품, 순서대로"
+
 msgid "Which process does this operation do?"
 msgstr "이 공정은 어떤 공법을 수행합니까?"
 
@@ -40690,6 +40789,9 @@ msgstr "팀 리더가 앱 내 가이드와 아카데미를 통해 Carbon을 먼�
 
 msgid "Your team, structure, and access."
 msgstr "팀 구성, 조직, 권한."
+
+msgid "Your unsaved changes to the rows it replaces are replaced too."
+msgstr "대체되는 행의 저장되지 않은 변경 사항도 함께 대체됩니다."
 
 msgid "Your value"
 msgstr "입력한 값"

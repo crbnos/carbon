@@ -968,21 +968,23 @@ export function deleteRows(
   keys: readonly RowKey[]
 ): Command | null {
   const tx = new Recorder();
-  for (const key of keys) {
-    if (!m.rows.has(key) || isGone(m, key)) continue;
-    if (m.root.type === "make" && key.startsWith("operation:")) {
-      const level = m.rows.get(key)!.level;
-      for (const material of m.children.get(groupKey(key, "material")) ??
-        EMPTY_KEYS) {
-        unplace(tx, m, material);
-        place(tx, m, material, "material", level, undefined);
-        if (!m.created.has(material)) tx.flag(m.moved, material, true);
-      }
-    }
-    unplace(tx, m, key);
-    tx.flag(m.deleted, key, true);
-  }
+  for (const key of keys) deleteIn(tx, m, key);
   return done(tx);
+}
+
+function deleteIn(tx: Recorder, m: MethodModel, key: RowKey) {
+  if (!m.rows.has(key) || isGone(m, key)) return;
+  if (m.root.type === "make" && key.startsWith("operation:")) {
+    const level = m.rows.get(key)!.level;
+    for (const material of m.children.get(groupKey(key, "material")) ??
+      EMPTY_KEYS) {
+      unplace(tx, m, material);
+      place(tx, m, material, "material", level, undefined);
+      if (!m.created.has(material)) tx.flag(m.moved, material, true);
+    }
+  }
+  unplace(tx, m, key);
+  tx.flag(m.deleted, key, true);
 }
 
 /** A step's key names it in inspection results: a copy starts without one. A correction's order is set apart. */
@@ -1066,6 +1068,209 @@ export function duplicateRow(
         });
   }
   return done(tx);
+}
+
+/** What a copy from another method replaces: its parts, its operations (with their corrections), or both. */
+export type ReplaceParts = { billOfMaterial: boolean; billOfProcess: boolean };
+
+/** PURE. A method's live operations and parts, on an operation or none: what a replace counts. Corrections' own rows are not counted. */
+export function methodSize(m: MethodModel): {
+  operations: number;
+  parts: number;
+} {
+  const live = (list: readonly RowKey[] | undefined) =>
+    (list ?? EMPTY_KEYS).filter((key) => !isGone(m, key));
+  const operations = live(m.children.get(groupKey(null, "operation")));
+  return {
+    operations: operations.length,
+    parts:
+      live(m.children.get(groupKey(null, "material"))).length +
+      operations.reduce(
+        (n, op) => n + live(m.children.get(groupKey(op, "material"))).length,
+        0
+      )
+  };
+}
+
+/**
+ * One command that replaces the method's rows with a copy of another
+ * method's (`source`, a model with no changes): its parts with the source's
+ * when `billOfMaterial`, its operations, with their steps, tools, parameters,
+ * slides, step links and corrections, when `billOfProcess`. Each copy is a
+ * new row with a new lineage. A part copied without its operation goes on no
+ * operation; parts kept while their operations are replaced go on none too,
+ * as a delete leaves them. A correction named like one the source brings is
+ * kept and takes the source's values and rows, as a correction's name is
+ * unique on a method; every other correction is deleted. Points of use are
+ * not copied: a new kit line holds no parts until it is saved.
+ */
+export function replaceMethod(
+  m: MethodModel,
+  source: MethodModel,
+  newLineageId: () => string,
+  { billOfMaterial, billOfProcess }: ReplaceParts
+): Command | null {
+  if (!billOfMaterial && !billOfProcess) return null;
+  const tx = new Recorder();
+  const liveIn = (
+    model: MethodModel,
+    parent: RowKey | null,
+    entity: ModelEntity
+  ) =>
+    (model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS).filter(
+      (key) => !isGone(model, key)
+    );
+
+  /** A level's parts (on its operations and on none), then its operations. */
+  const clearLevel = (level: RowKey | null, parts: boolean, ops: boolean) => {
+    const operations = liveIn(m, level, "operation");
+    if (parts)
+      for (const key of [
+        ...liveIn(m, level, "material"),
+        ...operations.flatMap((op) => liveIn(m, op, "material"))
+      ])
+        deleteIn(tx, m, key);
+    if (ops) for (const key of operations) deleteIn(tx, m, key);
+  };
+
+  const sourceCorrections = billOfProcess
+    ? liveIn(source, null, "correction")
+    : [];
+  const byName = new Map(
+    sourceCorrections.map((key) => [
+      String(source.rows.get(key)!.data.name),
+      key
+    ])
+  );
+  /** Source correction → the correction of this method it reuses. */
+  const reused = new Map<RowKey, RowKey>();
+  clearLevel(null, billOfMaterial, billOfProcess);
+  if (billOfProcess)
+    for (const key of liveIn(m, null, "correction")) {
+      const name = String(rowValues(m.rows.get(key)!, m.edits.get(key)).name);
+      const same = byName.get(name);
+      if (same && !reused.has(same)) {
+        reused.set(same, key);
+        clearLevel(key, true, true);
+      } else deleteIn(tx, m, key);
+    }
+
+  const copies = new Map<RowKey, RowKey>();
+  const copyRow = (from: RowKey, parent: RowKey | null, parts: boolean) => {
+    const row = source.rows.get(from)!;
+    const skip = NOT_COPIED[row.entity] ?? [];
+    const fields = Object.fromEntries(
+      Object.entries(row.data).filter(
+        ([field, value]) =>
+          value !== undefined &&
+          !skip.includes(field) &&
+          canWriteField(m.root.type, row.entity as MethodRowEntity, field)
+      )
+    );
+    const copy = insertRow(
+      tx,
+      m,
+      { entity: row.entity, parent, after: undefined, fields },
+      newLineageId()
+    );
+    copies.set(from, copy);
+    const childEntities =
+      row.entity === "operation"
+        ? ([
+            ...(parts ? (["material"] as const) : []),
+            "tool",
+            "parameter",
+            "step"
+          ] as const)
+        : row.entity === "step"
+          ? (["slide"] as const)
+          : [];
+    for (const entity of childEntities)
+      for (const child of liveIn(source, from, entity))
+        copyRow(child, copy, parts);
+  };
+
+  const operations = liveIn(source, null, "operation");
+  if (billOfProcess)
+    for (const op of operations) copyRow(op, null, billOfMaterial);
+  if (billOfMaterial) {
+    for (const part of liveIn(source, null, "material"))
+      copyRow(part, null, true);
+    if (!billOfProcess)
+      for (const op of operations)
+        for (const part of liveIn(source, op, "material"))
+          copyRow(part, null, true);
+  }
+
+  for (const from of sourceCorrections) {
+    const data = source.rows.get(from)!.data as CorrectionValues;
+    const fields: CorrectionValues = {
+      name: data.name,
+      description: data.description,
+      returnTo: data.returnTo,
+      targetOperation: data.targetOperation
+        ? (copies.get(data.targetOperation) ?? null)
+        : null,
+      maxAttempts: data.maxAttempts,
+      order: data.order
+    };
+    const kept = reused.get(from);
+    if (kept) editIn(tx, m, kept, fields);
+    const level =
+      kept ??
+      insertRow(
+        tx,
+        m,
+        { entity: "correction", parent: null, after: undefined, fields },
+        newLineageId()
+      );
+    copies.set(from, level);
+    for (const op of liveIn(source, from, "operation"))
+      copyRow(op, level, true);
+    for (const part of liveIn(source, from, "material"))
+      copyRow(part, level, true);
+  }
+
+  for (const [from, copy] of copies) {
+    if (!from.startsWith("step:")) continue;
+    for (const link of source.links.get(from) ?? EMPTY_LINKS) {
+      const target = copies.get(link.target);
+      if (target) linkIn(tx, m, copy, { ...link, target });
+    }
+    const triggers = (source.triggers.get(from) ?? EMPTY_TRIGGERS).flatMap(
+      (t): Trigger[] => {
+        const correction = copies.get(t.correction);
+        return correction
+          ? [
+              {
+                id: null,
+                listValue: t.listValue,
+                measurementCondition: t.measurementCondition,
+                correction
+              }
+            ]
+          : [];
+      }
+    );
+    if (triggers.length > 0) tx.set(m.triggers, copy, triggers);
+  }
+  return done(tx);
+}
+
+/** Sets fields of a row inside a command; a value equal to the saved one drops the edit. */
+function editIn(
+  tx: Recorder,
+  m: MethodModel,
+  key: RowKey,
+  fields: Readonly<Record<string, unknown>>
+) {
+  const row = m.rows.get(key)!;
+  const next = new Map(m.edits.get(key));
+  for (const [field, value] of Object.entries(fields)) {
+    if (valuesEqual(row.data[field] ?? null, value ?? null)) next.delete(field);
+    else next.set(field, value);
+  }
+  tx.set(m.edits, key, next.size > 0 ? next : ABSENT);
 }
 
 const LINK_TARGET: Record<LinkEntity, "tool" | "material"> = {

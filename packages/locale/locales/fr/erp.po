@@ -1592,6 +1592,9 @@ msgstr "{openTimeCount, plural, one {# saisie de temps n'est pas encore comptabi
 msgid "{operationCount, plural, one {# operation} other {# operations}}"
 msgstr "{operationCount, plural, one {# opération} other {# opérations}}"
 
+msgid "{operations} operations of this Draft are replaced by {sourceOperations} from {sourceName}."
+msgstr "{operations} opérations de ce brouillon sont remplacées par {sourceOperations} de {sourceName}."
+
 msgid "{order} has {amount} of shipping that is not on any invoice"
 msgstr "{order} a {amount} de frais de port qui ne figurent sur aucune facture"
 
@@ -1616,6 +1619,9 @@ msgstr "{part} ne fait pas partie de {kitName}."
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# pièce} other {# pièces}}"
+
+msgid "{parts} parts of this Draft are replaced by {sourceParts} from {sourceName}."
+msgstr "{parts} pièces de ce brouillon sont remplacées par {sourceParts} de {sourceName}."
 
 msgid "{passing} of {total} assets"
 msgstr "{passing} sur {total} actifs"
@@ -2727,6 +2733,9 @@ msgstr "Un devis est envoyé"
 msgid "A quote line contains pricing and lead times for a particular part"
 msgstr "Une ligne de devis contient les tarifs et les délais d'approvisionnement pour une pièce particulière"
 
+msgid "A quote or job of this part is configured from these parameters. A field's rule sets its value from them; a field with a rule shows a filled mark."
+msgstr "Un devis ou un ordre de fabrication de cette pièce est configuré à partir de ces paramètres. La règle d'un champ en définit la valeur ; un champ avec une règle affiche une marque pleine."
+
 msgid "A quote's assignee changes"
 msgstr "L'assignataire d'un devis change"
 
@@ -3686,6 +3695,9 @@ msgstr "Ajouter une ligne"
 
 msgid "Add a row for each charge number you worked on."
 msgstr "Ajouter une ligne pour chaque numéro de charge sur lequel vous avez travaillé."
+
+msgid "Add a rule for {label}"
+msgstr "Ajouter une règle pour {label}"
 
 msgid "Add a step"
 msgstr "Ajouter une étape"
@@ -6789,6 +6801,9 @@ msgstr "Principales causes de rebut par raison, article ou poste de travail"
 msgid "Bill calendar months, with a part month first. Off, each period starts on the start date's day of the month."
 msgstr "Facturer par mois civils, avec un mois partiel en premier. Désactivé, chaque période commence le jour du mois de la date de début."
 
+msgid "Bill of material"
+msgstr "Nomenclature"
+
 msgid "Bill of Material"
 msgstr "Nomenclature"
 
@@ -6800,6 +6815,9 @@ msgstr "Nomenclature"
 
 msgid "Bill of Process"
 msgstr "Liste des opérations"
+
+msgid "Bill of process: operations, steps, tools and corrections"
+msgstr "Liste des opérations : opérations, étapes, outils et corrections"
 
 msgid "Bill rate"
 msgstr "Taux de facturation"
@@ -8203,6 +8221,9 @@ msgstr "Vérification du planning de l'atelier…"
 msgid "Checking the Stripe customer link…"
 msgstr "Vérification du lien client Stripe…"
 
+msgid "Checking this version's locks…"
+msgstr "Vérification des verrous de cette version…"
+
 msgid "Checking your changes…"
 msgstr "Vérification de vos modifications…"
 
@@ -8297,6 +8318,9 @@ msgstr "Choisissez une valeur pour chaque conflit, puis continuez."
 msgid "Choose an item"
 msgstr "Choisir un Article"
 
+msgid "Choose an item first"
+msgstr "Choisissez d'abord un article"
+
 msgid "Choose an operation"
 msgstr "Choisir une opération"
 
@@ -8305,6 +8329,9 @@ msgstr "Choisir une option"
 
 msgid "Choose another file"
 msgstr "Choisir un autre fichier"
+
+msgid "Choose another item than this one."
+msgstr "Choisissez un autre article que celui-ci."
 
 msgid "Choose at least one part and a supplier."
 msgstr "Choisissez au moins une pièce et un fournisseur."
@@ -9679,6 +9706,12 @@ msgstr "Copier l'écriture"
 
 msgid "Copy from"
 msgstr "Copier à partir de"
+
+msgid "Copy from another item"
+msgstr "Copier depuis un autre article"
+
+msgid "Copy from another item…"
+msgstr "Copier depuis un autre article…"
 
 msgid "Copy id"
 msgstr "Copier l'ID"
@@ -13690,6 +13723,9 @@ msgstr "Modifier le code de taxe"
 
 msgid "Edit Tax Registration"
 msgstr "Modifier l'immatriculation fiscale"
+
+msgid "Edit the rule for {label}"
+msgstr "Modifier la règle pour {label}"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Modifier la règle pour supprimer l'indicateur « S'applique à tous »"
@@ -23602,6 +23638,9 @@ msgstr "Rien n'est encore supprimé. La suppression aura lieu lorsque l'un de ce
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Rien n'est dû. Les factures sont créées automatiquement lorsqu'une période arrive à échéance."
 
+msgid "Nothing is saved until you Review and save. Undo takes the copy back."
+msgstr "Rien n'est enregistré tant que vous n'avez pas vérifié et enregistré. Annuler retire la copie."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "Aucun manque pour {0}"
@@ -24074,6 +24113,9 @@ msgstr "Seulement {quantity} avec un numéro de série là"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Il ne reste que {remaining} à facturer sur la commande"
+
+msgid "Only a Draft takes a copy."
+msgstr "Seul un brouillon peut recevoir une copie."
 
 msgid "Only an approver of this item can make it active."
 msgstr "Seul un approbateur de cet article peut le rendre actif."
@@ -25288,6 +25330,9 @@ msgstr "Fractions du solde ouvert à payer à une date donnée."
 msgid "Parts on no operation"
 msgstr "Pièces sans opération"
 
+msgid "Parts on replaced operations stay, on no operation."
+msgstr "Les pièces des opérations remplacées sont conservées, sans opération."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Les pièces s'exécutent l'une après l'autre — par ex. une scie ou une table laser."
 
@@ -26143,6 +26188,9 @@ msgstr "PDF BC"
 
 msgid "Point of use {name}"
 msgstr "Point d'utilisation {name}"
+
+msgid "Points of use of kit parts are not copied: add them after you save."
+msgstr "Les points d'utilisation des pièces de kit ne sont pas copiés : ajoutez-les après enregistrement."
 
 msgid "Policy"
 msgstr "Politique"
@@ -28968,6 +29016,9 @@ msgstr "Remplacer le PDF"
 msgid "Replace this company's data with a demo dataset — snapshotted first, so you can revert."
 msgstr "Remplacer les données de cette société par un ensemble de données de démonstration — d'abord enregistré, pour que vous puissiez annuler."
 
+msgid "Replace this Draft's method with a copy of another item's version."
+msgstr "Remplacer la méthode de ce brouillon par une copie de la version d'un autre article."
+
 msgid "Replace with"
 msgstr "Remplacer par"
 
@@ -30067,11 +30118,17 @@ msgstr "La règle s'applique à tous les clients."
 msgid "Rule applies to every item."
 msgstr "La règle s'applique à chaque article."
 
+msgid "Rule for {label}"
+msgstr "Règle pour {label}"
+
 msgid "Rule Type"
 msgstr "Type de règle"
 
 msgid "Rules"
 msgstr "Règles"
+
+msgid "Rules belong to the item, not this version. A rule saves at once, apart from the method's changes."
+msgstr "Les règles appartiennent à l'article, pas à cette version. Une règle est enregistrée immédiatement, indépendamment des modifications de la méthode."
 
 msgid "Rules that adjust prices automatically by quantity or customer"
 msgstr "Règles qui ajustent les prix automatiquement selon la quantité ou le client"
@@ -30496,6 +30553,9 @@ msgstr "Enregistrer l'étape"
 
 msgid "Save the form you're editing"
 msgstr "Enregistrer le formulaire que vous modifiez"
+
+msgid "Save the method first"
+msgstr "Enregistrez d'abord la méthode"
 
 msgid "Save Trial Balance"
 msgstr "Enregistrer la Balance d'essai"
@@ -32790,6 +32850,9 @@ msgstr "document d'origine lisible"
 msgid "Source Document Type"
 msgstr "Type de document d'origine"
 
+msgid "Source item"
+msgstr "Article source"
+
 msgid "Source Job"
 msgstr "Ordre de fabrication source"
 
@@ -32801,6 +32864,9 @@ msgstr "Méthode source"
 
 msgid "Source types"
 msgstr "Types de source"
+
+msgid "Source version"
+msgstr "Version source"
 
 msgid "Sourcing"
 msgstr "Approvisionnement"
@@ -35632,6 +35698,9 @@ msgstr "La séquence ordonnée des opérations qu'une tâche exécute, copiée d
 msgid "The original model file is no longer available"
 msgstr "Le fichier de modèle original n'est plus disponible"
 
+msgid "The other item's method could not be read. Try again."
+msgstr "La méthode de l'autre article n'a pas pu être lue. Réessayez."
+
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "Le document de comptabilisation sortante qui sort les marchandises du stock vers un client, en comptabilisant le COGS en cours de route."
 
@@ -36159,8 +36228,20 @@ msgstr "Le type définit l'accès de cette personne, et ses modifications s'appl
 msgid "The typical number of days between sending work to this supplier for this process and getting it back; planning offsets demand by this much when picking a supplier."
 msgstr "Le nombre typique de jours entre l'envoi du travail à ce fournisseur pour ce procédé et sa réception ; le décalage de planification décale les besoins de cette durée lors du choix d'un fournisseur."
 
+msgid "the unique identifier for the procedure. you can get this from the URL when editing a procedure"
+msgstr "l'identifiant unique de la procédure. Vous le trouvez dans l'URL lors de la modification d'une procédure"
+
+msgid "the unique identifier for the process. you can get this from the URL when editing a process"
+msgstr "l'identifiant unique du procédé. Vous le trouvez dans l'URL lors de la modification d'un procédé"
+
+msgid "the unique identifier for the work center. you can get this from the URL when editing a work center"
+msgstr "l'identifiant unique du poste de travail. Vous le trouvez dans l'URL lors de la modification d'un poste de travail"
+
 msgid "The unique identifier on this physical unit; one row per serial, quantity is always 1."
 msgstr "L'identifiant unique sur cette unité physique; une ligne par numéro de série, la quantité est toujours 1."
+
+msgid "the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel."
+msgstr "l'identifiant unique de l'article (pas le numéro de pièce). Vous pouvez obtenir l'identifiant de l'article depuis l'icône de clé dans le panneau des propriétés."
 
 msgid "The unit a routing time is expressed in, such as Hours/Piece or Total Hours, telling Carbon whether the time scales with quantity or is fixed per run."
 msgstr "L'unité dans laquelle un temps de gamme est exprimé, par exemple Heures/Pièce ou Heures totales, indiquant à Carbon si le temps varie avec la quantité ou est fixe par lot."
@@ -36676,6 +36757,9 @@ msgstr "cet article"
 msgid "This item has no batches here yet"
 msgstr "Cet article n'a pas encore de lot de production ici"
 
+msgid "This item has no method"
+msgstr "Cet article n'a pas de méthode"
+
 msgid "This item is built via a configurator and resolves its components per-order; jobs created for it inherit the configurator's resolved BOM."
 msgstr "Cet article est construit via un configurateur et résout ses composants par commande ; les ordres de fabrication créés pour celui-ci héritent de la BOM résolue du configurateur."
 
@@ -36746,6 +36830,9 @@ msgstr "Cette version de méthode est en lecture seule. Créez une nouvelle vers
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "Les verrous de cette méthode n'ont pas pu être vérifiés, elle est donc en lecture seule. Rechargez la page pour réessayer."
+
+msgid "This method's locks could not be checked. Reload to try again."
+msgstr "Les verrous de cette méthode n'ont pas pu être vérifiés. Rechargez pour réessayer."
 
 msgid "This Month"
 msgstr "Ce mois"
@@ -36953,6 +37040,9 @@ msgstr "Cette version a changé pendant la demande. Choisissez ce que vous conse
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "Cette version a changé pendant la demande. L'approbateur choisit ce qu'il conserve."
 
+msgid "This version could not be read. Try again."
+msgstr "Cette version n'a pas pu être lue. Réessayez."
+
 #. placeholder {0}: head.status
 msgid "This version is {0}, so it is read only. Make a new version to change it."
 msgstr "Cette version est {0}, elle est donc en lecture seule. Créez une nouvelle version pour la modifier."
@@ -36968,6 +37058,9 @@ msgstr "Cette version est publiée"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "Cette version est publiée. Créez une nouvelle version à modifier."
+
+msgid "This version is read only."
+msgstr "Cette version est en lecture seule."
 
 msgid "This version is waiting for release approval, so it is read only."
 msgstr "Cette version est en attente d'approbation pour le lancement, elle est donc en lecture seule."
@@ -40051,6 +40144,12 @@ msgstr "Quel événement de production démarre l'horloge de durée de vie — p
 msgid "Which operation was this?"
 msgstr "De quelle opération s'agissait-il ?"
 
+msgid "Which operations, by name, in order"
+msgstr "Quelles opérations, par nom, dans l'ordre"
+
+msgid "Which parts, by part number, in order"
+msgstr "Quelles pièces, par numéro de pièce, dans l'ordre"
+
 msgid "Which process does this operation do?"
 msgstr "Quel procédé cette opération réalise-t-elle ?"
 
@@ -40693,6 +40792,9 @@ msgstr "Les responsables de votre équipe apprennent d'abord Carbon en utilisant
 
 msgid "Your team, structure, and access."
 msgstr "Votre équipe, structure et accès."
+
+msgid "Your unsaved changes to the rows it replaces are replaced too."
+msgstr "Vos modifications non enregistrées sur les lignes qu'elle remplace sont remplacées aussi."
 
 msgid "Your value"
 msgstr "Votre valeur"

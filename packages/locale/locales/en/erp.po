@@ -1592,6 +1592,9 @@ msgstr "{openTimeCount, plural, one {# time entry is not posted yet} other {# ti
 msgid "{operationCount, plural, one {# operation} other {# operations}}"
 msgstr "{operationCount, plural, one {# operation} other {# operations}}"
 
+msgid "{operations} operations of this Draft are replaced by {sourceOperations} from {sourceName}."
+msgstr "{operations} operations of this Draft are replaced by {sourceOperations} from {sourceName}."
+
 msgid "{order} has {amount} of shipping that is not on any invoice"
 msgstr "{order} has {amount} of shipping that is not on any invoice"
 
@@ -1616,6 +1619,9 @@ msgstr "{part} is not in {kitName}."
 
 msgid "{partCount, plural, one {# part} other {# parts}}"
 msgstr "{partCount, plural, one {# part} other {# parts}}"
+
+msgid "{parts} parts of this Draft are replaced by {sourceParts} from {sourceName}."
+msgstr "{parts} parts of this Draft are replaced by {sourceParts} from {sourceName}."
 
 msgid "{passing} of {total} assets"
 msgstr "{passing} of {total} assets"
@@ -2727,6 +2733,9 @@ msgstr "A quote is sent"
 msgid "A quote line contains pricing and lead times for a particular part"
 msgstr "A quote line contains pricing and lead times for a particular part"
 
+msgid "A quote or job of this part is configured from these parameters. A field's rule sets its value from them; a field with a rule shows a filled mark."
+msgstr "A quote or job of this part is configured from these parameters. A field's rule sets its value from them; a field with a rule shows a filled mark."
+
 msgid "A quote's assignee changes"
 msgstr "A quote's assignee changes"
 
@@ -3686,6 +3695,9 @@ msgstr "Add a row"
 
 msgid "Add a row for each charge number you worked on."
 msgstr "Add a row for each charge number you worked on."
+
+msgid "Add a rule for {label}"
+msgstr "Add a rule for {label}"
 
 msgid "Add a step"
 msgstr "Add a step"
@@ -6789,6 +6801,9 @@ msgstr "Biggest causes of scrap by reason, item, or work center"
 msgid "Bill calendar months, with a part month first. Off, each period starts on the start date's day of the month."
 msgstr "Bill calendar months, with a part month first. Off, each period starts on the start date's day of the month."
 
+msgid "Bill of material"
+msgstr "Bill of material"
+
 msgid "Bill of Material"
 msgstr "Bill of Material"
 
@@ -6800,6 +6815,9 @@ msgstr "Bill of Materials"
 
 msgid "Bill of Process"
 msgstr "Bill of Process"
+
+msgid "Bill of process: operations, steps, tools and corrections"
+msgstr "Bill of process: operations, steps, tools and corrections"
 
 msgid "Bill rate"
 msgstr "Bill rate"
@@ -8203,6 +8221,9 @@ msgstr "Checking the shop's schedule…"
 msgid "Checking the Stripe customer link…"
 msgstr "Checking the Stripe customer link…"
 
+msgid "Checking this version's locks…"
+msgstr "Checking this version's locks…"
+
 msgid "Checking your changes…"
 msgstr "Checking your changes…"
 
@@ -8297,6 +8318,9 @@ msgstr "Choose a value for each conflict, then continue."
 msgid "Choose an item"
 msgstr "Choose an item"
 
+msgid "Choose an item first"
+msgstr "Choose an item first"
+
 msgid "Choose an operation"
 msgstr "Choose an operation"
 
@@ -8305,6 +8329,9 @@ msgstr "Choose an option"
 
 msgid "Choose another file"
 msgstr "Choose another file"
+
+msgid "Choose another item than this one."
+msgstr "Choose another item than this one."
 
 msgid "Choose at least one part and a supplier."
 msgstr "Choose at least one part and a supplier."
@@ -9679,6 +9706,12 @@ msgstr "Copy Entry"
 
 msgid "Copy from"
 msgstr "Copy from"
+
+msgid "Copy from another item"
+msgstr "Copy from another item"
+
+msgid "Copy from another item…"
+msgstr "Copy from another item…"
 
 msgid "Copy id"
 msgstr "Copy id"
@@ -13690,6 +13723,9 @@ msgstr "Edit Tax Code"
 
 msgid "Edit Tax Registration"
 msgstr "Edit Tax Registration"
+
+msgid "Edit the rule for {label}"
+msgstr "Edit the rule for {label}"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Edit the rule to remove the \"Applies to all\" flag"
@@ -23602,6 +23638,9 @@ msgstr "Nothing is deleted yet. It is deleted when one of these Admins approves 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nothing is due. Invoices are created automatically when a period comes due."
 
+msgid "Nothing is saved until you Review and save. Undo takes the copy back."
+msgstr "Nothing is saved until you Review and save. Undo takes the copy back."
+
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "Nothing is short for {0}"
@@ -24074,6 +24113,9 @@ msgstr "Only {quantity} with a serial number there"
 
 msgid "Only {remaining} left to invoice on the order"
 msgstr "Only {remaining} left to invoice on the order"
+
+msgid "Only a Draft takes a copy."
+msgstr "Only a Draft takes a copy."
 
 msgid "Only an approver of this item can make it active."
 msgstr "Only an approver of this item can make it active."
@@ -25288,6 +25330,9 @@ msgstr "Parts of the open balance to pay by a date."
 msgid "Parts on no operation"
 msgstr "Parts on no operation"
 
+msgid "Parts on replaced operations stay, on no operation."
+msgstr "Parts on replaced operations stay, on no operation."
+
 msgid "Parts run one after another — e.g. a saw or laser table."
 msgstr "Parts run one after another — e.g. a saw or laser table."
 
@@ -26143,6 +26188,9 @@ msgstr "PO PDF"
 
 msgid "Point of use {name}"
 msgstr "Point of use {name}"
+
+msgid "Points of use of kit parts are not copied: add them after you save."
+msgstr "Points of use of kit parts are not copied: add them after you save."
 
 msgid "Policy"
 msgstr "Policy"
@@ -28968,6 +29016,9 @@ msgstr "Replace PDF"
 msgid "Replace this company's data with a demo dataset — snapshotted first, so you can revert."
 msgstr "Replace this company's data with a demo dataset — snapshotted first, so you can revert."
 
+msgid "Replace this Draft's method with a copy of another item's version."
+msgstr "Replace this Draft's method with a copy of another item's version."
+
 msgid "Replace with"
 msgstr "Replace with"
 
@@ -30067,11 +30118,17 @@ msgstr "Rule applies to every customer."
 msgid "Rule applies to every item."
 msgstr "Rule applies to every item."
 
+msgid "Rule for {label}"
+msgstr "Rule for {label}"
+
 msgid "Rule Type"
 msgstr "Rule Type"
 
 msgid "Rules"
 msgstr "Rules"
+
+msgid "Rules belong to the item, not this version. A rule saves at once, apart from the method's changes."
+msgstr "Rules belong to the item, not this version. A rule saves at once, apart from the method's changes."
 
 msgid "Rules that adjust prices automatically by quantity or customer"
 msgstr "Rules that adjust prices automatically by quantity or customer"
@@ -30496,6 +30553,9 @@ msgstr "Save Step"
 
 msgid "Save the form you're editing"
 msgstr "Save the form you're editing"
+
+msgid "Save the method first"
+msgstr "Save the method first"
 
 msgid "Save Trial Balance"
 msgstr "Save Trial Balance"
@@ -32790,6 +32850,9 @@ msgstr "Source document readable"
 msgid "Source Document Type"
 msgstr "Source Document Type"
 
+msgid "Source item"
+msgstr "Source item"
+
 msgid "Source Job"
 msgstr "Source Job"
 
@@ -32801,6 +32864,9 @@ msgstr "Source Method"
 
 msgid "Source types"
 msgstr "Source types"
+
+msgid "Source version"
+msgstr "Source version"
 
 msgid "Sourcing"
 msgstr "Sourcing"
@@ -35632,6 +35698,9 @@ msgstr "The ordered sequence of operations a job runs through, copied from the m
 msgid "The original model file is no longer available"
 msgstr "The original model file is no longer available"
 
+msgid "The other item's method could not be read. Try again."
+msgstr "The other item's method could not be read. Try again."
+
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 
@@ -36159,8 +36228,20 @@ msgstr "The type sets this person's access, and changes to it reach them too."
 msgid "The typical number of days between sending work to this supplier for this process and getting it back; planning offsets demand by this much when picking a supplier."
 msgstr "The typical number of days between sending work to this supplier for this process and getting it back; planning offsets demand by this much when picking a supplier."
 
+msgid "the unique identifier for the procedure. you can get this from the URL when editing a procedure"
+msgstr "the unique identifier for the procedure. you can get this from the URL when editing a procedure"
+
+msgid "the unique identifier for the process. you can get this from the URL when editing a process"
+msgstr "the unique identifier for the process. you can get this from the URL when editing a process"
+
+msgid "the unique identifier for the work center. you can get this from the URL when editing a work center"
+msgstr "the unique identifier for the work center. you can get this from the URL when editing a work center"
+
 msgid "The unique identifier on this physical unit; one row per serial, quantity is always 1."
 msgstr "The unique identifier on this physical unit; one row per serial, quantity is always 1."
+
+msgid "the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel."
+msgstr "the unique item identifier of the item (not the part number). you can get the item id from the key icon in the properties panel."
 
 msgid "The unit a routing time is expressed in, such as Hours/Piece or Total Hours, telling Carbon whether the time scales with quantity or is fixed per run."
 msgstr "The unit a routing time is expressed in, such as Hours/Piece or Total Hours, telling Carbon whether the time scales with quantity or is fixed per run."
@@ -36676,6 +36757,9 @@ msgstr "this item"
 msgid "This item has no batches here yet"
 msgstr "This item has no batches here yet"
 
+msgid "This item has no method"
+msgstr "This item has no method"
+
 msgid "This item is built via a configurator and resolves its components per-order; jobs created for it inherit the configurator's resolved BOM."
 msgstr "This item is built via a configurator and resolves its components per-order; jobs created for it inherit the configurator's resolved BOM."
 
@@ -36746,6 +36830,9 @@ msgstr "This method version is read-only. Create a new version from the method m
 
 msgid "This method's locks could not be checked, so it is read only. Reload to try again."
 msgstr "This method's locks could not be checked, so it is read only. Reload to try again."
+
+msgid "This method's locks could not be checked. Reload to try again."
+msgstr "This method's locks could not be checked. Reload to try again."
 
 msgid "This Month"
 msgstr "This Month"
@@ -36953,6 +37040,9 @@ msgstr "This version changed under the request. Choose what to keep, then approv
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "This version changed under the request. The approver chooses what to keep."
 
+msgid "This version could not be read. Try again."
+msgstr "This version could not be read. Try again."
+
 #. placeholder {0}: head.status
 msgid "This version is {0}, so it is read only. Make a new version to change it."
 msgstr "This version is {0}, so it is read only. Make a new version to change it."
@@ -36968,6 +37058,9 @@ msgstr "This version is published"
 
 msgid "This version is published. Create a new version to edit."
 msgstr "This version is published. Create a new version to edit."
+
+msgid "This version is read only."
+msgstr "This version is read only."
 
 msgid "This version is waiting for release approval, so it is read only."
 msgstr "This version is waiting for release approval, so it is read only."
@@ -40051,6 +40144,12 @@ msgstr "Which manufacturing event starts the shelf-life clock — for example, f
 msgid "Which operation was this?"
 msgstr "Which operation was this?"
 
+msgid "Which operations, by name, in order"
+msgstr "Which operations, by name, in order"
+
+msgid "Which parts, by part number, in order"
+msgstr "Which parts, by part number, in order"
+
 msgid "Which process does this operation do?"
 msgstr "Which process does this operation do?"
 
@@ -40693,6 +40792,9 @@ msgstr "Your team leads learn Carbon first using the in-app guides and Academy, 
 
 msgid "Your team, structure, and access."
 msgstr "Your team, structure, and access."
+
+msgid "Your unsaved changes to the rows it replaces are replaced too."
+msgstr "Your unsaved changes to the rows it replaces are replaced too."
 
 msgid "Your value"
 msgstr "Your value"

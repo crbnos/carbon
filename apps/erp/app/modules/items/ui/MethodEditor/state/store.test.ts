@@ -272,4 +272,45 @@ describe("createMethodEditorStore", () => {
     s.getState().committed(head(8));
     expect(s.getState().labels.workCenters).toEqual({});
   });
+
+  it("a copy from another method is one undo step that brings the source's names", () => {
+    const s = store();
+    const other = head();
+    const source = {
+      ...other,
+      root: { ...other.root, id: "src", itemId: "OTHER" },
+      rows: {
+        ...other.rows,
+        operation: [
+          { id: "sop", lineageId: "so", order: 1, description: "Mill" }
+        ]
+      },
+      labels: { ...other.labels, workCenters: { wc9: "Mill 3" } }
+    };
+    s.getState().setFields("operation:o10", { description: "Laser" });
+    expect(
+      s
+        .getState()
+        .replace(source, { billOfMaterial: true, billOfProcess: true })
+    ).toBe(true);
+    expect(s.getState().labels.workCenters).toEqual({ wc9: "Mill 3" });
+    const changes = s.getState().changeset().changes;
+    expect(changes.map((c) => `${c.op} ${c.entity}`)).toEqual([
+      "create operation",
+      "delete operation",
+      "delete operation"
+    ]);
+    s.getState().undo();
+    // The edit made before the copy is still there.
+    expect(s.getState().changeset().changes).toEqual([
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "o10",
+        fields: { description: "Laser" }
+      }
+    ]);
+    s.getState().redo();
+    expect(s.getState().changeset().changes).toEqual(changes);
+  });
 });
