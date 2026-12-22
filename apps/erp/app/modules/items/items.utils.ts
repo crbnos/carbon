@@ -1854,6 +1854,8 @@ export type MaterialItemDefaults = {
   unitCost: number | null;
   /** The item's storage unit at the job's location; null off a job. */
   storageUnitId: string | null;
+  /** The item's `activeMakeMethods` version: Active, else its newest Draft. */
+  makeMethodId: string | null;
 };
 
 /**
@@ -1863,19 +1865,24 @@ export type MaterialItemDefaults = {
  * - a new line with no method type, unit cost or storage unit takes the item's,
  *   where its root's table has that column;
  * - a job line always takes the item's batch and serial tracking, on create
- *   and when its item changes, because issuing and returning stock read them.
+ *   and when its item changes, because issuing and returning stock read them;
+ * - an item method's line made to order links its item's method version when
+ *   it is created or its Source changes, and unlinks when it stops being made.
  */
 export function withItemDefaults(
   type: MethodRootType,
   changes: readonly MethodChange[],
-  defaults: ReadonlyMap<string, MaterialItemDefaults>
+  defaults: ReadonlyMap<string, MaterialItemDefaults>,
+  itemIdOf: (lineageId: string) => string | undefined = () => undefined
 ): MethodChange[] {
   const writes = (field: string) => canWriteField(type, "material", field);
   return changes.map((change) => {
     if (change.entity !== "material") return change;
     if (change.op !== "create" && change.op !== "update") return change;
-    const itemId = change.fields.itemId;
-    const item = typeof itemId === "string" ? defaults.get(itemId) : undefined;
+    const named = change.fields.itemId;
+    const itemId =
+      typeof named === "string" ? named : sourceChangeItemId(change, itemIdOf);
+    const item = itemId ? defaults.get(itemId) : undefined;
     if (!item) return change;
     const fields = { ...change.fields };
     if (change.op === "create") {
@@ -1894,7 +1901,16 @@ export function withItemDefaults(
       )
         fields.storageUnitId = item.storageUnitId;
     }
-    if (writes("requiresBatchTracking")) {
+    // A made line builds from its item's own method. Without the link the
+    // line shows no method, and a kit line shows no parts to place.
+    if (
+      writes("materialMakeMethodId") &&
+      !("materialMakeMethodId" in change.fields) &&
+      fields.methodType !== undefined
+    )
+      fields.materialMakeMethodId =
+        fields.methodType === "Make to Order" ? item.makeMethodId : null;
+    if (typeof named === "string" && writes("requiresBatchTracking")) {
       fields.requiresBatchTracking = item.itemTrackingType === "Batch";
       fields.requiresSerialTracking = item.itemTrackingType === "Serial";
     }
@@ -1902,13 +1918,30 @@ export function withItemDefaults(
   });
 }
 
+/** The item of a line whose Source alone changes, which the change does not name. */
+function sourceChangeItemId(
+  change: MethodChange,
+  itemIdOf: (lineageId: string) => string | undefined
+): string | undefined {
+  if (change.op !== "update" || !("methodType" in change.fields))
+    return undefined;
+  return itemIdOf(change.lineageId);
+}
+
 /** The items that material creates and item changes name, for one read. */
-export function materialItemIds(changes: readonly MethodChange[]): string[] {
+export function materialItemIds(
+  changes: readonly MethodChange[],
+  itemIdOf: (lineageId: string) => string | undefined = () => undefined
+): string[] {
   const ids = new Set<string>();
   for (const change of changes) {
     if (change.entity !== "material") continue;
     if (change.op !== "create" && change.op !== "update") continue;
-    if (typeof change.fields.itemId === "string") ids.add(change.fields.itemId);
+    const itemId =
+      typeof change.fields.itemId === "string"
+        ? change.fields.itemId
+        : sourceChangeItemId(change, itemIdOf);
+    if (itemId) ids.add(itemId);
   }
   return [...ids];
 }

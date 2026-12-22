@@ -152,7 +152,8 @@ describe("withItemDefaults", () => {
         itemTrackingType: "Batch",
         defaultMethodType: "Make to Order",
         unitCost: 2.5,
-        storageUnitId: "su_default"
+        storageUnitId: "su_default",
+        makeMethodId: "make_lot"
       }
     ],
     [
@@ -161,7 +162,8 @@ describe("withItemDefaults", () => {
         itemTrackingType: "Inventory",
         defaultMethodType: null,
         unitCost: null,
-        storageUnitId: null
+        storageUnitId: null,
+        makeMethodId: null
       }
     ]
   ]);
@@ -216,11 +218,59 @@ describe("withItemDefaults", () => {
   });
 
   // An item method's line has no tracking, unit cost or single storage unit column.
-  it("gives an item method's line only its item's method type", () => {
+  it("gives an item method's line its item's method type, and a made line its item's method", () => {
     expect(
       withItemDefaults("make", [create("m1", { itemId: "item_lot" })], defaults)
     ).toEqual([
-      create("m1", { itemId: "item_lot", methodType: "Make to Order" })
+      create("m1", {
+        itemId: "item_lot",
+        methodType: "Make to Order",
+        materialMakeMethodId: "make_lot"
+      })
+    ]);
+  });
+
+  // Without the link the line shows no method, and a kit line no parts to place.
+  it("links an item method's line to its item's method when its Source turns to Make to Order", () => {
+    expect(
+      withItemDefaults(
+        "make",
+        [update("lin_1", { methodType: "Make to Order" })],
+        defaults,
+        (lineageId) => (lineageId === "lin_1" ? "item_lot" : undefined)
+      )
+    ).toEqual([
+      update("lin_1", {
+        methodType: "Make to Order",
+        materialMakeMethodId: "make_lot"
+      })
+    ]);
+  });
+
+  it("unlinks an item method's line that stops being made, and keeps a version the change names", () => {
+    const itemIdOf = () => "item_lot";
+    expect(
+      withItemDefaults(
+        "make",
+        [
+          update("lin_1", { methodType: "Pull from Inventory" }),
+          update("lin_2", {
+            methodType: "Make to Order",
+            materialMakeMethodId: "make_chosen"
+          })
+        ],
+        defaults,
+        itemIdOf
+      )
+    ).toEqual([
+      update("lin_1", {
+        methodType: "Pull from Inventory",
+        materialMakeMethodId: null
+      }),
+      update("lin_2", {
+        methodType: "Make to Order",
+        materialMakeMethodId: "make_chosen"
+      })
     ]);
   });
 
@@ -233,6 +283,18 @@ describe("withItemDefaults", () => {
         create("m2", { itemId: "item_plain" })
       ])
     ).toEqual(["item_lot", "item_plain"]);
+  });
+
+  it("reads the item of a line whose Source alone changes", () => {
+    expect(
+      materialItemIds(
+        [
+          update("lin_1", { methodType: "Make to Order" }),
+          update("lin_2", { quantity: 2 })
+        ],
+        () => "item_plain"
+      )
+    ).toEqual(["item_plain"]);
   });
 });
 

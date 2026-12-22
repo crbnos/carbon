@@ -14803,7 +14803,14 @@ async function withMaterialItemDefaults(
   changes: readonly MethodChange[],
   companyId: string
 ): Promise<readonly MethodChange[]> {
-  const itemIds = materialItemIds(changes);
+  const lineItems = new Map(
+    doc.rows.material.map((row) => [row.lineageId, row.itemId])
+  );
+  const itemIdOf = (lineageId: string) => {
+    const itemId = lineItems.get(lineageId);
+    return typeof itemId === "string" ? itemId : undefined;
+  };
+  const itemIds = materialItemIds(changes, itemIdOf);
   if (itemIds.length === 0) return changes;
   const jobId = doc.root.type === "job" ? doc.root.scope.jobId : undefined;
   const rows = await tx
@@ -14830,7 +14837,14 @@ async function withMaterialItemDefaults(
       "item.itemTrackingType",
       "item.defaultMethodType",
       "itemCost.unitCost",
-      "pickMethod.defaultStorageUnitId"
+      "pickMethod.defaultStorageUnitId",
+      (eb) =>
+        eb
+          .selectFrom("activeMakeMethods")
+          .select("activeMakeMethods.id")
+          .whereRef("activeMakeMethods.itemId", "=", "item.id")
+          .whereRef("activeMakeMethods.companyId", "=", "item.companyId")
+          .as("makeMethodId")
     ])
     .where("item.companyId", "=", companyId)
     .where("item.id", "in", itemIds)
@@ -14845,10 +14859,12 @@ async function withMaterialItemDefaults(
           itemTrackingType: row.itemTrackingType,
           defaultMethodType: row.defaultMethodType,
           unitCost: row.unitCost == null ? null : Number(row.unitCost),
-          storageUnitId: row.defaultStorageUnitId
+          storageUnitId: row.defaultStorageUnitId,
+          makeMethodId: row.makeMethodId ?? null
         }
       ])
-    )
+    ),
+    itemIdOf
   );
 }
 

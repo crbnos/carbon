@@ -337,3 +337,50 @@ test("points of use of a kit line made in the same save are checked against its 
     new Map([[m.itemId("COMP-2"), 3]])
   );
 });
+
+// The editor names no version: without the link the line shows no method of
+// its own, and a kit line shows no parts to place at a step.
+test("a made line the editor adds links its item's method, and unlinks when its Source changes", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { commit, makeMethodId, operation } = await seedMethod(m);
+  const subMethodId = await m.methodOf("SUB");
+
+  const saved = await commit([
+    {
+      op: "create",
+      entity: "material",
+      ref: "sub",
+      parent: { lineageId: operation },
+      fields: {
+        itemId: m.itemId("SUB"),
+        itemType: "Part",
+        methodType: "Make to Order",
+        quantity: 1,
+        unitOfMeasureCode: "EA"
+      }
+    }
+  ]);
+  expect(saved).toMatchObject({ ok: true });
+  const read = () =>
+    readMethodDocument(db, { type: "make", id: makeMethodId }, m.companyId);
+  const line = (await read())!.rows.material.find(
+    (row) => row.itemId === m.itemId("SUB")
+  )!;
+  expect(line.materialMakeMethodId).toBe(subMethodId);
+
+  const pulled = await commit([
+    {
+      op: "update",
+      entity: "material",
+      lineageId: line.lineageId,
+      fields: { methodType: "Pull from Inventory" }
+    }
+  ]);
+  expect(pulled).toMatchObject({ ok: true });
+  const after = (await read())!.rows.material.find(
+    (row) => row.lineageId === line.lineageId
+  )!;
+  expect(after.materialMakeMethodId).toBeNull();
+});
