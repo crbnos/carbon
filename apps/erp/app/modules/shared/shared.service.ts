@@ -5987,7 +5987,11 @@ export async function importStockQuantities(
 
   // Each item's default unit per location, for rows with a blank Storage
   // Unit: getNettableDefaultStorageUnitId's rule, for the whole file at once,
-  // and active, as a named unit must be.
+  // narrowed to a unit the MES lists as stock to issue (get_job_issue_bins).
+  // So it is at the pick method's location (the foreign key checks only the
+  // id), active, as a named unit must be, and not line-side: a work center's
+  // unit shows a job only what was picked for it, so stock placed there
+  // unasked would not show. Any other default leaves the row in no unit.
   const defaultStorageUnits =
     referencedLocationIds.length > 0 && itemIds.length > 0
       ? await db
@@ -5996,6 +6000,7 @@ export async function importStockQuantities(
             join
               .onRef("storageUnit.id", "=", "pickMethod.defaultStorageUnitId")
               .onRef("storageUnit.companyId", "=", "pickMethod.companyId")
+              .onRef("storageUnit.locationId", "=", "pickMethod.locationId")
           )
           .select([
             "pickMethod.itemId",
@@ -6007,6 +6012,9 @@ export async function importStockQuantities(
           .where("pickMethod.locationId", "in", referencedLocationIds)
           .where("storageUnit.effectiveNettable", "=", true)
           .where("storageUnit.active", "=", true)
+          .where(
+            sql<boolean>`get_effective_work_center_id(${sql.ref("storageUnit.id")}) IS NULL`
+          )
           .execute()
       : [];
   const defaultStorageUnitMap = new Map<string, string>();

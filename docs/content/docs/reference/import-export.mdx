@@ -111,7 +111,7 @@ Pick the import that matches the item's tracking type. A row whose item is track
 Rules shared by all three:
 
 - **Part Number + Revision** must match an existing item; a blank Revision means `0`. An unknown item is an error.
-- **Location** is mapped to one of your locations in the wizard. **Storage Unit** is optional and matched by name within that location, ignoring case. A named storage unit that doesn't exist there is an error; the import never creates one. Left blank, the stock goes to the item's default storage unit for that location, as a receipt does, if that unit is active and nettable. Otherwise the stock is in no storage unit.
+- **Location** is mapped to one of your locations in the wizard. **Storage Unit** is optional and matched by name within that location, ignoring case. A named storage unit that doesn't exist there is an error; the import never creates one. Left blank, the stock goes to the item's default storage unit for that location, as a receipt does, if that unit is in that location, active, nettable, and not a work center's line-side unit. Otherwise the stock is in no storage unit.
 - **Quantity** must be a positive number.
 - **Expiration Date** is optional and must be written `YYYY-MM-DD`. Left blank, an item with a fixed-duration shelf life gets its expiry calculated the same way a manual adjustment does.
 - There's no Unique ID column, so these imports don't record CSV id mappings.

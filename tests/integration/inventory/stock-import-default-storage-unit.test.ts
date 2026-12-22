@@ -7,21 +7,40 @@
 // puts it in the item's default unit at the location, as a receipt does.
 
 import type { Company } from "@tests/helpers/company";
-import { USER } from "@tests/helpers/company";
+import { createWorkCenter, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { importStockQuantities } from "~/modules/shared/shared.service";
 
-/** A unit at the fixture's location, made the part's default there. */
-async function defaultUnit(company: Company, active: boolean) {
+type UnitShape = {
+  active?: boolean;
+  nettable?: boolean;
+  /** Defaults to the fixture's location, the one the pick method is for. */
+  locationId?: string;
+  /** A work center's line-side unit. */
+  lineSide?: boolean;
+};
+
+/** A unit made the part's default at the fixture's location. */
+async function defaultUnit(
+  company: Company,
+  {
+    active = true,
+    nettable = true,
+    locationId = company.locationId,
+    lineSide = false
+  }: UnitShape = {}
+) {
   const id = `${company.prefix}-shelf-a`;
   await company.db
     .insertInto("storageUnit")
     .values({
       id,
       name: "Shelf A",
-      locationId: company.locationId,
+      locationId,
       active,
+      nettable,
+      workCenterId: lineSide ? await createWorkCenter(company) : null,
       companyId: company.companyId,
       createdBy: USER
     })
@@ -84,7 +103,7 @@ describe("a stock import row with a blank Storage Unit", () => {
     company,
     client
   }) => {
-    const unit = await defaultUnit(company, true);
+    const unit = await defaultUnit(company);
 
     expect(await importWithBlankUnit(company)).toEqual([
       { storageUnitId: unit }
@@ -118,13 +137,24 @@ describe("a stock import row with a blank Storage Unit", () => {
     ).toEqual([["Shelf A", 4]]);
   });
 
-  test("goes to no unit when the item's default unit there is inactive", async ({
-    company
-  }) => {
-    await defaultUnit(company, false);
+  // The import places the stock only where the MES lists it as stock to
+  // issue (get_job_issue_bins): elsewhere the row goes to no unit, as before.
+  test.for<[string, (company: Company) => UnitShape]>([
+    ["inactive", () => ({ active: false })],
+    ["not nettable", () => ({ nettable: false })],
+    [
+      "at another location",
+      (company) => ({ locationId: company.otherLocationId })
+    ],
+    ["a work center's line-side unit", () => ({ lineSide: true })]
+  ])(
+    "goes to no unit when the item's default unit there is %s",
+    async ([, shape], { company }) => {
+      await defaultUnit(company, shape(company));
 
-    expect(await importWithBlankUnit(company)).toEqual([
-      { storageUnitId: null }
-    ]);
-  });
+      expect(await importWithBlankUnit(company)).toEqual([
+        { storageUnitId: null }
+      ]);
+    }
+  );
 });
