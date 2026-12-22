@@ -15,6 +15,7 @@ import type { Database } from "@carbon/database";
 import type { Result } from "@carbon/database/postgrest";
 import * as scrapApproval from "@carbon/ee/approvals/scrap.server";
 import type { ServiceError } from "@carbon/errors";
+import { postScrapWithApproval } from "@mes/services/scrap-approval.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
@@ -896,6 +897,30 @@ describe("scrap approval", () => {
     const ruled = errorOf(await scrap());
     expect(ruled?.message).toBe("Tracked entity not found");
     expect(ruled?.status).toBeLessThan(500);
+  });
+
+  // On the tablet too: a unit that does not exist is the reason given, and
+  // the scrap never reaches its posting.
+  test("refuses a tablet scrap of a unit that does not exist for that reason", async () => {
+    await approverOnlyRules(0);
+    const outcome = await postScrapWithApproval({
+      request: new Request("http://mes.test"),
+      companyId: f.companyId,
+      userId: people.operator,
+      sessionUserId: people.operator,
+      subject: {
+        type: "operation",
+        jobOperationId: job.operationId,
+        quantity: 1,
+        trackedEntityId: `${f.prefix}-no-such-unit`
+      },
+      approver: {},
+      post: () => Promise.reject(new Error("The scrap must not post"))
+    });
+    expect(outcome).toEqual({
+      status: "refused",
+      message: "Tracked entity not found"
+    });
   });
 
   test("removes the approval of an inventory scrap the posting refused", async () => {
