@@ -229,25 +229,6 @@ const materialRequestReferences = and(
   )
 );
 
-/** Each row a tag names is in the tag's company: the foreign keys are single-column. */
-const partialIdTagReferences = and(
-  exists("job", "jobId", "employee", { sameCompany: true }),
-  or(
-    isNull("jobOperationId"),
-    exists("jobOperation", "jobOperationId", "employee", { sameCompany: true })
-  ),
-  or(
-    isNull("itemId"),
-    exists("item", "itemId", "employee", { sameCompany: true })
-  ),
-  or(
-    isNull("trackedEntityId"),
-    exists("trackedEntity", "trackedEntityId", "employee", {
-      sameCompany: true
-    })
-  )
-);
-
 /**
  * A project table, governed by the owning page's action (any employee reads) in its project's company.
  * `column` names the row's project, or its element with `via: "projectElement"`.
@@ -1291,19 +1272,15 @@ export const manifest = {
     delete: false
   }),
   part: company({ read: "employee" }),
-  // Any operator tags what they log. Only the server voids a tag, and no API
-  // caller deletes one: a wrong tag is voided, so its number and history stay.
-  // Deleting the job still removes its tags (a foreign key cascade skips RLS).
+  // Only the server writes a tag. The MES save takes the job, part, unit and
+  // lot from the operation, refuses serial parts and numbers the containers,
+  // then inserts as the service role: a policy could check where each
+  // reference lives, not that they belong together. A wrong tag is voided,
+  // never deleted, so its number and history stay. Deleting the job still
+  // removes its tags (a foreign key cascade skips RLS).
   partialIdTag: company({
     read: "employee",
-    create: and(
-      owner("createdBy"),
-      inCompany("companyId", "employee"),
-      where<"partialIdTag">((eb) => eb("status", "=", "Active")),
-      isNull("voidedBy"),
-      isNull("voidedAt"),
-      partialIdTagReferences
-    ),
+    create: false,
     update: false,
     delete: false
   }),

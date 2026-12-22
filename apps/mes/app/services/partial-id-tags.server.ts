@@ -22,6 +22,13 @@ import { MAX_PARTIAL_ID_TAGS } from "#/utils/partialIdTags";
 
 const logger = getLogger("mes", "partial-id-tags");
 
+type Clients = {
+  /** The operator's own client: reads the operation and the lot. */
+  client: SupabaseClient<Database>;
+  /** Inserts the tags. */
+  serviceRole: SupabaseClient<Database>;
+};
+
 const answer = (message: string, status: 400 | 404 | 422 | 500) =>
   data({ success: false as const, message }, { status });
 
@@ -35,8 +42,14 @@ const refuse = (
   return answer(message, status);
 };
 
+/**
+ * Saves one tag per line of a log, then queues their prints. The operation,
+ * its part and the lot are read as the operator; the tags are inserted as the
+ * service role, because no API caller writes one: every column comes from
+ * what this function checked.
+ */
 export async function savePartialIdTags(
-  client: SupabaseClient<Database>,
+  { client, serviceRole }: Clients,
   {
     request,
     companyId,
@@ -124,7 +137,7 @@ export async function savePartialIdTags(
   }
 
   const inserted = await insertPartialIdTags(
-    client,
+    serviceRole,
     lines.map((line, index) => ({
       companyId,
       jobId: op.jobId,

@@ -4,18 +4,22 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { ActionFunctionArgs } from "react-router";
 import { savePartialIdTags } from "#/services/partial-id-tags.server";
 
 /**
  * Saves the partial ID tags of one log, after the quantity is logged, and
- * queues their print jobs. The operator's own client: the partialIdTag RLS
- * policy lets any employee tag what they log.
+ * queues their print jobs.
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  // Any employee: an operator without the Jobs page tags what they log; RLS
-  // checks the author, the status and every reference.
+  // Any employee: an operator without the Jobs page tags what they log. The
+  // save checks the operation, then inserts as the system (no API caller
+  // writes a tag), scoped to the company and in the operator's name.
   const { client, companyId, userId } = await authorize(request, {});
-  return savePartialIdTags(client, { request, companyId, userId });
+  return savePartialIdTags(
+    { client, serviceRole: getCarbonServiceRole() },
+    { request, companyId, userId }
+  );
 }

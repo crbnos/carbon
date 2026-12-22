@@ -1,7 +1,7 @@
 -- The partialIdTag policies (packages/database/src/authz/manifest.ts): any
--- employee tags what they log, as its author, Active and naming rows of their
--- own company only; no API caller voids or deletes a tag, and another company
--- reads none.
+-- employee of the company reads a tag; only the server writes one (the MES
+-- save, after it checks the operation); no API caller saves, voids or deletes
+-- a tag, and another company reads none.
 -- Who printed a tag (partialIdTagPrint) is read by any employee of the company
 -- and written by the server only.
 -- Run from the repository root against an existing local database:
@@ -25,7 +25,7 @@ DECLARE
   w text := gen_random_uuid()::text;  -- plain employee of A, no permissions at all
   v text := gen_random_uuid()::text;  -- employee of B only
   d text := gen_random_uuid()::text;  -- employee of A with Production > Jobs Full
-  loc_a text; loc_b text; item_a text; item_b text; job_a text; job_b text;
+  loc_a text; item_a text; job_a text;
   tag_id text; tag_number text; chosen_number text; print_id text; n int;
 BEGIN
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Tags A ' || id(), 'system') RETURNING id INTO group_a;
@@ -42,79 +42,50 @@ BEGIN
 
   INSERT INTO location (name, "addressLine1", city, "postalCode", "companyId", "createdBy", timezone)
     VALUES ('Tags plant A', '1 Main', 'Town', '00000', company_a, 'system', 'UTC') RETURNING id INTO loc_a;
-  INSERT INTO location (name, "addressLine1", city, "postalCode", "companyId", "createdBy", timezone)
-    VALUES ('Tags plant B', '1 Main', 'Town', '00000', company_b, 'system', 'UTC') RETURNING id INTO loc_b;
   INSERT INTO "unitOfMeasure" (code, name, "companyId", "createdBy") VALUES
-    ('EA', 'Each', company_a, 'system'), ('EA', 'Each', company_b, 'system')
+    ('EA', 'Each', company_a, 'system')
     ON CONFLICT DO NOTHING;
   INSERT INTO item ("readableId", name, type, "itemTrackingType", "companyId", "createdBy")
     VALUES ('TAGS-PART-A', 'Tagged part A', 'Part', 'Inventory', company_a, 'system') RETURNING id INTO item_a;
-  INSERT INTO item ("readableId", name, type, "itemTrackingType", "companyId", "createdBy")
-    VALUES ('TAGS-PART-B', 'Tagged part B', 'Part', 'Inventory', company_b, 'system') RETURNING id INTO item_b;
   INSERT INTO job ("jobId", "itemId", quantity, "locationId", "companyId", "createdBy", "unitOfMeasureCode")
     VALUES ('J-TAGS-A', item_a, 1500, loc_a, company_a, 'system', 'EA') RETURNING id INTO job_a;
-  INSERT INTO job ("jobId", "itemId", quantity, "locationId", "companyId", "createdBy", "unitOfMeasureCode")
-    VALUES ('J-TAGS-B', item_b, 1500, loc_b, company_b, 'system', 'EA') RETURNING id INTO job_b;
 
-  -- 1. w has no Jobs page: tagging what they log needs none.
-  PERFORM pg_temp.act_as(w);
-  SET LOCAL ROLE authenticated;
+  -- 1. The server saves a tag (the MES save, as the service role); w, with no
+  -- Jobs page, reads it.
   INSERT INTO "partialIdTag" ("companyId", "jobId", "itemId", quantity, "containerNumber", "containerCount", "createdBy")
     VALUES (company_a, job_a, item_a, 400, 1, 4, w)
     RETURNING id, "partialIdTagId" INTO tag_id, tag_number;
-  ASSERT tag_id IS NOT NULL, 'an employee with no Jobs page saved a tag and read it back';
   ASSERT tag_number LIKE 'PT%', format('the tag was numbered %s, not from the PT sequence', tag_number);
-  RESET ROLE;
-  RAISE NOTICE 'PASS an employee with no Jobs page saves a tag, numbered PT';
-
-  -- 1b. A number the caller sends is replaced by the sequence's next one: a
-  -- chosen PT2147483647 would push the counter past what it holds.
   PERFORM pg_temp.act_as(w);
   SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO n FROM "partialIdTag" WHERE id = tag_id;
+  ASSERT n = 1, 'an employee with no Jobs page could not read the tag';
+  RESET ROLE;
+  RAISE NOTICE 'PASS an employee with no Jobs page reads a tag, numbered PT';
+
+  -- 1b. A number an insert sends is replaced by the sequence's next one: a
+  -- chosen PT2147483647 would push the counter past what it holds.
   INSERT INTO "partialIdTag" ("companyId", "jobId", quantity, "containerNumber", "containerCount", "createdBy", "partialIdTagId")
     VALUES (company_a, job_a, 400, 2, 4, w, 'PT2147483647')
     RETURNING "partialIdTagId" INTO chosen_number;
-  RESET ROLE;
-  ASSERT chosen_number <> 'PT2147483647', 'an employee chose a tag''s number';
+  ASSERT chosen_number <> 'PT2147483647', 'an insert chose a tag''s number';
   SELECT "next" INTO n FROM "sequence" WHERE "table" = 'partialIdTag' AND "companyId" = company_a;
   ASSERT n < 1000, format('the sequence jumped to %s after a chosen number', n);
   RAISE NOTICE 'PASS a tag takes the next number, never the one sent';
 
-  -- 2. A tag cannot be made in another user's name.
+  -- 2. No API caller saves a tag, not even its author on a job of their own
+  -- company: a policy could check where each reference lives, not that the
+  -- operation, part and lot belong to the job, nor refuse a serial part.
   PERFORM pg_temp.act_as(w);
   SET LOCAL ROLE authenticated;
   BEGIN
-    INSERT INTO "partialIdTag" ("companyId", "jobId", quantity, "containerNumber", "containerCount", "createdBy")
-      VALUES (company_a, job_a, 400, 2, 4, v);
-    RAISE EXCEPTION 'an employee saved a tag in another user''s name';
+    INSERT INTO "partialIdTag" ("companyId", "jobId", "itemId", quantity, "containerNumber", "containerCount", "createdBy")
+      VALUES (company_a, job_a, item_a, 400, 3, 4, w);
+    RAISE EXCEPTION 'an employee saved a tag through the API';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   RESET ROLE;
-  RAISE NOTICE 'PASS a tag is saved only in its author''s name';
-
-  -- 3. A tag starts Active: only the server voids one.
-  PERFORM pg_temp.act_as(w);
-  SET LOCAL ROLE authenticated;
-  BEGIN
-    INSERT INTO "partialIdTag" ("companyId", "jobId", quantity, "containerNumber", "containerCount", "createdBy", status, "voidedAt")
-      VALUES (company_a, job_a, 400, 2, 4, w, 'Void', now());
-    RAISE EXCEPTION 'an employee saved a tag already void';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
-  RESET ROLE;
-  RAISE NOTICE 'PASS a tag is saved Active, never void';
-
-  -- 4. The job a tag names is in the tag's company.
-  PERFORM pg_temp.act_as(w);
-  SET LOCAL ROLE authenticated;
-  BEGIN
-    INSERT INTO "partialIdTag" ("companyId", "jobId", quantity, "containerNumber", "containerCount", "createdBy")
-      VALUES (company_a, job_b, 400, 1, 1, w);
-    RAISE EXCEPTION 'an employee saved a tag on another company''s job';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
-  RESET ROLE;
-  RAISE NOTICE 'PASS a tag names no job of another company';
+  RAISE NOTICE 'PASS no API caller saves a tag';
 
   -- 5. Its author included, no API caller voids a tag.
   PERFORM pg_temp.act_as(w);

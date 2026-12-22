@@ -17,12 +17,15 @@ import {
 } from "@carbon/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** One statement, as the operator: RLS checks the author, the status and the references. */
+/**
+ * One statement, as the service role: no API caller writes a tag. Pass only
+ * rows `savePartialIdTags` built from the operation it checked.
+ */
 export async function insertPartialIdTags(
-  client: SupabaseClient<Database>,
+  serviceRole: SupabaseClient<Database>,
   rows: Database["public"]["Tables"]["partialIdTag"]["Insert"][]
 ) {
-  return client
+  return serviceRole
     .from("partialIdTag")
     .insert(rows)
     .select("id, partialIdTagId, containerNumber");

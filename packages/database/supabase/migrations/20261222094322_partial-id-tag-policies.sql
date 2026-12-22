@@ -99,7 +99,6 @@ END
 $authz$;
 ALTER TABLE public."partialIdTag" ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "SELECT" ON "public"."partialIdTag" FOR SELECT USING ("companyId" = ANY ((SELECT get_companies_with_employee_role())::text[]));
-CREATE POLICY "INSERT" ON "public"."partialIdTag" FOR INSERT WITH CHECK (("createdBy" = ((SELECT auth.uid()))::text AND "companyId" = ANY ((SELECT get_companies_with_employee_role())::text[]) AND "status" = 'Active' AND "voidedBy" IS NULL AND "voidedAt" IS NULL AND (EXISTS (SELECT 1 FROM "public"."job" p WHERE "p"."id" = "partialIdTag"."jobId" AND "p"."companyId" = "partialIdTag"."companyId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_role())::text[])) AND ("jobOperationId" IS NULL OR EXISTS (SELECT 1 FROM "public"."jobOperation" p WHERE "p"."id" = "partialIdTag"."jobOperationId" AND "p"."companyId" = "partialIdTag"."companyId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_role())::text[]))) AND ("itemId" IS NULL OR EXISTS (SELECT 1 FROM "public"."item" p WHERE "p"."id" = "partialIdTag"."itemId" AND "p"."companyId" = "partialIdTag"."companyId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_role())::text[]))) AND ("trackedEntityId" IS NULL OR EXISTS (SELECT 1 FROM "public"."trackedEntity" p WHERE "p"."id" = "partialIdTag"."trackedEntityId" AND "p"."companyId" = "partialIdTag"."companyId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_role())::text[]))))));
 
 -- partialIdTagPrint
 DO $authz$

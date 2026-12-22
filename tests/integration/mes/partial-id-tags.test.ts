@@ -28,7 +28,7 @@ import { serialJob } from "@tests/helpers/job-unit-hold";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 
-type Client = Parameters<typeof savePartialIdTags>[0];
+type Client = Parameters<typeof savePartialIdTags>[0]["client"];
 type TrackedEntityRow = Insertable<KyselyDatabase["trackedEntity"]>;
 
 const LINES = [400, 400, 400, 300].map((quantity) => ({ quantity }));
@@ -42,11 +42,14 @@ const post = (body: unknown) =>
   });
 
 const save = (client: Client, f: Company, body: unknown) =>
-  savePartialIdTags(client, {
-    request: post(body),
-    companyId: f.companyId,
-    userId: USER
-  });
+  savePartialIdTags(
+    { client, serviceRole: client },
+    {
+      request: post(body),
+      companyId: f.companyId,
+      userId: USER
+    }
+  );
 
 /** An answer's status and body: a refusal is `data(body, { status })`. */
 function read(answer: unknown): { status: number; body: unknown } {
