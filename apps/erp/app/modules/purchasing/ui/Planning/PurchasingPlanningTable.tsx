@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -96,17 +97,17 @@ import { usePastStartToast } from "~/modules/production/ui/Planning/usePastStart
 import { usePlanningActions } from "~/modules/production/ui/Planning/usePlanningActions";
 import { usePlanningRowDrafts } from "~/modules/production/ui/Planning/usePlanningRowDrafts";
 import { usePlanningWeekLabel } from "~/modules/production/ui/Planning/usePlanningWeekLabel";
+import type { PlannedOrder } from "~/modules/purchasing/purchasing.models";
+import type { PurchasingPlanningItem } from "~/modules/purchasing/types";
 import type { action as mrpAction } from "~/routes/api+/mrp";
 import type { action as bulkUpdateAction } from "~/routes/x+/purchasing+/planning.update";
 import { useItems, usePeople } from "~/stores";
 import { useSuppliers } from "~/stores/suppliers";
 import { path } from "~/utils/path";
-import type { PlannedOrder } from "../../purchasing.models";
-import type { PurchasingPlanningItem } from "../../types";
 import { PurchasingPlanningOrderDrawer } from "./PurchasingPlanningOrderDrawer";
 import { usePurchaseOrderPlanningCommands } from "./usePurchaseOrderPlanningCommands";
 
-/** A grid row with its persisted MRP worklist (spec §P1.7), rendered as the
+/** A grid row with its persisted MRP worklist, rendered as the
  *  Actions column + the item's expanded row. Every action is here whatever
  *  its date; the row's time fence decides what shows. */
 type PlanningRow = PurchasingPlanningItem & {
@@ -237,9 +238,9 @@ const PlanningTable = memo(
     );
 
     // ── Planning actions (the MRP worklist) ──────────────────────────────────
-    const canUpdateActions = permissions.has({
-      "purchasing.materialPlanning": "Edit"
-    });
+    const canUpdateActions = permissions.has(
+      Permissions.Purchasing.MaterialPlanning.Edit
+    );
     // Apply is the server's rule: either page lets the call in, and each
     // action needs the page of what it changes — a PO line Edit on Purchase
     // Orders, a Buy planned order Edit on Material Planning.
@@ -410,7 +411,7 @@ const PlanningTable = memo(
     }, [drawerRows]);
 
     const isDisabled =
-      !permissions.has({ "purchasing.materialPlanning": "Create" }) ||
+      !permissions.has(Permissions.Purchasing.MaterialPlanning.Create) ||
       bulkUpdateFetcher.state !== "idle" ||
       mrpFetcher.state !== "idle" ||
       drafts.isReadingPlannedOrders;

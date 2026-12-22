@@ -15,6 +15,7 @@ import {
 import type { ListDefinition, ListRowsContext } from "./index.server";
 
 const logger = getLogger("erp", "list-registry");
+import { Permissions } from "@carbon/database/access";
 import { searchList } from "./index.server";
 
 /** Each row's MFA status, for the column shown when the company requires it.
@@ -46,7 +47,7 @@ export const employeeAccountsList: ListDefinition<
 > = {
   ...searchList({
     key: "employee-accounts",
-    gate: { "users.accounts": "View" },
+    gate: Permissions.Users.Accounts.View,
     paging: EMPLOYEES_PAGING,
     service: getEmployees
   }),
@@ -56,14 +57,14 @@ export const employeeAccountsList: ListDefinition<
 
 export const employeeTypesList = searchList({
   key: "employee-types",
-  gate: { "users.employeeTypes": "View" },
+  gate: Permissions.Users.EmployeeTypes.View,
   paging: EMPLOYEE_TYPES_PAGING,
   service: getEmployeeTypes
 });
 
 export const consoleOperatorsList = searchList({
   key: "console-operators",
-  gate: { "users.operators": "View" },
+  gate: Permissions.Users.Operators.View,
   paging: CONSOLE_OPERATORS_PAGING,
   service: getConsoleOperators
 });

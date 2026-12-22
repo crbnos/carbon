@@ -13,8 +13,8 @@ import type {
   CustomerAssetStatus as CustomerAssetStatusType,
   ProjectBillableItemStatus,
   WarrantyStatus
-} from "../service.models";
-import { warrantyStatus } from "../service.models";
+} from "~/modules/service/service.models";
+import { warrantyStatus } from "~/modules/service/service.models";
 
 export function CustomerAssetStatus({
   status

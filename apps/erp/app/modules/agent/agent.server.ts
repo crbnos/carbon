@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ConflictRefusal,
-  EntitlementRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RateLimitedRefusal
-} from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { Result } from "@carbon/database/postgrest";
 import { companyHasFeature } from "@carbon/ee/plan.server";
+import {
+  ConflictError,
+  EntitlementError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RateLimitedError
+} from "@carbon/errors";
 import { Ratelimit, redis } from "@carbon/kv";
 import { z } from "zod";
 import { chatRequest } from "./agent.models";
@@ -35,7 +35,7 @@ export const createAgentThread = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (created.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create the chat",
         cause: created.error
       });
@@ -59,7 +59,7 @@ export const deleteAgentThread = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete the chat",
         cause: deleted.error
       });
@@ -90,17 +90,16 @@ export const startAgentTurn = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    const allowed = await companyHasFeature(client, companyId, {
+    const allowed = await companyHasFeature(companyId, {
       feature: "AI_AGENT"
     });
-    if (!allowed)
-      return new EntitlementRefusal({ message: "Upgrade required" });
+    if (!allowed) return new EntitlementError({ message: "Upgrade required" });
 
     const { success } = await agentRatelimit.limit(
       `agent:${companyId}:${userId}`
     );
     if (!success) {
-      return new RateLimitedRefusal({
+      return new RateLimitedError({
         message: "Rate limit exceeded. Please wait a moment."
       });
     }
@@ -113,13 +112,13 @@ export const startAgentTurn = defineServiceFn({
       userId
     });
     if (thread.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the conversation",
         cause: thread.error
       });
     }
     if (!thread.data)
-      return new NotFoundRefusal({ message: "Conversation not found" });
+      return new NotFoundError({ message: "Conversation not found" });
 
     const saveQuestion = async (question: string) => {
       const saved = await Result.tryPromise({
@@ -132,7 +131,7 @@ export const startAgentTurn = defineServiceFn({
             context
           }),
         catch: (cause) =>
-          new InternalFailure({ message: "Failed to save your message", cause })
+          new InternalError({ message: "Failed to save your message", cause })
       });
       if (saved.isErr()) return saved.error;
       return null;
@@ -143,7 +142,7 @@ export const startAgentTurn = defineServiceFn({
         companyId
       });
       if (history.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the conversation",
           cause: history.error
         });
@@ -175,7 +174,7 @@ export const startAgentTurn = defineServiceFn({
         history = await loadHistory();
         if (isServiceError(history)) return history;
       } else if (pending === null) {
-        return new ConflictRefusal({
+        return new ConflictError({
           message: "There is no question to answer"
         });
       }

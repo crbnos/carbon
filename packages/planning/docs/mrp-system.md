@@ -88,8 +88,6 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - The package: `packages/planning/AGENTS.md`
-- Planned orders: `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md`
-- Forecast consumption: `.ai/specs/implemented/2026-09-11-demand-forecast-consumption.md`
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 
 ## Code outside this folder

@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import { gatePages } from "../definition/catalog";
 import {
@@ -121,9 +122,9 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
   });
 
   it("gives every entity View on the page of its table", () => {
-    expect(need(catalog.getEntity("job"), "job").permission).toEqual({
-      "production.jobs": "View"
-    });
+    expect(need(catalog.getEntity("job"), "job").permission).toEqual(
+      Permissions.Production.Jobs.View
+    );
     expect(
       gatePages(need(catalog.getEntity("item"), "item").permission ?? {})
     ).toEqual([

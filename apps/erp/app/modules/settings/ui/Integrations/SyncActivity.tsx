@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction, useRevalidator } from "@carbon/query";
 import {
   Badge,
@@ -221,7 +222,9 @@ const ENTITY_LABELS: Record<string, string> = {
   syncConfirm: "Ramp Confirmation",
   // One row per Ramp inbound family (the entity id) that could not run.
   rampFamily: "Ramp Sync",
-  billPostingDate: "Bill Posting Date"
+  billPostingDate: "Bill Posting Date",
+  invoiceAttachments: "Invoice Files",
+  billAttachments: "Bill Files"
 };
 
 /**
@@ -238,7 +241,9 @@ const ENTITY_PATHS: Record<string, (id: string) => string> = {
   salesOrder: path.to.salesOrder,
   invoice: path.to.salesInvoice,
   charge: path.to.charge,
-  reimbursement: path.to.reimbursement
+  reimbursement: path.to.reimbursement,
+  invoiceAttachments: path.to.salesInvoice,
+  billAttachments: path.to.purchaseInvoice
 };
 
 export function getEntityLabel(entityType: string): string {
@@ -305,7 +310,7 @@ export function SyncActivity({
 }: SyncActivityProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "settings.integrations": "Edit" });
+  const canUpdate = permissions.has(Permissions.Settings.Integrations.Edit);
   const { formatRelativeTime } = useDateFormatter();
   const [, setParams] = useUrlParams();
   const [selectedId, setSelectedId] = useState<string | null>(null);

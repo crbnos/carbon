@@ -7,7 +7,7 @@ import { round } from "@carbon/database/precision";
 import { parseCsvLines } from "@carbon/files/csv";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getItemStorageUnitQuantities } from "../items/items.utils";
+import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
 
 /** A lineage depth the traceability graph walks: 1 to 5 hops. */
 export function clampDepth(n: number): number {
@@ -1103,4 +1103,36 @@ export function matchReceiptSerialImportHeaders(
     }
   }
   return { mapping, ambiguous };
+}
+
+/**
+ * The readable ids of the items whose receipt lines need a storage unit: an
+ * item with a received quantity, not Non-Inventory, with a default storage
+ * unit at the line's location, on a line with no storage unit. Each id once.
+ *
+ * @param facts - `defaults` holds `"itemId:locationId"` for every default
+ *   storage unit; `nonInventory` the Non-Inventory item ids.
+ */
+export function receiptLinesMissingDefaultBin(
+  lines: {
+    itemId: string | null;
+    locationId: string | null;
+    storageUnitId: string | null;
+    receivedQuantity: number | string | null;
+  }[],
+  facts: {
+    defaults: ReadonlySet<string>;
+    nonInventory: ReadonlySet<string>;
+    readableIds: ReadonlyMap<string, string>;
+  }
+): string[] {
+  const missing = new Set<string>();
+  for (const line of lines) {
+    if (!line.itemId || line.storageUnitId) continue;
+    if (!(Number(line.receivedQuantity ?? 0) > 0)) continue;
+    if (facts.nonInventory.has(line.itemId)) continue;
+    if (!facts.defaults.has(`${line.itemId}:${line.locationId}`)) continue;
+    missing.add(facts.readableIds.get(line.itemId) ?? line.itemId);
+  }
+  return [...missing];
 }

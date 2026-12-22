@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { getExchangeRate } from "~/modules/accounting/accounting.service";
@@ -18,16 +19,18 @@ import { path, requestReferrer } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "purchasing.supplierQuotes": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.Create
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const { client: viewClient } = await authorize(request, {
-    "purchasing.supplierQuotes": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.View
+  );
   const quote = await getSupplierQuote(viewClient, id);
   await requireUnlocked({
     request,

@@ -83,7 +83,7 @@ git ls-files -z '.claude/skills/*.md' | xargs -0 grep -ohE '\b(permissions|ctx|a
 **Markdown no check reads, largest first:**
 
 ```bash
-git ls-files '*.md' '*.mdc' | grep -v -E '(^|/)AGENTS\.md$|^\.claude/(rules|skills)/|^(apps|packages|contrib|crates)/(.+/)?docs/[^/]+\.md$|^(apps|packages|tests|ci)/(.+/)?README\.md$|^\.ai/|^docs/content/|^BACKWARD_COMPATIBILITY\.md$' | while read -r f; do printf '%s %s\n' "$(wc -c < "$f")" "$f"; done | sort -rn | head -15
+git ls-files '*.md' '*.mdc' | grep -v -E '(^|/)AGENTS\.md$|^\.claude/(rules|skills)/|^(apps|packages|contrib|crates)/(.+/)?docs/[^/]+\.md$|^(apps|packages|tests|ci)/(.+/)?README\.md$|^docs/content/|^BACKWARD_COMPATIBILITY\.md$' | while read -r f; do printf '%s %s\n' "$(wc -c < "$f")" "$f"; done | sort -rn | head -15
 ```
 
 For each line printed, open where it is used and decide:

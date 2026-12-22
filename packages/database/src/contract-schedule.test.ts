@@ -27,7 +27,7 @@ import {
   wholePeriodUnits
 } from "./contract-schedule.ts";
 
-// Money in the spec's acceptance criteria is stated in cents; the schedule
+// These cases state money in cents; the schedule
 // keeps internal scale (5 dp), which settles to the same cents.
 const CENTS = 2;
 

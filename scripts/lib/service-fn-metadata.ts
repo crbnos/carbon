@@ -21,13 +21,15 @@ import { readGate } from "../../packages/api/src/permissions";
 import {
   ACTIONS,
   type AnyGate,
+  type AnyOfGate,
   type Level,
   LEVELS,
   levelHolds,
   moduleOf,
   PAGES,
   type PageGate,
-  pageById
+  pageById,
+  tableReadGate
 } from "../../packages/database/src/access";
 import {
   type CallExpression,
@@ -327,7 +329,7 @@ function permissionLiteral(
   node: Node | undefined
 ): Node | undefined {
   let current = node;
-  for (let hops = 0; current && hops < 4; hops++) {
+  for (let hops = 0; current && hops < 8; hops++) {
     if (isSatisfiesExpression(current) || isAsExpression(current)) {
       current = current.expression;
       continue;
@@ -335,10 +337,9 @@ function permissionLiteral(
     if (isIdentifier(current) || isPropertyAccessExpression(current)) {
       const name: Node = isIdentifier(current) ? current : current.name;
       const declaration = definitionOf(program, name);
-      current =
-        declaration && isVariableDeclaration(declaration)
-          ? declaration.initializer
-          : undefined;
+      // `Permissions.Sales.Quotes.Edit` names no variable: its gate is its type.
+      if (!declaration || !isVariableDeclaration(declaration)) return current;
+      current = declaration.initializer;
       continue;
     }
     return current;
@@ -388,6 +389,11 @@ function choiceGates(
     return property && checker.getTypeOfSymbolAtLocation(property, node);
   };
   const type = checker.getTypeAtLocation(node);
+  // `Permissions.some(...)`: a list, any one of whose gates passes.
+  if (checker.isArrayType(type) || type.isTupleType()) {
+    const entry = type.getNumberIndexType();
+    return { kind: "anyOf", gates: entry ? gatesOfType(checker, entry, node) : [] };
+  }
   const anyOf = propertyType(type, "anyOf");
   if (anyOf) {
     const entry = anyOf.getNumberIndexType();
@@ -403,6 +409,31 @@ function choiceGates(
       })
     : [];
   return { kind: "row", gates };
+}
+
+/**
+ * The gate of `tableReadGate("<table>")`, or null for any other permission.
+ * Its pages are the table's RLS readers, which only the registry knows, so
+ * the reader calls it; keyed on the call's name, as `defineServiceFn` is.
+ */
+function tableReadGateOf(where: string, node: Node): AnyOfGate | null {
+  if (
+    !isCallExpression(node) ||
+    node.expression.getText() !== "tableReadGate"
+  ) {
+    return null;
+  }
+  const [table, ...more] = node.arguments;
+  if (!table || more.length > 0 || !isStringLiteral(table)) {
+    throw new Error(
+      `${where}: tableReadGate names its table as a string literal, not ${node.getText()}`
+    );
+  }
+  const gate = tableReadGate(table.text);
+  if (gate.anyOf.length === 0) {
+    throw new Error(`${where}: no page reads ${table.text}`);
+  }
+  return gate;
 }
 
 /**
@@ -464,11 +495,13 @@ function publishChoice(
 /**
  * The API gate's view of the declared permission: the module of its pages,
  * the page when the gate names one, and every action its levels hold. A gate
- * of pages of several modules publishes module `null` and each page and level
- * as `allOf`; a keyed rule over several modules publishes module `null` alone.
+ * of several pages also publishes each page and level as `allOf` (module
+ * `null` when they are in several modules); a keyed rule over several modules
+ * publishes module `null` alone.
  * `"employee"` (any employee of the company) and `"authenticated"` (any caller
  * signed in) publish no page. A keyed rule publishes every
- * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`.
+ * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`,
+ * and `tableReadGate("<table>")` the table's RLS readers the same way.
  * `"system"` is refused.
  */
 export function leafPermission(
@@ -497,6 +530,13 @@ export function leafPermission(
     return { permission: { module: null, actions: [] }, actions: [] };
   }
 
+  const exact = tableReadGateOf(where, value);
+  if (exact)
+    return publishChoice(where, {
+      kind: "anyOf",
+      gates: alternativesOf(exact)
+    });
+
   const choice = choiceGates(checkerOf(program), value);
   if (choice)
     return publishChoice(
@@ -511,15 +551,11 @@ export function leafPermission(
         : choice
     );
 
-  if (!isObjectLiteralExpression(value)) {
-    throw new Error(
-      `${where}: a published service function names its permission ({ "<page>": "<Level>" }), not ${value.getText()}`
-    );
-  }
   // A keyed rule publishes every page its rules name: the gate picks one
   // rule by the input, the manifest describes them all.
-  let gates = [value];
-  if (propertyOf(value, "by")) {
+  const keyed = isObjectLiteralExpression(value) && !!propertyOf(value, "by");
+  let gates: Node[] = [value];
+  if (keyed) {
     const literal = permissionLiteral(program, valueOf(value, "rules"));
     const values =
       literal && isObjectLiteralExpression(literal)
@@ -529,23 +565,20 @@ export function leafPermission(
               : undefined
           )
         : [];
-    if (
-      !values.length ||
-      !values.every((v) => v !== undefined && isObjectLiteralExpression(v))
-    ) {
+    if (!values.length || !values.every((v) => v !== undefined)) {
       throw new Error(
-        `${where}: a published keyed permission names a literal page gate for every value, not ${value.getText()}`
+        `${where}: a published keyed permission names a page gate for every value, not ${value.getText()}`
       );
     }
-    gates = values as ObjectLiteralExpression[];
+    gates = values as Node[];
   }
 
   // Publish what `defineServiceFn` checks: the rule as its read (`readGate`),
   // every page a widened read admits.
-  const entries = gates.map((gate) => entriesOf(where, gate));
+  const entries = gates.map((gate) => gateEntries(program, where, gate));
   const asRule = entries.map(asGate);
   const read = readGate(
-    gates.length === 1 && !propertyOf(value, "by")
+    gates.length === 1 && !keyed
       ? asRule[0]!
       : {
           by: "value",
@@ -580,6 +613,22 @@ export function leafPermission(
   const held = ACTIONS.filter((action) => actions.has(action));
   const [module] = modules;
   const [page] = pages;
+  // One gate of several pages needs every entry, in one module or several:
+  // publish each page and level, or the API is told any page of the module works.
+  if (entries.length === 1 && entries[0]!.length > 1) {
+    const order = PAGES.map((page) => page.id as string);
+    const allOf = [...entries[0]!]
+      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+      .map(([page, level]) => ({ page, level }));
+    return {
+      permission: {
+        module: modules.size === 1 && module ? module : null,
+        actions: held,
+        allOf
+      },
+      actions: held
+    };
+  }
   if (modules.size === 1 && module) {
     return {
       permission: {
@@ -590,15 +639,36 @@ export function leafPermission(
       actions: held
     };
   }
-  // One gate over pages of several modules needs every entry: publish them all.
-  if (entries.length === 1) {
-    const order = PAGES.map((page) => page.id as string);
-    const allOf = [...entries[0]!]
-      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
-      .map(([page, level]) => ({ page, level }));
-    return { permission: { module: null, actions: held, allOf }, actions: held };
-  }
   return { permission: { module: null, actions: [] }, actions: held };
+}
+
+/**
+ * A gate's `[page, level]` entries, each checked (`checkedEntry`): a literal's
+ * own, or read off its type (`Permissions.Sales.Quotes.Edit`, a spread of them).
+ */
+function gateEntries(
+  program: Program,
+  where: string,
+  gate: Node
+): [string, string][] {
+  if (
+    isObjectLiteralExpression(gate) &&
+    gate.properties.every((entry) => isPropertyAssignment(entry))
+  ) {
+    return entriesOf(where, gate);
+  }
+  const checker = checkerOf(program);
+  const [entries, ...more] = gatesOfType(
+    checker,
+    checker.getTypeAtLocation(gate),
+    gate
+  );
+  if (!entries?.length || more.length > 0) {
+    throw new Error(
+      `${where}: a published service function names its permission (Permissions.<Module>.<Page>.<Level>), not ${gate.getText()}`
+    );
+  }
+  return entries.map((entry) => checkedEntry(where, entry));
 }
 
 /** A gate literal's `[page, level]` entries, each checked (`checkedEntry`). */

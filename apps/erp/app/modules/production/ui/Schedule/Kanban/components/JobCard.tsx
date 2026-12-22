@@ -47,21 +47,21 @@ import { Link, useSubmit } from "react-router";
 import { Assignee, DateTime, EmployeeAvatarGroup } from "~/components";
 import { MoveToSubmenu } from "~/components/MoveToSubmenu";
 import { getDeadlineIcon } from "~/modules/production/ui/Jobs/Deadline";
-import { useCustomers } from "~/stores";
-import { getPrivateUrl, path } from "~/utils/path";
-import JobStatus from "../../../Jobs/JobStatus";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import {
   KANBAN_CARD_SHELL,
   type SortableCardProps,
   sortableCardProps
-} from "../cardShell";
-import { useKanban } from "../context/KanbanContext";
+} from "~/modules/production/ui/Schedule/Kanban/cardShell";
+import { useKanban } from "~/modules/production/ui/Schedule/Kanban/context/KanbanContext";
 import {
   getDateOnly,
   getInlineDueDateUpdateFields,
   isDateColumnId
-} from "../date-utils";
-import type { JobItem } from "../types";
+} from "~/modules/production/ui/Schedule/Kanban/date-utils";
+import type { JobItem } from "~/modules/production/ui/Schedule/Kanban/types";
+import { useCustomers } from "~/stores";
+import { getPrivateUrl, path } from "~/utils/path";
 
 interface Progress {
   totalDuration: number;

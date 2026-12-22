@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { maintenancePermission } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -16,7 +17,10 @@ const logger = getLogger("mes", "dispatch-item");
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
+  const { client, companyId, userId } = await authorize(
+    request,
+    maintenancePermission
+  );
   const { dispatchId } = params;
 
   if (!dispatchId) {
@@ -113,7 +117,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const result = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         type: "maintenanceDispatchUnissue",
         maintenanceDispatchItemId: itemId

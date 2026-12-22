@@ -223,6 +223,17 @@ export const FIELD_REGISTRY: FieldDef[] = [
     targetType: "item",
     valueOptionsLoader: "itemPostingGroups"
   }),
+  fields.synthetic({
+    path: "item.storageTypeId",
+    derivedFrom: "The item's storage type, from itemStorage.",
+    nullable: true,
+    label: "Item storage type",
+    type: "id",
+    operators: SCALAR_OPS,
+    context: "item",
+    targetType: "item",
+    valueOptionsLoader: "storageTypes"
+  }),
 
   // ── StorageUnit context (item target) ─────────────────────────────────────
   // Loaded by the evaluator when `line.storageUnitId` is set. `nullable: true`
@@ -371,6 +382,9 @@ export const getFieldsForTargetType = (targetType: TargetType): FieldDef[] =>
     return f.targetType === targetType;
   });
 
+// The sales-rule evaluator does not load the item's storage type.
+const STORAGE_ONLY_ITEM_FIELDS = new Set(["item.storageTypeId"]);
+
 /**
  * Full field set an SALES RULE may reference: the item + shared slice of the
  * storage registry (no storage/workCenter/operation contexts — the sales-rule
@@ -379,7 +393,9 @@ export const getFieldsForTargetType = (targetType: TargetType): FieldDef[] =>
  */
 export const getFieldsForSalesRules = (): FieldDef[] => [
   ...FIELD_REGISTRY.filter(
-    (f) => f.context === "item" || f.targetType === "shared"
+    (f) =>
+      (f.context === "item" && !STORAGE_ONLY_ITEM_FIELDS.has(f.path)) ||
+      f.targetType === "shared"
   ),
   ...SALES_RULE_FIELD_REGISTRY
 ];
@@ -412,5 +428,22 @@ export const getFieldDef = (path: string): FieldDef | undefined => {
   return (
     FIELD_REGISTRY.find((f) => f.path === path) ??
     SALES_RULE_FIELD_REGISTRY.find((f) => f.path === path)
+  );
+};
+
+/**
+ * Whether a storage rule may compare `field` with `valueField` in place of a
+ * fixed value: the bin's field on the left, the item's field from the same
+ * list on the right. An empty `valueField` passes, so only the item's side
+ * may be the one left empty.
+ */
+export const canCompareFields = (field: string, valueField: string) => {
+  const left = getFieldDef(field);
+  const right = getFieldDef(valueField);
+  return (
+    left?.context === "storage" &&
+    right?.context === "item" &&
+    !!left.valueOptionsLoader &&
+    left.valueOptionsLoader === right.valueOptionsLoader
   );
 };

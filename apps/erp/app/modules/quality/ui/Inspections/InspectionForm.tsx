@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -67,7 +68,7 @@ const InspectionForm = ({
   const showFourEyesWarning =
     enforceFourEyes && !!receiverId && receiverId === currentUserId;
 
-  const canUpdate = permissions.has({ "quality.inspections": "Edit" });
+  const canUpdate = permissions.has(Permissions.Quality.Inspections.Edit);
 
   return (
     <ModalDrawerProvider type="drawer">

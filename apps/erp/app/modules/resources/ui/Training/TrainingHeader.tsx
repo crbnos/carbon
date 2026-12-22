@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -38,7 +39,7 @@ const TrainingHeader = () => {
 
   const status = routeData?.training?.status;
   const isDraft = status === "Draft";
-  const canUpdate = permissions.has({ "resources.training": "Edit" });
+  const canUpdate = permissions.has(Permissions.Resources.Training.Edit);
   const [nextStatus, setNextStatus] = useState<
     "Active" | "Archived" | "Draft" | null
   >(null);
@@ -82,7 +83,7 @@ const TrainingHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.has({ "resources.training": "Full" }) ||
+          !permissions.has(Permissions.Resources.Training.Full) ||
           !permissions.is("employee")
         }
         destructive

@@ -16,7 +16,7 @@ import {
   useRef,
   useState
 } from "react";
-import SegmentedControl from "../SegmentedControl";
+import SegmentedControl from "~/components/SegmentedControl";
 import { RecipientsInput } from "./EmailRecipients";
 
 /**

@@ -3,7 +3,6 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { IS_LOCAL_DEV } from "@carbon/auth";
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { requireEntitlement } from "./entitlements.server";
 
 /**
@@ -28,5 +27,5 @@ export async function requireBackupsEntitlement(
   companyId: string
 ): Promise<void> {
   if (IS_LOCAL_DEV) return;
-  await requireEntitlement(getCarbonServiceRole(), companyId, "BACKUPS");
+  await requireEntitlement(companyId, "BACKUPS");
 }

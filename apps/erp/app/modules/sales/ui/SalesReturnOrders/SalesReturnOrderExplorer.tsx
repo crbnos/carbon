@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -59,17 +60,19 @@ import {
   useRouteData
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import { itemType } from "~/modules/shared/shared.models";
-import type { ItemType } from "~/modules/shared/types";
-import { EXPLORER_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
 import {
   isSalesReturnOrderLocked,
   isServiceReturnLine,
   liveServiceJob,
+  isEscalatedDisposition,
+  returnLineEscalateGate,
   salesReturnDispositionType,
   type salesReturnOrderNextStepActions
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { itemType } from "~/modules/shared/shared.models";
+import type { ItemType } from "~/modules/shared/types";
+import { EXPLORER_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 import AddFromAssetsModal from "./AddFromAssetsModal";
 import ReturnableLinesModal from "./ReturnableLinesModal";
 import SalesReturnOrderLineForm from "./SalesReturnOrderLineForm";
@@ -116,7 +119,8 @@ export default function SalesReturnOrderExplorer() {
   const isLocked = isSalesReturnOrderLocked(
     routeData?.salesReturnOrder?.status
   );
-  const isDisabled = isLocked || !permissions.has({ "sales.returns": "Edit" });
+  const isDisabled =
+    isLocked || !permissions.has(Permissions.Sales.Returns.Edit);
 
   const lineInitialValues = {
     salesReturnOrderId: orderId,
@@ -157,7 +161,7 @@ export default function SalesReturnOrderExplorer() {
             ))
           ) : (
             <Empty>
-              {permissions.has({ "sales.returns": "Edit" }) && (
+              {permissions.has(Permissions.Sales.Returns.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -364,16 +368,17 @@ function SalesReturnOrderLineItem({
     !!serviceJob &&
     !["Completed", "Invoiced", "Cancelled"].includes(serviceJob.status);
 
+  // Scrap and Rework open a quality Issue, so they need the escalate gate too.
+  const canEscalate = permissions.has(returnLineEscalateGate);
+
   const onDisposition = (value: string) => {
     const formData = new FormData();
-    formData.append("lineId", line.id!);
     formData.append("disposition", value);
     dispositionFetcher.submit(formData, {
       method: "post",
-      action:
-        value === "Scrap" || value === "Rework"
-          ? path.to.salesReturnOrderLineIssue(orderId, line.id!)
-          : path.to.salesReturnOrderLineDisposition(orderId, line.id!)
+      action: isEscalatedDisposition(value)
+        ? path.to.salesReturnOrderLineIssue(orderId, line.id!)
+        : path.to.salesReturnOrderLineDisposition(orderId, line.id!)
     });
   };
 
@@ -492,7 +497,7 @@ function SalesReturnOrderLineItem({
                     <DropdownMenuSubTrigger
                       disabled={
                         dispositionFetcher.state !== "idle" ||
-                        !permissions.has({ "sales.returns": "Edit" })
+                        !permissions.has(Permissions.Sales.Returns.Edit)
                       }
                     >
                       <DropdownMenuIcon icon={<LuClipboardCheck />} />
@@ -500,7 +505,10 @@ function SalesReturnOrderLineItem({
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent>
                       {salesReturnDispositionType
-                        .filter((option) => option !== "Pending")
+                        .filter(
+                          (option) =>
+                            !isEscalatedDisposition(option) || canEscalate
+                        )
                         .map((option) => (
                           <DropdownMenuItem
                             key={option}
@@ -520,7 +528,7 @@ function SalesReturnOrderLineItem({
                   <DropdownMenuItem
                     disabled={
                       navigation.state !== "idle" ||
-                      !permissions.has({ "inventory.shipments": "Create" })
+                      !permissions.has(Permissions.Inventory.Shipments.Create)
                     }
                     onClick={(e) => {
                       e.stopPropagation();
@@ -534,10 +542,12 @@ function SalesReturnOrderLineItem({
                 {canReplace && (
                   <DropdownMenuItem
                     disabled={
-                      !permissions.has({
-                        "sales.returns": "Edit",
-                        "sales.salesOrders": "Create"
-                      })
+                      !permissions.has(
+                        Permissions.all(
+                          Permissions.Sales.Returns.Edit,
+                          Permissions.Sales.SalesOrders.Create
+                        )
+                      )
                     }
                     onClick={(e) => {
                       e.stopPropagation();
@@ -551,7 +561,7 @@ function SalesReturnOrderLineItem({
                 {canShipBack && (
                   <DropdownMenuItem
                     destructive
-                    disabled={!permissions.has({ "sales.returns": "Edit" })}
+                    disabled={!permissions.has(Permissions.Sales.Returns.Edit)}
                     onClick={(e) => {
                       e.stopPropagation();
                       openNextStep("Scrap");
@@ -564,10 +574,12 @@ function SalesReturnOrderLineItem({
                 {canChangeToService && (
                   <DropdownMenuItem
                     disabled={
-                      !permissions.has({
-                        "sales.returns": "Edit",
-                        "service.jobs": "Edit"
-                      })
+                      !permissions.has(
+                        Permissions.all(
+                          Permissions.Sales.Returns.Edit,
+                          Permissions.Service.Jobs.Edit
+                        )
+                      )
                     }
                     onClick={(e) => {
                       e.stopPropagation();
@@ -586,7 +598,8 @@ function SalesReturnOrderLineItem({
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   destructive
                   disabled={
-                    isDisabled || !permissions.has({ "sales.returns": "Full" })
+                    isDisabled ||
+                    !permissions.has(Permissions.Sales.Returns.Full)
                   }
                   onClick={(e) => {
                     e.stopPropagation();

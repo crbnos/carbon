@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -39,9 +40,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.warehouseTransfer?.transferId, "Warehouse Transfer");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "inventory.warehouseTransfers": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Inventory.WarehouseTransfers.View
+  );
 
   const { transferId } = params;
   if (!transferId) throw new Response("Not found", { status: 404 });

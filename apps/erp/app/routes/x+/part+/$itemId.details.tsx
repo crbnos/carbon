@@ -4,6 +4,7 @@
 
 import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getOnshapePanelOrigin } from "@carbon/ee/onshape";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
@@ -26,6 +27,7 @@ import {
   getItemChangeNoticeDataOnce,
   getMakeMethodByIdOnce,
   getMakeMethodsOnce,
+  getMethodCorrectionsData,
   getRevisionLock
 } from "~/modules/items/items.service";
 import { getConfigurationParameters } from "~/modules/items/items.utils";
@@ -43,10 +45,12 @@ import {
   ItemDocuments,
   ItemNotes,
   ItemRiskRegister,
-  MakeMethodTools
+  MakeMethodTools,
+  MethodCorrections
 } from "~/modules/items/ui/Item";
 import ItemManufacturingForm from "~/modules/items/ui/Item/ItemManufacturingForm";
 import { methodVersionSlot } from "~/modules/items/ui/Item/MakeMethodTools";
+import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
 import { ConfigurationParametersForm } from "~/modules/items/ui/Parts";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import { getCustomFields, setCustomFields } from "~/utils/form";
@@ -55,7 +59,7 @@ import { path } from "~/utils/path";
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "parts.parts": "View" },
+    Permissions.Parts.Parts.View,
     { bypassRls: true }
   );
 
@@ -110,26 +114,32 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     };
   }
 
-  const [fullMethod, methodMaterials, methodOperations, configData] =
-    await Promise.all([
-      getMakeMethodByIdOnce(client, makeMethod.id, companyId),
-      api.items.getMethodMaterialsByMakeMethod({ makeMethodId: makeMethod.id }),
-      api.items.getMethodOperationsByMakeMethodId({
-        makeMethodId: makeMethod.id
-      }),
-      partManufacturing.data?.requiresConfiguration
-        ? Promise.all([
-            getConfigurationParameters(client, itemId, companyId),
-            api.items.getConfigurationRules({ itemId }).then(dataOrThrow)
-          ]).then(([configurationParametersAndGroups, configurationRules]) => ({
-            configurationParametersAndGroups,
-            configurationRules
-          }))
-        : {
-            configurationParametersAndGroups: { groups: [], parameters: [] },
-            configurationRules: []
-          }
-    ]);
+  const [
+    fullMethod,
+    methodMaterials,
+    methodOperations,
+    methodCorrections,
+    configData
+  ] = await Promise.all([
+    getMakeMethodByIdOnce(client, makeMethod.id, companyId),
+    api.items.getMethodMaterialsByMakeMethod({ makeMethodId: makeMethod.id }),
+    api.items.getMethodOperationsByMakeMethodId({
+      makeMethodId: makeMethod.id
+    }),
+    getMethodCorrectionsData(client, makeMethod.id, companyId),
+    partManufacturing.data?.requiresConfiguration
+      ? Promise.all([
+          getConfigurationParameters(client, itemId, companyId),
+          api.items.getConfigurationRules({ itemId }).then(dataOrThrow)
+        ]).then(([configurationParametersAndGroups, configurationRules]) => ({
+          configurationParametersAndGroups,
+          configurationRules
+        }))
+      : {
+          configurationParametersAndGroups: { groups: [], parameters: [] },
+          configurationRules: []
+        }
+  ]);
   if (fullMethod.error || !fullMethod.data) {
     return {
       methodData: null,
@@ -159,6 +169,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             operation.operationSupplierProcessId ?? undefined,
           workInstruction: operation.workInstruction as JSONContent | null
         })) ?? [],
+      corrections: toMethodCorrectionsProps(methodCorrections.data),
       partManufacturing: partManufacturing.data,
       ...configData
     },
@@ -353,6 +364,17 @@ export default function PartDetailsRoute() {
                 isDisabled={!!draftLock}
                 disabledReason={lockReason}
               />
+              <MethodCorrections
+                key={`corrections:${methodData.makeMethod.id}`}
+                makeMethod={methodData.makeMethod}
+                {...methodData.corrections}
+                routingOperations={methodData.methodOperations}
+                tags={tags}
+                revisionStatus={revisionStatus}
+                releaseControl={releaseControl}
+                isDisabled={!!draftLock}
+                disabledReason={lockReason}
+              />
             </>
           )}
         </>
@@ -381,7 +403,7 @@ export default function PartDetailsRoute() {
 
           <CadModel
             isReadOnly={
-              !permissions.has({ "parts.parts": "Edit" }) || !!draftLock
+              !permissions.has(Permissions.Parts.Parts.Edit) || !!draftLock
             }
             metadata={{ itemId }}
             modelUpload={partData?.partSummary ?? null}
@@ -390,7 +412,7 @@ export default function PartDetailsRoute() {
           />
           <ExternalSourceCard
             itemId={itemId}
-            canDetach={permissions.has({ "parts.parts": "Edit" })}
+            canDetach={permissions.has(Permissions.Parts.Parts.Edit)}
             onshapeOrigin={onshapeOrigin}
           />
           <ItemRiskRegister itemId={itemId} />

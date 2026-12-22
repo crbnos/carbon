@@ -18,16 +18,16 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { RefObject } from "react";
 import { useState } from "react";
-import type { ProjectElementType } from "../../projects.models";
+import type { ProjectElementType } from "~/modules/projects/projects.models";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { useElementRoutes } from "../Elements/ElementRoutes";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
 import {
   ElementTypeIcon,
   useElementTypeLabels
-} from "../Elements/ElementTypeIcon";
+} from "~/modules/projects/ui/Elements/ElementTypeIcon";
 
 /**
  * A one-line form that creates an element: type, name, Enter. The element

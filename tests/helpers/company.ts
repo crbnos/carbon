@@ -13,7 +13,12 @@ import { datetime } from "@carbon/utils/datetime";
 import { endOfMonth } from "@internationalized/date";
 import { type Insertable, sql, type Transaction } from "kysely";
 import { expect } from "vitest";
-import { batchedTransaction, type Db, testId } from "./database";
+import {
+  batchedTransaction,
+  type Db,
+  testId,
+  withoutTriggers
+} from "./database";
 import { systemServiceOf } from "./handles";
 
 export const USER = "system";
@@ -57,6 +62,8 @@ type Books<Account extends string> = {
   /** The prefix of each sequence, by table. */
   sequences?: Record<string, string>;
   currencies?: string[];
+  /** Its group exists, with its currencies: the company only joins it. */
+  joinsGroup?: boolean;
 };
 
 /** Writes a company, with its group, inside `seed`. */
@@ -74,13 +81,16 @@ export async function insertCompany<Account extends string>(
     cutover,
     period,
     sequences = {},
-    currencies = ["USD"]
+    currencies = ["USD"],
+    joinsGroup = false
   }: Books<Account> = {}
 ) {
-  await trx
-    .insertInto("companyGroup")
-    .values({ id: groupId, name: prefix, createdBy: USER })
-    .execute();
+  if (!joinsGroup) {
+    await trx
+      .insertInto("companyGroup")
+      .values({ id: groupId, name: prefix, createdBy: USER })
+      .execute();
+  }
   await trx
     .insertInto("company")
     .values({
@@ -91,17 +101,19 @@ export async function insertCompany<Account extends string>(
       timezone: TIME_ZONE
     })
     .execute();
-  await trx
-    .insertInto("currency")
-    .values(
-      currencies.map((code) => ({
-        code,
-        decimalPlaces: 2,
-        companyGroupId: groupId,
-        createdBy: USER
-      }))
-    )
-    .execute();
+  if (!joinsGroup) {
+    await trx
+      .insertInto("currency")
+      .values(
+        currencies.map((code) => ({
+          code,
+          decimalPlaces: 2,
+          companyGroupId: groupId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+  }
   // The company's insert made its settings.
   await trx
     .updateTable("companySettings")
@@ -668,8 +680,7 @@ export async function createEmployee(
   { active = true }: { active?: boolean } = {}
 ): Promise<string> {
   const id = `${f.prefix}-${testId()}`;
-  await f.db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+  await withoutTriggers(f.db, async (trx) => {
     await trx
       .insertInto("user")
       .values({
@@ -689,6 +700,75 @@ export async function createEmployee(
       .execute();
   });
   return id;
+}
+
+type Member = {
+  id: string;
+  employeeTypeId: string;
+  active?: boolean;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  isConsoleOperator?: boolean;
+  /** The person's own grants in the company. */
+  grants?: Pick<
+    Insertable<KyselyDatabase["permission"]>,
+    "module" | "page" | "level"
+  >[];
+};
+
+/** People of `companyId`, each a user, a member and an employee: inside
+ *  `withoutTriggers`, as `employee` needs a company made by onboarding. */
+export async function insertMembers(
+  trx: Db,
+  companyId: string,
+  members: Member[]
+) {
+  await trx
+    .insertInto("user")
+    .values(
+      members.map(
+        ({
+          id,
+          email = `${id}@carbon.ms`,
+          firstName = "Test",
+          lastName = "Member",
+          isConsoleOperator = false
+        }) => ({ id, email, firstName, lastName, isConsoleOperator })
+      )
+    )
+    .execute();
+  await trx
+    .insertInto("employee")
+    .values(
+      members.map(({ id, employeeTypeId, active = true }) => ({
+        id,
+        companyId,
+        employeeTypeId,
+        active
+      }))
+    )
+    .execute();
+  await trx
+    .insertInto("userToCompany")
+    .values(
+      members.map(({ id }) => ({
+        userId: id,
+        companyId,
+        role: "employee" as const
+      }))
+    )
+    .execute();
+  const grants = members.flatMap(({ id, grants = [] }) =>
+    grants.map((grant) => ({
+      ...grant,
+      companyId,
+      userId: id,
+      createdBy: USER
+    }))
+  );
+  if (grants.length > 0)
+    await trx.insertInto("permission").values(grants).execute();
 }
 
 export type Company = Awaited<ReturnType<typeof createCompany>>;

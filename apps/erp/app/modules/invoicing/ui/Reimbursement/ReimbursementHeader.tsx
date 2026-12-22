@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -54,7 +55,7 @@ const ReimbursementHeader = () => {
 
   const status = reimbursement.status;
   const balanceDue = routeData?.balanceDue ?? 0;
-  const canUpdate = permissions.has({ "invoicing.reimbursements": "Edit" });
+  const canUpdate = permissions.has(Permissions.Invoicing.Reimbursements.Edit);
   const isDraft = status === "Draft";
   const isPosted = status === "Posted";
   const canPost = isDraft && canUpdate;
@@ -64,7 +65,7 @@ const ReimbursementHeader = () => {
   const canPay =
     isPosted &&
     balanceDue > 0 &&
-    permissions.has({ "invoicing.reimbursements": "Create" });
+    permissions.has(Permissions.Invoicing.Reimbursements.Create);
 
   const postAction = path.to.reimbursementPost(reimbursement.id);
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -21,20 +22,20 @@ import { useNavigate } from "react-router";
 import { CustomerAvatar, Empty, Hyperlink, New, Table } from "~/components";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import RentalStatus from "~/modules/sales/ui/Rentals/RentalStatus";
-import { useCustomers } from "~/stores";
-import { path } from "~/utils/path";
 import {
   type CustomerAssetType,
   customerAssetListStatuses,
   customerAssetTypes,
   warrantyStatuses
-} from "../../service.models";
-import type { CustomerAsset } from "../../types";
+} from "~/modules/service/service.models";
+import type { CustomerAsset } from "~/modules/service/types";
 import {
   CustomerAssetStatus,
   useWarrantyStatusLabels,
   WarrantyBadge
-} from "../ServiceStatus";
+} from "~/modules/service/ui/ServiceStatus";
+import { useCustomers } from "~/stores";
+import { path } from "~/utils/path";
 
 /** A sold unit opens its asset page; a rented unit opens its rental agreement. */
 function assetPath(asset: CustomerAsset) {
@@ -225,7 +226,7 @@ const CustomerAssetsTable = memo(
               <Trans>View Rental Agreement</Trans>
             </MenuItem>
             <MenuItem
-              disabled={!permissions.has({ "service.jobs": "Create" })}
+              disabled={!permissions.has(Permissions.Service.Jobs.Create)}
               onClick={() =>
                 navigate(
                   `${path.to.newServiceJob}?customerId=${row.customerId}&rentalAgreementLineId=${row.id}`
@@ -243,7 +244,7 @@ const CustomerAssetsTable = memo(
               <Trans>View Asset</Trans>
             </MenuItem>
             <MenuItem
-              disabled={!permissions.has({ "service.jobs": "Create" })}
+              disabled={!permissions.has(Permissions.Service.Jobs.Create)}
               onClick={() =>
                 navigate(
                   `${path.to.newServiceJob}?customerId=${row.customerId}&customerAssetId=${row.id}`
@@ -270,7 +271,7 @@ const CustomerAssetsTable = memo(
           left: ["serialNumber"]
         }}
         primaryAction={
-          permissions.has({ "service.customerAssets": "Create" }) && (
+          permissions.has(Permissions.Service.CustomerAssets.Create) && (
             <New label={t`Asset`} to={newAssetPath} />
           )
         }

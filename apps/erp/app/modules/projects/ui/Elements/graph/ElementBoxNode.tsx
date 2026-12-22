@@ -7,8 +7,8 @@ import { Plural, useLingui } from "@lingui/react/macro";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
 import { LuFocus } from "react-icons/lu";
-import type { ProjectElementType } from "../../../projects.models";
-import { ElementTypeIcon } from "../ElementTypeIcon";
+import type { ProjectElementType } from "~/modules/projects/projects.models";
+import { ElementTypeIcon } from "~/modules/projects/ui/Elements/ElementTypeIcon";
 import { BOX_HEADER_HEIGHT } from "./tree-layout";
 
 export type ElementBoxData = {

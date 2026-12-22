@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { updateSalesInvoiceLineOrder } from "~/modules/invoicing/invoicing.service";
@@ -13,9 +14,10 @@ import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "invoicing.salesInvoices": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.Edit
+  );
 
   if (!params.invoiceId) throw new Error("Could not find invoiceId");
 

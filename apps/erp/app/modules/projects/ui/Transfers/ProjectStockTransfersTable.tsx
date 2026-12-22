@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -30,13 +31,13 @@ import {
 import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { usePermissions, useUrlParams } from "~/hooks";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import {
   projectStockTransferStatuses,
   projectStockTransferTypes
-} from "../../projects.models";
-import type { ProjectStockTransfer } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ProjectStockTransfer } from "~/modules/projects/types";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import ProjectStockTransferStatus from "./ProjectStockTransferStatus";
 import { StockOwner } from "./StockOwner";
 import { useStockTransferTypeLabels } from "./useStockTransferTypeLabels";
@@ -222,7 +223,7 @@ const ProjectStockTransfersTable = memo(
         count={count}
         defaultColumnVisibility={{ createdAt: false, postedAt: false }}
         primaryAction={
-          permissions.has({ "projects.projects": "Edit" }) && (
+          permissions.has(Permissions.Projects.Projects.Edit) && (
             <New label={t`Transfer`} to={path.to.newProjectStockTransfer} />
           )
         }

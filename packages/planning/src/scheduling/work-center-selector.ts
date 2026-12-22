@@ -375,7 +375,7 @@ export class WorkCenterSelector {
        * finishing after it are flagged as late. The backward-computed
        * per-op need-by dates (`op.dueDate`) are NOT used for lateness:
        * they are demand-anchored TARGETS — outputs of the need-by pass,
-       * never placement constraints (spec 2026-08-15). When null/omitted
+       * never placement constraints. When null/omitted
        * (job has no due date), placements are never flagged as late.
        */
       jobDueDate?: string | null;
@@ -568,7 +568,7 @@ export class WorkCenterSelector {
       // owns the need-by TARGET (op.dueDate, taken as-is by the backward
       // pass), not the placement — the schedule is the projection. The old
       // frozen-window reservation of the pinned span was removed with the
-      // dual-dates split (spec 2026-08-15).
+      // dual-dates split.
 
       // Sticky work centers: an op that has already STARTED stays on its machine
       // — setups/fixtures/operators physically live there, so a replan must not
@@ -611,8 +611,7 @@ export class WorkCenterSelector {
       // Earliest feasible start: forward-ASAP from now, never before an in-run
       // predecessor placement (a running op: now). No backward-pass floor — the
       // projected finish must carry slack to be an overdue early-warning. NEVER
-      // floor placement on op.dueDate — targets are outputs, not constraints
-      // (spec 2026-08-15).
+      // floor placement on op.dueDate — targets are outputs, not constraints.
       // Track whether a predecessor's placement is the binding bound — a late
       // placement that never waited for its own resources inherited the delay
       // from that dep.

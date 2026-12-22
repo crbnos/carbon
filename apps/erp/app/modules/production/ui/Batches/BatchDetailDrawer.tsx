@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   BarProgress,
@@ -68,15 +69,15 @@ import {
 import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
+import type {
+  JobOperationBatchDetail,
+  JobOperationBatchEvent
+} from "~/modules/production/types";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import type { action as batchingAction } from "~/routes/x+/priority+/batching.update";
 import { useCustomers, useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import type {
-  JobOperationBatchDetail,
-  JobOperationBatchEvent
-} from "../../types";
-import JobStatus from "../Jobs/JobStatus";
 import { batchPlanBreakdown } from "./batch-builder-logic";
 import { BatchStatus } from "./BatchesTable";
 import { BatchReleaseModal } from "./BatchReleaseModal";
@@ -133,7 +134,7 @@ export function BatchDetailDrawer({
   const canRemoveOperations =
     isPreStart &&
     events.length === 0 &&
-    permissions.has({ "production.batches": "Edit" });
+    permissions.has(Permissions.Production.Batches.Edit);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [removeOpen, setRemoveOpen] = useState(false);
   useEffect(() => {

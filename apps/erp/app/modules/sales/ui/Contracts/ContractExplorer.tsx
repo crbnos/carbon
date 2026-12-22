@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, cn, HStack, PrefetchLink, VStack } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCirclePlus } from "react-icons/lu";
@@ -15,8 +16,8 @@ import {
   useRouteData,
   useBaseCurrency
 } from "~/hooks";
+import { isProjectBillingMethod } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { isProjectBillingMethod } from "../../sales.models";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
 import type { ContractLine, ContractRouteData } from "./types";
 
@@ -35,7 +36,7 @@ export default function ContractExplorer() {
   const lines = routeData?.lines ?? [];
   const isDraft = contract?.status === "Draft";
   const canAdd =
-    isDraft && permissions.has({ "sales.serviceContracts": "Create" });
+    isDraft && permissions.has(Permissions.Sales.ServiceContracts.Create);
 
   if (!contract) return null;
 

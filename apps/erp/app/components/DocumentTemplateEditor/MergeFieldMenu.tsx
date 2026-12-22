@@ -5,6 +5,7 @@
 import {
   getLineMergeFields,
   getMergeFields,
+  itemCustomFieldToken,
   mergeToken
 } from "@carbon/documents/template";
 import {
@@ -23,10 +24,13 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef, useState } from "react";
 import { LuBraces } from "react-icons/lu";
-import { useDocumentTemplate } from "./context";
+import { useEditorData, useEditorStore } from "./context";
 import { useMergeFieldName } from "./mergeFieldNames";
 
-type MergeField = ReturnType<typeof getMergeFields>[number];
+type MergeField = Pick<
+  ReturnType<typeof getMergeFields>[number],
+  "token" | "label" | "group"
+>;
 
 /**
  * Keeps the fields whose name and group hold every word of the search, so
@@ -61,14 +65,35 @@ export function MergeFieldMenu({
   row?: string;
 }) {
   const { t } = useLingui();
-  const { documentType } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
+  const { itemCustomFields } = useEditorData();
   const [open, setOpen] = useState(false);
   const chosen = useRef<string | null>(null);
+  const tableNames: Record<string, string> = {
+    part: t`Part`,
+    material: t`Material`,
+    tool: t`Tool`,
+    consumable: t`Consumable`,
+    service: t`Service`
+  };
+  // Their names are user data, so they print as typed, not through MERGE_FIELD_NAMES.
+  const customFields = itemCustomFields.flatMap((field) => {
+    const token = itemCustomFieldToken(documentType, row, field.id);
+    return token
+      ? [
+          {
+            token,
+            label: `${field.name} (${tableNames[field.table] ?? field.table})`,
+            group: t`Item custom fields`
+          }
+        ]
+      : [];
+  });
   const fields = [
     ...(row ? getLineMergeFields(documentType, row) : []),
     ...getMergeFields(documentType)
   ];
-  if (fields.length === 0) return null;
+  if (fields.length === 0 && customFields.length === 0) return null;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -100,6 +125,7 @@ export function MergeFieldMenu({
       >
         <MergeFieldList
           fields={fields}
+          customFields={customFields}
           onChoose={(field) => {
             chosen.current = mergeToken(field.token);
             setOpen(false);
@@ -113,9 +139,11 @@ export function MergeFieldMenu({
 /** Lives inside the popup, so each opening starts with an empty search. */
 function MergeFieldList({
   fields,
+  customFields,
   onChoose
 }: {
   fields: MergeField[];
+  customFields: MergeField[];
   onChoose: (field: MergeField) => void;
 }) {
   const { t } = useLingui();
@@ -124,6 +152,10 @@ function MergeFieldList({
   const found = useMemo(
     () => filterMergeFields(fields, search, fieldName),
     [fields, search, fieldName]
+  );
+  const foundCustom = useMemo(
+    () => filterMergeFields(customFields, search),
+    [customFields, search]
   );
   const groups = [...new Set(found.map((f) => f.group))];
 
@@ -152,6 +184,19 @@ function MergeFieldList({
               ))}
           </CommandGroup>
         ))}
+        {foundCustom.length > 0 && (
+          <CommandGroup heading={t`Item custom fields`}>
+            {foundCustom.map((field) => (
+              <CommandItem
+                key={field.token}
+                value={field.token}
+                onSelect={() => onChoose(field)}
+              >
+                {field.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
       </CommandList>
     </Command>
   );

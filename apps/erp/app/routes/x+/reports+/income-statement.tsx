@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import {
   computeReportPeriodBuckets,
@@ -28,7 +29,8 @@ import {
   exportPeriodReport,
   getPeriodColumnLabel,
   MultiPeriodStatementTree,
-  ReportFilters
+  ReportFilters,
+  useLedgerPath
 } from "~/modules/accounting/ui/Reports";
 import { months } from "~/modules/shared/shared.models";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
@@ -44,9 +46,10 @@ export const handle: Handle = {
 export const shouldRevalidate = revalidateOnSearchChange;
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const url = new URL(request.url);
   // Invalid params fall back to defaults — a bad bookmark must not 500
@@ -208,6 +211,7 @@ export default function IncomeStatementRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const ledgerPath = useLedgerPath(path.to.incomeStatementLedger);
   const [search, setSearch] = useState("");
   const { locale } = useLocale();
 
@@ -251,7 +255,7 @@ export default function IncomeStatementRoute() {
         showTranslated={showTranslated}
         parentCurrency={parentCurrency}
         search={search}
-        ledgerPath={path.to.incomeStatementLedger}
+        ledgerPath={ledgerPath}
       />
       <RecordOutlet />
     </VStack>

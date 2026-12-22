@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { fetchAllByIds } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   ASSEMBLY_INSTRUCTIONS_PAGING,
   getAssemblyInstructionsPage,
@@ -98,7 +99,7 @@ function readJobMakeMethodId(attributes: unknown): string | null {
 
 export const jobsList = searchList({
   key: "jobs",
-  gate: { "production.jobs": "View" },
+  gate: Permissions.Production.Jobs.View,
   paging: JOBS_PAGING,
   service: getJobs,
   rows: withJobListExtras,
@@ -107,7 +108,7 @@ export const jobsList = searchList({
 
 export const assemblyInstructionsList = {
   key: "assembly-instructions",
-  gate: { "production.assemblies": "View" },
+  gate: Permissions.Production.Assemblies.View,
   ...ASSEMBLY_INSTRUCTIONS_PAGING,
   query: (
     client,
@@ -158,7 +159,7 @@ async function withBatchListExtras<
 
 export const operationBatchesList = searchList({
   key: "operation-batches",
-  gate: { "production.batches": "View" },
+  gate: Permissions.Production.Batches.View,
   paging: JOB_OPERATION_BATCHES_PAGING,
   service: getJobOperationBatches,
   rows: withBatchListExtras,
@@ -167,14 +168,14 @@ export const operationBatchesList = searchList({
 
 export const proceduresList = searchList({
   key: "procedures",
-  gate: { "production.procedures": "View" },
+  gate: Permissions.Production.Procedures.View,
   paging: PROCEDURES_PAGING,
   service: getProcedures
 });
 
 export const planningRunsList = searchList({
   key: "planning-runs",
-  gate: { "production.materialPlanning": "View" },
+  gate: Permissions.Production.MaterialPlanning.View,
   paging: PLANNING_RUNS_PAGING,
   service: getPlanningRuns,
   exportValues: PLANNING_RUN_LIST_EXPORT_VALUES,
@@ -183,14 +184,14 @@ export const planningRunsList = searchList({
 
 export const pauseReasonsList = searchList({
   key: "pause-reasons",
-  gate: { "production.pauseReasons": "View" },
+  gate: Permissions.Production.PauseReasons.View,
   paging: PAUSE_REASONS_PAGING,
   service: getPauseReasons
 });
 
 export const scrapReasonsList = searchList({
   key: "scrap-reasons",
-  gate: { "production.scrapReasons": "View" },
+  gate: Permissions.Production.ScrapReasons.View,
   paging: SCRAP_REASONS_PAGING,
   service: getScrapReasons
 });

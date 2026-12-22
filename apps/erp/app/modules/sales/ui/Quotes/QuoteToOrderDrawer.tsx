@@ -67,17 +67,17 @@ import { useShippingMethod } from "~/components/Form/ShippingMethod";
 import { useCurrencyDecimals, useRouteData, useUser } from "~/hooks";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { useIntegrations } from "~/hooks/useIntegrations";
-import { getPrivateUrl, path } from "~/utils/path";
-import type { selectedLineSchema } from "../../sales.models";
-import { salesConfirmValidator } from "../../sales.models";
+import type { selectedLineSchema } from "~/modules/sales/sales.models";
+import { salesConfirmValidator } from "~/modules/sales/sales.models";
 import type {
   Quotation,
   QuotationLine,
   QuotationPayment,
   QuotationPrice,
   QuotationShipment
-} from "../../types";
-import { useOpportunityDocuments } from "../Opportunity/OpportunityDocuments";
+} from "~/modules/sales/types";
+import { useOpportunityDocuments } from "~/modules/sales/ui/Opportunity/OpportunityDocuments";
+import { getPrivateUrl, path } from "~/utils/path";
 import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
 import { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 

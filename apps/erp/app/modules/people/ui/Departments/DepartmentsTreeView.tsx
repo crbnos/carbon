@@ -17,8 +17,8 @@ import {
 } from "@xyflow/react";
 import { useEffect, useMemo } from "react";
 import "@xyflow/react/dist/style.css";
+import type { DepartmentTreeNode } from "~/modules/people/types";
 import { getLayoutedElements } from "~/modules/settings/ui/Companies/layout-utils";
-import type { DepartmentTreeNode } from "../../types";
 import { DepartmentNode } from "./DepartmentNode";
 
 const nodeTypes: NodeTypes = {

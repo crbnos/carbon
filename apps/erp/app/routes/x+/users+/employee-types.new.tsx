@@ -4,6 +4,8 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
+import type { StoredGrant } from "@carbon/database/access-write";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -13,12 +15,12 @@ import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   // Edit, as `createEmployeeType` asks: the grants are written without RLS.
-  const { client, companyId } = await authorize(request, {
-    "users.employeeTypes": "Edit"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Users.EmployeeTypes.Edit
+  );
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.employeeAccounts,
     feature: "PERMISSIONS"
@@ -38,6 +40,13 @@ export async function action(args: ActionFunctionArgs) {
   });
 }
 
+// Every MES screen, as every role had before MES screens could be hidden.
+const NEW_ROLE_GRANTS: StoredGrant[] = [
+  { module: "Mes", page: null, level: "View" }
+];
+
 export default function NewEmployeeTypesRoute() {
-  return <EmployeeTypeForm initialValues={{ name: "", grants: [] }} />;
+  return (
+    <EmployeeTypeForm initialValues={{ name: "", grants: NEW_ROLE_GRANTS }} />
+  );
 }

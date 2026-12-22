@@ -15,8 +15,8 @@ import type {
   getContractInvoiceSchedule,
   getContractLines,
   getContracts
-} from "../../sales.service";
-import type { ContractInvoiceTotal } from "../../sales.utils";
+} from "~/modules/sales/sales.service";
+import type { ContractInvoiceTotal } from "~/modules/sales/sales.utils";
 
 type Enums = Database["public"]["Enums"];
 

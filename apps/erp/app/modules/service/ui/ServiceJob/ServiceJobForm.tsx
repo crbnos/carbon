@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { SelectControlled, ValidatedForm } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -34,17 +35,17 @@ import {
 } from "~/components/Form";
 import { useCompanyToday, useImageUpload, usePermissions } from "~/hooks";
 import MaintenancePriority from "~/modules/resources/ui/Maintenance/MaintenancePriority";
-import { path } from "~/utils/path";
-import type { ServiceCoverage } from "../../service.models";
+import type { ServiceCoverage } from "~/modules/service/service.models";
 import {
   serviceBillingMethods,
   serviceCoverages,
   serviceJobPriorities,
   serviceJobValidator,
   serviceWorkSites
-} from "../../service.models";
-import type { getServiceJobUnits } from "../../service.service";
-import { WarrantyBadge } from "../ServiceStatus";
+} from "~/modules/service/service.models";
+import type { getServiceJobUnits } from "~/modules/service/service.service";
+import { WarrantyBadge } from "~/modules/service/ui/ServiceStatus";
+import { path } from "~/utils/path";
 import { useCoverageLabels } from "./CoverageBadge";
 import {
   useBillingMethodLabels,
@@ -261,7 +262,9 @@ const ServiceJobForm = ({ initialValues, units }: ServiceJobFormProps) => {
           </VStack>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.has({ "service.jobs": "Create" })}>
+          <Submit
+            isDisabled={!permissions.has(Permissions.Service.Jobs.Create)}
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

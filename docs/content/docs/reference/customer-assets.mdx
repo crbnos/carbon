@@ -16,7 +16,7 @@ The list also shows each unit out on rent on a [rental agreement](/docs/referenc
 **When a serial ships.** Posting a sales order [shipment](/docs/reference/shipments) creates an asset for each <Term id="serial">serial</Term> on its serial-tracked lines. Carbon fills in:
 
 - **Customer** and **Site** come from the sales order. For a <Term>drop shipment</Term>, the site is the delivery's customer location.
-- **Ship Date** is the day the shipment posts.
+- **Ship Date** is the shipment's **"Shipped on"** date.
 - The warranty end dates are the ship date plus the item's warranty months. An item with no months gives an empty date.
 - The asset starts **"In Service"** with source Shipment.
 

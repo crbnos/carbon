@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { isAccountInUse } from "@carbon/database/account-import-reads";
 import { useRouteDialog } from "@carbon/react";
 import { getDatabaseErrorMessage } from "@carbon/utils/errors";
@@ -25,9 +26,10 @@ const IN_USE_MESSAGE =
   "This account is used by documents, journals or default accounts, so it cannot be deleted.";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyGroupId, api } = await authorize(request, {
-    "accounting.chartOfAccounts": "View"
-  });
+  const { companyGroupId, api } = await authorize(
+    request,
+    Permissions.Accounting.ChartOfAccounts.View
+  );
   const { accountId } = params;
   if (!accountId) throw notFound("accountId not found");
 
@@ -58,9 +60,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "accounting.chartOfAccounts": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Accounting.ChartOfAccounts.Full
+  );
 
   const { accountId } = params;
   if (!accountId) {

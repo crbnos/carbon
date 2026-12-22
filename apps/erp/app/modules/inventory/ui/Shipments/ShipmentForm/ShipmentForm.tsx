@@ -19,6 +19,7 @@ import { usePermissions } from "~/hooks";
 import type { shipmentStatusType } from "~/modules/inventory/inventory.models";
 // From the models file, not the module barrel: the barrel re-exports this
 // form, and the cycle left `ShipmentForm` read before it was defined in dev.
+import { Permissions } from "@carbon/database/access";
 import {
   shipmentSourceDocumentType,
   shipmentValidator
@@ -120,8 +121,8 @@ const ShipmentForm = ({ initialValues, status }: ShipmentFormProps) => {
           formId={formId}
           isDisabled={
             isEditing
-              ? !permissions.has({ "inventory.shipments": "Edit" })
-              : !permissions.has({ "inventory.shipments": "Create" })
+              ? !permissions.has(Permissions.Inventory.Shipments.Edit)
+              : !permissions.has(Permissions.Inventory.Shipments.Create)
           }
         >
           <Trans>Save</Trans>

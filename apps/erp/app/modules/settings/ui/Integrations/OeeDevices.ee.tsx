@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Combobox,
@@ -132,7 +133,7 @@ export function OeeDevices({
             mappings={mappings}
             takenWorkCenters={takenWorkCenters}
             workCenters={workCenters}
-            canUpdate={permissions.has({ "settings.integrations": "Edit" })}
+            canUpdate={permissions.has(Permissions.Settings.Integrations.Edit)}
           />
         </>
       )}

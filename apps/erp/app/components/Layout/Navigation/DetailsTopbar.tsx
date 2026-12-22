@@ -19,10 +19,10 @@ import {
 import { useMemo } from "react";
 import type { IconType } from "react-icons";
 import { useNavigate } from "react-router";
+import type { CompactTabItem } from "~/components/Layout/CompactTabRow";
+import { CompactTabRow } from "~/components/Layout/CompactTabRow";
+import { recordFrameSlot, recordTabsSlot } from "~/components/Layout/Panels";
 import { useOptimisticLocation, useUrlParams } from "~/hooks";
-import type { CompactTabItem } from "../CompactTabRow";
-import { CompactTabRow } from "../CompactTabRow";
-import { recordFrameSlot, recordTabsSlot } from "../Panels";
 
 type DetailTopbarProps = {
   links: {

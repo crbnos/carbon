@@ -8,9 +8,12 @@ import { useNumberFormatter } from "@react-aria/i18n";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
+import { BROWSER_ROW_LIMIT } from "~/components/Table/infiniteRowsStore";
+import type {
+  AllMatchingSelection,
+  InfiniteRows
+} from "~/components/Table/types";
 import type { TableJobRefusal } from "~/utils/table-jobs";
-import { BROWSER_ROW_LIMIT } from "../infiniteRowsStore";
-import type { AllMatchingSelection, InfiniteRows } from "../types";
 
 /**
  * What the bar offers when every loaded row is selected and more rows exist:

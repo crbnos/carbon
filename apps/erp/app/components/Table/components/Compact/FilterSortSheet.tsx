@@ -26,10 +26,13 @@ import {
   LuChevronRight
 } from "react-icons/lu";
 import { useFetcher, useLocation } from "react-router";
+import type {
+  ColumnFilter,
+  Option
+} from "~/components/Table/components/Filter/types";
+import { useFilters } from "~/components/Table/components/Filter/useFilters";
+import { useSort } from "~/components/Table/components/Sort/useSort";
 import { useSavedViews } from "~/hooks/useSavedViews";
-import type { ColumnFilter, Option } from "../Filter/types";
-import { useFilters } from "../Filter/useFilters";
-import { useSort } from "../Sort/useSort";
 
 /** The options of one filter column: static, fetched, or a custom picker. */
 function FilterOptions({

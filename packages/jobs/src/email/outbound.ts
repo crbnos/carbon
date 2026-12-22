@@ -111,7 +111,7 @@ export type OutboundDecision =
  * pending employee invite) and its allowlist.
  *
  * Every message to an outside address goes through here: `sendCompanyEmail`
- * and the workflow Gmail step. The `outbound-mail-through-gate` check keeps it
+ * and the workflow Gmail step. The `outbound-mail-through-gate` lint rule keeps it
  * that way.
  *
  * @param sandbox - The company's sandbox rule, when the caller has already

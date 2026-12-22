@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -15,9 +16,10 @@ import { path } from "~/utils/path";
  *  `deleteLease` refuses it, and it is cancelled or terminated instead. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "purchasing.leases": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.Full
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

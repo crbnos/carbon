@@ -2,17 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  refusal,
-  ValidationRefusal,
-  withFailureMessage
-} from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import {
@@ -22,18 +11,29 @@ import {
   getPlanningWeekStartDay,
   type Json
 } from "@carbon/database";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import {
+  anyOf,
+  ITEM_PAGES,
+  tableReadGate,
+  Permissions
+} from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
   purchaseOrderForceDeleteRequestStatus,
   purchaseOrderStatus,
+  purchaseRequisitionStatus,
   supplierQuoteStatus,
   supplierSupplierStatus
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
+import {
+  releasePurchaseRequisitions,
+  reopenOrderedPurchaseRequisitions,
+  syncReceivedPurchaseRequisitions
+} from "@carbon/database/purchase-requisition";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -53,10 +53,22 @@ import {
   decideApprovalRequest,
   openApprovalRequests
 } from "@carbon/ee/approvals/document.server";
+import {
+  ConflictError,
+  ForbiddenError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  refusal,
+  ValidationError,
+  withFailureMessage
+} from "@carbon/errors";
 import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
@@ -136,6 +148,7 @@ import {
   rfqLineDescriptionNote,
   supplierQuoteLineDescriptionNote
 } from "~/modules/shared/shared.models";
+import { customFieldValues } from "~/modules/shared/shared.models";
 import {
   getLocationTimeZone,
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
@@ -145,11 +158,10 @@ import {
   refuseUnlessOwned,
   refuseWithoutEmailDelivery
 } from "~/modules/shared/shared.service";
+import { designatedApproverId } from "~/modules/shared/shared.service";
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { customFieldValues } from "../shared/shared.models";
-import { designatedApproverId } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
   finalizePurchasingRfqAndNotifyPermission,
@@ -235,7 +247,7 @@ export const createPurchasingRfq = defineServiceFn({
   input: purchasingRfqValidator
     .omit({ id: true })
     .extend({ customFields: customFieldsInput.optional() }),
-  permission: { "purchasing.rfqs": "Create" },
+  permission: Permissions.Purchasing.Rfqs.Create,
 
   async run(ctx, { supplierIds, ...rfq }) {
     const companyId = ctx.company.id;
@@ -246,7 +258,7 @@ export const createPurchasingRfq = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert RFQ",
         cause: created.error
       });
@@ -260,7 +272,7 @@ export const createPurchasingRfq = defineServiceFn({
       ctx.auditUserId
     );
     if (suppliers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to assign suppliers",
         cause: suppliers.error
       });
@@ -299,7 +311,7 @@ export const updatePurchasingRfqs = defineServiceFn({
       value: z.array(z.string())
     })
   ]),
-  permission: { "purchasing.rfqs": "Edit" },
+  permission: Permissions.Purchasing.Rfqs.Edit,
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -307,7 +319,7 @@ export const updatePurchasingRfqs = defineServiceFn({
     const statuses = await service.statusesOf(ctx, "purchasingRfq", input.ids);
     if (isServiceError(statuses)) return statuses;
     if (statuses.some(isRfqLocked)) {
-      return new RuleRefusal({ message: "Cannot modify a locked RFQ." });
+      return new RuleError({ message: "Cannot modify a locked RFQ." });
     }
 
     if (input.field === "supplierIds") {
@@ -317,7 +329,7 @@ export const updatePurchasingRfqs = defineServiceFn({
         .in("purchasingRfqId", input.ids)
         .eq("companyId", companyId);
       if (removed.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to update suppliers",
           cause: removed.error
         });
@@ -334,7 +346,7 @@ export const updatePurchasingRfqs = defineServiceFn({
         )
       );
       if (added.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to update suppliers",
           cause: added.error
         });
@@ -343,7 +355,7 @@ export const updatePurchasingRfqs = defineServiceFn({
     }
 
     if (input.field === "rfqDate" && !input.value) {
-      return new ValidationRefusal({ message: "RFQ date is required" });
+      return new ValidationError({ message: "RFQ date is required" });
     }
     const patch: Database["public"]["Tables"]["purchasingRfq"]["Update"] =
       patchOf(input.field, input.value || null);
@@ -357,7 +369,7 @@ export const updatePurchasingRfqs = defineServiceFn({
       .in("id", input.ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the RFQ",
         cause: update.error
       });
@@ -377,7 +389,7 @@ export const updatePurchasingRfqs = defineServiceFn({
  */
 export const cancelPurchasingRfq = defineServiceFn({
   input: z.object({ rfqId: z.string() }),
-  permission: { "purchasing.rfqs": "Edit" },
+  permission: Permissions.Purchasing.Rfqs.Edit,
 
   async run(ctx, { rfqId }) {
     const client = ctx.asCaller.supabase;
@@ -388,7 +400,7 @@ export const cancelPurchasingRfq = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to cancel RFQ",
         cause: update.error
       });
@@ -430,20 +442,15 @@ export const cancelPurchasingRfq = defineServiceFn({
  */
 export const listItemSupplierFiles = defineServiceFn({
   input: z.object({ itemIds: z.array(z.string()) }),
-  permission: {
-    anyOf: [
-      { "purchasing.rfqs": "View" },
-      { "purchasing.supplierQuotes": "View" }
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Purchasing.Rfqs.View,
+    Permissions.Purchasing.SupplierQuotes.View
+  ),
   async run(ctx, { itemIds }) {
     // An item page too: the list is the items' Files tabs. Checked here so
     // the published permission stays the purchasing pages.
-    if (!anyOf(ITEM_PAGES, "View").some((gate) => ctx.can(gate))) {
-      return new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
-    }
+    const lacking = ctx.lacks({ anyOf: anyOf(ITEM_PAGES, "View") });
+    if (lacking) return lacking;
     const files = await service.getItemSupplierFiles(
       ctx.asSystem.supabase,
       ctx.asSystem.pg,
@@ -502,18 +509,18 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       service.getPurchasingRFQLines(client, rfqId)
     ]);
     if (rfq.error)
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load RFQ",
         cause: rfq.error
       });
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load RFQ lines",
         cause: lines.error
       });
     }
     if ((lines.data ?? []).length === 0) {
-      return new RuleRefusal({ message: "No line items found for this RFQ" });
+      return new RuleError({ message: "No line items found for this RFQ" });
     }
 
     const [company, user, sharedFiles] = await Promise.all([
@@ -668,7 +675,7 @@ export const updateSupplierQuotes = defineServiceFn({
     ]),
     value: z.string().nullable()
   }),
-  permission: { "purchasing.supplierQuotes": "Edit" },
+  permission: Permissions.Purchasing.SupplierQuotes.Edit,
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -676,7 +683,7 @@ export const updateSupplierQuotes = defineServiceFn({
     const statuses = await service.statusesOf(ctx, "supplierQuote", ids);
     if (isServiceError(statuses)) return statuses;
     if (statuses.some(isSupplierQuoteLocked)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a locked supplier quote. Reopen it first."
       });
     }
@@ -715,7 +722,7 @@ export const updateSupplierQuotes = defineServiceFn({
           catch: (error) => error
         });
         if (parsed.isErr()) {
-          return new ValidationRefusal({ message: "Invalid expiration date" });
+          return new ValidationError({ message: "Invalid expiration date" });
         }
         expirationDate = parsed.value;
       }
@@ -730,7 +737,7 @@ export const updateSupplierQuotes = defineServiceFn({
         expirationDate: expirationDate ? expirationDate.toString() : null
       };
     } else if (field === "quotedDate" && !value) {
-      return new ValidationRefusal({ message: "Quoted date is required" });
+      return new ValidationError({ message: "Quoted date is required" });
     } else {
       patch = patchOf(field, value ? value : null);
     }
@@ -738,7 +745,7 @@ export const updateSupplierQuotes = defineServiceFn({
     if (patch.currencyCode) {
       const rate = await getExchangeRate(client, companyId, patch.currencyCode);
       if (rate.error) {
-        return new RuleRefusal({
+        return new RuleError({
           message: rate.error.message,
           cause: rate.error
         });
@@ -748,7 +755,7 @@ export const updateSupplierQuotes = defineServiceFn({
 
     const update = await write(patch);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the quote",
         cause: update.error
       });
@@ -769,7 +776,7 @@ export const updateSupplierQuotes = defineServiceFn({
  */
 export const finalizeSupplierQuoteWithLink = defineServiceFn({
   input: z.object({ supplierQuoteId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "Create" },
+  permission: Permissions.Purchasing.SupplierQuotes.Create,
 
   async run(ctx, { supplierQuoteId }) {
     const client = ctx.asSystem.supabase;
@@ -782,7 +789,7 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
 
     const quote = await service.getSupplierQuote(client, supplierQuoteId);
     if (quote.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get supplier quote",
         cause: quote.error
       });
@@ -795,7 +802,7 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
       kind: "supplier",
       id: quote.data.supplierId
     });
-    if (contactRule) return new RuleRefusal({ message: contactRule });
+    if (contactRule) return new RuleError({ message: contactRule });
 
     const link = await service.supplierQuoteLink(ctx, {
       ...quote.data,
@@ -845,7 +852,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
   input: supplierQuoteFinalizeValidator.safeExtend({
     supplierQuoteId: z.string()
   }),
-  permission: { "purchasing.supplierQuotes": "Create" },
+  permission: Permissions.Purchasing.SupplierQuotes.Create,
 
   async run(
     ctx,
@@ -865,7 +872,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
     if (owned) return owned;
 
     if (notification === "Email" && !supplierContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Supplier contact is required for email"
       });
     }
@@ -879,7 +886,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
         companyId
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "The supplier contact has no email address. Pick another contact, or send without email."
       });
@@ -887,7 +894,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
     const quote = await service.getSupplierQuote(client, supplierQuoteId);
     if (quote.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get supplier quote",
         cause: quote.error
       });
@@ -901,7 +908,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
     const lines = await service.getSupplierQuoteLines(client, supplierQuoteId);
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load supplier quote lines",
         cause: lines.error
       });
@@ -925,7 +932,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       partFiles ? sharedFiles.map((file) => file.path) : undefined
     );
     if (send.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to send supplier quote",
         cause: send.error
       });
@@ -933,7 +940,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
     if (notification !== "Email") return { supplierQuoteId };
     if (!supplierContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Supplier contact is required for email"
       });
     }
@@ -944,7 +951,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       getUser(client, userId)
     ]);
     if (!company.data || !contact.data?.contact || !user.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to send email",
         cause: company.error ?? contact.error ?? user.error
       });
@@ -998,7 +1005,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
           companyId
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to send email", cause })
+        new InternalError({ message: "Failed to send email", cause })
     });
     if (sent.isErr()) return sent.error;
     return { supplierQuoteId };
@@ -1066,13 +1073,13 @@ export const submitDigitalSupplierQuote = defineServiceFn({
         .eq("companyId", companyId)
         .in("id", lineIds);
       if (owned.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the quote lines",
           cause: owned.error
         });
       }
       if (owned.data.length !== lineIds.length) {
-        return new ValidationRefusal({
+        return new ValidationError({
           message: "Invalid selected lines data"
         });
       }
@@ -1088,7 +1095,7 @@ export const submitDigitalSupplierQuote = defineServiceFn({
             .in("supplierQuoteLineId", lineIds)
         : { data: [], error: null };
     if (existing.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to save quote prices",
         cause: existing.error
       });
@@ -1121,7 +1128,7 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       }))
     });
     if (taxes.error !== null)
-      return new ValidationRefusal({ message: taxes.error });
+      return new ValidationError({ message: taxes.error });
 
     const now = datetime.timestamp();
     const userId = quote.createdBy;
@@ -1152,7 +1159,7 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     // ponytail: one write per price, as the page always did; batch if quotes grow large.
     const failed = (await Promise.all(writes)).find((write) => write.error);
     if (failed?.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to save quote prices",
         cause: failed.error
       });
@@ -1175,13 +1182,13 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       .in("status", supplierQuoteStatus.from("Active"))
       .select("id");
     if (submitted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to submit the quote",
         cause: submitted.error
       });
     }
     if (submitted.data.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: supplierQuoteStatus.refusal(quote.status, "Active")
       });
     }
@@ -1252,13 +1259,13 @@ export const declineDigitalSupplierQuote = defineServiceFn({
       .in("status", supplierQuoteStatus.from("Declined"))
       .select("id");
     if (declined.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to decline the quote",
         cause: declined.error
       });
     }
     if (declined.data.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: supplierQuoteStatus.refusal(quote.status, "Declined")
       });
     }
@@ -1295,7 +1302,7 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
         .select("id")
     );
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update notes",
         cause: updated.error
       });
@@ -1318,7 +1325,7 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
  */
 export const requestSupplierApproval = defineServiceFn({
   input: z.object({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
 
   async run(ctx, { supplierId }) {
     const companyId = ctx.company.id;
@@ -1333,13 +1340,13 @@ export const requestSupplierApproval = defineServiceFn({
       userId
     });
     if (opened.status === "not-required") {
-      return new RuleRefusal({ message: "Suppliers do not require approval" });
+      return new RuleError({ message: "Suppliers do not require approval" });
     }
     if (opened.status !== "opened") {
-      return new InternalFailure({ message: "Failed to submit for approval" });
+      return new InternalError({ message: "Failed to submit for approval" });
     }
     if (opened.requested.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "An approval request already exists for this supplier"
       });
     }
@@ -1358,7 +1365,7 @@ export const requestSupplierApproval = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message:
           "The approval request is open, but the supplier could not be set Pending",
         cause: update.error
@@ -1398,7 +1405,7 @@ export const requestSupplierApproval = defineServiceFn({
  */
 export const deactivateSupplier = defineServiceFn({
   input: z.object({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
 
   async run(ctx, { supplierId }) {
     const companyId = ctx.company.id;
@@ -1411,7 +1418,7 @@ export const deactivateSupplier = defineServiceFn({
       ctx.auditUserId
     );
     if (!canApprove) {
-      return new ForbiddenRefusal({
+      return new ForbiddenError({
         message: "You do not have permission to deactivate this supplier"
       });
     }
@@ -1430,7 +1437,7 @@ export const deactivateSupplier = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to deactivate the supplier",
         cause: update.error
       });
@@ -1451,7 +1458,7 @@ export const deactivateSupplier = defineServiceFn({
  */
 export const decideSupplierApproval = defineServiceFn({
   input: approvalDecisionValidator.extend({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
 
   async run(ctx, { supplierId, approvalRequestId, decision, notes }) {
     const companyId = ctx.company.id;
@@ -1537,7 +1544,7 @@ export const updateReturnOrders = defineServiceFn({
     field: z.enum(["supplierId", "currencyCode", ...returnOrderTextFields]),
     value: z.string().nullable()
   }),
-  permission: { "purchasing.returns": "Edit" },
+  permission: Permissions.Purchasing.Returns.Edit,
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -1545,7 +1552,7 @@ export const updateReturnOrders = defineServiceFn({
     const statuses = await service.statusesOf(ctx, "purchaseReturnOrder", ids);
     if (isServiceError(statuses)) return statuses;
     if (statuses.some(isPurchaseReturnOrderLocked)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a completed or cancelled return order."
       });
     }
@@ -1563,7 +1570,7 @@ export const updateReturnOrders = defineServiceFn({
         if (currencyCode) {
           const rate = await getExchangeRate(client, companyId, currencyCode);
           if (rate.error)
-            return new RuleRefusal({
+            return new RuleError({
               message: rate.error.message,
               cause: rate.error
             });
@@ -1574,15 +1581,15 @@ export const updateReturnOrders = defineServiceFn({
       // Missing rate = refusal, never a stale rate or 1.
       const rate = await getExchangeRate(client, companyId, value);
       if (rate.error)
-        return new RuleRefusal({
+        return new RuleError({
           message: rate.error.message,
           cause: rate.error
         });
       patch = { currencyCode: value, exchangeRate: rate.data };
     } else if (field === "currencyCode") {
-      return new ValidationRefusal({ message: "Currency is required" });
+      return new ValidationError({ message: "Currency is required" });
     } else if (field === "orderDate" && !value) {
-      return new ValidationRefusal({ message: "Order date is required" });
+      return new ValidationError({ message: "Order date is required" });
     } else {
       patch = patchOf(field, value ? value : null);
     }
@@ -1597,7 +1604,7 @@ export const updateReturnOrders = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the return order",
         cause: update.error
       });
@@ -1618,7 +1625,7 @@ export const updateReturnOrders = defineServiceFn({
  */
 export const cancelReturnOrder = defineServiceFn({
   input: z.object({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "Edit" },
+  permission: Permissions.Purchasing.Returns.Edit,
 
   async run(ctx, { purchaseReturnOrderId }) {
     const cancelled = await Result.tryPromise({
@@ -1648,7 +1655,7 @@ export const cancelReturnOrder = defineServiceFn({
  */
 export const reopenReturnOrder = defineServiceFn({
   input: z.object({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "Edit" },
+  permission: Permissions.Purchasing.Returns.Edit,
 
   async run(ctx, { purchaseReturnOrderId }) {
     const reopened = await Result.tryPromise({
@@ -1688,7 +1695,7 @@ const returnOrderLineInput = purchaseReturnOrderLineValidator
  */
 export const addReturnOrderLine = defineServiceFn({
   input: returnOrderLineInput,
-  permission: { "purchasing.returns": "Create" },
+  permission: Permissions.Purchasing.Returns.Create,
 
   async run(ctx, { trackedEntityIds, ...line }) {
     const client = ctx.asCaller.supabase;
@@ -1698,12 +1705,12 @@ export const addReturnOrderLine = defineServiceFn({
 
     const order = await service.getPurchaseReturnOrder(client, orderId);
     if (isPurchaseReturnOrderLocked(order.data?.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot add lines to a completed or cancelled return order."
       });
     }
     if (order.data?.status !== "Draft") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Lines can only be added while the return order is Draft"
       });
     }
@@ -1714,7 +1721,7 @@ export const addReturnOrderLine = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create return order line",
         cause: created.error
       });
@@ -1775,7 +1782,7 @@ export const addReturnOrderLine = defineServiceFn({
         userId
       );
       if (set.error) {
-        return new InternalFailure({
+        return new InternalError({
           message:
             "The line was added, but its tracked entities could not be set",
           cause: set.error
@@ -1802,7 +1809,7 @@ export const addReturnOrderLine = defineServiceFn({
  */
 export const updateReturnOrderLine = defineServiceFn({
   input: returnOrderLineInput.extend({ lineId: z.string() }),
-  permission: { "purchasing.returns": "Edit" },
+  permission: Permissions.Purchasing.Returns.Edit,
 
   async run(ctx, { lineId, trackedEntityIds, ...line }) {
     const client = ctx.asCaller.supabase;
@@ -1811,7 +1818,7 @@ export const updateReturnOrderLine = defineServiceFn({
 
     const order = await service.getPurchaseReturnOrder(client, orderId);
     if (isPurchaseReturnOrderLocked(order.data?.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a completed or cancelled return order."
       });
     }
@@ -1825,7 +1832,7 @@ export const updateReturnOrderLine = defineServiceFn({
       .eq("companyId", companyId)
       .single();
     if (existing.error || existing.data.purchaseReturnOrderId !== orderId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This line does not belong to this return order"
       });
     }
@@ -1833,7 +1840,7 @@ export const updateReturnOrderLine = defineServiceFn({
     if (order.data?.status !== "Draft") {
       const locked = lockedReturnLineField(line, existing.data);
       if (locked) {
-        return new RuleRefusal({
+        return new RuleError({
           message: `${locked} is locked after confirmation`
         });
       }
@@ -1845,7 +1852,7 @@ export const updateReturnOrderLine = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update return order line",
         cause: update.error
       });
@@ -1859,7 +1866,7 @@ export const updateReturnOrderLine = defineServiceFn({
       ctx.auditUserId
     );
     if (set.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to set tracked entities",
         cause: set.error
       });
@@ -1884,7 +1891,7 @@ export const updateReturnOrderLine = defineServiceFn({
  */
 export const activateLease = defineServiceFn({
   input: z.object({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "Edit" },
+  permission: Permissions.Purchasing.Leases.Edit,
 
   async run(ctx, { leaseId }) {
     const refused = await service.postLease(
@@ -1909,7 +1916,7 @@ export const activateLease = defineServiceFn({
  */
 export const cancelLease = defineServiceFn({
   input: z.object({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "Edit" },
+  permission: Permissions.Purchasing.Leases.Edit,
 
   async run(ctx, { leaseId }) {
     const refused = await service.postLease(
@@ -1935,7 +1942,7 @@ export const cancelLease = defineServiceFn({
  */
 export const modifyLease = defineServiceFn({
   input: leaseModifyValidator.safeExtend({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "Edit" },
+  permission: Permissions.Purchasing.Leases.Edit,
 
   async run(ctx, { leaseId, notes, ...terms }) {
     const refused = await service.postLease(
@@ -1963,7 +1970,7 @@ export const terminateLeaseLine = defineServiceFn({
     leaseId: z.string(),
     leaseLineId: z.string()
   }),
-  permission: { "purchasing.leases": "Edit" },
+  permission: Permissions.Purchasing.Leases.Edit,
 
   async run(ctx, { leaseId, leaseLineId, notes, ...terms }) {
     const refused = await service.postLease(
@@ -1997,7 +2004,7 @@ export const purchaseLeaseLine = defineServiceFn({
     leaseId: z.string(),
     leaseLineId: z.string()
   }),
-  permission: { "purchasing.leases": "Edit" },
+  permission: Permissions.Purchasing.Leases.Edit,
 
   async run(ctx, { leaseId, leaseLineId, notes, ...terms }) {
     const refused = await service.postLease(
@@ -2028,7 +2035,7 @@ export const overrideLeaseLineClassification = defineServiceFn({
     leaseId: z.string(),
     leaseLineId: z.string()
   }),
-  permission: { "accounting.leases": "Edit" },
+  permission: Permissions.Accounting.Leases.Edit,
 
   async run(ctx, { leaseId, leaseLineId, classification, reason }) {
     const refused = await service.writeClassificationOverride(ctx, {
@@ -2051,7 +2058,7 @@ export const overrideLeaseLineClassification = defineServiceFn({
  */
 export const removeLeaseLineClassificationOverride = defineServiceFn({
   input: z.object({ leaseId: z.string(), leaseLineId: z.string() }),
-  permission: { "accounting.leases": "Edit" },
+  permission: Permissions.Accounting.Leases.Edit,
 
   async run(ctx, { leaseId, leaseLineId }) {
     const refused = await service.writeClassificationOverride(ctx, {
@@ -2109,7 +2116,7 @@ export const updatePurchaseOrders = defineServiceFn({
     ]),
     value: z.string().nullable()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, { ids, field, value }) {
     // One edit of these orders at a time: an exchange rate that sends an
@@ -2128,7 +2135,7 @@ export const updatePurchaseOrders = defineServiceFn({
         const refusal = statuses
           .map(purchaseOrderPromisedDateRefusal)
           .find((message) => message !== null);
-        if (refusal) return new RuleRefusal({ message: refusal });
+        if (refusal) return new RuleError({ message: refusal });
       } else if (field !== "deliveryDate") {
         const statuses = await service.statusesOf(ctx, "purchaseOrder", ids);
         if (isServiceError(statuses)) return statuses;
@@ -2140,11 +2147,11 @@ export const updatePurchaseOrders = defineServiceFn({
             })
           )
           .find((message) => message !== null);
-        if (refusal) return new RuleRefusal({ message: refusal });
+        if (refusal) return new RuleError({ message: refusal });
       }
 
       const failed = (error: unknown) =>
-        new InternalFailure({
+        new InternalError({
           message: "Failed to update the purchase order",
           cause: error
         });
@@ -2198,7 +2205,7 @@ export const updatePurchaseOrders = defineServiceFn({
           if (currencyCode) {
             const rate = await getExchangeRate(client, companyId, currencyCode);
             if (rate.error)
-              return new RuleRefusal({
+              return new RuleError({
                 message: rate.error.message,
                 cause: rate.error
               });
@@ -2208,7 +2215,7 @@ export const updatePurchaseOrders = defineServiceFn({
       } else if (field === "currencyCode" && value) {
         const rate = await getExchangeRate(client, companyId, value);
         if (rate.error)
-          return new RuleRefusal({
+          return new RuleError({
             message: rate.error.message,
             cause: rate.error
           });
@@ -2216,7 +2223,7 @@ export const updatePurchaseOrders = defineServiceFn({
       } else if (field === "exchangeRate") {
         const exchangeRate = value?.trim() ? Number(value) : null;
         if (exchangeRate !== null && !Number.isFinite(exchangeRate)) {
-          return new ValidationRefusal({
+          return new ValidationError({
             message: "Exchange rate must be a number"
           });
         }
@@ -2307,7 +2314,7 @@ export const updatePurchaseOrderLineDate = defineServiceFn({
     field: z.enum(purchaseOrderLineDateFields),
     value: z.string().refine(isIsoDate, "Use a YYYY-MM-DD date").nullable()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, { lineId, field, value }) {
     const companyId = ctx.company.id;
@@ -2324,10 +2331,10 @@ export const updatePurchaseOrderLineDate = defineServiceFn({
       .where("purchaseOrderLine.companyId", "=", companyId)
       .executeTakeFirst();
     if (!line)
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
 
     const refusal = purchaseOrderLineDateRefusal(field, line);
-    if (refusal) return new RuleRefusal({ message: refusal });
+    if (refusal) return new RuleError({ message: refusal });
 
     await db
       .updateTable("purchaseOrderLine")
@@ -2369,7 +2376,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, { id, customFields, ...delivery }) {
     const companyId = ctx.company.id;
@@ -2410,7 +2417,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
       });
       if (saved.isErr()) {
         return saved.error.category === "internal"
-          ? new InternalFailure({
+          ? new InternalError({
               message: "Failed to update purchase order delivery",
               cause: saved.error.cause
             })
@@ -2436,7 +2443,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
  */
 export const deletePurchaseOrders = defineServiceFn({
   input: z.object({ purchaseOrderIds: z.array(z.string()).min(1) }),
-  permission: { "purchasing.purchaseOrders": "Full" },
+  permission: Permissions.Purchasing.PurchaseOrders.Full,
 
   async run(ctx, { purchaseOrderIds }) {
     const system = ctx.asSystem.supabase;
@@ -2453,7 +2460,7 @@ export const deletePurchaseOrders = defineServiceFn({
         .order("id")
     );
     if (orders.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase orders",
         cause: orders.error
       });
@@ -2477,7 +2484,7 @@ export const deletePurchaseOrders = defineServiceFn({
           )
         : null;
     if (pending?.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the approval requests",
         cause: pending.error
       });
@@ -2509,9 +2516,9 @@ export const deletePurchaseOrders = defineServiceFn({
 
     if (deletable.length === 0) {
       if (!refused)
-        return new NotFoundRefusal({ message: "Purchase order not found" });
+        return new NotFoundError({ message: "Purchase order not found" });
       if (refused.refusal === "status") {
-        return new RuleRefusal({
+        return new RuleError({
           message: `Cannot delete purchase order with status "${refused.status ?? "unknown"}". Only Draft, Planned, or Needs Approval (if you're the requester) purchase orders can be deleted.`
         });
       }
@@ -2524,7 +2531,7 @@ export const deletePurchaseOrders = defineServiceFn({
         },
         userId
       );
-      return new ForbiddenRefusal({
+      return new ForbiddenError({
         message: isApprover
           ? "Please reject the approval request instead of deleting"
           : "You do not have permission to delete this purchase order"
@@ -2538,10 +2545,13 @@ export const deletePurchaseOrders = defineServiceFn({
       (order) => order.status!
     );
     // One transaction: a delete that fails (an invoice line still names the
-    // order) must leave its approval requests pending.
+    // order) must leave its approval requests pending. The orders still in the
+    // status they were checked in are locked first, so requisitions are
+    // reopened only for orders that go.
     const removed = await ctx.transaction(async (tx) => {
-      const rows = await tx.asSystem.pg
-        .deleteFrom("purchaseOrder")
+      const locked = await tx.asSystem.pg
+        .selectFrom("purchaseOrder")
+        .select("id")
         .where("companyId", "=", companyId)
         .where((eb) =>
           eb.or(
@@ -2557,6 +2567,21 @@ export const deletePurchaseOrders = defineServiceFn({
             )
           )
         )
+        .orderBy("id")
+        .forUpdate()
+        .execute();
+      if (locked.length === 0) return [];
+      const purchaseOrderIds = locked.map((order) => order.id);
+      await releasePurchaseRequisitions(tx.asSystem.pg, {
+        companyId,
+        userId,
+        at: datetime.timestamp(),
+        purchaseOrderIds
+      });
+      const rows = await tx.asSystem.pg
+        .deleteFrom("purchaseOrder")
+        .where("companyId", "=", companyId)
+        .where("id", "in", purchaseOrderIds)
         .returning(["id", "status"])
         .execute();
       await service.cancelPendingApprovals(tx.asSystem.pg, {
@@ -2570,7 +2595,7 @@ export const deletePurchaseOrders = defineServiceFn({
     });
     if (removed.isErr()) {
       return removed.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to delete purchase orders",
             cause: removed.error.cause
           })
@@ -2612,7 +2637,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
     confirmation: z.string(),
     approverId: z.string().optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Full" },
+  permission: Permissions.Purchasing.PurchaseOrders.Full,
 
   async run(ctx, { purchaseOrderId, reason, confirmation, approverId }) {
     const db = ctx.asSystem.pg;
@@ -2625,19 +2650,19 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       userId
     );
     if (!isAdmin)
-      return new ForbiddenRefusal({ message: NOT_ADMIN_FORCE_DELETE });
+      return new ForbiddenError({ message: NOT_ADMIN_FORCE_DELETE });
     const notified = forceDeleteNotifiedApproverIds(
       approverIds,
       userId,
       approverId
     );
     if (!notified) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE
       });
     }
     if (notified.length === 0) {
-      return new RuleRefusal({ message: FORCE_DELETE_NO_APPROVER_MESSAGE });
+      return new RuleError({ message: FORCE_DELETE_NO_APPROVER_MESSAGE });
     }
 
     const order = await db
@@ -2647,12 +2672,12 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!order)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
 
     if (
       !isPurchaseOrderForceDeleteConfirmed(confirmation, order.purchaseOrderId)
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: `Type ${order.purchaseOrderId} to confirm the force delete`
       });
     }
@@ -2663,7 +2688,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
         purchaseOrderId
       })
     );
-    if (blocked) return new RuleRefusal({ message: blocked });
+    if (blocked) return new RuleError({ message: blocked });
 
     // What approving would refuse anyway, refused now.
     const receipts = await service.getPurchaseOrderForceDeleteReceipts(db, {
@@ -2677,7 +2702,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
         receipts
       }
     );
-    if (receiptRefusal) return new RuleRefusal({ message: receiptRefusal });
+    if (receiptRefusal) return new RuleError({ message: receiptRefusal });
 
     const opened = await ctx.transaction(async (tx) => {
       const request = await tx.asSystem.pg
@@ -2708,17 +2733,17 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
     });
     if (opened.isErr()) {
       return classify(opened.error.cause)?.kind === "duplicate"
-        ? new ConflictRefusal({
+        ? new ConflictError({
             message:
               "A force delete of this purchase order is already waiting for approval"
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to request the force delete",
             cause: opened.error.cause
           });
     }
     if (!opened.value) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to request the force delete"
       });
     }
@@ -2789,7 +2814,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
     decision: z.enum(["approve", "reject"]),
     notes: z.string().optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Full" },
+  permission: Permissions.Purchasing.PurchaseOrders.Full,
 
   async run(ctx, { requestId, decision, notes }) {
     const companyId = ctx.company.id;
@@ -2809,7 +2834,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         }
       );
     if (!isAdmin)
-      return new ForbiddenRefusal({ message: NOT_ADMIN_FORCE_DELETE });
+      return new ForbiddenError({ message: NOT_ADMIN_FORCE_DELETE });
 
     // Step 1 (approve): void the receipts, each in its own posting. Checked
     // first, so a caller who may not decide this request voids nothing; the
@@ -2845,7 +2870,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           .executeTakeFirst();
       const pending = await readPending();
       if (!pending) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
@@ -2856,14 +2881,14 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         userId,
         approverIds
       });
-      if (refusal) return new RuleRefusal({ message: refusal });
+      if (refusal) return new RuleError({ message: refusal });
       const claimed = await service.claimPurchaseOrderForceDeleteRequest(
         system,
         { companyId, requestId, userId }
       );
       if (!claimed) {
         const current = (await readPending()) ?? pending;
-        return new RuleRefusal({
+        return new RuleError({
           message:
             purchaseOrderForceDeleteApprovalRefusal({
               status: current.status,
@@ -2901,10 +2926,10 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
               }
               await release();
               return voided.error.status < 500
-                ? new RuleRefusal({
+                ? new RuleError({
                     message: `${receipt.readableId} could not be reversed: ${voided.error.message}`
                   })
-                : new InternalFailure({
+                : new InternalError({
                     message: `Failed to reverse ${receipt.readableId}`,
                     cause: voided.error
                   });
@@ -2946,13 +2971,13 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!request) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
       if (decision === "approve") {
         if (request.status !== "Approving" || request.decidedBy !== userId) {
-          return new ConflictRefusal({
+          return new ConflictError({
             message:
               "This force delete request is no longer being approved by you"
           });
@@ -2965,7 +2990,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           userId,
           approverIds
         });
-        if (refusal) return new RuleRefusal({ message: refusal });
+        if (refusal) return new RuleError({ message: refusal });
       }
 
       const approval = await db
@@ -2978,7 +3003,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!approval) {
-        return new ConflictRefusal({
+        return new ConflictError({
           message: "This force delete request is no longer waiting for approval"
         });
       }
@@ -2997,7 +3022,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
               .executeTakeFirst()
           : undefined;
         if (!purchaseOrderId || !order) {
-          return new ConflictRefusal({
+          return new ConflictError({
             message: "This purchase order no longer exists"
           });
         }
@@ -3020,7 +3045,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           afterVoid: true
         });
         if (reversible.refusal !== null) {
-          return new RuleRefusal({ message: reversible.refusal });
+          return new RuleError({ message: reversible.refusal });
         }
         const plan = reversible.plan;
         const adjusted = await Result.tryPromise({
@@ -3045,9 +3070,9 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             isServiceError(adjusted.error) &&
             adjusted.error.category === "validation"
           ) {
-            return new RuleRefusal({ message: adjusted.error.message });
+            return new RuleError({ message: adjusted.error.message });
           }
-          return new InternalFailure({
+          return new InternalError({
             message: "Cannot force delete",
             cause: adjusted.error
           });
@@ -3072,7 +3097,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             purchaseOrderId
           })
         );
-        if (blocked) return new RuleRefusal({ message: blocked });
+        if (blocked) return new RuleError({ message: blocked });
       }
 
       await db
@@ -3114,6 +3139,12 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         await service.cancelPendingApprovals(db, {
           companyId,
           userId,
+          purchaseOrderIds: [request.purchaseOrderId]
+        });
+        await releasePurchaseRequisitions(db, {
+          companyId,
+          userId,
+          at: now,
           purchaseOrderIds: [request.purchaseOrderId]
         });
         await db
@@ -3163,7 +3194,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
  */
 export const cancelPurchaseOrderForceDelete = defineServiceFn({
   input: z.object({ requestId: z.string().min(1) }),
-  permission: { "purchasing.purchaseOrders": "Full" },
+  permission: Permissions.Purchasing.PurchaseOrders.Full,
 
   async run(ctx, { requestId }) {
     const companyId = ctx.company.id;
@@ -3189,7 +3220,7 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!request) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
@@ -3274,7 +3305,7 @@ export const reopenPurchaseOrder = defineServiceFn({
     status: z.enum(PURCHASE_ORDER_REOPEN_STATUSES),
     createRevision: z.boolean().default(false)
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, { purchaseOrderId, status, createRevision }) {
     const companyId = ctx.company.id;
@@ -3287,13 +3318,13 @@ export const reopenPurchaseOrder = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order",
         cause: current.error
       });
     }
     if (!current.data)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     const currentStatus = current.data.status;
 
     // Checked BEFORE the approvals are cancelled below: a request about to
@@ -3306,18 +3337,13 @@ export const reopenPurchaseOrder = defineServiceFn({
         orderDate: current.data.orderDate
       })
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a released purchase order can be revised"
       });
     }
-    if (
-      isPurchaseOrderLocked(currentStatus) &&
-      !ctx.can({ "purchasing.purchaseOrders": "Full" })
-    ) {
-      return new ForbiddenRefusal({
-        message:
-          "Reopening a released purchase order needs permission to delete purchase orders"
-      });
+    if (isPurchaseOrderLocked(currentStatus)) {
+      const lacking = ctx.lacks(Permissions.Purchasing.PurchaseOrders.Full);
+      if (lacking) return lacking;
     }
 
     if (currentStatus === "Needs Approval") {
@@ -3331,7 +3357,7 @@ export const reopenPurchaseOrder = defineServiceFn({
         .limit(1)
         .maybeSingle();
       if (latest.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the approval requests",
           cause: latest.error
         });
@@ -3351,7 +3377,7 @@ export const reopenPurchaseOrder = defineServiceFn({
           userId
         ))
       ) {
-        return new ForbiddenRefusal({
+        return new ForbiddenError({
           message: "You do not have permission to reopen this purchase order"
         });
       }
@@ -3374,7 +3400,7 @@ export const reopenPurchaseOrder = defineServiceFn({
           updatedBy: userId
         });
         return rows === 0
-          ? new RuleRefusal({
+          ? new RuleError({
               message: purchaseOrderStatus.refusal(currentStatus, status)
             })
           : false;
@@ -3386,14 +3412,14 @@ export const reopenPurchaseOrder = defineServiceFn({
         status
       });
       return rows === 0
-        ? new ConflictRefusal({
+        ? new ConflictError({
             message: "Only a released purchase order can be revised"
           })
         : true;
     });
     if (reopened.isErr()) {
       return reopened.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: createRevision
               ? "Failed to create revision"
               : "Failed to update purchasing order status",
@@ -3402,6 +3428,12 @@ export const reopenPurchaseOrder = defineServiceFn({
         : reopened.error;
     }
 
+    // A closed order's partly received requisitions were Received.
+    if (currentStatus === "Closed") {
+      await service.syncPurchaseRequisitionsReceived(ctx, {
+        purchaseOrderIds: [purchaseOrderId]
+      });
+    }
     if (reopened.value) return { purchaseOrderId, status, revision: true };
 
     // Planned makes the lines MRP supply. An order that already was supply
@@ -3433,7 +3465,7 @@ export const reopenPurchaseOrder = defineServiceFn({
 export const closePurchaseOrderAndApprovals = defineServiceFn({
   input: z.object({ purchaseOrderId: z.string() }),
   // The status write runs as the system: update is what RLS demanded of it.
-  permission: { "purchasing.purchaseOrders": "Full" },
+  permission: Permissions.Purchasing.PurchaseOrders.Full,
 
   async run(ctx, { purchaseOrderId }) {
     const owned = await refuseUnlessOwned(ctx, "purchaseOrder", {
@@ -3456,28 +3488,42 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
         updatedBy: ctx.auditUserId
       });
       if (rows === 0) {
-        return new RuleRefusal({
+        return new RuleError({
           message: purchaseOrderStatus.refusal(null, "Closed")
         });
       }
-      return requests.length;
+      // Nothing more comes in: what came is Received, the rest is back in
+      // the buyer queue.
+      const requisitions = {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        at: datetime.timestamp(),
+        purchaseOrderIds: [purchaseOrderId]
+      };
+      const received = await syncReceivedPurchaseRequisitions(
+        tx.asSystem.pg,
+        requisitions
+      );
+      await reopenOrderedPurchaseRequisitions(tx.asSystem.pg, requisitions);
+      return { approvals: requests.length, received };
     });
     if (closed.isErr()) {
       return closed.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to update purchasing order status",
             cause: closed.error.cause
           })
         : closed.error;
     }
 
-    if (closed.value) {
+    if (closed.value.approvals) {
       logger.info("Cancelled pending approval requests when closing", {
         companyId: ctx.company.id,
         purchaseOrderId,
-        count: closed.value
+        count: closed.value.approvals
       });
     }
+    await service.raisePurchaseRequisitionsReceived(ctx, closed.value.received);
     return { purchaseOrderId };
   }
 });
@@ -3530,7 +3576,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     }),
   // Submitting for approval writes as the system: update is what RLS
   // demanded of that status write.
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, { purchaseOrderId, notification, supplierContact, cc, bcc }) {
     if (notification === "Email") {
@@ -3546,13 +3592,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       purchaseOrderId
     );
     if (purchaseOrder.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get purchase order",
         cause: purchaseOrder.error
       });
     }
     if (purchaseOrder.data.companyId !== companyId) {
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     }
 
     const line = await ctx.asSystem.pg
@@ -3563,14 +3609,14 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       .limit(1)
       .executeTakeFirst();
     if (!line) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Add at least one line before you finalize this purchase order."
       });
     }
 
     if (notification === "Email" && !supplierContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Supplier contact is required for email"
       });
     }
@@ -3584,7 +3630,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         companyId
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "The supplier contact has no email address. Pick another contact, or send without email."
       });
@@ -3595,13 +3641,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       companyId,
       { kind: "supplier", id: purchaseOrder.data.supplierId }
     );
-    if (contactRule) return new RuleRefusal({ message: contactRule });
+    if (contactRule) return new RuleError({ message: contactRule });
 
     const promisedDateRule = await service.requiredPromisedDateRefusal(
       ctx,
       purchaseOrderId
     );
-    if (promisedDateRule) return new RuleRefusal({ message: promisedDateRule });
+    if (promisedDateRule) return new RuleError({ message: promisedDateRule });
 
     if (
       purchaseOrder.data.supplierId &&
@@ -3612,7 +3658,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         purchaseOrder.data.supplierId
       );
       if (supplier.data?.status !== "Active") {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Cannot finalize: supplier is not approved (Active)"
         });
       }
@@ -3666,27 +3712,23 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       .where("purchaseOrderId", "=", purchaseOrderId)
       .where("projectId", "is not", null)
       .execute();
-    const budget = await checkProjectBudget(
-      ctx.asSystem.pg,
-      ctx.asCaller.supabase,
-      {
-        companyId,
-        source: "purchase",
-        charges: projectLines.map((line) => ({
-          projectId: line.projectId as string,
-          projectElementId: line.projectElementId,
-          amount:
-            Math.max(
-              0,
-              Number(line.purchaseQuantity ?? 0) -
-                Number(line.quantityReceived ?? 0)
-            ) * Number(line.unitPrice ?? 0),
-          excludePurchaseOrderLineIds: [line.id]
-        }))
-      }
-    );
+    const budget = await checkProjectBudget(ctx.asSystem.pg, {
+      companyId,
+      source: "purchase",
+      charges: projectLines.map((line) => ({
+        projectId: line.projectId as string,
+        projectElementId: line.projectElementId,
+        amount:
+          Math.max(
+            0,
+            Number(line.purchaseQuantity ?? 0) -
+              Number(line.quantityReceived ?? 0)
+          ) * Number(line.unitPrice ?? 0),
+        excludePurchaseOrderLineIds: [line.id]
+      }))
+    });
     if (budget.status === "block")
-      return new RuleRefusal({ message: budget.message });
+      return new RuleError({ message: budget.message });
     const budgetWarning = budget.status === "warn" ? budget.message : null;
 
     // The PDF, the email and the prices wait for the approval. The order is
@@ -3708,13 +3750,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       if (submitted.isErr()) {
         const { category, cause } = submitted.error;
         if (category === "validation") {
-          return new RuleRefusal({
+          return new RuleError({
             message: submitted.error.message,
             cause: submitted.error
           });
         }
         return category === "internal"
-          ? new InternalFailure({
+          ? new InternalError({
               message: "Failed to submit the purchase order for approval",
               cause
             })
@@ -3767,11 +3809,11 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     if (finalize.error) {
       return isServiceError(finalize.error) &&
         finalize.error.category === "validation"
-        ? new RuleRefusal({
+        ? new RuleError({
             message: finalize.error.message,
             cause: finalize.error
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to finalize purchase order",
             cause: finalize.error
           });
@@ -3832,7 +3874,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
               ? pdf.size + defaults.reduce((sum, r) => sum + (r.size ?? 0), 0)
               : 0;
             if (totalKb > PO_EMAIL_ATTACHMENT_LIMIT_MB * 1024) {
-              return new RuleRefusal({
+              return new RuleError({
                 message: `Total attachments exceed ${PO_EMAIL_ATTACHMENT_LIMIT_MB} MB limit`
               });
             }
@@ -3852,7 +3894,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           return null;
         },
         catch: (cause) =>
-          new InternalFailure({ message: "Failed to send email", cause })
+          new InternalError({ message: "Failed to send email", cause })
       });
       if (sent.isErr()) return sent.error;
       if (sent.value) return sent.value;
@@ -3890,7 +3932,7 @@ export const decidePurchaseOrderApproval = defineServiceFn({
       message: "Supplier contact is required for email",
       path: ["supplierContact"]
     }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, input) {
     // Only an approval emails the supplier.
@@ -3909,7 +3951,7 @@ export const decidePurchaseOrderApproval = defineServiceFn({
       request.data.id !== input.approvalRequestId ||
       request.data.companyId !== ctx.company.id
     ) {
-      return new NotFoundRefusal({ message: "Approval request not found" });
+      return new NotFoundError({ message: "Approval request not found" });
     }
     return service.decidePendingPurchaseOrderRequest(ctx, request.data, input);
   }
@@ -3941,7 +3983,7 @@ export const approvePurchaseOrders = defineServiceFn({
     approvalRequestIds: z.array(z.string()).optional(),
     locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, { purchaseOrderIds, approvalRequestIds }) {
     const system = ctx.asSystem.supabase;
@@ -3965,7 +4007,7 @@ export const approvePurchaseOrders = defineServiceFn({
         .order("requestedAt", { ascending: false })
     ]);
     if (orders.error || requests.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase orders",
         cause: orders.error ?? requests.error
       });
@@ -4005,7 +4047,7 @@ export const approvePurchaseOrders = defineServiceFn({
         catch: (error) => error
       });
       const decided = attempt.isErr()
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to approve the purchase order",
             cause: attempt.error
           })
@@ -4046,7 +4088,7 @@ export const confirmReturnOrder = defineServiceFn({
     purchaseReturnOrderId: z.string(),
     locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
-  permission: { "purchasing.returns": "Edit" },
+  permission: Permissions.Purchasing.Returns.Edit,
 
   async run(ctx, { purchaseReturnOrderId }) {
     const system = ctx.asSystem.supabase;
@@ -4058,13 +4100,13 @@ export const confirmReturnOrder = defineServiceFn({
       purchaseReturnOrderId
     );
     if (order.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load purchase return order",
         cause: order.error
       });
     }
     if (order.data.companyId !== companyId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Purchase return order not found"
       });
     }
@@ -4188,7 +4230,7 @@ export const orderPlannedPurchases = defineServiceFn({
       )
       .min(1, "No items were provided to create purchase orders")
   }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
 
   async run(ctx, { locationId, items: itemsToOrder }) {
     const client = ctx.asSystem.supabase;
@@ -4204,7 +4246,7 @@ export const orderPlannedPurchases = defineServiceFn({
         item.orders.some((o) => o.existingLineId || o.existingId)
       )
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Existing orders are changed from the Open Orders list"
       });
     }
@@ -4293,7 +4335,7 @@ export const orderPlannedPurchases = defineServiceFn({
         itemIds: Array.from(itemIds),
         error: ownedItems.error
       });
-      return new NotFoundRefusal({ message: "Item not found" });
+      return new NotFoundError({ message: "Item not found" });
     }
     const readableIdByItem = new Map(
       ownedItems.data.map((item) => [
@@ -4388,7 +4430,7 @@ export const orderPlannedPurchases = defineServiceFn({
         segmentIds: segments.unknownIds,
         error: segments.error
       });
-      return new NotFoundRefusal({ message: "Project not found" });
+      return new NotFoundError({ message: "Project not found" });
     }
 
     const [
@@ -4427,19 +4469,19 @@ export const orderPlannedPurchases = defineServiceFn({
       )
     ]);
     if (suppliers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve supplier information from database",
         cause: suppliers.error
       });
     }
     if (supplierParts.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve supplier part information from database",
         cause: supplierParts.error
       });
     }
     if (company.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve company information from database",
         cause: company.error
       });
@@ -4484,7 +4526,7 @@ export const orderPlannedPurchases = defineServiceFn({
     // A retired code a supplier still names keeps resolving, as everywhere.
     const taxCodes = await getTaxCodeInputs(client, companyId, taxCodeIds);
     if (supplierTaxes.error || taxCodes.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve supplier tax codes from database",
         cause: supplierTaxes.error ?? taxCodes.error
       });
@@ -4513,7 +4555,7 @@ export const orderPlannedPurchases = defineServiceFn({
       .eq("purchaseOrderDelivery.locationId", locationId)
       .order("createdAt", { ascending: true });
     if (openPurchaseOrders.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve open purchase orders from database",
         cause: openPurchaseOrders.error
       });
@@ -4881,7 +4923,7 @@ export const orderPlannedPurchases = defineServiceFn({
           periodIds: Array.from(periodIds),
           errors
         });
-      return new RuleRefusal({
+      return new RuleError({
         message:
           problems.length === 0
             ? "There were no orders to place"
@@ -4938,12 +4980,12 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       })
     ])
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
 
   async run(ctx, { locationId, line }) {
     const companyId = ctx.company.id;
     const committed = () =>
-      new ConflictRefusal({
+      new ConflictError({
         message:
           "This purchase order is in approval or has been sent to the supplier. Change it on the order."
       });
@@ -4957,7 +4999,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (target.error || !target.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Purchase order line not found",
         cause: target.error
       });
@@ -4965,7 +5007,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
     // The drawer lists one location's orders; a request for another
     // location's line did not come from it.
     if (target.data.locationId !== locationId) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "This purchase order line is for another location."
       });
     }
@@ -4982,7 +5024,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
           target.data.purchaseOrder?.purchaseOrderDelivery?.receiptPromisedDate
       }) !== null
     ) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "The supplier has promised a date for this line. Change it on the order."
       });
@@ -5002,13 +5044,18 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       }
     );
     if (saved.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update purchase order line",
         cause: saved.error
       });
     }
     // Sent or put in approval after the status check above.
     if (!saved.updated) return committed();
+    if (line.field === "quantity") {
+      await service.syncPurchaseRequisitionsReceived(ctx, {
+        purchaseOrderLineIds: [target.data.id]
+      });
+    }
     return { message: "Updated purchase order line" };
   }
 });
@@ -5098,7 +5145,7 @@ export const applyPlanningActions = defineServiceFn({
       // `errors` line in the answer, never an error that hides `applied`.
       const actionRows = await getPlanningActionsByIds(db, { ids, companyId });
       if (actionRows.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read planning actions",
           cause: actionRows.error
         });
@@ -5218,7 +5265,7 @@ export const applyPlanningActions = defineServiceFn({
           return new Map(lines.map((line) => [line.id, line]));
         },
         catch: (cause) =>
-          new InternalFailure({
+          new InternalError({
             message:
               "Failed to read the planning actions' purchase order lines",
             cause
@@ -5227,7 +5274,9 @@ export const applyPlanningActions = defineServiceFn({
       if (read.isErr()) return read.error;
       const lineById: Map<string, PlanningLine> = read.value;
 
-      const mayDeleteLines = ctx.can({ "purchasing.purchaseOrders": "Full" });
+      const mayDeleteLines = ctx.can(
+        Permissions.Purchasing.PurchaseOrders.Full
+      );
       const toClaim: {
         planningActionId: string;
         row: (typeof eligible)[number]["row"];
@@ -5271,7 +5320,7 @@ export const applyPlanningActions = defineServiceFn({
         companyId,
         userId: ctx.auditUserId,
         planningActionIds: transferIds,
-        canEditProjects: ctx.can({ "projects.projects": "Edit" })
+        canEditProjects: ctx.can(Permissions.Projects.Projects.Edit)
       });
       applied.push(...transferOutcome.applied);
       errors.push(...transferOutcome.errors);
@@ -5325,6 +5374,12 @@ export const applyPlanningActions = defineServiceFn({
         },
         catch: (error) => error
       });
+      if (lineActions.isOk() && toClaim.length > 0) {
+        // An Increase or Decrease can make a line received, or no longer.
+        await service.syncPurchaseRequisitionsReceived(ctx, {
+          purchaseOrderLineIds: toClaim.map(({ line }) => line.id)
+        });
+      }
       if (lineActions.isErr()) {
         logger.error(
           "Failed to apply planning actions to purchase order lines",
@@ -5384,7 +5439,7 @@ export const applyPlanningActions = defineServiceFn({
  */
 export const dismissPurchasingPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds }),
-  permission: { "purchasing.materialPlanning": "Edit" },
+  permission: Permissions.Purchasing.MaterialPlanning.Edit,
 
   async run(ctx, { planningActionIds: ids }) {
     const result = await dismissPlanningActions(ctx.asSystem.pg, {
@@ -5394,7 +5449,7 @@ export const dismissPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to dismiss planning actions",
         cause: result.error
       });
@@ -5419,7 +5474,7 @@ export const dismissPurchasingPlanningActions = defineServiceFn({
  */
 export const reopenPurchasingPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds }),
-  permission: { "purchasing.materialPlanning": "Edit" },
+  permission: Permissions.Purchasing.MaterialPlanning.Edit,
 
   async run(ctx, { planningActionIds: ids }) {
     const result = await reopenDismissedPlanningActions(ctx.asSystem.pg, {
@@ -5429,7 +5484,7 @@ export const reopenPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to reopen planning actions",
         cause: result.error
       });
@@ -5456,7 +5511,7 @@ export const reopenPurchasingPlanningActions = defineServiceFn({
  */
 export const assignPurchasingPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds, assignee: z.string().optional() }),
-  permission: { "purchasing.materialPlanning": "Edit" },
+  permission: Permissions.Purchasing.MaterialPlanning.Edit,
 
   async run(ctx, { planningActionIds: ids, assignee }) {
     const companyId = ctx.company.id;
@@ -5468,7 +5523,7 @@ export const assignPurchasingPlanningActions = defineServiceFn({
         assignee
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Choose an employee of this company"
       });
     }
@@ -5480,7 +5535,7 @@ export const assignPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to assign planning actions",
         cause: result.error
       });
@@ -5524,7 +5579,7 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (quote.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the supplier quote",
         cause: quote.error
       });
@@ -5535,7 +5590,7 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
     ) {
       const supplier = await service.getSupplier(system, quote.data.supplierId);
       if (supplier.data?.status !== "Active") {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Cannot convert to order: supplier is not approved (Active)"
         });
       }
@@ -5564,32 +5619,25 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
  */
 export const deletePurchaseOrderLine = defineServiceFn({
   input: z.looseObject({ purchaseOrderLineId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "Full" },
+  permission: Permissions.Purchasing.PurchaseOrders.Full,
   async run(ctx, input) {
     const line = await service.getPurchaseOrderLineForAmendment(
       ctx,
       input.purchaseOrderLineId
     );
     if (line.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order line",
         cause: line.error
       });
     }
     if (!line.data) {
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
     }
     return service.amendPurchaseOrder(
       ctx,
       line.data.purchaseOrderId,
-      async () =>
-        unwrap(
-          ctx,
-          await service.deletePurchaseOrderLine(
-            ctx.asCaller.supabase,
-            input.purchaseOrderLineId
-          )
-        ),
+      () => service.deletePurchaseOrderLine(ctx, input.purchaseOrderLineId),
       { line: { ...line.data, purchaseQuantity: null }, restatesStatus: true }
     );
   }
@@ -5611,7 +5659,7 @@ export const deletePurchaseOrderLine = defineServiceFn({
  */
 export const duplicatePurchaseOrder = defineServiceFn({
   input: z.looseObject({ sourcePurchaseOrderId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5634,7 +5682,7 @@ export const duplicatePurchaseOrder = defineServiceFn({
  */
 export const deleteSupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "Full" },
+  permission: Permissions.Purchasing.Suppliers.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5657,7 +5705,7 @@ export const deleteSupplierContact = defineServiceFn({
     supplierId: z.string(),
     supplierContactId: z.string()
   }),
-  permission: { "purchasing.suppliers": "Full" },
+  permission: Permissions.Purchasing.Suppliers.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5684,7 +5732,7 @@ export const deleteSupplierLocation = defineServiceFn({
     supplierId: z.string(),
     supplierLocationId: z.string()
   }),
-  permission: { "purchasing.suppliers": "Full" },
+  permission: Permissions.Purchasing.Suppliers.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5708,7 +5756,7 @@ export const deleteSupplierLocation = defineServiceFn({
  */
 export const deleteSupplierBankAccount = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.bankAccounts": "Full" },
+  permission: Permissions.Accounting.BankAccounts.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5728,7 +5776,7 @@ export const deleteSupplierBankAccount = defineServiceFn({
  */
 export const getSupplierBankAccounts = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "accounting.bankAccounts": "View" },
+  permission: Permissions.Accounting.BankAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5770,7 +5818,7 @@ export const createSupplierBankAccount = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "accounting.bankAccounts": "Create" },
+  permission: Permissions.Accounting.BankAccounts.Create,
   async run(ctx, input) {
     return await service.upsertSupplierBankAccount(
       ctx.asSystem.pg,
@@ -5807,7 +5855,7 @@ export const updateSupplierBankAccount = defineServiceFn({
       id: z.string().describe("The bank account to change.").optional()
     })
     .required({ id: true }),
-  permission: { "accounting.bankAccounts": "Edit" },
+  permission: Permissions.Accounting.BankAccounts.Edit,
   async run(ctx, input) {
     return await service.upsertSupplierBankAccount(
       ctx.asSystem.pg,
@@ -5828,7 +5876,7 @@ export const updateSupplierBankAccount = defineServiceFn({
  */
 export const deleteSupplierProcess = defineServiceFn({
   input: z.looseObject({ supplierProcessId: z.string() }),
-  permission: { "resources.processes": "Full" },
+  permission: Permissions.Resources.Processes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5851,7 +5899,7 @@ export const deleteSupplierProcess = defineServiceFn({
  */
 export const deleteSupplierQuote = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "Full" },
+  permission: Permissions.Purchasing.SupplierQuotes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5874,7 +5922,7 @@ export const deleteSupplierQuote = defineServiceFn({
  */
 export const deleteSupplierQuoteLine = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "purchasing.supplierQuotes": "Full" },
+  permission: Permissions.Purchasing.SupplierQuotes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5894,7 +5942,7 @@ export const deleteSupplierQuoteLine = defineServiceFn({
  */
 export const deleteSupplierType = defineServiceFn({
   input: z.looseObject({ supplierTypeId: z.string() }),
-  permission: { "purchasing.types": "Full" },
+  permission: Permissions.Purchasing.Types.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5917,7 +5965,7 @@ export const deleteSupplierType = defineServiceFn({
  */
 export const getPurchaseOrder = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5944,7 +5992,7 @@ export const getPurchaseOrder = defineServiceFn({
  */
 export const getPurchaseOrderApproval = defineServiceFn({
   input: z.object({ purchaseOrderId: z.string().min(1) }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, { purchaseOrderId }) {
     // approvalRequest has no RLS policies: prove the caller can see the order.
     const order = await ctx.asCaller.supabase
@@ -5954,13 +6002,13 @@ export const getPurchaseOrderApproval = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (order.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load purchase order",
         cause: order.error
       });
     }
     if (!order.data) {
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     }
 
     const approval = await service.getPurchaseOrderApproval(
@@ -6004,7 +6052,7 @@ export const getPurchaseOrders = defineServiceFn({
     status: z.enum(purchaseOrderStatusType).nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6028,7 +6076,7 @@ export const getPurchaseOrders = defineServiceFn({
  */
 export const getPurchaseOrderDelivery = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6046,7 +6094,7 @@ export const getPurchaseOrderDelivery = defineServiceFn({
  */
 export const getPurchaseOrderForceDeleteReceipts = defineServiceFn({
   input: z.object({ purchaseOrderId: z.string().min(1) }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, { purchaseOrderId }) {
     return service.getPurchaseOrderForceDeleteReceipts(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -6065,7 +6113,7 @@ export const getPurchaseOrderForceDeleteReceipts = defineServiceFn({
  */
 export const getPurchaseOrderPayment = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6087,7 +6135,7 @@ export const getPurchaseOrderPayment = defineServiceFn({
  */
 export const getPurchaseOrderLines = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6109,7 +6157,7 @@ export const getPurchaseOrderLines = defineServiceFn({
  */
 export const getPurchaseOrderLine = defineServiceFn({
   input: z.looseObject({ purchaseOrderLineId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6132,7 +6180,7 @@ export const getPurchaseOrderLine = defineServiceFn({
  */
 export const getOpenPurchaseOrderTotal = defineServiceFn({
   input: z.object({}),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx) {
     return service.getOpenPurchaseOrderTotal(ctx.asSystem.pg, ctx.company.id);
   }
@@ -6150,13 +6198,11 @@ export const getOpenPurchaseOrderTotal = defineServiceFn({
  */
 export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: {
-    anyOf: [
-      { "purchasing.purchaseOrders": "View" },
-      { "purchasing.supplierQuotes": "View" },
-      { "invoicing.purchaseInvoices": "View" }
-    ]
-  } as const,
+  permission: Permissions.some(
+    Permissions.Purchasing.PurchaseOrders.View,
+    Permissions.Purchasing.SupplierQuotes.View,
+    Permissions.Invoicing.PurchaseInvoices.View
+  ),
   async run(ctx) {
     const docs = await service.getPurchasingDocumentsAssignedToMe(
       ctx.asCaller.supabase,
@@ -6165,9 +6211,9 @@ export const getPurchasingDocumentsAssignedToMe = defineServiceFn({
     );
     // RLS reads the whole module, so each type checks its own page.
     const can = {
-      purchaseOrder: ctx.can({ "purchasing.purchaseOrders": "View" }),
-      supplierQuote: ctx.can({ "purchasing.supplierQuotes": "View" }),
-      purchaseInvoice: ctx.can({ "invoicing.purchaseInvoices": "View" })
+      purchaseOrder: ctx.can(Permissions.Purchasing.PurchaseOrders.View),
+      supplierQuote: ctx.can(Permissions.Purchasing.SupplierQuotes.View),
+      purchaseInvoice: ctx.can(Permissions.Invoicing.PurchaseInvoices.View)
     };
     return docs.filter((doc) => can[doc.type as keyof typeof can]);
   }
@@ -6203,7 +6249,7 @@ export const getPurchasingPlanning = defineServiceFn({
     actionTypes: z.array(z.string()).optional(),
     actionAssignees: z.array(z.string()).optional()
   }),
-  permission: { "purchasing.materialPlanning": "View" },
+  permission: Permissions.Purchasing.MaterialPlanning.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6228,7 +6274,7 @@ export const getPurchasingPlanning = defineServiceFn({
  */
 export const getSupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6248,7 +6294,7 @@ export const getSupplier = defineServiceFn({
  */
 export const getSupplierContact = defineServiceFn({
   input: z.looseObject({ supplierContactId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6272,7 +6318,7 @@ export const getSupplierContact = defineServiceFn({
  */
 export const getSupplierContacts = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: tableReadGate("supplierContact"),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6294,7 +6340,7 @@ export const getSupplierContacts = defineServiceFn({
  */
 export const getSupplierInteraction = defineServiceFn({
   input: z.looseObject({ opportunityId: z.string().nullable() }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6320,12 +6366,10 @@ export const getSupplierInteraction = defineServiceFn({
 export const getSupplierInteractionDocuments = defineServiceFn({
   input: z.looseObject({ interactionId: z.string() }),
   // Read for an invoice too: a cross-module reader.
-  permission: {
-    anyOf: [
-      { "purchasing.purchaseOrders": "View" },
-      { "invoicing.purchaseInvoices": "View" }
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Purchasing.PurchaseOrders.View,
+    Permissions.Invoicing.PurchaseInvoices.View
+  ),
   async run(ctx, input) {
     return await service.getSupplierInteractionDocuments(
       ctx.asCaller.supabase,
@@ -6347,7 +6391,7 @@ export const getSupplierInteractionDocuments = defineServiceFn({
  */
 export const getSupplierInteractionLineDocuments = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return await service.getSupplierInteractionLineDocuments(
       ctx.asCaller.supabase,
@@ -6367,7 +6411,7 @@ export const getSupplierInteractionLineDocuments = defineServiceFn({
  */
 export const getSupplierLocations = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: tableReadGate("supplierLocation"),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6387,7 +6431,7 @@ export const getSupplierLocations = defineServiceFn({
  */
 export const getSupplierLocation = defineServiceFn({
   input: z.looseObject({ supplierContactId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6409,7 +6453,7 @@ export const getSupplierLocation = defineServiceFn({
  */
 export const getSupplierPayment = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6428,7 +6472,7 @@ export const getSupplierPayment = defineServiceFn({
  */
 export const getSupplierProcessesByProcess = defineServiceFn({
   input: z.looseObject({ processId: z.string() }),
-  permission: { "resources.processes": "View" },
+  permission: Permissions.Resources.Processes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6450,7 +6494,7 @@ export const getSupplierProcessesByProcess = defineServiceFn({
  */
 export const getSupplierProcessesBySupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6472,7 +6516,7 @@ export const getSupplierProcessesBySupplier = defineServiceFn({
  */
 export const getSupplierQuote = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6494,7 +6538,7 @@ export const getSupplierQuote = defineServiceFn({
  */
 export const getSupplierQuoteByExternalLinkId = defineServiceFn({
   input: z.looseObject({ externalLinkId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6524,7 +6568,7 @@ export const getSupplierQuotes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6547,7 +6591,7 @@ export const getSupplierQuotes = defineServiceFn({
  */
 export const getSupplierQuoteLine = defineServiceFn({
   input: z.looseObject({ supplierQuoteLineId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6569,7 +6613,7 @@ export const getSupplierQuoteLine = defineServiceFn({
  */
 export const getSupplierQuoteLines = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6591,7 +6635,7 @@ export const getSupplierQuoteLines = defineServiceFn({
  */
 export const getSupplierQuoteLinePrices = defineServiceFn({
   input: z.looseObject({ supplierQuoteLineId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6613,7 +6657,7 @@ export const getSupplierQuoteLinePrices = defineServiceFn({
  */
 export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6636,7 +6680,7 @@ export const getSupplierQuoteLinePricesByQuoteId = defineServiceFn({
  */
 export const getSupplierShipping = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6657,7 +6701,7 @@ export const getSupplierShipping = defineServiceFn({
  */
 export const getSupplierReportContacts = defineServiceFn({
   input: z.looseObject({ supplierIds: z.array(z.string()) }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6691,7 +6735,7 @@ export const getSuppliers = defineServiceFn({
     type: z.string().nullable().optional(),
     status: z.string().nullable().optional()
   }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6714,7 +6758,7 @@ export const getSuppliers = defineServiceFn({
  */
 export const getSuppliersList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "purchasing.suppliers": "View" },
+  permission: tableReadGate("supplier"),
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6730,7 +6774,7 @@ export const getSuppliersList = defineServiceFn({
  */
 export const getSupplierType = defineServiceFn({
   input: z.looseObject({ supplierTypeId: z.string() }),
-  permission: { "purchasing.types": "View" },
+  permission: Permissions.Purchasing.Types.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6780,7 +6824,7 @@ export const getSupplierTypes = defineServiceFn({
  */
 export const getSupplierTypesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "purchasing.types": "View" },
+  permission: Permissions.Purchasing.Types.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6824,7 +6868,7 @@ export const insertSupplierContact = defineServiceFn({
     supplierLocationId: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.suppliers": "Create" },
+  permission: Permissions.Purchasing.Suppliers.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6859,7 +6903,7 @@ export const insertSupplierLocation = defineServiceFn({
     }),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.suppliers": "Create" },
+  permission: Permissions.Purchasing.Suppliers.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6883,7 +6927,7 @@ export const insertSupplierLocation = defineServiceFn({
  */
 export const updatePurchaseOrderExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, input) {
     return service.amendPurchaseOrder(ctx, input.id, async () =>
       unwrap(
@@ -6907,7 +6951,7 @@ export const updatePurchaseOrderExchangeRate = defineServiceFn({
  */
 export const updatePurchaseOrderFavorite = defineServiceFn({
   input: z.looseObject({ id: z.string(), favorite: z.boolean() }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6923,52 +6967,49 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
  * Change a supplier contact's details.
  *
  * @remarks
- * A field left out keeps its value; a blank one clears it. Refused when the
+ * A field left out keeps its value; null clears it. Refused when the
  * contact would have neither a name nor an email, or no email while the
- * company requires one.
+ * company requires one, or when the location is not one of the supplier's.
  *
  * @param contactId - The contact's id (not the supplier contact's).
+ * @param supplierContactId - The supplier contact to change, for a contact
+ *   linked to several suppliers. Left out, a location is saved for its own
+ *   supplier, and custom fields without a location for every one.
  * @mcp
  */
 export const updateSupplierContact = defineServiceFn({
   input: z.looseObject({
     contactId: z.string(),
+    supplierContactId: z.string().optional(),
     contact: z.looseObject({
       id: z.string().optional(),
       contactId: z.string().optional(),
-      firstName: z.string().optional(),
-      lastName: z.string().optional(),
-      title: z.string().optional(),
+      firstName: z.string().nullable().optional(),
+      lastName: z.string().nullable().optional(),
+      title: z.string().nullable().optional(),
       // Blank means no email: stored as NULL, never ''.
       email: z
         .string()
         .trim()
         .transform((v) => v || null)
+        .nullable()
         .optional(),
-      mobilePhone: z.string().optional(),
-      homePhone: z.string().optional(),
-      workPhone: z.string().optional(),
-      notes: z.string().optional(),
+      mobilePhone: z.string().nullable().optional(),
+      homePhone: z.string().nullable().optional(),
+      workPhone: z.string().nullable().optional(),
+      notes: z.string().nullable().optional(),
       supplierLocationId: z.string().optional()
     }),
     supplierLocationId: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
-    const refused = await service.supplierContactRefusal(
-      ctx.asCaller.supabase,
-      {
-        contactId: input.contactId,
-        companyId,
-        contact: input.contact
-      }
-    );
-    if (refused) return unwrap(ctx, { data: null, error: refused });
     const settled = await ctx.transaction((tx) =>
       service.updateSupplierContact(tx.asSystem.pg, companyId, {
         contactId: input.contactId,
+        supplierContactId: input.supplierContactId,
         contact: input.contact,
         supplierLocationId: input.supplierLocationId,
         customFields: input.customFields
@@ -6977,7 +7018,7 @@ export const updateSupplierContact = defineServiceFn({
     if (settled.isErr()) return settled.error;
     return (
       settled.value ??
-      new NotFoundRefusal({
+      new NotFoundError({
         message: "No supplier contact has this contact id"
       })
     );
@@ -6999,16 +7040,16 @@ export const updateSupplierLocation = defineServiceFn({
     addressId: z.string(),
     name: z.string(),
     address: z.looseObject({
-      addressLine1: z.string().optional(),
-      addressLine2: z.string().optional(),
-      city: z.string().optional(),
-      stateProvince: z.string().optional(),
-      countryCode: z.string().optional(),
-      postalCode: z.string().optional()
+      addressLine1: z.string().nullable().optional(),
+      addressLine2: z.string().nullable().optional(),
+      city: z.string().nullable().optional(),
+      stateProvince: z.string().nullable().optional(),
+      countryCode: z.string().nullable().optional(),
+      postalCode: z.string().nullable().optional()
     }),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const settled = await ctx.transaction((tx) =>
@@ -7022,7 +7063,7 @@ export const updateSupplierLocation = defineServiceFn({
     if (settled.isErr()) return settled.error;
     return (
       settled.value ??
-      new NotFoundRefusal({
+      new NotFoundError({
         message: "No supplier location has this address id"
       })
     );
@@ -7041,13 +7082,13 @@ export const updateSupplierLocation = defineServiceFn({
 export const updateSupplierPayment = defineServiceFn({
   input: z.looseObject({
     supplierId: z.string().min(1),
-    invoiceSupplierId: z.string().optional(),
-    invoiceSupplierLocationId: z.string().optional(),
-    invoiceSupplierContactId: z.string().optional(),
-    paymentTermId: z.string().optional(),
+    invoiceSupplierId: z.string().nullable().optional(),
+    invoiceSupplierLocationId: z.string().nullable().optional(),
+    invoiceSupplierContactId: z.string().nullable().optional(),
+    paymentTermId: z.string().nullable().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7070,7 +7111,7 @@ export const updateSupplierPayment = defineServiceFn({
  */
 export const updateSupplierQuoteExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { "purchasing.supplierQuotes": "Edit" },
+  permission: Permissions.Purchasing.SupplierQuotes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7098,7 +7139,7 @@ export const updateSupplierQuoteStatus = defineServiceFn({
     status: z.enum(["Draft", "Active", "Expired", "Declined", "Cancelled"]),
     assignee: z.null().optional()
   }),
-  permission: { "purchasing.supplierQuotes": "Edit" },
+  permission: Permissions.Purchasing.SupplierQuotes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7122,10 +7163,10 @@ export const updateSupplierQuoteStatus = defineServiceFn({
 export const updateSupplierShipping = defineServiceFn({
   input: z.looseObject({
     supplierId: z.string().min(1),
-    shippingSupplierId: z.string().optional(),
-    shippingSupplierLocationId: z.string().optional(),
-    shippingSupplierContactId: z.string().optional(),
-    shippingMethodId: z.string().optional(),
+    shippingSupplierId: z.string().nullable().optional(),
+    shippingSupplierLocationId: z.string().nullable().optional(),
+    shippingSupplierContactId: z.string().nullable().optional(),
+    shippingMethodId: z.string().nullable().optional(),
     incoterm: z
       .enum([
         "EXW",
@@ -7140,11 +7181,12 @@ export const updateSupplierShipping = defineServiceFn({
         "DPU",
         "DDP"
       ])
+      .nullable()
       .optional(),
-    incotermLocation: z.string().optional(),
+    incotermLocation: z.string().nullable().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7167,7 +7209,7 @@ export const updateSupplierShipping = defineServiceFn({
  */
 export const getSupplierTax = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: Permissions.Purchasing.Suppliers.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7188,9 +7230,9 @@ export const getSupplierTax = defineServiceFn({
 export const updateSupplierTax = defineServiceFn({
   input: z.looseObject({
     supplierId: z.string().min(1),
-    taxId: z.string().optional(),
-    vatNumber: z.string().optional(),
-    eori: z.string().optional(),
+    taxId: z.string().nullable().optional(),
+    vatNumber: z.string().nullable().optional(),
+    eori: z.string().nullable().optional(),
     taxExempt: z.boolean().optional(),
     taxExemptionReason: z
       .enum([
@@ -7207,11 +7249,11 @@ export const updateSupplierTax = defineServiceFn({
       ])
       .nullable()
       .optional(),
-    taxExemptionCertificateNumber: z.string().optional(),
+    taxExemptionCertificateNumber: z.string().nullable().optional(),
     taxExemptionCertificatePath: z.string().nullable().optional(),
-    taxCodeId: z.string().optional()
+    taxCodeId: z.string().nullable().optional()
   }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7241,7 +7283,7 @@ export const assignSupplierTaxCode = defineServiceFn({
     ids: z.array(z.string()),
     taxCodeId: z.string().min(1, { message: "Select a tax code" })
   }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, { ids, taxCodeId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -7260,22 +7302,22 @@ export const assignSupplierTaxCode = defineServiceFn({
         .eq("companyId", companyId)
     ]);
     if (taxCode.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: taxCode.error.message,
         cause: taxCode.error
       });
     }
     if (!taxCode.data)
-      return new NotFoundRefusal({ message: "Tax code not found" });
+      return new NotFoundError({ message: "Tax code not found" });
     if (suppliers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: suppliers.error.message,
         cause: suppliers.error
       });
     }
     const supplierIds = suppliers.data.map((supplier) => supplier.id);
     if (supplierIds.length === 0) {
-      return new NotFoundRefusal({ message: "No suppliers found" });
+      return new NotFoundError({ message: "No suppliers found" });
     }
 
     const upsert = await service.upsertSupplierTaxCodes(ctx.asSystem.supabase, {
@@ -7285,7 +7327,7 @@ export const assignSupplierTaxCode = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (upsert.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: upsert.error.message,
         cause: upsert.error
       });
@@ -7335,7 +7377,7 @@ export const insertPurchaseOrder = defineServiceFn({
     externalNotes: optionalTiptapDoc.describe(purchaseOrderExternalNotesNote),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7373,7 +7415,7 @@ export const updatePurchaseOrder = defineServiceFn({
     notes: z.string().nullable().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, { customFields, ...input }) {
     // The header holds no amount, but a new currency reads a new rate; a
     // released order never changes its supplier or currency.
@@ -7442,7 +7484,7 @@ export const upsertPurchaseOrderDelivery = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, input) {
     // The same promised-date rule as updatePurchaseOrderDelivery.
     const promised = await service.purchaseOrderPromisedDateChangeRefusal(
@@ -7539,7 +7581,7 @@ export const createPurchaseOrderLine = defineServiceFn({
     customFields: customFieldValues.optional(),
     id: z.string().describe("Ignored: a new line is always created.").optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, { id: _id, ...fields }) {
     // Always a new line: an `id` would turn the write into an update of a
     // line on another order, past that order's own gate.
@@ -7567,8 +7609,7 @@ export const createPurchaseOrderLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     return service.amendPurchaseOrder(
       ctx,
       input.purchaseOrderId,
@@ -7661,7 +7702,7 @@ export const updatePurchaseOrderLine = defineServiceFn({
       id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, fields) {
     const jobId = fields.jobOperationId
       ? await service.lineOperationJob(ctx, fields)
@@ -7670,13 +7711,13 @@ export const updatePurchaseOrderLine = defineServiceFn({
     const input = jobId ? { ...fields, jobId } : fields;
     const line = await service.getPurchaseOrderLineForAmendment(ctx, input.id);
     if (line.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order line",
         cause: line.error
       });
     }
     if (!line.data || line.data.purchaseOrderId !== input.purchaseOrderId) {
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
     }
     // A non-taxable item carries no tax, a code its rate, and a Reverse
     // Charge code no supplier tax. A field left out keeps its stored value.
@@ -7696,8 +7737,7 @@ export const updatePurchaseOrderLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     if (input.itemId !== undefined && input.itemId !== line.data.itemId) {
       const held = await service.unreleasedChangeOrderRefusal(
         ctx,
@@ -7760,7 +7800,7 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
     purchaseOrderId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, input) {
     return await service.updatePurchaseOrderLineOrder(
       ctx.asSystem.pg,
@@ -7785,7 +7825,7 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
  */
 export const getOutsideProcessingRepricing = defineServiceFn({
   input: z.object({ purchaseOrderId: z.string().min(1) }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, { purchaseOrderId }) {
     const repricing = await service.readOutsideProcessingRepricing(
       ctx.asSystem.pg,
@@ -7793,7 +7833,7 @@ export const getOutsideProcessingRepricing = defineServiceFn({
       purchaseOrderId
     );
     if (!repricing)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     return repricing;
   }
 });
@@ -7829,7 +7869,7 @@ export const repriceOutsideProcessingLines = defineServiceFn({
         { message: "Each line is sent once" }
       )
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, input) {
     return service.repriceOutsideProcessingLines(ctx, input);
   }
@@ -7848,7 +7888,7 @@ export const repriceOutsideProcessingLines = defineServiceFn({
  */
 export const getOutsideProcessingMoveTargets = defineServiceFn({
   input: z.object({ purchaseOrderId: z.string().min(1) }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, { purchaseOrderId }) {
     const targets = await service.getOutsideProcessingMoveTargets(
       ctx.asSystem.pg,
@@ -7856,7 +7896,7 @@ export const getOutsideProcessingMoveTargets = defineServiceFn({
       purchaseOrderId
     );
     if (!targets)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     return targets;
   }
 });
@@ -7885,7 +7925,7 @@ export const movePurchaseOrderLines = defineServiceFn({
       .transform((ids) => [...new Set(ids)]),
     targetPurchaseOrderId: z.string().min(1).optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, input) {
     return service.movePurchaseOrderLines(ctx, input);
   }
@@ -7910,7 +7950,7 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
     purchaseOrderId: z.string(),
     intent: z.enum(purchaseOrderLineReceivingIntents)
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, { lineId, purchaseOrderId, intent }) {
     const result = await service.shortClosePurchaseOrderLine(ctx.asSystem.pg, {
       lineId,
@@ -7920,9 +7960,15 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
       intent
     });
     if (!result.found) {
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
     }
-    if (result.refusal) return new RuleRefusal({ message: result.refusal });
+    if (result.refusal !== null)
+      return new RuleError({ message: result.refusal });
+    // A close after a partial receipt is the most that will come in.
+    await service.raisePurchaseRequisitionsReceived(
+      ctx,
+      result.requisitionsReceived
+    );
     return { purchaseOrderId, lineId, status: result.status };
   }
 });
@@ -7947,7 +7993,7 @@ export const upsertPurchaseOrderPayment = defineServiceFn({
     paymentTermId: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.purchaseOrders": "Edit" },
+  permission: Permissions.Purchasing.PurchaseOrders.Edit,
   async run(ctx, input) {
     return service.amendPurchaseOrder(
       ctx,
@@ -8003,7 +8049,7 @@ export const createSupplier = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "purchasing.suppliers": "Create" },
+  permission: Permissions.Purchasing.Suppliers.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8032,12 +8078,12 @@ export const updateSupplier = defineServiceFn({
         .enum(["Active", "Inactive", "Pending", "Rejected"])
         .nullable()
         .optional(),
-      supplierStageId: z.string().optional(),
-      supplierTypeId: z.string().optional(),
-      accountManagerId: z.string().optional(),
-      currencyCode: z.string().optional(),
-      purchasingContactId: z.string().optional(),
-      website: z.string().optional(),
+      supplierStageId: z.string().nullable().optional(),
+      supplierTypeId: z.string().nullable().optional(),
+      accountManagerId: z.string().nullable().optional(),
+      currencyCode: z.string().nullable().optional(),
+      purchasingContactId: z.string().nullable().optional(),
+      website: z.string().nullable().optional(),
       partNumberDisplay: z
         .enum(PART_NUMBER_DISPLAYS)
         .describe(
@@ -8049,7 +8095,7 @@ export const updateSupplier = defineServiceFn({
       id: z.string().describe("The supplier to change.").optional()
     })
     .required({ id: true }),
-  permission: { "purchasing.suppliers": "Edit" },
+  permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8083,7 +8129,7 @@ export const createSupplierProcess = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "resources.processes": "Create" },
+  permission: Permissions.Resources.Processes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8114,7 +8160,7 @@ export const updateSupplierProcess = defineServiceFn({
       id: z.string().describe("The supplier process to change.").optional()
     })
     .required({ id: true }),
-  permission: { "resources.processes": "Edit" },
+  permission: Permissions.Resources.Processes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8156,7 +8202,7 @@ export const insertSupplierQuote = defineServiceFn({
     supplierReference: z.string().optional(),
     supplierQuoteType: z.enum(["Purchase", "Outside Processing"]).optional()
   }),
-  permission: { "purchasing.supplierQuotes": "Create" },
+  permission: Permissions.Purchasing.SupplierQuotes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8192,7 +8238,7 @@ export const updateSupplierQuote = defineServiceFn({
     notes: z.string().nullable().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.supplierQuotes": "Edit" },
+  permission: Permissions.Purchasing.SupplierQuotes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8238,14 +8284,13 @@ export const createSupplierQuoteLine = defineServiceFn({
     quantity: z.array(z.number().min(0.00001)),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.supplierQuotes": "Create" },
+  permission: Permissions.Purchasing.SupplierQuotes.Create,
   async run(ctx, input) {
-    // A create only creates: an `id` would make the upsert below change
-    // an existing record instead.
+    // A create only creates: a sent `id` is dropped, not written.
     const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
-      await service.upsertSupplierQuoteLine(
+      await service.insertSupplierQuoteLine(
         ctx.asCaller.supabase,
         payload(ctx, fields).forCreate()
       )
@@ -8290,11 +8335,11 @@ export const updateSupplierQuoteLine = defineServiceFn({
       id: z.string().describe("The line to change.").optional()
     })
     .required({ id: true }),
-  permission: { "purchasing.supplierQuotes": "Edit" },
+  permission: Permissions.Purchasing.SupplierQuotes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSupplierQuoteLine(
+      await service.updateSupplierQuoteLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )
@@ -8316,7 +8361,7 @@ export const updateSupplierQuoteLineOrder = defineServiceFn({
     supplierQuoteId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "purchasing.supplierQuotes": "Edit" },
+  permission: Permissions.Purchasing.SupplierQuotes.Edit,
   async run(ctx, input) {
     return await service.updateSupplierQuoteLineOrder(
       ctx.asSystem.pg,
@@ -8344,7 +8389,7 @@ export const createSupplierType = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "purchasing.types": "Create" },
+  permission: Permissions.Purchasing.Types.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8372,7 +8417,7 @@ export const updateSupplierType = defineServiceFn({
       id: z.string().describe("The supplier type to change.").optional()
     })
     .required({ id: true }),
-  permission: { "purchasing.types": "Edit" },
+  permission: Permissions.Purchasing.Types.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8395,7 +8440,7 @@ export const updateSupplierType = defineServiceFn({
  */
 export const deletePurchasingRFQ = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { "purchasing.rfqs": "Full" },
+  permission: Permissions.Purchasing.Rfqs.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8418,7 +8463,7 @@ export const deletePurchasingRFQ = defineServiceFn({
  */
 export const deletePurchasingRFQLine = defineServiceFn({
   input: z.looseObject({ purchasingRfqLineId: z.string() }),
-  permission: { "purchasing.rfqs": "Full" },
+  permission: Permissions.Purchasing.Rfqs.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8441,7 +8486,7 @@ export const deletePurchasingRFQLine = defineServiceFn({
  */
 export const getPurchasingRFQ = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8468,7 +8513,7 @@ export const getPurchasingRFQs = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8491,7 +8536,7 @@ export const getPurchasingRFQs = defineServiceFn({
  */
 export const getPurchasingRFQLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8510,7 +8555,7 @@ export const getPurchasingRFQLine = defineServiceFn({
  */
 export const getPurchasingRFQLines = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8544,7 +8589,7 @@ export const upsertPurchasingRFQ = defineServiceFn({
     status: z.enum(["Draft", "Requested", "Closed"]).optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.rfqs": "Edit" },
+  permission: Permissions.Purchasing.Rfqs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8577,14 +8622,13 @@ export const createPurchasingRFQLine = defineServiceFn({
     order: z.number(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.rfqs": "Create" },
+  permission: Permissions.Purchasing.Rfqs.Create,
   async run(ctx, input) {
-    // A create only creates: an `id` would make the upsert below change
-    // an existing record instead.
+    // A create only creates: a sent `id` is dropped, not written.
     const { id: _id, ...fields } = input;
     return unwrap(
       ctx,
-      await service.upsertPurchasingRFQLine(
+      await service.insertPurchasingRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, fields).forCreate()
       )
@@ -8613,11 +8657,11 @@ export const updatePurchasingRFQLine = defineServiceFn({
     order: z.number(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.rfqs": "Edit" },
+  permission: Permissions.Purchasing.Rfqs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertPurchasingRFQLine(
+      await service.updatePurchasingRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )
@@ -8639,7 +8683,7 @@ export const updatePurchasingRFQLineOrder = defineServiceFn({
     purchasingRfqId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "purchasing.rfqs": "Edit" },
+  permission: Permissions.Purchasing.Rfqs.Edit,
   async run(ctx, input) {
     return await service.updatePurchasingRFQLineOrder(
       ctx.asSystem.pg,
@@ -8667,7 +8711,7 @@ export const upsertPurchasingRFQSuppliers = defineServiceFn({
     purchasingRfqId: z.string(),
     supplierIds: z.array(z.string())
   }),
-  permission: { "purchasing.rfqs": "Edit" },
+  permission: Permissions.Purchasing.Rfqs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8700,7 +8744,7 @@ export const updatePurchasingRFQStatus = defineServiceFn({
     status: z.enum(["Draft", "Requested", "Closed"]),
     assignee: z.string().nullable().optional()
   }),
-  permission: { "purchasing.rfqs": "Edit" },
+  permission: Permissions.Purchasing.Rfqs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8722,7 +8766,7 @@ export const updatePurchasingRFQStatus = defineServiceFn({
  */
 export const getLinkedSupplierQuotes = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8745,7 +8789,7 @@ export const getLinkedSupplierQuotes = defineServiceFn({
  */
 export const getSiblingQuotesForQuote = defineServiceFn({
   input: z.looseObject({ supplierQuoteId: z.string() }),
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8768,7 +8812,7 @@ export const getSiblingQuotesForQuote = defineServiceFn({
  */
 export const getSupplierQuotesForComparison = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { "purchasing.supplierQuotes": "View" },
+  permission: Permissions.Purchasing.SupplierQuotes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8790,7 +8834,7 @@ export const getSupplierQuotesForComparison = defineServiceFn({
  */
 export const getPurchasingRFQSuppliersWithLinks = defineServiceFn({
   input: z.looseObject({ purchasingRfqId: z.string() }),
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8817,7 +8861,7 @@ export const getDefaultAttachmentsForPO = defineServiceFn({
     supplierId: z.string().nullable(),
     itemIds: z.array(z.string())
   }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, input) {
     return await service.getDefaultAttachmentsForPO(
       ctx.asCaller.supabase,
@@ -8847,7 +8891,7 @@ export const getPurchaseReturnOrders = defineServiceFn({
     status: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8870,7 +8914,7 @@ export const getPurchaseReturnOrders = defineServiceFn({
  */
 export const getPurchaseReturnOrder = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8893,7 +8937,7 @@ export const getPurchaseReturnOrder = defineServiceFn({
  */
 export const getPurchaseReturnOrderLines = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8916,7 +8960,7 @@ export const getPurchaseReturnOrderLines = defineServiceFn({
  */
 export const getPurchaseReturnOrderLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8939,7 +8983,7 @@ export const getPurchaseReturnOrderLine = defineServiceFn({
  */
 export const getPurchaseReturnOrderLineTrackedEntities = defineServiceFn({
   input: z.looseObject({ lineIds: z.array(z.string()) }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8977,7 +9021,7 @@ export const insertPurchaseReturnOrder = defineServiceFn({
     assignee: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.returns": "Create" },
+  permission: Permissions.Purchasing.Returns.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9000,7 +9044,7 @@ export const insertPurchaseReturnOrder = defineServiceFn({
  */
 export const deletePurchaseReturnOrder = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "Full" },
+  permission: Permissions.Purchasing.Returns.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9023,7 +9067,7 @@ export const deletePurchaseReturnOrder = defineServiceFn({
  */
 export const deletePurchaseReturnOrderLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { "purchasing.returns": "Full" },
+  permission: Permissions.Purchasing.Returns.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9045,7 +9089,7 @@ export const deletePurchaseReturnOrderLine = defineServiceFn({
  */
 export const getPurchaseReturnOrderShipments = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9068,7 +9112,7 @@ export const getPurchaseReturnOrderShipments = defineServiceFn({
  */
 export const getPurchaseReturnOrderCredits = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9092,7 +9136,7 @@ export const getPurchaseReturnOrderCredits = defineServiceFn({
  */
 export const getPurchaseReturnOrderIssues = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9123,7 +9167,7 @@ export const shortClosePurchaseReturnOrderLine = defineServiceFn({
     purchaseReturnOrderId: z.string(),
     intent: z.enum(["close", "reopen"])
   }),
-  permission: { "purchasing.returns": "Edit" },
+  permission: Permissions.Purchasing.Returns.Edit,
   async run(ctx, input) {
     return await service.shortClosePurchaseReturnOrderLine(
       ctx.asSystem.pg,
@@ -9152,7 +9196,7 @@ export const getReturnableLinesForSupplier = defineServiceFn({
     limit: z.number().optional(),
     offset: z.number().optional()
   }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9177,7 +9221,7 @@ export const getReturnableLinesForSupplier = defineServiceFn({
  */
 export const getReturnableEntitiesForSupplier = defineServiceFn({
   input: z.looseObject({ supplierId: z.string(), itemId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9203,7 +9247,7 @@ export const getReturnableEntitiesForSupplier = defineServiceFn({
  */
 export const getCreditableQuantitiesForPurchaseReturn = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.returns": "View" },
+  permission: Permissions.Purchasing.Returns.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9244,7 +9288,7 @@ export const createPurchaseReturnOrderCredit = defineServiceFn({
       })
     )
   }),
-  permission: { "invoicing.supplierCredits": "Create" },
+  permission: Permissions.Invoicing.SupplierCredits.Create,
   async run(ctx, input) {
     return await service.createPurchaseReturnOrderCredit(
       ctx.asCaller.supabase,
@@ -9268,7 +9312,7 @@ export const createPurchaseReturnOrderCredit = defineServiceFn({
  */
 export const createReplacementPurchaseOrder = defineServiceFn({
   input: z.looseObject({ purchaseReturnOrderId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9297,7 +9341,7 @@ export const createReplacementPurchaseOrder = defineServiceFn({
  */
 export const createSupplierInteractionDocumentUploadUrl = defineServiceFn({
   input: z.looseObject({ interactionId: z.string(), name: z.string() }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9329,12 +9373,10 @@ export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
     name: z.string().min(1)
   }),
   // Read for an invoice too: a cross-module reader.
-  permission: {
-    anyOf: [
-      { "purchasing.purchaseOrders": "View" },
-      { "invoicing.purchaseInvoices": "View" }
-    ]
-  },
+  permission: Permissions.some(
+    Permissions.Purchasing.PurchaseOrders.View,
+    Permissions.Invoicing.PurchaseInvoices.View
+  ),
   async run(ctx, { interactionId, name }) {
     return signRecordFileUrl(ctx, {
       folder: "supplier-interaction",
@@ -9357,7 +9399,7 @@ export const getSupplierInteractionDocumentDownloadUrl = defineServiceFn({
  */
 export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
   input: z.looseObject({ lineId: z.string(), name: z.string() }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9385,7 +9427,7 @@ export const createSupplierInteractionLineDocumentUploadUrl = defineServiceFn({
  */
 export const getSupplierInteractionLineDocumentDownloadUrl = defineServiceFn({
   input: z.object({ lineId: z.string().min(1), name: z.string().min(1) }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
   async run(ctx, { lineId, name }) {
     return signRecordFileUrl(ctx, {
       folder: "supplier-interaction-line",
@@ -9413,7 +9455,7 @@ export const getLeases = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "purchasing.leases": "View" },
+  permission: Permissions.Purchasing.Leases.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -9434,7 +9476,7 @@ export const getLeases = defineServiceFn({
  */
 export const getLease = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "View" },
+  permission: Permissions.Purchasing.Leases.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9480,7 +9522,7 @@ export const insertLease = defineServiceFn({
     currencyCode: z.string().min(1),
     customFields: customFieldValues.optional()
   }),
-  permission: { "purchasing.leases": "Create" },
+  permission: Permissions.Purchasing.Leases.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9511,7 +9553,7 @@ export const updateLeaseDetails = defineServiceFn({
     assignee: z.string().nullable().optional(),
     noticeDate: z.string().nullable().optional()
   }),
-  permission: { "purchasing.leases": "Edit" },
+  permission: Permissions.Purchasing.Leases.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9534,7 +9576,7 @@ export const updateLeaseDetails = defineServiceFn({
  */
 export const deleteLease = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "Full" },
+  permission: Permissions.Purchasing.Leases.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9557,7 +9599,7 @@ export const deleteLease = defineServiceFn({
  */
 export const getLeaseLines = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "View" },
+  permission: Permissions.Purchasing.Leases.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9580,7 +9622,7 @@ export const getLeaseLines = defineServiceFn({
  */
 export const getLeasePayments = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "View" },
+  permission: Permissions.Purchasing.Leases.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9604,7 +9646,7 @@ export const getLeasePayments = defineServiceFn({
  */
 export const deleteLeaseLine = defineServiceFn({
   input: z.looseObject({ leaseId: z.string(), leaseLineId: z.string() }),
-  permission: { "purchasing.leases": "Full" },
+  permission: Permissions.Purchasing.Leases.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9639,7 +9681,7 @@ export const upsertLeasePayment = defineServiceFn({
     dueDate: z.string().min(1),
     amount: z.number().min(0)
   }),
-  permission: { "purchasing.leases": "Edit" },
+  permission: Permissions.Purchasing.Leases.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9661,7 +9703,7 @@ export const upsertLeasePayment = defineServiceFn({
  */
 export const deleteLeasePayment = defineServiceFn({
   input: z.looseObject({ leaseId: z.string(), paymentId: z.string() }),
-  permission: { "purchasing.leases": "Full" },
+  permission: Permissions.Purchasing.Leases.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9685,7 +9727,7 @@ export const deleteLeasePayment = defineServiceFn({
  */
 export const getLeaseSchedule = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "View" },
+  permission: Permissions.Purchasing.Leases.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9705,7 +9747,7 @@ export const getLeaseSchedule = defineServiceFn({
  */
 export const getLeaseEvents = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "View" },
+  permission: Permissions.Purchasing.Leases.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9728,7 +9770,7 @@ export const getLeaseEvents = defineServiceFn({
  */
 export const getLeaseRelatedDocuments = defineServiceFn({
   input: z.looseObject({ leaseId: z.string() }),
-  permission: { "purchasing.leases": "View" },
+  permission: Permissions.Purchasing.Leases.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9748,7 +9790,7 @@ export const getLeaseRelatedDocuments = defineServiceFn({
  */
 export const getSupplierStage = defineServiceFn({
   input: z.object({ supplierStageId: z.string() }),
-  permission: { "purchasing.supplierStages": "View" },
+  permission: Permissions.Purchasing.SupplierStages.View,
   async run(ctx, { supplierStageId }) {
     return unwrap(
       ctx,
@@ -9779,7 +9821,7 @@ export const getSupplierStages = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "purchasing.supplierStages": "View" },
+  permission: Permissions.Purchasing.SupplierStages.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -9824,7 +9866,7 @@ export const createSupplierStage = defineServiceFn({
     name: z.string().trim().min(1),
     color: z.enum(colorNames).nullish()
   }),
-  permission: { "purchasing.supplierStages": "Create" },
+  permission: Permissions.Purchasing.SupplierStages.Create,
   async run(ctx, { name, color }) {
     return unwrap(
       ctx,
@@ -9851,7 +9893,7 @@ export const updateSupplierStage = defineServiceFn({
     name: z.string().trim().min(1),
     color: z.enum(colorNames).nullish()
   }),
-  permission: { "purchasing.supplierStages": "Edit" },
+  permission: Permissions.Purchasing.SupplierStages.Edit,
   async run(ctx, { id, name, color }) {
     return unwrap(
       ctx,
@@ -9873,7 +9915,7 @@ export const updateSupplierStage = defineServiceFn({
  */
 export const deleteSupplierStage = defineServiceFn({
   input: z.object({ supplierStageId: z.string() }),
-  permission: { "purchasing.supplierStages": "Full" },
+  permission: Permissions.Purchasing.SupplierStages.Full,
   async run(ctx, { supplierStageId }) {
     return unwrap(
       ctx,
@@ -9904,7 +9946,7 @@ export const deleteSupplierStage = defineServiceFn({
 export const getRequestQuoteRows = defineServiceFn({
   input: z.object({ itemId: z.string().min(1) }),
   // The item's own page is checked in `run`: a row rule cannot sit beside a page.
-  permission: { "purchasing.rfqs": "View" },
+  permission: Permissions.Purchasing.Rfqs.View,
 
   async run(ctx, { itemId }) {
     const refused = await ctx.check(itemRule("View", { id: "itemId" }), {
@@ -9920,7 +9962,7 @@ export const getRequestQuoteRows = defineServiceFn({
       .eq("id", itemId)
       .eq("companyId", companyId)
       .single();
-    if (item.error) return new NotFoundRefusal({ message: "Item not found" });
+    if (item.error) return new NotFoundError({ message: "Item not found" });
 
     const methods = await client
       .from("makeMethod")
@@ -9929,7 +9971,7 @@ export const getRequestQuoteRows = defineServiceFn({
       .eq("companyId", companyId)
       .order("version", { ascending: false });
     if (methods.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the methods",
         cause: methods.error
       });
@@ -9941,7 +9983,7 @@ export const getRequestQuoteRows = defineServiceFn({
     if (method) {
       const tree = await getMethodTreeArray(client, method.id);
       if (tree.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the Bill of Material",
           cause: tree.error
         });
@@ -9973,7 +10015,7 @@ export const getRequestQuoteRows = defineServiceFn({
       )
     ]);
     if (replenishment.error || supplierParts.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the suppliers",
         cause: replenishment.error ?? supplierParts.error
       });
@@ -10024,7 +10066,7 @@ export const getRequestQuoteRows = defineServiceFn({
  */
 export const requestQuoteFromItem = defineServiceFn({
   input: requestQuoteValidator,
-  permission: { "purchasing.rfqs": "Create" },
+  permission: Permissions.Purchasing.Rfqs.Create,
 
   async run(ctx, { locationId, lines }) {
     const companyId = ctx.company.id;
@@ -10049,14 +10091,10 @@ export const requestQuoteFromItem = defineServiceFn({
 // ── Purchase requisitions ───────────────────────────────────────────────────
 
 /** Who works the requisition queue: the people who create purchase orders. */
-const PURCHASE_REQUISITION_BUYER = {
-  "purchasing.purchaseOrders": "Create"
-} as const;
+const PURCHASE_REQUISITION_BUYER = Permissions.Purchasing.PurchaseOrders.Create;
 
 /** What an API key needs to act as a requester. */
-const PURCHASE_REQUISITION_KEY = {
-  "purchasing.purchaseOrders": "View"
-} as const;
+const PURCHASE_REQUISITION_KEY = Permissions.Purchasing.PurchaseOrders.View;
 
 /**
  * Create a purchase requisition.
@@ -10079,8 +10117,8 @@ export const createPurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, requisition) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const created = await service.insertPurchaseRequisition(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -10088,7 +10126,7 @@ export const createPurchaseRequisition = defineServiceFn({
       requisition
     });
     if (!created) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The part, location or job was not found"
       });
     }
@@ -10112,8 +10150,8 @@ export const getPurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { id }) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -10122,9 +10160,9 @@ export const getPurchaseRequisition = defineServiceFn({
     if (
       !requisition ||
       (requisition.requestedBy !== ctx.auditUserId &&
-        !ctx.can({ "purchasing.purchaseOrders": "View" }))
+        !ctx.can(Permissions.Purchasing.PurchaseOrders.View))
     ) {
-      return new NotFoundRefusal({ message: "The requisition was not found" });
+      return new NotFoundError({ message: "The requisition was not found" });
     }
     return requisition;
   }
@@ -10148,7 +10186,7 @@ export const getPurchaseRequisitions = defineServiceFn({
     after: z.object({ neededBy: z.iso.date(), id: z.string() }).nullish(),
     limit: z.number().int().min(1).max(200).default(100)
   }),
-  permission: { "purchasing.purchaseOrders": "View" },
+  permission: Permissions.Purchasing.PurchaseOrders.View,
 
   async run(ctx, { locationId, after, limit }) {
     return service.getPurchaseRequisitionQueue(ctx.asSystem.pg, {
@@ -10164,21 +10202,24 @@ export const getPurchaseRequisitions = defineServiceFn({
  * List my purchase requisitions.
  *
  * @remarks
- * The caller's own requisitions, newest first: Open, Ordered (with its PO),
- * Dismissed (with the buyer's reason) or Cancelled.
+ * The caller's own requisitions, newest first, optionally of one status:
+ * Open, Ordered or Received (with its PO), Dismissed (with the buyer's
+ * reason) or Cancelled.
  *
  * @mcp read
  */
 export const getMyPurchaseRequisitions = defineServiceFn({
   input: z.object({
+    status: z.enum(purchaseRequisitionStatus.states).optional(),
     limit: z.number().int().min(1).max(200).default(100)
   }),
   permission: "employee",
 
-  async run(ctx, { limit }) {
+  async run(ctx, { status, limit }) {
     return service.getMyPurchaseRequisitions(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       userId: ctx.auditUserId,
+      status,
       limit
     });
   }
@@ -10203,8 +10244,8 @@ export const updatePurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { id, quantity, neededBy, note }) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const updated = await service.updatePurchaseRequisition(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -10215,7 +10256,7 @@ export const updatePurchaseRequisition = defineServiceFn({
       note
     });
     if (!updated) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "Only your own open requisition can be changed, before it is ordered"
       });
@@ -10225,7 +10266,7 @@ export const updatePurchaseRequisition = defineServiceFn({
       id
     });
     if (!requisition) {
-      return new NotFoundRefusal({ message: "The requisition was not found" });
+      return new NotFoundError({ message: "The requisition was not found" });
     }
     return requisition;
   }
@@ -10300,8 +10341,8 @@ export const cancelPurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { id }) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -10311,7 +10352,7 @@ export const cancelPurchaseRequisition = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (changed.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "Only your own open requisition can be cancelled, before it is ordered"
       });
@@ -10361,7 +10402,7 @@ export const orderPurchaseRequisitions = defineServiceFn({
       client.rpc("get_exchange_rates", { p_company_id: companyId })
     ]);
     if (company.error || exchangeRates.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the currencies to price the orders",
         cause: company.error ?? exchangeRates.error
       });
@@ -10526,11 +10567,27 @@ export const orderPurchaseRequisitions = defineServiceFn({
         })
     );
     if (settled.isErr()) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to order the requisitions",
         cause: settled.error
       });
     }
+    // Keyed by the PO line, so a resend dedupes and a reorder after the line
+    // was deleted is a new moment.
+    await Promise.all(
+      ordered.map((row) =>
+        raiseMoment("purchasing.requisitionOrdered", {
+          outputs: {
+            purchaseRequisition: { id: row.requisitionId },
+            purchaseOrder: { id: row.purchaseOrderId },
+            orderedBy: { id: userId }
+          },
+          companyId,
+          actorId: userId,
+          momentId: `requisition-ordered:${row.purchaseOrderLineId}`
+        })
+      )
+    );
 
     const handled = new Set([
       ...ordered.map((row) => row.requisitionId),

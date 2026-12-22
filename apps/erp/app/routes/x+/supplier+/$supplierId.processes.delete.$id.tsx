@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -18,9 +19,10 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, {
-    "purchasing.suppliers": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Purchasing.Suppliers.Full
+  );
 
   const { supplierId, id } = params;
   if (!supplierId) throw new Error("Could not find supplierId");

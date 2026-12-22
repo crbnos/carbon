@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -18,9 +19,10 @@ import {
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await authorize(request, {
-    "resources.suggestions": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Resources.Suggestions.Full
+  );
   const { suggestionId } = params;
   if (!suggestionId) throw notFound("suggestionId was not found");
 
@@ -40,9 +42,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, {
-    "resources.suggestions": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Resources.Suggestions.Full
+  );
 
   const { suggestionId } = params;
   if (!suggestionId) throw notFound("suggestionId was not found");

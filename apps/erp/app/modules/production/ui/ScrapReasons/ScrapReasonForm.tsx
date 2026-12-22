@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -23,8 +24,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { scrapReasonValidator } from "~/modules/production/production.models";
 import { path } from "~/utils/path";
-import { scrapReasonValidator } from "../../production.models";
 
 type ScrapReasonFormProps = {
   initialValues: z.infer<typeof scrapReasonValidator>;
@@ -58,8 +59,8 @@ const ScrapReasonForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "production.scrapReasons": "Edit" })
-    : !permissions.has({ "production.scrapReasons": "Create" });
+    ? !permissions.has(Permissions.Production.ScrapReasons.Edit)
+    : !permissions.has(Permissions.Production.ScrapReasons.Create);
 
   return (
     <ModalDrawerProvider type={type}>

@@ -4,22 +4,13 @@
 
 import { accountProfileValidator } from "@carbon/account";
 import {
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  refusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
-import {
   defineServiceFn,
   type ErrorCategory
 } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { deactivateUser } from "@carbon/auth/users.server";
-import { LEVELS, pageById } from "@carbon/database/access";
+import { LEVELS, pageById, Permissions } from "@carbon/database/access";
 import { Result } from "@carbon/database/postgrest";
 import { generateConsolePin, setEmployeePin } from "@carbon/ee/console.server";
 import {
@@ -30,11 +21,20 @@ import {
 import {
   adminRemovalRefusal,
   adminTypeChangeRefusal,
-  grantWriteRefusal,
   deleteEmployeeType as removeEmployeeType,
+  roleAboveActorRefusal,
   subjectEntitlement
 } from "@carbon/ee/permissions.server";
 import { companyHasFeature } from "@carbon/ee/plan.server";
+import {
+  ForbiddenError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  refusal,
+  RuleError,
+  ValidationError
+} from "@carbon/errors";
 import {
   batchTrigger,
   type InviteRefresh,
@@ -53,17 +53,24 @@ import {
   refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
+import { startUsersBulkAction } from "~/utils/table-jobs.server";
 import {
+  accessVersionField,
   bulkPermissionEditTypes,
+  bulkPermissionsGate,
   consolePinValidator,
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
+  deactivateUsersGate,
+  employeeAccountCreateGate,
+  employeeTypeIdInput,
   grantModule,
   grantsSchema,
   itarEntityCertificationValidator,
   itarUserCertificationValidator,
   permissionsValidator,
+  resendInvitesGate,
   US_PERSON_ATTESTATION_REQUIRED,
   userFlagValidator
 } from "./users.models";
@@ -123,19 +130,16 @@ export const inviteEmployee = defineServiceFn({
     locationId: z.string().min(1),
     usPersonAttestation: z.boolean().default(false)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: Permissions.Users.Accounts.Create,
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, {
-      "users.accounts": "Edit",
-      "people.employees": "Create"
-    });
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, employeeAccountCreateGate);
+    if (refusedKey) return refusedKey;
 
     const companyId = ctx.company.id;
     const client = ctx.asCaller.supabase;
 
     let employeeType = input.employeeType;
-    const canAuthorRoles = await companyHasFeature(client, companyId, {
+    const canAuthorRoles = await companyHasFeature(companyId, {
       feature: "PERMISSIONS"
     });
     if (!canAuthorRoles) {
@@ -160,11 +164,18 @@ export const inviteEmployee = defineServiceFn({
       actor: ctx.actor,
       typeIds: [employeeType, existing?.employeeTypeId]
     });
-    if (adminRefused) return grantWriteRefusal(adminRefused);
+    if (adminRefused) return adminRefused;
+    const above = await roleAboveActorRefusal(ctx.asSystem.pg, {
+      companyId,
+      actor: ctx.actor,
+      from: existing?.employeeTypeId ?? null,
+      to: employeeType
+    });
+    if (above) return above;
 
     // 22 CFR 120.62: the inviter attests the invitee is a U.S. person.
     if (CONTROLLED_ENVIRONMENT && !input.usPersonAttestation) {
-      return new ValidationRefusal({ message: US_PERSON_ATTESTATION_REQUIRED });
+      return new ValidationError({ message: US_PERSON_ATTESTATION_REQUIRED });
     }
 
     const outsideSso = await service.refuseEmailOutsideSso(ctx, input.email);
@@ -186,7 +197,7 @@ export const inviteEmployee = defineServiceFn({
       }
     );
     if (!created.success) {
-      return new InternalFailure({
+      return new InternalError({
         message: created.message ?? "Failed to create employee account",
         cause: created
       });
@@ -194,7 +205,7 @@ export const inviteEmployee = defineServiceFn({
 
     const sender = await service.inviteSender(ctx);
     if (!sender)
-      return new InternalFailure({ message: "Failed to load company or user" });
+      return new InternalError({ message: "Failed to load company or user" });
     await service.sendInviteEmail(ctx, {
       ...sender,
       email: input.email,
@@ -228,10 +239,10 @@ export const inviteCustomerContact = defineServiceFn({
     customerContactId: z.string().min(1),
     customerId: z.string().min(1)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: Permissions.Users.Accounts.Create,
   async run(ctx, { customerContactId, customerId }) {
-    const refused = service.refuseUnlessCan(ctx, { "sales.customers": "Edit" });
-    if (refused) return refused;
+    const lacking = ctx.lacks(Permissions.Sales.Customers.Edit);
+    if (lacking) return lacking;
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "customer",
       id: customerContactId,
@@ -250,7 +261,7 @@ export const inviteCustomerContact = defineServiceFn({
       }
     );
     if (!created.success) {
-      return new InternalFailure({
+      return new InternalError({
         message: created.message ?? "Failed to create customer account",
         cause: created
       });
@@ -283,12 +294,10 @@ export const inviteSupplierContact = defineServiceFn({
     supplierContactId: z.string().min(1),
     supplierId: z.string().min(1)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: Permissions.Users.Accounts.Create,
   async run(ctx, { supplierContactId, supplierId }) {
-    const refused = service.refuseUnlessCan(ctx, {
-      "purchasing.suppliers": "Edit"
-    });
-    if (refused) return refused;
+    const lacking = ctx.lacks(Permissions.Purchasing.Suppliers.Edit);
+    if (lacking) return lacking;
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "supplier",
       id: supplierContactId,
@@ -307,7 +316,7 @@ export const inviteSupplierContact = defineServiceFn({
       }
     );
     if (!created.success) {
-      return new InternalFailure({
+      return new InternalError({
         message: created.message ?? "Failed to create supplier account",
         cause: created
       });
@@ -342,7 +351,7 @@ export const resendInvites = defineServiceFn({
   input: z.object({
     userIds: z.array(z.string().min(1)).min(1)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: resendInvitesGate,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const userIds = pluckUnique(input.userIds, (id) => id);
@@ -352,7 +361,7 @@ export const resendInvites = defineServiceFn({
       actor: ctx.actor,
       userIds
     });
-    if (adminRefused) return grantWriteRefusal(adminRefused);
+    if (adminRefused) return adminRefused;
     // Each invite's revocation as read here: the refresh clears only that one.
     const reinvitable = await service.readReinviteRevocations(ctx, userIds);
     if (reinvitable.isErr()) return reinvitable.error;
@@ -373,7 +382,7 @@ export const resendInvites = defineServiceFn({
             }))
           ),
         catch: (cause) =>
-          new InternalFailure({ message: "Failed to reinvite users", cause })
+          new InternalError({ message: "Failed to reinvite users", cause })
       });
       if (queued.isErr()) return queued.error;
       return { queued: true };
@@ -390,7 +399,7 @@ export const resendInvites = defineServiceFn({
         .single()
     ]);
     if (!company.data || !user.data) {
-      return new InternalFailure({ message: "Failed to load company or user" });
+      return new InternalError({ message: "Failed to load company or user" });
     }
 
     // An acceptance or a revoke since the check above fails the refresh: no
@@ -405,7 +414,7 @@ export const resendInvites = defineServiceFn({
           revokedAt: revokedAt.get(userId) ?? null
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to refresh invite", cause })
+        new InternalError({ message: "Failed to refresh invite", cause })
     });
     if (refresh.isErr()) return refresh.error;
     const refreshed = refresh.value;
@@ -464,7 +473,7 @@ export const revokeInvites = defineServiceFn({
   input: z.object({
     userIds: z.array(z.string().min(1)).min(1).max(100)
   }),
-  permission: { "users.accounts": "Full" },
+  permission: Permissions.Users.Accounts.Full,
   async run(ctx, { userIds }) {
     const pending = await service.readRevocableInvites(ctx, userIds);
     if (pending.isErr()) return pending.error;
@@ -519,9 +528,11 @@ export const revokeInvites = defineServiceFn({
  * invited. Each user loses their membership, their permissions and their
  * groups in the company, and their open invite here is revoked. An
  * employee's job record (title, location, manager) stays. Refuses the
- * caller's own account, an Admin's unless the caller is an Admin (a
- * `forbidden` error), and a user with no membership, account or invite in
- * the company (a `notFound` error). One user is deactivated at once, and
+ * caller's own account, an Admin's unless the caller is an Admin, the
+ * company's last active Admin (both a `forbidden` error, or `conflict` when
+ * the Admin type changed meanwhile), and a user with no
+ * membership, account or invite in the company (a `notFound` error). One
+ * user is deactivated at once, and
  * `message` says how it went; several are deactivated by a job
  * (`queued: true`) a few moments later. To give an employee access back,
  * send the invite again (users_resendInvites); a customer or supplier
@@ -536,40 +547,32 @@ export const deactivateUsers = defineServiceFn({
   input: z.object({
     userIds: z.array(z.string().min(1)).min(1)
   }),
-  permission: { "users.accounts": "Full" },
+  permission: deactivateUsersGate,
   async run(ctx, { userIds }) {
     const companyId = ctx.company.id;
     const { ip } = ctx.origin;
     const actorId = ctx.auditUserId;
     if (userIds.includes(actorId)) {
-      return new RuleRefusal({ message: "You cannot deactivate yourself" });
+      return new RuleError({ message: "You cannot deactivate yourself" });
     }
     const adminRefused = await adminRemovalRefusal(ctx.asSystem.pg, {
       companyId,
       actor: ctx.actor,
       userIds
     });
-    if (adminRefused) return grantWriteRefusal(adminRefused);
+    if (adminRefused) return adminRefused;
     const outside = await service.refuseUnlessCompanyUsers(ctx, userIds);
     if (outside) return outside;
 
     if (userIds.length === 1) {
-      // The service role: "userPermission" has no UPDATE policy, so under the
-      // caller's client the permission strip matched no rows and the user
-      // kept every grant for this company.
-      const result = await deactivateUser(
-        ctx.asSystem.supabase,
-        userIds[0],
+      const result = await deactivateUser(ctx.asSystem.pg, {
+        userId: userIds[0],
         companyId,
         actorId,
         ip
-      );
-      if (!result.success) {
-        return new InternalFailure({
-          message: result.message ?? "Failed to deactivate user"
-        });
-      }
-      return { queued: false, message: result.message };
+      });
+      if (result.isErr()) return result.error;
+      return { queued: false, message: result.value.message };
     }
 
     const queued = await Result.tryPromise({
@@ -581,7 +584,7 @@ export const deactivateUsers = defineServiceFn({
           }))
         ),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to deactivate users", cause })
+        new InternalError({ message: "Failed to deactivate users", cause })
     });
     if (queued.isErr()) return queued.error;
     return {
@@ -600,20 +603,25 @@ export const deactivateUsers = defineServiceFn({
  * must both be the company's. Access is the role's grants with these
  * overrides on top. The move and the overrides are one write and one entry in
  * the permission audit log, which records the request's IP.
+ *
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. When the
+ * person's employee type or own settings changed since, the save is refused.
  */
 export const updateEmployeePermissions = defineServiceFn({
   input: z.object({
     id: z.string().min(1),
     employeeType: z.string().min(1),
-    grants: grantsSchema
+    grants: grantsSchema,
+    expectedVersion: accessVersionField
   }),
   permission: subjectGates("Edit").person,
-  async run(ctx, { id, employeeType, grants }) {
+  async run(ctx, { id, employeeType, grants, expectedVersion }) {
     const refused = await service.saveAccessGrants(ctx, {
       subjectType: "person",
       subjectId: id,
       change: { set: grants },
       employeeType,
+      expectedVersion,
       ip: ctx.origin.ip
     });
     if (refused) return refused;
@@ -622,14 +630,20 @@ export const updateEmployeePermissions = defineServiceFn({
 });
 
 /**
- * Apply the same overrides to several employees in the company, in a job.
+ * Apply the same overrides to several employees in the company, in the
+ * background.
  *
  * @remarks
- * Needs role authoring (the PERMISSIONS feature). Every user must be an
- * employee of the company. The call only queues one job per user (`count`):
- * the grants change a few moments later, and each change is written to the
- * permission audit log. `editType: "add"` only raises a level; `"update"`
- * sets it.
+ * Needs role authoring (the PERMISSIONS feature). Starts the Employees
+ * table's "Edit permissions" job: each person is written in their own
+ * transaction and to the permission audit log, and the caller is notified
+ * when it ends. A user who is not an employee of the company is skipped.
+ * `editType: "add"` only raises a level; `"update"` sets it. An API key
+ * cannot start it. Returns how many people it was started for (`count`).
+ *
+ * @param userIds - The employees to change. See users_getEmployees.
+ *
+ * @mcp
  */
 export const bulkUpdatePermissions = defineServiceFn({
   input: z.object({
@@ -637,27 +651,52 @@ export const bulkUpdatePermissions = defineServiceFn({
     userIds: z.array(z.string().min(1)).min(1),
     grants: grantsSchema
   }),
-  permission: subjectGates("Edit").person,
+  permission: bulkPermissionsGate,
   async run(ctx, { editType, userIds, grants }) {
-    const unentitled = await grantWriteRefusal(
-      await subjectEntitlement(ctx.asCaller.supabase, ctx.company.id, "person")
-    );
+    const unentitled = await subjectEntitlement(ctx.company.id, "person");
     if (unentitled) return unentitled;
+    return startUsersBulkAction(
+      ctx,
+      "users.permissions",
+      [...new Set(userIds)],
+      { grants, addOnly: editType === "add", ip: ctx.origin.ip }
+    );
+  }
+});
 
-    const companyId = ctx.company.id;
-    const outside = await service.refuseUnlessCompanyEmployees(ctx, userIds);
-    if (outside) return outside;
-
-    const uniqueUserIds = [...new Set(userIds)];
-    await service.queuePermissionUpdates({
-      userIds: uniqueUserIds,
-      companyId,
-      actorId: ctx.auditUserId,
-      grants,
-      addOnly: editType === "add",
+/**
+ * Reset every active member of an employee type who has their own settings to
+ * the type's access, in the background.
+ *
+ * @remarks
+ * Needs no plan feature: clearing own settings only takes access away. Starts
+ * the Employees table's "Reset to role" job, which notifies the caller when it
+ * ends. A person moved to another type before the job reaches them keeps their
+ * settings. Refused when nobody on the type has their own settings. An API key
+ * cannot start it. Returns how many people it was started for (`count`).
+ *
+ * @param employeeTypeId - The employee type. See users_getEmployeeTypes.
+ *
+ * @mcp destructive
+ */
+export const resetEmployeeTypeOverrides = defineServiceFn({
+  input: employeeTypeIdInput,
+  permission: bulkPermissionsGate,
+  async run(ctx, { employeeTypeId }) {
+    const userIds = await service.readRoleOverrideIds(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      employeeTypeId
+    );
+    if (userIds.length === 0) {
+      return new RuleError({
+        message: "Nobody on this employee type has their own settings"
+      });
+    }
+    return startUsersBulkAction(ctx, "users.resetToRole", userIds, {
+      employeeTypeId,
       ip: ctx.origin.ip
     });
-    return { count: uniqueUserIds.length };
   }
 });
 
@@ -690,18 +729,23 @@ export const createEmployeeType = defineServiceFn({
  * @remarks
  * Needs role authoring (the PERMISSIONS feature). Refused when the type is
  * not the company's. One transaction, as for `createEmployeeType`.
+ *
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. When the
+ * type's name or grants changed since, the save is refused.
  */
 export const updateEmployeeType = defineServiceFn({
   input: z.object({
     id: z.string().min(1),
     name: z.string().trim().min(1),
-    grants: grantsSchema
+    grants: grantsSchema,
+    expectedVersion: accessVersionField
   }),
   permission: subjectGates("Edit").role,
-  async run(ctx, { id, name, grants }) {
+  async run(ctx, { id, name, grants, expectedVersion }) {
     return service.writeEmployeeType(ctx, {
       employeeType: { id, name },
-      grants
+      grants,
+      expectedVersion
     });
   }
 });
@@ -717,13 +761,11 @@ export const deleteEmployeeType = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
   permission: subjectGates("Full").role,
   async run(ctx, { id }) {
-    const refused = await grantWriteRefusal(
-      removeEmployeeType(ctx.asCaller.supabase, {
-        companyId: ctx.company.id,
-        id
-      })
-    );
-    return refused ?? { id };
+    const deleted = await removeEmployeeType(ctx.asCaller.supabase, {
+      companyId: ctx.company.id,
+      id
+    });
+    return deleted.error ?? { id };
   }
 });
 
@@ -737,7 +779,7 @@ export const getEffectiveAccess = defineServiceFn({
   async run(ctx, { userId }) {
     const access = await service.readEffectiveAccess(ctx, userId);
     if (!access)
-      return new NotFoundRefusal({ message: SUBJECT_RULES.person.notFound });
+      return new NotFoundError({ message: SUBJECT_RULES.person.notFound });
     return access;
   }
 });
@@ -778,7 +820,41 @@ export const getRoleGrants = defineServiceFn({
   }
 });
 
-/** The grants of a role, a person or an API key in the company. */
+/**
+ * Per role, how many of its active members have their own settings.
+ *
+ * @param employeeTypeId - Count this role only.
+ */
+export const getRoleOverrideCounts = defineServiceFn({
+  input: z.object({ employeeTypeId: z.string().min(1).optional() }),
+  permission: ACCESS_READER_GATE,
+  async run(ctx, { employeeTypeId }) {
+    return service.readRoleOverrideCounts(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      employeeTypeId
+    );
+  }
+});
+
+/** The active members of a role who have their own settings. */
+export const getRoleOverridePeople = defineServiceFn({
+  input: employeeTypeIdInput,
+  permission: ACCESS_READER_GATE,
+  async run(ctx, { employeeTypeId }) {
+    return service.readRoleOverridePeople(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      employeeTypeId
+    );
+  }
+});
+
+/**
+ * The grants of a role, a person or an API key in the company, and their
+ * `accessVersion`: send it back as `expectedVersion` so a save over a newer
+ * change is refused.
+ */
 export const getAccessGrants = defineServiceFn({
   input: z.object({
     subjectType: permissionsValidator.shape.subjectType,
@@ -799,15 +875,20 @@ export const getAccessGrants = defineServiceFn({
  * subject inherits; None removes access. A role edit applies to everyone on
  * the role at once. Roles and people need role authoring (the PERMISSIONS
  * feature), API keys the API_KEYS feature.
+ *
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. It covers
+ * the subject's grants and a person's employee type or a role's name; when any
+ * changed since, the save is refused.
  */
 export const upsertAccessGrants = defineServiceFn({
-  input: permissionsValidator,
+  input: permissionsValidator.extend({ expectedVersion: accessVersionField }),
   permission: { by: "subjectType", rules: subjectGates("Edit") },
-  async run(ctx, { subjectType, subjectId, grants }) {
+  async run(ctx, { subjectType, subjectId, grants, expectedVersion }) {
     const refused = await service.saveAccessGrants(ctx, {
       subjectType,
       subjectId,
       change: { set: grants },
+      expectedVersion,
       ip: ctx.origin.ip
     });
     if (refused) return refused;
@@ -864,7 +945,7 @@ const groupMembers = z
  */
 export const createGroup = defineServiceFn({
   input: z.object({ name: z.string().trim().min(1), selections: groupMembers }),
-  permission: { "users.groups": "Create" },
+  permission: Permissions.Users.Groups.Create,
   async run(ctx, { name, selections }) {
     const members = service.groupMembersOf(selections);
     const foreign = await service.refuseForeignGroupMembers(ctx, members);
@@ -878,7 +959,7 @@ export const createGroup = defineServiceFn({
           members
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to create the group", cause })
+        new InternalError({ message: "Failed to create the group", cause })
     });
     if (inserted.isErr()) return inserted.error;
     return { id: inserted.value };
@@ -907,7 +988,7 @@ export const updateGroup = defineServiceFn({
     name: z.string().trim().min(1),
     selections: groupMembers
   }),
-  permission: { "users.groups": "Edit" },
+  permission: Permissions.Users.Groups.Edit,
   async run(ctx, { id, name, selections }) {
     const missing = await refuseUnlessOwned(ctx, "group", { id });
     if (missing) return missing;
@@ -924,11 +1005,11 @@ export const updateGroup = defineServiceFn({
           members
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to update group", cause })
+        new InternalError({ message: "Failed to update group", cause })
     });
     if (replaced.isErr()) return replaced.error;
     if (!replaced.value) {
-      return new NotFoundRefusal({ message: "Group not found" });
+      return new NotFoundError({ message: "Group not found" });
     }
     return { id };
   }
@@ -947,7 +1028,7 @@ export const updateGroup = defineServiceFn({
  */
 export const addConsoleOperator = defineServiceFn({
   input: createOperatorValidator,
-  permission: { "users.operators": "Create" },
+  permission: Permissions.Users.Operators.Create,
   async run(ctx, { firstName, lastName, locationId, pin: chosenPin }) {
     const companyId = ctx.company.id;
     const operatorType = await ctx.asSystem.supabase
@@ -957,24 +1038,36 @@ export const addConsoleOperator = defineServiceFn({
       .eq("systemType", "Console Operator")
       .single();
     if (operatorType.error || !operatorType.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Console Operator employee type not found. Run the migration.",
         cause: operatorType.error
       });
     }
 
-    const created = await service.createConsoleOperator(ctx.asCaller.supabase, {
+    // The rows are written outside RLS: hold the caller to the employee and
+    // employeeJob insert policies.
+    const lacking = ctx.lacks(employeeAccountCreateGate);
+    if (lacking) return lacking;
+    // The PIN comes back to the caller, who can then act as the operator.
+    const above = await roleAboveActorRefusal(ctx.asSystem.pg, {
+      companyId,
+      actor: ctx.actor,
+      from: null,
+      to: operatorType.data.id
+    });
+    if (above) return above;
+
+    const created = await service.createConsoleOperator(ctx.asSystem.pg, {
       firstName,
       lastName,
       employeeType: operatorType.data.id,
       locationId,
-      companyId,
-      createdBy: ctx.auditUserId
+      companyId
     });
     if (!created.success) {
-      return new InternalFailure({
-        message: created.message ?? "Failed to create console operator",
-        cause: created
+      return new InternalError({
+        message: created.message,
+        cause: created.cause
       });
     }
 
@@ -991,7 +1084,7 @@ export const addConsoleOperator = defineServiceFn({
     });
     if (pinned.isErr()) {
       await updateSubscriptionQuantityForCompany(companyId);
-      return new InternalFailure({
+      return new InternalError({
         message:
           "Operator created, but the PIN could not be set. Use Reset PIN.",
         cause: pinned.error
@@ -1018,7 +1111,7 @@ export const addConsoleOperator = defineServiceFn({
  */
 export const resetConsoleOperatorPin = defineServiceFn({
   input: consolePinValidator.extend({ operatorId: z.string().min(1) }),
-  permission: { "users.operators": "Edit" },
+  permission: Permissions.Users.Operators.Edit,
   async run(ctx, { operatorId, pin: chosenPin }) {
     const refused = await service.refusePinReset(ctx, operatorId);
     if (refused) return refused;
@@ -1033,7 +1126,7 @@ export const resetConsoleOperatorPin = defineServiceFn({
           updatedBy: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to reset PIN", cause })
+        new InternalError({ message: "Failed to reset PIN", cause })
     });
     if (pinned.isErr()) return pinned.error;
     return { pin };
@@ -1086,10 +1179,10 @@ export const certifyItarEntity = defineServiceFn({
     title: z.string(),
     complianceContact: z.string()
   }),
-  permission: { "users.accounts": "Edit" },
+  permission: Permissions.Users.Accounts.Edit,
   async run(ctx, form) {
     if (ctx.actor.type !== "user")
-      return new ForbiddenRefusal({ message: RIDER_SIGNER });
+      return new ForbiddenError({ message: RIDER_SIGNER });
     const signer = await ctx.asSystem.supabase
       .from("user")
       .select("email")
@@ -1097,12 +1190,12 @@ export const certifyItarEntity = defineServiceFn({
       .single();
     const email = signer.data?.email;
     if (!email || !requiresItarEntityCertification(email)) {
-      return new ForbiddenRefusal({ message: RIDER_SIGNER });
+      return new ForbiddenError({ message: RIDER_SIGNER });
     }
 
     const parsed = itarEntityCertificationValidator.safeParse(form);
     if (!parsed.success) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: service.firstIssue(parsed.error)
       });
     }
@@ -1129,7 +1222,7 @@ export const certifyItarUser = defineServiceFn({
   async run(ctx, form) {
     const parsed = itarUserCertificationValidator.safeParse(form);
     if (!parsed.success) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: service.firstIssue(parsed.error)
       });
     }
@@ -1153,7 +1246,7 @@ export const certifyItarUser = defineServiceFn({
  */
 export const getItarCertificationStatus = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "settings.itarCertifications": "View" },
+  permission: Permissions.Settings.ItarCertifications.View,
   async run(ctx) {
     return await service.getItarCertificationStatus(
       ctx.asCaller.supabase,
@@ -1197,7 +1290,7 @@ export const getItarEntityCertification = defineServiceFn({
  */
 export const getItarCertificationReport = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "settings.itarCertifications": "View" },
+  permission: Permissions.Settings.ItarCertifications.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1222,7 +1315,7 @@ export const getItarCertificationReport = defineServiceFn({
  */
 export const deleteGroup = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.groups": "Full" },
+  permission: Permissions.Users.Groups.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1251,7 +1344,7 @@ export const getCustomers = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1273,11 +1366,12 @@ export const getCustomers = defineServiceFn({
  */
 export const getEmployee = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployee(ctx.asCaller.supabase, input.id, ctx.company.id)
+      // As the system: no policy lets a caller read `invite`, which decides Invited.
+      await service.getEmployee(ctx.asSystem.supabase, input.id, ctx.company.id)
     );
   }
 });
@@ -1292,12 +1386,13 @@ export const getEmployee = defineServiceFn({
  */
 export const getUnrevokedInviteEmails = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
+      // No policy lets a caller read `invite`: it holds each invite's code.
       await service.getUnrevokedInviteEmails(
-        ctx.asCaller.supabase,
+        ctx.asSystem.supabase,
         ctx.company.id
       )
     );
@@ -1311,7 +1406,7 @@ export const getUnrevokedInviteEmails = defineServiceFn({
  */
 export const getUsersWithVerifiedMfa = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1344,12 +1439,13 @@ export const getEmployees = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return paged(
       ctx,
+      // As the system: no policy lets a caller read `invite`, which decides Invited.
       await service.getEmployees(
-        ctx.asCaller.supabase,
+        ctx.asSystem.supabase,
         ctx.company.id,
         payload(ctx, input).build()
       )
@@ -1378,7 +1474,7 @@ export const getConsoleOperators = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.operators": "View" },
+  permission: Permissions.Users.Operators.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1400,7 +1496,7 @@ export const getConsoleOperators = defineServiceFn({
  */
 export const getEmployeeType = defineServiceFn({
   input: z.looseObject({ employeeTypeId: z.string() }),
-  permission: { "users.employeeTypes": "View" },
+  permission: Permissions.Users.EmployeeTypes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1451,7 +1547,7 @@ export const getEmployeeTypes = defineServiceFn({
  */
 export const getInvitable = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1470,7 +1566,7 @@ export const getInvitable = defineServiceFn({
  */
 export const getModules = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.employeeTypes": "View" },
+  permission: Permissions.Users.EmployeeTypes.View,
   async run() {
     return service.getModules();
   }
@@ -1485,7 +1581,7 @@ export const getModules = defineServiceFn({
  */
 export const getGroup = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1506,7 +1602,7 @@ export const getGroup = defineServiceFn({
  */
 export const getGroupMembers = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1536,7 +1632,7 @@ export const getGroups = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1562,7 +1658,7 @@ export const getGroups = defineServiceFn({
  */
 export const getGroupEmails = defineServiceFn({
   input: z.looseObject({ groupIds: z.array(z.string()) }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return await service.getGroupEmails(
       ctx.asCaller.supabase,
@@ -1593,7 +1689,7 @@ export const getUserSelectGroups = defineServiceFn({
     limit: z.number(),
     offset: z.number()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1615,7 +1711,7 @@ export const getUserSelectGroups = defineServiceFn({
  */
 export const getUserSelectGroupMembers = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1649,7 +1745,7 @@ export const searchUsersForSelect = defineServiceFn({
     excludeSelf: z.boolean().optional(),
     allowedIds: z.array(z.string()).optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1676,7 +1772,7 @@ export const searchUsersForSelect = defineServiceFn({
  */
 export const resolveUserSelectIds = defineServiceFn({
   input: z.looseObject({ ids: z.array(z.string()) }),
-  permission: { "users.accounts": "Edit" },
+  permission: Permissions.Users.Accounts.Edit,
   async run(ctx, input) {
     return await service.resolveUserSelectIds(
       ctx.asCaller.supabase,
@@ -1706,7 +1802,7 @@ export const getSuppliers = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1732,7 +1828,7 @@ export const updateOwnProfile = defineServiceFn({
       ...profile
     });
     if (saved.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update profile",
         cause: saved.error
       });
@@ -1756,7 +1852,7 @@ export const updateOwnAvatar = defineServiceFn({
   async run(ctx, { path }) {
     const userId = ctx.auditUserId;
     if (!isAllowedAvatarValue(userId, path)) {
-      return new ValidationRefusal({ message: "Invalid avatar path" });
+      return new ValidationError({ message: "Invalid avatar path" });
     }
 
     const client = ctx.asCaller.supabase;
@@ -1770,7 +1866,7 @@ export const updateOwnAvatar = defineServiceFn({
     }
     const saved = await service.updateAvatar(client, userId, path);
     if (saved.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update avatar",
         cause: saved.error
       });
@@ -1807,7 +1903,7 @@ export const updateOwnSignature = defineServiceFn({
   async run(ctx, { path }) {
     const userId = ctx.auditUserId;
     if (path !== null && !isOwnSignaturePath(userId, path)) {
-      return new ValidationRefusal({ message: "Invalid signature path" });
+      return new ValidationError({ message: "Invalid signature path" });
     }
     const saved = await service.updateSignature(
       ctx.asCaller.supabase,
@@ -1816,7 +1912,7 @@ export const updateOwnSignature = defineServiceFn({
       path
     );
     if (saved.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update signature",
         cause: saved.error
       });
@@ -1829,10 +1925,10 @@ export const updateOwnSignature = defineServiceFn({
  * Set a person's value of an attribute.
  *
  * @remarks
- * Anyone with resources update may set anyone's value. Others may set only
- * their own, of an attribute marked as self-managed. `value` must match
- * `type` (a boolean for `boolean`, a number for `numeric`, else a string),
- * or nothing is stored for it.
+ * Anyone with Edit on People › Attributes may set anyone's value. Others
+ * may set only their own, of an attribute marked as self-managed. `value`
+ * must match `type` (a boolean for `boolean`, a number for `numeric`, else a
+ * string), or nothing is stored for it.
  */
 export const upsertAttributeValue = defineServiceFn({
   input: z.object({
@@ -1847,8 +1943,7 @@ export const upsertAttributeValue = defineServiceFn({
     const refused = await service.refuseAttributeValueChange(
       ctx,
       userId,
-      value.userAttributeId,
-      "Unauthorized: Cannot update attribute"
+      value.userAttributeId
     );
     if (refused) return refused;
 
@@ -1861,7 +1956,7 @@ export const upsertAttributeValue = defineServiceFn({
       }
     );
     if (saved.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update attribute value",
         cause: saved.error
       });
@@ -1887,8 +1982,7 @@ export const deleteAttributeValue = defineServiceFn({
     const refused = await service.refuseAttributeValueChange(
       ctx,
       value.userId,
-      value.userAttributeId,
-      "Unauthorized: Cannot remove attribute"
+      value.userAttributeId
     );
     if (refused) return refused;
 
@@ -1897,7 +1991,7 @@ export const deleteAttributeValue = defineServiceFn({
       value
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete attribute value",
         cause: deleted.error
       });
@@ -1922,7 +2016,7 @@ export const setOwnFlag = defineServiceFn({
       .eq("id", userId)
       .single();
     if (user.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read user flags",
         cause: user.error
       });
@@ -1937,7 +2031,7 @@ export const setOwnFlag = defineServiceFn({
         .select("id")
     );
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update flag",
         cause: updated.error
       });

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { isServiceJobLocked } from "@carbon/utils/service-job";
@@ -22,7 +23,7 @@ export async function action(args: ActionFunctionArgs) {
     params: ["jobId", "lineId"]
   });
   if ("invalid" in input) return input.invalid;
-  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Edit);
   return api.service.upsertServiceJobEstimateLine({
     ...input.data,
     id: input.params.lineId,

@@ -77,6 +77,7 @@ import {
   useLoaderData
 } from "react-router";
 import SonnerStyle from "sonner/dist/styles.css?url";
+import { useDocumentFlashToast } from "#/hooks/useDocumentFlashToast";
 import { preloadCatalog, useCatalog } from "#/services/lingui";
 import {
   getMode,
@@ -391,6 +392,7 @@ export default function App() {
   const prefs = loaderData?.preferences;
   const appLanguage = resolveLanguage(prefs.locale);
   const catalog = useCatalog(appLanguage);
+  useDocumentFlashToast(loaderData?.result);
 
   /* Dark/Light Mode */
   const mode = useMode();
@@ -460,7 +462,9 @@ export function ErrorBoundary({ error }: { error: unknown }) {
   // boundary never becomes interactive.
   return (
     <Document mode="dark" title="Error" env={getBrowserEnv()}>
-      <RootErrorBoundary error={error} />
+      {/* Sign out here too: a station whose shell fails (an operator pinned in
+          on a console) has no account menu left, and `/logout` needs no shell. */}
+      <RootErrorBoundary error={error} logoutAction={path.to.logout} />
       {/* A test reads the page as idle once it shows the router's location. */}
       <AppState />
     </Document>

@@ -22,9 +22,9 @@ import type { FetcherWithComponents } from "react-router";
 import { useParams } from "react-router";
 import { Recipients, SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import { purchaseOrderApprovalValidator } from "~/modules/purchasing/purchasing.models";
+import type { PurchaseOrder } from "~/modules/purchasing/types";
 import { path } from "~/utils/path";
-import { purchaseOrderApprovalValidator } from "../../purchasing.models";
-import type { PurchaseOrder } from "../../types";
 
 type PurchaseOrderApprovalModalProps = {
   purchaseOrder?: PurchaseOrder;

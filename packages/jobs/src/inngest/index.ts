@@ -49,6 +49,7 @@ import {
   eventQueueFunction,
   issueSyncFunction,
   issueSyncPushFunction,
+  mountPublishEventFunction,
   searchFunction,
   syncFunction,
   webhookFunction,
@@ -56,6 +57,7 @@ import {
 } from "./functions/events";
 import { extractDocumentFunction } from "./functions/extraction";
 import {
+  accountingAttachmentBackfillFunction,
   accountingConsolidationFunction,
   accountingJournalBackfillFunction,
   accountingMasterSyncFunction,
@@ -64,6 +66,9 @@ import {
   accountingReconciliationFunction,
   jiraSyncFunction,
   linearSyncFunction,
+  mountNcSweepFunction,
+  mountNcSyncFunction,
+  mountPublishChangedFunction,
   mountPublishFunction,
   mountSweepFunction,
   oeeDeviceSyncFunction,
@@ -135,6 +140,7 @@ import {
   modelOptimizeFunction,
   modelThumbnailFunction,
   onboardFunction,
+  permissionCacheFlushFunction,
   pmiInspectionPlanFunction,
   postTransactionFunction,
   stepRecordBackflushFunction,
@@ -145,7 +151,6 @@ import {
   salesOrderDeliveryDateCheckFunction,
   tableBulkActionFunction,
   tableExportFunction,
-  updatePermissionsFunction,
   userAdminFunction
 } from "./functions/tasks";
 import {
@@ -173,6 +178,7 @@ export const functions = [
   embeddingQueueFunction,
   issueSyncFunction,
   issueSyncPushFunction,
+  mountPublishEventFunction,
   // Workflows
   workflowMomentFunction,
   workflowRunFunction,
@@ -197,7 +203,7 @@ export const functions = [
   modelOptimizeFunction,
   modelThumbnailFunction,
   pmiInspectionPlanFunction,
-  updatePermissionsFunction,
+  permissionCacheFlushFunction,
   recalculateFunction,
   indirectRatesFunction,
   userAdminFunction,
@@ -236,11 +242,15 @@ export const functions = [
   linearSyncFunction,
   paperlessPartsFunction,
   accountingJournalBackfillFunction,
+  accountingAttachmentBackfillFunction,
   accountingMasterSyncFunction,
   accountingConsolidationFunction,
   accountingOutboundSweepFunction,
   accountingReconciliationFunction,
   accountingPullSweepFunction,
+  mountNcSweepFunction,
+  mountNcSyncFunction,
+  mountPublishChangedFunction,
   mountPublishFunction,
   mountSweepFunction,
   onshapeBackfillFunction,

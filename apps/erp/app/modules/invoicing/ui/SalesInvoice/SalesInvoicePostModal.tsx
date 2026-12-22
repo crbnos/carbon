@@ -60,19 +60,19 @@ import {
   useUser
 } from "~/hooks";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import { salesInvoicePostValidator } from "~/modules/invoicing/invoicing.models";
 import type { StripeCustomerResolution } from "~/modules/invoicing/invoicing.service";
-import type { loader as checkPostingDate } from "~/routes/api+/sales-invoice.$invoiceId.posting-date";
-import { path } from "~/utils/path";
-import { salesInvoicePostValidator } from "../../invoicing.models";
 import type {
   SalesInvoicePostCheck,
   SalesInvoicePostFacts
-} from "../../invoicing.utils";
+} from "~/modules/invoicing/invoicing.utils";
 import {
   salesInvoiceLineAmounts,
   salesInvoicePostChecks
-} from "../../invoicing.utils";
-import type { SalesInvoice, SalesInvoiceLine } from "../../types";
+} from "~/modules/invoicing/invoicing.utils";
+import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
+import type { loader as checkPostingDate } from "~/routes/api+/sales-invoice.$invoiceId.posting-date";
+import { path } from "~/utils/path";
 import StripeCustomerPanel from "./StripeCustomerPanel";
 import { useSalesInvoiceLineName } from "./useSalesInvoiceLineName";
 import { useSalesInvoiceTotals } from "./useSalesInvoiceTotals";

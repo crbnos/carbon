@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -86,7 +87,7 @@ const PurchaseReturnOrderHeader = () => {
   const deleteDisclosure = useDisclosure();
   const creditDisclosure = useDisclosure();
 
-  const canUpdate = permissions.has({ "purchasing.returns": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.Returns.Edit);
 
   const statusBadge = <PurchaseReturnOrderStatus status={status} />;
   const menuItems = (
@@ -115,7 +116,7 @@ const PurchaseReturnOrderHeader = () => {
         destructive
         disabled={
           !["Draft", "Cancelled"].includes(status ?? "") ||
-          !permissions.has({ "purchasing.returns": "Full" }) ||
+          !permissions.has(Permissions.Purchasing.Returns.Full) ||
           !permissions.is("employee")
         }
         onClick={deleteDisclosure.onOpen}
@@ -195,7 +196,7 @@ const PurchaseReturnOrderHeader = () => {
                   leftIcon={<LuTruck />}
                   isDisabled={
                     isCreatingDocument ||
-                    !permissions.has({ "inventory.shipments": "Create" })
+                    !permissions.has(Permissions.Inventory.Shipments.Create)
                   }
                   onClick={ship}
                 >
@@ -212,9 +213,9 @@ const PurchaseReturnOrderHeader = () => {
                       leftIcon={<LuCreditCard />}
                       variant="secondary"
                       isDisabled={
-                        !permissions.has({
-                          "invoicing.supplierCredits": "Create"
-                        })
+                        !permissions.has(
+                          Permissions.Invoicing.SupplierCredits.Create
+                        )
                       }
                       onClick={creditDisclosure.onOpen}
                     >
@@ -247,7 +248,7 @@ const PurchaseReturnOrderHeader = () => {
                       isLoading={replacementFetcher.state !== "idle"}
                       isDisabled={
                         replacementFetcher.state !== "idle" ||
-                        !permissions.has({ "purchasing.returns": "Create" })
+                        !permissions.has(Permissions.Purchasing.Returns.Create)
                       }
                       onClick={() => {
                         replacementFetcher.submit(null, {

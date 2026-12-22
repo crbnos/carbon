@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // What the enable's re-cost and the repair's relief take as a layer and as a
-// relief (spec section 5, step 3). A company receives 5 parts at 8 and 5 at
+// relief. A company receives 5 parts at 8 and 5 at
 // 12 before the cutover, so its opening layer holds 10 at 10; the movements
 // after it are re-costed against that layer.
 

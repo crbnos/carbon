@@ -8,9 +8,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { LuCirclePlay, LuPencil } from "react-icons/lu";
+import { getYouTubeVideoId } from "~/modules/resources/resources.models";
 import type { action } from "~/routes/x+/training+/update";
 import { path } from "~/utils/path";
-import { getYouTubeVideoId } from "../../resources.models";
 
 /**
  * YouTube's own embedded player, from the privacy-enhanced domain (no

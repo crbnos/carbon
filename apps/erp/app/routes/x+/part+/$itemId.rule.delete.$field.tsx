@@ -4,12 +4,13 @@
 
 import { assertIsPost, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteConfigurationRule } from "~/modules/items/items.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, { "parts.parts": "Full" });
+  const { client } = await authorize(request, Permissions.Parts.Parts.Full);
 
   const { itemId, field } = params;
   if (!itemId || !field) throw notFound("itemId or field not found");

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import type { ApprovalDecision } from "@carbon/ee/approvals";
@@ -71,15 +72,18 @@ import { useResolved } from "~/hooks/useResolved";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import PurchaseInvoicingStatus from "~/modules/invoicing/ui/PurchaseInvoice/PurchaseInvoicingStatus";
-import { PurchaseReturnOrderStatus } from "~/modules/purchasing/ui/PurchaseReturnOrders";
-import { useSuppliers } from "~/stores/suppliers";
-import { path } from "~/utils/path";
 import {
   canCreatePurchaseOrderRevision,
   isPurchaseOrderLocked,
   linesMissingPromisedDate
-} from "../../purchasing.models";
-import type { PurchaseOrder, PurchaseOrderLine } from "../../types";
+} from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchaseOrder,
+  PurchaseOrderLine
+} from "~/modules/purchasing/types";
+import { PurchaseReturnOrderStatus } from "~/modules/purchasing/ui/PurchaseReturnOrders";
+import { useSuppliers } from "~/stores/suppliers";
+import { path } from "~/utils/path";
 import ApprovalSignatureModal from "./ApprovalSignatureModal";
 import MovePurchaseOrderLinesModal from "./MovePurchaseOrderLinesModal";
 import PurchaseOrderApprovalModal from "./PurchaseOrderApprovalModal";
@@ -297,7 +301,7 @@ const PurchaseOrderHeader = () => {
   // goes to the supplier.
   const canStageOutsideProcessing =
     purchaseOrderStatus.is("staging", routeData?.purchaseOrder?.status) &&
-    permissions.has({ "purchasing.purchaseOrders": "Edit" });
+    permissions.has(Permissions.Purchasing.PurchaseOrders.Edit);
 
   const menuItems = (
     <>
@@ -326,7 +330,7 @@ const PurchaseOrderHeader = () => {
         disabled={
           ["Draft"].includes(routeData?.purchaseOrder?.status ?? "") ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "purchasing.purchaseOrders": "Edit" }) ||
+          !permissions.has(Permissions.Purchasing.PurchaseOrders.Edit) ||
           (isNeedsApproval && !routeData?.canReopen)
         }
         onClick={() => {
@@ -350,7 +354,7 @@ const PurchaseOrderHeader = () => {
             orderDate: routeData?.purchaseOrder?.orderDate
           }) ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "purchasing.purchaseOrders": "Full" })
+          !permissions.has(Permissions.Purchasing.PurchaseOrders.Full)
         }
         onClick={createRevisionModal.onOpen}
       >
@@ -362,7 +366,7 @@ const PurchaseOrderHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
+          !permissions.has(Permissions.Purchasing.PurchaseOrders.Full) ||
           !permissions.is("employee") ||
           (isNeedsApproval && !routeData?.canDelete)
         }
@@ -773,7 +777,7 @@ const PurchaseOrderHeader = () => {
                     routeData?.purchaseOrder?.status ?? ""
                   ) ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.has({ "purchasing.purchaseOrders": "Full" })
+                  !permissions.has(Permissions.Purchasing.PurchaseOrders.Full)
                 }
                 leftIcon={<LuCircleStop />}
                 variant="secondary"

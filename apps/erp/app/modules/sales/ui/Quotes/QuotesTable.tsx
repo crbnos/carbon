@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { getQuoteDisplayId } from "@carbon/documents/utils";
 import {
   HStack,
@@ -41,10 +42,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { quoteStatusType } from "~/modules/sales/sales.models";
+import type { QuotationListItem } from "~/modules/sales/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { quoteStatusType } from "../../sales.models";
-import type { QuotationListItem } from "../../types";
 import QuoteStatus from "./QuoteStatus";
 
 type QuotesTableProps = {
@@ -313,7 +314,7 @@ const QuotesTable = memo(({ data, count, infinite }: QuotesTableProps) => {
         </MenuItem>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
-          disabled={!permissions.has({ "sales.quotes": "Full" })}
+          disabled={!permissions.has(Permissions.Sales.Quotes.Full)}
           destructive
           onClick={() => {
             setSelectedQuotation(row);
@@ -350,7 +351,7 @@ const QuotesTable = memo(({ data, count, infinite }: QuotesTableProps) => {
         importCSV={
           // The import gates on Edit on Quotes (`importPermissions`), so
           // match that here rather than Create.
-          permissions.has({ "sales.quotes": "Edit" })
+          permissions.has(Permissions.Sales.Quotes.Edit)
             ? [
                 {
                   table: "quoteWithLines" as const,
@@ -362,7 +363,7 @@ const QuotesTable = memo(({ data, count, infinite }: QuotesTableProps) => {
             : undefined
         }
         primaryAction={
-          permissions.has({ "sales.quotes": "Create" }) && (
+          permissions.has(Permissions.Sales.Quotes.Create) && (
             <New label={t`Quote`} to={path.to.newQuote} />
           )
         }

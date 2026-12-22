@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import { Badge, Button, Switch, toast } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
@@ -120,7 +121,7 @@ export function AccountingSyncControl({
       <Switch
         checked={checked}
         disabled={
-          !permissions.has({ "settings.integrations": "Edit" }) ||
+          !permissions.has(Permissions.Settings.Integrations.Edit) ||
           isSubmitting ||
           isBlocked
         }

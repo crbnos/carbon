@@ -29,6 +29,16 @@ import {
 } from "react-icons/lu";
 import { useLocation, useMatches, useNavigate, useSubmit } from "react-router";
 import { Avatar } from "~/components";
+import { AddCompanyModal } from "~/components/Layout/Navigation/AddCompanyModal";
+import { useCompactModuleSidebar } from "~/components/Layout/Navigation/CollapsibleSidebar";
+import {
+  useCompanyGroups,
+  useCompanySwitchRedirect
+} from "~/components/Layout/Navigation/CompanySwitcher";
+import {
+  SheetNavStyleProvider,
+  SidebarPresentationProvider
+} from "~/components/Layout/Navigation/SidebarPresentation";
 import { useUser } from "~/hooks";
 import {
   getImplementationNavItem,
@@ -38,16 +48,6 @@ import { useAllModules, useSettingsModule } from "~/hooks/useModules";
 import { useModuleLinks } from "~/hooks/useModuleSubmodules";
 import { moduleOfMatches } from "~/utils/nav";
 import { path } from "~/utils/path";
-import { AddCompanyModal } from "../Navigation/AddCompanyModal";
-import { useCompactModuleSidebar } from "../Navigation/CollapsibleSidebar";
-import {
-  useCompanyGroups,
-  useCompanySwitchRedirect
-} from "../Navigation/CompanySwitcher";
-import {
-  SheetNavStyleProvider,
-  SidebarPresentationProvider
-} from "../Navigation/SidebarPresentation";
 
 /** The switcher whose finder covers the menu, if any. */
 type Finder = "companies" | "modules";

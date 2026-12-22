@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getQuoteDisplayId } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
@@ -67,7 +68,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "sales.quotes": "View" },
+    Permissions.Sales.Quotes.View,
     { bypassRls: true }
   );
 
@@ -263,8 +264,8 @@ export default function QuoteRoute() {
   // add-line controls take: an unlocked quote and sales edit rights.
   const canDropDocuments =
     !isQuoteLocked(quote.status) &&
-    permissions.has({ "sales.quotes": "Edit" }) &&
-    permissions.has({ "sales.quotes": "Create" });
+    permissions.has(Permissions.Sales.Quotes.Edit) &&
+    permissions.has(Permissions.Sales.Quotes.Create);
   const pendingItems = useOptimisticDocumentDrag();
 
   const handleDrop = (

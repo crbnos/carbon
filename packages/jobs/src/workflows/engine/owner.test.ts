@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { claimsFor } from "@carbon/database/access";
+import { claimsFor, Permissions } from "@carbon/database/access";
 import { describe, expect, it, vi } from "vitest";
 import { ownerPermissionsOf, ownerRefusal } from "./owner";
 
@@ -62,7 +62,7 @@ describe("ownerRefusal", () => {
   // An action step: the trigger's View still holds, the step's Edit does not.
   // The trigger's own page: without View the whole run is refused.
   it("refuses the trigger's View gate to an owner who lost the page", () => {
-    const gate = { "purchasing.purchaseOrders": "View" } as const;
+    const gate = Permissions.Purchasing.PurchaseOrders.View;
     expect(ownerRefusal(gate, permissionsWith(null), "c1")).toBe(LOST);
     expect(ownerRefusal(gate, permissionsWith("View"), "c1")).toBeNull();
   });

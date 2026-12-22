@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -24,9 +25,10 @@ const logger = getLogger("erp", "project-label-new");
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "projects.projects": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Projects.Projects.Create
+  );
 
   const formData = await request.formData();
   if (!formData.get("color")) formData.set("color", projectLabelDefaultColor);

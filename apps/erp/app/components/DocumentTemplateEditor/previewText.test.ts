@@ -33,7 +33,7 @@ describe("printedTexts", () => {
       scope: "document",
       key: "title",
       text: "Purchase Order",
-      kind: "heading"
+      role: "heading"
     });
     expect(texts.some((t) => t.key === "supplierEori")).toBe(false);
     expect(texts.some((t) => t.scope === "notes")).toBe(false);

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { useRuleViolations } from "@carbon/ee/rules";
 import {
@@ -92,17 +93,17 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
+import {
+  inventoryAdjustmentValidator,
+  serialUnitRecostValidator
+} from "~/modules/inventory/inventory.models";
+import { StockTransferMoveModal } from "~/modules/inventory/ui/StockTransfers/StockTransferMoveModal";
 import type {
   itemTrackingTypes,
   pickMethodValidator
 } from "~/modules/items/items.models";
 import type { ItemStorageUnitQuantities } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import {
-  inventoryAdjustmentValidator,
-  serialUnitRecostValidator
-} from "../../inventory.models";
-import { StockTransferMoveModal } from "../StockTransfers/StockTransferMoveModal";
 
 type InventoryStorageUnitsProps = {
   pickMethod: z.infer<typeof pickMethodValidator>;
@@ -371,13 +372,13 @@ const InventoryStorageUnits = ({
   // A serialized unit can leave stock as a fixed asset (Dr asset / Cr Finished
   // Goods at its carrying cost). The capitalize route reads the unit from the
   // search params; the posting itself needs `create: accounting`.
-  const canCapitalize = permissions.has({ "accounting.assets": "Create" });
+  const canCapitalize = permissions.has(Permissions.Accounting.Assets.Create);
 
   // What each serial unit would leave stock at — the cost a shipment or a
   // capitalization would relieve. Inventory value is accounting data, so it
   // is only read for someone who can view accounting.
   const canViewCost =
-    isSerial && permissions.has({ "accounting.reporting": "View" });
+    isSerial && permissions.has(Permissions.Accounting.Reporting.View);
   const { data: serialCosts } = useLoaderQuery<{
     costs: Record<string, number>;
     costingMethod: string | null;
@@ -392,7 +393,7 @@ const InventoryStorageUnits = ({
   // takes accounting update; only a FIFO / LIFO unit carries its own layer.
   const canRecost =
     canViewCost &&
-    permissions.has({ "accounting.reporting": "Edit" }) &&
+    permissions.has(Permissions.Accounting.Reporting.Edit) &&
     (serialCosts?.costingMethod === "FIFO" ||
       serialCosts?.costingMethod === "LIFO");
   const { company } = useUser();
@@ -403,7 +404,7 @@ const InventoryStorageUnits = ({
   const recostItem = recostModal.item;
   const moveModal = useDrawerItem<ItemStorageUnitQuantities>();
   const moveItem = moveModal.item;
-  const canMove = permissions.has({ "inventory.stockTransfers": "Create" });
+  const canMove = permissions.has(Permissions.Inventory.StockTransfers.Create);
   const recostFetcher = useAction({
     onSuccess: () => {
       recostModal.close();
@@ -1031,7 +1032,7 @@ const InventoryStorageUnits = ({
               <Submit
                 withBlocker={false}
                 isDisabled={
-                  !permissions.has({ "inventory.quantities": "Edit" })
+                  !permissions.has(Permissions.Inventory.Quantities.Edit)
                 }
               >
                 Save

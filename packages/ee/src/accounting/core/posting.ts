@@ -215,7 +215,7 @@ export type JournalPostingPolicyDecision =
     };
 
 /**
- * The v3 posting policy decision for one posted journal (spec §1–2): every
+ * The v3 posting policy decision for one posted journal: every
  * journal gets exactly one disposition. Pure — the caller resolves the
  * settings, the doc-sync flags, and (for Payment journals when the AR/AP
  * family modes diverge) which side the journal's control-account lines
@@ -686,7 +686,12 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // `POST /reimbursements/{id}/payments`, which the Rillet payment syncer now
   // calls, so nothing records this code any more. It stays in the union only
   // so historical operation rows that carry it still render.
-  "UNSUPPORTED_REIMBURSEMENT_PAYMENT"
+  "UNSUPPORTED_REIMBURSEMENT_PAYMENT",
+  // A document's files: the ledger refused some (size, type, count or name)
+  // while the document itself synced, or the connection's grant predates the
+  // file permission and needs a reconnect (`core/attachments.ts`).
+  "ATTACHMENT_REFUSED",
+  "ATTACHMENT_SCOPE_MISSING"
 ] as const;
 
 export type JournalEntrySyncErrorCode =
@@ -1007,7 +1012,7 @@ export function getDimensionTupleKey(
  *
  * - sums signed line amounts per (account, dimension tuple) across every
  *   member (cents math) — summaries preserve exactly the analytical
- *   granularity the provider will see (spec §4). The tuple covers the
+ *   granularity the provider will see. The tuple covers the
  *   dimensions in `slottedDimensionIds` when provided, else every
  *   dimension present on the lines; lines without dimensions keep the
  *   legacy per-account bucket;
