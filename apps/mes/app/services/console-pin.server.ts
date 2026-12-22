@@ -9,7 +9,7 @@ import {
   pinnedOperatorAccessToken
 } from "@carbon/auth/client.server";
 import { loadPinEligibility } from "@carbon/auth/console-pin.server";
-import { verifyEmployeePin } from "@carbon/ee/console.server";
+import { employeesWithPin, verifyEmployeePin } from "@carbon/ee/console.server";
 import { AccountLockout, Ratelimit, redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { getClientIp } from "@carbon/utils/headers";
@@ -272,6 +272,26 @@ const PINNED_TOKEN_SECONDS = 15 * 60;
  * the terminal account's: the pinned operator's own, or none while nobody is
  * pinned in, so devtools at the kiosk reach no more than the PIN pad does.
  */
+/** Whether the operator picker offers "Exit console mode": the station account has a console PIN. A failed read offers it, as `console.toggle` checks the PIN itself. */
+export async function loadCanExitWithPin(
+  companyId: string,
+  sessionUserId: string
+): Promise<boolean> {
+  try {
+    const withPin = await employeesWithPin(getDatabaseClient(), {
+      companyId,
+      employeeIds: [sessionUserId]
+    });
+    return withPin.has(sessionUserId);
+  } catch (error) {
+    log.warning("Failed to check whether the station has a console PIN", {
+      companyId,
+      error
+    });
+    return true;
+  }
+}
+
 export async function browserSession(
   { accessToken, expiresAt, expiresIn, console: terminalCompany }: AuthSession,
   {
