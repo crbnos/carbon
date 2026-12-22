@@ -992,14 +992,15 @@ export function accountNameWords(name: string): Set<string> {
 }
 
 /**
- * Orders a provider's accounts for one Carbon account's picker: the account
- * whose code is the Carbon account number, then most name in common, then
- * the same account type, then fewest other words, then the provider's order.
+ * Orders a provider's accounts for one Carbon account's picker: most name in
+ * common, then the account whose code is the Carbon account number, then the
+ * same account type, then fewest other words, then the provider's order.
  *
  * @remarks
  * A word counts for less the more of the provider's accounts carry it, so
- * "Office" decides more than "Expense". Build the ranker once per chart and
- * call it per account.
+ * "Office" decides more than "Expense". The account number only breaks a tie
+ * in name: a chart numbered apart from Carbon's shares numbers by chance.
+ * Build the ranker once per chart and call it per account.
  */
 export function providerAccountRanker<
   T extends { name: string; code: string | null; accountType: string | null }
@@ -1037,8 +1038,8 @@ export function providerAccountRanker<
       };
     });
     scored.sort((a, b) => {
-      if (a.sameNumber !== b.sameNumber) return a.sameNumber ? -1 : 1;
       if (Math.abs(b.shared - a.shared) > 1e-9) return b.shared - a.shared;
+      if (a.sameNumber !== b.sameNumber) return a.sameNumber ? -1 : 1;
       if (a.sameType !== b.sameType) return a.sameType ? -1 : 1;
       if (a.shared > 0 && a.extra !== b.extra) return a.extra - b.extra;
       return a.index - b.index;
