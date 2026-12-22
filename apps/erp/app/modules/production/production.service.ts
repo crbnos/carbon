@@ -1610,9 +1610,8 @@ export async function getJob(client: SupabaseClient<Database>, id: string) {
 }
 
 /**
- * Whether MRP made the job from its suggestion, and the trial its method was
- * made from (`trialName`). The `jobs` view predates the columns, so they are
- * read from `job`, as the charge number is.
+ * Whether MRP made the job from its suggestion. The `jobs` view predates the
+ * column, so it is read from `job`, as the charge number is.
  */
 export async function getJobCreatedByMrp(
   client: SupabaseClient<Database>,
@@ -1621,7 +1620,7 @@ export async function getJobCreatedByMrp(
 ) {
   return client
     .from("job")
-    .select("createdByMrp, trialName")
+    .select("createdByMrp")
     .eq("id", id)
     .eq("companyId", companyId)
     .single();
@@ -5606,8 +5605,6 @@ export async function insertJob(
     receiveToProjectStock?: boolean;
     /** Projects Phase 3: a job made for a planning group (no project). */
     planningGroupId?: string | null;
-    /** A Draft or trial version of the item's method to make the job from: a trial job. */
-    methodVersionId?: string;
     /** The project contract line (CLIN) whose part the job builds. */
     customerContractLineId?: string | null;
   },
@@ -5799,7 +5796,6 @@ export async function insertJob(
           type: "itemToJob",
           sourceId: input.itemId,
           targetId: createdJobId,
-          versionId: input.methodVersionId,
           configuration: input.configuration || undefined
         },
         getMethod,
@@ -20086,8 +20082,6 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
         own.filter(
           (method) =>
             method.status === "Draft" &&
-            // A trial takes only what its own jobs save into it by name.
-            !method.trialName &&
             editable.get(method.id)?.refusal === null
         )
       );
@@ -21579,17 +21573,14 @@ export async function getMethod(
       // A chosen version overrides the default active-method lookup; it is
       // re-read under itemId + companyId so a foreign or mismatched
       // makeMethod id can never be exploded.
-      const chosen = versionId
+      const makeMethod = versionId
         ? await db
             .selectFrom("makeMethod")
-            .select(["id", "version", "status", "trialName"])
+            .select(["id", "version"])
             .where("id", "=", versionId)
             .where("itemId", "=", itemId)
             .where("companyId", "=", companyId)
             .executeTakeFirst()
-        : undefined;
-      const makeMethod = versionId
-        ? chosen
         : await db
             .selectFrom("activeMakeMethods")
             .select(["id", "version"])
@@ -21600,7 +21591,6 @@ export async function getMethod(
         throw new Error("Failed to get make method");
       }
       const makeMethodId = makeMethod.id;
-      const trialName = jobTrialName(chosen);
 
       const jobMakeMethods = await db
         .selectFrom("jobMakeMethod")
@@ -21897,15 +21887,6 @@ export async function getMethod(
           companyId,
           userId
         );
-        if (parts.billOfProcess) {
-          // The mark follows the routing: a later Get Method from a release clears it.
-          await trx
-            .updateTable("job")
-            .set({ trialName, updatedBy: userId })
-            .where("id", "=", jobId)
-            .where("companyId", "=", companyId)
-            .execute();
-        }
         const insertedJobMaterialIds: string[] = [];
         if (isConfigured) {
           await trx
@@ -28782,47 +28763,6 @@ function leaveOffRowsOut(
         })
       };
     });
-}
-
-/**
- * Why a job may not be made from `methodVersionId`, or null: a trial job is
- * made from a Draft or trial of the job's own item. A released version is the
- * one new jobs use already.
- */
-export async function trialJobRefusal(
-  db: Kysely<KyselyDatabase>,
-  args: { methodVersionId: string; itemId: string; companyId: string }
-): Promise<ServiceError | null> {
-  const version = await db
-    .selectFrom("makeMethod")
-    .select("status")
-    .where("id", "=", args.methodVersionId)
-    .where("itemId", "=", args.itemId)
-    .where("companyId", "=", args.companyId)
-    .executeTakeFirst();
-  if (!version) {
-    return new NotFoundError({
-      message: "That method version is not one of this item's."
-    });
-  }
-  return version.status === "Draft"
-    ? null
-    : new RuleError({
-        message:
-          "A trial job is made from a draft or a trial. This version is released: make a job as usual."
-      });
-}
-
-/**
- * The mark of a job made from an unreleased version of its item's method: the
- * trial's name, "Draft" for the item's draft, null for a released version or
- * for the method new jobs use by default.
- */
-export function jobTrialName(
-  chosen: { status: string; trialName: string | null } | undefined
-): string | null {
-  if (chosen?.status !== "Draft") return null;
-  return chosen.trialName ?? "Draft";
 }
 
 // makeMethodId is globally unique (makeMethod's PK is "id" alone), so the

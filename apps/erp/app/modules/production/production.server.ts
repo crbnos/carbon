@@ -2980,17 +2980,12 @@ export const createJobs = defineServiceFn({
  * that consumes to its project is checked against the project's budget
  * (quantity × the item's unit cost): Block refuses it, Warn creates it and
  * returns the overrun as `budgetNote`. The job takes the item's method and its
- * requirements are calculated. With `methodVersionId`, a Draft or trial
- * version of the item's method, the job is a trial job: it is made from that
- * version and marked with the trial's name, or "Draft".
+ * requirements are calculated.
  *
  * @mcp
  */
 export const createJob = defineServiceFn({
-  input: jobValidator.safeExtend({
-    customFields: customFieldsInput,
-    methodVersionId: zfd.text(z.string().optional())
-  }),
+  input: jobValidator.safeExtend({ customFields: customFieldsInput }),
   permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, { id: _id, configuration: configStr, ...job }) {
@@ -3000,15 +2995,6 @@ export const createJob = defineServiceFn({
 
     const refusal = await jobCreationRefusal(ctx, job);
     if (refusal) return refusal;
-
-    if (job.methodVersionId) {
-      const trialRefusal = await service.trialJobRefusal(ctx.asSystem.pg, {
-        methodVersionId: job.methodVersionId,
-        itemId: job.itemId,
-        companyId
-      });
-      if (trialRefusal) return trialRefusal;
-    }
 
     const chargeRefusal = await service.jobChargeNumberRefusal(
       ctx,

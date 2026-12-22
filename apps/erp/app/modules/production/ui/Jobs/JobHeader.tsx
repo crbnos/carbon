@@ -183,9 +183,7 @@ const JobHeader = () => {
     projectCharge?: JobProjectCharge | null;
     pickingLists?: { id: string; pickingListId: string }[];
     unbatchedBatchableOperations?: number;
-    trialName?: string | null;
   }>(path.to.job(jobId));
-  const trialName = routeData?.trialName;
   const projectCharge = routeData?.projectCharge;
 
   const statusFetcher = useAction<typeof statusAction>({
@@ -362,14 +360,6 @@ const JobHeader = () => {
   const statusBadges = (
     <>
       <JobStatus status={routeData?.job?.status} />
-      {trialName && (
-        <Badge
-          variant="yellow"
-          title={t`Made from an unreleased version of the method, not the one in use`}
-        >
-          <Trans>Trial · {trialName}</Trans>
-        </Badge>
-      )}
       {["Draft", "Planned", "In Progress", "Ready", "Paused"].includes(
         routeData?.job?.status ?? ""
       ) && (

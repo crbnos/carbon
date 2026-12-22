@@ -170,8 +170,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     job: job.data,
     projectCharge: projectCharge.data ?? null,
     createdByMrp: createdByMrp.data?.createdByMrp ?? false,
-    // Set for a job made from a draft or trial version of its item's method.
-    trialName: createdByMrp.data?.trialName ?? null,
     // A failed read only hides the Pick List menu items; it is logged above.
     pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
       id,

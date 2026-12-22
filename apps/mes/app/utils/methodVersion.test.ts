@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { formatMethodVersion, isUnreleasedMethod } from "./methodVersion";
+import { formatMethodVersion } from "./methodVersion";
 
 const released = {
   version: 3,
@@ -26,15 +26,6 @@ describe("formatMethodVersion", () => {
     ).toBe("Draft");
   });
 
-  it("names a trial job by its trial, whatever the version now is", () => {
-    expect(
-      formatMethodVersion({ ...released, trialName: "Torque at 28" })
-    ).toBe("Trial · Torque at 28");
-    expect(formatMethodVersion({ ...released, trialName: "Draft" })).toBe(
-      "Trial · Draft"
-    );
-  });
-
   it("adds the operation's own version when it is known", () => {
     expect(formatMethodVersion({ ...released, operationVersion: 3 })).toBe(
       "v1.2.0 · operation v3"
@@ -42,19 +33,5 @@ describe("formatMethodVersion", () => {
     expect(formatMethodVersion({ ...released, operationVersion: null })).toBe(
       "v1.2.0"
     );
-  });
-});
-
-describe("isUnreleasedMethod", () => {
-  it("calls out a trial, a draft and an archived version, not the active one", () => {
-    expect(isUnreleasedMethod(released)).toBe(false);
-    expect(isUnreleasedMethod({ ...released, trialName: "Torque at 28" })).toBe(
-      true
-    );
-    expect(isUnreleasedMethod({ ...released, status: "Archived" })).toBe(true);
-    expect(
-      isUnreleasedMethod({ version: 4, status: "Draft", versionLabel: null })
-    ).toBe(true);
-    expect(isUnreleasedMethod(null)).toBe(false);
   });
 });

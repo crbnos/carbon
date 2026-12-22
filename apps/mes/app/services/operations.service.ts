@@ -972,17 +972,15 @@ export type MethodVersion = {
   status: Database["public"]["Enums"]["makeMethodStatus"] | null;
   /** Its release label (`1.2.0`); null before its first release. */
   versionLabel?: string | null;
-  /** The trial (or "Draft") the job was made from; null for a released version. */
-  trialName?: string | null;
   /** How many releases of the item's method have changed this operation. */
   operationVersion?: number | null;
 };
 
 /**
  * The make method version a job method was copied from, with that version's
- * live status, and for `operationId` its operation version and the trial the
- * job was made from. All of it is display-only, so a failed read is logged and
- * the version shown without it rather than failing the page.
+ * live status, and for `operationId` its operation version. All of it is
+ * display-only, so a failed read is logged and the version shown without it
+ * rather than failing the page.
  */
 export async function getMethodVersion(
   client: SupabaseClient<Database>,
@@ -1003,8 +1001,7 @@ export async function getMethodVersion(
     operationId
       ? client
           .from("jobOperation")
-          // The mark the job was made with: it stays after the trial is released.
-          .select("operationVersion, job(trialName)")
+          .select("operationVersion")
           .eq("id", operationId)
           .eq("companyId", companyId)
           .maybeSingle()
@@ -1018,7 +1015,6 @@ export async function getMethodVersion(
     });
   }
   const ofOperation = {
-    trialName: operation?.data?.job?.trialName ?? null,
     operationVersion: operation?.data?.operationVersion ?? null
   };
   if (method.error) {

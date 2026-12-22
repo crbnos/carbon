@@ -138,15 +138,13 @@ The flow is read-only: edit corrections in the list.
 
 A job's method opens in the same workspace. For a saved operation, the side panel also shows its status, assignee, events and chat, and lets you sync its procedure. A step shows the records operators made against it. Work already recorded on the floor is protected: an operation with production, a step with records, or a part with issued quantity cannot be deleted.
 
-## Drafts, trials and old versions
+## Drafts and old versions
 
 An item's method is a line of releases. A released version does not change, and an Archived version is never made Active again.
 
 - **One draft at a time.** **"New Version"** starts a Draft copy of the version shown. While the item has a Draft, **"New Version"** is off: release the Draft or discard it first.
 - **Discard.** **"Discard draft"** deletes a Draft with every change saved on it. Released versions and jobs already made do not change. Another method that used the Draft as a sub-assembly uses the Active version again. A Draft a change notice owns is removed from the notice instead, and a Draft that waits on a release request is discarded after the request is withdrawn.
 - **Revert.** On an Archived version, **"Revert to this version"** starts a Draft with that version's content. Nothing changes for jobs until you release the Draft, which takes the next version label.
-- **Trials.** On the Active version, **"New trial"** makes a named copy to change and run on its own jobs. An item can have several trials beside its Draft. Only a job made from a trial uses it. A trial is not released as it is: **"Promote to draft"** makes it the item's Draft when there is none, and **"Discard trial"** deletes it.
-- **Trial jobs.** On a Draft or a trial, **"Make trial job"** opens a new job that takes that version's method. The job shows **"Trial"** with the trial's name on its header and on the shop floor, or **"Trial · Draft"** when it was made from the Draft. A rollout does not upgrade a trial job.
 
 Each operation also has its own version, shown beside its number as **"v1"**, **"v2"** and so on. A release raises it by one for each operation it changed: the operation itself, or its steps, tools, parameters, parts or points of use. An operation that only moved, or was switched on or off, keeps its number. Jobs and quotes carry the number, and the shop floor shows it beside the method version.
 

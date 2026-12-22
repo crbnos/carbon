@@ -10891,9 +10891,6 @@ export default {
             $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
           },
           {
-            $ref: "#/parameters/rowFilter.makeMethod.trialName"
-          },
-          {
             $ref: "#/parameters/select"
           },
           {
@@ -10998,9 +10995,6 @@ export default {
             $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
           },
           {
-            $ref: "#/parameters/rowFilter.makeMethod.trialName"
-          },
-          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -11057,9 +11051,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
-          },
-          {
-            $ref: "#/parameters/rowFilter.makeMethod.trialName"
           },
           {
             $ref: "#/parameters/body.makeMethod"
@@ -47985,9 +47976,6 @@ export default {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
-            $ref: "#/parameters/rowFilter.job.trialName"
-          },
-          {
             $ref: "#/parameters/select"
           },
           {
@@ -48197,9 +48185,6 @@ export default {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
-            $ref: "#/parameters/rowFilter.job.trialName"
-          },
-          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -48361,9 +48346,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
-          },
-          {
-            $ref: "#/parameters/rowFilter.job.trialName"
           },
           {
             $ref: "#/parameters/body.job"
@@ -154778,10 +154760,6 @@ export default {
         releaseNote: {
           format: "text",
           type: "string"
-        },
-        trialName: {
-          format: "text",
-          type: "string"
         }
       },
       type: "object"
@@ -172602,10 +172580,6 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
-        },
-        trialName: {
-          format: "text",
-          type: "string"
         }
       },
       type: "object"
@@ -216928,12 +216902,6 @@ export default {
       in: "query",
       type: "string"
     },
-    "rowFilter.makeMethod.trialName": {
-      name: "trialName",
-      required: false,
-      in: "query",
-      type: "string"
-    },
     "body.jobOperationStepResult": {
       name: "jobOperationStepResult",
       description: "jobOperationStepResult",
@@ -236872,12 +236840,6 @@ export default {
     },
     "rowFilter.job.createdByMrp": {
       name: "createdByMrp",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.job.trialName": {
-      name: "trialName",
       required: false,
       in: "query",
       type: "string"

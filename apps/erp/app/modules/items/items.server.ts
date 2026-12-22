@@ -1213,35 +1213,7 @@ export const copyMethod = defineServiceFn({
 });
 
 /**
- * Make a trial the item's draft.
- *
- * @remarks
- * A trial is never released as it is. Promoted, it loses its name and is the
- * item's one draft, released as any Draft is. Refused for a version that is
- * not a trial, and while the item has a draft.
- *
- * @mcp write
- */
-export const promoteMethodTrial = defineServiceFn({
-  input: z.object({ id: z.string().min(1) }),
-  permission: service.itemRule("Edit", {
-    id: "id",
-    from: "makeMethod",
-    path: [["itemId", "item"]]
-  }),
-  async run(ctx, { id }) {
-    return run(ctx, "promote-method-trial", () =>
-      service.promoteMethodTrial(ctx.asSystem.pg, {
-        makeMethodId: id,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId
-      })
-    );
-  }
-});
-
-/**
- * Discard a Draft or trial version of an item's make method.
+ * Discard a Draft version of an item's make method.
  *
  * @remarks
  * Deletes the version with its operations, parts and saved changes. Refused
@@ -1297,9 +1269,7 @@ export const discardMethodVersion = defineServiceFn({
  *
  * An item has one draft at a time: a second is refused until the first is
  * released or discarded (`discardMethodVersion`). An Archived `copyFromId`
- * reverts to that version: its content comes back as the draft. With
- * `trialName` the new Draft is a trial, a named variant beside the draft that
- * only jobs made from it use; an item needs an Active version to have one.
+ * reverts to that version: its content comes back as the draft.
  *
  * @mcp
  */
@@ -1312,7 +1282,7 @@ export const createMethodVersion = defineServiceFn({
   }),
 
   async run(ctx, input) {
-    const { copyFromId, activeVersionId, version, trialName } = input;
+    const { copyFromId, activeVersionId, version } = input;
     // Any other id could be another item's version, set Active beside its own.
     if (activeVersionId && activeVersionId !== copyFromId) {
       return new RuleError({
@@ -1341,7 +1311,6 @@ export const createMethodVersion = defineServiceFn({
         version,
         activate: Boolean(activeVersionId),
         oneDraft: true,
-        trialName,
         companyId: ctx.company.id,
         createdBy: ctx.auditUserId
       }

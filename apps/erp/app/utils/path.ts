@@ -83,8 +83,6 @@ export const path = {
       generatePath(`${x}/quality/gauges/activate/${id}`),
     activeMethodVersion: (id: string) =>
       generatePath(`${x}/items/methods/versions/activate/${id}`),
-    promoteMethodTrial: (id: string) =>
-      generatePath(`${x}/items/methods/versions/promote/${id}`),
     discardMethodVersion: (id: string) =>
       generatePath(`${x}/items/methods/versions/discard/${id}`),
     addAndIssueMaintenanceDispatchItem: (dispatchId: string) =>

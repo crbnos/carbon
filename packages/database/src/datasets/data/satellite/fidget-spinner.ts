@@ -445,11 +445,11 @@ export const FS_METHODS: MakeMethodSpec[] = [
           },
           { name: "Ultrasonic clean, 5 minutes", type: "Task" },
           {
-            // A trial kept on the method but off, so jobs leave it out.
+            // A step kept on the method but off, so jobs leave it out.
             name: "Bead blast the arm faces",
             type: "Task",
             instruction:
-              "Trial finish: bead blast each arm face for 10 seconds. Off until the finish is approved.",
+              "Bead blast each arm face for 10 seconds. Off until the finish is approved.",
             active: false
           },
           {

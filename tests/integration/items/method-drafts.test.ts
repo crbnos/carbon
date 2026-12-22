@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// An item's method is a release line: one draft of unreleased work, released
-// versions that never change state backwards, and named trials beside the
-// draft. A release raises the version of each operation it changed.
+// An item's method is a release line: one draft of unreleased work, and
+// released versions that never change state backwards. A release raises the
+// version of each operation it changed.
 
 import {
   type Actor,
@@ -55,29 +55,20 @@ const context = () =>
 
 const activate = (id: string) => items.activateMethodVersion(context(), { id });
 
-/** A Draft or trial a person starts from `from`, as the editor's menu does. */
-const start = (from: string, version: number, trialName?: string) =>
-  items.createMethodVersion(context(), {
-    copyFromId: from,
-    version,
-    trialName
-  });
+/** A Draft a person starts from `from`, as the editor's menu does. */
+const start = (from: string, version: number) =>
+  items.createMethodVersion(context(), { copyFromId: from, version });
 
-/** Each version of the assembly: its number, status, label and trial name. */
+/** Each version of the assembly: its number, status and label. */
 async function versions() {
   const rows = await f.db
     .selectFrom("makeMethod")
-    .select(["version", "status", "versionLabel", "trialName"])
+    .select(["version", "status", "versionLabel"])
     .where("itemId", "=", f.assemblyId)
     .where("companyId", "=", f.companyId)
     .orderBy("version")
     .execute();
-  return rows.map((row) => [
-    Number(row.version),
-    row.status,
-    row.versionLabel,
-    row.trialName
-  ]);
+  return rows.map((row) => [Number(row.version), row.status, row.versionLabel]);
 }
 
 /** Each operation's version on a method, by its description. */
@@ -133,14 +124,13 @@ async function renameStep(
   expect(result).toMatchObject({ ok: true });
 }
 
-/** A job of the assembly with its method copied from `versionId`, or the default. */
-async function jobFrom(key: string, versionId?: string) {
+/** A job of the assembly with its method copied from the Active version. */
+async function jobFrom(key: string) {
   const { jobId } = await createJob(f, key);
   await getMethod(context(), {
     type: "itemToJob",
     sourceId: f.assemblyId,
     targetId: jobId,
-    versionId,
     parts: ALL_PARTS
   });
   return jobId;
@@ -208,7 +198,7 @@ test("an item has one draft at a time: a second is refused until the first is re
   expect(
     unwrap(await items.discardMethodVersion(context(), { id: v2 }))
   ).toEqual({ id: v2, fallbackId: v1 });
-  expect(await versions()).toEqual([[1, "Active", "1.0.0", null]]);
+  expect(await versions()).toEqual([[1, "Active", "1.0.0"]]);
   unwrap(await start(v1, 2));
 });
 
@@ -288,8 +278,8 @@ test("an archived version is never made Active again: reverting to it starts a d
 
   expect(await activate(v1)).toBeRefused({});
   expect(await versions()).toEqual([
-    [1, "Archived", "1.0.0", null],
-    [2, "Active", "1.0.1", null]
+    [1, "Archived", "1.0.0"],
+    [2, "Active", "1.0.1"]
   ]);
 
   const reverted = unwrap(await start(v1, 3)).id;
@@ -297,9 +287,9 @@ test("an archived version is never made Active again: reverting to it starts a d
   // The draft was copied with v1's numbers; the release counts on from v2's.
   expect(await operationVersions(reverted)).toEqual({ Cut: 1, Join: 3 });
   expect(await versions()).toEqual([
-    [1, "Archived", "1.0.0", null],
-    [2, "Archived", "1.0.1", null],
-    [3, "Active", "1.0.2", null]
+    [1, "Archived", "1.0.0"],
+    [2, "Archived", "1.0.1"],
+    [3, "Active", "1.0.2"]
   ]);
 });
 
@@ -324,74 +314,6 @@ test("a release raises the version of the operation it changed, and a job made f
   expect(
     Object.fromEntries(copied.map((o) => [o.description, o.operationVersion]))
   ).toEqual({ Cut: 1, Join: 2 });
-});
-
-test("a trial needs a released version, sits beside the draft, and is released only once promoted", async () => {
-  expect(await start(v1, 2, "Torque at 28")).toBeRefused({
-    category: "rule",
-    message: "Release this item's method before starting a trial of it."
-  });
-
-  unwrap(await activate(v1));
-  const draft = unwrap(await start(v1, 2)).id;
-  const trial = unwrap(await start(v1, 3, "Torque at 28")).id;
-  unwrap(await start(v1, 4, "No sealant"));
-  expect(await versions()).toEqual([
-    [1, "Active", "1.0.0", null],
-    [2, "Draft", null, null],
-    [3, "Draft", null, "Torque at 28"],
-    [4, "Draft", null, "No sealant"]
-  ]);
-
-  expect(await activate(trial)).toBeRefused({
-    category: "rule",
-    message:
-      "A trial is not released as it is. Promote it to the draft, then release the draft."
-  });
-  expect(await items.promoteMethodTrial(context(), { id: trial })).toBeRefused({
-    category: "rule",
-    message:
-      "This item already has a draft. Release it or discard it before promoting a trial."
-  });
-  expect(await items.promoteMethodTrial(context(), { id: draft })).toBeRefused({
-    category: "rule",
-    message: "Only a trial can be promoted."
-  });
-
-  unwrap(await activate(draft));
-  unwrap(await items.promoteMethodTrial(context(), { id: trial }));
-  expect(await versions()).toEqual([
-    [1, "Archived", "1.0.0", null],
-    [2, "Active", "1.0.1", null],
-    [3, "Draft", null, null],
-    [4, "Draft", null, "No sealant"]
-  ]);
-});
-
-test("a job is marked with the trial it was made from, 'Draft' for the draft, and nothing for a release", async () => {
-  unwrap(await activate(v1));
-  const draft = unwrap(await start(v1, 2)).id;
-  const trial = unwrap(await start(v1, 3, "Torque at 28")).id;
-
-  const marks = await Promise.all(
-    (
-      [
-        ["1", undefined],
-        ["2", draft],
-        ["3", trial]
-      ] as const
-    ).map(async ([key, versionId]) => {
-      const jobId = await jobFrom(key, versionId);
-      const job = await f.db
-        .selectFrom("job")
-        .select("trialName")
-        .where("id", "=", jobId)
-        .where("companyId", "=", f.companyId)
-        .executeTakeFirstOrThrow();
-      return job.trialName;
-    })
-  );
-  expect(marks).toEqual([null, "Draft", "Torque at 28"]);
 });
 
 test("an upgraded job takes the released version's number and its operations' versions", async () => {

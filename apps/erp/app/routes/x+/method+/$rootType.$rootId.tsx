@@ -253,21 +253,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     openChangeNotices,
     changeNoticesUnavailable,
     versions: (makeMethods?.data ?? []).map(
-      ({
+      ({ id, version, status, versionLabel, nextRelease, changeOrderId }) => ({
         id,
         version,
         status,
         versionLabel,
         nextRelease,
-        trialName,
-        changeOrderId
-      }) => ({
-        id,
-        version,
-        status,
-        versionLabel,
-        nextRelease,
-        trialName,
         changeOrderId
       })
     ),

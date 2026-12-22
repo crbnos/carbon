@@ -465,11 +465,7 @@ export const getMethodValidator = z.object({
 export const makeMethodVersionValidator = z.object({
   copyFromId: z.string().min(1, { message: "Please select a source method" }),
   activeVersionId: zfd.text(z.string().optional()),
-  version: zfd.numeric(
-    z.number().min(0, { message: "Please enter a version" })
-  ),
-  /** Set, the new Draft is a trial of this name. */
-  trialName: zfd.text(z.string().trim().max(60).optional())
+  version: zfd.numeric(z.number().min(0, { message: "Please enter a version" }))
 });
 
 export const materialValidator = applyStorageAndShelfLifeRefines(

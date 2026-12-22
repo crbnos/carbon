@@ -43,14 +43,12 @@ import {
   LuGitPullRequestArrow,
   LuImport,
   LuRocket,
-  LuFlaskConical,
   LuStar,
   LuTrash2,
   LuTriangleAlert,
   LuUndo2
 } from "react-icons/lu";
-import { Link } from "react-router";
-import { Hidden, Input } from "~/components/Form";
+import { Hidden } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import { makeMethodVersionValidator } from "~/modules/items/items.models";
 import type { ChangeNoticeForItem } from "~/modules/items/items.service";
@@ -81,8 +79,6 @@ export type MethodVersionRow = {
   status: Database["public"]["Enums"]["makeMethodStatus"];
   versionLabel?: string | null;
   nextRelease?: { versionLabel: string; changeSize: MethodChangeSize } | null;
-  /** Set for a trial: a named variant beside the item's draft. */
-  trialName?: string | null;
   /** The change notice that owns a Draft. */
   changeOrderId?: string | null;
 };
@@ -115,7 +111,7 @@ export function useMethodVersions<T extends MethodVersionRow>({
   const releaseDraft =
     current?.status === "Draft"
       ? current
-      : makeMethods.find((m) => m.status === "Draft" && !m.trialName);
+      : makeMethods.find((m) => m.status === "Draft");
   // With no Draft, the version shown answers who may restore an Archived one.
   const release = useMethodRelease(releaseDraft?.id ?? current?.id ?? null);
   // A version list read straight from the table has no `nextRelease`: the
@@ -201,8 +197,7 @@ export function MethodVersionActions({
   currentMethodId,
   changeNoticeLock,
   beforeAction,
-  copyFromItem,
-  unsaved = false
+  copyFromItem
 }: {
   itemId: string;
   type: ItemType;
@@ -213,8 +208,6 @@ export function MethodVersionActions({
   beforeAction?: () => Promise<void>;
   /** The editor's Copy from another item: what opens it, and why it is off (null: on). */
   copyFromItem?: { onSelect: () => void; disabledReason: string | null };
-  /** The editor has changes it has not saved: a trial job would not have them. */
-  unsaved?: boolean;
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -236,9 +229,8 @@ export function MethodVersionActions({
   const discardModal = useDisclosure();
   // The version New Version copies: the one shown, or one chosen to duplicate.
   const [copyFrom, setCopyFrom] = useState<MethodVersionRow | null>(null);
-  // What the New Version dialog makes: a draft, a draft of an old version, or a trial.
+  // What the New Version dialog makes: a draft, or a draft of an old version.
   const [purpose, setPurpose] = useState<NewVersionPurpose>("draft");
-  const promote = useAction();
 
   if (!current) return null;
 
@@ -251,12 +243,11 @@ export function MethodVersionActions({
   const action = activeAction(current);
   // The item's only version is released as its successor is drafted.
   const activatesSource = makeMethods.length === 1;
-  // An item has one draft at a time; a trial is beside it.
+  // An item has one draft at a time.
   const openDraft = openMethodDraft(
     makeMethods.map((m) => ({
       id: m.id,
       status: m.status,
-      trialName: m.trialName ?? null,
       changeOrderId: m.changeOrderId ?? null
     }))
   );
@@ -266,8 +257,6 @@ export function MethodVersionActions({
   const oneDraftReason = oneDraft
     ? t`Release or discard the draft first: an item has one draft at a time`
     : null;
-  const isTrial = current.status === "Draft" && Boolean(current.trialName);
-  const hasActive = makeMethods.some((m) => m.status === "Active");
 
   const openWith = async (open: () => void) => {
     await beforeAction?.();
@@ -320,15 +309,6 @@ export function MethodVersionActions({
               <Trans>Revert to this version</Trans>
             </DropdownMenuItem>
           )}
-          {current.status === "Active" && (
-            <DropdownMenuItem
-              disabled={!canCreate || isLocked}
-              onClick={() => openNewVersion(current, "trial")}
-            >
-              <DropdownMenuIcon icon={<LuFlaskConical />} />
-              <Trans>New trial</Trans>
-            </DropdownMenuItem>
-          )}
           {newestFirst.length > 1 && (
             <ItemChangeNoticeLock
               changeNotices={changeNotices}
@@ -374,86 +354,30 @@ export function MethodVersionActions({
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          {isTrial && (
+          <ItemChangeNoticeLock
+            changeNotices={changeNotices}
+            isLocked={isLocked}
+            reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
+          >
             <DropdownMenuItem
-              disabled={
-                !canEdit ||
-                unsaved ||
-                openDraft !== undefined ||
-                promote.isPending
-              }
-              onClick={() =>
-                void promote.submit(null, {
-                  method: "post",
-                  action: path.to.promoteMethodTrial(current.id)
-                })
-              }
+              disabled={!canRelease(current, action, isLocked, canEdit)}
+              onClick={() => openWith(activeMethodModal.onOpen)}
             >
               <DropdownMenuIcon icon={<LuStar />} />
               <span className="flex flex-col">
-                <Trans>Promote to draft</Trans>
-                <MenuNote>
-                  {unsaved
-                    ? t`Save or discard your changes first`
-                    : openDraft
-                      ? t`Release or discard the draft first: an item has one draft at a time`
-                      : null}
-                </MenuNote>
+                {action === "request" ? (
+                  <Trans>Request Release</Trans>
+                ) : (
+                  <Trans>Set as Active Version</Trans>
+                )}
+                <ActiveVersionNote
+                  notApprover={notApprover}
+                  isDraft={current.status === "Draft"}
+                  isPending={releasePending.has(current.id)}
+                />
               </span>
             </DropdownMenuItem>
-          )}
-          {current.status === "Draft" && hasActive && (
-            <DropdownMenuItem
-              asChild={!unsaved}
-              disabled={
-                unsaved || !permissions.has(Permissions.Production.Jobs.Create)
-              }
-            >
-              {unsaved ? (
-                <>
-                  <DropdownMenuIcon icon={<LuFlaskConical />} />
-                  <span className="flex flex-col">
-                    <Trans>Make trial job</Trans>
-                    <MenuNote>{t`Save or discard your changes first`}</MenuNote>
-                  </span>
-                </>
-              ) : (
-                <Link
-                  to={`${path.to.newJob}?itemId=${itemId}&methodVersionId=${current.id}`}
-                >
-                  <DropdownMenuIcon icon={<LuFlaskConical />} />
-                  <Trans>Make trial job</Trans>
-                </Link>
-              )}
-            </DropdownMenuItem>
-          )}
-          {/* A trial is released only as the draft it is promoted to. */}
-          {!isTrial && (
-            <ItemChangeNoticeLock
-              changeNotices={changeNotices}
-              isLocked={isLocked}
-              reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
-            >
-              <DropdownMenuItem
-                disabled={!canRelease(current, action, isLocked, canEdit)}
-                onClick={() => openWith(activeMethodModal.onOpen)}
-              >
-                <DropdownMenuIcon icon={<LuStar />} />
-                <span className="flex flex-col">
-                  {action === "request" ? (
-                    <Trans>Request Release</Trans>
-                  ) : (
-                    <Trans>Set as Active Version</Trans>
-                  )}
-                  <ActiveVersionNote
-                    notApprover={notApprover}
-                    isDraft={current.status === "Draft"}
-                    isPending={releasePending.has(current.id)}
-                  />
-                </span>
-              </DropdownMenuItem>
-            </ItemChangeNoticeLock>
-          )}
+          </ItemChangeNoticeLock>
           {current.status === "Active" && (
             <DropdownMenuItem
               disabled={!permissions.has(Permissions.Production.Jobs.View)}
@@ -486,11 +410,7 @@ export function MethodVersionActions({
                   onClick={discardModal.onOpen}
                 >
                   <DropdownMenuIcon icon={<LuTrash2 />} />
-                  {isTrial ? (
-                    <Trans>Discard trial</Trans>
-                  ) : (
-                    <Trans>Discard draft</Trans>
-                  )}
+                  <Trans>Discard draft</Trans>
                 </DropdownMenuItem>
               </ItemChangeNoticeLock>
             </>
@@ -517,7 +437,6 @@ export function MethodVersionActions({
       <DiscardVersionDialog
         open={discardModal.isOpen}
         makeMethodId={current.id}
-        isTrial={isTrial}
         onClose={discardModal.onClose}
       />
 
@@ -549,8 +468,8 @@ export function MethodVersionActions({
   );
 }
 
-/** What New Version makes: the item's draft, a draft of an old version, or a trial. */
-type NewVersionPurpose = "draft" | "revert" | "trial";
+/** What New Version makes: the item's draft, or a draft of an old version. */
+type NewVersionPurpose = "draft" | "revert";
 
 /** Why a menu item is off, under its name. */
 function MenuNote({ children }: { children: string | null }) {
@@ -558,16 +477,14 @@ function MenuNote({ children }: { children: string | null }) {
   return <span className="text-xs text-muted-foreground">{children}</span>;
 }
 
-/** Deleting a Draft or trial cannot be undone: it asks first. */
+/** Deleting a Draft cannot be undone: it asks first. */
 function DiscardVersionDialog({
   open,
   makeMethodId,
-  isTrial,
   onClose
 }: {
   open: boolean;
   makeMethodId: string;
-  isTrial: boolean;
   onClose: () => void;
 }) {
   // A refusal is toasted; success opens the version that stands in its place.
@@ -577,11 +494,7 @@ function DiscardVersionDialog({
       <ModalContent>
         <ModalHeader>
           <ModalTitle>
-            {isTrial ? (
-              <Trans>Discard this trial</Trans>
-            ) : (
-              <Trans>Discard this draft</Trans>
-            )}
+            <Trans>Discard this draft</Trans>
           </ModalTitle>
           <ModalDescription>
             <Trans>
@@ -633,7 +546,6 @@ function NewVersionModal({
   nextVersion: number;
   purpose: NewVersionPurpose;
 }) {
-  const { t } = useLingui();
   // A refusal is toasted; success redirects to the new Draft.
   const fetcher = useAction();
   return (
@@ -653,22 +565,14 @@ function NewVersionModal({
         >
           <ModalHeader>
             <ModalTitle>
-              {purpose === "trial" ? (
-                <Trans>New trial</Trans>
-              ) : purpose === "revert" ? (
+              {purpose === "revert" ? (
                 <Trans>Revert to this version</Trans>
               ) : (
                 <Trans>New Version</Trans>
               )}
             </ModalTitle>
             <ModalDescription>
-              {purpose === "trial" ? (
-                <Trans>
-                  A trial is a copy of this version to change and run on its own
-                  jobs. Nothing else uses it. Promote it to the draft to release
-                  it, or discard it.
-                </Trans>
-              ) : purpose === "revert" ? (
+              {purpose === "revert" ? (
                 <Trans>
                   This starts a draft with the content of this version. Nothing
                   changes for jobs until you release that draft, which takes the
@@ -688,29 +592,17 @@ function NewVersionModal({
             {/* Identity only: the new Draft is named by the label it takes when made Active. */}
             <Hidden name="version" value={nextVersion} />
             <VStack spacing={4}>
-              {/* Mounted only for a trial: an empty name would make a draft. */}
-              {purpose === "trial" && (
-                <Input
-                  name="trialName"
-                  label={t`Trial name`}
-                  placeholder={t`For example: Torque at 28 N·m`}
-                  maxLength={60}
-                  isRequired
-                />
-              )}
-              {purpose !== "trial" && (
-                <p className="text-sm text-muted-foreground">
-                  {copyFromName ? (
-                    <Trans>
-                      The new version is a Draft copy of {copyFromName}.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      The new version is a Draft copy of this version.
-                    </Trans>
-                  )}
-                </p>
-              )}
+              <p className="text-sm text-muted-foreground">
+                {copyFromName ? (
+                  <Trans>
+                    The new version is a Draft copy of {copyFromName}.
+                  </Trans>
+                ) : (
+                  <Trans>
+                    The new version is a Draft copy of this version.
+                  </Trans>
+                )}
+              </p>
               {activatesSource && (
                 <Alert variant="warning">
                   <LuTriangleAlert className="h-4 w-4" />
@@ -730,9 +622,7 @@ function NewVersionModal({
               <Trans>Cancel</Trans>
             </Button>
             <Submit>
-              {purpose === "trial" ? (
-                <Trans>Start trial</Trans>
-              ) : purpose === "revert" ? (
+              {purpose === "revert" ? (
                 <Trans>Start draft</Trans>
               ) : (
                 <Trans>Create Version</Trans>

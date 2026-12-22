@@ -80,15 +80,11 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
 
   const { api } = await authorize(args.request);
-  // Set when the method editor starts a trial job from a draft or a trial.
-  const methodVersionId = input.formData?.get("methodVersionId");
   const result = await api.production.createJob({
     ...input.data,
     customFields: input.formData
       ? setCustomFields(input.formData, { isCreate: true })
-      : undefined,
-    ...(typeof methodVersionId === "string" &&
-      methodVersionId && { methodVersionId })
+      : undefined
   });
   // The item cannot be made (a change notice holds it, or it cannot complete
   // to an asset): say so on the item field.
@@ -134,7 +130,7 @@ export default function JobNewRoute() {
     projectElementId: params.get("projectElementId") ?? "",
     consumeToProject: false,
     receiveToProjectStock: false,
-    itemId: params.get("itemId") ?? "",
+    itemId: "",
     itemType: "Item" as MethodItemType,
     jobId: undefined,
     locationId: defaults?.locationId ?? "",
@@ -150,7 +146,6 @@ export default function JobNewRoute() {
         initialValues={initialValues}
         fixedAssetClasses={fixedAssetClasses}
         underConstructionAssets={underConstructionAssets}
-        methodVersionId={params.get("methodVersionId") ?? undefined}
       />
     </NewRecordPage>
   );

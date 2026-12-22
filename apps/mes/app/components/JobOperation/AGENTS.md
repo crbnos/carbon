@@ -36,7 +36,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - What delivering a material request does: `materialRequestDelivery`; see `apps/mes/app/components/JobOperation/docs/material-requests.md`.
 - Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
 - One serial unit's records from every operation: `getUnitStepRecords` (`operations.service.ts`), shown by `UnitStepRecordsModal`.
-- A screen's method version, trial and operation version: `getMethodVersion`, `formatMethodVersion` (`apps/mes/app/utils/methodVersion.ts`).
+- A screen's method version and operation version: `getMethodVersion`, `formatMethodVersion` (`apps/mes/app/utils/methodVersion.ts`).
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Issue lots: `getIssueLotsForItem`.
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).

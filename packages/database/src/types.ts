@@ -32151,7 +32151,6 @@ export type Database = {
           status: Database["public"]["Enums"]["jobStatus"];
           storageUnitId: string | null;
           tags: string[] | null;
-          trialName: string | null;
           unitOfMeasureCode: string;
           updatedAt: string | null;
           updatedBy: string | null;
@@ -32205,7 +32204,6 @@ export type Database = {
           status?: Database["public"]["Enums"]["jobStatus"];
           storageUnitId?: string | null;
           tags?: string[] | null;
-          trialName?: string | null;
           unitOfMeasureCode: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -32258,7 +32256,6 @@ export type Database = {
           status?: Database["public"]["Enums"]["jobStatus"];
           storageUnitId?: string | null;
           tags?: string[] | null;
-          trialName?: string | null;
           unitOfMeasureCode?: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -41445,7 +41442,6 @@ export type Database = {
           revision: number;
           status: Database["public"]["Enums"]["makeMethodStatus"];
           tags: string[] | null;
-          trialName: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
           version: number;
@@ -41464,7 +41460,6 @@ export type Database = {
           revision?: number;
           status?: Database["public"]["Enums"]["makeMethodStatus"];
           tags?: string[] | null;
-          trialName?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           version?: number;
@@ -41482,7 +41477,6 @@ export type Database = {
           revision?: number;
           status?: Database["public"]["Enums"]["makeMethodStatus"];
           tags?: string[] | null;
-          trialName?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           version?: number;

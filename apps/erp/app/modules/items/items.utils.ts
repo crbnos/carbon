@@ -1295,47 +1295,35 @@ export function snapshotChanges(
   ];
 }
 
-/** One version of an item's method, as the rules about drafts and trials read it. */
+/** One version of an item's method, as the rule about its one draft reads it. */
 export type MethodVersionState = {
   id: string;
   status: "Draft" | "Active" | "Archived";
-  trialName: string | null;
   changeOrderId: string | null;
 };
 
-/** The item's one draft: a Draft that is not a trial. */
+/** The item's one draft. */
 export function openMethodDraft<T extends MethodVersionState>(
   versions: readonly T[],
   except?: string | null
 ): T | undefined {
   return versions.find(
-    (version) =>
-      version.status === "Draft" && !version.trialName && version.id !== except
+    (version) => version.status === "Draft" && version.id !== except
   );
 }
 
 /**
- * PURE. Why a new Draft or trial may not be started on an item with these
- * versions, as words for the person, or null. A trial needs a released
- * version for every other job to use. An item has one draft at a time, when
- * `oneDraft` asks; a trial is beside it and never counts.
+ * PURE. Why a new Draft may not be started on an item with these versions, as
+ * words for the person, or null. An item has one draft at a time, when
+ * `oneDraft` asks.
  */
 export function newDraftRefusal(
   versions: readonly MethodVersionState[],
   args: {
-    trialName: string | null;
     oneDraft: boolean;
     releasedId: string | null;
   }
 ): string | null {
-  if (args.trialName) {
-    const released = versions.some(
-      (version) => version.status === "Active" || version.id === args.releasedId
-    );
-    return released
-      ? null
-      : "Release this item's method before starting a trial of it.";
-  }
   if (!args.oneDraft) return null;
   const open = openMethodDraft(versions, args.releasedId);
   if (!open) return null;

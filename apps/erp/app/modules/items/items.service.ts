@@ -199,7 +199,6 @@ import {
   bumpVersionLabel,
   changedOperationLineages,
   newDraftRefusal,
-  openMethodDraft,
   changeSizeBetween,
   changeSizeOf,
   changeSizeOfChangeset,
@@ -5189,13 +5188,11 @@ export async function createMakeMethodVersion(
     /** The change notice the new Draft belongs to; else the source's. */
     changeOrderId?: string;
     /**
-     * A person started this Draft: refuse it while the item has a Draft that
-     * is not a trial. A writer that makes a Draft of its own (a change notice,
-     * Save Method, a sync) leaves it unset.
+     * A person started this Draft: refuse it while the item has a Draft. A
+     * writer that makes a Draft of its own (a change notice, Save Method, a
+     * sync) leaves it unset.
      */
     oneDraft?: boolean;
-    /** Make a trial: a named variant beside the item's draft. Needs an Active version. */
-    trialName?: string;
     companyId: string;
     createdBy: string;
   }
@@ -5217,7 +5214,6 @@ export async function createMakeMethodVersion(
   | { data: null; error: WriteFailure | ServiceError }
 > {
   const { copyFromId, version, companyId, createdBy } = args;
-  const trialName = args.trialName?.trim() || null;
 
   const source = await client
     .from("makeMethod")
@@ -5263,7 +5259,7 @@ export async function createMakeMethodVersion(
         // Read under the lock an activation takes: the source goes Active only
         // while it is a Draft and no other version of the item is Active.
         const versions =
-          activate || args.oneDraft || trialName
+          activate || args.oneDraft
             ? await sharedPostings.lockItemMakeMethods(trx, {
                 itemIds: [source.data.itemId],
                 companyId
@@ -5296,7 +5292,6 @@ export async function createMakeMethodVersion(
           : null;
 
         const refusal = newDraftRefusal(versions, {
-          trialName,
           oneDraft: args.oneDraft === true,
           // A source this call released is no longer a Draft.
           releasedId: setActive ? copyFromId : null
@@ -5309,12 +5304,8 @@ export async function createMakeMethodVersion(
             itemId: source.data.itemId,
             customFields: toJson(source.data.customFields),
             tags: source.data.tags,
-            // A trial is a variant of a released version: no notice owns it.
-            changeOrderId: trialName
-              ? null
-              : (args.changeOrderId ?? source.data.changeOrderId),
+            changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
             status: "Draft",
-            trialName,
             version,
             companyId,
             createdBy
@@ -5368,42 +5359,7 @@ export async function createMakeMethodVersion(
 }
 
 /**
- * Makes a trial the item's draft: its name is cleared, and it is released as
- * any Draft is. Read under the lock a new draft takes.
- * @throws NotFoundError when the version is not the company's.
- * @throws RuleError when it is not a trial, or the item has a draft.
- */
-export async function promoteMethodTrial(
-  db: Kysely<KyselyDatabase>,
-  args: { makeMethodId: string; companyId: string; userId: string }
-): Promise<{ id: string }> {
-  const { makeMethodId, companyId, userId } = args;
-  return withTransaction(db, async (trx) => {
-    const versions = await lockVersionsOf(trx, makeMethodId, companyId);
-    const trial = versions.find((version) => version.id === makeMethodId);
-    if (trial?.status !== "Draft" || !trial.trialName) {
-      throw new RuleError({ message: "Only a trial can be promoted." });
-    }
-    if (openMethodDraft(versions)) {
-      throw new RuleError({
-        message:
-          "This item already has a draft. Release it or discard it before promoting a trial."
-      });
-    }
-    await trx
-      .updateTable("makeMethod")
-      .set({ trialName: null, updatedBy: userId })
-      .where("id", "=", makeMethodId)
-      .where("companyId", "=", companyId)
-      // The status read under the lock.
-      .where("status", "=", "Draft")
-      .execute();
-    return { id: makeMethodId };
-  });
-}
-
-/**
- * Deletes a Draft or a trial with its operations, parts and saved changes.
+ * Deletes a Draft with its operations, parts and saved changes.
  * Lines of other methods that pull it as a sub-assembly are pointed at
  * `fallbackId`: the item's Active version, else its newest other one.
  * @throws NotFoundError when the version is not the company's.
@@ -12642,9 +12598,9 @@ export async function labelReleasedVersion(
  * operation it changed (`changedOperationLineages`) takes that version's
  * number plus one, one it did not change keeps it, and one that version does
  * not have starts at 1. The numbers come from the replaced version, not the
- * Draft's own, so a Draft copied from an older version (a revert, a promoted
- * trial) continues the release line. Run it in the activation's transaction,
- * after `snapshotMakeMethod`. Without both snapshots there is nothing to
+ * Draft's own, so a Draft copied from an older version (a revert) continues
+ * the release line. Run it in the activation's transaction, after
+ * `snapshotMakeMethod`. Without both snapshots there is nothing to
  * compare, and every operation keeps the replaced version's number.
  */
 export async function raiseChangedOperationVersions(
