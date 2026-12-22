@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import { useLoaderQuery } from "@carbon/query";
 import {
+  Badge,
   Button,
   Select,
   SelectContent,
@@ -35,7 +36,7 @@ import type { loader as editabilityLoader } from "~/routes/api+/methods+/make.$i
 import { path } from "~/utils/path";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { CopyFromItemDialog } from "./CopyFromItemDialog";
-import { useMethodEditorStore } from "./state/hooks";
+import { useChangeCounts, useMethodEditorStore } from "./state/hooks";
 import { methodVersionName } from "./version-name";
 
 type MakeMethodStatus = Database["public"]["Enums"]["makeMethodStatus"];
@@ -50,6 +51,8 @@ export type MethodVersion = {
   versionLabel?: string | null;
   /** A Draft's label and change size if it were made Active now. */
   nextRelease?: { versionLabel: string; changeSize: MethodChangeSize } | null;
+  /** Set for a trial: a named variant beside the item's draft. */
+  trialName?: string | null;
 };
 
 /**
@@ -102,8 +105,14 @@ function VersionLabel({ version }: { version: MethodVersion }) {
   return (
     <span className="flex items-center gap-2">
       {methodVersionName(version)}
-      <MakeMethodVersionStatus status={version.status as MakeMethodStatus} />
-      {version.nextRelease && (
+      {version.trialName ? (
+        <Badge variant="yellow">
+          <Trans>Trial</Trans>
+        </Badge>
+      ) : (
+        <MakeMethodVersionStatus status={version.status as MakeMethodStatus} />
+      )}
+      {!version.trialName && version.nextRelease && (
         <ChangeSizeBadge size={version.nextRelease.changeSize} />
       )}
     </span>
@@ -125,6 +134,9 @@ export function VersionActions(props: {
   const store = useMethodEditorStore();
   const copyDialog = useDisclosure();
   const copyLock = useCopyLock(props);
+  const counts = useChangeCounts();
+  const unsaved =
+    counts.created + counts.edited + counts.moved + counts.deleted > 0;
   return (
     <>
       <MethodVersionActions
@@ -134,6 +146,7 @@ export function VersionActions(props: {
         currentMethodId={props.current}
         changeNoticeLock={props.changeNoticeLock}
         beforeAction={() => store.getState().flush()}
+        unsaved={unsaved}
         copyFromItem={{
           onSelect: copyDialog.onOpen,
           disabledReason: copyLock
@@ -220,6 +233,25 @@ export function NewJobsNotice({
   const canEdit = !!page && permissions.has({ [page]: "Edit" });
   const action = activeAction(draft);
   const { changeNotices, isLocked } = changeNoticeLock;
+
+  // A trial is never the method new jobs use: it is promoted first.
+  if (draft.trialName) {
+    return (
+      <span>
+        {activeName ? (
+          <Trans>
+            Only jobs made from this trial use it. New jobs use {activeName}.
+            Promote the trial to the draft to release it.
+          </Trans>
+        ) : (
+          <Trans>
+            Only jobs made from this trial use it. Promote the trial to the
+            draft to release it.
+          </Trans>
+        )}
+      </span>
+    );
+  }
 
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

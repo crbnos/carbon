@@ -4,7 +4,7 @@
 
 import { anyOfRule } from "@carbon/api/permissions";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import {
@@ -1213,6 +1213,72 @@ export const copyMethod = defineServiceFn({
 });
 
 /**
+ * Make a trial the item's draft.
+ *
+ * @remarks
+ * A trial is never released as it is. Promoted, it loses its name and is the
+ * item's one draft, released as any Draft is. Refused for a version that is
+ * not a trial, and while the item has a draft.
+ *
+ * @mcp write
+ */
+export const promoteMethodTrial = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: service.itemRule("Edit", {
+    id: "id",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  async run(ctx, { id }) {
+    return run(ctx, "promote-method-trial", () =>
+      service.promoteMethodTrial(ctx.asSystem.pg, {
+        makeMethodId: id,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId
+      })
+    );
+  }
+});
+
+/**
+ * Discard a Draft or trial version of an item's make method.
+ *
+ * @remarks
+ * Deletes the version with its operations, parts and saved changes. Refused
+ * for a version that is not a Draft, for the item's only version, for a Draft
+ * a change notice owns, and while a release request waits on it. Lines of
+ * other methods that pull it as a sub-assembly are pointed at the item's
+ * Active version. Answers the discarded `id` and `fallbackId`, the version
+ * that stands in its place. Released versions and jobs already made are not
+ * changed.
+ *
+ * @mcp destructive
+ */
+export const discardMethodVersion = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: service.itemRule("Edit", {
+    id: "id",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  async run(ctx, { id }) {
+    const lock = await service.checkRevisionLocks(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      [{ kind: "makeMethod", id }]
+    );
+    if (!lock.ok) return new RuleError({ message: lock.message });
+    return run(ctx, "discard-method-version", () =>
+      service.discardMethodVersion(ctx.asSystem.pg, {
+        makeMethodId: id,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId
+      })
+    );
+  }
+});
+
+/**
  * Create a new Draft version of an item's make method, copied from one of its
  * versions.
  *
@@ -1229,6 +1295,12 @@ export const copyMethod = defineServiceFn({
  * Pull From storage unit, as `methodVersionToActive` refuses it. A failed copy
  * leaves no new version behind and the source unreleased.
  *
+ * An item has one draft at a time: a second is refused until the first is
+ * released or discarded (`discardMethodVersion`). An Archived `copyFromId`
+ * reverts to that version: its content comes back as the draft. With
+ * `trialName` the new Draft is a trial, a named variant beside the draft that
+ * only jobs made from it use; an item needs an Active version to have one.
+ *
  * @mcp
  */
 export const createMethodVersion = defineServiceFn({
@@ -1240,7 +1312,7 @@ export const createMethodVersion = defineServiceFn({
   }),
 
   async run(ctx, input) {
-    const { copyFromId, activeVersionId, version } = input;
+    const { copyFromId, activeVersionId, version, trialName } = input;
     // Any other id could be another item's version, set Active beside its own.
     if (activeVersionId && activeVersionId !== copyFromId) {
       return new RuleError({
@@ -1268,14 +1340,18 @@ export const createMethodVersion = defineServiceFn({
         copyFromId,
         version,
         activate: Boolean(activeVersionId),
+        oneDraft: true,
+        trialName,
         companyId: ctx.company.id,
         createdBy: ctx.auditUserId
       }
     );
-    // Only an approver releases the source under a rule: that refusal is the
-    // caller's. The copy runs as the system, so its refusal is ours.
+    // Only an approver releases the source under a rule, and an item has one
+    // draft at a time: those refusals are the caller's. The copy runs as the
+    // system, so its refusal is ours.
     if (isServiceError(result.error)) {
-      return result.error.category === "forbidden"
+      return result.error.category === "forbidden" ||
+        result.error.category === "rule"
         ? result.error
         : new InternalError({
             message: "Failed to create new version",

@@ -27,7 +27,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 
 - Creating an item: `insertTypedItem`; a material: `planNewMaterial`, then `insertMaterial` (`items.service.ts`).
 - Any change of a material's substance, form, grade or size: `updateMaterialProperties` (`items.service.ts`).
-- A new method version: `createMakeMethodVersion` (`items.service.ts`).
+- A new method version, a revert or a trial: `createMakeMethodVersion` (`items.service.ts`); discarding a Draft: `discardMethodVersion`; a trial made the draft: `promoteMethodTrial`. The menu: `ui/Item/MethodVersionActions.tsx`. See `docs/revision-system.md`.
 - May this bill of materials or process row change: `checkRevisionLock` (`items.service.ts`).
 - Change notice stages and release: `setChangeNoticeStatus` (`items.server.ts`), then `applyChangeNotice` (`items.service.ts`).
 - What a change notice changes: `diffMethod` (`items.utils.ts`).

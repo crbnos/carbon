@@ -7,6 +7,9 @@ import { Permissions } from "@carbon/database/access";
 import { scrapAllowance } from "@carbon/database/precision";
 import { InputControlled, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Button,
   Card,
   CardContent,
@@ -102,6 +105,8 @@ type JobFormProps = {
   onClose?: () => void;
   /** The item types the job may make; Part and Tool by default. */
   validItemTypes?: ItemType[];
+  /** A draft or trial version of the item's method to build from: a trial job. */
+  methodVersionId?: string;
 };
 
 const JobForm = ({
@@ -111,7 +116,8 @@ const JobForm = ({
   type: formType = "card",
   open = true,
   onClose,
-  validItemTypes = ["Part", "Tool"]
+  validItemTypes = ["Part", "Tool"],
+  methodVersionId
 }: JobFormProps) => {
   const fetcher = useFetcher<{}>();
   const isModal = formType === "modal";
@@ -452,6 +458,28 @@ const JobForm = ({
                         value={itemData.modelUploadId ?? undefined}
                       />
                       <Hidden name="unitOfMeasureCode" value={itemData.uom} />
+                      {!isEditing && methodVersionId && (
+                        <>
+                          {/* Not a field of the job: the action reads it. */}
+                          <input
+                            type="hidden"
+                            name="methodVersionId"
+                            value={methodVersionId}
+                          />
+                          <Alert variant="warning" className="mb-4">
+                            <AlertTitle>
+                              <Trans>Trial job</Trans>
+                            </AlertTitle>
+                            <AlertDescription>
+                              <Trans>
+                                This job is made from an unreleased version of
+                                the method, not the one in use. It is marked as
+                                a trial on the shop floor.
+                              </Trans>
+                            </AlertDescription>
+                          </Alert>
+                        </>
+                      )}
                       {!isEditing && requiresConfiguration && (
                         <Hidden
                           name="configuration"

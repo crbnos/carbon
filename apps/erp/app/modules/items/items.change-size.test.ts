@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bumpVersionLabel,
+  changedOperationLineages,
   changeSizeBetween,
   changeSizeOf,
   type MethodSnapshot,
@@ -323,6 +324,40 @@ describe("methodVersionLabel", () => {
   });
 });
 
+// Postgres stores a snapshot as jsonb and hands its keys back in another order.
+describe("a snapshot read back from the database", () => {
+  const built = snapshot(
+    {
+      operation: [{ lineage: "o1", order: 1, description: "Press" }],
+      step: [{ lineage: "s1", operation: "o1", name: "Seat", active: true }],
+      tool: [{ lineage: "t1", operation: "o1", itemId: "arbor" }]
+    },
+    {
+      toolSteps: [{ tool: "t1", step: "s1" }],
+      materialUses: [
+        { kitMaterial: "m1", itemId: "bolt", step: "s1", quantity: 2 }
+      ]
+    }
+  );
+  const stored: MethodSnapshot = {
+    ...built,
+    rows: {
+      ...built.rows,
+      step: [{ name: "Seat", active: true, lineage: "s1", operation: "o1" }]
+    },
+    toolSteps: [{ step: "s1", tool: "t1" }],
+    materialUses: [
+      { step: "s1", itemId: "bolt", quantity: 2, kitMaterial: "m1" }
+    ]
+  };
+
+  it("is no change from the snapshot it was built as", () => {
+    expect(changeSizeBetween(stored, built)).toBeNull();
+    expect(snapshotChanges(stored, built)).toEqual([]);
+    expect(changedOperationLineages(stored, built)).toEqual([]);
+  });
+});
+
 describe("snapshotChanges", () => {
   const op1 = { lineage: "o1", order: 1, description: "Press" };
   const step1 = { lineage: "s1", operation: "o1", name: "Seat", active: true };
@@ -439,5 +474,120 @@ describe("snapshotChanges, a correction's own rows", () => {
         correctionId: "Regrind"
       }
     ]);
+  });
+});
+
+// A release raises the version of each operation it changed, and of no other.
+describe("changedOperationLineages", () => {
+  const cut = { lineage: "o1", order: 1, description: "Cut", active: true };
+  const join = { lineage: "o2", order: 2, description: "Join", active: true };
+  const seat = { lineage: "s1", operation: "o2", name: "Seat", sortOrder: 1 };
+  const kit = { lineage: "m1", operation: "o1", itemId: "kit", quantity: 1 };
+  const base = snapshot(
+    { operation: [cut, join], step: [seat], material: [kit] },
+    {
+      materialUses: [
+        { kitMaterial: "m1", itemId: "bolt", step: "s1", quantity: 2 }
+      ]
+    }
+  );
+  const from = (
+    rows: Partial<MethodSnapshot["rows"]>,
+    links: Partial<Omit<MethodSnapshot, "rows">> = {}
+  ) =>
+    snapshot(
+      { ...base.rows, ...rows },
+      { materialUses: base.materialUses, ...links }
+    );
+
+  it("names no operation when nothing changed", () => {
+    expect(changedOperationLineages(base, base)).toEqual([]);
+  });
+
+  it("names the operation whose own field changed", () => {
+    expect(
+      changedOperationLineages(
+        base,
+        from({ operation: [{ ...cut, description: "Saw" }, join] })
+      )
+    ).toEqual(["o1"]);
+  });
+
+  it("names only the operation whose step changed", () => {
+    expect(
+      changedOperationLineages(
+        base,
+        from({ step: [{ ...seat, name: "Seat fully" }] })
+      )
+    ).toEqual(["o2"]);
+  });
+
+  it("names both operations when a step moves from one to the other", () => {
+    expect(
+      changedOperationLineages(
+        base,
+        from({ step: [{ ...seat, operation: "o1" }] })
+      )
+    ).toEqual(["o1", "o2"]);
+  });
+
+  // The kit line is on Cut; the bolt is used at a step of Join.
+  it("names the operation of the step a kit part is used at, not the kit's own", () => {
+    expect(
+      changedOperationLineages(
+        base,
+        from(
+          {},
+          {
+            materialUses: [
+              { kitMaterial: "m1", itemId: "bolt", step: "s1", quantity: 3 }
+            ]
+          }
+        )
+      )
+    ).toEqual(["o2"]);
+  });
+
+  it("names the operation a part was added to", () => {
+    expect(
+      changedOperationLineages(
+        base,
+        from({
+          material: [
+            kit,
+            { lineage: "m2", operation: "o2", itemId: "glue", quantity: 1 }
+          ]
+        })
+      )
+    ).toEqual(["o2"]);
+  });
+
+  it("does not name an operation that is new, moved, or switched off", () => {
+    expect(
+      changedOperationLineages(
+        base,
+        from({
+          operation: [
+            { ...cut, order: 2 },
+            { ...join, order: 1, active: false },
+            { lineage: "o3", order: 3, description: "Paint", active: true }
+          ]
+        })
+      )
+    ).toEqual([]);
+  });
+
+  it("names a correction's own operation when its step changes", () => {
+    const regrind = (name: string) =>
+      snapshot({
+        operation: [{ lineage: "c1", order: 1, description: "Regrind" }],
+        step: [{ lineage: "cs1", operation: "c1", name }]
+      });
+    expect(
+      changedOperationLineages(
+        { ...base, correctionRows: { Regrind: regrind("Grind") } },
+        { ...base, correctionRows: { Regrind: regrind("Grind to size") } }
+      )
+    ).toEqual(["c1"]);
   });
 });

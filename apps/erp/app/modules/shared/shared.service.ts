@@ -303,6 +303,7 @@ import {
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
   labelReleasedVersion,
+  raiseChangedOperationVersions,
   type LockCheck,
   type MethodRelease,
   type ReleaseControl,
@@ -10076,7 +10077,7 @@ export async function lockItemMakeMethods(
   if (itemIds.length === 0) return [];
   return db
     .selectFrom("makeMethod")
-    .select(["id", "itemId", "version", "status", "changeOrderId"])
+    .select(["id", "itemId", "version", "status", "changeOrderId", "trialName"])
     .where("itemId", "in", itemIds)
     .where("companyId", "=", args.companyId)
     .orderBy("id")
@@ -10109,13 +10110,22 @@ export async function releaseLockedMakeMethod(
       message: makeMethodStatus.refusal(current.status, "Active")
     });
   }
+  if (current.trialName) {
+    throw new RuleError({
+      message:
+        "A trial is not released as it is. Promote it to the draft, then release the draft."
+    });
+  }
   const others = versions.filter((version) => version.id !== makeMethodId);
   const activeMakeMethodIds = others
     .filter((version) => version.status === "Active")
     .map((version) => version.id);
+  // A trial keeps the lines that pull it: only a job that names it is made from it.
   const relatedMakeMethodIds = others
     .filter(
-      (version) => version.status === "Active" || version.status === "Draft"
+      (version) =>
+        version.status === "Active" ||
+        (version.status === "Draft" && !version.trialName)
     )
     .map((version) => version.id);
 
@@ -10147,6 +10157,13 @@ export async function releaseLockedMakeMethod(
     replacedMakeMethodId: replaced?.id ?? null,
     companyId
   });
+  if (replaced) {
+    await raiseChangedOperationVersions(trx, {
+      makeMethodId,
+      replacedMakeMethodId: replaced.id,
+      companyId
+    });
+  }
 
   if (relatedMakeMethodIds.length > 0) {
     // Stamp first: a commit locks the method before its rows.

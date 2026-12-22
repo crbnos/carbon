@@ -743,7 +743,9 @@ const SNAPSHOT_DROPPED = new Set([
   "methodCorrectionId",
   "jobId",
   "quoteId",
-  "quoteLineId"
+  "quoteLineId",
+  // Raised by a release from what the version changed: a result, not content.
+  "operationVersion"
 ]);
 
 // Code-unit order, not localeCompare: the hash must not depend on the locale.
@@ -1139,8 +1141,7 @@ function contentChangeSizes(
   next: SnapshotContent,
   onCorrection: boolean
 ): (MethodChangeSize | null)[] {
-  const same = (a: unknown, b: unknown) =>
-    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const same = sameContent;
   const sizes: (MethodChangeSize | null)[] = [];
   for (const entity of METHOD_ROW_ENTITIES) {
     const before = new Map(
@@ -1188,8 +1189,7 @@ function correctionSnapshotChanges(
   base: MethodSnapshot,
   next: MethodSnapshot
 ): RevisionChange[] {
-  const same = (a: unknown, b: unknown) =>
-    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const same = sameContent;
   const changes: RevisionChange[] = [];
   const before = new Map((base.corrections ?? []).map((c) => [c.name, c]));
   const after = new Map((next.corrections ?? []).map((c) => [c.name, c]));
@@ -1295,13 +1295,162 @@ export function snapshotChanges(
   ];
 }
 
+/** One version of an item's method, as the rules about drafts and trials read it. */
+export type MethodVersionState = {
+  id: string;
+  status: "Draft" | "Active" | "Archived";
+  trialName: string | null;
+  changeOrderId: string | null;
+};
+
+/** The item's one draft: a Draft that is not a trial. */
+export function openMethodDraft<T extends MethodVersionState>(
+  versions: readonly T[],
+  except?: string | null
+): T | undefined {
+  return versions.find(
+    (version) =>
+      version.status === "Draft" && !version.trialName && version.id !== except
+  );
+}
+
+/**
+ * PURE. Why a new Draft or trial may not be started on an item with these
+ * versions, as words for the person, or null. A trial needs a released
+ * version for every other job to use. An item has one draft at a time, when
+ * `oneDraft` asks; a trial is beside it and never counts.
+ */
+export function newDraftRefusal(
+  versions: readonly MethodVersionState[],
+  args: {
+    trialName: string | null;
+    oneDraft: boolean;
+    releasedId: string | null;
+  }
+): string | null {
+  if (args.trialName) {
+    const released = versions.some(
+      (version) => version.status === "Active" || version.id === args.releasedId
+    );
+    return released
+      ? null
+      : "Release this item's method before starting a trial of it.";
+  }
+  if (!args.oneDraft) return null;
+  const open = openMethodDraft(versions, args.releasedId);
+  if (!open) return null;
+  return open.changeOrderId
+    ? "This item already has a draft, owned by a change notice. Release or cancel that notice first."
+    : "This item already has a draft. Release it or discard it before starting another.";
+}
+
+// With every object's keys in one order: a snapshot read back from the
+// database has its keys reordered, and that is not a change.
+const inKeyOrder = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(inKeyOrder)
+    : value && typeof value === "object"
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((key) => [
+              key,
+              inKeyOrder((value as Record<string, unknown>)[key])
+            ])
+        )
+      : value;
+
+/** Whether two snapshot values hold the same content, whatever order their keys are in. */
+function sameContent(a: unknown, b: unknown): boolean {
+  return (
+    JSON.stringify(inKeyOrder(a ?? null)) ===
+    JSON.stringify(inKeyOrder(b ?? null))
+  );
+}
+
+// Where an operation sits and whether it runs: neither is what it does.
+const OPERATION_PLACE_FIELDS = new Set(["lineage", "order", "active"]);
+
+/**
+ * Everything each operation of one level holds, by the operation's lineage,
+ * as text two versions compare: its own fields, and its steps, slides, tools,
+ * parameters, parts and points of use. A row belongs to the operation it
+ * names, a slide or a link to its step's operation.
+ */
+function operationContents(content: SnapshotContent): Map<string, string> {
+  const held = new Map<string, unknown[]>(
+    content.rows.operation.map((row) => [
+      String(row.lineage),
+      [
+        Object.entries(row)
+          .filter(([field]) => !OPERATION_PLACE_FIELDS.has(field))
+          .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      ]
+    ])
+  );
+  const operationOfStep = new Map(
+    content.rows.step.map((row) => [String(row.lineage), row.operation])
+  );
+  const hold = (operation: unknown, entry: unknown) => {
+    if (typeof operation === "string") held.get(operation)?.push(entry);
+  };
+  for (const entity of ["step", "tool", "parameter", "material"] as const) {
+    for (const row of content.rows[entity]) hold(row.operation, [entity, row]);
+  }
+  for (const row of content.rows.slide) {
+    hold(operationOfStep.get(String(row.step)), ["slide", row]);
+  }
+  for (const links of [
+    content.toolSteps,
+    content.materialSteps,
+    content.materialUses
+  ]) {
+    for (const link of links) hold(operationOfStep.get(link.step), link);
+  }
+  return new Map(
+    [...held].map(([lineage, entries]) => [
+      lineage,
+      JSON.stringify(inKeyOrder(entries))
+    ])
+  );
+}
+
+/**
+ * PURE. The operations a version changed from the one it replaces, by
+ * lineage: an operation whose own fields, steps, slides, tools, parameters,
+ * parts or points of use differ. A row moved from one operation to another
+ * changed both. An operation only moved, or switched on or off, did not
+ * change, and neither did one the replaced version does not have. A
+ * correction's own operations are compared with that correction's.
+ */
+export function changedOperationLineages(
+  base: MethodSnapshot,
+  next: MethodSnapshot
+): string[] {
+  const levels: [SnapshotContent, SnapshotContent][] = [
+    [base, next],
+    ...correctionRowNames(base, next).map(
+      (name): [SnapshotContent, SnapshotContent] => [
+        base.correctionRows?.[name] ?? EMPTY_CONTENT,
+        next.correctionRows?.[name] ?? EMPTY_CONTENT
+      ]
+    )
+  ];
+  return levels.flatMap(([was, now]) => {
+    const before = operationContents(was);
+    return [...operationContents(now)].flatMap(([lineage, content]) => {
+      const old = before.get(lineage);
+      return old !== undefined && old !== content ? [lineage] : [];
+    });
+  });
+}
+
 /** The rows and links one level's content changes from another, paired on lineage. */
 function contentChanges(
   base: SnapshotContent,
   next: SnapshotContent
 ): RevisionChange[] {
-  const same = (a: unknown, b: unknown) =>
-    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const same = sameContent;
   const column = (entity: MethodRowEntity, key: string) =>
     key === "operation"
       ? entity === "material"

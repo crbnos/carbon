@@ -46,4 +46,15 @@ describe("methodVersionName", () => {
       methodVersionName({ status: "Active", versionLabel: null })
     ).toBeNull();
   });
+
+  it("names a trial by the name its author gave it", () => {
+    expect(
+      methodVersionName({
+        status: "Draft",
+        versionLabel: null,
+        nextRelease: { versionLabel: "1.1.0" },
+        trialName: "Torque at 28"
+      })
+    ).toBe("Torque at 28");
+  });
 });

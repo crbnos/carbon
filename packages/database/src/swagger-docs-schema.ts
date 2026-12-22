@@ -10891,6 +10891,9 @@ export default {
             $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
           },
           {
+            $ref: "#/parameters/rowFilter.makeMethod.trialName"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -10995,6 +10998,9 @@ export default {
             $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
           },
           {
+            $ref: "#/parameters/rowFilter.makeMethod.trialName"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -11051,6 +11057,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
+          },
+          {
+            $ref: "#/parameters/rowFilter.makeMethod.trialName"
           },
           {
             $ref: "#/parameters/body.makeMethod"
@@ -18321,6 +18330,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperation.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperation.operationVersion"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -18485,6 +18497,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperation.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperation.operationVersion"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -18601,6 +18616,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quoteOperation.lineageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperation.operationVersion"
           },
           {
             $ref: "#/parameters/body.quoteOperation"
@@ -47967,6 +47985,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
+            $ref: "#/parameters/rowFilter.job.trialName"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -48176,6 +48197,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
+            $ref: "#/parameters/rowFilter.job.trialName"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -48337,6 +48361,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
+          },
+          {
+            $ref: "#/parameters/rowFilter.job.trialName"
           },
           {
             $ref: "#/parameters/body.job"
@@ -62310,6 +62337,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperation.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperation.operationVersion"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -62522,6 +62552,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperation.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperation.operationVersion"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -62686,6 +62719,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobOperation.lineageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperation.operationVersion"
           },
           {
             $ref: "#/parameters/body.jobOperation"
@@ -94005,6 +94041,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperation.active"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperation.operationVersion"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -94160,6 +94199,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperation.active"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperation.operationVersion"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -94267,6 +94309,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodOperation.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperation.operationVersion"
           },
           {
             $ref: "#/parameters/body.methodOperation"
@@ -154733,6 +154778,10 @@ export default {
         releaseNote: {
           format: "text",
           type: "string"
+        },
+        trialName: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -158023,7 +158072,8 @@ export default {
         "operationMinimumCost",
         "operationLeadTime",
         "operationUnitCost",
-        "workInstruction"
+        "workInstruction",
+        "operationVersion"
       ],
       properties: {
         id: {
@@ -158249,6 +158299,11 @@ export default {
           default: "public.id('lin'::text)",
           format: "text",
           type: "string"
+        },
+        operationVersion: {
+          default: 1,
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -172547,6 +172602,10 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        trialName: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -179156,7 +179215,8 @@ export default {
         "createdBy",
         "status",
         "priority",
-        "manuallyScheduled"
+        "manuallyScheduled",
+        "operationVersion"
       ],
       properties: {
         id: {
@@ -179474,6 +179534,11 @@ export default {
           default: "public.id('lin'::text)",
           format: "text",
           type: "string"
+        },
+        operationVersion: {
+          default: 1,
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -194010,7 +194075,8 @@ export default {
         "machineUnit",
         "operationType",
         "workInstruction",
-        "active"
+        "active",
+        "operationVersion"
       ],
       properties: {
         id: {
@@ -194219,6 +194285,11 @@ export default {
           default: true,
           format: "boolean",
           type: "boolean"
+        },
+        operationVersion: {
+          default: 1,
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -216857,6 +216928,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.makeMethod.trialName": {
+      name: "trialName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.jobOperationStepResult": {
       name: "jobOperationStepResult",
       description: "jobOperationStepResult",
@@ -220626,6 +220703,12 @@ export default {
     },
     "rowFilter.quoteOperation.lineageId": {
       name: "lineageId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteOperation.operationVersion": {
+      name: "operationVersion",
       required: false,
       in: "query",
       type: "string"
@@ -236793,6 +236876,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.job.trialName": {
+      name: "trialName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.changeOrderAffectedItem": {
       name: "changeOrderAffectedItem",
       description: "changeOrderAffectedItem",
@@ -244325,6 +244414,12 @@ export default {
     },
     "rowFilter.jobOperation.lineageId": {
       name: "lineageId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperation.operationVersion": {
+      name: "operationVersion",
       required: false,
       in: "query",
       type: "string"
@@ -260835,6 +260930,12 @@ export default {
     },
     "rowFilter.methodOperation.active": {
       name: "active",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodOperation.operationVersion": {
+      name: "operationVersion",
       required: false,
       in: "query",
       type: "string"

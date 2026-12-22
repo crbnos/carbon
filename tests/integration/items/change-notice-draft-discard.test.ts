@@ -344,3 +344,22 @@ test("a switch is refused when the item has another draft of the type it read", 
   // Neither the draft it read nor the current one, and not its own.
   expect(await left()).toEqual(before);
 });
+
+// The notice made the draft and releases it: only removing the item from the
+// notice discards it.
+test("a draft its change notice owns is not discarded from the method", async ({
+  company,
+  as
+}) => {
+  const notice = await noticeWithNewPart(company, as, "Version");
+
+  expect(
+    await items.discardMethodVersion(as.system(), {
+      id: notice.assembly.draftMakeMethodId!
+    })
+  ).toBeRefused({
+    category: "rule",
+    message:
+      "A change notice owns this draft. Remove it from the notice to discard it."
+  });
+});

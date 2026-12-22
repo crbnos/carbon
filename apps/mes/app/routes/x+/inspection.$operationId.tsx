@@ -243,7 +243,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }),
     makeMethodPromise,
     makeMethodPromise.then((result) =>
-      getMethodVersion(serviceRole, result.data, companyId)
+      getMethodVersion(serviceRole, result.data, companyId, operationId)
     ),
     getProductionEventsForJobOperation(serviceRole, { operationId, userId }),
     getProductionQuantitiesForJobOperation(serviceRole, operationId),

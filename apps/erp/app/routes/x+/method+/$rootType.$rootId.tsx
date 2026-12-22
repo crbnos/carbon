@@ -253,12 +253,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     openChangeNotices,
     changeNoticesUnavailable,
     versions: (makeMethods?.data ?? []).map(
-      ({ id, version, status, versionLabel, nextRelease }) => ({
+      ({
         id,
         version,
         status,
         versionLabel,
-        nextRelease
+        nextRelease,
+        trialName,
+        changeOrderId
+      }) => ({
+        id,
+        version,
+        status,
+        versionLabel,
+        nextRelease,
+        trialName,
+        changeOrderId
       })
     ),
     jobId: root.type === "job" ? document.data.root.scope.jobId : null,
@@ -395,7 +405,9 @@ export default function MethodRoute() {
   );
   const workspace = (
     <MethodEditorStoreProvider
-      key={`${root.type}:${root.id}:${approval.resubmit?.requestId ?? ""}`}
+      // A release raises its operations' versions, so the editor opens the
+      // released document, not the Draft it was showing.
+      key={`${root.type}:${root.id}:${head.status}:${approval.resubmit?.requestId ?? ""}`}
       root={root}
       head={{
         ...methodDocumentFromJson(document),

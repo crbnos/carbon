@@ -1001,6 +1001,23 @@ type BranchProps = {
   handlers: RowHandlers;
 };
 
+/**
+ * How many releases have changed the operation. A new operation has no number
+ * until it is saved; one never changed since its first release reads v1.
+ */
+function OperationVersion({ value }: { value: unknown }) {
+  const { t } = useLingui();
+  if (typeof value !== "number") return null;
+  return (
+    <span
+      className="shrink-0 font-mono text-[11px] text-muted-foreground"
+      title={t`Version ${value} of this operation. It goes up by one in each release that changes the operation.`}
+    >
+      v{value}
+    </span>
+  );
+}
+
 const Operation = memo(function Operation({
   opKey,
   open,
@@ -1118,6 +1135,7 @@ const Operation = memo(function Operation({
                   <Trans>Op {number}</Trans>
                 )}
               </span>
+              <OperationVersion value={v.operationVersion} />
               <span
                 className={cn("truncate font-semibold", off && "line-through")}
                 title={name}

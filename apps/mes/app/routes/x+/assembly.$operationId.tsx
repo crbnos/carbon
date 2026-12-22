@@ -199,7 +199,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     unitsPromise,
     makeMethodPromise,
     makeMethodPromise?.then((result) =>
-      getMethodVersion(serviceRole, result.data, companyId)
+      getMethodVersion(serviceRole, result.data, companyId, operationId)
     ) ?? null,
     procedurePromise,
     getToolsByOperationId(serviceRole, operationId),

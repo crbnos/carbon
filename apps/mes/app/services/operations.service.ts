@@ -972,40 +972,69 @@ export type MethodVersion = {
   status: Database["public"]["Enums"]["makeMethodStatus"] | null;
   /** Its release label (`1.2.0`); null before its first release. */
   versionLabel?: string | null;
+  /** The trial (or "Draft") the job was made from; null for a released version. */
+  trialName?: string | null;
+  /** How many releases of the item's method have changed this operation. */
+  operationVersion?: number | null;
 };
 
 /**
  * The make method version a job method was copied from, with that version's
- * live status. The status is display-only, so a failed read is logged and the
- * version shown without it rather than failing the page.
+ * live status, and for `operationId` its operation version and the trial the
+ * job was made from. All of it is display-only, so a failed read is logged and
+ * the version shown without it rather than failing the page.
  */
 export async function getMethodVersion(
   client: SupabaseClient<Database>,
   jobMakeMethod: { itemId: string; version: number } | null | undefined,
-  companyId: string
+  companyId: string,
+  operationId?: string
 ): Promise<MethodVersion | null> {
   if (!jobMakeMethod) return null;
   const version = Number(jobMakeMethod.version);
-  const { data, error } = await client
-    .from("makeMethod")
-    .select("status, versionLabel")
-    .eq("itemId", jobMakeMethod.itemId)
-    .eq("version", jobMakeMethod.version)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (error) {
+  const [method, operation] = await Promise.all([
+    client
+      .from("makeMethod")
+      .select("status, versionLabel")
+      .eq("itemId", jobMakeMethod.itemId)
+      .eq("version", jobMakeMethod.version)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    operationId
+      ? client
+          .from("jobOperation")
+          // The mark the job was made with: it stays after the trial is released.
+          .select("operationVersion, job(trialName)")
+          .eq("id", operationId)
+          .eq("companyId", companyId)
+          .maybeSingle()
+      : null
+  ]);
+  if (operation?.error) {
+    log.warning("Could not read the operation's version", {
+      companyId,
+      operationId,
+      error: operation.error
+    });
+  }
+  const ofOperation = {
+    trialName: operation?.data?.job?.trialName ?? null,
+    operationVersion: operation?.data?.operationVersion ?? null
+  };
+  if (method.error) {
     log.warning("Could not read the make method version's status", {
       companyId,
       itemId: jobMakeMethod.itemId,
       version,
-      error
+      error: method.error
     });
-    return { version, status: null };
+    return { version, status: null, ...ofOperation };
   }
   return {
     version,
-    status: data?.status ?? null,
-    versionLabel: data?.versionLabel ?? null
+    status: method.data?.status ?? null,
+    versionLabel: method.data?.versionLabel ?? null,
+    ...ofOperation
   };
 }
 

@@ -197,6 +197,9 @@ import {
 } from "./items.models";
 import {
   bumpVersionLabel,
+  changedOperationLineages,
+  newDraftRefusal,
+  openMethodDraft,
   changeSizeBetween,
   changeSizeOf,
   changeSizeOfChangeset,
@@ -5185,6 +5188,14 @@ export async function createMakeMethodVersion(
     activate?: boolean;
     /** The change notice the new Draft belongs to; else the source's. */
     changeOrderId?: string;
+    /**
+     * A person started this Draft: refuse it while the item has a Draft that
+     * is not a trial. A writer that makes a Draft of its own (a change notice,
+     * Save Method, a sync) leaves it unset.
+     */
+    oneDraft?: boolean;
+    /** Make a trial: a named variant beside the item's draft. Needs an Active version. */
+    trialName?: string;
     companyId: string;
     createdBy: string;
   }
@@ -5206,6 +5217,7 @@ export async function createMakeMethodVersion(
   | { data: null; error: WriteFailure | ServiceError }
 > {
   const { copyFromId, version, companyId, createdBy } = args;
+  const trialName = args.trialName?.trim() || null;
 
   const source = await client
     .from("makeMethod")
@@ -5250,12 +5262,13 @@ export async function createMakeMethodVersion(
       withTransaction(db, async (trx) => {
         // Read under the lock an activation takes: the source goes Active only
         // while it is a Draft and no other version of the item is Active.
-        const versions = activate
-          ? await sharedPostings.lockItemMakeMethods(trx, {
-              itemIds: [source.data.itemId],
-              companyId
-            })
-          : [];
+        const versions =
+          activate || args.oneDraft || trialName
+            ? await sharedPostings.lockItemMakeMethods(trx, {
+                itemIds: [source.data.itemId],
+                companyId
+              })
+            : [];
         const setActive =
           activate &&
           versions.some(
@@ -5282,14 +5295,26 @@ export async function createMakeMethodVersion(
             }
           : null;
 
+        const refusal = newDraftRefusal(versions, {
+          trialName,
+          oneDraft: args.oneDraft === true,
+          // A source this call released is no longer a Draft.
+          releasedId: setActive ? copyFromId : null
+        });
+        if (refusal) throw new RuleError({ message: refusal });
+
         const draft = await trx
           .insertInto("makeMethod")
           .values({
             itemId: source.data.itemId,
             customFields: toJson(source.data.customFields),
             tags: source.data.tags,
-            changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
+            // A trial is a variant of a released version: no notice owns it.
+            changeOrderId: trialName
+              ? null
+              : (args.changeOrderId ?? source.data.changeOrderId),
             status: "Draft",
+            trialName,
             version,
             companyId,
             createdBy
@@ -5340,6 +5365,156 @@ export async function createMakeMethodVersion(
     },
     error: null
   };
+}
+
+/**
+ * Makes a trial the item's draft: its name is cleared, and it is released as
+ * any Draft is. Read under the lock a new draft takes.
+ * @throws NotFoundError when the version is not the company's.
+ * @throws RuleError when it is not a trial, or the item has a draft.
+ */
+export async function promoteMethodTrial(
+  db: Kysely<KyselyDatabase>,
+  args: { makeMethodId: string; companyId: string; userId: string }
+): Promise<{ id: string }> {
+  const { makeMethodId, companyId, userId } = args;
+  return withTransaction(db, async (trx) => {
+    const versions = await lockVersionsOf(trx, makeMethodId, companyId);
+    const trial = versions.find((version) => version.id === makeMethodId);
+    if (trial?.status !== "Draft" || !trial.trialName) {
+      throw new RuleError({ message: "Only a trial can be promoted." });
+    }
+    if (openMethodDraft(versions)) {
+      throw new RuleError({
+        message:
+          "This item already has a draft. Release it or discard it before promoting a trial."
+      });
+    }
+    await trx
+      .updateTable("makeMethod")
+      .set({ trialName: null, updatedBy: userId })
+      .where("id", "=", makeMethodId)
+      .where("companyId", "=", companyId)
+      // The status read under the lock.
+      .where("status", "=", "Draft")
+      .execute();
+    return { id: makeMethodId };
+  });
+}
+
+/**
+ * Deletes a Draft or a trial with its operations, parts and saved changes.
+ * Lines of other methods that pull it as a sub-assembly are pointed at
+ * `fallbackId`: the item's Active version, else its newest other one.
+ * @throws NotFoundError when the version is not the company's.
+ * @throws RuleError when it is not a Draft, a change notice owns it, a
+ * release request waits on it, or it is the item's only version.
+ */
+export async function discardMethodVersion(
+  db: Kysely<KyselyDatabase>,
+  args: { makeMethodId: string; companyId: string; userId: string }
+): Promise<{ id: string; fallbackId: string }> {
+  const { makeMethodId, companyId, userId } = args;
+  return withTransaction(db, async (trx) => {
+    const versions = await lockVersionsOf(trx, makeMethodId, companyId);
+    const draft = versions.find((version) => version.id === makeMethodId);
+    const refuse = (message: string) => new RuleError({ message });
+    if (draft?.status !== "Draft") {
+      throw refuse(
+        "Only a draft can be discarded. A released version is kept."
+      );
+    }
+    if (draft.changeOrderId) {
+      throw refuse(
+        "A change notice owns this draft. Remove it from the notice to discard it."
+      );
+    }
+    const others = versions.filter((version) => version.id !== makeMethodId);
+    const fallback =
+      others.find((version) => version.status === "Active") ??
+      others.toSorted((a, b) => Number(b.version) - Number(a.version))[0];
+    if (!fallback) {
+      throw refuse(
+        "This is the item's only method, so it cannot be discarded."
+      );
+    }
+    const pending = await pendingMethodReleases(trx, [makeMethodId], companyId);
+    if (pending.length > 0) {
+      throw refuse(
+        "A release request is waiting on this draft. Withdraw it before discarding the draft."
+      );
+    }
+
+    // Before the delete, which would take these lines with it.
+    const parents = await trx
+      .selectFrom("methodMaterial")
+      .select("makeMethodId")
+      .distinct()
+      .where("materialMakeMethodId", "=", makeMethodId)
+      .where("makeMethodId", "!=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .execute();
+    if (parents.length > 0) {
+      // Stamp first: a commit locks the method before its rows.
+      await stampMakeMethods(
+        trx,
+        parents.map((parent) => parent.makeMethodId),
+        {
+          source: "Sync",
+          message: "Updated when the component's draft was discarded",
+          summary: { op: "sync", source: "discard", makeMethodId },
+          userId,
+          companyId
+        }
+      );
+      await trx
+        .updateTable("methodMaterial")
+        .set({ materialMakeMethodId: fallback.id })
+        .where("materialMakeMethodId", "=", makeMethodId)
+        .where("makeMethodId", "!=", makeMethodId)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+
+    // A part on the draft may be restricted by its own item's delete rule.
+    // deleted with its method
+    await trx
+      .deleteFrom("methodMaterial")
+      .where("makeMethodId", "=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .execute();
+    const deleted = await trx
+      .deleteFrom("makeMethod")
+      .where("id", "=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .returning("id")
+      .execute();
+    if (deleted.length === 0)
+      throw refuse("That version is no longer a draft.");
+    return { id: makeMethodId, fallbackId: fallback.id };
+  });
+}
+
+/** Every version of the item `makeMethodId` belongs to, under the activation lock. */
+async function lockVersionsOf(
+  trx: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  const method = await trx
+    .selectFrom("makeMethod")
+    .select("itemId")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!method) {
+    throw new NotFoundError({ message: "That version no longer exists." });
+  }
+  return sharedPostings.lockItemMakeMethods(trx, {
+    itemIds: [method.itemId],
+    companyId
+  });
 }
 
 /**
@@ -12397,8 +12572,7 @@ export type MethodRelease = {
  * Labels a version made Active, in the activation's transaction, after
  * `snapshotMakeMethod`: the replaced version's label bumped by the largest
  * change between the two snapshots (`changeSizeBetween`). No change at all is
- * a Patch. The item's first release is 1.0.0; a restored archived version
- * keeps the label it had.
+ * a Patch. The item's first release is 1.0.0.
  */
 export async function labelReleasedVersion(
   db: Kysely<KyselyDatabase>,
@@ -12461,6 +12635,73 @@ export async function labelReleasedVersion(
       ? { makeMethodId: prev.id, version: Number(prev.version) }
       : null
   };
+}
+
+/**
+ * Numbers a released version's operations from the version it replaces: an
+ * operation it changed (`changedOperationLineages`) takes that version's
+ * number plus one, one it did not change keeps it, and one that version does
+ * not have starts at 1. The numbers come from the replaced version, not the
+ * Draft's own, so a Draft copied from an older version (a revert, a promoted
+ * trial) continues the release line. Run it in the activation's transaction,
+ * after `snapshotMakeMethod`. Without both snapshots there is nothing to
+ * compare, and every operation keeps the replaced version's number.
+ */
+export async function raiseChangedOperationVersions(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    makeMethodId: string;
+    replacedMakeMethodId: string;
+    companyId: string;
+  }
+): Promise<void> {
+  const { makeMethodId, replacedMakeMethodId, companyId } = args;
+  const snapshots = await db
+    .selectFrom("methodVersionSnapshot")
+    .select(["makeMethodId", "snapshot"])
+    .where("makeMethodId", "in", [makeMethodId, replacedMakeMethodId])
+    .where("companyId", "=", companyId)
+    .execute();
+  const of = (id: string) =>
+    snapshots.find((row) => row.makeMethodId === id)?.snapshot as
+      | MethodSnapshot
+      | undefined;
+  const base = of(replacedMakeMethodId);
+  const next = of(makeMethodId);
+  const changed = base && next ? changedOperationLineages(base, next) : [];
+  // Written by the release as the label is, not by an edit: the number is
+  // not content, so no revision records it.
+  // execution-state write
+  await db
+    .updateTable("methodOperation as o")
+    .set((eb) => ({
+      operationVersion: eb.fn.coalesce(
+        eb
+          .selectFrom("methodOperation as was")
+          .select((was) =>
+            was(
+              "was.operationVersion",
+              "+",
+              changed.length > 0
+                ? was
+                    .case()
+                    .when("was.lineageId", "in", changed)
+                    .then(1)
+                    .else(0)
+                    .end()
+                : 0
+            ).as("operationVersion")
+          )
+          .where("was.makeMethodId", "=", replacedMakeMethodId)
+          .where("was.companyId", "=", companyId)
+          .whereRef("was.lineageId", "=", "o.lineageId")
+          .limit(1),
+        eb.lit(1)
+      )
+    }))
+    .where("o.makeMethodId", "=", makeMethodId)
+    .where("o.companyId", "=", companyId)
+    .execute();
 }
 
 /**
@@ -12594,7 +12835,8 @@ const OPERATION_COLUMNS = [
   "operationUnitCost",
   "workInstruction",
   "tags",
-  "customFields"
+  "customFields",
+  "operationVersion"
 ] as const;
 const RATE_COLUMNS = ["laborRate", "machineRate", "overheadRate"] as const;
 const STEP_COLUMNS = [
@@ -14072,20 +14314,37 @@ export async function upgradeJobMethod(
   if (merge.conflicts.length > 0 && !input.keepJobOnConflict) {
     return { ok: false, error: "needs_review", conflicts: merge.conflicts };
   }
-  return commitMethodChange(db, {
-    root,
-    baseRevision: input.expectedRevision,
-    changes: merge.changes,
-    message: `Upgrade to version ${row.toVersion}`,
-    source: "Upgrade",
-    idempotencyKey,
-    userId: input.userId,
-    companyId,
-    upgrade: {
-      fromSnapshotId: row.fromSnapshotId,
-      toSnapshotId: row.toSnapshotId,
-      exceptions: merge.conflicts.map((c) => c.message)
-    }
+  const fromSnapshotId = row.fromSnapshotId;
+  return withTransaction(db, async (trx) => {
+    const committed = await commitMethodChange(trx, {
+      root,
+      baseRevision: input.expectedRevision,
+      changes: merge.changes,
+      message: `Upgrade to version ${row.toVersion}`,
+      source: "Upgrade",
+      idempotencyKey,
+      userId: input.userId,
+      companyId,
+      upgrade: {
+        fromSnapshotId,
+        toSnapshotId: row.toSnapshotId,
+        exceptions: merge.conflicts.map((c) => c.message)
+      }
+    });
+    if (!committed.ok) return committed;
+    // A snapshot does not hold the operation versions: the job takes them
+    // from the released method, operation by operation.
+    await trx
+      .updateTable("jobOperation as jo")
+      .from("methodOperation as mo")
+      .set((eb) => ({ operationVersion: eb.ref("mo.operationVersion") }))
+      .whereRef("mo.lineageId", "=", "jo.lineageId")
+      .whereRef("mo.companyId", "=", "jo.companyId")
+      .where("mo.makeMethodId", "=", input.makeMethodId)
+      .where("jo.jobMakeMethodId", "=", row.rootId)
+      .where("jo.companyId", "=", companyId)
+      .execute();
+    return committed;
   });
 }
 
@@ -15223,7 +15482,12 @@ export async function commitMethodChange(
       });
       // The version an upgraded job or quote now runs, so its next upgrade merges from it.
       if (input.upgrade && root.type !== "make") {
-        await sql`UPDATE ${sql.table(t.root)} SET "sourceSnapshotId" = ${input.upgrade.toSnapshotId}
+        // Its version number moves with it: the job page and the shop floor
+        // name the version by that number.
+        await sql`UPDATE ${sql.table(t.root)} SET
+            "sourceSnapshotId" = ${input.upgrade.toSnapshotId},
+            "version" = (SELECT s.version FROM "methodVersionSnapshot" s
+              WHERE s.id = ${input.upgrade.toSnapshotId} AND s."companyId" = ${companyId})
           WHERE id = ${revisionRootId} AND "companyId" = ${companyId}`.execute(
           tx
         );

@@ -346,6 +346,30 @@ test("an item's method takes no change requests and needs no approval to save", 
   });
 });
 
+// The approver decides on the Draft as it was requested: it cannot vanish first.
+test("a Draft waiting on its release is not discarded until the request is withdrawn", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  unwrap(await f.request());
+  const discard = () =>
+    items.discardMethodVersion(f.employee(f.author), { id: f.v2 });
+
+  expect(await discard()).toBeRefused({
+    category: "rule",
+    message:
+      "A release request is waiting on this draft. Withdraw it before discarding the draft."
+  });
+
+  unwrap(
+    await items.withdrawMethodRelease(f.employee(f.author), {
+      makeMethodId: f.v2
+    })
+  );
+  expect(unwrap(await discard())).toEqual({ id: f.v2, fallbackId: f.v1 });
+});
+
 test("requesting a release locks the Draft: every commit is refused as release pending", async ({
   as,
   company
