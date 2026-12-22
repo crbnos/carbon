@@ -7884,6 +7884,18 @@ msgstr "선택 해제"
 msgid "Clear value"
 msgstr "값 지우기"
 
+msgid "Cleared {cleared} account mappings"
+msgstr "{cleared}개 계정 매핑 해제됨"
+
+msgid "Cleared account mapping"
+msgstr "계정 매핑 해제됨"
+
+msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
+msgstr "필수 계정의 매핑을 해제했습니다. 이 계정에 전기되는 레코드는 다시 매핑될 때까지 대기합니다."
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
+msgstr "필수 계정 {required}개의 매핑을 해제했습니다. 이 계정들에 전기되는 레코드는 다시 매핑될 때까지 대기합니다."
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "입고 및 공급업체 송장 간의 상계 계정; 둘 다 전기되면 균형을 맞춥니다."
 

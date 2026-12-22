@@ -53,8 +53,12 @@ import {
   formatOverridesSchema,
   PART_NUMBER_DISPLAYS
 } from "@carbon/documents/utils";
-import { integrations as availableIntegrations } from "@carbon/ee";
 import {
+  integrations as availableIntegrations,
+  getIntegrationIdsByRole
+} from "@carbon/ee";
+import {
+  clearAccountMappings,
   collectHistoryCandidates,
   describeHistoryCandidates,
   enabledPostingUses,
@@ -179,6 +183,7 @@ import { toTaxCodeInput } from "../accounting/accounting.utils";
 import { getCustomFieldsSchemas } from "../shared/shared.service";
 import { grantsSchema } from "../users/users.models";
 import {
+  accountMappingChangesRefinement,
   accountMappingEntrySchema,
   apiKeyValidator,
   calculatedShelfLifeInputScopes,
@@ -3472,29 +3477,67 @@ export const suggestAccountMappings = defineServiceFn({
   }
 });
 
-/** Map Carbon accounts to an accounting integration's accounts. */
+/**
+ * Map Carbon accounts to an accounting integration's accounts, and clear the
+ * mappings of others, in one save.
+ *
+ * @remarks
+ * A cleared account is unmapped: what posts to it waits until it is mapped
+ * again, as for an account never mapped. Returns the number of mappings
+ * saved and the accounts whose mapping was cleared.
+ */
 export const saveAccountMappings = defineServiceFn({
-  input: z.object({
-    integrationId: z.string().min(1),
-    mappings: z
-      .array(accountMappingEntrySchema)
-      .min(1, { message: "No account mappings to save" })
-  }),
+  input: z
+    .object({
+      integrationId: z.string().min(1),
+      mappings: z.array(accountMappingEntrySchema).default([]),
+      clearAccountIds: z.array(z.string().min(1)).default([])
+    })
+    .superRefine(accountMappingChangesRefinement),
   permission: { "settings.integrations": "Edit" },
-  async run(ctx, { integrationId, mappings }) {
-    const result = await upsertAccountMappings(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      integration: integrationId,
-      userId: ctx.auditUserId,
-      mappings
-    });
-    if (result.error) {
-      return new InternalFailure({
-        message: "Failed to save account mappings",
-        cause: result.error
+  async run(ctx, { integrationId, mappings, clearAccountIds }) {
+    // Other integrations keep their own account rows under the same entity
+    // type (Ramp's chart push): only an accounting integration's are mappings.
+    if (
+      !(getIntegrationIdsByRole("accounting") as string[]).includes(
+        integrationId
+      )
+    ) {
+      return new RuleRefusal({
+        message: "This integration does not map accounts"
       });
     }
-    return { count: mappings.length };
+    const saved = await ctx.transaction(async (tx) => {
+      const written = await upsertAccountMappings(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integration: integrationId,
+        userId: ctx.auditUserId,
+        mappings
+      });
+      if (written.error) {
+        return new InternalFailure({
+          message: "Failed to save account mappings",
+          cause: written.error
+        });
+      }
+      const cleared = await clearAccountMappings(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integration: integrationId,
+        accountIds: clearAccountIds
+      });
+      if (cleared.error) {
+        return new InternalFailure({
+          message: "Failed to clear account mappings",
+          cause: cleared.error
+        });
+      }
+      return {
+        count: written.data ?? 0,
+        clearedAccountIds: cleared.data ?? []
+      };
+    });
+    if (saved.isErr()) return saved.error;
+    return saved.value;
   }
 });
 /**

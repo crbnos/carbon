@@ -924,3 +924,29 @@ export function integrationsForShell<
     readableIds.has(row.id) ? row : { ...row, metadata: {}, secretRef: null }
   );
 }
+
+/**
+ * What a save of the Account Mapping tab sends, from the provider account
+ * picked for each Carbon account this session ("" for a cleared pick) and the
+ * saved mappings. A pick equal to the saved mapping, or a clear of an account
+ * with no mapping, changes nothing.
+ */
+export function accountMappingChanges(
+  edits: Record<string, string>,
+  saved: ReadonlyMap<string, { externalId: string | null }>
+): {
+  mapped: { accountId: string; externalId: string }[];
+  cleared: string[];
+} {
+  const mapped: { accountId: string; externalId: string }[] = [];
+  const cleared: string[] = [];
+  for (const [accountId, externalId] of Object.entries(edits)) {
+    const current = saved.get(accountId)?.externalId;
+    if (externalId) {
+      if (externalId !== current) mapped.push({ accountId, externalId });
+    } else if (current) {
+      cleared.push(accountId);
+    }
+  }
+  return { mapped, cleared };
+}

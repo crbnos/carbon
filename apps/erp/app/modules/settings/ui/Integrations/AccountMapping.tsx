@@ -42,6 +42,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuArrowRight, LuLink, LuSearch, LuSparkles } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
+import { accountMappingChanges } from "~/modules/settings/settings.utils";
 
 /**
  * Local structural mirrors of @carbon/ee/accounting's AccountMapping /
@@ -181,14 +182,28 @@ export function AccountMapping({
   const [filter, setFilter] = useState<MappingFilter>("all");
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   // The provider account the user picked for each Carbon account this
-  // session, saved together by the footer's Save.
+  // session ("" when cleared), saved together by the footer's Save.
   const [edits, setEdits] = useState<Record<string, string>>({});
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const requiredSet = useMemo(
+    () => new Set(requiredAccountIds),
+    [requiredAccountIds]
+  );
   const savedToast = useAccountMappingsSavedToast();
-  const saveFetcher = useAction({
+  const clearedToast = useAccountMappingsClearedToast();
+  const saveFetcher = useAction<{
+    data: { count: number; clearedAccountIds: string[] } | null;
+  }>({
     onSuccess: ({ data }) => {
       setEdits({});
-      if (data) savedToast(data.count);
+      if (!data) return;
+      if (data.count > 0) savedToast(data.count);
+      if (data.clearedAccountIds.length > 0) {
+        clearedToast(
+          data.clearedAccountIds.length,
+          data.clearedAccountIds.filter((id) => requiredSet.has(id)).length
+        );
+      }
     }
   });
 
@@ -205,10 +220,6 @@ export function AccountMapping({
     [chart]
   );
 
-  const requiredSet = useMemo(
-    () => new Set(requiredAccountIds),
-    [requiredAccountIds]
-  );
   const blockingSet = useMemo(
     () => new Set(blocking.map((account) => account.id)),
     [blocking]
@@ -225,19 +236,19 @@ export function AccountMapping({
   );
 
   const changes = useMemo(
-    () =>
-      Object.entries(edits).filter(
-        ([accountId, externalId]) =>
-          externalId && externalId !== mappedById.get(accountId)?.externalId
-      ),
+    () => accountMappingChanges(edits, mappedById),
     [edits, mappedById]
   );
+  const changeCount = changes.mapped.length + changes.cleared.length;
 
   const save = () => {
-    if (changes.length === 0) return;
+    if (changeCount === 0) return;
     const formData = new FormData();
     formData.append("intent", "bulk-upsert-account-mappings");
-    for (const [accountId, externalId] of changes) {
+    for (const accountId of changes.cleared) {
+      formData.append("clearAccountIds", accountId);
+    }
+    for (const { accountId, externalId } of changes.mapped) {
       const chartAccount = chartById.get(externalId);
       formData.append(
         "mappings",
@@ -489,7 +500,7 @@ export function AccountMapping({
         <HStack>
           <Button
             isDisabled={
-              !canUpdate || changes.length === 0 || saveFetcher.isPending
+              !canUpdate || changeCount === 0 || saveFetcher.isPending
             }
             isLoading={saveFetcher.isPending}
             onClick={save}
@@ -620,6 +631,7 @@ function AccountMappingRow({
             options={options}
             placeholder={t`Select provider account`}
             aria-label={t`Provider account for ${accountLabel}`}
+            isClearable
             isReadOnly={!canUpdate}
             onChange={onChange}
           />
@@ -627,6 +639,31 @@ function AccountMappingRow({
       </div>
     </div>
   );
+}
+
+/**
+ * The toast for cleared account mappings: a warning when a required account
+ * is among them, since what posts to it now waits.
+ */
+function useAccountMappingsClearedToast() {
+  const { t } = useLingui();
+  return (cleared: number, required: number) => {
+    if (required === 0) {
+      toast.success(
+        cleared === 1
+          ? t`Cleared account mapping`
+          : t`Cleared ${cleared} account mappings`
+      );
+    } else if (required === 1) {
+      toast.warning(
+        t`Cleared the mapping of a required account. Records that post to it wait until it is mapped again.`
+      );
+    } else {
+      toast.warning(
+        t`Cleared the mappings of ${required} required accounts. Records that post to them wait until they are mapped again.`
+      );
+    }
+  };
 }
 
 /** The toast for saved account mappings. */

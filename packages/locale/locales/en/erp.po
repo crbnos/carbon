@@ -7884,6 +7884,18 @@ msgstr "Clear selection"
 msgid "Clear value"
 msgstr "Clear value"
 
+msgid "Cleared {cleared} account mappings"
+msgstr "Cleared {cleared} account mappings"
+
+msgid "Cleared account mapping"
+msgstr "Cleared account mapping"
+
+msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
+msgstr "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
+msgstr "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 

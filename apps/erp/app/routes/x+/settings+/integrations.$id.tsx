@@ -1083,7 +1083,8 @@ export async function action(args: ActionFunctionArgs) {
       const { api } = await authorize(args.request);
       return api.settings.saveAccountMappings({
         integrationId: input.params.id,
-        mappings: input.data.mappings
+        mappings: input.data.mappings,
+        clearAccountIds: input.data.clearAccountIds
       });
     }
     case "update-dimension-slots": {

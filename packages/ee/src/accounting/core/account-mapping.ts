@@ -550,6 +550,32 @@ export async function upsertAccountMappings(
   }
 }
 
+/**
+ * Remove an integration's mappings for these Carbon accounts, so they read as
+ * unmapped: anything that posts to one waits until it is mapped again.
+ * Returns the accounts whose mapping was removed.
+ */
+export async function clearAccountMappings(
+  db: Db,
+  args: { companyId: string; integration: string; accountIds: string[] }
+): Promise<{ data: string[] | null; error: string | null }> {
+  if (args.accountIds.length === 0) return { data: [], error: null };
+
+  try {
+    const removed = await db
+      .deleteFrom("externalIntegrationMapping")
+      .where("entityType", "=", ACCOUNT_MAPPING_ENTITY_TYPE)
+      .where("integration", "=", args.integration)
+      .where("companyId", "=", args.companyId)
+      .where("entityId", "in", args.accountIds)
+      .returning("entityId")
+      .execute();
+    return { data: removed.map((row) => row.entityId), error: null };
+  } catch (err) {
+    return { data: null, error: toErrorMessage(err) };
+  }
+}
+
 /** The document lines that name an account directly, and what sends them.
  *  Purchase orders and card charges go out whatever the families say. */
 const ACCOUNT_LINE_TABLES: readonly {

@@ -7884,6 +7884,18 @@ msgstr "Seçimi temizle"
 msgid "Clear value"
 msgstr "Değeri temizle"
 
+msgid "Cleared {cleared} account mappings"
+msgstr "{cleared} muhasebe hesabı eşlemesi kaldırıldı"
+
+msgid "Cleared account mapping"
+msgstr "Muhasebe hesabı eşlemesi kaldırıldı"
+
+msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
+msgstr "Gerekli bir hesabın eşlemesi kaldırıldı. Bu hesaba kayıt yapan belgeler, hesap yeniden eşlenene kadar bekler."
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
+msgstr "{required} gerekli hesabın eşlemesi kaldırıldı. Bu hesaplara kayıt yapan belgeler, hesaplar yeniden eşlenene kadar bekler."
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Mal alımı ve tedarikçi faturası arasındaki mahsup hesabı; her ikisi de deftere geçirildiğinde bakiye alınır."
 

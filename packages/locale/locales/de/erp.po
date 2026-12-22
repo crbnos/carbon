@@ -7884,6 +7884,18 @@ msgstr "Auswahl löschen"
 msgid "Clear value"
 msgstr "Wert löschen"
 
+msgid "Cleared {cleared} account mappings"
+msgstr "{cleared} Kontenzuordnungen entfernt"
+
+msgid "Cleared account mapping"
+msgstr "Kontenzuordnung entfernt"
+
+msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
+msgstr "Zuordnung eines erforderlichen Kontos entfernt. Datensätze, die auf dieses Konto buchen, warten, bis es wieder zugeordnet ist."
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
+msgstr "Zuordnungen von {required} erforderlichen Konten entfernt. Datensätze, die auf diese Konten buchen, warten, bis sie wieder zugeordnet sind."
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Clearing-Konto zwischen Wareneingang und Lieferantenrechnung; wird ausgeglichen, wenn beide gebucht wurden."
 
