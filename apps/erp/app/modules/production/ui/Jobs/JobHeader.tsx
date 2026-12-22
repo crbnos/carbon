@@ -1890,6 +1890,11 @@ function JobCompleteModal({
   );
   const tracking = receiptSnapshot?.tracking;
   const receivesOutput = receiptHasTrackedOutput(tracking);
+  const waitingOnRework =
+    tracking?.hasEarlySerialReceipt &&
+    tracking.trackedEntities.some((unit) => unit.inRework);
+  const waitingOnQuality =
+    tracking && isSerialReceiptBlockedByHolds(tracking, quantityComplete);
   const confirmation = getReceiptConfirmation(receiptSnapshot, previewUnits);
   const minimumQuantityComplete =
     tracking?.itemTrackingType !== "Non-Inventory" ? priorReceivedQuantity : 0;
@@ -2132,6 +2137,8 @@ function JobCompleteModal({
                 />
 
                 {priorReceivedQuantity > 0 &&
+                  !waitingOnQuality &&
+                  !waitingOnRework &&
                   quantityComplete === priorReceivedQuantity && (
                     <span className="text-sm text-muted-foreground w-full">
                       <Trans>
@@ -2170,6 +2177,17 @@ function JobCompleteModal({
                     </span>
                   )}
 
+                {waitingOnRework && (
+                  <Alert variant="warning">
+                    <LuTriangleAlert />
+                    <AlertTitle>
+                      <Trans>
+                        Finish serial rework before completing this job.
+                      </Trans>
+                    </AlertTitle>
+                  </Alert>
+                )}
+
                 {unitsOnHold.length > 0 && (
                   <Alert variant="warning">
                     <LuTriangleAlert />
@@ -2178,6 +2196,12 @@ function JobCompleteModal({
                     </AlertTitle>
                     <AlertDescription>
                       <ReceiptHoldList holds={unitsOnHold} />
+                      {waitingOnQuality && tracking?.hasEarlySerialReceipt && (
+                        <Trans>
+                          Resolve the open holds before completing this job with
+                          no additional receipt.
+                        </Trans>
+                      )}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -2341,7 +2365,8 @@ function JobCompleteModal({
                 type="submit"
                 isDisabled={
                   !receiptSnapshot ||
-                  isSerialReceiptBlockedByHolds(receiptSnapshot.tracking) ||
+                  waitingOnQuality ||
+                  waitingOnRework ||
                   (hasLeftover && !leftoverAction) ||
                   // Completing a stocked item at zero receives nothing and
                   // consumes nothing; the database refuses it as well.

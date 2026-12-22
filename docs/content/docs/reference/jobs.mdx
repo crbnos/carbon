@@ -73,6 +73,8 @@ The dialog offers only what the final operation has finished:
 
 Enter only the new units in **"Quantity to Receive"**. At **"Complete"**, **"Quantity Completed"** includes earlier receipts. Carbon receives only the difference, even if you have already shipped some units.
 
+After an early receipt, finish any open serial rework before you choose **"Complete"**. You can still use **"Receive finished units"** for other good units while rework continues.
+
 Even with **"Hold units with an open issue"** off, **"Receive finished units"**, **"Complete Job"** and the final MES operation exclude serials under manual inspection. They also exclude serials marked **Scrap** or **Return to Supplier** on a closed issue.
 
 **"Units excluded from this receipt"** shows the inspection number. A passing sample alone leaves the hold in place. Once Quality accepts the lot and clears any separate issue, open **"Receive finished units"** again. A serial already finished at the last operation needs no second report. Accepting an inspection cannot release a serial that Quality scrapped or returned to the supplier.
@@ -162,7 +164,7 @@ Once Quality accepts `0003` and clears its last hold, finish the unit if it stil
 
 If Quality closes the issue with `0003` marked **Scrap** or **Return to Supplier**, that serial stays excluded. Choose **Complete**. The dialog shows three, the quantity already received, and the job completes with nothing more to receive.
 
-While an open issue or manual inspection holds `0003` and the other three serials have been received, **"Complete"** waits for Quality's decision.
+If you have already received `0001` and `0002` and Quality holds `0003`, you cannot complete at two units. This applies even if work on `0004` has yet to start. You can still receive `0004` when it is ready.
 
 If you complete the job before you receive anything, the **Complete** dialog shows the same preview and receives `0001`, `0002`, and `0004`. To receive `0003` later, open the completed job and choose **Reopen**, then **Complete**. [Follow the four-unit job from the shop floor to inventory (PDF)](/screens/serial-quality-hold/serial-quality-hold.pdf).
 

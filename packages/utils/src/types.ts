@@ -54,6 +54,7 @@ export type PickPartial<T, K extends keyof T> = Omit<T, K> &
 export interface TrackedEntityAttributes {
   "Batch Number"?: string;
   Customer?: string;
+  "Early Job Receipt"?: boolean;
   "Fixed Asset"?: string;
   Job?: string;
   "Job Make Method"?: string;

@@ -386,6 +386,8 @@ export type JobReceiptTracking = {
   storageUnitId: string | null;
   quantity: number;
   quantityReceived: number;
+  /** An early receipt, as distinct from a prior completion on a reopened job. */
+  hasEarlySerialReceipt?: boolean;
   requiresSerialTracking: boolean;
   requiresBatchTracking: boolean;
   sequenceId: string | null;
@@ -408,6 +410,7 @@ export type JobReceiptTracking = {
   finishedSerialsInconsistent: boolean;
   trackedEntities: (JobSerialUnit & {
     held: boolean;
+    inRework?: boolean;
     issued: boolean;
     received: number | null;
     fixedAsset: boolean;
