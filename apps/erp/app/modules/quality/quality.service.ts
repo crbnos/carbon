@@ -77,6 +77,7 @@ import { notifyIssueCreated } from "@carbon/ee/notifications";
 import {
   ConflictError,
   InternalError,
+  isServiceError,
   NotFoundError,
   RuleError,
   type ServiceError,
@@ -88,6 +89,12 @@ import { generateText, Output } from "ai";
 import { sql } from "kysely";
 import template from "lodash.template";
 import { nanoid } from "nanoid";
+import {
+  approveErpStockScraps,
+  type RecordedScrapApproval,
+  type ScrapWriteOutcome,
+  settleErpStockScrapApprovals
+} from "~/modules/production/production.service";
 import { systemContext } from "~/modules/service-context.server";
 import { getCachedCompanyIntegrations } from "~/modules/settings/settings.service";
 import type { inspectionStatus } from "~/modules/shared/shared.models";
@@ -5503,6 +5510,62 @@ async function planHeldWriteOffBins(
   return planned;
 }
 
+/** Untracked or tracked stock of one item that closing an issue writes off as Scrap. */
+export type IssueScrapWriteOff = { itemId: string; quantity: number };
+
+type IssueScrapApproval = {
+  approve: (
+    scrap: IssueScrapWriteOff[],
+    readableId: string
+  ) => Promise<boolean>;
+  settle: (
+    outcome: ScrapWriteOutcome,
+    writtenOffItemIds: string[]
+  ) => Promise<void>;
+};
+
+/**
+ * The scrap approval rules for one close, as `closeIssue`'s `scrapApproval`
+ * hook, and the refusal they gave. `unattended` is a close no person asked
+ * for (an integration's): scrap a rule applies to is refused, so an approver
+ * completes the issue.
+ */
+export function issueScrapApproval(
+  ctx: ServiceContext,
+  { unattended = false }: { unattended?: boolean } = {}
+): { hook: IssueScrapApproval; refusal: () => ServiceError | null } {
+  let refused: ServiceError | null = null;
+  let scrapRequests: RecordedScrapApproval[] = [];
+  return {
+    refusal: () => refused,
+    hook: {
+      approve: async (writeOffs, readableId) => {
+        const approved = await approveErpStockScraps(
+          ctx,
+          writeOffs.map((writeOff) => ({
+            ...writeOff,
+            notes: `NC ${readableId} scrap`
+          })),
+          { unattended }
+        );
+        if (isServiceError(approved)) {
+          refused = approved;
+          return false;
+        }
+        scrapRequests = approved.scrapRequests;
+        return true;
+      },
+      settle: (outcome, writtenOffItemIds) =>
+        settleErpStockScrapApprovals(
+          ctx,
+          scrapRequests,
+          outcome,
+          writtenOffItemIds
+        )
+    }
+  };
+}
+
 export const completeIssueWithDispositionPermission = Permissions.Quality.Issues
   .Edit satisfies PermissionRule<
   z.output<typeof completeIssueWithDispositionInput>
@@ -5518,6 +5581,8 @@ export const completeIssueWithDispositionPermission = Permissions.Quality.Issues
  * no parts, or a person set a different disposition on a part; for
  * `serialOnly`, when a part is not serial-tracked or has no units on the
  * issue. A refusal by `closeIssue` keeps the dispositions already set.
+ * @throws ForbiddenError when a scrap approval rule applies to what the
+ * close writes off: an approver completes the issue in Carbon.
  * @throws InternalError when the close failed in a way a retry can pass.
  */
 export async function completeIssueWithDisposition(
@@ -5635,12 +5700,16 @@ export async function completeIssueWithDisposition(
   });
   if (!open) return { id: nonConformanceId, closedNow: false };
 
+  const scrap = issueScrapApproval(ctx, { unattended: true });
   const closed = await closeIssue(ctx.asSystem.supabase, db, {
     nonConformanceId,
     companyId,
     userId,
-    disposition
+    disposition,
+    scrapApproval: scrap.hook
   });
+  const scrapRefused = scrap.refusal();
+  if (scrapRefused) throw scrapRefused;
   if (closed.error) {
     // A failed write, or a race the close reports as one to retry, is not a
     // refusal: the caller tries again instead of handing it to a person.
@@ -5668,6 +5737,14 @@ export async function closeIssue(
     userId: string;
     /** Refuse unless every part has this disposition when the close runs. */
     disposition?: string;
+    /**
+     * Meets the scrap approval rules. `approve` gets what the close writes
+     * off as Scrap, before anything posts, and refuses the close by returning
+     * false; `settle` is told afterwards what came of the close and, when it
+     * was written, the items a Scrap movement wrote off (the others wrote off
+     * nothing).
+     */
+    scrapApproval?: IssueScrapApproval;
   }
 ): Promise<Result<{ id: string; closedNow: boolean; warning?: string }>> {
   const { nonConformanceId, companyId, userId } = args;
@@ -6016,6 +6093,22 @@ export async function closeIssue(
   const movements: DispositionMovement[] = [];
   // Mutable copy: shipped-via-return coverage consumed as it offsets rows.
   const remainingCoverageByItem = new Map(shippedCoverageByItem);
+  // What the Scrap rows write off, by item: what a scrap approval rule values.
+  const scrapByItem = new Map<string, number>();
+  // The items a Scrap movement writes off; a held remainder's joins once drawn.
+  const scrappedItemIds = new Set<string>();
+  const addScrap = (row: DispositionRow, quantity: number) => {
+    if (row.disposition !== "Scrap") return;
+    scrapByItem.set(
+      row.itemId,
+      round((scrapByItem.get(row.itemId) ?? 0) + quantity)
+    );
+  };
+  const addScrapMovement = (row: DispositionRow, quantity: number) => {
+    if (row.disposition !== "Scrap" || quantity <= EPSILON) return;
+    addScrap(row, quantity);
+    scrappedItemIds.add(row.itemId);
+  };
   for (const row of plan) {
     const isScrap =
       row.disposition === "Scrap" || row.disposition === "Return to Supplier";
@@ -6047,6 +6140,7 @@ export async function closeIssue(
               quantity: -link.quantity,
               comment: `NC ${readableNc} ${suffix}`
             });
+            addScrapMovement(row, link.quantity);
             continue;
           }
           let left = round(link.quantity);
@@ -6063,6 +6157,8 @@ export async function closeIssue(
               quantity: -take,
               comment: `NC ${readableNc} ${suffix}`
             });
+            // A unit with ledger history and no stock writes off nothing.
+            addScrapMovement(row, take);
           }
           if (left > EPSILON) writtenOffShort.add(link.trackedEntityId);
         }
@@ -6083,6 +6179,8 @@ export async function closeIssue(
       if (writeOff <= EPSILON) continue;
       const held = heldPartial?.itemId === row.itemId ? heldPartial : null;
       if (held) {
+        // Valued as asked: the close draws it, up to what the lot holds.
+        addScrap(row, writeOff);
         held.requested = round(held.requested + writeOff);
         continue;
       }
@@ -6096,6 +6194,7 @@ export async function closeIssue(
         comment: `NC ${readableNc} scrap`,
         fromHeldStock: true
       });
+      addScrapMovement(row, writeOff);
       continue;
     }
     if (isKeep && inspectionOriginated) {
@@ -6135,15 +6234,48 @@ export async function closeIssue(
     }
   }
 
+  // A scrap approval rule is met before anything posts: a refusal leaves the
+  // issue open. A tracked unit counts what its movements write off; a held
+  // remainder counts as asked, and the close can write off less of it.
+  const scrap = [...scrapByItem].map(([itemId, quantity]) => ({
+    itemId,
+    quantity
+  }));
+  if (
+    args.scrapApproval &&
+    scrap.length > 0 &&
+    !(await args.scrapApproval.approve(scrap, readableNc))
+  ) {
+    return errResult("This scrap needs an approver");
+  }
+
+  let settled = false;
+  // A transaction whose callback never ran, or threw (rolled back), posted
+  // nothing. Any other failure (the commit itself) may have committed.
+  let started = false;
+  let rolledBack = false;
   try {
     let warning: string | undefined;
     const result = await db.transaction().execute(async (trx) => {
+      started = true;
+      try {
+        return await closeInTransaction(trx);
+      } catch (error) {
+        rolledBack = true;
+        throw error;
+      }
+    });
+    async function closeInTransaction(trx: KyselyTx) {
       const { status } = await lockIssueDispositions(trx, {
         nonConformanceId,
         companyId
       });
       if (status === "Closed")
-        return { id: nonConformanceId, closedNow: false };
+        return {
+          id: nonConformanceId,
+          closedNow: false,
+          scrappedItemIds: [] as string[]
+        };
       // Closing refreshes the receipts of its lots (their Put Away counts the
       // Use As Is part). Lock them now, before the lots: a lot decision takes
       // its receipt, then the lot, and the other order deadlocks with it.
@@ -6481,6 +6613,10 @@ export async function closeIssue(
             comment: `NC ${readableNc} scrap`
           });
         }
+        // A remainder with no claimable stock writes off nothing.
+        if (writtenOff > EPSILON && scrapByItem.has(heldPartial.itemId)) {
+          scrappedItemIds.add(heldPartial.itemId);
+        }
       }
 
       if (movements.length > 0) {
@@ -6638,10 +6774,20 @@ export async function closeIssue(
       // Reads the issue as Closed, so its own hold no longer counts.
       await releaseAcceptedUnits(trx, companyId, headerOnlyLinks);
 
-      return { id: updated.id, closedNow: true };
-    });
+      return {
+        id: updated.id,
+        closedNow: true,
+        scrappedItemIds: [...scrappedItemIds]
+      };
+    }
 
-    const { closedNow, ...closed } = result;
+    const { closedNow, scrappedItemIds: writtenOffItemIds, ...closed } = result;
+    settled = true;
+    // An issue someone else closed meanwhile posted nothing of this close.
+    await args.scrapApproval?.settle(
+      closedNow ? "written" : "refused",
+      writtenOffItemIds
+    );
     if (closedNow) {
       const notes = [warning];
       if (writtenOffShort.size > 0) {
@@ -6667,6 +6813,12 @@ export async function closeIssue(
       nonConformanceId,
       error: err
     });
+    if (!settled) {
+      await args.scrapApproval?.settle(
+        !started || rolledBack ? "refused" : { error: err },
+        []
+      );
+    }
     return engine.engineErrResult(err, "Failed to close NCR");
   }
 }

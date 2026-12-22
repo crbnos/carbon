@@ -9,6 +9,7 @@ import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
 import {
   type ApprovalDocumentType,
+  adminApprovedDocumentTypes,
   approvalDocumentType,
   approvalRuleValidator
 } from "@carbon/ee/approvals";
@@ -37,8 +38,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const url = new URL(request.url);
   const typeParam = url.searchParams.get("type");
-  const documentType =
-    approvalDocumentType.find((type) => type === typeParam) ?? null;
+  // Admin-approved types take no rule.
+  const documentType: ApprovalDocumentType | null =
+    approvalDocumentType.find(
+      (type) => type === typeParam && !adminApprovedDocumentTypes.includes(type)
+    ) ?? null;
 
   return {
     rule: null,

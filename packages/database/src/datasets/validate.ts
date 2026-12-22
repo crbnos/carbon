@@ -288,7 +288,9 @@ export const COVERAGE = {
       documentForceDelete:
         "the seed does not create document force delete requests",
       methodChangeRequest:
-        "an item method's Draft saves without approval; the seed edits no job method"
+        "an item method's Draft saves without approval; the seed edits no job method",
+      scrap:
+        "a scrap approval is signed at the tablet and the seed posts no shop-floor scrap through it"
     }),
     missing: (type) => `purchasing.approvalRequests: no ${type} request`
   },

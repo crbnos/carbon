@@ -85,6 +85,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const changeRequestRules = enrichedRules.filter(
     (r) => r.documentType === "projectChangeRequest"
   );
+  const scrapRules = enrichedRules
+    .filter((r) => r.documentType === "scrap")
+    .sort((a, b) => (a.lowerBoundAmount ?? 0) - (b.lowerBoundAmount ?? 0));
 
   const methodRules = enrichedRules.filter(
     (r) => r.documentType === "methodChangeRequest"
@@ -124,7 +127,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     supplierRules,
     changeOrderRules,
     changeRequestRules,
-    methodChangeRules
+    methodChangeRules,
+    scrapRules
   };
 }
 
@@ -135,7 +139,8 @@ export default function ApprovalSettingsRoute() {
     supplierRules,
     changeOrderRules,
     changeRequestRules,
-    methodChangeRules
+    methodChangeRules,
+    scrapRules
   } = useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "APPROVAL_RULES" });
 
@@ -152,6 +157,7 @@ export default function ApprovalSettingsRoute() {
         changeOrderRules={changeOrderRules}
         changeRequestRules={changeRequestRules}
         methodChangeRules={methodChangeRules}
+        scrapRules={scrapRules}
       />
       <RecordOutlet />
     </>

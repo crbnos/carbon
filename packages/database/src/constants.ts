@@ -51,7 +51,8 @@ export const Constants = {
         "purchaseOrderForceDelete",
         "documentForceDelete",
         "methodChangeRequest",
-        "methodRelease"
+        "methodRelease",
+        "scrap"
       ],
       approvalStatus: ["Pending", "Approved", "Rejected", "Cancelled"],
       assemblyInstructionStatus: ["Draft", "Published", "Archived"],

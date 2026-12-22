@@ -94,6 +94,7 @@ export function PinInOverlay({
   companyId,
   locationEmployeeIds,
   sessionUserId,
+  canExitWithPin,
   hasPinnedUser = false,
   dismissable = false,
   onDismiss
@@ -101,6 +102,7 @@ export function PinInOverlay({
   companyId: string;
   locationEmployeeIds: string[];
   sessionUserId?: string;
+  canExitWithPin: boolean;
   hasPinnedUser?: boolean;
   dismissable?: boolean;
   onDismiss?: () => void;
@@ -171,6 +173,7 @@ export function PinInOverlay({
 
   // A named variable, not `selectedPerson.name`: Lingui ids a member expression `{0}`.
   const selectedName = selectedPerson?.name ?? "";
+  const stationName = stationUser?.name ?? t`The station account`;
 
   const selectPerson = (person: Person | null) => {
     setSelectedPerson(person);
@@ -338,7 +341,7 @@ export function PinInOverlay({
           </div>
 
           {/* Station user option — for exiting console mode */}
-          {stationUser && !search && (
+          {stationUser && canExitWithPin && !search && (
             <div className="border-t">
               <p className="px-4 pt-1.5 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
                 <Trans>Station User</Trans>
@@ -443,16 +446,18 @@ export function PinInOverlay({
               <Trans>Pin Out</Trans>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="md"
-            className="w-full text-muted-foreground"
-            disabled={changingPin || !sessionUserId}
-            onClick={exitConsoleMode}
-          >
-            <LuMonitorOff className="mr-2 h-4 w-4" aria-hidden />
-            <Trans>Exit console mode</Trans>
-          </Button>
+          {canExitWithPin && (
+            <Button
+              variant="ghost"
+              size="md"
+              className="w-full text-muted-foreground"
+              disabled={changingPin || !sessionUserId}
+              onClick={exitConsoleMode}
+            >
+              <LuMonitorOff className="mr-2 h-4 w-4" aria-hidden />
+              <Trans>Exit console mode</Trans>
+            </Button>
+          )}
           {/* Ends the station's session and forgets the terminal: the way out
               for a station with no PIN to exit by. */}
           <Form method="post" action={path.to.logout} className="w-full">
@@ -473,6 +478,15 @@ export function PinInOverlay({
               <Trans>Sign out of this terminal</Trans>
             </Button>
           </Form>
+          {!canExitWithPin && (
+            <p className="px-4 pb-1 text-center text-xs text-muted-foreground text-balance">
+              <Trans>
+                {stationName} has no console PIN to exit with. An admin can set
+                one in{" "}
+                <span className="whitespace-nowrap">Users › Accounts</span>.
+              </Trans>
+            </p>
+          )}
         </div>
       </div>
     </div>

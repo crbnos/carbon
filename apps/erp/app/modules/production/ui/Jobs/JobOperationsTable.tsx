@@ -34,10 +34,12 @@ type JobOperationsTableProps = {
   count: number;
   // The loader's cursor for the next page (infinite scroll).
   nextCursor: string | null;
+  // Whether a scrap approval rule is on: Qty. Scrapped is then not typed here.
+  scrapNeedsApproval: boolean;
 };
 
 const JobOperationsTable = memo((props: JobOperationsTableProps) => {
-  const { data, count, nextCursor } = props;
+  const { data, count, nextCursor, scrapNeedsApproval } = props;
   const { jobId } = useParams();
   const { t } = useLingui();
   if (!jobId) throw new Error("Job ID is required");
@@ -164,14 +166,18 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
     []
   );
 
+  // While a scrap rule is on, scrap is recorded on the job's Quantities, which
+  // keep the reason and the sign-off; the database refuses a typed total.
   const editableComponents = useMemo(() => {
     return {
       operationQuantity: EditableNumber(onCellEdit),
-      quantityScrapped: EditableNumber(onCellEdit),
+      ...(scrapNeedsApproval
+        ? {}
+        : { quantityScrapped: EditableNumber(onCellEdit) }),
       quantityComplete: EditableNumber(onCellEdit),
       quantityReworked: EditableNumber(onCellEdit)
     };
-  }, [onCellEdit]);
+  }, [onCellEdit, scrapNeedsApproval]);
 
   const pendingItems = usePendingItems();
   // The Table reads a new `data` array as a revalidation and re-reads every

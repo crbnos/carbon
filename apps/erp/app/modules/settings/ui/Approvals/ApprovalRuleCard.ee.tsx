@@ -102,7 +102,8 @@ const ApprovalRuleCard = memo(
       purchaseOrderForceDelete: t`Purchase Order Force Delete`,
       documentForceDelete: t`Force Delete`,
       methodChangeRequest: t`Method change`,
-      methodRelease: t`Method release`
+      methodRelease: t`Method release`,
+      scrap: t`Scrap`
     };
     const documentTypeLabel = documentTypeLabels[documentType];
 
@@ -128,7 +129,7 @@ const ApprovalRuleCard = memo(
     return (
       <>
         {/* A rule's own part of the page, named by its heading, which says
-            what it covers ("Purchase Order over $5.00K"). */}
+            what it covers ("Purchase Order $5.00K and above"). */}
         <Card className="p-0 border" role="group" aria-labelledby={headingId}>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value={rule.id} className="border-none">
@@ -161,17 +162,24 @@ const ApprovalRuleCard = memo(
                               compact
                             />
                           </>
-                        ) : (
+                        ) : (rule.lowerBoundAmount ?? 0) > 0 ? (
+                          // A tier's floor is inclusive: the rule applies at
+                          // the floor and above.
                           <>
                             {" "}
                             <Trans>
-                              over{" "}
                               <MoneyText
                                 value={rule.lowerBoundAmount ?? 0}
                                 formatter={currencyFormatter}
                                 compact
-                              />
+                              />{" "}
+                              and above
                             </Trans>
+                          </>
+                        ) : (
+                          <>
+                            {" "}
+                            <Trans>of any value</Trans>
                           </>
                         ))}
                     </Heading>
