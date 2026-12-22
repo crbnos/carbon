@@ -24,10 +24,17 @@ function makeRecord(properties: Record<string, unknown>): LogRecord {
 }
 
 describe("REDACT_FIELD_PATTERNS", () => {
-  it("keeps the secret-class patterns and drops email/phone/address", () => {
+  it("keeps the secret-class patterns, masks a PIN, and drops email/phone/address", () => {
     expect(isSensitiveKey("password")).toBe(true);
     expect(isSensitiveKey("apiToken")).toBe(true);
     expect(isSensitiveKey("clientSecret")).toBe(true);
+    // A four-digit PIN in a debug log is a guess the lockout never counted.
+    expect(isSensitiveKey("pin")).toBe(true);
+    expect(isSensitiveKey("approverPin")).toBe(true);
+    expect(isSensitiveKey("p_pin")).toBe(true);
+    expect(isSensitiveKey("shipping")).toBe(false);
+    // A postal code in India.
+    expect(isSensitiveKey("pinCode")).toBe(false);
     // Ordinary ERP business data must stay visible in logs — a hidden `phone`
     // key once made a PGRST204 failure unreconstructable from the log line.
     expect(isSensitiveKey("phone")).toBe(false);

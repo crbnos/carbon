@@ -6,6 +6,7 @@
 // routes: which serial units they ask the ERP to complete. `fetch` stands in
 // for the ERP's posting endpoint, so a test makes the row a posting would.
 
+import { getSessionFlash } from "@carbon/auth/session.server";
 import { action as completePassed } from "@mes/routes/x+/inspection-lot.$id.complete-passed";
 import { action as disposition } from "@mes/routes/x+/inspection-lot.$id.disposition";
 import { getInspectionOutcomeState } from "@mes/services/quality.server";
@@ -97,6 +98,7 @@ async function inspector(
 ) {
   const session = await employeeSession(company, grants);
   let seen = 0;
+  let last: Response | undefined;
   const submit = async (
     route: "disposition" | "complete-passed",
     fields: Record<string, string> = {}
@@ -119,7 +121,8 @@ async function inspector(
         ? callRoute(disposition, request, options)
         : callRoute(completePassed, request, options);
     const response = await answered.catch((thrown: unknown) => thrown);
-    expect((response as Response).status).toBe(302);
+    last = response as Response;
+    expect(last.status).toBe(302);
     // Each posting runs as the operator.
     const sent = erp.sentFor(company.companyId);
     expect(
@@ -140,7 +143,16 @@ async function inspector(
   };
   return {
     accept: () => submit("disposition", { decision: "Accept" }),
-    completePassed: () => submit("complete-passed")
+    reject: () => submit("disposition", { decision: "Reject" }),
+    completePassed: () => submit("complete-passed"),
+    /** The toast the last submit's flash cookie carries. */
+    toast: async () => {
+      const cookie = last?.headers.get("Set-Cookie")?.split(";")[0] ?? "";
+      const flash = await getSessionFlash(
+        new Request("http://mes.test", { headers: { Cookie: cookie } })
+      );
+      return flash?.result.message;
+    }
   };
 }
 
@@ -234,6 +246,20 @@ test("a disposition of a lot that is already closed completes nothing", async ({
   expect(await accept()).toEqual([]);
   expect(await completePassed()).toEqual([]);
   expect((await lotRow(company, lot.lotId)).status).toBe("Failed");
+});
+
+// A close can be refused after an approver signed for the scrap: the
+// inspector and the approver read which rule refused it.
+test("a close the lot's rules refuse says why and closes nothing", async ({
+  company
+}) => {
+  const lot = await inspectedFloor(company, "Pending");
+  const { reject, toast } = await inspector(company, lot);
+  expect(await reject()).toEqual([]);
+  expect(await toast()).toBe(
+    "Cannot reject: the lot has not failed inspection. Give a reason to reject it anyway."
+  );
+  expect((await lotRow(company, lot.lotId)).status).toBe("In Progress");
 });
 
 test("an operator who cannot edit jobs is refused an accept before the lot closes", async ({

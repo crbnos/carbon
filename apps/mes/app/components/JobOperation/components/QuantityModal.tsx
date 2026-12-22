@@ -56,6 +56,7 @@ import {
 import { path } from "#/utils/path";
 import { PartialIdTagFields, usePartialIdTagDraft } from "./PartialIdTagFields";
 import { PartialIdTagsOutcome } from "./PartialIdTagsOutcome";
+import { ScrapApprovalStep, useScrapApproval } from "./ScrapApproval";
 import ScrapReason from "./ScrapReason";
 
 // Fractional quantities for weight/length UoMs, capped at the 2 decimals
@@ -117,6 +118,9 @@ export function QuantityModal({
 }) {
   const { t } = useLingui();
   const numberFormatter = useNumberFormatter(QUANTITY_FORMAT_OPTIONS);
+  // A scrap approval rule answers the first submit with the approvers; the
+  // modal stays open for the approver's PIN and the same form is sent again.
+  const approval = useScrapApproval();
   // The modal opens from state, not a DialogTrigger, so Radix has no trigger
   // to return focus to and it falls to <body>. Remember the opener instead.
   const [opener] = useState(() =>
@@ -151,6 +155,14 @@ export function QuantityModal({
   // stays open (`afterLog`).
   const fetcher = useAction<ProductionQuantity>({
     onSettled: (answer) => {
+      // A scrap approval rule answers with its approvers: the dialog stays open
+      // for the approver's PIN, the quantity editable again, and the same form
+      // is sent again.
+      if (approval.settle(answer)) {
+        pageHold.release();
+        reopenLog();
+        return;
+      }
       if (!submitted.current) return;
       const next = afterLog(answer, { tagsOn: sentWithTags.current });
       if (!holdsPageAfterLog(next)) pageHold.release();
@@ -257,7 +269,7 @@ export function QuantityModal({
   };
 
   const actionButtonMap = {
-    scrap: t`Log Scrap`,
+    scrap: approval.prompt ? t`Approve and Log Scrap` : t`Log Scrap`,
     rework: t`Log Rework`,
     complete: t`Log Completed`,
     finish: isOperationComplete ? t`Mark as Done` : t`Mark as Done Anyways`
@@ -480,7 +492,10 @@ export function QuantityModal({
                       name="quantity"
                       label={t`Quantity`}
                       value={quantity}
-                      onChange={changeQuantity}
+                      onChange={(value) => {
+                        changeQuantity(value);
+                        approval.reset();
+                      }}
                       isReadOnly={parentIsSerial || logLocked}
                       minValue={0}
                       formatOptions={QUANTITY_FORMAT_OPTIONS}
@@ -574,6 +589,10 @@ export function QuantityModal({
                     size="lg"
                   />
                   <TextArea label={t`Notes`} name="notes" size="lg" />
+                  <ScrapApprovalStep
+                    approval={approval}
+                    isSubmitting={isSubmitting}
+                  />
                 </>
               ) : (
                 <>
@@ -618,6 +637,7 @@ export function QuantityModal({
                 isLoading={isSubmitting}
                 disabled={
                   isSubmitting ||
+                  (type === "scrap" && approval.isIncomplete) ||
                   (type === "complete" &&
                     hasUnissuedTrackedMaterials &&
                     (blockedByUnissued || !confirmedUnissued)) ||
