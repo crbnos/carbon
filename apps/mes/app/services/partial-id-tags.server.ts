@@ -9,6 +9,7 @@
 // ZPL download (`file+/partial-id-tag+/`), each recorded as printed.
 
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import type { PartialIdTagLabelItem } from "@carbon/documents/zpl";
 import { batchTrigger } from "@carbon/jobs";
 import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
@@ -17,7 +18,10 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import { partialIdTagsValidator } from "#/services/models";
-import { insertPartialIdTags } from "#/services/partial-id-tags.service";
+import {
+  getPartialIdTagsBySaveKey,
+  insertPartialIdTags
+} from "#/services/partial-id-tags.service";
 import { MAX_PARTIAL_ID_TAGS } from "#/utils/partialIdTags";
 
 const logger = getLogger("mes", "partial-id-tags");
@@ -44,9 +48,10 @@ const refuse = (
 
 /**
  * Saves one tag per line of a log, then queues their prints. The operation,
- * its part and the lot are read as the operator; the tags are inserted as the
- * service role, because no API caller writes one: every column comes from
- * what this function checked.
+ * its part and the lot are read as the operator and checked here; the tags
+ * are inserted as the service role, because no API caller writes one. The
+ * quantities and remarks are as sent. A resent save (its `saveKey`) answers
+ * the tags it already saved.
  */
 export async function savePartialIdTags(
   { client, serviceRole }: Clients,
@@ -70,8 +75,46 @@ export async function savePartialIdTags(
     });
     return answer("Invalid partial ID tags", 400);
   }
-  const { jobOperationId, trackedEntityId, printerRouteId, lines } =
+  const { saveKey, jobOperationId, trackedEntityId, printerRouteId, lines } =
     parsed.data;
+
+  // A save that committed but whose answer was lost is sent again by Try
+  // again with the same key: it answers the tags it saved, never a second set
+  // under new numbers. Its prints are not queued again: one may have printed,
+  // and Reprint in the tag list prints a lost one.
+  const saved = async () => {
+    const read = await getPartialIdTagsBySaveKey(serviceRole, {
+      companyId,
+      saveKey
+    });
+    if (read.error) {
+      logger.error("Failed to read a save's partial ID tags", {
+        companyId,
+        jobOperationId,
+        error: read.error
+      });
+      return answer("Failed to save the partial ID tags", 500);
+    }
+    if (read.data.length === 0) return null;
+    if (
+      read.data.some(
+        (tag) =>
+          tag.jobOperationId !== jobOperationId || tag.createdBy !== userId
+      )
+    ) {
+      return refuse("This save is another log's", 422, {
+        companyId,
+        jobOperationId
+      });
+    }
+    return {
+      success: true as const,
+      tags: read.data.map(({ id, partialIdTagId }) => ({ id, partialIdTagId })),
+      printFailed: false
+    };
+  };
+  const resent = await saved();
+  if (resent) return resent;
 
   const operation = await client
     .from("jobOperation")
@@ -150,9 +193,15 @@ export async function savePartialIdTags(
       containerNumber: index + 1,
       containerCount: lines.length,
       remarks: line.remarks?.trim() || null,
+      saveKey,
       createdBy: userId
     }))
   );
+  // A resend that raced the first save: the unique key refused it.
+  if (classify(inserted.error)?.kind === "duplicate") {
+    const first = await saved();
+    if (first) return first;
+  }
   if (inserted.error) {
     logger.error("Failed to save the partial ID tags", {
       companyId,

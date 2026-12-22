@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Partial ID tags: one row per container of a finished quantity.
-// The operator's client saves them, so RLS checks each row; only the service
-// role voids one, because no API caller may update a tag.
+// Only the service role writes one: the MES save inserts it after its checks,
+// and the void updates it. No API caller saves, updates or deletes a tag.
 
 import type { Database } from "@carbon/database";
 import { partialIdTagStatus } from "@carbon/database/lifecycle";
@@ -21,6 +21,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * One statement, as the service role: no API caller writes a tag. Pass only
  * rows `savePartialIdTags` built from the operation it checked.
  */
+/**
+ * The tags one save made, in container order: those carrying its `saveKey`.
+ * Empty when that save never committed.
+ */
+export async function getPartialIdTagsBySaveKey(
+  serviceRole: SupabaseClient<Database>,
+  args: { companyId: string; saveKey: string }
+) {
+  return serviceRole
+    .from("partialIdTag")
+    .select("id, partialIdTagId, containerNumber, jobOperationId, createdBy")
+    .eq("companyId", args.companyId)
+    .eq("saveKey", args.saveKey)
+    .order("containerNumber");
+}
+
 export async function insertPartialIdTags(
   serviceRole: SupabaseClient<Database>,
   rows: Database["public"]["Tables"]["partialIdTag"]["Insert"][]

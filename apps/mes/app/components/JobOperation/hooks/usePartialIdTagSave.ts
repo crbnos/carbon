@@ -12,7 +12,7 @@ import { createTagSaveGate } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 
 type TagRequest = {
-  body: z.infer<typeof partialIdTagsValidator>;
+  body: Omit<z.infer<typeof partialIdTagsValidator>, "saveKey">;
   /** The printer the tags go to; null when the operator chose Download. */
   printerName: string | null;
 };
@@ -25,7 +25,11 @@ type TagRequest = {
  * so a second tap is refused as it is tapped.
  */
 export function usePartialIdTagSave() {
-  const [request, setRequest] = useState<TagRequest | null>(null);
+  // The key is made once per log: Try again sends the same one, so a save
+  // whose answer was lost answers its tags rather than saving them twice.
+  const [request, setRequest] = useState<
+    (TagRequest & { saveKey: string }) | null
+  >(null);
   const [gate] = useState(createTagSaveGate);
   const [isSaving, setIsSaving] = useState(false);
   const action = useAction<typeof savePartialIdTagsAction>({
@@ -38,11 +42,14 @@ export function usePartialIdTagSave() {
   const save = () => {
     if (!request || !gate.open()) return;
     setIsSaving(true);
-    action.submit(request.body, {
-      method: "post",
-      action: path.to.partialIdTagsNew,
-      encType: "application/json"
-    });
+    action.submit(
+      { ...request.body, saveKey: request.saveKey },
+      {
+        method: "post",
+        action: path.to.partialIdTagsNew,
+        encType: "application/json"
+      }
+    );
   };
 
   const answer = action.data;
@@ -59,7 +66,8 @@ export function usePartialIdTagSave() {
 
   return {
     /** Takes the tags of this log, as the log is submitted. */
-    take: setRequest,
+    take: (taken: TagRequest) =>
+      setRequest({ ...taken, saveKey: crypto.randomUUID() }),
     save,
     /** For rendering: Close is disabled while a save is in flight. */
     isSaving,

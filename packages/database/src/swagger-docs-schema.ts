@@ -112656,6 +112656,9 @@ export default {
             $ref: "#/parameters/rowFilter.partialIdTag.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.partialIdTag.saveKey"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -112772,6 +112775,9 @@ export default {
             $ref: "#/parameters/rowFilter.partialIdTag.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.partialIdTag.saveKey"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -112840,6 +112846,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.partialIdTag.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.saveKey"
           },
           {
             $ref: "#/parameters/body.partialIdTag"
@@ -201587,6 +201596,10 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        saveKey: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -268730,6 +268743,12 @@ export default {
     },
     "rowFilter.partialIdTag.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.saveKey": {
+      name: "saveKey",
       required: false,
       in: "query",
       type: "string"

@@ -49875,6 +49875,7 @@ export type Database = {
           partialIdTagId: string | null;
           quantity: number;
           remarks: string | null;
+          saveKey: string | null;
           status: Database["public"]["Enums"]["partialIdTagStatus"];
           trackedEntityId: string | null;
           unitOfMeasureCode: string | null;
@@ -49897,6 +49898,7 @@ export type Database = {
           partialIdTagId?: string | null;
           quantity: number;
           remarks?: string | null;
+          saveKey?: string | null;
           status?: Database["public"]["Enums"]["partialIdTagStatus"];
           trackedEntityId?: string | null;
           unitOfMeasureCode?: string | null;
@@ -49918,6 +49920,7 @@ export type Database = {
           partialIdTagId?: string | null;
           quantity?: number;
           remarks?: string | null;
+          saveKey?: string | null;
           status?: Database["public"]["Enums"]["partialIdTagStatus"];
           trackedEntityId?: string | null;
           unitOfMeasureCode?: string | null;

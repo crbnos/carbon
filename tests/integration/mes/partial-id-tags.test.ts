@@ -33,12 +33,16 @@ type TrackedEntityRow = Insertable<KyselyDatabase["trackedEntity"]>;
 
 const LINES = [400, 400, 400, 300].map((quantity) => ({ quantity }));
 
-/** The tag route's request, with `body` as its JSON (a string as it is). */
+/** The tag route's request, with `body` as its JSON (a string as it is).
+ *  An object body gets a save key of its own unless it names one. */
 const post = (body: unknown) =>
   new Request("http://mes.test/x/partial-id-tags/new", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: typeof body === "string" ? body : JSON.stringify(body)
+    body:
+      typeof body === "string"
+        ? body
+        : JSON.stringify({ saveKey: crypto.randomUUID(), ...(body as object) })
   });
 
 const save = (client: Client, f: Company, body: unknown) =>
@@ -81,9 +85,10 @@ const topMakeMethod = (f: Company, jobId: string) =>
     .where("parentMaterialId", "is", null)
     .executeTakeFirstOrThrow();
 
-/** A job of 1,500 assemblies; its assembly is batch-tracked when `batch`. */
-async function tagJob(f: Company, { batch = false } = {}) {
-  const job = await createJob(f, "tags", 1500);
+/** A job of 1,500 assemblies; its assembly is batch-tracked when `batch`.
+ *  `key` tells two jobs of one company apart. */
+async function tagJob(f: Company, { batch = false, key = "tags" } = {}) {
+  const job = await createJob(f, key, 1500);
   const makeMethod = await topMakeMethod(f, job.jobId);
   if (batch) {
     await seedBatch(f, async (trx) => {
@@ -251,6 +256,54 @@ test("names the operation's part on a sub-assembly operation", async ({
     { itemId: company.partId, jobId: job.jobId },
     { itemId: company.partId, jobId: job.jobId }
   ]);
+});
+
+// Try again resends a save whose answer was lost: a second set would count
+// the containers twice under new numbers.
+test("a resent save answers the tags it saved, and saves none again", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const body = {
+    saveKey: crypto.randomUUID(),
+    jobOperationId: job.operationId,
+    lines: LINES
+  };
+
+  const first = read(await save(client, company, body));
+  const resent = read(await save(client, company, body));
+
+  expect(resent).toEqual(first);
+  expect(resent).toMatchObject({ status: 200, body: { success: true } });
+  expect(await tagsOf(company)).toHaveLength(4);
+});
+
+test("refuses a save key another log used, and saves nothing", async ({
+  client,
+  company
+}) => {
+  const first = await tagJob(company);
+  const second = await tagJob(company, { key: "other" });
+  const saveKey = crypto.randomUUID();
+  await save(client, company, {
+    saveKey,
+    jobOperationId: first.operationId,
+    lines: LINES
+  });
+
+  const answer = read(
+    await save(client, company, {
+      saveKey,
+      jobOperationId: second.operationId,
+      lines: LINES
+    })
+  );
+
+  expect(answer.status).toBe(422);
+  expect((await tagsOf(company)).map((tag) => tag.jobOperationId)).toEqual(
+    Array(4).fill(first.operationId)
+  );
 });
 
 test("queues one print job per tag on the chosen printer", async ({
