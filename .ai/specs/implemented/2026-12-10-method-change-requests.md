@@ -1,7 +1,6 @@
 # Method change requests: propose, approve, merge
 
 > Status: implemented
-> Plan: `.ai/plans/2026-12-10-method-change-requests.md`
 > Author: Claude (with Dane Albaugh)
 > Date: 2026-12-10
 > Research: `.ai/research/method-change-approvals.md`
@@ -317,7 +316,7 @@ Each criterion has a test in `tests/integration/items/method-change-requests.tes
 ## Changelog
 
 - 2026-12-10: Created, after the questions above were answered.
-- 2026-12-10: The plan (`.ai/plans/2026-12-10-method-change-requests.md`) settled these points. The build follows them.
+- 2026-12-10: The implementation plan settled these points. The build follows them.
 
 | Topic | Choice | Reason |
 | --- | --- | --- |
