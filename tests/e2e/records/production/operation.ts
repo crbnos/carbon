@@ -160,7 +160,8 @@ export class Operation extends TestRecord<Made<typeof create>> {
    *  scrap approval rule the dialog stays open, asking for an approver. */
   async logScrapped(quantity: number) {
     await this.openInMes();
-    await this.ui.press("More actions");
+    // Scrap is a problem with the operation, not one of its other actions.
+    await this.ui.press("Report problem");
     await this.ui.press("Scrap");
     await this.ui.save(scrapped, { quantity, scrapReasonId: any });
   }

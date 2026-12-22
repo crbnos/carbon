@@ -77,9 +77,14 @@ export async function addMethodPart(
   }
 ) {
   await openMethod(ui);
-  // A part is added to the operation selected, or to the whole method.
-  if (input.operation) await selectRow(ui, input.operation);
-  await ui.press("Add material");
+  // A part goes on an operation from the operation's inspector, or on the
+  // whole method from the tree.
+  if (input.operation) {
+    await selectRow(ui, input.operation);
+    await ui.press("Add part");
+  } else {
+    await ui.press("Add material");
+  }
   await ui.search("Item", input.part.readableId);
   // The new part opens in the inspector.
   await ui.press(listed(input.part));
