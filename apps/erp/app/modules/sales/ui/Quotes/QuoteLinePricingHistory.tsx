@@ -31,9 +31,12 @@ import { Trans } from "@lingui/react/macro";
 import { Link } from "react-router";
 import { DateTime, Empty } from "~/components";
 import Money from "~/components/Money";
+import type {
+  HistoricalQuotationPrice,
+  SalesOrderLine
+} from "~/modules/sales/types";
 import { useCustomers } from "~/stores/customers";
 import { path } from "~/utils/path";
-import type { HistoricalQuotationPrice, SalesOrderLine } from "../../types";
 
 const QuoteLinePricingHistory = ({
   baseCurrency,

@@ -9,6 +9,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
 import { userContext } from "#/context";
+import { erpPosting } from "#/services/erp";
 import {
   findTrackedEntityByCode,
   scanTraveler
@@ -44,7 +45,8 @@ export type TravelerScanResponse = {
  */
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
+  // `{}`: most scans only open work. A claim's issue posts as the operator, and the ERP checks it.
+  const { client, companyId, userId } = await authorize(request, {});
   const { locationId, effectiveUserId } = context.get(userContext) ?? {};
 
   const parsed = scanValidator.safeParse(
@@ -55,8 +57,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
   }
   const { code, operationId, ...screen } = parsed.data;
 
-  const client = getCarbonServiceRole();
-  const found = await findTrackedEntityByCode(client, {
+  const serviceRole = getCarbonServiceRole();
+  const found = await findTrackedEntityByCode(serviceRole, {
     code: parseTravelerCode(code) ?? code,
     companyId
   });
@@ -74,9 +76,10 @@ export async function action({ request, context }: ActionFunctionArgs) {
     );
   }
 
-  const scan = await scanTraveler(client, {
+  const scan = await scanTraveler(serviceRole, erpPosting, {
     companyId,
     userId,
+    client,
     locationId: locationId ?? null,
     employeeId: effectiveUserId ?? userId,
     trackedEntityId: found.entity.id,

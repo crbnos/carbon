@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Alert,
   AlertDescription,
@@ -41,11 +42,14 @@ import {
   useLineOrderEditMode
 } from "~/components/LineReorder";
 import { usePermissions, useRealtime, useRouteData } from "~/hooks";
+import {
+  isSalesRfqLocked,
+  salesRfqDragValidator
+} from "~/modules/sales/sales.models";
+import type { SalesRFQ, SalesRFQLine } from "~/modules/sales/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
-import { isSalesRfqLocked, salesRfqDragValidator } from "../../sales.models";
-import type { SalesRFQ, SalesRFQLine } from "../../types";
 import DeleteSalesRFQLine from "./DeleteSalesRFQLine";
 import MapExtractedLinesModal from "./MapExtractedLinesModal";
 import SalesRFQLineForm from "./SalesRFQLineForm";
@@ -122,7 +126,7 @@ export default function SalesRFQExplorer() {
 
   const canReorder =
     !isDisabled &&
-    permissions.has({ "sales.rfqs": "Edit" }) &&
+    permissions.has(Permissions.Sales.Rfqs.Edit) &&
     realLines.length > 1;
 
   const editMode = useLineOrderEditMode<SalesRFQLine>({
@@ -203,7 +207,7 @@ export default function SalesRFQExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.has({ "sales.rfqs": "Edit" }) && (
+              {permissions.has(Permissions.Sales.Rfqs.Edit) && (
                 <Button
                   leftIcon={<LuCirclePlus />}
                   isDisabled={isDisabled}
@@ -230,7 +234,7 @@ export default function SalesRFQExplorer() {
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
-                  isDisabled || !permissions.has({ "sales.rfqs": "Edit" })
+                  isDisabled || !permissions.has(Permissions.Sales.Rfqs.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -437,7 +441,7 @@ function SalesRFQLineItem({
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
                 disabled={
-                  isDisabled || !permissions.has({ "sales.rfqs": "Full" })
+                  isDisabled || !permissions.has(Permissions.Sales.Rfqs.Full)
                 }
                 onClick={(e) => {
                   e.stopPropagation();

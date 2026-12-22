@@ -83,7 +83,7 @@ async function operation(
 }
 
 const assign = (f: Company, id: string, jobOperationId: string) =>
-  assignUnattributedMachineTime({} as never, f.db, {
+  assignUnattributedMachineTime(f.db, {
     companyId: f.companyId,
     userId: USER,
     unattributedMachineTimeId: id,
@@ -91,7 +91,7 @@ const assign = (f: Company, id: string, jobOperationId: string) =>
   });
 
 const dismiss = (f: Company, id: string) =>
-  dismissUnattributedMachineTime({} as never, f.db, {
+  dismissUnattributedMachineTime(f.db, {
     companyId: f.companyId,
     unattributedMachineTimeId: id
   });

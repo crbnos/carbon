@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import {
   Button,
@@ -77,7 +78,7 @@ type ViewType = "week" | "month";
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, userId, api } = await authorize(
     request,
-    { "production.priorities": "View" },
+    Permissions.Production.Priorities.View,
     { bypassRls: true }
   );
 

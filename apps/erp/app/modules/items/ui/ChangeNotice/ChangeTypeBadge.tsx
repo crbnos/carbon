@@ -4,7 +4,7 @@
 
 import type { BadgeProps } from "@carbon/react";
 import { Badge } from "@carbon/react";
-import type { ChangeNoticeChangeType } from "../../items.models";
+import type { ChangeNoticeChangeType } from "~/modules/items/items.models";
 
 /**
  * A single badge summarizing an affected item's change type:

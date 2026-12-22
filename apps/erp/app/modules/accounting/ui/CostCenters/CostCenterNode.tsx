@@ -19,7 +19,7 @@ import {
   LuPlus,
   LuTrash2
 } from "react-icons/lu";
-import type { CostCenterTreeNode } from "../../types";
+import type { CostCenterTreeNode } from "~/modules/accounting/types";
 
 interface CostCenterNodeData extends Record<string, unknown> {
   costCenter: CostCenterTreeNode;

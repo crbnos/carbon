@@ -8,7 +8,7 @@ import {
   setRedisReachable,
   testRedis
 } from "../../../kv/src/redis-test-fixture";
-import { clearClaims } from "./users.server";
+import { clearClaims, flushAllClaims } from "./users.server";
 
 const keyOf = (userId: string) => `permissions:${REGISTRY_HASH}:${userId}`;
 
@@ -22,5 +22,24 @@ describe("clearClaims", () => {
     await testRedis.hset(keyOf("bystander"), "c1", "{}");
     await clearClaims([]);
     expect(await testRedis.keys("*")).toEqual([keyOf("bystander")]);
+  });
+});
+
+describe("flushAllClaims", () => {
+  // One past a SCAN batch, and an entry under an old registry hash.
+  it("drops every user's claims under every registry hash, and no other key", async () => {
+    const users = Array.from({ length: 1001 }, (_, i) => `user-${i}`);
+    for (const user of users) await testRedis.hset(keyOf(user), "c1", "{}");
+    await testRedis.hset("permissions:old-registry-hash:u1", "c1", "{}");
+    await testRedis.set("flags:scope", "{}");
+
+    expect(await flushAllClaims()).toBe(users.length + 1);
+    expect(await testRedis.keys("*")).toEqual(["flags:scope"]);
+  });
+
+  it("throws when Redis does not answer, so the job retries", async () => {
+    await testRedis.hset(keyOf("u1"), "c1", "{}");
+    setRedisReachable(false);
+    await expect(flushAllClaims()).rejects.toThrow("Redis did not answer");
   });
 });

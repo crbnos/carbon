@@ -4,11 +4,11 @@
 
 import { createHash } from "node:crypto";
 import { resolvePermissions } from "@carbon/api/permissions";
-import { ForbiddenRefusal } from "@carbon/api/refusal";
 import type { Database } from "@carbon/database";
-import { type PageGate, pageById } from "@carbon/database/access";
+import { type PageGate, pageById, Permissions } from "@carbon/database/access";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { ForbiddenError } from "@carbon/errors";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { insertCompany } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
@@ -74,7 +74,7 @@ describe("authorizePostingCaller", () => {
     await expect(
       authorize(
         { ...fields, caller: { type: "system" } },
-        { "inventory.receipts": "Edit" }
+        Permissions.Inventory.Receipts.Edit
       )
     ).resolves.toBeUndefined();
   });
@@ -114,11 +114,11 @@ describe("postingCredential", () => {
       Authorization: `Bearer ${jwt({ sub: "u2", role: "authenticated" })}`
     });
     expect(() => postingCredential(other, fields.userId)).toThrow(
-      ForbiddenRefusal
+      ForbiddenError
     );
     expect(() =>
       postingCredential(clientWith("anon-key"), fields.userId)
-    ).toThrow(ForbiddenRefusal);
+    ).toThrow(ForbiddenError);
   });
 });
 
@@ -181,7 +181,7 @@ describe("authorizePostingCaller (API key)", () => {
     });
     // The key's creator could hold this; the key does not.
     await expect(
-      authorize(ctx, { "inventory.receipts": "View" })
+      authorize(ctx, Permissions.Inventory.Receipts.View)
     ).rejects.toMatchObject({ status: 403 });
   });
 
@@ -193,16 +193,16 @@ describe("authorizePostingCaller (API key)", () => {
     await expect(authorize(ctx, {})).resolves.toBeUndefined();
     // A module grant covers every page of the module, at its level.
     await expect(
-      authorize(ctx, { "inventory.receipts": "Edit" })
+      authorize(ctx, Permissions.Inventory.Receipts.Edit)
     ).resolves.toBeUndefined();
     await expect(
-      authorize(ctx, { "inventory.shipments": "Edit" })
+      authorize(ctx, Permissions.Inventory.Shipments.Edit)
     ).resolves.toBeUndefined();
     await expect(
-      authorize(ctx, { "inventory.receipts": "Full" })
+      authorize(ctx, Permissions.Inventory.Receipts.Full)
     ).rejects.toMatchObject({ status: 403 });
     await expect(
-      authorize(ctx, { "invoicing.payments": "Edit" })
+      authorize(ctx, Permissions.Invoicing.Payments.Edit)
     ).rejects.toMatchObject({ status: 403 });
   });
 

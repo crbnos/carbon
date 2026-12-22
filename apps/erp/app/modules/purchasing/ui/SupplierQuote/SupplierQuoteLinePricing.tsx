@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -50,12 +51,12 @@ import {
   useSaveQueue
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
-import { path } from "~/utils/path";
 import type {
   SupplierQuote,
   SupplierQuoteLine,
   SupplierQuoteLinePrice
-} from "../../types";
+} from "~/modules/purchasing/types";
+import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "supplierquotelinepricing");
 
@@ -112,7 +113,7 @@ const SupplierQuoteLinePricing = ({
   );
   const isReverseCharge = useIsReverseCharge();
   const isEditable =
-    permissions.has({ "purchasing.supplierQuotes": "Edit" }) &&
+    permissions.has(Permissions.Purchasing.SupplierQuotes.Edit) &&
     ["Draft"].includes(routeData?.quote?.status ?? "");
 
   const { carbon } = useCarbon();

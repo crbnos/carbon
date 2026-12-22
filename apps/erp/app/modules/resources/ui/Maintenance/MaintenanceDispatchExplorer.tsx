@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DateTimePicker, Hidden, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -53,20 +54,20 @@ import { ConfirmDelete } from "~/components/Modals";
 import { LevelLine } from "~/components/TreeView";
 import { usePermissions, useRouteData } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import {
+  isMaintenanceDispatchLocked,
+  maintenanceDispatchEventValidator
+} from "~/modules/resources/resources.models";
+import type {
+  MaintenanceDispatchDetail,
+  MaintenanceDispatchEvent,
+  MaintenanceDispatchItem
+} from "~/modules/resources/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import type { action as editEventAction } from "~/routes/x+/maintenance+/$dispatchId.event.$eventId";
 import type { action as newEventAction } from "~/routes/x+/maintenance+/$dispatchId.event.new";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import {
-  isMaintenanceDispatchLocked,
-  maintenanceDispatchEventValidator
-} from "../../resources.models";
-import type {
-  MaintenanceDispatchDetail,
-  MaintenanceDispatchEvent,
-  MaintenanceDispatchItem
-} from "../../types";
 import { MaintenanceAddPartModal } from "./MaintenanceAddPartModal";
 
 export type MaintenanceExplorerNode = {
@@ -277,16 +278,17 @@ function MaintenanceExplorerItem({
             )}
           </div>
         </button>
-        {permissions.has({ "resources.dispatches": "Edit" }) && !isLocked && (
-          <IconButton
-            aria-label={t`Add`}
-            size="sm"
-            variant="ghost"
-            icon={<LuCirclePlus />}
-            className="ml-auto"
-            onClick={newModal.onOpen}
-          />
-        )}
+        {permissions.has(Permissions.Resources.Dispatches.Edit) &&
+          !isLocked && (
+            <IconButton
+              aria-label={t`Add`}
+              size="sm"
+              variant="ghost"
+              icon={<LuCirclePlus />}
+              className="ml-auto"
+              onClick={newModal.onOpen}
+            />
+          )}
       </div>
 
       {isExpanded && (
@@ -375,7 +377,7 @@ function MaintenanceExplorerChildItem({
       ) : (
         <div className="flex w-full">{content}</div>
       )}
-      {permissions.has({ "resources.dispatches": "Edit" }) && !isLocked && (
+      {permissions.has(Permissions.Resources.Dispatches.Edit) && !isLocked && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <IconButton
@@ -398,7 +400,7 @@ function MaintenanceExplorerChildItem({
                 <Trans>Edit</Trans>
               </DropdownMenuItem>
             )}
-            {permissions.has({ "resources.dispatches": "Full" }) && (
+            {permissions.has(Permissions.Resources.Dispatches.Full) && (
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { toastServiceError } from "@carbon/query";
 import {
@@ -25,9 +26,9 @@ import { DateTime } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { Number, Submit, TextArea } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { stockMovementCorrectionValidator } from "~/modules/inventory/inventory.models";
+import type { StockMovement } from "~/modules/inventory/types";
 import { path } from "~/utils/path";
-import { stockMovementCorrectionValidator } from "../../inventory.models";
-import type { StockMovement } from "../../types";
 
 type StockMovementCorrectionModalProps = {
   movement: StockMovement;
@@ -136,7 +137,7 @@ const StockMovementCorrectionBody = ({
             <HStack>
               <Submit
                 isDisabled={
-                  !permissions.has({ "inventory.movements": "Edit" }) ||
+                  !permissions.has(Permissions.Inventory.Movements.Edit) ||
                   submitFetcher.state !== "idle"
                 }
               >

@@ -8,7 +8,7 @@ import { generateHTML, useDebounce } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { useLingui } from "@lingui/react/macro";
 import { useImageUpload } from "~/hooks";
-import { useElementField } from "../Elements/ElementProperties";
+import { useElementField } from "~/modules/projects/ui/Elements/ElementProperties";
 
 function isEmptyDocument(content: JSONContent | null) {
   return !content?.content || content.content.length === 0;

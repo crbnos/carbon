@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -28,13 +29,13 @@ import { Enumerable } from "~/components/Enumerable";
 import { EnumerableGroup } from "~/components/EnumerableGroup";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import { nonConformanceTaskStatus } from "~/modules/quality/quality.models";
+import type { QualityAction } from "~/modules/quality/types";
+import IssueStatus from "~/modules/quality/ui/Issue/IssueStatus";
 import { useItems } from "~/stores";
 import { usePeople } from "~/stores/people";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import { nonConformanceTaskStatus } from "../../quality.models";
-import type { QualityAction } from "../../types";
-import IssueStatus from "../Issue/IssueStatus";
 
 type ActionsTableProps = {
   data: QualityAction[];
@@ -247,7 +248,7 @@ const ActionsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.view}
-              disabled={!permissions.has({ "quality.issues": "View" })}
+              disabled={!permissions.has(Permissions.Quality.Issues.View)}
               onClick={() => {
                 navigate(`${path.to.issue(row.nonConformanceId!)}`);
               }}

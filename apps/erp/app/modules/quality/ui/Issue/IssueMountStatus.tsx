@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { MountNcLink } from "@carbon/ee/mount";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import { Button, toast, VStack } from "@carbon/react";
@@ -83,7 +84,7 @@ function MountLinkDetails({
     onSettled: onRetried
   });
   const canRetry =
-    permissions.has({ "quality.issues": "Edit" }) && link.problem?.final;
+    permissions.has(Permissions.Quality.Issues.Edit) && link.problem?.final;
   const problemReason = link.problem?.reason ?? "";
   const readAt = link.readAt ? formatDateTime(link.readAt) : null;
 

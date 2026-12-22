@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getContractRateCeilings,
   getIndirectPools
@@ -157,7 +158,7 @@ export default function ContractLineBillingRoute() {
       rateCeilings={rateCeilings}
       ceilingPools={ceilingPools}
       canUpdate={
-        permissions.has({ "sales.serviceContracts": "Edit" }) &&
+        permissions.has(Permissions.Sales.ServiceContracts.Edit) &&
         (contract.status === "Draft" || contract.status === "Active")
       }
     />

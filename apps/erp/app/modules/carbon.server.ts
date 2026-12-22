@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Wires the ERP into `authorize` (`@carbon/auth/auth.server`): its router, and
-// the context a caller's operations run with; and the postings jobs and ee
-// call (`@carbon/api/postings.server`). Imported once, by entry.server.
+// Registers the ERP's router, operation context, loader refusal and postings
+// with `@carbon/auth` and `@carbon/api`. Imported once, by entry.server.
 
 import { type Api, registerCarbon } from "@carbon/api/carbon.server";
 import { registerPostings } from "@carbon/api/postings.server";
@@ -18,5 +17,10 @@ declare module "@carbon/auth/auth.server" {
   }
 }
 
-registerCarbon({ router, context: serviceContext });
+registerCarbon({
+  router,
+  context: serviceContext,
+  // A refused page link answers 403 in place; the shell's boundary shows why.
+  loadersRefuseInPlace: true
+});
 registerPostings(postings);

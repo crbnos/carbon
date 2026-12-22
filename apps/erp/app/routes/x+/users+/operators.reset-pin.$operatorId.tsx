@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm, validator } from "@carbon/form";
 import {
   Button,
@@ -34,7 +35,7 @@ import { path } from "~/utils/path";
  * caller) come from the action, and the modal shows them.
  */
 async function requireResetPinPermission(request: Request, operatorId: string) {
-  const { client } = await authorize(request, { "users.operators": "Edit" });
+  const { client } = await authorize(request, Permissions.Users.Operators.Edit);
 
   const user = await client
     .from("user")

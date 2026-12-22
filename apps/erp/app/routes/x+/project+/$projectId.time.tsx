@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { LabelWithHelp } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -20,9 +21,10 @@ import { getGenericQueryFilters } from "~/utils/query";
 const logger = getLogger("erp", "project-time");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");

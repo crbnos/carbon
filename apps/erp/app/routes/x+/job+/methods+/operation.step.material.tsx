@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { setJobMaterialStepLink } from "~/modules/production/production.service";
@@ -12,7 +13,7 @@ import { setJobMaterialStepLink } from "~/modules/production/production.service"
 /** Toggle a part↔step link from the step editor's "Parts" picker (job tier). */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, { "production.jobs": "Edit" });
+  const { client } = await authorize(request, Permissions.Production.Jobs.Edit);
 
   const formData = await request.formData();
   const jobMaterialId = String(formData.get("materialId") ?? "");

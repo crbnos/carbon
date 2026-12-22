@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { SalesRuleSurface } from "@carbon/utils/rules";
@@ -19,7 +20,7 @@ import { SalesRuleForm } from "~/modules/sales/ui/SalesRules";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.salesRules": "View" });
+  const { api } = await authorize(request, Permissions.Sales.SalesRules.View);
   const { id } = params;
   if (!id) throw notFound("id required");
   const rule = await api.shared.getEnforcementRule({ family: "sales", id });

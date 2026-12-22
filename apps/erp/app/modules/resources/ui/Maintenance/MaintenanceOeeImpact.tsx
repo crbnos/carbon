@@ -9,7 +9,7 @@ import {
   LuCircleX,
   LuTriangleAlert
 } from "react-icons/lu";
-import type { oeeImpact } from "../../resources.models";
+import type { oeeImpact } from "~/modules/resources/resources.models";
 
 type MaintenanceOeeImpactProps = {
   oeeImpact?: (typeof oeeImpact)[number] | null;

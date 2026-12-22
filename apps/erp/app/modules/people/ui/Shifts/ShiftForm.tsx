@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -29,8 +30,8 @@ import {
   TimePicker
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { shiftValidator } from "~/modules/people/people.models";
 import { path } from "~/utils/path";
-import { shiftValidator } from "../../people.models";
 
 type ShiftFormProps = {
   initialValues: z.infer<typeof shiftValidator>;
@@ -44,8 +45,8 @@ const ShiftForm = ({ initialValues }: ShiftFormProps) => {
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "people.shifts": "Edit" })
-    : !permissions.has({ "people.shifts": "Create" });
+    ? !permissions.has(Permissions.People.Shifts.Edit)
+    : !permissions.has(Permissions.People.Shifts.Create);
 
   return (
     <Drawer

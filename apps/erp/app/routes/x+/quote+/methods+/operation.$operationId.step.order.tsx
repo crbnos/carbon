@@ -5,15 +5,17 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { updateQuoteOperationStepOrder } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "sales.quotes": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.Quotes.Edit
+  );
 
   const formData = await request.formData();
   const updateMap = formData.get("updates") as string;

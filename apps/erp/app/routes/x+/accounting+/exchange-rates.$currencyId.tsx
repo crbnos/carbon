@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -22,9 +23,10 @@ const resetForm = z.object({
 });
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "accounting.exchangeRates": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.ExchangeRates.View
+  );
 
   const { currencyId } = params;
   if (!currencyId) throw notFound("currencyId not found");

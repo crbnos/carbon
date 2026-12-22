@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Boolean, Input, Select, ValidatedForm } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import {
@@ -27,9 +28,9 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Hidden, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { webhookValidator } from "~/modules/settings/settings.models";
+import type { getWebhookTables } from "~/modules/settings/settings.service";
 import { path } from "~/utils/path";
-import { webhookValidator } from "../../settings.models";
-import type { getWebhookTables } from "../../settings.service";
 import WebhookSigningSecret from "./WebhookSigningSecret";
 
 type WebhookFormProps = {
@@ -61,8 +62,8 @@ const WebhookForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "settings.webhooks": "Edit" })
-    : !permissions.has({ "settings.webhooks": "Create" });
+    ? !permissions.has(Permissions.Settings.Webhooks.Edit)
+    : !permissions.has(Permissions.Settings.Webhooks.Create);
 
   return (
     <Drawer
@@ -133,7 +134,9 @@ const WebhookForm = ({
               {isEditing && (
                 <WebhookSigningSecret
                   webhookId={initialValues.id!}
-                  isDisabled={!permissions.has({ "settings.webhooks": "Edit" })}
+                  isDisabled={
+                    !permissions.has(Permissions.Settings.Webhooks.Edit)
+                  }
                 />
               )}
 

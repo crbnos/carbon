@@ -5,7 +5,7 @@
 import { TruncatedTooltipText } from "@carbon/react";
 import { useSearchParams } from "react-router";
 import { BreadcrumbItem, BreadcrumbLink, Breadcrumbs } from "~/components";
-import { ElementTypeIcon } from "../ElementTypeIcon";
+import { ElementTypeIcon } from "~/modules/projects/ui/Elements/ElementTypeIcon";
 import type { TreeElement } from "./tree-layout";
 
 /**

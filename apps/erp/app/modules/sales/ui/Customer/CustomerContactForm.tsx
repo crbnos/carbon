@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -29,11 +30,11 @@ import {
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import { useAsyncFetcher } from "~/hooks/useAsyncFetcher";
-import { path } from "~/utils/path";
 import {
   customerContactEmailRequiredValidator,
   customerContactValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { path } from "~/utils/path";
 
 type CustomerContactFormProps = {
   customerId: string;
@@ -65,8 +66,8 @@ const CustomerContactForm = ({
   const permissions = usePermissions();
   const isEditing = !!initialValues?.id;
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.customers": "Edit" })
-    : !permissions.has({ "sales.customers": "Create" });
+    ? !permissions.has(Permissions.Sales.Customers.Edit)
+    : !permissions.has(Permissions.Sales.Customers.Create);
 
   return (
     <Drawer

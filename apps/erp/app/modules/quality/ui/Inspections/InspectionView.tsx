@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLoaderQuery } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -210,7 +211,7 @@ const InspectionView = ({
   const {
     company: { id: companyId }
   } = useUser();
-  const canUpdate = permissions.has({ "quality.inspections": "Edit" });
+  const canUpdate = permissions.has(Permissions.Quality.Inspections.Edit);
   const [items] = useItems();
 
   const isSerial = itemTrackingType === "Serial";
@@ -649,7 +650,7 @@ const InspectionView = ({
         }
       : null,
     canCancelInspection(inspection) &&
-    permissions.has({ "quality.inspections": "Edit" })
+    permissions.has(Permissions.Quality.Inspections.Edit)
       ? {
           key: "cancel",
           icon: <LuCircleX />,
@@ -659,7 +660,7 @@ const InspectionView = ({
       : null,
     canDeleteInspection(inspection, samples) &&
     measurements.length === 0 &&
-    permissions.has({ "quality.inspections": "Full" })
+    permissions.has(Permissions.Quality.Inspections.Full)
       ? {
           key: "delete",
           icon: <LuTrash />,

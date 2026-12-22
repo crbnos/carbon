@@ -4,9 +4,12 @@
 
 import type { WorkflowDefinition, WorkflowNode } from "@carbon/ee/workflows";
 import { DATA_OPERATIONS } from "@carbon/ee/workflows";
-import type { WorkflowRunDetail } from "../../workflows.service";
-import { nodeTitle } from "../Builder/labelKeys";
-import { metaForNodeType, NODE_KIND_META } from "../Builder/nodes/meta";
+import { nodeTitle } from "~/modules/workflows/ui/Builder/labelKeys";
+import {
+  metaForNodeType,
+  NODE_KIND_META
+} from "~/modules/workflows/ui/Builder/nodes/meta";
+import type { WorkflowRunDetail } from "~/modules/workflows/workflows.service";
 import type { RunStepView } from "./WorkflowRunSteps";
 
 export type RunOutcome = {

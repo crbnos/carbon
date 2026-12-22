@@ -7,7 +7,10 @@
 import type { Database } from "@carbon/database";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { IGNORED_LOCALE, optionalTiptapDoc } from "../shared/shared.models";
+import {
+  IGNORED_LOCALE,
+  optionalTiptapDoc
+} from "~/modules/shared/shared.models";
 
 type Enums = Database["public"]["Enums"];
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -13,8 +14,8 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { NoQuoteReason } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { NoQuoteReason } from "../../types";
 
 type NoQuoteReasonsTableProps = {
   data: NoQuoteReason[];
@@ -67,7 +68,7 @@ const NoQuoteReasonsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "sales.noQuoteReasons": "Full" })}
+              disabled={!permissions.has(Permissions.Sales.NoQuoteReasons.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.deleteNoQuoteReason(row.id)}?${params.toString()}`
@@ -90,7 +91,7 @@ const NoQuoteReasonsTable = memo(
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "sales.noQuoteReasons": "Create" }) && (
+          permissions.has(Permissions.Sales.NoQuoteReasons.Create) && (
             <New
               label={t`Reason`}
               to={`${path.to.newNoQuoteReason}?${params.toString()}`}

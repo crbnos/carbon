@@ -11,7 +11,7 @@ const removed =
  * A building block or posting engine refuses with a refusal, never with an
  * error family of its own. A second family meant a failure was translated
  * three ways (the engines, the operations, the gate) that disagreed, and a
- * thrown `NotFoundError` reached the person as "Something went wrong" unless
+ * thrown `ServerFnError` reached the person as "Something went wrong" unless
  * its caller caught it by hand. See `.claude/rules/conventions-services.md`.
  */
 export const noServerFnError: Rule = {
@@ -19,17 +19,13 @@ export const noServerFnError: Rule = {
     return {
       Identifier(node) {
         const { name, parent } = node;
-        const refusal =
-          (name === "NotFoundError" || name === "ForbiddenError") &&
-          ((parent.type === "NewExpression" && parent.callee === node) ||
-            (parent.type === "ClassDeclaration" && parent.id === node));
-        if (!refusal && !removed.test(name)) return;
+        if (!removed.test(name)) return;
         // `import { a }` holds the name twice, at one place.
         if (parent.type === "ImportSpecifier" && parent.local !== node) return;
         context.report({
           node,
           message:
-            "Refuse with a refusal from @carbon/api/refusal: throw new ValidationRefusal({ message }), NotFoundRefusal, ForbiddenRefusal, RuleRefusal, InternalFailure"
+            "Refuse with a refusal from @carbon/errors: throw new ValidationError({ message }), NotFoundError, ForbiddenError, RuleError, InternalError"
         });
       }
     };

@@ -5,15 +5,17 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { copyQuote } from "~/modules/sales/sales.service";
 import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "sales.quotes": "Create"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.Quotes.Create
+  );
 
   const { quoteId: id } = params;
   if (!id) throw new Error("Could not find id");

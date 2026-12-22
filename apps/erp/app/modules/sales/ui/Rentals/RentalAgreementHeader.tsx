@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -47,12 +48,12 @@ import { useCompanyToday, usePermissions } from "~/hooks";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
-import { path } from "~/utils/path";
 import {
   canDeleteRentalAgreement,
   holdsDeposit,
   rentalEquipmentStatus
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 import RentalInvoiceModal from "./RentalInvoiceModal";
 import { RentalCommencementPreview } from "./RentalLeaseClassification";
 import RentalStatus, { RentalEquipmentStatusBadge } from "./RentalStatus";
@@ -99,10 +100,10 @@ const RentalAgreementHeader = ({
   const documentEdit = useDocumentEditModal("rentalAgreementInvoice", id);
   const readableId = rentalAgreement.rentalAgreementId ?? "";
   const status = rentalAgreement.status;
-  const canUpdate = permissions.has({ "sales.rentalAgreements": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.RentalAgreements.Edit);
   // Invoicing drafts sales invoices, so it needs the invoicing permission too.
   const canInvoice =
-    canUpdate && permissions.has({ "invoicing.salesInvoices": "Create" });
+    canUpdate && permissions.has(Permissions.Invoicing.SalesInvoices.Create);
 
   const isDraft = status === "Draft";
   const isActive = status === "Active";
@@ -123,10 +124,12 @@ const RentalAgreementHeader = ({
   // Delivering and returning draft inventory documents.
   const canMoveUnits =
     canUpdate &&
-    permissions.has({
-      "inventory.shipments": "Create",
-      "inventory.receipts": "Create"
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Inventory.Shipments.Create,
+        Permissions.Inventory.Receipts.Create
+      )
+    );
   const hasPendingUnit = lines.some((line) => line.status === "Pending");
   // A receipt also holds Pending units.
   const canReturn = hasUnitOnRent || hasPendingUnit;
@@ -238,7 +241,7 @@ const RentalAgreementHeader = ({
                     !canDeleteRentalAgreement(rentalAgreement) ||
                     hasDeposit ||
                     depositsFailed ||
-                    !permissions.has({ "sales.rentalAgreements": "Full" })
+                    !permissions.has(Permissions.Sales.RentalAgreements.Full)
                   }
                   onClick={deleteDisclosure.onOpen}
                 >

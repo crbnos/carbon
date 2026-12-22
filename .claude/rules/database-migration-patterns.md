@@ -33,6 +33,7 @@ BEGIN
 
 - In a migration that inserts `account` rows, find the parent by `"isGroup" = TRUE AND name`, never by `number`: group headers have no number (`seed-data.ts`).
 - Before a `DELETE` in a migration, read `confdeltype` in `pg_constraint` for every table it can reach. A CASCADE edge (`c`) deletes history such as `productionEvent` silently.
+- A migration that deletes tenant rows copies each to `util."migrationDeletedRow"` in the same statement (`WITH removed AS (DELETE … RETURNING *) INSERT …`) and raises a `NOTICE` with the count. Copy the first step of `20261221190002_console-operator-roles.sql`.
 - Before `ADD CONSTRAINT ... CHECK` + `VALIDATE`, fix every writer of the column that can violate it, and `UPDATE` the violating rows in the same migration ahead of the VALIDATE.
 - When you add a FK to a widely embedded table (salesInvoiceLine, salesOrderLine, jobMaterial), name the FK in each embed of its parent (salesInvoice!salesInvoiceLine_invoiceId_fkey) to avoid TS2589.
 

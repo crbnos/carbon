@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Count,
   cn,
@@ -51,15 +52,15 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import type { MethodItemType } from "~/modules/shared/types";
-import { useItems } from "~/stores/items";
-import { path } from "~/utils/path";
 import type {
   ServiceJobDetail,
   ServiceJobEstimateLine,
   ServiceJobItem,
   ServiceJobTime
-} from "../../types";
+} from "~/modules/service/types";
+import type { MethodItemType } from "~/modules/shared/types";
+import { useItems } from "~/stores/items";
+import { path } from "~/utils/path";
 import { ServiceJobAddPartModal } from "./ServiceJobAddPartModal";
 
 export type ServiceJobExplorerChild =
@@ -100,7 +101,7 @@ export function ServiceJobExplorer({
   const job = routeData?.job;
   const permissions = usePermissions();
   const canUpdate =
-    permissions.has({ "service.jobs": "Edit" }) &&
+    permissions.has(Permissions.Service.Jobs.Edit) &&
     !isServiceJobLocked(job?.status);
   // Only a Billable job has an estimate, and a Sent or Accepted one is fixed.
   const canEditEstimate =
@@ -372,7 +373,8 @@ function ServiceJobExplorerChildItem({
   const formatRate = useCurrencyFormatter({ rate: true });
   const editLink = getEditLink(jobId, child);
   const link = editLink ?? getItemLink(child, items);
-  const canDelete = isEditable && permissions.has({ "service.jobs": "Full" });
+  const canDelete =
+    isEditable && permissions.has(Permissions.Service.Jobs.Full);
 
   const amount = getChildAmount(child);
   const costSource = getCostSource(child);

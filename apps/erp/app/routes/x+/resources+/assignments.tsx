@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   BarProgress,
@@ -46,7 +47,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "resources.assignments": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Resources.Assignments.View
+  );
 
   const summary = await api.resources.getTrainingAssignmentSummary({});
 
@@ -205,7 +209,7 @@ const TrainingAssignmentsTable = memo(
                 <Trans>View Status</Trans>
               </Link>
             </MenuItem>
-            {permissions.has({ "resources.assignments": "Edit" }) && (
+            {permissions.has(Permissions.Resources.Assignments.Edit) && (
               <MenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
                 <Link to={path.to.trainingAssignment(assignmentId)}>
                   <MenuIcon icon={<LuPencil />} />
@@ -213,7 +217,7 @@ const TrainingAssignmentsTable = memo(
                 </Link>
               </MenuItem>
             )}
-            {permissions.has({ "resources.assignments": "Full" }) && (
+            {permissions.has(Permissions.Resources.Assignments.Full) && (
               <MenuItem
                 onClick={() => {
                   fetcher.submit(null, {
@@ -237,7 +241,7 @@ const TrainingAssignmentsTable = memo(
         columns={columns}
         count={data.length}
         primaryAction={
-          permissions.has({ "resources.assignments": "Create" }) && (
+          permissions.has(Permissions.Resources.Assignments.Create) && (
             <New label={t`Assignment`} to={path.to.newTrainingAssignment} />
           )
         }

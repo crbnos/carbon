@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Avatar,
   Badge,
@@ -228,7 +229,7 @@ const TimecardsTable = memo((props: TimecardsTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "people.timecards": "Edit" })}
+            disabled={!permissions.has(Permissions.People.Timecards.Edit)}
             onClick={() =>
               navigate(`${path.to.timecard(row.id!)}?${params.toString()}`)
             }
@@ -239,7 +240,7 @@ const TimecardsTable = memo((props: TimecardsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "people.timecards": "Full" })}
+            disabled={!permissions.has(Permissions.People.Timecards.Full)}
             onClick={() =>
               navigate(
                 `${path.to.deleteTimecard(row.id!)}?${params.toString()}`
@@ -262,7 +263,7 @@ const TimecardsTable = memo((props: TimecardsTableProps) => {
       count={count}
       columns={columns}
       primaryAction={
-        permissions.has({ "people.timecards": "Create" }) && (
+        permissions.has(Permissions.People.Timecards.Create) && (
           <New label={t`Timecard`} to={`new?${params.toString()}`} />
         )
       }

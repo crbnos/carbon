@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { SelectControlled, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -59,10 +60,14 @@ import type {
 } from "~/modules/items/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
+import { getMethodValidator } from "~/modules/sales/sales.models";
+import type {
+  Quotation,
+  QuotationLine,
+  QuoteMethod
+} from "~/modules/sales/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { getMethodValidator } from "../../sales.models";
-import type { Quotation, QuotationLine, QuoteMethod } from "../../types";
 import { QuoteLineMethodForm } from "./QuoteLineMethodForm";
 
 const QuoteMakeMethodTools = () => {
@@ -245,7 +250,7 @@ const QuoteMakeMethodTools = () => {
   return (
     <Fragment key={lineId}>
       {line &&
-        permissions.has({ "sales.quotes": "Edit" }) &&
+        permissions.has(Permissions.Sales.Quotes.Edit) &&
         (isQuoteLineMethod || isQuoteMakeMethod) && (
           <Menubar>
             <HStack className="w-full justify-start">
@@ -260,7 +265,7 @@ const QuoteMakeMethodTools = () => {
                 </MenubarItem>
                 <MenubarItem
                   isDisabled={
-                    !permissions.has({ "parts.parts": "Edit" }) ||
+                    !permissions.has(Permissions.Parts.Parts.Edit) ||
                     isSaveMethodLoading
                   }
                   isLoading={isSaveMethodLoading}
@@ -273,7 +278,7 @@ const QuoteMakeMethodTools = () => {
                   <MenubarItem
                     leftIcon={<LuSettings />}
                     isDisabled={
-                      !permissions.has({ "sales.quotes": "Edit" }) ||
+                      !permissions.has(Permissions.Sales.Quotes.Edit) ||
                       isConfigureLoading
                     }
                     isLoading={isConfigureLoading}

@@ -5,12 +5,12 @@
 import { useParams } from "react-router";
 import { DetailSidebar } from "~/components/Layout";
 import { useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import type {
   CustomerContact,
   CustomerDetail,
   CustomerLocation
-} from "../../../types";
+} from "~/modules/sales/types";
+import { path } from "~/utils/path";
 import { useCustomerSidebar } from "./useCustomerSidebar";
 
 const CustomerSidebar = () => {

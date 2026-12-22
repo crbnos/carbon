@@ -11,12 +11,12 @@ import {
   RelatedDocumentSkeleton
 } from "~/components/DocumentPage";
 import { useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   AccountingPeriodDocument,
   JournalEntryDocument,
   type PeriodRunRelatedItems
-} from "../PeriodRunDocuments";
+} from "~/modules/accounting/ui/PeriodRunDocuments";
+import { path } from "~/utils/path";
 
 type DepreciationRunLine = {
   id: string;

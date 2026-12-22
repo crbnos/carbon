@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { isSalesRfqLocked } from "~/modules/sales/sales.models";
@@ -23,9 +24,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     throw new Error("lineId not found");
   }
 
-  const { client: viewClient } = await authorize(request, {
-    "sales.rfqs": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Sales.Rfqs.View
+  );
 
   const rfq = await getSalesRFQ(viewClient, rfqId);
   await requireUnlocked({
@@ -35,7 +37,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked RFQ. Reopen it first."
   });
 
-  const { client } = await authorize(request, { "sales.rfqs": "Full" });
+  const { client } = await authorize(request, Permissions.Sales.Rfqs.Full);
 
   const deleteLine = await deleteSalesRFQLine(client, lineId);
   if (deleteLine.error) {

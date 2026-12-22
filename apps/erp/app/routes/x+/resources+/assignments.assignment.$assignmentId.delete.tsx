@@ -5,6 +5,7 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { deleteTrainingAssignment } from "~/modules/resources/resources.service";
@@ -15,9 +16,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "resources.assignments": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Resources.Assignments.Full
+  );
 
   const { assignmentId } = params;
   if (!assignmentId) {

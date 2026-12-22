@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { isFkDisplayTable } from "@carbon/database/audit.config";
 import { requireFeature } from "@carbon/ee/plan.server";
 import {
@@ -62,10 +63,9 @@ async function requireWorkflowEditor(
   intent: "lookup" | "run"
 ) {
   const { client, companyId, companyGroupId, userId, permissions } =
-    await authorize(request, { "workflows.workflows": "Edit" });
+    await authorize(request, Permissions.Workflows.Workflows.Edit);
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WORKFLOWS",
     redirectTo: path.to.workflows

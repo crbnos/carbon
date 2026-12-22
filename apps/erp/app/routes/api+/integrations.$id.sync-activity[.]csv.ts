@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   getSyncOperationsExportPage,
@@ -64,9 +65,10 @@ const FIELDS = [
  * of buffering the history, and a cancelled download stops them.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const integration = availableIntegrations.find(
     (candidate) => candidate.id === params.id

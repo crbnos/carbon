@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { downloadUrl, storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { toast, toastError } from "@carbon/react";
@@ -27,7 +28,7 @@ export const useDocument = () => {
   const canDelete = useCallback(
     (doc: DocumentType) => {
       return (
-        !permissions.has({ documents: "Full" }) ||
+        !permissions.has(Permissions.Documents.Full) ||
         !doc.writeGroups?.some((group) => user?.groups.includes(group))
       );
     },
@@ -37,7 +38,7 @@ export const useDocument = () => {
   const canUpdate = useCallback(
     (document: DocumentType) => {
       return (
-        !permissions.has({ documents: "Edit" }) ||
+        !permissions.has(Permissions.Documents.Edit) ||
         !document.writeGroups?.some((group) => user?.groups.includes(group))
       );
     },

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Checkbox,
@@ -39,13 +40,13 @@ import { NewAction } from "~/components/New";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
-import { useCustomers, usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import {
   shipmentSourceDocumentType,
   shipmentStatusType
-} from "../../inventory.models";
-import type { Shipment } from "../../types";
+} from "~/modules/inventory/inventory.models";
+import type { Shipment } from "~/modules/inventory/types";
+import { useCustomers, usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import ShipmentStatus from "./ShipmentStatus";
 
 function NewShipment() {
@@ -391,7 +392,7 @@ const ShipmentsTable = memo((props: ShipmentsTableProps) => {
                 ? MENU_ITEM_SHORTCUTS.view
                 : MENU_ITEM_SHORTCUTS.edit
             }
-            disabled={!permissions.has({ "inventory.shipments": "Edit" })}
+            disabled={!permissions.has(Permissions.Inventory.Shipments.Edit)}
             onClick={() => {
               navigate(
                 `${path.to.shipmentDetails(row.id!)}?${params.toString()}`
@@ -404,7 +405,7 @@ const ShipmentsTable = memo((props: ShipmentsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.has({ "inventory.shipments": "Full" }) ||
+              !permissions.has(Permissions.Inventory.Shipments.Full) ||
               !!row.postingDate ||
               row.status === "Pending"
             }
@@ -441,7 +442,7 @@ const ShipmentsTable = memo((props: ShipmentsTableProps) => {
           updatedBy: false
         }}
         primaryAction={
-          permissions.has({ "inventory.shipments": "Create" }) && (
+          permissions.has(Permissions.Inventory.Shipments.Create) && (
             <NewShipment />
           )
         }

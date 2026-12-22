@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
+import { purchaseQuantityFor } from "~/modules/projects/projects.models";
 import type { SupplierPartPricing } from "~/modules/shared/shared.models";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
-import { purchaseQuantityFor } from "../../projects.models";
 
 /** What the modal knows about an item, from the Add Purchase Order loader. */
 export type PurchaseLineItemTerms = {
