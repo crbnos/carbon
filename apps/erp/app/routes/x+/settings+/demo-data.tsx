@@ -7,6 +7,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { DATASETS, datasetKeys } from "@carbon/database/datasets";
 import { useRevalidator } from "@carbon/query";
 import { toast, VStack } from "@carbon/react";
@@ -37,9 +38,10 @@ export const handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.demoData": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.DemoData.Edit
+  );
 
   const run = await getCompanyTemplateRun(client, companyId);
 
@@ -56,9 +58,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "settings.demoData": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.DemoData.Edit
+  );
 
   const formData = await request.formData();
   const intent = formData.get("intent");
@@ -264,7 +267,7 @@ export default function DemoDataRoute() {
   // writes, so a faster poll would only re-read the same row.
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(() => revalidator.revalidate(), 2500);
+    const id = setInterval(() => void revalidator.revalidate(), 2500);
     return () => clearInterval(id);
   }, [active, revalidator]);
 

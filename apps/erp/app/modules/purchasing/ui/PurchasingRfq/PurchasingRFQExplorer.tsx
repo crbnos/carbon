@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -37,12 +38,15 @@ import {
 } from "~/components/LineReorder";
 import { usePermissions, useRouteData } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { isRfqLocked } from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchasingRFQ,
+  PurchasingRFQLine
+} from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType, MethodItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
-import { isRfqLocked } from "../../purchasing.models";
-import type { PurchasingRFQ, PurchasingRFQLine } from "../../types";
 import DeletePurchasingRFQLine from "./DeletePurchasingRFQLine";
 import PurchasingRFQLineForm from "./PurchasingRFQLineForm";
 
@@ -87,7 +91,7 @@ export default function PurchasingRFQExplorer() {
 
   const canReorder =
     !isDisabled &&
-    permissions.has({ "purchasing.rfqs": "Edit" }) &&
+    permissions.has(Permissions.Purchasing.Rfqs.Edit) &&
     lines.length > 1;
 
   const editMode = useLineOrderEditMode<PurchasingRFQLine>({
@@ -129,7 +133,7 @@ export default function PurchasingRFQExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.has({ "purchasing.rfqs": "Edit" }) && (
+              {permissions.has(Permissions.Purchasing.Rfqs.Edit) && (
                 <Button
                   leftIcon={<LuCirclePlus />}
                   isDisabled={isDisabled}
@@ -156,7 +160,8 @@ export default function PurchasingRFQExplorer() {
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
-                  isDisabled || !permissions.has({ "purchasing.rfqs": "Edit" })
+                  isDisabled ||
+                  !permissions.has(Permissions.Purchasing.Rfqs.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -298,7 +303,8 @@ function PurchasingRFQLineItem({
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
                 disabled={
-                  isDisabled || !permissions.has({ "purchasing.rfqs": "Full" })
+                  isDisabled ||
+                  !permissions.has(Permissions.Purchasing.Rfqs.Full)
                 }
                 onClick={(e) => {
                   e.stopPropagation();

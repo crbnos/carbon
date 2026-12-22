@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import type { FinancingOverride } from "@carbon/ee/contract-financing";
 import {
   ESTIMATE_MAX_AGE_MONTHS,
@@ -96,7 +97,7 @@ export default function ContractFinancingRequest({
   const personName = (id: string) =>
     people.find((person) => person.id === id)?.name ?? id;
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const fetcher = useFetcher();
   const editor = useDrawerItem<Sf1443OverridableLine>();
   const editing = editor.item;
@@ -370,7 +371,7 @@ export default function ContractFinancingRequest({
               <Button
                 isDisabled={
                   !canUpdate ||
-                  !permissions.has({ "invoicing.payments": "Create" }) ||
+                  !permissions.has(Permissions.Invoicing.Payments.Create) ||
                   busy
                 }
                 isLoading={busy}

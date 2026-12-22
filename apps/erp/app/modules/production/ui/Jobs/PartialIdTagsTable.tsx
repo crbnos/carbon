@@ -8,8 +8,8 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
 import { DateTime, EmployeeAvatar, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import type { PartialIdTag } from "~/modules/production/types";
 import { usePeople } from "~/stores";
-import type { PartialIdTag } from "../../types";
 
 type PartialIdTagsTableProps = {
   data: PartialIdTag[];

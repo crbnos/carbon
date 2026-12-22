@@ -6,7 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { floorRuleRefusal } from "@carbon/lib/production/floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
@@ -116,7 +116,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const canOverrideComplete = holdsGate(
     permissions,
-    { "production.jobs": "Full" },
+    Permissions.Production.Jobs.Full,
     companyId
   );
   if (!ownedOperation.data) {

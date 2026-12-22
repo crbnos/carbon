@@ -71,7 +71,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Evaluate item or storage rules on a line edit; rules run at post.
 - Let the post modals, the line inputs and `lines.tracking` disagree on a unit's status. All three read `shippableEntityStatuses`.
 - Hardcode a document URL; use `path.to`.
-- Show a posting refusal as a plain `Error`; throw a refusal from `@carbon/api/refusal` (`ValidationRefusal`) so the dialog shows its words.
+- Show a posting refusal as a plain `Error`; throw a refusal from `@carbon/errors` (`ValidationError`) so the dialog shows its words.
 
 ## How it connects
 
@@ -92,7 +92,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Rentals and contracts: `apps/erp/app/modules/sales/AGENTS.md`
-- Contract deliveries: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Tracked units: `apps/erp/app/modules/inventory/docs/traceability-model.md`
 
 ## Code outside this folder

@@ -26,17 +26,20 @@ import {
   useQuantityFormatter,
   useRouteData
 } from "~/hooks";
-import type { DiffEntry } from "~/modules/shared/shared.utils";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import type {
   PlanRow,
   ProjectPlanDiff,
   ProjectPlanSnapshotKey,
   ProjectPlanTable
-} from "../../projects.models";
-import { buildElementTree, CURRENT_PLAN } from "../../projects.models";
-import type { ProjectBaselineListItem } from "../../types";
+} from "~/modules/projects/projects.models";
+import {
+  buildElementTree,
+  CURRENT_PLAN
+} from "~/modules/projects/projects.models";
+import type { ProjectBaselineListItem } from "~/modules/projects/types";
+import type { DiffEntry } from "~/modules/shared/shared.utils";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 
 type Entry = DiffEntry<PlanRow>;
 type LineKey = Exclude<ProjectPlanSnapshotKey, "elements">;

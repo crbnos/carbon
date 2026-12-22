@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { validationError, validator } from "@carbon/form";
 import { useRouteData } from "@carbon/react";
@@ -32,9 +33,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!invoiceId) throw new Error("Could not find invoiceId");
 
   // Check if PI is locked
-  const { client: viewClient } = await authorize(request, {
-    "invoicing.purchaseInvoices": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Invoicing.PurchaseInvoices.View
+  );
 
   const purchaseInvoice = await getPurchaseInvoice(viewClient, invoiceId);
   if (purchaseInvoice.error) {
@@ -54,9 +56,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a confirmed purchase invoice."
   });
 
-  const { api } = await authorize(request, {
-    "invoicing.purchaseInvoices": "Create"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Invoicing.PurchaseInvoices.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(purchaseInvoiceLineValidator).validate(

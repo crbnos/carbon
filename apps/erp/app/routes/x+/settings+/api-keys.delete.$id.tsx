@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -20,9 +21,10 @@ import { getParams, path } from "~/utils/path";
  * The list holds only the rows scrolled so far, so the modal reads its own key.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.apiKeys": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.ApiKeys.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

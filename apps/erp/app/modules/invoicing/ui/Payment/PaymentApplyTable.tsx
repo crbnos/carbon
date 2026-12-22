@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   toBaseAmount,
   toDocumentAmount
@@ -136,7 +137,7 @@ const PaymentApplyTable = ({
   const isReceipt = paymentType === "Receipt";
   // Discount and write-off only exist on a trade invoice settlement.
   const hasAdjustments = !isRefund && !isReimbursement;
-  const canEdit = permissions.has({ "invoicing.payments": "Edit" });
+  const canEdit = permissions.has(Permissions.Invoicing.Payments.Edit);
   const targets = useMemo(
     () => ({ isReceipt, isRefund, isReimbursement }),
     [isReceipt, isRefund, isReimbursement]

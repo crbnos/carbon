@@ -73,7 +73,9 @@ Formatting trap: when a template block in your skill must itself contain fenced 
 | Implementation plans + progress | `.ai/plans/{YYYY-MM-DD}-{slug}.md` |
 | Run logs (multi-step operation records) | `.ai/runs/{YYYY-MM-DD}-{slug}.md` |
 | A flow that must keep working | `tests/e2e/<module>/*.e2e.ts` |
-| Ephemeral runtime output (screenshots, debug logs) | `.ai/scratch/` (gitignored) |
+| Ephemeral runtime output (screenshots, debug logs) | `.ai/scratch/` |
+
+Everything under `.ai/` is git-ignored: a skill never commits it, and nothing tracked names a file in it.
 
 Command conventions every skill must respect: scoped typecheck only (`pnpm exec turbo run typecheck --filter=<pkg>` — whole-repo OOMs), pnpm never npm, `pnpm run generate:types` after migrations before typechecking, commits go through `/check-and-commit`.
 
@@ -89,4 +91,4 @@ Command conventions every skill must respect: scoped typecheck only (`pnpm exec 
 
 - A skill that names a file, command, or flag that no longer exists is **stale** — fix it the moment you notice (`.claude/rules/keep-sources-in-sync.md`).
 - Never weaken a STOP rule or a gate to make a run pass.
-- When you change a skill's contract (inputs, outputs, artifact paths), grep `.ai/` and `AGENTS.md` files for inbound references and update them in the same change.
+- When you change a skill's contract (inputs, outputs, artifact paths), grep `.claude/` and `AGENTS.md` files for inbound references and update them in the same change.

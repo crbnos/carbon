@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -39,9 +40,9 @@ export function DocumentSidebar({ documents, activity }: DocumentSidebarProps) {
     "documents"
   );
   // The audit log is a settings-level read; without it there is no tab.
-  const canViewActivity = usePermissions().has({
-    "settings.auditLogs": "View"
-  });
+  const canViewActivity = usePermissions().has(
+    Permissions.Settings.AuditLogs.View
+  );
 
   if (!activity || !canViewActivity) {
     return (

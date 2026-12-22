@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   HStack,
   MENU_ITEM_SHORTCUTS,
@@ -30,11 +31,11 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { purchasingRfqStatusType } from "~/modules/purchasing/purchasing.models";
+import type { PurchasingRFQ } from "~/modules/purchasing/types";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { PurchasingRFQStatus } from ".";
-import { purchasingRfqStatusType } from "../../purchasing.models";
-import type { PurchasingRFQ } from "../../types";
 
 type PurchasingRFQsTableProps = {
   data: PurchasingRFQ[];
@@ -264,7 +265,7 @@ const PurchasingRFQsTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "purchasing.rfqs": "Full" })}
+            disabled={!permissions.has(Permissions.Purchasing.Rfqs.Full)}
             onClick={() => {
               setSelectedPurchasingRFQ(row);
               deletePurchasingRFQModal.onOpen();
@@ -296,7 +297,7 @@ const PurchasingRFQsTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.has({ "purchasing.rfqs": "Create" }) && (
+            permissions.has(Permissions.Purchasing.Rfqs.Create) && (
               <New label={t`RFQ`} to={path.to.newPurchasingRFQ} />
             )
           }

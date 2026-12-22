@@ -38,6 +38,11 @@ import { DateTime, OperationStatusIcon } from "#/components";
 import Avatar from "#/components/Avatar";
 import { DeadlineIcon } from "#/components/Icons";
 import {
+  DUE_URGENCY_BORDER,
+  getDueUrgency
+} from "#/components/Kanban/dueUrgency";
+import type { DisplaySettings, Item } from "#/components/Kanban/types";
+import {
   AssigneeTags,
   OperationDuration,
   PhoneThumbnail,
@@ -46,8 +51,6 @@ import {
 import { useDateFormatter } from "#/hooks";
 import { withOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
-import { DUE_URGENCY_BORDER, getDueUrgency } from "../dueUrgency";
-import type { DisplaySettings, Item } from "../types";
 
 type ItemCardProps = {
   item: Item;

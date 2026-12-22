@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useControlField, ValidatedForm } from "@carbon/form";
 import {
   HStack,
@@ -28,10 +29,13 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { intercompanyTransactionValidator } from "../../accounting.models";
+import { intercompanyTransactionValidator } from "~/modules/accounting/accounting.models";
 
 type IntercompanyTransactionFormProps = {
-  initialValues: z.infer<typeof intercompanyTransactionValidator>;
+  // `sourceCompanyId` is shown only: the server books it in the current company.
+  initialValues: z.infer<typeof intercompanyTransactionValidator> & {
+    sourceCompanyId: string;
+  };
   companies: {
     id: string;
     name: string;
@@ -50,12 +54,17 @@ const IntercompanyTransactionForm = ({
 }: IntercompanyTransactionFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const isDisabled = !permissions.has({ "accounting.intercompany": "Create" });
+  const isDisabled = !permissions.has(
+    Permissions.Accounting.Intercompany.Create
+  );
 
   const companyOptions = companies.map((c) => ({
     label: c.name,
     value: c.id
   }));
+  const targetOptions = companyOptions.filter(
+    (option) => option.value !== initialValues.sourceCompanyId
+  );
 
   return (
     <ModalDrawerProvider type="drawer">
@@ -84,11 +93,12 @@ const IntercompanyTransactionForm = ({
                   name="sourceCompanyId"
                   label={t`Source Company`}
                   options={companyOptions}
+                  isReadOnly
                 />
                 <Select
                   name="targetCompanyId"
                   label={t`Target Company`}
-                  options={companyOptions}
+                  options={targetOptions}
                 />
                 <Number name="amount" label={t`Amount`} minValue={0} />
                 <SourceCurrencySync companies={companies} />

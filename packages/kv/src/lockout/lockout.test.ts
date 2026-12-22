@@ -99,6 +99,11 @@ describe("AccountLockout", () => {
     expect(await lockout.status("user@x.com")).toEqual(NOT_LOCKED);
     expect(await fail(1)).toEqual([NOT_LOCKED]);
   });
+
+  it("says an attempt it could not count was not counted", async () => {
+    vi.spyOn(redis, "eval").mockRejectedValue(new Error("connection refused"));
+    expect(await fail(1)).toEqual([{ ...NOT_LOCKED, unavailable: true }]);
+  });
 });
 
 describe("maxAttemptsForRateLimit", () => {

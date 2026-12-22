@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useState } from "react";
-import { useCustomFieldLabels } from "../catalog";
-import { useBuilderStoreApi } from "../context";
+import { useCustomFieldLabels } from "~/modules/workflows/ui/Builder/catalog";
+import { useBuilderStoreApi } from "~/modules/workflows/ui/Builder/context";
 import { pickControl } from "./control";
 import { Field } from "./Field";
 import { InlineValueEditor } from "./InlineValueEditor";

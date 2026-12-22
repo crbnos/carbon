@@ -3947,11 +3947,20 @@ msgstr "Düzeltmeyi başlat"
 msgid "Start Job"
 msgstr "İş emrini Başlat"
 
+msgid "Start Labor"
+msgstr "İşçiliği başlat"
+
+msgid "Start Machine"
+msgstr "Makineyi başlat"
+
 msgid "Start maintenance"
 msgstr "Bakımı başlat"
 
 msgid "Start or pause the operation"
 msgstr "Operasyonu başlat veya duraklat"
+
+msgid "Start Setup"
+msgstr "Kurulumu başlat"
 
 msgid "Start work"
 msgstr "İşe Başla"
@@ -4614,9 +4623,9 @@ msgstr "İmza yüklendi"
 msgid "Uploaded: {0}"
 msgstr "Yüklendi: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Yükleniyor {0}"
 

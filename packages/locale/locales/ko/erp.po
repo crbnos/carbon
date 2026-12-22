@@ -2433,6 +2433,12 @@ msgstr "발주서의 태그가 변경됩니다."
 msgid "A purchase order's type changes"
 msgstr "발주서의 유형이 변경됩니다."
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "품질 불량으로 기록된 특채 또는 결함이며 조사 및 작업의 구성 가능한 워크플로를 갖습니다."
 
@@ -20374,6 +20380,9 @@ msgstr "소요 일자"
 msgid "Needed {0}"
 msgstr "필요한 {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "필요일"
 
@@ -21063,6 +21072,9 @@ msgstr "아직 {0}이(가) 없습니다"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "{departmentName} 작업이 이 사업장에서 예약되지 않았습니다."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "아직 {title} 없음"
@@ -25898,6 +25910,9 @@ msgstr "발주서 ID"
 msgid "Purchase Order ID"
 msgstr "발주서 ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "발주서 라인"
 
@@ -25948,6 +25963,9 @@ msgstr "구매 수량"
 
 msgid "Purchase receipts"
 msgstr "구매 입고"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "구매 반품"
@@ -27714,6 +27732,9 @@ msgstr "검토된 스냅샷을 작업 지시의 현재 데이터로 바꿉니다
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF를 교체하면 이 문서의 모든 풍선 배치가 제거됩니다. 특성 행과 해당 값은 유지되며, 새 도면에서 풍선을 다시 배치할 수 있습니다."
+
+msgid "Replenish"
+msgstr "보충"
 
 msgid "Replenishment"
 msgstr "보충"
@@ -36900,9 +36921,9 @@ msgstr "업로드됨: {0}"
 msgid "Uploading"
 msgstr "업로드 중"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} 업로드 중"
 
@@ -38792,7 +38813,7 @@ msgid "You haven't created any contacts yet."
 msgstr "아직 담당자를 생성하지 않았습니다."
 
 msgid "You haven't requested anything yet"
-msgstr "아직 요청한 항목이 없습니다"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "단위를 장부에 보관하고 감가상각합니다. 임차료는 발생할 때 매출입니다."

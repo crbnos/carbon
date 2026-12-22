@@ -6,12 +6,12 @@ import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import { useMemo, useRef } from "react";
+import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem, useRouteData } from "~/hooks";
 import { selectableUnitsOfMeasure } from "~/modules/items/items.utils";
 import type { UnitOfMeasureListItem } from "~/modules/items/types";
 import UnitOfMeasureForm from "~/modules/items/ui/UnitOfMeasure/UnitOfMeasureForm";
 import { path } from "~/utils/path";
-import { Enumerable } from "../Enumerable";
 import { useEmptyState } from "./emptyStates";
 
 type UnitOfMeasureSelectProps = Omit<ComboboxProps, "options" | "inline"> & {

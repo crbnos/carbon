@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "quality.gauges": "View" });
+  const { api } = await authorize(request, Permissions.Quality.Gauges.View);
 
   const [gauges, gaugeTypes] = await Promise.all([
     api.quality.getGaugesList({}),

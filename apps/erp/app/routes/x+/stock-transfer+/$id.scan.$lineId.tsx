@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -30,9 +31,10 @@ import { path } from "~/utils/path";
  * Select tab, not just Scan — the same contract the picking-list picker uses.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "inventory.stockTransfers": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Inventory.StockTransfers.View
+  );
 
   const { lineId } = params;
   if (!lineId) throw new Response("Not found", { status: 404 });

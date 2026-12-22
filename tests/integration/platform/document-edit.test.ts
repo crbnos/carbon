@@ -22,6 +22,7 @@ import {
   USER,
   seedBatch
 } from "@tests/helpers/company";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -34,6 +35,8 @@ import {
   saveDocumentEdit,
   saveDocumentTemplate
 } from "~/modules/settings/settings.server";
+// The ERP as it runs: a refused loader answers 403 in place (`loadersRefuseInPlace`).
+import "~/modules/carbon.server";
 import { saveDocumentEditRow } from "~/modules/settings/settings.service";
 import { action as templatePreview } from "~/routes/x+/templates+/$type.preview";
 import { loader as templateValues } from "~/routes/x+/templates+/$type.values";
@@ -436,14 +439,13 @@ async function previewValues(
 ) {
   const search = previewId ? `?previewId=${previewId}` : "";
   try {
-    const result = (await templateValues({
-      params: { type: "salesOrder" },
-      request: new Request(
-        `http://localhost/x/templates/salesOrder/values${search}`,
-        { headers }
-      ),
-      context: {}
-    } as never)) as { data: { data: CollectedValues } };
+    const result = (await callRoute(
+      templateValues,
+      new Request(`http://localhost/x/templates/salesOrder/values${search}`, {
+        headers
+      }),
+      { params: { type: "salesOrder" } }
+    )) as { data: { data: CollectedValues } };
     return { orderNumber: result.data.data.document["order.number"] };
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;
@@ -463,8 +465,8 @@ test("a template preview on a record needs Edit on the record's own page", async
   const { headers } = await employeeSession(company, [templateEditGrant]);
 
   expect(await previewValues(headers, order.id)).toEqual({
-    status: 302,
-    location: "/x"
+    status: 403,
+    location: null
   });
   // The sample needs no record permission.
   expect(await previewValues(headers, null)).toEqual({
@@ -504,14 +506,13 @@ test("a template route answers 404 for a document type that does not exist", asy
 
   expect(
     await answeredStatus(() =>
-      templateValues({
-        params: { type: "notADocument" },
-        request: new Request(
-          "http://localhost/x/templates/notADocument/values",
-          { headers }
-        ),
-        context: {}
-      } as never)
+      callRoute(
+        templateValues,
+        new Request("http://localhost/x/templates/notADocument/values", {
+          headers
+        }),
+        { params: { type: "notADocument" } }
+      )
     )
   ).toBe(404);
 });
@@ -527,14 +528,15 @@ test("a template preview refuses a draft whose blocks are missing or not JSON", 
     form.set("theme", JSON.stringify(theme));
     form.set("settings", JSON.stringify(settings));
     return answeredStatus(() =>
-      templatePreview({
-        params: { type: "salesOrder" },
-        request: new Request(
-          "http://localhost/x/templates/salesOrder/preview",
-          { method: "POST", headers, body: form }
-        ),
-        context: {}
-      } as never)
+      callRoute(
+        templatePreview,
+        new Request("http://localhost/x/templates/salesOrder/preview", {
+          method: "POST",
+          headers,
+          body: form
+        }),
+        { params: { type: "salesOrder" } }
+      )
     );
   };
 

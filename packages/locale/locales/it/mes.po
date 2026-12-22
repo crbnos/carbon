@@ -3947,11 +3947,20 @@ msgstr "Avvia correzione"
 msgid "Start Job"
 msgstr "Avvia ordine di produzione"
 
+msgid "Start Labor"
+msgstr "Avvia manodopera"
+
+msgid "Start Machine"
+msgstr "Avvia macchina"
+
 msgid "Start maintenance"
 msgstr "Avvia manutenzione"
 
 msgid "Start or pause the operation"
 msgstr "Avvia o sospendi l'operazione"
+
+msgid "Start Setup"
+msgstr "Avvia attrezzaggio"
 
 msgid "Start work"
 msgstr "Inizia lavoro"
@@ -4614,9 +4623,9 @@ msgstr "Firma caricata"
 msgid "Uploaded: {0}"
 msgstr "Caricato: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Caricamento di {0}"
 

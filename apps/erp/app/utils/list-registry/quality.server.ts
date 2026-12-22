@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   GAUGE_CALIBRATION_RECORDS_PAGING,
   GAUGE_TYPES_PAGING,
@@ -36,28 +37,28 @@ import { searchList } from "./index.server";
 
 export const issuesList = searchList({
   key: "issues",
-  gate: { "quality.issues": "View" },
+  gate: Permissions.Quality.Issues.View,
   paging: ISSUES_PAGING,
   service: getIssues
 });
 
 export const qualityActionsList = searchList({
   key: "quality-actions",
-  gate: { "quality.actions": "View" },
+  gate: Permissions.Quality.Actions.View,
   paging: QUALITY_ACTIONS_PAGING,
   service: getQualityActions
 });
 
 export const gaugeCalibrationRecordsList = searchList({
   key: "gauge-calibration-records",
-  gate: { "quality.records": "View" },
+  gate: Permissions.Quality.Records.View,
   paging: GAUGE_CALIBRATION_RECORDS_PAGING,
   service: getGaugeCalibrationRecords
 });
 
 export const qualityDocumentsList = searchList({
   key: "quality-documents",
-  gate: { "quality.qualityDocuments": "View" },
+  gate: Permissions.Quality.QualityDocuments.View,
   paging: QUALITY_DOCUMENTS_PAGING,
   service: getQualityDocuments,
   exportValues: {
@@ -70,21 +71,21 @@ export const qualityDocumentsList = searchList({
 
 export const gaugesList = searchList({
   key: "gauges",
-  gate: { "quality.gauges": "View" },
+  gate: Permissions.Quality.Gauges.View,
   paging: GAUGES_PAGING,
   service: getGauges
 });
 
 export const gaugeTypesList = searchList({
   key: "gauge-types",
-  gate: { "quality.gaugeTypes": "View" },
+  gate: Permissions.Quality.GaugeTypes.View,
   paging: GAUGE_TYPES_PAGING,
   service: getGaugeTypes
 });
 
 export const inspectionPlansList = searchList({
   key: "inspection-plans",
-  gate: { "quality.inspectionPlans": "View" },
+  gate: Permissions.Quality.InspectionPlans.View,
   paging: INSPECTION_PLAN_PARTS_PAGING,
   service: getInspectionPlanParts,
   // The column joins the plans' names; the view's `planNames` is for search.
@@ -97,7 +98,7 @@ export const inspectionPlansList = searchList({
 
 export const inspectionsList = searchList({
   key: "inspections",
-  gate: { "quality.inspections": "View" },
+  gate: Permissions.Quality.Inspections.View,
   paging: INSPECTIONS_PAGING,
   service: getInspections,
   params: { status: "status", source: "source" },
@@ -118,28 +119,28 @@ export const inspectionsList = searchList({
 
 export const issueTypesList = searchList({
   key: "issue-types",
-  gate: { "quality.issueTypes": "View" },
+  gate: Permissions.Quality.IssueTypes.View,
   paging: ISSUE_TYPES_PAGING,
   service: getIssueTypes
 });
 
 export const issueWorkflowsList = searchList({
   key: "issue-workflows",
-  gate: { "quality.issueWorkflows": "View" },
+  gate: Permissions.Quality.IssueWorkflows.View,
   paging: ISSUE_WORKFLOWS_PAGING,
   service: getIssueWorkflows
 });
 
 export const requiredActionsList = searchList({
   key: "required-actions",
-  gate: { "quality.actionTypes": "View" },
+  gate: Permissions.Quality.ActionTypes.View,
   paging: REQUIRED_ACTIONS_PAGING,
   service: getRequiredActions
 });
 
 export const risksList = searchList({
   key: "risks",
-  gate: { "quality.risks": "View" },
+  gate: Permissions.Quality.Risks.View,
   paging: RISKS_PAGING,
   service: getRisks,
   exportNames: {

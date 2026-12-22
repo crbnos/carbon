@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type {
   ContractFinancingEventRow,
   ContractFinancingRow
@@ -65,9 +66,10 @@ const SECTION_3: Sf1443Line[] = [
  * request, or the events and values of a performance-based payment request.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "sales.serviceContracts": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.View
+  );
   const { requestId } = params;
   if (!requestId) throw new Error("Could not find the request");
 

@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -15,9 +16,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "accounting.taxRegistrations": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.TaxRegistrations.View
+  );
 
   const { taxRegistrationId } = params;
   if (!taxRegistrationId) throw notFound("taxRegistrationId not found");

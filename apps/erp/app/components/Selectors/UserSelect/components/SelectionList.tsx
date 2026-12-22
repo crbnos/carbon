@@ -14,8 +14,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { LuListPlus, LuX } from "react-icons/lu";
 import { Avatar } from "~/components";
-import useUserSelectContext from "../provider";
-import { isGroup } from "../useUserSelect";
+import useUserSelectContext from "~/components/Selectors/UserSelect/provider";
+import { isGroup } from "~/components/Selectors/UserSelect/useUserSelect";
 
 const SelectionList = () => {
   const { t } = useLingui();

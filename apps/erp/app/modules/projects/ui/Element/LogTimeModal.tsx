@@ -31,8 +31,8 @@ import {
 } from "~/components/Form";
 import { useCompanyToday } from "~/hooks";
 import { useSettings } from "~/hooks/useSettings";
+import { logTimeValidator } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";
-import { logTimeValidator } from "../../projects.models";
 
 type LogTimeModalProps = {
   open?: boolean;

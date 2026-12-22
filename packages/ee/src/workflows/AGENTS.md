@@ -69,8 +69,6 @@ Zod unions here stay flat. The ERP is near the compiler's instantiation limit, s
 
 ## Design records
 
-- Schema, validator, runtime: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`
-- Actions and operations: `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
 - Catalog: `packages/ee/src/workflows/docs/workflow-event-catalog.md`
 - Matcher and trigger rows: `packages/jobs/src/workflows/docs/workflow-matcher.md`
 - Engine: `packages/jobs/src/workflows/docs/workflow-engine.md`

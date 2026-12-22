@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { generateEliminations } from "~/modules/accounting/accounting.service";
@@ -20,7 +21,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // runs under their own RLS and cannot post eliminations for a foreign group.
   const { client, companyGroupId, userId } = await authorize(
     request,
-    { "accounting.intercompany": "Create" },
+    Permissions.Accounting.Intercompany.Create,
     { bypassRls: true }
   );
 

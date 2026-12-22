@@ -43,15 +43,21 @@ import { ConfirmDelete } from "~/components/Modals";
 import { MoveToSubmenu } from "~/components/MoveToSubmenu";
 import { useDateFormatter } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import { path } from "~/utils/path";
 import {
   KANBAN_CARD_SHELL,
   type SortableCardProps,
   sortableCardProps
-} from "../cardShell";
-import { useKanban } from "../context/KanbanContext";
-import { DUE_URGENCY_BORDER, getBatchDueUrgency } from "../dueUrgency";
-import type { BatchItem, OperationItem } from "../types";
+} from "~/modules/production/ui/Schedule/Kanban/cardShell";
+import { useKanban } from "~/modules/production/ui/Schedule/Kanban/context/KanbanContext";
+import {
+  DUE_URGENCY_BORDER,
+  getBatchDueUrgency
+} from "~/modules/production/ui/Schedule/Kanban/dueUrgency";
+import type {
+  BatchItem,
+  OperationItem
+} from "~/modules/production/ui/Schedule/Kanban/types";
+import { path } from "~/utils/path";
 import { CardMaterialChips, CardSummaryRows } from "./CardSummaryRows";
 
 // The order a batch summary reports its members' statuses in: the most "live"

@@ -7,10 +7,9 @@
  * Pure functions — no DB access, no writes, no conflict flags.
  *
  * Revives origin/main's `BackwardSchedulingStrategy` walk as a TARGET
- * calculator (spec .ai/specs/2026-08-15-dual-dates-due-vs-projected.md):
- * reverse topological order from the job's due date, each operation due at the
- * earliest dependent constraint (dependent's need-by start minus that
- * dependent's `operationLeadTime`), with three changes from main:
+ * calculator: reverse topological order from the job's due date, each operation
+ * due at the earliest dependent constraint (dependent's need-by start minus
+ * that dependent's `operationLeadTime`), with three changes from main:
  *
  * 1. Real day lengths — duration-in-days uses the work center's calendar
  *    (`calendarHoursPerDay`), not a hardcoded 8h business day, and the

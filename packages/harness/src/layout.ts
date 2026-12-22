@@ -9,22 +9,20 @@ import { join, resolve } from "node:path";
  * here — nothing else in the harness should hardcode `.ai/runs/...`.
  *
  *   .ai/runs/<id>/        one loop run's artifacts
- *     binding.loop.md     the binding the run was driven from          — COMMITTED
- *     ledger.jsonl        append-only per-iteration record             — COMMITTED
- *     outcome.json        the final LoopOutcome (machine-readable)     — COMMITTED
- *     run.log.jsonl       full event log (verbose, ephemeral)          — GITIGNORED
- *     screenshots/        behavior-gate captures (ephemeral)           — GITIGNORED
+ *     binding.loop.md     the binding the run was driven from
+ *     ledger.jsonl        append-only per-iteration record
+ *     outcome.json        the final LoopOutcome (machine-readable)
+ *     run.log.jsonl       full event log (verbose)
+ *     screenshots/        behavior-gate captures
  *
- * Durable files (binding, ledger, outcome) are committed back to main after
- * each build so any agent can inspect history and resume partial work without
- * needing the original worktree. Volatile files (run.log, screenshots) are
- * gitignored to keep the product tree clean.
+ * `.ai/` is git-ignored, so all of it stays in the worktree: a run resumes only
+ * where its `outcome.json` is, and `git add -A` never commits these files.
  *
- * `.ai/runs/` also holds committed markdown run logs from the plan/execute
- * skills — `pruneRuns` (see runs.ts) has one place to GC.
+ * `.ai/runs/` also holds the markdown run logs of the skills — `pruneRuns` (see
+ * runs.ts) has one place to GC.
  */
 
-/** Repo-relative root for ephemeral per-run artifacts (directories gitignored). */
+/** Repo-relative root for per-run artifacts (git-ignored). */
 export const RUNS_DIR = ".ai/runs";
 
 /** Absolute dir holding one run's artifacts. */

@@ -4,13 +4,14 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "inventory.inventoryCount": "Full" });
+  await authorize(request, Permissions.Inventory.InventoryCount.Full);
   return redirect(path.to.inventoryCounts);
 }
 

@@ -15,7 +15,7 @@ cd packages/lib && pnpm exec vitest list src/production
 cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.ts
 ```
 
-- The ERP side of a unit hold and of a receipt: `tests/integration/production/job-receipt-unit-hold.test.ts`, `tests/integration/production/job-wip-disposition.test.ts`.
+- The ERP side of a unit hold and of a receipt: `job-receipt-unit-hold.test.ts`, `job-wip-disposition.test.ts` in `tests/integration/production/`.
 - There are no browser tests for the MES.
 
 ## Rules no test proves yet
@@ -25,24 +25,25 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
-- Only an inventory editor delivers, closes or dismisses a material request (a dismissal needs a reason); its requester may only cancel their own open one, from Need material (`apps/mes/app/routes/x+/line-feed.$materialRequestId.resolve.tsx`, `line-feed.$materialRequestId.dismiss.tsx`, `material-request.$materialRequestId.cancel.tsx`). These routes are the only check: they close a request as the service role, because no API caller may update one (RLS refuses it, `tests/integration/sql/authz-fixes.test.sql`). The board keeps closed requests under its Resolved, Dismissed and Cancelled tabs (`material-requests.tsx`).
+- Only an inventory editor delivers, closes or dismisses a material request (a dismissal needs a reason); its requester may only cancel their own open one (`x+/line-feed.$materialRequestId.resolve.tsx`, `…dismiss.tsx`, `material-request.$materialRequestId.cancel.tsx`). Dismiss and cancel are the only check: they close it as the service role, since RLS refuses every API caller.
+- A completion posts its backflush `issue` as the system once the Complete gate passed (`completeOperationQuantity`); every other write posts as the operator.
 
 ## Where to start reading
 
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
-- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`). Start gates: `apps/mes/app/components/JobOperation/docs/start-gates.md`.
-- What delivering a material request does (issue to its line, add an extra part, only bring it, or close it): `materialRequestDelivery` (`packages/database/src/material-request.ts`). The ERP posting follows it, and the MES loaders send its answer as `delivery`, so a screen only shows it. Its tests list the rules. A serial or batch request names the unit the operator has open (`parentTrackedEntityId`, set by `apps/mes/app/routes/x+/material-request.new.tsx` through `resolveWorkUnit`; none on a batched run): the feeder scans its lots (`LotDelivery.tsx`) and delivering consumes them into that unit, so the station scans nothing. A request with no unit stays bring. The dialogs live at page level, and why: `apps/mes/app/components/MaterialRequest/MaterialRequestActions.tsx`.
+- Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`packages/lib/src/production/timer.ts`); their only page check is `timerStartPermission`, `timerEndPermission`. Start gates: `apps/mes/app/components/JobOperation/docs/start-gates.md`.
+- Delivering a material request (issue to its line, add an extra part, only bring it, or close it): `materialRequestDelivery` (`packages/database/src/material-request.ts`), decided on the server and sent by the loaders as `delivery`. A serial or batch request names the operator's open unit (`parentTrackedEntityId`, from `resolveWorkUnit` in `material-request.new.tsx`; none on a batched run): the feeder scans its lots (`LotDelivery.tsx`) and delivering consumes them into it. A request with no unit stays bring. The dialogs live at page level (`MaterialRequestActions.tsx`), so one stays open and says what happened when realtime closes it.
 - Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
 - One serial unit's records from every operation: `getUnitStepRecords` (`operations.service.ts`), shown by `UnitStepRecordsModal`.
 - Partial ID tags: `apps/mes/app/components/JobOperation/docs/partial-id-tags.md`.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Issue lots: `getIssueLotsForItem`.
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
-- The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard`, `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
+- The line feed: `getLineFeed`, `buildStationBoard`, `buildLaneBoard` (`apps/mes/app/services/inventory.service.ts`, `line-feed.ts`).
 
 ## Domain terms
 
-- Floor gate — an operation is on the floor while its batch is Active or Completing, or, with no batch, while its job is in `activeJobStatuses`. The loaders and every Start check it (`floorCheck`) before a timer opens; End is never gated. Outside Processing is never on the floor.
+- Floor gate — an operation is on the floor while its batch is Active or Completing, or, with no batch, while its job is in `activeJobStatuses`. The loaders and every Start check it (`floorCheck`) before a timer opens. Outside Processing is never on the floor.
 - Held unit — the unit on the operator's screen. On a later operation of a serial part every write names a unit the operator picked or scanned; a unit in the URL alone is not held.
 - Resolver modes — `require` (a write), `advance` (a kanban scan), `optional` (a timer), `member` (a write about a finished unit: quality issue, unconsume, part scrap), `claim` (a traveler claim).
 - Quality hold — with `holdUnitsWithOpenIssues` on, a serial unit an open issue links is "on hold", never "held". A write that names it is refused; "the next unit" skips it. After the issue closes, `unitQualityHold` keeps only units on Scrap and Return to Supplier rows blocked.
@@ -50,36 +51,28 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Planned merge — a batch with `mergeOutput` gives every member's lot the batch's `outputLotNumber`, then merges them.
 - Traveler — a unit label's QR holds `/x/traveler/<id>`. Scans compare the path only, because a label keeps the origin it was printed from.
 - Required scans — `requireTrackedMaterialsIssued`: a unit is not completed while its serial or batch materials are short.
-- Ability gate — the process's `abilityPolicy`. Warn shows a banner; Block disables production work.
+- Ability gate — the process's `abilityPolicy`: Warn shows a banner, Block disables production work.
+- Route gate — what an MES route passes `authorize`, from `@carbon/api/postings`: `postingGate(name, value)` per posting and timer it runs, in `Permissions.all`, or a constant for a write no posting covers (`jobCompletePermission`: `complete.tsx`, the kanban card `end.$operationId.tsx`). `{}`: reads and writes no page owns, the reason beside it.
 - Line feed need — a station's colour: short (no stock at this location), bring, waiting (made upstream), ready, idle. Stock at another location is never counted.
 
 ## Never
 
 - Write a serial unit from an MES route or service without `resolveWorkUnit`, unless the function is in `UNIT_WRITE_ALLOW_LIST` with its reason. The `mes-unit-write-resolves-unit` check fails it.
-- Gate a timer End, on the floor rule or any other.
+- Gate a timer End on the floor rule. Closing a timer is never blocked.
+- Hand-write a posting's page gate in a route, or check it again in a service (`holdsGate`): take it from `postingGate`. A one-shot write (a disposition) pre-checks every posting it runs.
 - Render `Controls` twice. It owns the start/stop form; the layout moves it with CSS.
 - Change the step upload path without `parseJobFilePath`, which gates the customer portal's file route.
 - Redirect from `batch.$batchId.complete.tsx`. Its own writes revalidate the page mid-action and React Router drops the redirect; it returns `completed`, and `JobOperation` navigates when the fetcher settles.
 
 ## How it connects
 
-- production (ERP) — the API runs the same timer (`@carbon/lib/production/timer`). Completion, scrap and rework post through the ERP's postings.
+- production (ERP, `apps/erp/app/modules/production/AGENTS.md`) — the API runs the same timer. Completion, scrap and rework post through the ERP's postings.
 - quality — the inspection view decides Job Operation lots; see `apps/erp/app/modules/quality/docs/inspection-system.md`. Issues hold units; see `apps/erp/app/modules/quality/docs/issue-module.md`.
 - inventory — material issue, picking lists, stock transfers for the line feed.
 - traceability — `getTravelerTarget`; see `apps/erp/app/modules/inventory/docs/traceability-model.md`.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=mes
-```
-
 ## Design records
 
-- Unit quality hold: `.ai/specs/implemented/2026-11-23-unit-quality-hold.md`
-- Scrap: `.ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md`
-- Picked material return: `.ai/specs/implemented/2026-08-04-picked-material-return-timing.md`
-- Line feed lanes: `.ai/specs/implemented/2026-11-16-line-feed-lanes.md`
 - Production module: `apps/erp/app/modules/production/AGENTS.md`
 
 ## Code outside this folder

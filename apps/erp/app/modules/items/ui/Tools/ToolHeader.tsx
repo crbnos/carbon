@@ -5,11 +5,11 @@
 import { Trans } from "@lingui/react/macro";
 import { useParams } from "react-router";
 import { useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
-import type { Tool } from "../../types";
+import type { Tool } from "~/modules/items/types";
 import ItemRecordHeader, {
   type ItemSupersession
-} from "../Item/ItemRecordHeader";
+} from "~/modules/items/ui/Item/ItemRecordHeader";
+import { path } from "~/utils/path";
 import { useToolNavigation } from "./useToolNavigation";
 
 const ToolHeader = () => {

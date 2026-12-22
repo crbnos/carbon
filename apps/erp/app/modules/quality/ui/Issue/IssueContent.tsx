@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import {
   Card,
@@ -61,7 +62,7 @@ export function IssueContent({
         </CardHeader>
 
         <CardContent>
-          {permissions.has({ "quality.issues": "Edit" }) && !isDisabled ? (
+          {permissions.has(Permissions.Quality.Issues.Edit) && !isDisabled ? (
             <Editor
               label={title}
               initialValue={(content ?? {}) as JSONContent}

@@ -26,12 +26,18 @@ import {
   useWorkflowCatalog,
   useWorkflowLabel,
   workflowFieldHelp
-} from "../../catalog";
-import { useBuilderStore } from "../../context";
-import { ValueField } from "../../fields/ValueField";
-import { issueForField, partIssuesForField } from "../../issues";
-import { useComputeBatchInput } from "../../useDefinition";
-import { FormStack, Section } from "../layout";
+} from "~/modules/workflows/ui/Builder/catalog";
+import {
+  FormStack,
+  Section
+} from "~/modules/workflows/ui/Builder/config/layout";
+import { useBuilderStore } from "~/modules/workflows/ui/Builder/context";
+import { ValueField } from "~/modules/workflows/ui/Builder/fields/ValueField";
+import {
+  issueForField,
+  partIssuesForField
+} from "~/modules/workflows/ui/Builder/issues";
+import { useComputeBatchInput } from "~/modules/workflows/ui/Builder/useDefinition";
 import type { NodeFormProps } from "./index";
 
 // ── OperationPicker ───────────────────────────────────────────────────────────

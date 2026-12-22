@@ -2433,6 +2433,12 @@ msgstr "Bir satın alma siparişinin etiketleri değiştirildi"
 msgid "A purchase order's type changes"
 msgstr "Bir satın alma siparişinin türü değiştirildi"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Bir kalite sorunu — kaydedilen bir sapma izni veya kusur, yapılandırılabilir araştırma ve eylem görevleri iş akışı ile."
 
@@ -20374,6 +20380,9 @@ msgstr "Gerek duyulan hedef"
 msgid "Needed {0}"
 msgstr "Gerekli {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "İhtiyaç tarihi"
 
@@ -21063,6 +21072,9 @@ msgstr "Henüz {0} yok"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Bu lokasyonda {departmentName} departmanı için planlanan iş yok."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Henüz {title} yok"
@@ -25898,6 +25910,9 @@ msgstr "Satın alma siparişi ID"
 msgid "Purchase Order ID"
 msgstr "Satın Alma Siparişi Numarası"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "Satın Alma Siparişi Kalemi"
 
@@ -25948,6 +25963,9 @@ msgstr "Satın Alma Miktarı"
 
 msgid "Purchase receipts"
 msgstr "Satın alma mal kabulü"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Satın alma iadesi"
@@ -27714,6 +27732,9 @@ msgstr "İncelenen anlık görüntüyü, İş emrinin mevcut verileriyle değiş
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF'yi değiştirmek bu belgede tüm balon yerleştirmelerini kaldırır. Özellik satırları ve değerleri kalır; yeni çizimde tekrar balon yerleştirebilirsiniz."
+
+msgid "Replenish"
+msgstr "İkmal et"
 
 msgid "Replenishment"
 msgstr "Yenileştirme"
@@ -36900,9 +36921,9 @@ msgstr "Yüklenildi: {0}"
 msgid "Uploading"
 msgstr "Yükleniyor"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Yükleniyor {0}"
 
@@ -38793,7 +38814,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Henüz hiç ilgili kişi oluşturmadınız."
 
 msgid "You haven't requested anything yet"
-msgstr "Henüz hiçbir şey talep etmediniz"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Birimi defterlerinizde tutarsınız ve amorti edersiniz. Kira, kazanıldığı için hasılatdır."

@@ -13,7 +13,9 @@ import {
   batchOperationsInput,
   completeIssueWithDispositionInput,
   createInput,
+  MES_POSTING_PERMISSIONS,
   issueInput,
+  ownTimeRule,
   postInventoryAdjustmentInput,
   postMaintenanceEventInput,
   postPickingInput,
@@ -42,10 +44,12 @@ import * as shared from "./shared/shared.service";
 import { invokePosting } from "./shared/shared.service";
 
 /**
- * The permission each posting checks a caller's client against. Checked by
+ * The permission each posting checks a caller's client against; one MES calls
+ * is the very rule MES gates its route with. Checked by
  * `apps/erp/app/modules/shared/shared.posting-permissions.test.ts`.
  */
 export const postingPermissions = {
+  ...MES_POSTING_PERMISSIONS,
   "post-sales-invoice": invoicing.postSalesInvoicePermission,
   "post-purchase-invoice": invoicing.postPurchaseInvoicePermission,
   "post-receipt": inventory.postReceiptPermission,
@@ -64,22 +68,13 @@ export const postingPermissions = {
   "propose-revenue-recognition-run":
     accounting.proposeRevenueRecognitionRunPermission,
   "post-project-burden": projects.postProjectBurdenPermission,
-  issue: inventory.issueMaterialPermission,
   "post-picking": inventory.postPickingPermission,
-  "post-production-event": production.postProductionEventPermission,
-  "post-maintenance-event": resources.postMaintenanceEventPermission,
-  "post-service-job": service.postServiceJobPermission,
-  "post-inventory-adjustment": inventory.postInventoryAdjustmentPermission,
   create: shared.createDocumentPermission,
-  "batch-operations": production.batchOperationPermission,
-  recalculate: production.recalculateRequirementsPermission,
-  "trigger-rework": production.triggerReworkPermission,
-  "trigger-correction": production.triggerCorrectionPermission,
-  "reject-inspection": quality.rejectInspection.permission,
   "complete-issue-with-disposition":
     qualityService.completeIssueWithDispositionPermission,
-  "save-timesheet-entry": projects.saveTimesheetEntryPermission,
-  "submit-timesheet-week": projects.submitTimesheetWeekPermission,
+  // Your own time needs company membership, as the ERP's My Time has it.
+  "save-timesheet-entry": ownTimeRule(projects.saveTimesheetEntryPermission),
+  "submit-timesheet-week": ownTimeRule(projects.submitTimesheetWeekPermission),
   "post-timesheet": projects.postTimesheetPermission
 };
 

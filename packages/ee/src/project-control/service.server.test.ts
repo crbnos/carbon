@@ -2,8 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { EntitlementError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
-import { EntitlementError } from "../entitlements.server";
 import {
   type EarnedValueElement,
   parseEarnedValueBaseline
@@ -16,14 +16,14 @@ import {
 } from "./service.server";
 
 // This file runs in the Community edition, where no company has the feature.
-// Neither handle can answer, so a read fails the test. With the feature:
+// The handle cannot answer, so a read fails the test. With the feature:
 // tests/integration/projects/project-control-budget.ee.test.ts.
 describe("without Government Contracting", () => {
   const unused = {} as never;
 
   it("a company that lost the feature still saves its charges", async () => {
     expect(
-      await checkBudgetAvailability(unused, unused, {
+      await checkBudgetAvailability(unused, {
         companyId: "c1",
         source: "purchase",
         charges: [{ projectId: "p1", projectElementId: "e1", amount: 1500 }]
@@ -33,7 +33,7 @@ describe("without Government Contracting", () => {
 
   it("the actual cost export is refused", async () => {
     await expect(
-      buildAcwpExport(unused, unused, {
+      buildAcwpExport(unused, {
         companyId: "c1",
         accountingPeriodId: "ap1"
       })
@@ -175,7 +175,7 @@ describe("computeProjectEarnedValue", () => {
       bac: 10000,
       bcws: 5000,
       bcwp: 5000,
-      // ACWP is the direct cost of the subtree; burden stays out (C3).
+      // ACWP is the direct cost of the subtree; burden stays out.
       acwp: 4000,
       acwpHours: 40,
       baselineId: "pb1"

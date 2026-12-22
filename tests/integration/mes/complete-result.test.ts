@@ -148,7 +148,6 @@ async function setUp(client: Client, company: Company, tracking: Tracking) {
         {
           companyId: company.companyId,
           userId: USER,
-          permissions: {},
           request: form({
             jobOperationId: operation.operationId,
             ...operation.tracking,

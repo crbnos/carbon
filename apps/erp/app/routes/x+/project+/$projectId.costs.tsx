@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import {
@@ -32,9 +33,10 @@ import { getDatabaseClient } from "~/services/database.server";
 const logger = getLogger("erp", "project-costs");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");
@@ -170,7 +172,7 @@ async function loadEarnedValue(args: {
   // and only then does a company without the feature see its upgrade row.
   if (!hasControlAccount) return null;
   if (
-    !(await companyHasFeature(client, companyId, {
+    !(await companyHasFeature(companyId, {
       feature: "GOVERNMENT_CONTRACTING"
     }))
   ) {
@@ -208,7 +210,7 @@ async function loadEarnedValue(args: {
     const asOf = datetime
       .today(await getCompanyTimeZone(client, companyId))
       .toString();
-    const live = await getEarnedValue(getDatabaseClient(), client, {
+    const live = await getEarnedValue(getDatabaseClient(), {
       companyId,
       projectId,
       asOf

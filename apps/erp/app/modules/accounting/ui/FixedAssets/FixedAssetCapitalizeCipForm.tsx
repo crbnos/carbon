@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -22,7 +23,7 @@ import type { z } from "zod";
 import { Combobox, DatePicker, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { fixedAssetCapitalizeCipValidator } from "../../accounting.models";
+import { fixedAssetCapitalizeCipValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetCapitalizeCipFormProps = {
   initialValues: z.infer<typeof fixedAssetCapitalizeCipValidator>;
@@ -120,7 +121,7 @@ const FixedAssetCapitalizeCipForm = ({
               <HStack>
                 <Submit
                   isDisabled={
-                    !permissions.has({ "accounting.assets": "Create" })
+                    !permissions.has(Permissions.Accounting.Assets.Create)
                   }
                 >
                   <Trans>Capitalize</Trans>

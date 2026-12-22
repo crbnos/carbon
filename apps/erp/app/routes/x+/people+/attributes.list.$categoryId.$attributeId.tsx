@@ -5,6 +5,7 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
@@ -15,7 +16,7 @@ import { AttributeForm } from "~/modules/people/ui/Attributes";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "people.attributes": "View" });
+  const { api } = await authorize(request, Permissions.People.Attributes.View);
 
   const { categoryId, attributeId } = params;
   if (!attributeId) throw notFound("attributeId not found");

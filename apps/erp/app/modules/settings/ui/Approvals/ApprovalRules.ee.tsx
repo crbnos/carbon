@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import {
   type ApprovalRule,
   approvalDocumentTypesWithAmounts
@@ -43,7 +44,7 @@ const ApprovalRules = memo(
     changeRequestRules = []
   }: ApprovalRulesProps) => {
     const permissions = usePermissions();
-    const canCreate = permissions.has({ "settings.approvalRules": "Edit" });
+    const canCreate = permissions.has(Permissions.Settings.ApprovalRules.Edit);
 
     // A rule's ceiling is the next-higher tier's minimum (null for the top tier).
     const nextTierFloor = useMemo(() => {

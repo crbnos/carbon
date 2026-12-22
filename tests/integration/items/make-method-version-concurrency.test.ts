@@ -296,7 +296,8 @@ test("an Onshape sync into a Draft does not change it once it is Active", async 
             defaultMethodType: "Pull from Inventory",
             data: {}
           }
-        ]
+        ],
+        createParts: false
       }
     );
     running.push(sync);

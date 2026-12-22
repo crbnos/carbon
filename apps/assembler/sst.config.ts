@@ -17,8 +17,6 @@
 //      HTTP backend behind an ALB; async submit->poll, no 15-min cap. Enabled only
 //      when ASSEMBLER_ECS_ENABLED=true ("don't scale until someone complains").
 //
-// Spec: .ai/specs/2026-07-15-assembler-deployment.md
-//
 // The Lambda + APIGW half is deploy-validated on staging. The ECS half is
 // typechecked against the generated platform types but has never been
 // deployed (gated off by default); fill the `DECISION:` markers and validate

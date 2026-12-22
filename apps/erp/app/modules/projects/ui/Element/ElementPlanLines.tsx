@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -73,10 +74,6 @@ import {
   useUser
 } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import { methodType } from "~/modules/shared/shared.models";
-import type { loader as createPurchaseOrderLineLoader } from "~/routes/x+/project+/$projectId.elements.$elementId.create-po-line";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   createJobFromMaterialValidator,
   createPurchaseOrderLineFromMaterialValidator,
@@ -85,13 +82,17 @@ import {
   projectElementLaborValidator,
   projectElementMaterialValidator,
   remainingMaterialQuantity
-} from "../../projects.models";
-import type { ProjectElementPage } from "../../projects.service";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { useElementRoutes } from "../Elements/ElementRoutes";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
+import { methodType } from "~/modules/shared/shared.models";
+import type { loader as createPurchaseOrderLineLoader } from "~/routes/x+/project+/$projectId.elements.$elementId.create-po-line";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import {
   type CostTypeFilter,
   costDescriptionKey,
@@ -241,10 +242,10 @@ export function ElementPlanLines({
   const methodLabels = useMethodTypeLabels();
   const [items] = useItems();
   const permissions = usePermissions();
-  const canCreateJob = permissions.has({ "production.jobs": "Create" });
-  const canCreatePurchaseOrderLine = permissions.has({
-    "purchasing.purchaseOrders": "Create"
-  });
+  const canCreateJob = permissions.has(Permissions.Production.Jobs.Create);
+  const canCreatePurchaseOrderLine = permissions.has(
+    Permissions.Purchasing.PurchaseOrders.Create
+  );
   const changeRequestId = useActiveChangeRequestId();
   const routes = useElementRoutes(projectId);
   const action = withChangeRequest(routes.plan(elementId), changeRequestId);

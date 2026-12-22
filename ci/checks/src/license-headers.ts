@@ -76,8 +76,8 @@ const basename = (path: string) => path.slice(path.lastIndexOf("/") + 1);
  *
  * Not listed because they are outside the walk already: untracked/ignored
  * files (build output, node_modules, react-router typegen, fonts.data.ts,
- * docs/lib/*.generated.ts, tool-metadata.json), `.ai/`, `.claude/`,
- * `.github/`, `contrib/` and `patches/`.
+ * docs/lib/*.generated.ts, tool-metadata.json), `.claude/`, `.github/`,
+ * `contrib/` and `patches/`.
  */
 export const PATH_EXCLUSIONS: readonly PathExclusion[] = [
   {

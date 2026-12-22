@@ -5,8 +5,8 @@
 import type { Database } from "@carbon/database";
 import type { PostgrestError } from "@supabase/supabase-js";
 import type { z } from "zod";
-import type { jobStatus } from "../production/production.models";
-import type { QuantityEffect } from "../shared/types";
+import type { jobStatus } from "~/modules/production/production.models";
+import type { QuantityEffect } from "~/modules/shared/types";
 import type {
   getCustomer,
   getCustomerBankAccounts,

@@ -16,12 +16,12 @@ import {
   RelatedDocumentSkeleton
 } from "~/components/DocumentPage";
 import { usePermissions, useRouteData } from "~/hooks";
+import type { DepositDocument } from "~/modules/invoicing/invoicing.models";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { CONTRACT_READ_GATE } from "~/modules/sales/sales.models";
 import RentalStatus from "~/modules/sales/ui/Rentals/RentalStatus";
 import SalesStatus from "~/modules/sales/ui/SalesOrder/SalesStatus";
 import { path } from "~/utils/path";
-import type { DepositDocument } from "../../invoicing.models";
 import {
   type SettlementRelatedItems,
   useCounterparty,

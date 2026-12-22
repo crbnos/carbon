@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Checkbox,
@@ -414,7 +415,7 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
                 ? MENU_ITEM_SHORTCUTS.view
                 : MENU_ITEM_SHORTCUTS.edit
             }
-            disabled={!permissions.has({ "inventory.receipts": "Edit" })}
+            disabled={!permissions.has(Permissions.Inventory.Receipts.Edit)}
             onClick={() => {
               navigate(
                 `${path.to.receiptDetails(row.id!)}?${params.toString()}`
@@ -427,7 +428,7 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.has({ "inventory.receipts": "Full" }) ||
+              !permissions.has(Permissions.Inventory.Receipts.Full) ||
               !!row.postingDate ||
               row.status === "Pending"
             }
@@ -465,7 +466,9 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
           updatedBy: false
         }}
         primaryAction={
-          permissions.has({ "inventory.receipts": "Create" }) && <NewReceipt />
+          permissions.has(Permissions.Inventory.Receipts.Create) && (
+            <NewReceipt />
+          )
         }
         renderContextMenu={renderContextMenu}
         title={t`Receipts`}

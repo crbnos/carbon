@@ -5,7 +5,7 @@
 import { Badge } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { Fragment, useState } from "react";
-import { humanizeField } from "../Builder/nodes/meta";
+import { humanizeField } from "~/modules/workflows/ui/Builder/nodes/meta";
 import { EntityRecordLink } from "./EntityRecordLink";
 
 const MAX_DEPTH = 5;

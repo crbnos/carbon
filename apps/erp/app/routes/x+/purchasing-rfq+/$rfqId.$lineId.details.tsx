@@ -6,6 +6,7 @@ import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -40,7 +41,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "purchasing-rfq-line-details");
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const { companyId } = await authorize(request, { "purchasing.rfqs": "View" });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.View
+  );
 
   const { rfqId, lineId } = params;
   if (!rfqId) throw new Error("Could not find rfqId");
@@ -88,12 +92,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client: viewClient } = await authorize(request, {
-    "purchasing.rfqs": "View"
-  });
-  const { client, companyId, userId } = await authorize(request, {
-    "purchasing.rfqs": "Edit"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.View
+  );
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.Edit
+  );
 
   const { rfqId, lineId } = params;
   if (!rfqId) throw new Error("Could not find rfqId");
@@ -193,7 +199,7 @@ export default function PurchasingRFQLine() {
       </DeferredFiles>
       <CadModel
         isReadOnly={
-          isReadOnly || !permissions.has({ "purchasing.rfqs": "Edit" })
+          isReadOnly || !permissions.has(Permissions.Purchasing.Rfqs.Edit)
         }
         metadata={{
           purchasingRfqLineId: line.id ?? undefined,

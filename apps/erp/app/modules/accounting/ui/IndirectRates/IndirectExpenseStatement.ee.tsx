@@ -51,7 +51,7 @@ const LINE_ORDER: Record<string, number> = {
 /**
  * The Statement of Indirect Expenses for one period, year to date: each
  * pool's account lines, the burden it carries from earlier pools, its cost,
- * base and rate, and the overhead work centers already applied (B7).
+ * base and rate, and the overhead work centers already applied.
  */
 const IndirectExpenseStatement = ({
   pools,

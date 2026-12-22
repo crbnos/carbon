@@ -2433,6 +2433,12 @@ msgstr "Теги заказа поставщику изменяются"
 msgid "A purchase order's type changes"
 msgstr "Тип заказа поставщику изменяется"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Несоответствие качества — зафиксированное разрешение на отклонение или дефект с настраиваемым рабочим процессом расследования и действенных задач."
 
@@ -20374,6 +20380,9 @@ msgstr "Целевая дата потребности"
 msgid "Needed {0}"
 msgstr "Требуется {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Нужно к"
 
@@ -21063,6 +21072,9 @@ msgstr "Пока нет {0}"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Работа отдела {departmentName} не запланирована на этой площадке."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Нет {title} ещё"
@@ -25898,6 +25910,9 @@ msgstr "ID заказа поставщику"
 msgid "Purchase Order ID"
 msgstr "ID Заказа поставщику"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "Строка Заказа поставщику"
 
@@ -25948,6 +25963,9 @@ msgstr "Кол-во покупки"
 
 msgid "Purchase receipts"
 msgstr "Поступления"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Возврат товара"
@@ -27714,6 +27732,9 @@ msgstr "Заменяет проверенный снимок текущими д
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Замена PDF удаляет все размещения выносок на этом документе. Строки характеристик и их значения остаются; вы можете разместить выноски снова на новом чертеже."
+
+msgid "Replenish"
+msgstr "Пополнить"
 
 msgid "Replenishment"
 msgstr "Пополнение"
@@ -36900,9 +36921,9 @@ msgstr "Загружено: {0}"
 msgid "Uploading"
 msgstr "Загрузка"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Загрузка {0}"
 
@@ -38792,7 +38813,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Вы еще не создали контактных лиц."
 
 msgid "You haven't requested anything yet"
-msgstr "Вы пока не создали ни одной заявки"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Вы ведете единицу в своих книгах и амортизируете ее. Аренда - это выручка по мере её получения."

@@ -3,18 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { JSONContent } from "@carbon/react";
-import type { MethodItemType, MethodType } from "../../../shared/types";
-import type { ChangeNoticeItemDiff } from "../../items.models";
+import type { ChangeNoticeItemDiff } from "~/modules/items/items.models";
 import type {
   ChangeNoticeAffectedItemWithLabel,
   getConfigurationRules,
   getMethodMaterialsByMakeMethod,
   getMethodOperationsByMakeMethodId,
   getRevisionLock
-} from "../../items.service";
-import type { getConfigurationParameters } from "../../items.utils";
-import type { MakeMethod } from "../../types";
-import type { PartPropertiesData } from "../Parts/PartProperties";
+} from "~/modules/items/items.service";
+import type { getConfigurationParameters } from "~/modules/items/items.utils";
+import type { MakeMethod } from "~/modules/items/types";
+import type { PartPropertiesData } from "~/modules/items/ui/Parts/PartProperties";
+import type { MethodItemType, MethodType } from "~/modules/shared/types";
 
 // Shared type for a change-order affected item + its CO-owned Draft make method.
 // Lives in this dedicated file (not in a component) so the sidebar, the detail

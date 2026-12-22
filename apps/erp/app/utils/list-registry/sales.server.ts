@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   CONTRACTS_PAGING,
   CUSTOMER_STATUSES_PAGING,
@@ -41,7 +42,7 @@ import { searchList } from "./index.server";
 
 export const salesOrdersList = searchList({
   key: "sales-orders",
-  gate: { "sales.salesOrders": "View" },
+  gate: Permissions.Sales.SalesOrders.View,
   paging: SALES_ORDERS_PAGING,
   service: getSalesOrders,
   params: { status: "status", customerId: "customerId" },
@@ -55,21 +56,21 @@ export const salesOrdersList = searchList({
 
 export const quotesList = searchList({
   key: "quotes",
-  gate: { "sales.quotes": "View" },
+  gate: Permissions.Sales.Quotes.View,
   paging: QUOTES_PAGING,
   service: getQuotes
 });
 
 export const salesRfqsList = searchList({
   key: "sales-rfqs",
-  gate: { "sales.rfqs": "View" },
+  gate: Permissions.Sales.Rfqs.View,
   paging: SALES_RFQS_PAGING,
   service: getSalesRFQs
 });
 
 export const salesReturnOrdersList = searchList({
   key: "sales-return-orders",
-  gate: { "sales.returns": "View" },
+  gate: Permissions.Sales.Returns.View,
   paging: SALES_RETURN_ORDERS_PAGING,
   service: getSalesReturnOrders,
   params: { status: "status", customerId: "customerId" },
@@ -82,7 +83,7 @@ export const salesReturnOrdersList = searchList({
 
 export const customersList = searchList({
   key: "customers",
-  gate: { "sales.customers": "View" },
+  gate: Permissions.Sales.Customers.View,
   paging: CUSTOMERS_PAGING,
   service: getCustomers
 });
@@ -93,7 +94,7 @@ export const customersList = searchList({
  */
 export const contractsList = searchList({
   key: "contracts",
-  gate: { "sales.serviceContracts": "View" },
+  gate: Permissions.Sales.ServiceContracts.View,
   paging: CONTRACTS_PAGING,
   service: getContracts,
   params: { billingBasis: () => "Schedule" }
@@ -101,7 +102,7 @@ export const contractsList = searchList({
 
 export const projectContractsList = searchList({
   key: "project-contracts",
-  gate: { "sales.projectContracts": "View" },
+  gate: Permissions.Sales.ProjectContracts.View,
   paging: CONTRACTS_PAGING,
   service: getContracts,
   params: { billingBasis: () => "Project" }
@@ -109,7 +110,7 @@ export const projectContractsList = searchList({
 
 export const rentalAgreementsList = searchList({
   key: "rental-agreements",
-  gate: { "sales.rentalAgreements": "View" },
+  gate: Permissions.Sales.RentalAgreements.View,
   paging: RENTAL_AGREEMENTS_PAGING,
   service: getRentalAgreements,
   exportValues: {
@@ -123,7 +124,7 @@ export const rentalAgreementsList = searchList({
  */
 export const priceListList = {
   key: "price-list",
-  gate: { "sales.priceLists": "View" },
+  gate: Permissions.Sales.PriceLists.View,
   ...PRICE_LIST_PAGING,
   query: async (
     client,
@@ -167,7 +168,7 @@ export const priceListList = {
 
 export const pricingRulesList = searchList({
   key: "pricing-rules",
-  gate: { "sales.pricingRules": "View" },
+  gate: Permissions.Sales.PricingRules.View,
   paging: PRICING_RULES_PAGING,
   service: getPricingRules,
   params: { search: (params) => params.get("search") ?? undefined },
@@ -207,35 +208,35 @@ function joinScope(...names: (string | null)[]): string {
 
 export const customerPortalsList = searchList({
   key: "customer-portals",
-  gate: { "sales.portals": "View" },
+  gate: Permissions.Sales.Portals.View,
   paging: CUSTOMER_PORTALS_PAGING,
   service: getCustomerPortals
 });
 
 export const customerStatusesList = searchList({
   key: "customer-statuses",
-  gate: { "sales.statuses": "View" },
+  gate: Permissions.Sales.Statuses.View,
   paging: CUSTOMER_STATUSES_PAGING,
   service: getCustomerStatuses
 });
 
 export const customerTypesList = searchList({
   key: "customer-types",
-  gate: { "sales.types": "View" },
+  gate: Permissions.Sales.Types.View,
   paging: CUSTOMER_TYPES_PAGING,
   service: getCustomerTypes
 });
 
 export const noQuoteReasonsList = searchList({
   key: "no-quote-reasons",
-  gate: { "sales.noQuoteReasons": "View" },
+  gate: Permissions.Sales.NoQuoteReasons.View,
   paging: NO_QUOTE_REASONS_PAGING,
   service: getNoQuoteReasons
 });
 
 export const returnReasonsList = searchList({
   key: "return-reasons",
-  gate: { "sales.returnReasons": "View" },
+  gate: Permissions.Sales.ReturnReasons.View,
   paging: RETURN_REASONS_PAGING,
   service: getReturnReasons
 });

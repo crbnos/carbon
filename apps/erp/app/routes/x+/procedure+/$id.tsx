@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -46,7 +47,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { companyId, api } = await authorize(
     request,
-    { "production.procedures": "View" },
+    Permissions.Production.Procedures.View,
     { bypassRls: true }
   );
 
@@ -140,7 +141,7 @@ function ProcedureEditor() {
   );
 
   const canEdit =
-    permissions.has({ "production.procedures": "Edit" }) &&
+    permissions.has(Permissions.Production.Procedures.Edit) &&
     loaderData?.procedure?.status === "Draft";
 
   // Mirror the live title only while editing; clear it when editing ends (e.g.

@@ -12,7 +12,9 @@ import pg from "pg";
 import { waitForPort, waitUntil } from "../helpers.js";
 import { type DbTarget, dbUrl } from "../stack.js";
 import type { StackHosts, StackMode } from "../topology.js";
+import type { Slot } from "../worktree.js";
 import { readDevJwt } from "../worktree.js";
+import { flushPermissionCache } from "./compose.js";
 import { syncWorktreeCron } from "./shared-db.js";
 
 /**
@@ -164,9 +166,12 @@ export async function applyBootstrapSql(root: string, db: DbTarget) {
  */
 export async function applyMigrations(
   root: string,
-  db: DbTarget
+  db: DbTarget,
+  /** A folder with `supabase/` holding the migrations to apply, in place of
+   *  packages/database: the test snapshot applies them a bucket at a time. */
+  { cwd = join(root, "packages/database") }: { cwd?: string } = {}
 ): Promise<{ applied: boolean }> {
-  const result = await migrateUp(root, db);
+  const result = await migrateUp(root, db, cwd);
   await grantQueueAccess(db);
   return result;
 }
@@ -202,7 +207,8 @@ async function grantQueueAccess(db: DbTarget) {
 
 async function migrateUp(
   root: string,
-  db: DbTarget
+  db: DbTarget,
+  cwd: string
 ): Promise<{ applied: boolean }> {
   const args = [
     "migration",
@@ -211,12 +217,17 @@ async function migrateUp(
     "--db-url",
     dbUrl(db, "supabase_admin")
   ];
-  const cwd = join(root, "packages/database");
 
   // Background services (PostgREST, Realtime) hold catalog locks that race
   // with CREATE POLICY / ALTER TABLE, so a deadlock is retried.
   const MAX_RETRIES = 3;
-  const execOpts = { cwd, reject: false, preferLocal: true };
+  // The CLI is packages/database's own, wherever the migrations are.
+  const execOpts = {
+    cwd,
+    reject: false,
+    preferLocal: true,
+    localDir: join(root, "packages/database")
+  };
   // Inferred from the call so `r` is the string-encoded result (not execa's
   // buffer overload) and is definitely assigned after the loop.
   let r = await execa("supabase", args, execOpts);
@@ -237,11 +248,7 @@ async function migrateUp(
       const repaired = await repairStaleMigrations(root, db);
       if (repaired > 0) {
         log.warn(`repaired ${repaired} stale migration(s) — retrying`);
-        const retry = await execa("supabase", args, {
-          cwd,
-          reject: false,
-          preferLocal: true
-        });
+        const retry = await execa("supabase", args, execOpts);
         if (retry.exitCode === 0) {
           return { applied: didApplyMigrations(retry) };
         }
@@ -265,7 +272,13 @@ async function migrateUp(
  * then the RLS policies. Every command that changes a database runs these.
  */
 export function databaseTasks(
-  stack: { root: string; db: DbTarget; mode: StackMode; hosts: StackHosts },
+  stack: {
+    root: string;
+    db: DbTarget;
+    mode: StackMode;
+    hosts: StackHosts;
+    slot: Pick<Slot, "redisDb"> | null;
+  },
   opts: {
     migrate: boolean;
     regen: boolean;
@@ -334,6 +347,22 @@ export function databaseTasks(
       title: "Sync RLS policies with the authz manifest",
       enabled: opts.migrate,
       task: () => syncAuthz(root, db)
+    },
+    {
+      // A migration can change anyone's claims and cannot reach Redis, as the
+      // deploy's permission-cache-flush job does. Directly: the slot's Redis is
+      // here, and an event would be lost while the ERP has not registered.
+      title: "Clear cached permissions",
+      enabled: opts.migrate && stack.slot !== null,
+      task: async () => {
+        if (!applied) return "no migrations applied";
+        try {
+          const flushed = await flushPermissionCache(stack.slot!.redisDb);
+          return `${flushed} cached permission sets cleared`;
+        } catch (err) {
+          return (err as Error).message;
+        }
+      }
     }
   ];
 }

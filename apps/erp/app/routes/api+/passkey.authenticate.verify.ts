@@ -92,6 +92,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
     }
 
+    // oxlint-disable-next-line carbon/route-action-shape -- a passkey belongs to a person, not to a company
     const { error: counterError } = await (serviceRole as any)
       .from("passkeyCredential")
       .update({ counter: newCounter, lastUsedAt: new Date().toISOString() })

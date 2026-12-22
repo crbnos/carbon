@@ -15,9 +15,8 @@ import { getParams, path } from "~/utils/path";
 import { startBackgroundBulkAction } from "~/utils/table-jobs.server";
 
 export async function action(args: ActionFunctionArgs) {
-  // Every matching user of the Employees list: the background job picks the
-  // active users and queues their permission update. The job checks the
-  // person subject's feature (`canRunBulkAction`).
+  // Both paths run in the background job, which writes each person in its own
+  // transaction and checks the person subject's feature (`canRunBulkAction`).
   const allMatching = (await args.request.clone().formData()).get(
     "allMatching"
   );
@@ -26,6 +25,8 @@ export async function action(args: ActionFunctionArgs) {
       args
     );
     if ("invalid" in input) return input.invalid;
+    // Every matching row: the job reads the list itself, which the operation
+    // (selected people only) cannot ask it to.
     const { ip } = originOf(args.request);
     const started = await startBackgroundBulkAction(
       args.request,
@@ -34,7 +35,7 @@ export async function action(args: ActionFunctionArgs) {
       {
         grants: input.data.grants,
         addOnly: input.data.editType === "add",
-        ...(ip ? { ip } : {})
+        ip
       }
     );
     if (started) return started;
@@ -43,11 +44,13 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(bulkPermissionsValidator).request(args);
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
-  const result = await api.users.bulkUpdatePermissions({
-    ...input.data
-  });
+  const result = await api.users.bulkUpdatePermissions(input.data);
+  // The selection posts as a navigating form, so the answer is a redirect.
   return respond(args.request, result).redirect(
     `${path.to.employeeAccounts}?${getParams(args.request)}`,
-    { message: "Updating user permissions", onError: path.to.employeeAccounts }
+    {
+      message: "Updating user permissions",
+      onError: path.to.employeeAccounts
+    }
   );
 }

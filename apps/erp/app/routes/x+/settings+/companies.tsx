@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { flags } from "@carbon/env/flags.server";
 import {
   HStack,
@@ -42,9 +43,10 @@ export const handle: Handle = {
 export const shouldRevalidate = revalidateIgnoringTabDisplay;
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyGroupId, companyId, email } = await authorize(request, {
-    "settings.companies": "View"
-  });
+  const { companyGroupId, companyId, email } = await authorize(
+    request,
+    Permissions.Settings.Companies.View
+  );
 
   // Multi-company management: Carbon staff, and the companies the
   // `multi-company-management` flag turns it on for.

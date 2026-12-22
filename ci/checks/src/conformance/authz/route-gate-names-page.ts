@@ -145,6 +145,29 @@ export const routeGateNamesPage = defineCheck({
         }
         return out;
       }
+      // `Permissions.Sales.Quotes.Edit` names `sales.quotes`;
+      // `Permissions.Documents.View` the one-page module `documents`.
+      if (node.type === "MemberExpression") {
+        const path: string[] = [];
+        let at: Argument = node;
+        while (
+          at.type === "MemberExpression" &&
+          !at.computed &&
+          at.property.type === "Identifier"
+        ) {
+          path.unshift(at.property.name);
+          at = at.object;
+        }
+        if (at.type !== "Identifier" || at.name !== "Permissions")
+          return undefined;
+        const [module, page] = path.map(
+          (name) => name.charAt(0).toLowerCase() + name.slice(1)
+        );
+        const id = [`${module}.${page}`, module].find(
+          (candidate) => candidate && isPage(candidate)
+        );
+        return id ? [id] : undefined;
+      }
       if (node.type === "ConditionalExpression") {
         const a = pagesNamed(node.consequent, constants);
         const b = pagesNamed(node.alternate, constants);

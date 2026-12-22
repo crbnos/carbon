@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import type { intercompanyTransactionStatuses } from "../../accounting.models";
+import type { intercompanyTransactionStatuses } from "~/modules/accounting/accounting.models";
 
 type IntercompanyTransactionStatusProps = {
   status?: (typeof intercompanyTransactionStatuses)[number] | null;

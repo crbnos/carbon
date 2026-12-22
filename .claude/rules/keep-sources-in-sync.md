@@ -6,15 +6,14 @@ paths:
   - "apps/**/docs/*.md"
   - "packages/**/docs/*.md"
   - "docs/**"
-  - ".ai/**"
   - "BACKWARD_COMPATIBILITY.md"
 ---
 
 # Keep docs, rules, and AGENTS.md fresh with their source of truth
 
-Applies whenever you change code or schema that a rule, an `AGENTS.md`, a product doc or a file in `.ai/` describes.
+Applies whenever you change code or schema that a rule, an `AGENTS.md` or a product doc describes.
 
-The sources of truth, highest first: the code and database schema; the product docs in `docs/`; the rules in `.claude/rules/`; the `AGENTS.md` guides and the feature guides (`docs/<feature>.md`) beside the code; `.ai/`. A lower tier describes a higher one, never the reverse. When a doc disagrees with the code, the code wins: fix the doc.
+The sources of truth, highest first: the code and database schema; the product docs in `docs/`; the rules in `.claude/rules/`; the `AGENTS.md` guides and the feature guides (`docs/<feature>.md`) beside the code. A lower tier describes a higher one, never the reverse. When a doc disagrees with the code, the code wins: fix the doc.
 
 ## Do
 
@@ -26,9 +25,8 @@ The sources of truth, highest first: the code and database schema; the product d
 - When you change a module's data model, business rules or service functions, update `apps/erp/app/modules/{name}/AGENTS.md`.
 - When you add a module or package, create its `AGENTS.md` from an existing sibling.
 - Update the root `AGENTS.md` Task Router only when a subsystem, guide or top-level rule is added or removed. It points at guides, not code.
-- Update a spec in `.ai/specs/` when the implementation diverges from it. Move it to `.ai/specs/implemented/` when done.
-- Update `.ai/ds-rules.md` when the component library adds, removes or renames a component or variant.
-- Update `.ai/docs/module-conventions.md` when the module layout conventions change.
+- When the component library adds, removes or renames a component or variant, update `.claude/skills/carbon-design/references/components.md`.
+- When the module layout conventions change, update `.claude/rules/module-files.md`.
 - For a user-facing change (a feature, workflow, field or behavior a customer sees), update its page under `docs/content/`. Use the `carbon-docs` skill and ground every claim in source, not in a rule.
 - Fix a stale reference (a file, function, table or command that no longer exists) the moment you see it.
 - Prefer deleting a wrong line to leaving it. A confidently wrong doc is worse than a missing one.
@@ -37,6 +35,7 @@ The sources of truth, highest first: the code and database schema; the product d
 
 ## Never
 
+- Never name a file under `.ai/` in code, a guide or a rule: the folder is git-ignored, so nobody else has it. Applied migrations and a few handlers in `packages/database/src/event-system/handlers/` still do, because a handler's text changes only with a migration. Remove a handler's mention in the next migration that changes it.
 - Never keep a pitfall as a note. It becomes a check, a test, or a comment beside the code.
 - Never hand-edit the `*.generated.ts` files under `docs/lib/`. `docs/scripts/generate-api-docs.mjs` writes them from the OpenAPI schema and the MCP tool metadata (`pnpm --filter docs generate:api`; `dev` and `build` run it).
 - Never copy a stale reference into a new doc.

@@ -5,18 +5,43 @@
 import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { months } from "~/modules/shared/shared.models";
 import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
-} from "../inventory/inventory.models";
-import { macrsConventions, macrsPropertyClasses } from "./accounting.utils";
+} from "~/modules/inventory/inventory.models";
+import { months } from "~/modules/shared/shared.models";
 
-export { macrsConventions, macrsPropertyClasses };
+export const macrsPropertyClasses = [
+  "3",
+  "5",
+  "7",
+  "10",
+  "15",
+  "20",
+  "27.5",
+  "39"
+] as const;
+
+export const macrsConventions = ["Half-Year", "Mid-Quarter"] as const;
+
+/**
+ * What every read of journal lines needs on top of its own page: the ledger
+ * drawers, the General Ledger, the Tie-Out's General Ledger link, a sync
+ * tie-out cell and the Production report's Lines.
+ */
+export const journalLinesReadGate = Permissions.Accounting.JournalEntries.View;
+
+/**
+ * What a close report needs. A read's gate also admits View on any other
+ * accounting page and on the item pages (`readGate`), so a close report, which
+ * reads as the system, checks this page itself.
+ */
+export const reportingViewGate = Permissions.Accounting.Reporting.View;
 
 /** Government Contracting 5a: FAR 31.201-6 allowability of an account. */
 export const accountAllowabilities = [
@@ -128,7 +153,6 @@ export const financialReportParamsValidator = z.object({
 });
 
 // -- Dimensional analytics (pivot) reports --
-// Spec: .ai/specs/implemented/2026-08-09-dimensional-pivot-reporting.md
 
 export const analyticsReportKeys = [
   "revenue",
@@ -800,11 +824,19 @@ function refinePostingYear(date: string, ctx: z.RefinementCtx) {
   if (message) ctx.addIssue({ code: "custom", message });
 }
 
+/** The `.refine` of an intercompany transaction: its debit and credit lines name two accounts. */
+export const distinctIntercompanyAccounts = {
+  check: (input: { debitAccountId: string; creditAccountId: string }) =>
+    input.debitAccountId !== input.creditAccountId,
+  params: {
+    path: ["creditAccountId"],
+    message: "Debit and credit account must be different"
+  }
+};
+
+/** The source company is the one the transaction is booked in, never an input. */
 export const intercompanyTransactionValidator = z
   .object({
-    sourceCompanyId: z
-      .string()
-      .min(1, { message: "Source company is required" }),
     targetCompanyId: z
       .string()
       .min(1, { message: "Target company is required" }),
@@ -820,20 +852,8 @@ export const intercompanyTransactionValidator = z
     postingDate: zfd.text(z.string().superRefine(refinePostingYear).optional())
   })
   .refine(
-    (data) => {
-      return data.debitAccountId !== data.creditAccountId;
-    },
-    {
-      message: "Debit and credit account must be different"
-    }
-  )
-  .refine(
-    (data) => {
-      return data.sourceCompanyId !== data.targetCompanyId;
-    },
-    {
-      message: "Source and target company must be different"
-    }
+    distinctIntercompanyAccounts.check,
+    distinctIntercompanyAccounts.params
   );
 
 export const journalEntrySourceTypes = [
@@ -1391,8 +1411,6 @@ export const cutoverAccumulatedDepreciationValidator = z.object({
   )
 });
 
-/** Journal source types that only their period run may reverse: a plain
- *  reversal would leave the revenue schedule or the assets behind. */
 /** Business refusal threshold for a journal's debits-vs-credits drift — looser
  *  than EPSILON because multi-currency entries carry real cross-rate residuals.
  *  Shared by the manual-JE validator, the period-close checklist and the
@@ -1400,11 +1418,31 @@ export const cutoverAccumulatedDepreciationValidator = z.object({
  *  unbalanced. */
 export const JOURNAL_BALANCE_TOLERANCE = 0.001;
 
-export const RUN_JOURNAL_SOURCES: Record<string, string> = {
-  "Revenue Recognition": "revenue recognition",
-  "Lease Run": "lease",
-  "Asset Depreciation": "depreciation"
-};
+/**
+ * Journal source types that only their period run may reverse: a plain
+ * reversal would leave the revenue schedule or the assets behind. `reversal`
+ * names the run in the refusal; `page` is the page whose runs post it, so a
+ * run's Documents panel names a journal only to a caller with View there.
+ */
+export const RUN_JOURNAL_SOURCES = {
+  "Revenue Recognition": {
+    reversal: "revenue recognition",
+    page: "accounting.revenueRecognition"
+  },
+  "Lease Run": { reversal: "lease", page: "accounting.leases" },
+  "Asset Depreciation": {
+    reversal: "depreciation",
+    page: "accounting.depreciation"
+  }
+} as const satisfies Record<string, { reversal: string; page: string }>;
+export type RunJournalSource = keyof typeof RUN_JOURNAL_SOURCES;
+
+/** Whether a journal's `sourceType` is one only its run may reverse. */
+export function isRunJournalSource(
+  sourceType: string | null | undefined
+): sourceType is RunJournalSource {
+  return sourceType != null && Object.hasOwn(RUN_JOURNAL_SOURCES, sourceType);
+}
 
 /**
  * The activation wizard's page, or Reporting, which still writes its moved table
@@ -1417,24 +1455,23 @@ export const accountingActivationGate = <L extends GateLevel>(level: L) =>
   ] as const;
 // -- Tax Models --
 /** Who reads tax codes: the screens whose documents pick one. */
-export const taxCodeReadersGate = [
-  { "accounting.taxCodes": "View" },
-  { "sales.customers": "View" },
-  { "sales.quotes": "View" },
-  { "sales.salesOrders": "View" },
-  { "sales.rentalAgreements": "View" },
-  { "sales.serviceContracts": "View" },
-  { "sales.projectContracts": "View" },
-  { "purchasing.suppliers": "View" },
-  { "purchasing.supplierQuotes": "View" },
-  { "purchasing.purchaseOrders": "View" },
-  { "invoicing.salesInvoices": "View" },
-  { "invoicing.purchaseInvoices": "View" },
-  { "invoicing.creditMemos": "View" },
-  { "invoicing.supplierCredits": "View" }
-] as const;
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md. Every rate is a 0..1
-// fraction, as `taxPercent` is on document lines.
+export const taxCodeReadersGate = Permissions.some(
+  Permissions.Accounting.TaxCodes.View,
+  Permissions.Sales.Customers.View,
+  Permissions.Sales.Quotes.View,
+  Permissions.Sales.SalesOrders.View,
+  Permissions.Sales.RentalAgreements.View,
+  Permissions.Sales.ServiceContracts.View,
+  Permissions.Sales.ProjectContracts.View,
+  Permissions.Purchasing.Suppliers.View,
+  Permissions.Purchasing.SupplierQuotes.View,
+  Permissions.Purchasing.PurchaseOrders.View,
+  Permissions.Invoicing.SalesInvoices.View,
+  Permissions.Invoicing.PurchaseInvoices.View,
+  Permissions.Invoicing.CreditMemos.View,
+  Permissions.Invoicing.SupplierCredits.View
+);
+// Every rate is a 0..1 fraction, as `taxPercent` is on document lines.
 
 export const taxCalculationTypes = Constants.public.Enums.taxCalculationType;
 

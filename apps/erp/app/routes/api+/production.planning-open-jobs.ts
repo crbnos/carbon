@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
@@ -38,9 +39,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const { itemId, locationId } = parsed.data;
 
-  const { client, companyId } = await authorize(request, {
-    "production.materialPlanning": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Production.MaterialPlanning.View
+  );
 
   const jobs = await getPlanningOpenJobs(client, {
     companyId,

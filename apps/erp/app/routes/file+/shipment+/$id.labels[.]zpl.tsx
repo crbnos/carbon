@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
 import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
 import { compareLabelItems, labelSizes } from "@carbon/utils/labels";
@@ -19,9 +20,10 @@ import {
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, role, companyId, api } = await authorize(request, {
-    "inventory.shipments": "View"
-  });
+  const { client, role, companyId, api } = await authorize(
+    request,
+    Permissions.Inventory.Shipments.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

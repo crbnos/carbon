@@ -5,15 +5,6 @@
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
 
-import type { PermissionRule } from "@carbon/api/permissions";
-import {
-  ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
   CarbonEdition,
@@ -262,6 +253,14 @@ import {
 import { patchRampSettings } from "@carbon/ee/ramp.server";
 import { resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
+import {
+  ForbiddenError,
+  InternalError,
+  NotFoundError,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
 import { isStorageNotFound } from "@carbon/files";
 import { type Events, trigger } from "@carbon/jobs";
 import {
@@ -902,7 +901,7 @@ export async function pieceConnectRefusal(
   if (!integration?.active) return "unavailable";
   if (
     !isIntegrationWhitelisted(args.integrationId) &&
-    !(await companyHasFeature(client, args.companyId, {
+    !(await companyHasFeature(args.companyId, {
       feature: "INTEGRATIONS"
     }))
   ) {
@@ -1738,7 +1737,7 @@ export async function getBaseCurrencyChangePreview(
     `.execute(db)
   ]);
   const row = counts.rows[0];
-  if (!row) throw new NotFoundRefusal({ message: "Company not found" });
+  if (!row) throw new NotFoundError({ message: "Company not found" });
   const { baseCurrencyCode, ...relabel } = row;
   return { baseCurrencyCode, blockers, ...relabel };
 }
@@ -2041,7 +2040,7 @@ export async function updateSequence(
     .eq("table", table);
 }
 
-// ── Planning ownership + tolerance (spec §P1.3 / §P1.6) ────────────────────
+// ── Planning ownership + tolerance ────────────────────
 // The responsibleEmployee ladder's configurable rungs: company default →
 // per-location → per-(location, item group). The item-group tier is
 // LOCATION-SPECIFIC, stored sparsely in itemPostingGroupResponsibility — an
@@ -2210,7 +2209,7 @@ export async function unpackBackupArchive(
       const chunks: Buffer[] = [];
       stream.on("data", (c: Buffer) => chunks.push(c));
       stream.on("error", next);
-      stream.on("end", async () => {
+      const store = async () => {
         try {
           const rel = header.name;
           // Reject path traversal; only land files inside this backup's folder.
@@ -2240,7 +2239,8 @@ export async function unpackBackupArchive(
         } catch (err) {
           next(err as Error);
         }
-      });
+      };
+      stream.on("end", () => void store());
     });
     extract.on("finish", resolve);
     extract.on("error", reject);
@@ -2268,12 +2268,11 @@ const log = getLogger("erp", "settings", "backups");
  * reach them. Shared by every backup route gate so they can never diverge.
  */
 export async function canManageBackups(
-  client: SupabaseClient<Database>,
   companyId: string,
   email: string | null | undefined
 ): Promise<boolean> {
   if (canAccessBackups(email)) return true;
-  return companyHasFeature(client, companyId, { feature: "BACKUPS" });
+  return companyHasFeature(companyId, { feature: "BACKUPS" });
 }
 
 // Server-only: enqueues the in-place restore inngest jobs and computes the
@@ -2695,15 +2694,14 @@ export async function getOeeDevicesTabData(
 const INTEGRATION_CACHE_TTL = 3600;
 const PIECE_HEALTHY_CACHE_TTL = 300;
 
+/** Call it after the write: a read in between would cache the old fields, and
+ *  they never expire. */
 export async function clearCustomFieldsCache(companyId?: string) {
   const keys = companyId ? `customFields:${companyId}:*` : "customFields:*";
-  redis.keys(keys).then(function (keys) {
-    const pipeline = redis.pipeline();
-    keys.forEach(function (key) {
-      pipeline.del(key);
-    });
-    return pipeline.exec();
-  });
+  const cached = await redis.keys(keys);
+  const pipeline = redis.pipeline();
+  for (const key of cached) pipeline.del(key);
+  await pipeline.exec();
 }
 
 export async function clearCompanyIntegrationCache(
@@ -2903,18 +2901,16 @@ export async function deleteCustomField(
   id: string,
   companyId: string
 ) {
-  try {
-    clearCustomFieldsCache(companyId);
-  } finally {
-    return requireAffected(
-      client
-        .from("customField")
-        .delete()
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
-  }
+  const result = await requireAffected(
+    client
+      .from("customField")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache(companyId);
+  return result;
 }
 
 interface CompanyIntegration {
@@ -3215,39 +3211,39 @@ export async function upsertCustomField(
         updatedBy: string;
       })
 ) {
-  try {
-    clearCustomFieldsCache();
-  } finally {
-    if ("createdBy" in customField) {
-      const sortOrders = await client
-        .from("customField")
-        .select("sortOrder")
-        .eq("table", customField.table)
-        .eq("companyId", customField.companyId);
+  if ("createdBy" in customField) {
+    const sortOrders = await client
+      .from("customField")
+      .select("sortOrder")
+      .eq("table", customField.table)
+      .eq("companyId", customField.companyId);
 
-      if (sortOrders.error) return sortOrders;
-      const maxSortOrder = sortOrders.data.reduce((max, item) => {
-        return Math.max(max, item.sortOrder);
-      }, 0);
+    if (sortOrders.error) return sortOrders;
+    const maxSortOrder = sortOrders.data.reduce((max, item) => {
+      return Math.max(max, item.sortOrder);
+    }, 0);
 
-      return client
-        .from("customField")
-        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
-        .select("id")
-        .single();
-    }
-    const { id, companyId, ...changes } = customField;
-    return requireAffected(
-      client
-        .from("customField")
-        // Not sanitized: a key left undefined is left out of the JSON, so a
-        // field the update was not given is not written.
-        .update(changes)
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const inserted = await client
+      .from("customField")
+      .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
+      .select("id")
+      .single();
+    await clearCustomFieldsCache();
+    return inserted;
   }
+  const { id, companyId, ...changes } = customField;
+  const updated = await requireAffected(
+    client
+      .from("customField")
+      // Not sanitized: a key left undefined is left out of the JSON, so a
+      // field the update was not given is not written.
+      .update(changes)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache();
+  return updated;
 }
 
 export async function updateCustomFieldsSortOrder(
@@ -3258,14 +3254,13 @@ export async function updateCustomFieldsSortOrder(
     updatedBy: string;
   }[]
 ) {
-  try {
-    clearCustomFieldsCache();
-  } finally {
-    const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
+  const results = await Promise.all(
+    updates.map(({ id, sortOrder, updatedBy }) =>
       client.from("customField").update({ sortOrder, updatedBy }).eq("id", id)
-    );
-    return Promise.all(updatePromises);
-  }
+    )
+  );
+  await clearCustomFieldsCache();
+  return results;
 }
 
 export type IntegrationHealthStatus =
@@ -3918,7 +3913,7 @@ export function nothingSent(
   input: object
 ): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? new ValidationRefusal({ message: "Send at least one setting to change" })
+    ? new ValidationError({ message: "Send at least one setting to change" })
     : null;
 }
 
@@ -3936,7 +3931,7 @@ export async function refuseUnlessCarbonStaff(
   ctx: ServiceContext
 ): Promise<ServiceError | null> {
   if (ctx.actor.type !== "user") {
-    return new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+    return new ForbiddenError({ message: SANDBOX_STAFF_ONLY });
   }
   const user = await ctx.asSystem.supabase
     .from("user")
@@ -3944,14 +3939,14 @@ export async function refuseUnlessCarbonStaff(
     .eq("id", ctx.actor.userId)
     .single();
   if (user.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the user",
       cause: user.error
     });
   }
   return isInternalEmail(user.data.email)
     ? null
-    : new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+    : new ForbiddenError({ message: SANDBOX_STAFF_ONLY });
 }
 
 /**
@@ -3987,7 +3982,7 @@ export async function saveCompanySandbox(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? new InternalFailure({ message: failure, cause: error }) : null;
+  return error ? new InternalError({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4010,7 +4005,7 @@ export async function saveCompanySettings(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? new InternalFailure({ message: failure, cause: error }) : null;
+  return error ? new InternalError({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4317,7 +4312,7 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the timekeeping settings",
       cause: current.error
     });
@@ -4328,7 +4323,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "DCAA mode needs the certification text for exempt staff"
     });
   }
@@ -4337,7 +4332,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "DCAA mode needs the certification text for non-exempt staff"
     });
   }
@@ -4356,7 +4351,7 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to check the projects' cost objectives",
       cause: missing.error
     });
@@ -4370,7 +4365,7 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return new RuleRefusal({
+    return new RuleError({
       message: `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
@@ -4405,7 +4400,7 @@ export async function refuseBaseCurrencyChange(
     companyId
   );
   if (blockers.length === 0) return null;
-  return new RuleRefusal({
+  return new RuleError({
     message: `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
@@ -4416,7 +4411,7 @@ export async function refuseBaseCurrencyChange(
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
 ): Promise<ServiceError | null> {
-  const refused = new ForbiddenRefusal({
+  const refused = new ForbiddenError({
     message: "Managing companies is not available to this account"
   });
   if (ctx.actor.type !== "user") return refused;
@@ -4463,7 +4458,7 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create headquarters location",
       cause: headquarters.error
     });
@@ -4477,7 +4472,7 @@ export async function createHeadquarters(
     locationId: headquarters.data.id
   });
   if (job.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create employee job record",
       cause: job.error
     });
@@ -4533,7 +4528,7 @@ export async function saveIntegrationMetadata(
     updatedBy: ctx.auditUserId
   });
   if (update.error)
-    return new InternalFailure({ message: failure, cause: update.error });
+    return new InternalError({ message: failure, cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }
@@ -4599,10 +4594,6 @@ export const seedCompanyInput = z.object({
   identityOnly: z.boolean().optional()
 });
 
-export const seedCompanyPermission = "system" satisfies PermissionRule<
-  z.output<typeof seedCompanyInput>
->;
-
 /** Seeds a new company's reference data, groups and admin link, in one transaction. */
 export async function seedCompany(
   ctx: ServiceContext,
@@ -4623,8 +4614,7 @@ export async function seedCompany(
 
   const company = await single(db, "company", { id: companyId });
   if (company.error) throw new Error(company.error.message);
-  if (!company.data)
-    throw new NotFoundRefusal({ message: "Company not found" });
+  if (!company.data) throw new NotFoundError({ message: "Company not found" });
 
   // Idempotency guard. The whole seed runs in a single transaction, so a
   // committed run has inserted `userToCompany(userId, companyId)`. A caller
@@ -5091,7 +5081,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
+      // Posted.
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.

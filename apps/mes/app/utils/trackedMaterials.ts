@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { TrackedActivityAttributes } from "@carbon/utils/types";
+
 export type BatchRow = { index: number; id: string; quantity: number };
 export type SerialRow = { index: number; id: string };
 
@@ -71,4 +73,22 @@ export function removeRow<Row extends { index: number }>(
   return shown
     .filter((row) => row.index !== index)
     .map(({ index: _index, ...row }) => row);
+}
+
+/**
+ * The parts inside a unit that were consumed on this job material. One item
+ * can be on several lines, and a give-back or a scrap is booked against the
+ * line it is opened from. An old record that names no line shows on each.
+ */
+export function inputsOfMaterial<Input extends { activityAttributes: unknown }>(
+  inputs: Input[],
+  materialId: string | null | undefined
+): Input[] {
+  if (!materialId) return [];
+  return inputs.filter((input) => {
+    const line = (
+      input.activityAttributes as TrackedActivityAttributes | null
+    )?.["Job Material"];
+    return !line || line === materialId;
+  });
 }

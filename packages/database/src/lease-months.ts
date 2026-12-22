@@ -89,7 +89,7 @@ export function leaseMonthShare(
   );
 }
 
-/** The whole-month point `k` a payment row sits at (plan decision P4). */
+/** The whole-month point `k` a payment row sits at. */
 export function paymentMonthIndex(
   row: {
     periodStart: string;

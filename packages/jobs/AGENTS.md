@@ -19,7 +19,6 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 
 - A message with an unknown handler type is archived, so it cannot stop the drain (`src/inngest/functions/events/queue.ts`).
 - An embedding message that fails `MAX_READS` times is archived, not retried (`src/inngest/functions/events/embedding.ts`).
-- A permission update with no `actorId` writes nothing (`src/inngest/functions/tasks/update-permissions.ts`).
 - Project billing runs before contract billing, because the contract step ends a contract past its end date (`src/inngest/functions/scheduled/recurring-billing.ts`).
 - One failed source or step of the daily billing job never skips the others (same file).
 - A company's bucket is drained by listing before it is deleted, never with `emptyBucket`, and a failed drain keeps the bucket and the company (`removeCompanyFiles`, `src/inngest/functions/scheduled/purge-company.ts`).
@@ -60,7 +59,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Run several companies in one `step.run` of a cron, or let one company's failure throw out of the run. Give each company its own step and catch (`runIsolatedCompanyStep`).
 - Read a key a `step.run` result just gained without a default: a run in flight at deploy replays the step's old memoized output, which lacks it.
 - Read to decide or write the database in an Inngest function body outside `step.run`: the body re-runs after every step. Collect events in the step, then one `step.sendEvent`.
-- Send a company's mail other than through `sendCompanyEmail` (or the `carbon/send-email` event), or an invoice through Stripe other than through `sendPostedSalesInvoiceViaStripe`. A sandbox company (`company.isSandbox`) delivers only to its employees and allowlist (`filterOutbound`), and both apply that gate. `outbound-mail-through-gate` fails a new sender.
+- Send a company's mail other than through `sendCompanyEmail` (or the `carbon/send-email` event), or an invoice through Stripe other than through `sendPostedSalesInvoiceViaStripe`. A sandbox company (`company.isSandbox`) delivers only to its employees and allowlist (`filterOutbound`), and both apply that gate. `carbon/outbound-mail-through-gate` fails a new sender.
 
 ## How it connects
 

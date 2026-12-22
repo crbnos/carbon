@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -158,7 +159,7 @@ const LocationsTable = memo((props: LocationsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "resources.locations": "Full" })}
+            disabled={!permissions.has(Permissions.Resources.Locations.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteLocation(row.id)}?${params.toString()}`
@@ -181,7 +182,7 @@ const LocationsTable = memo((props: LocationsTableProps) => {
       count={count}
       columns={columns}
       primaryAction={
-        permissions.has({ "resources.locations": "Create" }) && (
+        permissions.has(Permissions.Resources.Locations.Create) && (
           <New label={t`Location`} to={`new?${params.toString()}`} />
         )
       }

@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -67,22 +68,17 @@ import {
   useOwnEdits,
   useSaveQueue
 } from "~/hooks";
-import type {
-  action as priceTraceAction,
-  loader as priceTraceLoader
-} from "~/routes/x+/quote+/$quoteId.$lineId.price-trace";
-import { path } from "~/utils/path";
 import {
   type CostCategoryKey,
   costCategoryKeys,
   quoteLineAdditionalChargesValidator,
   quoteLineCategoryMarkupsValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 import {
   asConfiguration,
   QUOTE_BASE_PRICE_SOURCES,
   withBasePriceSource
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
 import type {
   Costs,
   PriceResolutionResult,
@@ -90,8 +86,13 @@ import type {
   Quotation,
   QuotationLine,
   QuotationPrice
-} from "../../types";
-import { hasPriceAdjustments } from "../Pricing/PriceTraceModal";
+} from "~/modules/sales/types";
+import { hasPriceAdjustments } from "~/modules/sales/ui/Pricing/PriceTraceModal";
+import type {
+  action as priceTraceAction,
+  loader as priceTraceLoader
+} from "~/routes/x+/quote+/$quoteId.$lineId.price-trace";
+import { path } from "~/utils/path";
 import { CostRowLabel, costRowLabelCellClass } from "./CostRowLabel";
 import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
 import QuoteLeadTimeModal from "./QuoteLeadTimeModal";
@@ -230,7 +231,7 @@ const QuoteLinePricing = ({
   }>(path.to.quote(quoteId));
   const isEmployee = permissions.is("employee");
   const isEditable =
-    permissions.has({ "sales.quotes": "Edit" }) &&
+    permissions.has(Permissions.Sales.Quotes.Edit) &&
     isEmployee &&
     ["Draft"].includes(routeData?.quote?.status ?? "");
 
@@ -1547,8 +1548,9 @@ const QuoteLinePricing = ({
                               size="sm"
                               variant="secondary"
                               isDisabled={
-                                !permissions.has({ "sales.quotes": "Edit" }) ||
-                                isDeleting
+                                !permissions.has(
+                                  Permissions.Sales.Quotes.Edit
+                                ) || isDeleting
                               }
                               isLoading={isDeleting}
                             >
