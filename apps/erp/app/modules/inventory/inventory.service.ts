@@ -32467,17 +32467,31 @@ export async function issueJobReworkUnits(
       .where("id", "=", job.itemId)
       .where("companyId", "=", companyId)
       .executeTakeFirstOrThrow(),
+    // The NCR holds the unit through its line, or through its header.
     entityIds.length > 0
       ? trx
-          .selectFrom("nonConformanceTrackedEntity as held")
-          .innerJoin("nonConformanceItem as line", (join) =>
-            join
-              .onRef("line.nonConformanceId", "=", "held.nonConformanceId")
-              .onRef("line.companyId", "=", "held.companyId")
-          )
-          .select(["held.trackedEntityId", "line.id as nonConformanceItemId"])
+          .selectFrom("nonConformanceItemTrackedEntity as held")
+          .select([
+            "held.trackedEntityId",
+            "held.nonConformanceItemId as nonConformanceItemId"
+          ])
           .where("held.trackedEntityId", "in", entityIds)
           .where("held.companyId", "=", companyId)
+          .unionAll(
+            trx
+              .selectFrom("nonConformanceTrackedEntity as held")
+              .innerJoin("nonConformanceItem as line", (join) =>
+                join
+                  .onRef("line.nonConformanceId", "=", "held.nonConformanceId")
+                  .onRef("line.companyId", "=", "held.companyId")
+              )
+              .select([
+                "held.trackedEntityId",
+                "line.id as nonConformanceItemId"
+              ])
+              .where("held.trackedEntityId", "in", entityIds)
+              .where("held.companyId", "=", companyId)
+          )
           .execute()
       : Promise.resolve([])
   ]);
