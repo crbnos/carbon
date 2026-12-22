@@ -415,6 +415,96 @@ describe("scrap approval", () => {
     ).toMatchObject({ quantity: 1, estimatedValue: 500 });
   });
 
+  // The scrap journal relieves a component at its item's cost; a subassembly
+  // costed before (stocked, or by hand) is never valued under it, whatever
+  // its method holds.
+  test("values a costed subassembly scrapped as a component at no less than its item's cost", async () => {
+    const costedJob = await createJob(f, "costed-component");
+    const costed = await costedItem("costed-subassembly", 2000, {
+      tracking: "Serial",
+      make: true
+    });
+    const housing = await costedItem("costed-housing", 500);
+    const line = await f.db
+      .insertInto("jobMaterial")
+      .values({
+        jobId: costedJob.jobId,
+        jobMakeMethodId: (
+          await f.db
+            .selectFrom("jobOperation")
+            .select("jobMakeMethodId")
+            .where("id", "=", costedJob.operationId)
+            .executeTakeFirstOrThrow()
+        ).jobMakeMethodId!,
+        jobOperationId: costedJob.operationId,
+        itemId: costed,
+        itemType: "Part",
+        methodType: "Make to Order",
+        description: "Costed subassembly",
+        quantity: 1,
+        estimatedQuantity: 1,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const unitId = `${f.prefix}-costed-unit`;
+    await seed(f, (trx) =>
+      trx
+        .insertInto("trackedEntity")
+        .values({
+          id: unitId,
+          readableId: "SA-002",
+          quantity: 1,
+          status: "Available",
+          sourceDocument: "Item",
+          sourceDocumentId: costed,
+          itemId: costed,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    const value = async () =>
+      (
+        await scrapApproval.describeScrap(f.db, f.companyId, {
+          type: "material",
+          jobMaterialId: line.id,
+          trackedEntityId: unitId
+        })
+      ).estimatedValue;
+
+    // Its method has no lines yet.
+    expect(await value()).toBe(2000);
+
+    const subMethod = await f.db
+      .selectFrom("jobMakeMethod")
+      .select("id")
+      .where("parentMaterialId", "=", line.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    await f.db
+      .insertInto("jobMaterial")
+      .values({
+        jobId: costedJob.jobId,
+        jobMakeMethodId: subMethod.id,
+        jobOperationId: null,
+        itemId: housing,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        description: "Housing",
+        quantity: 1,
+        estimatedQuantity: 1,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    // A $500 housing inside does not lower it.
+    expect(await value()).toBe(2000);
+  });
+
   // The scrap journal writes off every line of the earlier operations, a
   // service or a tool too; the value a rule is matched against never counts
   // less.

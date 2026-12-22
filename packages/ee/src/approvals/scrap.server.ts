@@ -271,8 +271,10 @@ async function operationUnitValues(
 }
 
 /**
- * The cost of one unit of a component: a made subassembly or kit at the lines
- * of its own make method (`madeUnitValue`), anything else at its item's cost.
+ * The cost of one unit of a component: its item's cost, or for a made
+ * subassembly or kit the lines of its own make method (`madeUnitValue`) when
+ * they come to more. The scrap journal relieves the item's cost, so the value
+ * never falls under it, an empty or unloaded method included.
  */
 async function componentUnitValue(
   db: Kysely<KyselyDatabase>,
@@ -283,14 +285,19 @@ async function componentUnitValue(
   // A unit of another item than the line's is not what the line's method makes.
   if (material.methodType === "Make to Order" && itemId === material.itemId) {
     const valuation = await jobValuation(db, companyId, [material.jobId]);
+    const itemCost = valuation.costs.get(itemId) ?? 0;
     const method = valuation.madeBy.get(material.id);
     if (method) {
-      return madeUnitValue({
-        jobMakeMethodId: method,
-        materials: valuation.materials,
-        costs: valuation.costs
-      });
+      return Math.max(
+        itemCost,
+        madeUnitValue({
+          jobMakeMethodId: method,
+          materials: valuation.materials,
+          costs: valuation.costs
+        })
+      );
     }
+    return itemCost;
   }
   return (await unitCosts(db, companyId, [itemId])).get(itemId) ?? 0;
 }
