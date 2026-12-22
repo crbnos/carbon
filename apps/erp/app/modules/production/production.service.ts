@@ -19501,33 +19501,49 @@ async function insertSavedBackMaterials(
     })[];
     operationIdMap: Record<string, { id: string; makeMethodId: string }>;
     stepMap: Record<string, string>;
+    /** The lineage a line keeps (`saveBackLineage`). */
+    lineageOf: (
+      entity: "material",
+      makeMethodId: string,
+      lineageId: string | null
+    ) => string | undefined;
     companyId: string;
   }
 ) {
   const { source, lines, operationIdMap, stepMap, companyId } = args;
   if (lines.length === 0) return;
 
-  const operationBySource: Record<string, string | null> = {};
-  const sourceIds = Object.keys(operationIdMap).length
-    ? lines.map((line) => line.sourceId)
-    : [];
-  for (const ids of chunked(sourceIds)) {
-    const { rows } = await sql<{ id: string; operationId: string | null }>`
-      SELECT "id", ${sql.ref(`${source}OperationId`)} AS "operationId"
+  const bySource: Record<
+    string,
+    { operationId: string | null; lineageId: string | null }
+  > = {};
+  for (const ids of chunked(lines.map((line) => line.sourceId))) {
+    const { rows } = await sql<{
+      id: string;
+      operationId: string | null;
+      lineageId: string | null;
+    }>`
+      SELECT "id", ${sql.ref(`${source}OperationId`)} AS "operationId", "lineageId"
       FROM ${sql.table(`${source}Material`)}
       WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
     `.execute(trx);
-    for (const row of rows) operationBySource[row.id] = row.operationId;
+    for (const row of rows) bySource[row.id] = row;
   }
 
   const ids = await newIds(trx, "mmat", lines.length);
   const rows = lines.map(({ sourceId, ...row }, i) => {
-    const sourceOperationId = operationBySource[sourceId];
+    const sourceOperationId = bySource[sourceId]?.operationId;
     const operation = sourceOperationId
       ? operationIdMap[sourceOperationId]
       : undefined;
+    const lineageId = args.lineageOf(
+      "material",
+      row.makeMethodId,
+      bySource[sourceId]?.lineageId ?? null
+    );
     return {
       ...row,
+      ...(lineageId ? { lineageId } : {}),
       id: ids[i]!,
       methodOperationId:
         operation && operation.makeMethodId === row.makeMethodId
@@ -19547,6 +19563,36 @@ async function insertSavedBackMaterials(
     stepMap,
     companyId
   });
+}
+
+/**
+ * Why a sub-assembly's version takes no save-back when a change notice holds
+ * it, naming the item and the notice, or null when no notice locks it.
+ */
+function heldByChangeNotice(
+  itemReadableId: string,
+  verdict:
+    | {
+        refusal: string | null;
+        reason?: string;
+        changeNotice?: {
+          id: string;
+          readableId: string | null;
+          status: string | null;
+        };
+      }
+    | undefined
+) {
+  const notice = verdict?.changeNotice;
+  if (!verdict?.refusal || !notice) return null;
+  const name = notice.readableId ?? notice.id;
+  if (verdict.reason === "changeNoticeLocked") {
+    return `Sub-assembly ${itemReadableId} is held by change notice ${name} (${notice.status}); release or reopen it first`;
+  }
+  if (verdict.reason === "changeNoticeApproval") {
+    return `Sub-assembly ${itemReadableId} is held by change notice ${name}, waiting on its approval; decide it first`;
+  }
+  return null;
 }
 
 type SaveBackNode<N> = {
@@ -19602,6 +19648,9 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
     )
   ].filter((itemId) => itemId !== root.itemId);
   const byItemId: Record<string, string> = { [root.itemId]: root.id };
+  const readableOf = (itemId: string) =>
+    levels.find((node) => node.data.itemId === itemId)?.data.itemReadableId ??
+    itemId;
 
   if (args.write) {
     const versions = await lockItemMakeMethods(trx, {
@@ -19642,6 +19691,13 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
         own.find((method) => method.status === "Active") ??
         newest(own.filter((method) => method.status !== "Archived"));
       if (!source) continue;
+      // A Draft copies its source's change notice: a Draft the notice holds
+      // gives one it holds too.
+      const held = heldByChangeNotice(
+        readableOf(itemId),
+        editable.get(source.id)
+      );
+      if (held) throw new RuleRefusal({ message: held });
       const created = await createMakeMethodVersion(args.client, trx, {
         copyFromId: source.id,
         version: Number(newest(own)?.version ?? 0) + 1,
@@ -19700,7 +19756,11 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
       const message = rootRefusal
         ? rootRefusal.refusal!
         : refused
-            .map((method) => `${readable(method.id)}: ${method.refusal}`)
+            .map(
+              (method) =>
+                heldByChangeNotice(readable(method.id), method) ??
+                `${readable(method.id)}: ${method.refusal}`
+            )
             .join("; ");
       if (refused.some((method) => method.releasePending)) {
         throw new MethodReleasePending({
@@ -19792,11 +19852,13 @@ const saveBackOperationColumns = [
   "operationLeadTime",
   "operationUnitCost",
   "operationSupplierProcessId",
-  "tags"
+  "tags",
+  "lineageId"
 ] as const;
 
 const saveBackStepColumns = [
   "id",
+  "lineageId",
   "name",
   "type",
   "description",
@@ -19821,12 +19883,16 @@ type SaveBackOperation = Pick<
     toolId: string;
     quantity: number;
     order: number | null;
+    lineageId: string | null;
     links?: (
       | { jobOperationStepId: string }
       | { quoteOperationStepId: string }
     )[];
   }[];
-  parameters?: Pick<Tables["jobOperationParameter"]["Row"], "key" | "value">[];
+  parameters?: Pick<
+    Tables["jobOperationParameter"]["Row"],
+    "key" | "value" | "lineageId"
+  >[];
   steps?: (Pick<
     Tables["jobOperationStep"]["Row"],
     (typeof saveBackStepColumns)[number]
@@ -19852,7 +19918,7 @@ async function readSaveBackOperations(
           tools: {
             table: `${source}OperationTool`,
             on: "operationId",
-            columns: ["toolId", "quantity", "order"],
+            columns: ["toolId", "quantity", "order", "lineageId"],
             ...(parts.steps
               ? {
                   embed: {
@@ -19872,7 +19938,7 @@ async function readSaveBackOperations(
           parameters: {
             table: `${source}OperationParameter`,
             on: "operationId",
-            columns: ["key", "value"]
+            columns: ["key", "value", "lineageId"]
           }
         }
       : {}),
@@ -20109,6 +20175,108 @@ async function replaceOperationsKeepingOffSteps(
     .execute();
 }
 
+type SaveBackLineageEntity =
+  | "operation"
+  | "material"
+  | "step"
+  | "tool"
+  | "parameter";
+
+/**
+ * Which lineage a saved row takes: its job or quote row's when that lineage
+ * is one of the rows the save replaces in the same make method, so history and
+ * a release's compare (`snapshotChanges`) pair it with the row it replaces;
+ * else a fresh one (undefined: the column default). A lineage the method keeps
+ * on a row that stays (one that is off, one the save does not write) is never
+ * reused, and a lineage goes to one row per method: a second copy of a row
+ * takes a fresh one. Read before the save deletes anything.
+ */
+async function saveBackLineage(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    makeMethodIds: string[];
+    parts: z.output<typeof partsValidator>;
+    companyId: string;
+  }
+) {
+  const { makeMethodIds, parts, companyId } = args;
+  const replaced = new Set<string>();
+  const kept = new Set<string>();
+  if (makeMethodIds.length > 0) {
+    const routing = parts.billOfProcess;
+    const ids = sql.join(makeMethodIds);
+    // The rows each method level holds (a correction's own rows are a level
+    // of their own), and whether the save replaces each.
+    const { rows } = await sql<{
+      entity: SaveBackLineageEntity;
+      makeMethodId: string;
+      lineageId: string;
+      replaced: boolean;
+    }>`
+      SELECT 'operation' AS entity, o."makeMethodId", o."lineageId",
+        ${routing} AND o."active" AS replaced
+      FROM "methodOperation" o
+      WHERE o."makeMethodId" IN (${ids}) AND o."methodCorrectionId" IS NULL
+        AND o."companyId" = ${companyId}
+      UNION ALL
+      SELECT 'material', "methodMaterial"."makeMethodId", "methodMaterial"."lineageId",
+        ${parts.billOfMaterial} AND NOT ${offPart}
+      FROM "methodMaterial"
+      WHERE "methodMaterial"."makeMethodId" IN (${ids})
+        AND "methodMaterial"."methodCorrectionId" IS NULL
+        AND "methodMaterial"."companyId" = ${companyId}
+      UNION ALL
+      SELECT 'step', o."makeMethodId", s."lineageId",
+        ${routing} AND o."active" AND s."active"
+      FROM "methodOperationStep" s
+      JOIN "methodOperation" o ON o.id = s."operationId"
+      WHERE o."makeMethodId" IN (${ids}) AND o."methodCorrectionId" IS NULL
+        AND s."companyId" = ${companyId}
+      UNION ALL
+      -- A tool linked only to steps that are off moves with them.
+      SELECT 'tool', o."makeMethodId", t."lineageId",
+        ${routing} AND o."active" AND NOT (
+          EXISTS (
+            SELECT 1 FROM "methodOperationToolStep" l
+            WHERE l."methodOperationToolId" = t.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM "methodOperationToolStep" l
+            JOIN "methodOperationStep" ls ON ls.id = l."methodOperationStepId"
+            WHERE l."methodOperationToolId" = t.id AND ls."active"
+          )
+        )
+      FROM "methodOperationTool" t
+      JOIN "methodOperation" o ON o.id = t."operationId"
+      WHERE o."makeMethodId" IN (${ids}) AND o."methodCorrectionId" IS NULL
+        AND t."companyId" = ${companyId}
+      UNION ALL
+      SELECT 'parameter', o."makeMethodId", p."lineageId", ${routing} AND o."active"
+      FROM "methodOperationParameter" p
+      JOIN "methodOperation" o ON o.id = p."operationId"
+      WHERE o."makeMethodId" IN (${ids}) AND o."methodCorrectionId" IS NULL
+        AND p."companyId" = ${companyId}
+    `.execute(trx);
+    for (const row of rows) {
+      const key = `${row.entity}\u0000${row.makeMethodId}\u0000${row.lineageId}`;
+      if (!row.replaced) kept.add(key);
+      else replaced.add(key);
+    }
+  }
+  const taken = new Set<string>();
+  return (
+    entity: SaveBackLineageEntity,
+    makeMethodId: string,
+    lineageId: string | null | undefined
+  ): string | undefined => {
+    if (!lineageId) return undefined;
+    const key = `${entity}\u0000${makeMethodId}\u0000${lineageId}`;
+    if (!replaced.has(key) || kept.has(key) || taken.has(key)) return undefined;
+    taken.add(key);
+    return lineageId;
+  };
+}
+
 /**
  * A save replaces a whole graph. All reads share one snapshot, and all writes
  * roll back together. No external effects run here, so a serialization failure
@@ -20205,38 +20373,54 @@ async function saveBackMethod(
       };
       collect(source.tree);
     }
-    const operationInserts = operations.map((operation) => ({
-      makeMethodId: targets.of(operation.sourceLevelId),
-      processId: operation.processId,
-      procedureId: operation.procedureId,
-      assemblyInstructionId: operation.assemblyInstructionId,
-      inspectionDocumentId: operation.inspectionDocumentId,
-      // Whole-job save-back preserves the supplier choice, while a saved
-      // subassembly or quote preserves its work center (existing behavior).
-      workCenterId: args.type === "jobToItem" ? null : operation.workCenterId,
-      operationSupplierProcessId:
-        args.type === "jobToItem" ? operation.operationSupplierProcessId : null,
-      description: operation.description ?? "",
-      setupTime: operation.setupTime ?? 0,
-      setupUnit: operation.setupUnit ?? "Total Minutes",
-      laborTime: operation.laborTime ?? 0,
-      laborUnit: operation.laborUnit ?? "Minutes/Piece",
-      machineTime: operation.machineTime ?? 0,
-      machineUnit: operation.machineUnit ?? "Minutes/Piece",
-      order: operation.order ?? 1,
-      operationOrder: operation.operationOrder ?? "After Previous",
-      operationType: operation.operationType ?? "Process",
-      operationMinimumCost: operation.operationMinimumCost ?? 0,
-      operationLeadTime: operation.operationLeadTime ?? 0,
-      operationUnitCost: operation.operationUnitCost ?? 0,
-      tags: operation.tags ?? [],
-      workInstruction: toJson(
-        parts.workInstructions ? operation.workInstruction : {}
-      ),
-      companyId,
-      createdBy: userId,
-      customFields: {}
-    }));
+    const writes = parts.billOfMaterial || parts.billOfProcess;
+    const lineageOf = await saveBackLineage(trx, {
+      makeMethodIds: writes ? targets.methods : [],
+      parts,
+      companyId
+    });
+    const keepLineage = (lineageId: string | undefined) =>
+      lineageId ? { lineageId } : {};
+    const operationInserts = operations.map((operation) => {
+      const makeMethodId = targets.of(operation.sourceLevelId);
+      return {
+        makeMethodId,
+        ...keepLineage(
+          lineageOf("operation", makeMethodId, operation.lineageId)
+        ),
+        processId: operation.processId,
+        procedureId: operation.procedureId,
+        assemblyInstructionId: operation.assemblyInstructionId,
+        inspectionDocumentId: operation.inspectionDocumentId,
+        // Whole-job save-back preserves the supplier choice, while a saved
+        // subassembly or quote preserves its work center (existing behavior).
+        workCenterId: args.type === "jobToItem" ? null : operation.workCenterId,
+        operationSupplierProcessId:
+          args.type === "jobToItem"
+            ? operation.operationSupplierProcessId
+            : null,
+        description: operation.description ?? "",
+        setupTime: operation.setupTime ?? 0,
+        setupUnit: operation.setupUnit ?? "Total Minutes",
+        laborTime: operation.laborTime ?? 0,
+        laborUnit: operation.laborUnit ?? "Minutes/Piece",
+        machineTime: operation.machineTime ?? 0,
+        machineUnit: operation.machineUnit ?? "Minutes/Piece",
+        order: operation.order ?? 1,
+        operationOrder: operation.operationOrder ?? "After Previous",
+        operationType: operation.operationType ?? "Process",
+        operationMinimumCost: operation.operationMinimumCost ?? 0,
+        operationLeadTime: operation.operationLeadTime ?? 0,
+        operationUnitCost: operation.operationUnitCost ?? 0,
+        tags: operation.tags ?? [],
+        workInstruction: toJson(
+          parts.workInstructions ? operation.workInstruction : {}
+        ),
+        companyId,
+        createdBy: userId,
+        customFields: {}
+      };
+    });
 
     let replacedOperations: {
       id: string;
@@ -20247,10 +20431,7 @@ async function saveBackMethod(
       [];
     let correctionTargets: Awaited<ReturnType<typeof readCorrectionTargets>> =
       [];
-    if (
-      targets.methods.length > 0 &&
-      (parts.billOfMaterial || parts.billOfProcess)
-    ) {
+    if (targets.methods.length > 0 && writes) {
       // The versions are locked, and checked editable, in saveBackTargets.
       // Version the parent even when its children are empty: a competing
       // snapshot must retry, rather than append a second replacement graph.
@@ -20309,6 +20490,23 @@ async function saveBackMethod(
       }
     }
 
+    // A saved operation takes the lineage of the one it replaces, which is
+    // deleted only after the off steps move: the old row lets it go first.
+    if (
+      replacedOperations.length > 0 &&
+      operationInserts.some((row) => "lineageId" in row)
+    ) {
+      await trx
+        .updateTable("methodOperation")
+        .set({ lineageId: sql<string>`id('lin')` })
+        .where(
+          "id",
+          "in",
+          replacedOperations.map((row) => row.id)
+        )
+        .where("companyId", "=", companyId)
+        .execute();
+    }
     const ids = await newIds(trx, "mop", operationInserts.length);
     for (const chunk of chunked(
       operationInserts.map((row, i) => ({ ...row, id: ids[i]! }))
@@ -20321,13 +20519,12 @@ async function saveBackMethod(
     >[1]["operationIdMap"] = {};
     operations.forEach((operation, index) => {
       const operationId = ids[index]!;
-      operationIdMap[operation.id] = {
-        id: operationId,
-        makeMethodId: operationInserts[index]!.makeMethodId
-      };
+      const { makeMethodId } = operationInserts[index]!;
+      operationIdMap[operation.id] = { id: operationId, makeMethodId };
       children.tools.push(
         ...(operation.tools ?? []).map((tool) => ({
           row: {
+            ...keepLineage(lineageOf("tool", makeMethodId, tool.lineageId)),
             toolId: tool.toolId,
             quantity: tool.quantity,
             order: tool.order,
@@ -20345,6 +20542,7 @@ async function saveBackMethod(
       if (operation.procedureId) return;
       children.parameters.push(
         ...(operation.parameters ?? []).map((param) => ({
+          ...keepLineage(lineageOf("parameter", makeMethodId, param.lineageId)),
           operationId,
           key: param.key,
           value: param.value,
@@ -20360,10 +20558,11 @@ async function saveBackMethod(
       )
         return;
       children.steps.push(
-        ...(operation.steps ?? []).map(({ id, ...step }) => ({
+        ...(operation.steps ?? []).map(({ id, lineageId, ...step }) => ({
           sourceStepId: id,
           row: {
             ...step,
+            ...keepLineage(lineageOf("step", makeMethodId, lineageId)),
             description: toTiptapDoc(step.description),
             operationId,
             companyId,
@@ -20386,6 +20585,7 @@ async function saveBackMethod(
         lines: materialInserts,
         operationIdMap,
         stepMap,
+        lineageOf,
         companyId
       });
     }

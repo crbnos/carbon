@@ -426,6 +426,61 @@ describe("replaceMethod", () => {
     expect(m.links.get(step)?.map((l) => l.entity)).toEqual(["toolStep"]);
   });
 
+  describe("points of use", () => {
+    // The source's Check step uses 2 SCREW from its kit line m1 (on Cut).
+    const kitModels = () => {
+      n = 0;
+      const doc = source();
+      doc.materialUses = [
+        {
+          id: "mu1",
+          kitMaterialId: "m1",
+          itemId: "SCREW",
+          stepId: "s2",
+          quantity: 2
+        }
+      ];
+      return {
+        m: buildModel(target(), targetLevels()),
+        s: buildModel(doc, sourceLevels())
+      };
+    };
+
+    it("a copied step keeps its points of use of the copied kit line, saved as creates naming the new line", () => {
+      const { m, s } = kitModels();
+      replaceMethod(m, s, lineage, BOTH);
+      const [cut, inspect] = m.children.get(groupKey(null, "operation"))!;
+      const kit = m.children.get(groupKey(cut!, "material"))![0]!;
+      const check = m.children.get(groupKey(inspect!, "step"))![0]!;
+      expect(m.uses.get(check)).toEqual([
+        { kit, itemId: "SCREW", quantity: 2 }
+      ]);
+      const { changes } = toChangeset(m);
+      expect(changes).toContainEqual(
+        expect.objectContaining({
+          op: "create",
+          entity: "materialUse",
+          fields: {
+            kitMaterial: { lineageId: m.rows.get(kit)!.lineageId },
+            itemId: "SCREW",
+            quantity: 2
+          }
+        })
+      );
+    });
+
+    it("a use of a kit line the copy does not bring is left behind", () => {
+      const { m, s } = kitModels();
+      replaceMethod(m, s, lineage, {
+        billOfMaterial: false,
+        billOfProcess: true
+      });
+      const inspect = m.children.get(groupKey(null, "operation"))![1]!;
+      const check = m.children.get(groupKey(inspect, "step"))![0]!;
+      expect(m.uses.get(check)).toBeUndefined();
+    });
+  });
+
   it("does nothing when neither bill is chosen", () => {
     const { m, s } = models();
     expect(

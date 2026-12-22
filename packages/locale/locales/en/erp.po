@@ -1918,8 +1918,8 @@ msgstr "+{moreParts} more"
 msgid "+{quantity} on order"
 msgstr "+{quantity} on order"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Add a supplier part</0> for this item to set a preferred supplier."
@@ -3162,6 +3162,9 @@ msgstr "About this field"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "above {0}"
+
+msgid "Above {limit}"
+msgstr "Above {limit}"
 
 msgid "Above {max}"
 msgstr "Above {max}"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "Back"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "Back to {0}"
+msgid "Back to {backLabel}"
+msgstr "Back to {backLabel}"
 
 msgid "Back to a removed operation"
 msgstr "Back to a removed operation"
@@ -6720,6 +6722,9 @@ msgstr "Being approved now…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "Being phased out — successor: <0>{0}</0>"
+
+msgid "Below {limit}"
+msgstr "Below {limit}"
 
 msgid "Below {min}"
 msgstr "Below {min}"
@@ -8459,6 +8464,9 @@ msgstr "Clear selection"
 
 msgid "Clear value"
 msgstr "Clear value"
+
+msgid "Clear work center"
+msgstr "Clear work center"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Clearing account between goods receipt and supplier invoice; balances when both have posted."
@@ -21526,6 +21534,12 @@ msgstr "New Item Group"
 msgid "New item name for {lineLabel}"
 msgstr "New item name for {lineLabel}"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "New jobs use {activeName} until the change notice is released."
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "New jobs use {activeName} until this Draft is Active."
+
 msgid "New Kanban"
 msgstr "New Kanban"
 
@@ -23134,6 +23148,12 @@ msgstr "No variable matches {query}"
 
 msgid "No variables available"
 msgstr "No variables available"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "No version is Active. New jobs can use this method once the change notice is released."
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "No version is Active. New jobs can use this method once this Draft is Active."
 
 msgid "No versions available"
 msgstr "No versions available"
@@ -31634,6 +31654,9 @@ msgstr "Set a supplier on this return to add from a receipt."
 msgid "Set a target"
 msgstr "Set a target"
 
+msgid "Set as Active"
+msgstr "Set as Active"
+
 msgid "Set as Active Version"
 msgstr "Set as Active Version"
 
@@ -34714,6 +34737,9 @@ msgstr "The company template stays the same."
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "The configured line's description. Without a rule, the item's name."
+
 msgid "The connection could not be verified"
 msgstr "The connection could not be verified"
 
@@ -36661,6 +36687,9 @@ msgstr "This operation is in the batch but its material doesn't match the others
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
+
+msgid "This operation's work center does not run its process."
+msgstr "This operation's work center does not run its process."
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "This page of your Implementation Hub is being built. Start from the command center while we finish it."

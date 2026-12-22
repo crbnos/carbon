@@ -799,6 +799,45 @@ describe("kit points of use", () => {
       { code: "use_not_in_kit", kit: "material:m1", itemId: "WASHER" }
     ]);
   });
+
+  it("claims no part missing from a kit line it cannot see inside: a new one, or one whose item changed", () => {
+    const m = kitModel();
+    const { kitContents } = kitDoc();
+    run(
+      createRow(
+        m,
+        {
+          entity: "material",
+          parent: "operation:o10",
+          fields: { itemId: "KIT2", kit: true, quantity: 1 }
+        },
+        "k2"
+      )
+    );
+    run(
+      addKitUse(m, "step:s2", {
+        kit: "material:k2",
+        itemId: "PIN",
+        quantity: 9
+      })
+    );
+    expect(kitUseRefusals(m, "step:s2", kitContents)).toEqual([]);
+
+    run(
+      addKitUse(m, "step:s2", {
+        kit: "material:m1",
+        itemId: "WASHER",
+        quantity: 1
+      })
+    );
+    expect(kitUseRefusals(m, "step:s2", kitContents)).toContainEqual({
+      code: "use_not_in_kit",
+      kit: "material:m1",
+      itemId: "WASHER"
+    });
+    run(setFields(m, "material:m1", { itemId: "OTHER-KIT" }));
+    expect(kitUseRefusals(m, "step:s2", kitContents)).toEqual([]);
+  });
 });
 
 describe("operationNumbers", () => {

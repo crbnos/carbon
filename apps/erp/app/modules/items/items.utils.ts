@@ -9,6 +9,17 @@ import {
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
 import { getLogger } from "@carbon/logger";
+import {
+  inspectionKeySchema,
+  inspectionSpecSchema,
+  KEY_MESSAGE,
+  stepInspectionSpec,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
+import {
+  photoCapturesSchema,
+  stepPhotoCaptures
+} from "@carbon/utils/photo-captures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   SupplierPartPricing,
@@ -896,7 +907,9 @@ type MethodRefusalCode =
   | "invalid_value"
   | "correction_target"
   | "trigger_value"
-  | "trigger_duplicate";
+  | "trigger_duplicate"
+  // An operation's work center (`settleWorkCenters`).
+  | "work_center_process";
 
 /** The table each id-valued method field points at. */
 const REFERENCE_TABLES: Readonly<Record<string, string>> = {
@@ -1778,6 +1791,96 @@ function rowEntity(entity: MethodEntity): MethodRowEntity | null {
     : null;
 }
 
+/** A step's fields only an Inspection step keeps: a step of another type holds none. */
+export const INSPECTION_STEP_FIELDS = [
+  "photoCaptures",
+  "inspectionSpec"
+] as const;
+
+type ProcedureStepType = Database["public"]["Enums"]["procedureStepType"];
+
+/**
+ * PURE. A step change's key, photos and inspection spec as they are stored,
+ * by the rules the MES and the record API read them with: a key is trimmed
+ * (empty is none) and has no spaces; a photo list and a spec are checked
+ * whole, an empty one is none, and a step that is not an Inspection keeps
+ * neither. `type` is the step's type after the change. Each refusal is a
+ * message naming the field.
+ */
+export function stepFieldsAsStored(
+  type: unknown,
+  fields: Readonly<Record<string, unknown>>
+): { fields: Record<string, unknown>; refusals: string[] } {
+  const out: Record<string, unknown> = { ...fields };
+  const refusals: string[] = [];
+  const stepType =
+    typeof type === "string" ? (type as ProcedureStepType) : null;
+  const firstIssue = (error: { issues: { message: string }[] }) =>
+    error.issues[0]?.message ?? "Invalid value";
+  if ("key" in fields) {
+    const key = fields.key;
+    const stored =
+      typeof key === "string" || key === null ? stepKeyColumn(key).key : key;
+    if (stored === null || stored === undefined) out.key = null;
+    else if (!inspectionKeySchema.safeParse(stored).success)
+      refusals.push(`Key: ${KEY_MESSAGE}`);
+    else out.key = stored;
+  }
+  if ("photoCaptures" in fields) {
+    const value = fields.photoCaptures;
+    const parsed =
+      value === null || value === undefined
+        ? null
+        : photoCapturesSchema.safeParse(value);
+    if (parsed && !parsed.success)
+      refusals.push(`Photos: ${firstIssue(parsed.error)}`);
+    else out.photoCaptures = stepPhotoCaptures(stepType, parsed?.data ?? null);
+  }
+  if ("inspectionSpec" in fields) {
+    const value = fields.inspectionSpec;
+    const parsed =
+      value === null || value === undefined
+        ? null
+        : inspectionSpecSchema.safeParse(value);
+    if (parsed && !parsed.success)
+      refusals.push(`Inspection spec: ${firstIssue(parsed.error)}`);
+    else
+      out.inspectionSpec = stepInspectionSpec(stepType, parsed?.data ?? null);
+  }
+  return { fields: out, refusals };
+}
+
+/**
+ * PURE. Whether an operation may run at a work center: true with no work
+ * center or no process, or when the work center runs the process.
+ * `processesOf` lists the processes a work center runs; undefined (not known)
+ * passes. The commit applies it (`work_center_process`); the editor warns
+ * with it.
+ */
+export function workCenterRunsProcess(
+  workCenterId: string | null | undefined,
+  processId: string | null | undefined,
+  processesOf: (
+    workCenterId: string
+  ) => ReadonlySet<string> | readonly string[] | null | undefined
+): boolean {
+  if (!workCenterId || !processId) return true;
+  const processes = processesOf(workCenterId);
+  if (!processes) return true;
+  return "has" in processes
+    ? processes.has(processId)
+    : processes.includes(processId);
+}
+
+/** What a plan reads beyond the document. Absent: that rule is not checked. */
+export type MethodPlanContext = {
+  newId: (prefix: string) => string;
+  /** The processes each work center a changeset names or keeps runs, by work center id: an empty set runs none. */
+  workCenterProcesses?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The parts in a kit line the changeset creates, by the create's ref and then the item's id. */
+  newKitContents?: ReadonlyMap<string, ReadonlyMap<string, number>>;
+};
+
 /**
  * Plan a changeset against a method document: the row writes, the history
  * entries and every refusal. Pure: the commit engine runs it on rows it read
@@ -1791,7 +1894,7 @@ function rowEntity(entity: MethodEntity): MethodRowEntity | null {
 export function planMethodChange(
   doc: MethodDocument,
   changes: readonly MethodChange[],
-  ctx: { newId: (prefix: string) => string }
+  ctx: MethodPlanContext
 ): MethodPlan {
   const type = doc.root.type;
   const t = METHOD_ROOT_TABLES[type];
@@ -1844,6 +1947,9 @@ export function planMethodChange(
   const triggersWritten = new Set<string>();
   // Steps whose results changed: a trigger on a result they no longer have goes.
   const stepsReshaped = new Set<string>();
+  // Operations whose process a change set, and those whose work center one named.
+  const processChanged = new Set<string>();
+  const workCenterNamed = new Set<string>();
 
   const refuse = (
     code: MethodRefusalCode,
@@ -2201,7 +2307,14 @@ export function planMethodChange(
           );
           continue;
         }
-        const values: Record<string, unknown> = { ...change.fields };
+        let values: Record<string, unknown> = { ...change.fields };
+        if (entity === "step") {
+          const stored = stepFieldsAsStored(values.type, values);
+          for (const message of stored.refusals)
+            refuse("invalid_value", "step", change.ref, message);
+          if (stored.refusals.length > 0) continue;
+          values = stored.fields;
+        }
         if (entity === "operation" || entity === "material") {
           Object.assign(values, doc.root.scope, { [t.level]: doc.root.id });
         }
@@ -2210,6 +2323,8 @@ export function planMethodChange(
         else if (entity === "slide") values.stepId = parentId;
         else if (entity !== "operation") values.operationId = parentId;
         const row = addRow(entity, values, false, change.id, change.lineageId);
+        if (entity === "operation" && values.workCenterId)
+          workCenterNamed.add(row.id);
         const column = ORDER_COLUMN[entity];
         if (column) {
           // An explicit order (an API caller's) wins over a position.
@@ -2370,14 +2485,38 @@ export function planMethodChange(
           );
           continue;
         }
+        let written: Record<string, unknown> = change.fields;
+        if (entity === "step") {
+          const stored = stepFieldsAsStored(
+            change.fields.type ?? row.type,
+            change.fields
+          );
+          for (const message of stored.refusals)
+            refuse("invalid_value", "step", change.lineageId, message);
+          if (stored.refusals.length > 0) continue;
+          written = stored.fields;
+        }
         const fields: RevisionChange["fields"] = {};
-        for (const [field, after] of Object.entries(change.fields)) {
+        for (const [field, after] of Object.entries(written)) {
           if (valuesEqual(row[field], after)) continue;
           fields[field] = { before: row[field] ?? null, after };
           row[field] = after;
         }
         if (entity === "step" && STEP_RESULT_FIELDS.some((f) => fields[f]))
           stepsReshaped.add(id);
+        if (entity === "operation") {
+          if (fields.processId) processChanged.add(id);
+          if ("workCenterId" in change.fields && change.fields.workCenterId)
+            workCenterNamed.add(id);
+        }
+        // A step that stops being an Inspection drops its photos and spec.
+        const cleared: RevisionChange["fields"] = {};
+        if (entity === "step" && fields.type && row.type !== "Inspection")
+          for (const field of INSPECTION_STEP_FIELDS) {
+            if (field in written || row[field] == null) continue;
+            cleared[field] = { before: row[field], after: null };
+            row[field] = null;
+          }
         // A new order is a move, so history shows a reorder as one entry.
         const column = ORDER_COLUMN[entity];
         if (column && fields[column]) {
@@ -2397,6 +2536,14 @@ export function planMethodChange(
             fields
           });
         }
+        if (Object.keys(cleared).length > 0)
+          entries.push({
+            entity: change.entity,
+            lineageId: change.lineageId,
+            op: "update",
+            auto: true,
+            fields: cleared
+          });
         continue;
       }
       const unknown = Object.keys(change.fields).filter(
@@ -2611,8 +2758,46 @@ export function planMethodChange(
   checkUses();
   settleTriggers();
   checkCorrections();
+  settleWorkCenters();
 
   return { ...diffWorking(), changes: entries, refusals, created };
+
+  /**
+   * An operation runs at a work center that runs its process. A work center a
+   * change names must; one an operation keeps while a change moves it to
+   * another process goes, as the old picker cleared it.
+   */
+  function settleWorkCenters() {
+    const known = ctx.workCenterProcesses;
+    if (!known) return;
+    for (const row of rows.operation.values()) {
+      const workCenterId = row.workCenterId as string | null | undefined;
+      if (
+        workCenterRunsProcess(workCenterId, row.processId as string, (id) =>
+          known.get(id)
+        )
+      )
+        continue;
+      if (workCenterNamed.has(row.id)) {
+        const name = doc.labels.workCenters[workCenterId!];
+        refuse(
+          "work_center_process",
+          "operation",
+          row.lineageId,
+          `${name ? `Work center ${name}` : "The work center"} does not run this operation's process`
+        );
+      } else if (processChanged.has(row.id)) {
+        entries.push({
+          entity: "operation",
+          lineageId: row.lineageId,
+          op: "update",
+          auto: true,
+          fields: { workCenterId: { before: workCenterId, after: null } }
+        });
+        row.workCenterId = null;
+      }
+    }
+  }
 
   function removeTrigger(id: string, auto: boolean) {
     if (!triggers.delete(id)) return;
@@ -3239,15 +3424,27 @@ export function planMethodChange(
     }
   }
 
-  /** A kit part's points of use: in the kit, at or after its supply operation, within the quantity per kit. */
+  /**
+   * A kit part's points of use: in the kit, at or after its supply operation,
+   * within the quantity per kit. A kit line the changeset creates holds the
+   * parts the engine read for it (`newKitContents`, by the create's ref).
+   */
   function checkUses() {
     const totals = new Map<string, number>();
+    const newKits = new Map<string, ReadonlyMap<string, number>>();
+    for (const [ref, row] of Object.entries(created)) {
+      const contents = ctx.newKitContents?.get(ref);
+      if (contents && createdEntity.get(ref) === "material")
+        newKits.set(row.id, contents);
+    }
     for (const use of uses.values()) {
       const kit = rows.material.get(use.kitMaterialId);
       const step = rows.step.get(use.stepId);
       if (!kit || !step) continue;
       const key = linkKey.materialUse(use);
-      const perKit = doc.kitContents.get(kit.id)?.get(use.itemId);
+      const perKit = (doc.kitContents.get(kit.id) ?? newKits.get(kit.id))?.get(
+        use.itemId
+      );
       if (perKit === undefined) {
         refuse(
           "use_not_in_kit",
@@ -3570,8 +3767,7 @@ export function correctionLevelIds(changes: readonly MethodChange[]): string[] {
 export function planMethodLevels(
   doc: MethodDocument,
   changes: readonly MethodChange[],
-  ctx: {
-    newId: (prefix: string) => string;
+  ctx: MethodPlanContext & {
     /** The own documents of the corrections `correctionLevelIds` names. */
     levels?: ReadonlyMap<string, MethodDocument>;
   }

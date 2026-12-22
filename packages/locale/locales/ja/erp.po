@@ -1918,8 +1918,8 @@ msgstr "他 +{moreParts} 件"
 msgid "+{quantity} on order"
 msgstr "発注残 +{quantity}"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> で行を移動 · <2>⌘Z</2> で変更を元に戻します"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> で行を移動 · <2>⌘D</2> で行をコピー · <3>⌫</3> で削除 · <4>⌘Z</4> で変更を取り消し"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>この商品の仕入先部品を追加</0>して、優先仕入先を設定してください。"
@@ -3162,6 +3162,9 @@ msgstr "このフィールドについて"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "{0}より上"
+
+msgid "Above {limit}"
+msgstr "{limit} より上"
 
 msgid "Above {max}"
 msgstr "{max}超過"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "戻る"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "{0}に戻る"
+msgid "Back to {backLabel}"
+msgstr "{backLabel} に戻る"
 
 msgid "Back to a removed operation"
 msgstr "削除された工程に戻る"
@@ -6721,6 +6723,9 @@ msgstr "承認処理中…"
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "段階的に廃止されます — 後継品目：<0>{0}</0>"
 
+msgid "Below {limit}"
+msgstr "{limit} より下"
+
 msgid "Below {min}"
 msgstr "{min}未満"
 
@@ -6776,7 +6781,7 @@ msgid "Bill of Process"
 msgstr "工程表"
 
 msgid "Bill of process: operations, steps, tools and corrections"
-msgstr "工程表: 工程、ステップ、工具、修正"
+msgstr "工程表: 工程、ステップ、工具、是正"
 
 msgid "Bill rate"
 msgstr "請求率"
@@ -8460,6 +8465,9 @@ msgstr "選択をクリア"
 msgid "Clear value"
 msgstr "値をクリア"
 
+msgid "Clear work center"
+msgstr "作業区を解除"
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "商品受領と仕入先請求書間の相殺勘定; 両方が転記された場合に残高が取られます。"
 
@@ -9881,13 +9889,13 @@ msgid "Corrected Quantity"
 msgstr "訂正された数量"
 
 msgid "Correction"
-msgstr "修正"
+msgstr "是正"
 
 msgid "Correction · {name}"
 msgstr "是正 · {name}"
 
 msgid "Correction {correctionNumber}"
-msgstr "訂正 {correctionNumber}"
+msgstr "是正 {correctionNumber}"
 
 #. placeholder {0}: resultText(result, row.values)
 msgid "Correction for {0}"
@@ -9904,7 +9912,7 @@ msgid "Correction: {0}"
 msgstr "修正: {0}"
 
 msgid "Corrections"
-msgstr "修正"
+msgstr "是正"
 
 msgid "Corrective action"
 msgstr "是正処置"
@@ -21526,6 +21534,12 @@ msgstr "新しいアイテムグループ"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel}の新しい品目名"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "変更通知が発行されるまで、新しい製造指図は {activeName} を使用します。"
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "この下書きが有効になるまで、新しい製造指図は {activeName} を使用します。"
+
 msgid "New Kanban"
 msgstr "新規かんばん"
 
@@ -22193,7 +22207,7 @@ msgid "No conversion is required"
 msgstr "変換は不要です"
 
 msgid "No correction"
-msgstr "補正なし"
+msgstr "是正なし"
 
 msgid "No cost"
 msgstr "原価なし"
@@ -22983,7 +22997,7 @@ msgid "No step result starts it yet. Map a List, Inspection or Measurement resul
 msgstr "まだこの是正を開始する工程結果がありません。リスト、検査、測定の結果をここ、またはその工程で割り当ててください。"
 
 msgid "No step results suggest this correction."
-msgstr "この補正を提案するステップ結果はありません。"
+msgstr "この是正を示唆するステップ結果はありません。"
 
 msgid "No step selected"
 msgstr "ステップが選択されていない"
@@ -23134,6 +23148,12 @@ msgstr "{query}に一致する変数がありません"
 
 msgid "No variables available"
 msgstr "利用可能な変数がありません"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "有効なバージョンがありません。変更通知が発行されると、新しい製造指図でこの製法を使用できます。"
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "有効なバージョンがありません。この下書きが有効になると、新しい製造指図でこの製法を使用できます。"
 
 msgid "No versions available"
 msgstr "利用可能なバージョンがありません"
@@ -31634,6 +31654,9 @@ msgstr "この返品に仕入先を設定して入荷から追加"
 msgid "Set a target"
 msgstr "ターゲットを設定"
 
+msgid "Set as Active"
+msgstr "有効に設定"
+
 msgid "Set as Active Version"
 msgstr "有効バージョンに設定"
 
@@ -34714,6 +34737,9 @@ msgstr "会社のテンプレートは変更されません。"
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "会社のタイムシートモード（標準またはDCAA）は、設定→プロジェクトでDCAA制御を使用してオンになっています。DCAA は入力ウィンドウ、遅刻と変更時間の理由、毎週の認証とタイムカード確認を追加します。"
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "設定した明細の説明。ルールがない場合は品目名。"
+
 msgid "The connection could not be verified"
 msgstr "接続を検証できませんでした"
 
@@ -36661,6 +36687,9 @@ msgstr "この工程はバッチにありますが、その材料が他のもの
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "この工程は表示されません。この製法から作成された製造指図には含まれないため、製造現場には表示されません。"
+
+msgid "This operation's work center does not run its process."
+msgstr "この工程の作業区では、その工法は実行されません。"
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "実施ハブのこのページは構築中です。完成するまでコマンドセンターから開始してください。"

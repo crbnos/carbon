@@ -1918,8 +1918,8 @@ msgstr "+{moreParts} और"
 msgid "+{quantity} on order"
 msgstr "+{quantity} ऑर्डर पर"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> से पंक्तियों में आगे-पीछे जाएँ · <2>⌘Z</2> से बदलाव वापस लें"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> पंक्तियों में आगे-पीछे जाएँ · <2>⌘D</2> पंक्ति की नकल करें · <3>⌫</3> उसे हटाएँ · <4>⌘Z</4> बदलाव पूर्ववत करें"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>इस आइटम के लिए एक आपूर्तिकर्ता भाग जोड़ें</0> एक पसंदीदा आपूर्तिकर्ता सेट करने के लिए।"
@@ -3162,6 +3162,9 @@ msgstr "इस फ़ील्ड के बारे में"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "{0} के ऊपर"
+
+msgid "Above {limit}"
+msgstr "{limit} से ऊपर"
 
 msgid "Above {max}"
 msgstr "{max} से ऊपर"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "वापस"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "{0} पर वापस"
+msgid "Back to {backLabel}"
+msgstr "{backLabel} पर वापस जाएँ"
 
 msgid "Back to a removed operation"
 msgstr "हटाए गए ऑपरेशन पर वापस"
@@ -6720,6 +6722,9 @@ msgstr "अभी अनुमोदित की जा रही है…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "चरणबद्ध रूप से बंद किया जा रहा है — उत्तराधिकारी: <0>{0}</0>"
+
+msgid "Below {limit}"
+msgstr "{limit} से नीचे"
 
 msgid "Below {min}"
 msgstr "{min} से नीचे"
@@ -8459,6 +8464,9 @@ msgstr "चयन साफ करें"
 
 msgid "Clear value"
 msgstr "मान साफ़ करें"
+
+msgid "Clear work center"
+msgstr "वर्क सेंटर हटाएँ"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "माल प्राप्ति और आपूर्तिकर्ता चालान के बीच क्लीयरिंग खाता; दोनों के पोस्ट करने पर संतुलन होता है।"
@@ -21526,6 +21534,12 @@ msgstr "नया आइटम समूह"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} के लिए नया आइटम नाम"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "परिवर्तन सूचना जारी होने तक नए जॉब {activeName} का उपयोग करेंगे।"
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "जब तक यह ड्राफ्ट सक्रिय नहीं होता, नए जॉब {activeName} का उपयोग करेंगे।"
+
 msgid "New Kanban"
 msgstr "नया कानबन"
 
@@ -23134,6 +23148,12 @@ msgstr "कोई चर {query} से मेल नहीं खाता"
 
 msgid "No variables available"
 msgstr "कोई चर उपलब्ध नहीं"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "कोई संस्करण सक्रिय नहीं है। परिवर्तन सूचना जारी होने के बाद नए जॉब इस विधि का उपयोग कर सकते हैं।"
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "कोई संस्करण सक्रिय नहीं है। यह ड्राफ्ट सक्रिय होने के बाद नए जॉब इस विधि का उपयोग कर सकते हैं।"
 
 msgid "No versions available"
 msgstr "कोई संस्करण उपलब्ध नहीं है"
@@ -31634,6 +31654,9 @@ msgstr "प्राप्ति से जोड़ने के लिए इ�
 msgid "Set a target"
 msgstr "लक्ष्य निर्धारित करें"
 
+msgid "Set as Active"
+msgstr "सक्रिय के रूप में सेट करें"
+
 msgid "Set as Active Version"
 msgstr "सक्रिय संस्करण के रूप में सेट करें"
 
@@ -34714,6 +34737,9 @@ msgstr "कंपनी का टेम्पलेट वैसा ही र�
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "कंपनी के टाइमशीट मोड, सामान्य या DCAA, सेटिंग्स → प्रोजेक्ट्स पर DCAA नियंत्रण का उपयोग करें के साथ चालू। DCAA प्रविष्टि विंडो, देरी के कारण और समय परिवर्तन, साप्ताहिक प्रमाणन और टाइमकार्ड जांच जोड़ता है।"
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "कॉन्फ़िगर की गई पंक्ति का विवरण। नियम न होने पर, आइटम का नाम।"
+
 msgid "The connection could not be verified"
 msgstr "कनेक्शन को सत्यापित नहीं किया जा सका"
 
@@ -36661,6 +36687,9 @@ msgstr "यह ऑपरेशन बैच में है लेकिन इ
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "यह ऑपरेशन अदृश्य है। इस विधि से बने जॉब इसे छोड़ देते हैं, इसलिए शॉप फ्लोर पर यह कभी नहीं दिखता।"
+
+msgid "This operation's work center does not run its process."
+msgstr "इस ऑपरेशन का वर्क सेंटर अपनी प्रक्रिया नहीं चलाता।"
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "आपके कार्यान्वयन हब के इस पृष्ठ को बनाया जा रहा है। कमांड सेंटर से शुरू करें जबकि हम इसे पूरा करते हैं।"

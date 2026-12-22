@@ -1918,8 +1918,8 @@ msgstr "另外 +{moreParts} 个"
 msgid "+{quantity} on order"
 msgstr "已订购 +{quantity}"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> 在各行间移动 · <2>⌘Z</2> 撤销更改"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> 上下移动行 · <2>⌘D</2> 复制行 · <3>⌫</3> 删除行 · <4>⌘Z</4> 撤销更改"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>为此项目添加供应商零件</0>以设置首选供应商。"
@@ -2284,7 +2284,7 @@ msgid "A contractor is a supplier contact with particular abilities and availabl
 msgstr "外协人员是具有特定技能和可用工时的供应商联系人。"
 
 msgid "A correction is the rework a step result sends a unit through: a failed inspection, an option of a list, a measurement out of range."
-msgstr "返工路径是工序结果将单件送去返工的情形：检验不合格、列表选项或测量超出范围。"
+msgstr "纠正是步骤结果使件经过的返工：检验不合格、列表中的某个选项、测量值超出范围。"
 
 msgid "A correction or rework operation"
 msgstr "返工或纠正工序"
@@ -3163,6 +3163,9 @@ msgstr "关于此字段"
 msgid "above {0}"
 msgstr "高于 {0}"
 
+msgid "Above {limit}"
+msgstr "高于 {limit}"
+
 msgid "Above {max}"
 msgstr "高于 {max}"
 
@@ -3828,7 +3831,7 @@ msgid "Add Contractor"
 msgstr "添加外协人员"
 
 msgid "Add correction"
-msgstr "添加返工路径"
+msgstr "添加纠正"
 
 msgid "Add cost"
 msgstr "添加成本"
@@ -3992,7 +3995,7 @@ msgid "Add options above first"
 msgstr "先添加选项"
 
 msgid "Add options to send a result to a correction."
-msgstr "添加选项，以将结果送入返工路径。"
+msgstr "添加选项，将结果转入纠正。"
 
 msgid "Add otherwise"
 msgstr "添加其他情况"
@@ -4332,10 +4335,10 @@ msgid "After the correction, the unit comes back here to be checked again, with 
 msgstr "纠正后，该件返回此处重新检验，不限次数。"
 
 msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
-msgstr "返工后，该单件将退回工序 {op}，并从该工序起重新执行每道工序，直至触发返工的工序，最多 {attempts} 次。"
+msgstr "纠正后，件返回工序 {op}，从该工序起重新执行所有工序，直至触发纠正的工序，最多 {attempts} 次。"
 
 msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, with no limit."
-msgstr "返工后，该单件将退回工序 {op}，并从该工序起重新执行每道工序，直至触发返工的工序，不限次数。"
+msgstr "纠正后，件返回工序 {op}，从该工序起重新执行所有工序，直至触发纠正的工序，不限次数。"
 
 msgid "After the correction, the unit goes on to the next operation without a second check."
 msgstr "纠正后，该件直接进入下一工序，不再复检。"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "返回"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "返回 {0}"
+msgid "Back to {backLabel}"
+msgstr "返回到 {backLabel}"
 
 msgid "Back to a removed operation"
 msgstr "返回已删除的工序"
@@ -6721,6 +6723,9 @@ msgstr "正在审批…"
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "正在逐步淘汰—后继物料：<0>{0}</0>"
 
+msgid "Below {limit}"
+msgstr "低于 {limit}"
+
 msgid "Below {min}"
 msgstr "低于 {min}"
 
@@ -6776,7 +6781,7 @@ msgid "Bill of Process"
 msgstr "工序清单"
 
 msgid "Bill of process: operations, steps, tools and corrections"
-msgstr "工序清单：工序、步骤、刀具和修正"
+msgstr "工序清单：工序、步骤、刀具和纠正"
 
 msgid "Bill rate"
 msgstr "计费费率"
@@ -8460,6 +8465,9 @@ msgstr "清除选择"
 msgid "Clear value"
 msgstr "清除值"
 
+msgid "Clear work center"
+msgstr "清除工作中心"
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "商品收货和供应商发票之间的清算账户；当两者都已过账时对账。"
 
@@ -8488,7 +8496,7 @@ msgid "Click to edit it."
 msgstr "点击进行编辑。"
 
 msgid "Click to edit the correction."
-msgstr "点击编辑返工路径。"
+msgstr "点击编辑纠正。"
 
 msgid "Click to edit the step."
 msgstr "点击编辑此步骤。"
@@ -9884,17 +9892,17 @@ msgid "Correction"
 msgstr "纠正"
 
 msgid "Correction · {name}"
-msgstr "返工路径 · {name}"
+msgstr "纠正 · {name}"
 
 msgid "Correction {correctionNumber}"
-msgstr "修正 {correctionNumber}"
+msgstr "纠正 {correctionNumber}"
 
 #. placeholder {0}: resultText(result, row.values)
 msgid "Correction for {0}"
-msgstr "{0} 的返工路径"
+msgstr "{0} 的纠正"
 
 msgid "Correction name"
-msgstr "返工路径名称"
+msgstr "纠正名称"
 
 msgid "Correction reason"
 msgstr "更正原因"
@@ -18220,7 +18228,7 @@ msgid "It is still used by another record; remove that first."
 msgstr "它仍被另一条记录使用；请先移除该记录。"
 
 msgid "It must come before every operation whose result starts this correction."
-msgstr "它必须位于所有结果会触发此返工路径的工序之前。"
+msgstr "必须位于所有其结果触发此纠正的工序之前。"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "它不会影响供应商一方的账目。请先作废该订单的发货和预付款，并从采购发票中移除其行。在完成这些操作之前，系统将拒绝执行。"
@@ -21412,10 +21420,10 @@ msgid "New Contractor"
 msgstr "新建外协人员"
 
 msgid "New correction"
-msgstr "新建返工路径"
+msgstr "新建纠正"
 
 msgid "New correction…"
-msgstr "新建返工路径…"
+msgstr "新建纠正…"
 
 msgid "New Cost Center"
 msgstr "新建成本中心"
@@ -21525,6 +21533,12 @@ msgstr "新建项目组"
 
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} 的新物料名称"
+
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "在变更通知发布前，新工单使用 {activeName}。"
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "在此草稿启用前，新工单使用 {activeName}。"
 
 msgid "New Kanban"
 msgstr "新看板"
@@ -23134,6 +23148,12 @@ msgstr "没有变量匹配{query}"
 
 msgid "No variables available"
 msgstr "没有可用的变量"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "没有启用的版本。变更通知发布后，新工单可使用此方法。"
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "没有启用的版本。此草稿启用后，新工单可使用此方法。"
 
 msgid "No versions available"
 msgstr "没有可用的版本"
@@ -31325,7 +31345,7 @@ msgid "Send"
 msgstr "发送"
 
 msgid "Send a result to the correction the operator is asked to run."
-msgstr "将结果送入操作员需执行的返工路径。"
+msgstr "将结果转入操作员需执行的纠正。"
 
 msgid "Send all to"
 msgstr "全部发送至"
@@ -31617,7 +31637,7 @@ msgid "Set a customer on this return to add from its assets."
 msgstr "在该退货上设置客户以从其资产中添加。"
 
 msgid "Set a lowest or highest allowed value to send an out-of-range result to a correction."
-msgstr "设置最低或最高允许值，以将超出范围的结果送入返工路径。"
+msgstr "设置允许的最小值或最大值，以将超出范围的结果转入纠正。"
 
 msgid "Set a Pull From on each one through a new version."
 msgstr "通过新版本为每个物料设置拉取来源。"
@@ -31633,6 +31653,9 @@ msgstr "为此退货指定供应商以从其收货中添加"
 
 msgid "Set a target"
 msgstr "设置目标"
+
+msgid "Set as Active"
+msgstr "设为启用"
 
 msgid "Set as Active Version"
 msgstr "设为启用版本"
@@ -33132,7 +33155,7 @@ msgid "Stop shop floor work on a serial unit while an issue linked to it is open
 msgstr "当带序列号的单元关联的问题未关闭时，停止该单元的车间作业。"
 
 msgid "Stop this result starting the correction"
-msgstr "停止此结果触发返工路径"
+msgstr "阻止此结果启动纠正"
 
 #. placeholder {0}: used.title
 msgid "Stop using {0} in this step"
@@ -34714,6 +34737,9 @@ msgstr "公司模板保持不变。"
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "公司的工时单模式（正常检验或DCAA）通过在设置 → 项目中使用DCAA控件来启用。DCAA添加输入窗口、迟到和改变时间的原因、每周验证和工时单检查。"
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "已配置行的描述。没有规则时，使用物料名称。"
+
 msgid "The connection could not be verified"
 msgstr "无法验证连接"
 
@@ -34754,7 +34780,7 @@ msgid "The correction becomes the next version. The confirmed version stays as i
 msgstr "更正将成为下一版本。已确认的版本保持不变。"
 
 msgid "The correction's own operations, steps and parts, edited in the list like the routing's."
-msgstr "返工路径自身的工序、步骤和零件，与工艺路线一样在列表中编辑。"
+msgstr "纠正自身的工序、步骤和零件，像工艺路线一样在列表中编辑。"
 
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "项目小时的成本等级，例如工程师 II，具有有效期的按小时成本率，在过账时对时间进行定价。"
@@ -35934,7 +35960,7 @@ msgid "the station's working hours from its shifts, less holidays and maintenanc
 msgstr "该工作站从其班次的工作时间，减去使其脱机的假日和维护。配置的小时数（您分配的人员）显示在下方。"
 
 msgid "The step results that send a unit through this correction."
-msgstr "将单件送入此返工路径的工序步骤结果。"
+msgstr "将件转入此纠正的步骤结果。"
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "步骤的设置 — 此运行早于记录其使用的值。"
@@ -36661,6 +36687,9 @@ msgstr "此工序在生产批次中，但其原材料与其他不匹配 — 移�
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "此工序不可见。由此方法生成的工单不包含该工序，因此车间永远不会显示它。"
+
+msgid "This operation's work center does not run its process."
+msgstr "此工序的工作中心不执行其工艺。"
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "这个实施中心页面正在开发中。在我们完成之前，请从指挥中心开始。"
@@ -38256,7 +38285,7 @@ msgid "Untitled"
 msgstr "未命名"
 
 msgid "Untitled correction"
-msgstr "未命名返工路径"
+msgstr "未命名纠正"
 
 msgid "Untitled Diagram"
 msgstr "未命名图表"
@@ -39880,7 +39909,7 @@ msgid "Where the service is delivered"
 msgstr "服务交付的位置"
 
 msgid "Where the unit goes after its last correction operation."
-msgstr "单件在最后一个返工工序之后的去向。"
+msgstr "件在最后一道纠正工序之后转往的位置。"
 
 msgid "Where the units are delivered"
 msgstr "设备的交付地点"

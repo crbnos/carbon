@@ -1918,8 +1918,8 @@ msgstr "+{moreParts}개 더"
 msgid "+{quantity} on order"
 msgstr "+{quantity} 발주됨"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> 키로 행 이동 · <2>⌘Z</2>로 변경 취소"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> 행 사이 이동 · <2>⌘D</2> 행 복사 · <3>⌫</3> 행 삭제 · <4>⌘Z</4> 변경 취소"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>이 품목에 공급업체 부품 추가</0>하여 우선 공급업체를 설정하세요."
@@ -2287,7 +2287,7 @@ msgid "A correction is the rework a step result sends a unit through: a failed i
 msgstr "정정은 단계 결과가 제품 한 개를 재작업으로 보내는 경로입니다: 검사 불합격, 목록의 옵션, 측정값 범위 이탈."
 
 msgid "A correction or rework operation"
-msgstr "수정 또는 재작업 공정"
+msgstr "정정 또는 재작업 공정"
 
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "전기된 시간을 다른 청구 번호로 이동하는 수정입니다. DCAA 모드에서는 항상 승인을 기다리며 이를 요청한 사람은 승인할 수 없습니다."
@@ -3112,7 +3112,7 @@ msgid "A unit that passes every operation is complete."
 msgstr "모든 공정을 통과한 개체는 완료됨 상태가 됩니다."
 
 msgid "A unit the correction could not fix in its attempts: the floor scraps it or raises a quality issue."
-msgstr "시도 횟수 내에 수정되지 않은 개체: 현장에서 스크랩하거나 품질 이슈를 등록합니다."
+msgstr "정정이 시도 횟수 안에 고치지 못한 단위: 현장에서 스크랩하거나 품질 이슈를 등록합니다."
 
 msgid "a user"
 msgstr "사용자"
@@ -3162,6 +3162,9 @@ msgstr "이 필드에 대해"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "{0} 위"
+
+msgid "Above {limit}"
+msgstr "{limit} 초과"
 
 msgid "Above {max}"
 msgstr "{max} 초과"
@@ -4326,19 +4329,19 @@ msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "품질 부서에서 보류를 해제하면 작업을 다시 열어 해당 단위를 입고하세요."
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
-msgstr "수정 후 개체는 여기로 돌아와 다시 검사되며, 최대 {count}회까지 반복됩니다."
+msgstr "정정 후 해당 단위는 여기로 돌아와 다시 검사되며, 최대 {count}회입니다."
 
 msgid "After the correction, the unit comes back here to be checked again, with no limit."
-msgstr "수정 후 개체는 여기로 돌아와 다시 검사되며, 횟수 제한은 없습니다."
+msgstr "정정 후 해당 단위는 여기로 돌아와 다시 검사되며, 횟수 제한이 없습니다."
 
 msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
-msgstr "수정 후 단위는 공정 {op}(으)로 돌아가, 그 공정부터 이 단위를 되돌린 공정까지 모든 공정을 다시 실행합니다. 최대 {attempts}회까지만 반복합니다."
+msgstr "정정 후 해당 단위는 공정 {op}으로 돌아가 그 공정부터 자신을 보낸 공정까지 모든 공정을 다시 수행하며, 최대 {attempts}회입니다."
 
 msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, with no limit."
-msgstr "수정 후 단위는 공정 {op}(으)로 돌아가, 그 공정부터 이 단위를 되돌린 공정까지 모든 공정을 제한 없이 다시 실행합니다."
+msgstr "정정 후 해당 단위는 공정 {op}으로 돌아가 그 공정부터 자신을 보낸 공정까지 모든 공정을 다시 수행하며, 횟수 제한이 없습니다."
 
 msgid "After the correction, the unit goes on to the next operation without a second check."
-msgstr "수정 후 개체는 재검사 없이 다음 공정으로 넘어갑니다."
+msgstr "정정 후 해당 단위는 재검사 없이 다음 공정으로 넘어갑니다."
 
 msgid "After the one before"
 msgstr "앞 작업 다음"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "뒤로"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "{0}(으)로 돌아가기"
+msgid "Back to {backLabel}"
+msgstr "{backLabel}(으)로 돌아가기"
 
 msgid "Back to a removed operation"
 msgstr "삭제된 공정으로 돌아가기"
@@ -6721,6 +6723,9 @@ msgstr "승인 처리 중…"
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "단계적으로 폐기 중 — 후속 품목: <0>{0}</0>"
 
+msgid "Below {limit}"
+msgstr "{limit} 미만"
+
 msgid "Below {min}"
 msgstr "{min} 미만"
 
@@ -6776,7 +6781,7 @@ msgid "Bill of Process"
 msgstr "공정 목록"
 
 msgid "Bill of process: operations, steps, tools and corrections"
-msgstr "공정 목록: 공정, 단계, 공구 및 수정 사항"
+msgstr "공정 목록: 공정, 단계, 공구 및 정정"
 
 msgid "Bill rate"
 msgstr "청구 요금"
@@ -8460,6 +8465,9 @@ msgstr "선택 해제"
 msgid "Clear value"
 msgstr "값 지우기"
 
+msgid "Clear work center"
+msgstr "작업장 지우기"
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "입고 및 공급업체 송장 간의 상계 계정; 둘 다 전기되면 균형을 맞춥니다."
 
@@ -9881,13 +9889,13 @@ msgid "Corrected Quantity"
 msgstr "수정된 수량"
 
 msgid "Correction"
-msgstr "수정"
+msgstr "정정"
 
 msgid "Correction · {name}"
 msgstr "정정 · {name}"
 
 msgid "Correction {correctionNumber}"
-msgstr "수정 {correctionNumber}"
+msgstr "정정 {correctionNumber}"
 
 #. placeholder {0}: resultText(result, row.values)
 msgid "Correction for {0}"
@@ -9904,7 +9912,7 @@ msgid "Correction: {0}"
 msgstr "정정: {0}"
 
 msgid "Corrections"
-msgstr "수정"
+msgstr "정정 목록"
 
 msgid "Corrective action"
 msgstr "시정 조치"
@@ -21526,6 +21534,12 @@ msgstr "새 품목 그룹"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel}의 새 품목명"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "변경 통지가 릴리스될 때까지 새 작업 지시는 {activeName}을(를) 사용합니다."
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "이 초안이 활성화될 때까지 새 작업 지시는 {activeName}을(를) 사용합니다."
+
 msgid "New Kanban"
 msgstr "새 칸반"
 
@@ -22193,7 +22207,7 @@ msgid "No conversion is required"
 msgstr "변환이 필요하지 않습니다"
 
 msgid "No correction"
-msgstr "수정 사항 없음"
+msgstr "정정 없음"
 
 msgid "No cost"
 msgstr "원가 없음"
@@ -22977,13 +22991,13 @@ msgid "No statement for this period"
 msgstr "이 기간에 대한 명세서가 없습니다"
 
 msgid "No step result leads to this correction."
-msgstr "이 수정으로 이어지는 단계 결과가 없습니다."
+msgstr "이 정정으로 이어지는 단계 결과가 없습니다."
 
 msgid "No step result starts it yet. Map a List, Inspection or Measurement result to it here, or in that step."
 msgstr "아직 이를 시작하는 단계 결과가 없습니다. 목록, 검사 또는 측정 결과를 여기 또는 해당 단계에서 연결하세요."
 
 msgid "No step results suggest this correction."
-msgstr "이 수정 사항을 제안하는 단계 결과가 없습니다."
+msgstr "이 정정을 제안하는 단계 결과가 없습니다."
 
 msgid "No step selected"
 msgstr "선택한 단계 없음"
@@ -23134,6 +23148,12 @@ msgstr "{query}와 일치하는 변수가 없습니다"
 
 msgid "No variables available"
 msgstr "사용 가능한 변수가 없습니다."
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "활성 버전이 없습니다. 변경 통지가 릴리스되면 새 작업 지시에서 이 방법을 사용할 수 있습니다."
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "활성 버전이 없습니다. 이 초안이 활성화되면 새 작업 지시에서 이 방법을 사용할 수 있습니다."
 
 msgid "No versions available"
 msgstr "가용한 버전이 없습니다"
@@ -31634,6 +31654,9 @@ msgstr "이 반품에 공급업체를 지정하여 입고에서 추가하세요.
 msgid "Set a target"
 msgstr "목표 설정"
 
+msgid "Set as Active"
+msgstr "활성으로 설정"
+
 msgid "Set as Active Version"
 msgstr "활성 버전으로 설정"
 
@@ -34714,6 +34737,9 @@ msgstr "회사 템플릿은 그대로 유지됩니다."
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "회사의 타임시트 모드, 보통 검사 또는 DCAA, 설정 → 프로젝트에서 DCAA 컨트롤 사용으로 켜짐. DCAA는 입력 창, 늦음 및 변경된 시간의 이유, 매주 인증 및 타임카드 확인을 추가합니다."
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "설정된 라인의 설명. 규칙이 없으면 품목 이름."
+
 msgid "The connection could not be verified"
 msgstr "연결을 확인할 수 없습니다"
 
@@ -35479,10 +35505,10 @@ msgid "The operation takes the procedure's work instructions, steps and paramete
 msgstr "공정은 절차서의 작업 표준서, 단계 및 파라미터를 가져옵니다. 절차서에 없는 단계는 삭제됩니다."
 
 msgid "The operation this correction goes back to does not come before the operation that leads to it."
-msgstr "이 수정이 돌아가는 공정은 이 수정을 발생시킨 공정보다 앞에 있지 않습니다."
+msgstr "이 정정이 돌아가는 공정이 그 정정을 유발하는 공정보다 앞에 있지 않습니다."
 
 msgid "The operation this correction goes back to is no longer in the routing."
-msgstr "이 수정이 돌아가는 공정이 더 이상 라우팅에 없습니다."
+msgstr "이 정정이 돌아가는 공정이 더 이상 라우팅에 없습니다."
 
 msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
 msgstr "공정의 단계는 조립 지침을 따릅니다. 이전에 지침에서 동기화된 단계는 업데이트되거나 삭제되며, 직접 입력한 단계는 유지됩니다."
@@ -36410,10 +36436,10 @@ msgid "This contract's invoices post automatically, so confirming it needs permi
 msgstr "이 계약의 송장은 자동으로 전기되므로, 확인하려면 송장을 생성할 권한이 필요합니다."
 
 msgid "This correction goes back to an earlier operation with no attempt limit."
-msgstr "이 수정은 시도 횟수 제한 없이 이전 공정으로 돌아갑니다."
+msgstr "이 정정은 시도 횟수 제한 없이 이전 공정으로 돌아갑니다."
 
 msgid "This correction re-inspects with no attempt limit."
-msgstr "이 수정은 시도 횟수 제한 없이 재검사합니다."
+msgstr "이 정정은 시도 횟수 제한 없이 재검사합니다."
 
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "이 원가는 {lineAccount}에 전기되었으며, 작업 지시의 {jobAccount}에는 전기되지 않았습니다."
@@ -36661,6 +36687,9 @@ msgstr "이 공정은 배치에 있지만 그 자재가 다른 것들과 일치�
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "이 공정은 표시되지 않습니다. 이 방법으로 만든 작업 지시에서는 제외되므로 현장에 나타나지 않습니다."
+
+msgid "This operation's work center does not run its process."
+msgstr "이 공정의 작업장은 해당 공법을 수행하지 않습니다."
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "실행 허브의 이 페이지는 준비 중입니다. 완성될 때까지 명령 센터에서 시작하세요."
@@ -38095,7 +38124,7 @@ msgid "Units with an open issue are on hold"
 msgstr "미결 이슈가 있는 유닛은 보류됩니다"
 
 msgid "Units with this result go to the correction it points to."
-msgstr "이 결과의 개체는 가리키는 수정으로 넘어갑니다."
+msgstr "이 결과의 단위는 가리키는 정정으로 보내집니다."
 
 msgid "Unknown"
 msgstr "알 수 없음"
@@ -39730,7 +39759,7 @@ msgid "When the contract runs and what happens when it completes."
 msgstr "계약이 실행되는 시간과 완료되면 어떻게 되는가"
 
 msgid "When the correction has not fixed the unit after {count} attempts, it leaves the loop: scrap it or raise a quality issue."
-msgstr "{count}회 시도 후에도 수정되지 않으면 개체는 반복에서 벗어나며, 스크랩하거나 품질 이슈를 등록합니다."
+msgstr "{count}회 시도 후에도 정정으로 단위가 고쳐지지 않으면 반복을 벗어납니다: 스크랩하거나 품질 이슈를 등록하세요."
 
 msgid "When the customer asked for delivery; the order commits to Promised Date, which may differ."
 msgstr "고객이 납품을 요청한 시점입니다. 주문은 이와 다를 수 있는 약속일을 확정합니다."

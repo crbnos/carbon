@@ -1031,6 +1031,336 @@ describe("planMethodChange", () => {
         "use_upstream"
       ]);
     });
+
+    describe("on a kit line the same save creates", () => {
+      const kitLine: MethodChange = {
+        op: "create",
+        entity: "material",
+        ref: "kit",
+        parent: { lineageId: "L-op10" },
+        fields: {
+          itemId: "TOTE",
+          quantity: 1,
+          unitOfMeasureCode: "EA",
+          kit: true
+        }
+      };
+      const newUse = (itemId: string, quantity: number): MethodChange => ({
+        op: "create",
+        entity: "materialUse",
+        ref: `s3-${itemId}`,
+        parent: { lineageId: "L-s3" },
+        fields: { kitMaterial: { ref: "kit" }, itemId, quantity }
+      });
+      const planWith = (changes: MethodChange[]) => {
+        let n = 0;
+        return planMethodChange(methodDoc(), changes, {
+          newId: (prefix) => `${prefix}_${++n}`,
+          newKitContents: new Map([["kit", new Map([["SCREW", 3]])]])
+        });
+      };
+
+      it("judges its uses by the parts the engine read for the new line", () => {
+        const result = planWith([kitLine, newUse("SCREW", 2)]);
+        expect(result.refusals).toEqual([]);
+        expect(result.materialUses.inserts).toHaveLength(1);
+      });
+
+      it.each([
+        ["use_not_in_kit", newUse("NUT", 1)],
+        ["use_over_quantity", newUse("SCREW", 4)]
+      ] as const)("refuses %s", (code, change) => {
+        expect(planWith([kitLine, change]).refusals.map((r) => r.code)).toEqual(
+          [code]
+        );
+      });
+    });
+  });
+
+  describe("a step's key, photos and inspection spec", () => {
+    const photos = {
+      items: [{ id: "front", label: "Front", required: true }],
+      keepFullResolution: false
+    };
+    const spec = {
+      source: "device",
+      metrics: [{ key: "bore", label: "Bore", min: 1, max: 2 }]
+    };
+    const inspectionDoc = () => {
+      const doc = methodDoc();
+      doc.rows.step[2] = {
+        ...doc.rows.step[2]!,
+        type: "Inspection",
+        photoCaptures: {
+          items: [
+            {
+              id: "front",
+              label: "Front",
+              required: true,
+              referenceImagePath: null
+            }
+          ],
+          keepFullResolution: false
+        },
+        inspectionSpec: {
+          source: "operator",
+          metrics: [],
+          files: [
+            {
+              id: "f",
+              label: "F",
+              accept: "any",
+              required: false,
+              display: false
+            }
+          ],
+          positions: []
+        }
+      };
+      return doc;
+    };
+    const createStep = (fields: Record<string, unknown>): MethodChange => ({
+      op: "create",
+      entity: "step",
+      ref: "new",
+      parent: { lineageId: "L-op10" },
+      fields: { name: "Check", ...fields }
+    });
+
+    it("stores a trimmed key, and an empty key as none", () => {
+      const result = plan([
+        createStep({ type: "Task", key: "  bore-1 " }),
+        {
+          op: "update",
+          entity: "step",
+          lineageId: "L-s1",
+          fields: { key: " " }
+        }
+      ]);
+      expect(result.refusals).toEqual([]);
+      expect(result.rows.step.inserts[0]).toMatchObject({ key: "bore-1" });
+      expect(
+        result.changes.find((c) => c.lineageId === "L-s1")
+      ).toBeUndefined();
+    });
+
+    it("refuses a key with a space", () => {
+      expect(
+        plan([createStep({ type: "Task", key: "bore 1" })]).refusals
+      ).toEqual([
+        expect.objectContaining({
+          code: "invalid_value",
+          key: "new",
+          message: expect.stringContaining("Key:")
+        })
+      ]);
+    });
+
+    it("stores an Inspection step's photos and spec with their defaults filled", () => {
+      const result = plan([
+        createStep({
+          type: "Inspection",
+          photoCaptures: photos,
+          inspectionSpec: spec
+        })
+      ]);
+      expect(result.refusals).toEqual([]);
+      expect(result.rows.step.inserts[0]).toMatchObject({
+        photoCaptures: { items: [{ id: "front", referenceImagePath: null }] },
+        inspectionSpec: {
+          source: "device",
+          files: [],
+          positions: [],
+          metrics: [{ key: "bore", unit: null, display: true }]
+        }
+      });
+    });
+
+    it("stores an empty photo list and an empty operator spec as none", () => {
+      const result = plan([
+        createStep({
+          type: "Inspection",
+          photoCaptures: { items: [], keepFullResolution: false },
+          inspectionSpec: {
+            source: "operator",
+            metrics: [],
+            files: [],
+            positions: []
+          }
+        })
+      ]);
+      expect(result.rows.step.inserts[0]).toMatchObject({
+        photoCaptures: null,
+        inspectionSpec: null
+      });
+    });
+
+    it.each([
+      [
+        "two photos with one label",
+        {
+          photoCaptures: {
+            items: [
+              { id: "a", label: "Top", required: false },
+              { id: "b", label: "top", required: false }
+            ]
+          }
+        },
+        "Photos: Each photo needs a different label"
+      ],
+      [
+        "a metric whose min is above its max",
+        {
+          inspectionSpec: {
+            metrics: [{ key: "m", label: "M", min: 3, max: 1 }]
+          }
+        },
+        "Inspection spec: Min must not be above max"
+      ],
+      [
+        "two metrics with one key",
+        {
+          inspectionSpec: {
+            metrics: [
+              { key: "m", label: "M" },
+              { key: "M", label: "N" }
+            ]
+          }
+        },
+        "Inspection spec: Each metric needs a different key"
+      ]
+    ])("refuses %s", (_, fields, message) => {
+      expect(
+        plan(
+          [{ op: "update", entity: "step", lineageId: "L-s3", fields }],
+          inspectionDoc()
+        ).refusals
+      ).toEqual([
+        expect.objectContaining({ code: "invalid_value", key: "L-s3", message })
+      ]);
+    });
+
+    it("keeps photos and a spec only on an Inspection step", () => {
+      const result = plan([
+        createStep({
+          type: "Task",
+          photoCaptures: photos,
+          inspectionSpec: spec
+        })
+      ]);
+      expect(result.rows.step.inserts[0]).toMatchObject({
+        photoCaptures: null,
+        inspectionSpec: null
+      });
+    });
+
+    it("clears a step's photos and spec in the same commit when it stops being an Inspection", () => {
+      const result = plan(
+        [
+          {
+            op: "update",
+            entity: "step",
+            lineageId: "L-s3",
+            fields: { type: "Checkbox" }
+          }
+        ],
+        inspectionDoc()
+      );
+      expect(result.refusals).toEqual([]);
+      expect(result.rows.step.updates).toEqual([
+        {
+          id: "s3",
+          data: { type: "Checkbox", photoCaptures: null, inspectionSpec: null }
+        }
+      ]);
+      expect(result.changes).toContainEqual(
+        expect.objectContaining({
+          lineageId: "L-s3",
+          op: "update",
+          auto: true,
+          fields: {
+            photoCaptures: { before: expect.anything(), after: null },
+            inspectionSpec: { before: expect.anything(), after: null }
+          }
+        })
+      );
+    });
+  });
+
+  describe("an operation's work center and process", () => {
+    // WC-SAW runs only Cut; WC-WELD runs only Weld. op10 is a Cut at WC-SAW.
+    const workCenterProcesses = new Map([
+      ["WC-SAW", new Set(["CUT"])],
+      ["WC-WELD", new Set(["WELD"])]
+    ]);
+    const doc = () => {
+      const d = methodDoc();
+      d.rows.operation[0] = {
+        ...d.rows.operation[0]!,
+        processId: "CUT",
+        workCenterId: "WC-SAW"
+      };
+      d.labels.workCenters["WC-WELD"] = "Weld cell";
+      return d;
+    };
+    const planOp = (fields: Record<string, unknown>) => {
+      let n = 0;
+      return planMethodChange(
+        doc(),
+        [{ op: "update", entity: "operation", lineageId: "L-op10", fields }],
+        { newId: (prefix) => `${prefix}_${++n}`, workCenterProcesses }
+      );
+    };
+
+    it("clears the work center in the same commit when the process changes to one it does not run", () => {
+      const result = planOp({ processId: "WELD" });
+      expect(result.refusals).toEqual([]);
+      expect(result.rows.operation.updates).toEqual([
+        { id: "op10", data: { processId: "WELD", workCenterId: null } }
+      ]);
+      expect(result.changes).toContainEqual({
+        entity: "operation",
+        lineageId: "L-op10",
+        op: "update",
+        auto: true,
+        fields: { workCenterId: { before: "WC-SAW", after: null } }
+      });
+    });
+
+    it("keeps the work center a change names with the new process when it runs it", () => {
+      const result = planOp({ processId: "WELD", workCenterId: "WC-WELD" });
+      expect(result.refusals).toEqual([]);
+      expect(result.rows.operation.updates[0]!.data).toEqual({
+        processId: "WELD",
+        workCenterId: "WC-WELD"
+      });
+    });
+
+    it("refuses a work center that does not run the operation's process", () => {
+      expect(planOp({ workCenterId: "WC-WELD" }).refusals).toEqual([
+        expect.objectContaining({
+          code: "work_center_process",
+          key: "L-op10",
+          message: "Work center Weld cell does not run this operation's process"
+        })
+      ]);
+    });
+
+    it("leaves the rule unchecked when the engine read no work centers", () => {
+      expect(
+        plan(
+          [
+            {
+              op: "update",
+              entity: "operation",
+              lineageId: "L-op10",
+              fields: { workCenterId: "WC-WELD" }
+            }
+          ],
+          doc()
+        ).refusals
+      ).toEqual([]);
+    });
   });
 });
 

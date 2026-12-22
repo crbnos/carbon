@@ -1918,8 +1918,8 @@ msgstr "ещё +{moreParts}"
 msgid "+{quantity} on order"
 msgstr "+{quantity} заказано"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> переход по строкам · <2>⌘Z</2> отменяет изменение"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> перемещение по строкам · <2>⌘D</2> копирует строку · <3>⌫</3> удаляет её · <4>⌘Z</4> отменяет изменение"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Добавить поставщика деталей</0> для этой номенклатуры, чтобы установить основного поставщика."
@@ -2287,7 +2287,7 @@ msgid "A correction is the rework a step result sends a unit through: a failed i
 msgstr "Корректировка — это доработка, через которую проходит единица после результата шага: неудачная проверка, вариант из списка или измерение вне допуска."
 
 msgid "A correction or rework operation"
-msgstr "Операция исправления или доработки"
+msgstr "Корректировка или операция доработки"
 
 msgid "A correction that moves posted time to another charge number. In DCAA mode it always waits for approval, and the person who asked for it cannot approve it."
 msgstr "Исправление, которое перемещает проведенное время на другой номер расчета. В режиме DCAA оно всегда ожидает утверждения, и лицо, которое его попросило, не может его утвердить."
@@ -3112,7 +3112,7 @@ msgid "A unit that passes every operation is complete."
 msgstr "Единица, прошедшая каждую операцию, считается завершённой."
 
 msgid "A unit the correction could not fix in its attempts: the floor scraps it or raises a quality issue."
-msgstr "Единица, которую доработка не смогла исправить за отведённые попытки: цех списывает её в брак или открывает проблему качества."
+msgstr "Единица, которую корректировка не смогла исправить за отведённые попытки: цех отправляет её в брак или создаёт запись о качестве."
 
 msgid "a user"
 msgstr "пользователь"
@@ -3162,6 +3162,9 @@ msgstr "Об этом поле"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "выше {0}"
+
+msgid "Above {limit}"
+msgstr "Выше {limit}"
 
 msgid "Above {max}"
 msgstr "Выше {max}"
@@ -4326,19 +4329,19 @@ msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Когда отдел качества разрешит использовать изделие, снова откройте производственный заказ, чтобы принять изделие на склад."
 
 msgid "After the correction, the unit comes back here to be checked again, at most {count} times."
-msgstr "После доработки единица возвращается сюда для повторной проверки не более {count} раз."
+msgstr "После корректировки единица возвращается сюда для повторной проверки, не более {count} раз."
 
 msgid "After the correction, the unit comes back here to be checked again, with no limit."
-msgstr "После доработки единица возвращается сюда для повторной проверки без ограничения."
+msgstr "После корректировки единица возвращается сюда для повторной проверки без ограничения по количеству."
 
 msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, at most {attempts} times."
-msgstr "После исправления единица возвращается к операции {op} и заново проходит все операции до той, что её вернула; лимит повторов: {attempts}."
+msgstr "После корректировки единица возвращается к операции {op} и заново проходит все операции с неё до той, которая её отправила, не более {attempts} раз."
 
 msgid "After the correction, the unit goes back to Op {op} and runs every operation from there again, up to the one that sent it, with no limit."
-msgstr "После исправления единица возвращается к операции {op} и заново проходит все операции до той, что её вернула; без ограничения числа повторов."
+msgstr "После корректировки единица возвращается к операции {op} и заново проходит все операции с неё до той, которая её отправила, без ограничения по количеству."
 
 msgid "After the correction, the unit goes on to the next operation without a second check."
-msgstr "После доработки единица переходит к следующей операции без повторной проверки."
+msgstr "После корректировки единица переходит к следующей операции без повторной проверки."
 
 msgid "After the one before"
 msgstr "После предыдущей операции"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "Назад"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "Назад к {0}"
+msgid "Back to {backLabel}"
+msgstr "Вернуться к {backLabel}"
 
 msgid "Back to a removed operation"
 msgstr "Возврат к удалённой операции"
@@ -6720,6 +6722,9 @@ msgstr "Утверждается…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "Снимается с производства — преемник: <0>{0}</0>"
+
+msgid "Below {limit}"
+msgstr "Ниже {limit}"
 
 msgid "Below {min}"
 msgstr "Ниже {min}"
@@ -8460,6 +8465,9 @@ msgstr "Очистить выделение"
 msgid "Clear value"
 msgstr "Очистить значение"
 
+msgid "Clear work center"
+msgstr "Очистить рабочий центр"
+
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Счет учета между поступлением и счетом-фактурой полученным; уравниваются, когда оба проведены."
 
@@ -9881,13 +9889,13 @@ msgid "Corrected Quantity"
 msgstr "Исправленное Количество"
 
 msgid "Correction"
-msgstr "Исправление"
+msgstr "Корректировка"
 
 msgid "Correction · {name}"
 msgstr "Корректировка · {name}"
 
 msgid "Correction {correctionNumber}"
-msgstr "Исправление {correctionNumber}"
+msgstr "Корректировка {correctionNumber}"
 
 #. placeholder {0}: resultText(result, row.values)
 msgid "Correction for {0}"
@@ -9904,7 +9912,7 @@ msgid "Correction: {0}"
 msgstr "Коррекция: {0}"
 
 msgid "Corrections"
-msgstr "Исправления"
+msgstr "Корректировки"
 
 msgid "Corrective action"
 msgstr "Корректирующее действие"
@@ -21526,6 +21534,12 @@ msgstr "Новая группа товаров"
 msgid "New item name for {lineLabel}"
 msgstr "Новое название номенклатуры для {lineLabel}"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "Новые производственные заказы используют {activeName}, пока извещение об изменении не выпущено."
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "Новые производственные заказы используют {activeName}, пока этот черновик не станет активным."
+
 msgid "New Kanban"
 msgstr "Новый канбан"
 
@@ -22193,7 +22207,7 @@ msgid "No conversion is required"
 msgstr "Преобразование не требуется"
 
 msgid "No correction"
-msgstr "Без исправления"
+msgstr "Без корректировки"
 
 msgid "No cost"
 msgstr "Нет себестоимости"
@@ -22977,13 +22991,13 @@ msgid "No statement for this period"
 msgstr "Нет отчета за этот период"
 
 msgid "No step result leads to this correction."
-msgstr "Ни один результат шага не ведёт к этому исправлению."
+msgstr "Ни один результат шага не ведёт к этой корректировке."
 
 msgid "No step result starts it yet. Map a List, Inspection or Measurement result to it here, or in that step."
 msgstr "Пока ни один результат шага не запускает её. Сопоставьте результат «Список», «Контроль» или «Измерение» здесь или в этом шаге."
 
 msgid "No step results suggest this correction."
-msgstr "Ни один результат шага не предлагает это исправление."
+msgstr "Ни один результат шага не предполагает эту корректировку."
 
 msgid "No step selected"
 msgstr "Шаг не выбран"
@@ -23134,6 +23148,12 @@ msgstr "Нет переменных соответствующих {query}"
 
 msgid "No variables available"
 msgstr "Нет доступных переменных"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "Нет активной версии. Новые производственные заказы смогут использовать этот метод после выпуска извещения об изменении."
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "Нет активной версии. Новые производственные заказы смогут использовать этот метод, когда этот черновик станет активным."
 
 msgid "No versions available"
 msgstr "Нет доступных версий"
@@ -31634,6 +31654,9 @@ msgstr "Установите поставщика для этого возвра
 msgid "Set a target"
 msgstr "Установить цель"
 
+msgid "Set as Active"
+msgstr "Сделать активным"
+
 msgid "Set as Active Version"
 msgstr "Сделать активной версией"
 
@@ -34714,6 +34737,9 @@ msgstr "Шаблон организации останется без измен
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "Режим табеля учета рабочего времени компании, Нормальный или DCAA, включается с помощью опции Использовать элементы управления DCAA в Настройки → Проекты. DCAA добавляет окно ввода, причины задержек и изменения времени, еженедельное подтверждение и проверку табеля."
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "Описание настроенной строки. Без правила — наименование номенклатуры."
+
 msgid "The connection could not be verified"
 msgstr "Соединение не удалось проверить"
 
@@ -35479,10 +35505,10 @@ msgid "The operation takes the procedure's work instructions, steps and paramete
 msgstr "Операция берёт рабочие инструкции, шаги и параметры из процедуры. Шаги, которых нет в процедуре, удаляются."
 
 msgid "The operation this correction goes back to does not come before the operation that leads to it."
-msgstr "Операция, к которой возвращается эта доработка, не предшествует операции, которая к ней ведёт."
+msgstr "Операция, к которой возвращает эта корректировка, находится не раньше операции, которая к ней ведёт."
 
 msgid "The operation this correction goes back to is no longer in the routing."
-msgstr "Операция, к которой возвращается эта доработка, больше не входит в маршрут."
+msgstr "Операция, к которой возвращает эта корректировка, больше не входит в маршрут."
 
 msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
 msgstr "Шаги операции следуют инструкции по сборке. Шаги, синхронизированные из инструкции ранее, обновляются или удаляются; шаги, написанные вручную, остаются."
@@ -36410,10 +36436,10 @@ msgid "This contract's invoices post automatically, so confirming it needs permi
 msgstr "Счета-фактуры этого контракта проводятся автоматически, поэтому его подтверждение требует права доступа для создания счетов-фактур."
 
 msgid "This correction goes back to an earlier operation with no attempt limit."
-msgstr "Эта доработка возвращается к предыдущей операции без ограничения попыток."
+msgstr "Эта корректировка возвращает к более ранней операции без ограничения числа попыток."
 
 msgid "This correction re-inspects with no attempt limit."
-msgstr "Это исправление контролируется повторно без ограничения числа попыток."
+msgstr "Эта корректировка включает повторную проверку без ограничения числа попыток."
 
 msgid "This cost posted to {lineAccount}, not the job's {jobAccount}."
 msgstr "Эта себестоимость была проведена на счет {lineAccount}, а не на счет производственного заказа {jobAccount}."
@@ -36661,6 +36687,9 @@ msgstr "Эта операция находится в серии, но ее ма
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "Эта операция невидима. Производственные заказы по этому методу её пропускают, поэтому цех её никогда не показывает."
+
+msgid "This operation's work center does not run its process."
+msgstr "Рабочий центр этой операции не выполняет её процесс."
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "Эта страница вашего центра внедрения разрабатывается. Начните с командного центра, пока мы его завершаем."
@@ -38095,7 +38124,7 @@ msgid "Units with an open issue are on hold"
 msgstr "Единицы с открытой проблемой приостановлены"
 
 msgid "Units with this result go to the correction it points to."
-msgstr "Единицы с этим результатом направляются на доработку, на которую он указывает."
+msgstr "Единицы с этим результатом направляются к корректировке, на которую он указывает."
 
 msgid "Unknown"
 msgstr "Неизвестно"
@@ -39730,7 +39759,7 @@ msgid "When the contract runs and what happens when it completes."
 msgstr "Когда контракт вступает в действие и что происходит при его завершении."
 
 msgid "When the correction has not fixed the unit after {count} attempts, it leaves the loop: scrap it or raise a quality issue."
-msgstr "Если доработка не исправила единицу за {count} попыток, она выходит из цикла: списать её в брак или открыть проблему качества."
+msgstr "Если после {count} попыток корректировка не исправила единицу, она выходит из цикла: её отправляют в брак или создают запись о качестве."
 
 msgid "When the customer asked for delivery; the order commits to Promised Date, which may differ."
 msgstr "Когда покупатель запросил доставку; заказ подтверждает дату подтверждения, которая может отличаться."

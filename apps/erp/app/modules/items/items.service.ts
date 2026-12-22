@@ -216,6 +216,7 @@ import {
   type MethodLabels,
   type MethodReworkRun,
   type MethodPlan,
+  type MethodPlanContext,
   type MethodRecorded,
   type MethodRefusal,
   type MethodRevisionSource,
@@ -14486,6 +14487,103 @@ async function withMaterialItemDefaults(
   );
 }
 
+/**
+ * What a plan reads beyond its documents (`MethodPlanContext`): the processes
+ * of each work center the changeset names or an operation keeps, and the
+ * parts in each kit line the changeset creates, as `readKitContents` would
+ * read them once saved: an item method's kit its chosen version
+ * (`materialMakeMethodId`), a quote's or job's the item's `activeMakeMethods`
+ * version its child method copies; else a loose kit item's newest Active
+ * method. Two queries at most.
+ */
+async function readPlanContext(
+  db: Kysely<KyselyDatabase>,
+  docs: readonly MethodDocument[],
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<Omit<MethodPlanContext, "newId">> {
+  const copiesItemMethod = docs[0]?.root.type !== "make";
+  const workCenterIds = new Set<string>();
+  for (const doc of docs)
+    for (const row of doc.rows.operation)
+      if (typeof row.workCenterId === "string")
+        workCenterIds.add(row.workCenterId);
+  const kits: {
+    ref: string;
+    itemId: string;
+    kit: boolean;
+    methodId: string | null;
+  }[] = [];
+  for (const change of changes) {
+    if (change.op !== "create" && change.op !== "update") continue;
+    const { workCenterId } = change.fields;
+    if (change.entity === "operation" && typeof workCenterId === "string")
+      workCenterIds.add(workCenterId);
+    if (
+      change.op === "create" &&
+      change.entity === "material" &&
+      typeof change.fields.itemId === "string"
+    )
+      kits.push({
+        ref: change.ref,
+        itemId: change.fields.itemId,
+        kit: change.fields.kit === true,
+        methodId:
+          typeof change.fields.materialMakeMethodId === "string"
+            ? change.fields.materialMakeMethodId
+            : null
+      });
+  }
+
+  const [processes, contents] = await Promise.all([
+    workCenterIds.size === 0
+      ? []
+      : db
+          .selectFrom("workCenterProcess")
+          .select(["workCenterId", "processId"])
+          .where("companyId", "=", companyId)
+          .where("workCenterId", "in", [...workCenterIds])
+          .execute(),
+    kits.length === 0
+      ? []
+      : sql<{ ref: string; itemId: string; quantity: number }>`
+          SELECT k.ref, c."itemId", c.quantity
+          FROM jsonb_to_recordset(${JSON.stringify(kits)}::jsonb)
+            AS k(ref text, "itemId" text, kit boolean, "methodId" text)
+          JOIN item i ON i.id = k."itemId" AND i."companyId" = ${companyId}
+          JOIN LATERAL (
+            SELECT COALESCE(
+              (SELECT mm.id FROM "makeMethod" mm
+                WHERE k.kit AND mm.id = k."methodId" AND mm."companyId" = ${companyId}),
+              (SELECT am.id FROM "activeMakeMethods" am
+                WHERE k.kit AND k."methodId" IS NULL AND ${copiesItemMethod}
+                  AND am."itemId" = i.id AND am."companyId" = ${companyId}),
+              (SELECT mm.id FROM "makeMethod" mm
+                WHERE i."looseKit" AND mm."itemId" = i.id
+                  AND mm."companyId" = ${companyId} AND mm.status = 'Active'
+                ORDER BY mm.version DESC LIMIT 1)
+            ) AS id
+          ) m ON m.id IS NOT NULL
+          JOIN "methodMaterial" c ON c."makeMethodId" = m.id
+            AND c."companyId" = ${companyId} AND c."methodCorrectionId" IS NULL`
+          .execute(db)
+          .then((r) => r.rows)
+  ]);
+
+  const workCenterProcesses = new Map<string, Set<string>>(
+    [...workCenterIds].map((id) => [id, new Set<string>()])
+  );
+  for (const row of processes)
+    workCenterProcesses.get(row.workCenterId)?.add(row.processId);
+  const newKitContents = new Map<string, Map<string, number>>();
+  for (const row of contents) {
+    const parts = newKitContents.get(row.ref) ?? new Map<string, number>();
+    parts.set(row.itemId, (parts.get(row.itemId) ?? 0) + Number(row.quantity));
+    newKitContents.set(row.ref, parts);
+  }
+  return { workCenterProcesses, newKitContents };
+}
+
 /** Write a plan: inserts parents first, then updates, then deletes children first. */
 async function applyMethodWrites(
   tx: Kysely<KyselyDatabase>,
@@ -14925,9 +15023,16 @@ export async function commitMethodChange(
         input.changes,
         companyId
       );
+      const levels = await readLevelDocuments(tx, doc, changes, companyId);
       const plan = planMethodLevels(doc, changes, {
         newId: (prefix) => `${prefix}_${nanoid(22)}`,
-        levels: await readLevelDocuments(tx, doc, changes, companyId)
+        levels,
+        ...(await readPlanContext(
+          tx,
+          [doc, ...levels.values()],
+          changes,
+          companyId
+        ))
       });
       if (plan.refusals.length > 0) {
         throw new MethodCommitRefused({
@@ -15051,9 +15156,16 @@ export async function previewMethodCommit(
       changes,
       companyId
     );
+    const levels = await readLevelDocuments(tx, doc, withDefaults, companyId);
     const plan = planMethodLevels(doc, withDefaults, {
       newId: (prefix) => `${prefix}_${nanoid(22)}`,
-      levels: await readLevelDocuments(tx, doc, withDefaults, companyId)
+      levels,
+      ...(await readPlanContext(
+        tx,
+        [doc, ...levels.values()],
+        withDefaults,
+        companyId
+      ))
     });
     return {
       head: doc.root.revision,

@@ -38,7 +38,7 @@ msgstr ", 実行中"
 
 #. placeholder {0}: suggestion.reason
 msgid "\"{0}\" calls for a correction on this unit."
-msgstr "この個品には「{0}」による修正が必要です。"
+msgstr "「{0}」により、この個体に是正が必要です。"
 
 msgid "\"{column}\" is required."
 msgstr "「{column}」は必須です。"
@@ -1075,7 +1075,7 @@ msgid "Correction: {0}"
 msgstr "修正: {0}"
 
 msgid "Correction: {correctionName}"
-msgstr "修正: {correctionName}"
+msgstr "是正: {correctionName}"
 
 #. placeholder {0}: board.unplannedCost.days
 msgid "Cost of unplanned maintenance, last {0} days"
@@ -1617,13 +1617,13 @@ msgid "General"
 msgstr "一般"
 
 msgid "Go back to an earlier operation to redo every operation from there, or send the unit through a correction, such as a rework station."
-msgstr "前の工程に戻ってそこからすべての工程をやり直すか、手直しステーションなどの修正にユニットを送ります。"
+msgstr "前の工程に戻ってそこから全工程をやり直すか、手直し工程などの是正を通して個体を流してください。"
 
 msgid "Go back to operation"
 msgstr "操作に戻る"
 
 msgid "Go back to operation, or run a correction"
-msgstr "工程に戻るか、修正を実行してください"
+msgstr "工程に戻る、または是正を実行"
 
 msgid "Go to onboarding"
 msgstr "オンボーディングに移動"
@@ -2310,7 +2310,7 @@ msgid "No completed steps yet"
 msgstr "完了したステップはまだありません"
 
 msgid "No correction"
-msgstr "修正なし"
+msgstr "是正なし"
 
 msgid "No country found."
 msgstr "国が見つかりません。"
@@ -3924,7 +3924,7 @@ msgid "Start {label} timer"
 msgstr "{label}タイマーを開始"
 
 msgid "Start a correction?"
-msgstr "修正を開始しますか？"
+msgstr "是正を開始しますか?"
 
 msgid "Start anyway"
 msgstr "それでも開始"
@@ -3933,7 +3933,7 @@ msgid "Start before earlier steps are finished?"
 msgstr "前のステップが完了する前に開始しますか？"
 
 msgid "Start correction"
-msgstr "修正を開始"
+msgstr "是正を開始"
 
 msgid "Start Job"
 msgstr "製造指図を開始"
@@ -4335,7 +4335,7 @@ msgid "This stops your clock and posts the job's time. The job can no longer cha
 msgstr "これはクロックを停止して、製造指図の時間を転記します。製造指図は変更できなくなります。"
 
 msgid "This unit has used this correction its limit number of times. Scrap it or raise a quality issue instead."
-msgstr "この個品はこの修正の上限回数に達しました。代わりにスクラップするか、品質問題を起票してください。"
+msgstr "この個体はこの是正を上限回数まで使用済みです。スクラップするか、代わりに品質課題を起票してください。"
 
 msgid "This unit is complete here"
 msgstr "この個はここで完了しています"

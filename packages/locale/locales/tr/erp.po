@@ -1918,8 +1918,8 @@ msgstr "+{moreParts} daha"
 msgid "+{quantity} on order"
 msgstr "+{quantity} sipariş edildi"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> satırlar arasında gezin · <2>⌘Z</2> bir değişikliği geri alır"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> satırlar arasında gezin · <2>⌘D</2> bir satırı kopyalar · <3>⌫</3> siler · <4>⌘Z</4> bir değişikliği geri alır"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Bu ürün için bir tedarikçi parçası ekleyin</0> tercih edilen tedarikçi ayarlamak için."
@@ -3162,6 +3162,9 @@ msgstr "Bu alan hakkında"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "{0} üzerinde"
+
+msgid "Above {limit}"
+msgstr "{limit} değerinin üzerinde"
 
 msgid "Above {max}"
 msgstr "{max} üzeri"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "Geri"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "{0}'a dön"
+msgid "Back to {backLabel}"
+msgstr "{backLabel} adımına dön"
 
 msgid "Back to a removed operation"
 msgstr "Kaldırılmış bir operasyona dön"
@@ -6720,6 +6722,9 @@ msgstr "Şu anda onaylanıyor…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "Kademeli olarak kullanımdan kaldırılıyor — ardıl: <0>{0}</0>"
+
+msgid "Below {limit}"
+msgstr "{limit} değerinin altında"
 
 msgid "Below {min}"
 msgstr "{min} altı"
@@ -8459,6 +8464,9 @@ msgstr "Seçimi temizle"
 
 msgid "Clear value"
 msgstr "Değeri temizle"
+
+msgid "Clear work center"
+msgstr "İş merkezini temizle"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Mal alımı ve tedarikçi faturası arasındaki mahsup hesabı; her ikisi de deftere geçirildiğinde bakiye alınır."
@@ -21526,6 +21534,12 @@ msgstr "Yeni Ürün Grubu"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} için yeni stok kartı adı"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "Değişiklik bildirimi serbest bırakılana kadar yeni iş emirleri {activeName} sürümünü kullanır."
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "Bu taslak aktif olana kadar yeni iş emirleri {activeName} sürümünü kullanır."
+
 msgid "New Kanban"
 msgstr "Yeni Kanban"
 
@@ -23134,6 +23148,12 @@ msgstr "Değişken {query} ile eşleşmiyor"
 
 msgid "No variables available"
 msgstr "Kullanılabilir değişken yok"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "Aktif sürüm yok. Değişiklik bildirimi serbest bırakıldıktan sonra yeni iş emirleri bu yöntemi kullanabilir."
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "Aktif sürüm yok. Bu taslak aktif olduktan sonra yeni iş emirleri bu yöntemi kullanabilir."
 
 msgid "No versions available"
 msgstr "Kullanılabilir sürüm yok"
@@ -31634,6 +31654,9 @@ msgstr "Mal kabulünden eklemek için bu iade kaydında bir tedarikçi belirleyi
 msgid "Set a target"
 msgstr "Hedef belirle"
 
+msgid "Set as Active"
+msgstr "Aktif olarak ayarla"
+
 msgid "Set as Active Version"
 msgstr "Aktif Sürüm Olarak Ayarla"
 
@@ -34714,6 +34737,9 @@ msgstr "Şirket şablonu aynı kalır."
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "Şirketin zaman çizelgesi modu, Normal veya DCAA, Ayarlar → Projeler'de DCAA denetimlerini kullan ile açılır. DCAA giriş penceresini, geç kalma nedenleri ve değiştirilmiş zamanı, haftalık sertifikasyonu ve zaman kartı denetimini ekler."
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "Yapılandırılmış satırın açıklaması. Kural yoksa stok kartının adı."
+
 msgid "The connection could not be verified"
 msgstr "Bağlantı doğrulanamadı"
 
@@ -36661,6 +36687,9 @@ msgstr "Bu operasyon partide ancak malzemesi diğerleriyle eşleşmiyor — kald
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "Bu operasyon görünmez. Bu yöntemden oluşturulan iş emirleri onu dışarıda bırakır, bu yüzden atölyede hiç görünmez."
+
+msgid "This operation's work center does not run its process."
+msgstr "Bu operasyonun iş merkezi kendi prosesini çalıştırmıyor."
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "Uygulama Hub'ınızın bu sayfası oluşturuluyor. Bunu tamamlarken komuta merkezinden başlayın."

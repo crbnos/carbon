@@ -9,7 +9,7 @@
 // match. Runs against the local stack (database and PostgREST); skips without.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { unwrap } from "@tests/helpers/company";
+import { unwrap, USER } from "@tests/helpers/company";
 import { createMethodImport } from "@tests/helpers/method-import";
 import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
@@ -135,6 +135,17 @@ describe("method import parity with the editors", () => {
       });
       unwrap(result);
     }
+
+    // The Mill runs Machining: an operation names only a work center that runs its process.
+    await db
+      .insertInto("workCenterProcess")
+      .values({
+        companyId: f.companyId,
+        createdBy: USER,
+        workCenterId: f.workCenterId,
+        processId: f.processId("machining")
+      })
+      .execute();
 
     // What the old per-row operation editor posted after the process was picked (onProcessChange
     // fills the description, the units and the operation type).

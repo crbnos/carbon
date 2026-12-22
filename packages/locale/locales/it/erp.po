@@ -1918,8 +1918,8 @@ msgstr "+{moreParts} altri"
 msgid "+{quantity} on order"
 msgstr "+{quantity} in ordine"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> per scorrere le righe · <2>⌘Z</2> annulla una modifica"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> per muoversi tra le righe · <2>⌘D</2> copia una riga · <3>⌫</3> la elimina · <4>⌘Z</4> annulla una modifica"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Aggiungi un componente fornitore</0> per questo articolo per impostare un fornitore preferenziale."
@@ -3162,6 +3162,9 @@ msgstr "Informazioni su questo campo"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "sopra {0}"
+
+msgid "Above {limit}"
+msgstr "Sopra {limit}"
 
 msgid "Above {max}"
 msgstr "Sopra {max}"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "Indietro"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "Torna a {0}"
+msgid "Back to {backLabel}"
+msgstr "Torna a {backLabel}"
 
 msgid "Back to a removed operation"
 msgstr "Torna a un'operazione rimossa"
@@ -6720,6 +6722,9 @@ msgstr "Approvazione in corso…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "In fase di eliminazione — successore: <0>{0}</0>"
+
+msgid "Below {limit}"
+msgstr "Sotto {limit}"
 
 msgid "Below {min}"
 msgstr "Sotto {min}"
@@ -8459,6 +8464,9 @@ msgstr "Cancella selezione"
 
 msgid "Clear value"
 msgstr "Cancella valore"
+
+msgid "Clear work center"
+msgstr "Rimuovi centro di lavoro"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Conto di compensazione tra entrata merci e fattura fornitore; si bilancia quando entrambi hanno registrato."
@@ -21526,6 +21534,12 @@ msgstr "Nuovo Gruppo Articoli"
 msgid "New item name for {lineLabel}"
 msgstr "Nuovo nome articolo per {lineLabel}"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "I nuovi ordini di produzione usano {activeName} fino al rilascio dell'avviso di modifica."
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "I nuovi ordini di produzione usano {activeName} finché questa bozza non diventa Attiva."
+
 msgid "New Kanban"
 msgstr "Nuovo Kanban"
 
@@ -23134,6 +23148,12 @@ msgstr "Nessuna variabile corrisponde a {query}"
 
 msgid "No variables available"
 msgstr "Nessuna variabile disponibile"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "Nessuna versione è Attiva. I nuovi ordini di produzione potranno usare questo metodo dopo il rilascio dell'avviso di modifica."
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "Nessuna versione è Attiva. I nuovi ordini di produzione potranno usare questo metodo quando questa bozza diventerà Attiva."
 
 msgid "No versions available"
 msgstr "Nessuna versione disponibile"
@@ -31634,6 +31654,9 @@ msgstr "Imposta un fornitore su questo reso per aggiungere da un'entrata merci."
 msgid "Set a target"
 msgstr "Imposta un obiettivo"
 
+msgid "Set as Active"
+msgstr "Imposta come Attivo"
+
 msgid "Set as Active Version"
 msgstr "Imposta come versione attiva"
 
@@ -34714,6 +34737,9 @@ msgstr "Il modello aziendale rimane invariato."
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "La modalità di scheda oraria dell'azienda, Normale o DCAA, attivata con Usa controlli DCAA in Impostazioni → Progetti. DCAA aggiunge la finestra di immissione, i motivi per il ritardo e l'ora modificata, la certificazione settimanale e il controllo della scheda oraria."
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "La descrizione della riga configurata. Senza regola, il nome dell'articolo."
+
 msgid "The connection could not be verified"
 msgstr "La connessione non ha potuto essere verificata"
 
@@ -36661,6 +36687,9 @@ msgstr "Questa operazione è nel lotto di produzione, ma il suo materiale non co
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "Questa operazione è invisibile. Gli ordini di produzione creati da questo metodo la escludono, quindi l'officina non la mostra mai."
+
+msgid "This operation's work center does not run its process."
+msgstr "Il centro di lavoro di questa operazione non esegue il suo processo."
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "Questa pagina del tuo Implementation Hub è in fase di costruzione. Inizia dal centro di comando mentre la completiamo."

@@ -38,7 +38,7 @@ msgstr ", запущен"
 
 #. placeholder {0}: suggestion.reason
 msgid "\"{0}\" calls for a correction on this unit."
-msgstr "«{0}» требует доработки этой единицы."
+msgstr "«{0}» требует корректировки этой единицы."
 
 msgid "\"{column}\" is required."
 msgstr "«{column}» требуется."
@@ -1075,7 +1075,7 @@ msgid "Correction: {0}"
 msgstr "Доработка: {0}"
 
 msgid "Correction: {correctionName}"
-msgstr "Доработка: {correctionName}"
+msgstr "Корректировка: {correctionName}"
 
 #. placeholder {0}: board.unplannedCost.days
 msgid "Cost of unplanned maintenance, last {0} days"
@@ -1617,13 +1617,13 @@ msgid "General"
 msgstr "Общие"
 
 msgid "Go back to an earlier operation to redo every operation from there, or send the unit through a correction, such as a rework station."
-msgstr "Вернитесь к более ранней операции, чтобы повторить все операции с этого места, или отправьте единицу на доработку, например на участок доработки."
+msgstr "Вернитесь к более ранней операции, чтобы заново выполнить все операции с неё, или направьте единицу через корректировку, например на участок доработки."
 
 msgid "Go back to operation"
 msgstr "Вернуться к операции"
 
 msgid "Go back to operation, or run a correction"
-msgstr "Вернуться к операции или выполнить доработку"
+msgstr "Вернуться к операции или выполнить корректировку"
 
 msgid "Go to onboarding"
 msgstr "Перейти к первоначальной настройке"
@@ -2310,7 +2310,7 @@ msgid "No completed steps yet"
 msgstr "Завершённых шагов пока нет"
 
 msgid "No correction"
-msgstr "Без доработки"
+msgstr "Без корректировки"
 
 msgid "No country found."
 msgstr "Страна не найдена."
@@ -3924,7 +3924,7 @@ msgid "Start {label} timer"
 msgstr "Запустить таймер {label}"
 
 msgid "Start a correction?"
-msgstr "Начать доработку?"
+msgstr "Начать корректировку?"
 
 msgid "Start anyway"
 msgstr "Всё равно запустить"
@@ -3933,7 +3933,7 @@ msgid "Start before earlier steps are finished?"
 msgstr "Запустить до завершения предыдущих шагов?"
 
 msgid "Start correction"
-msgstr "Начать доработку"
+msgstr "Начать корректировку"
 
 msgid "Start Job"
 msgstr "Начать производственный заказ"
@@ -4335,7 +4335,7 @@ msgid "This stops your clock and posts the job's time. The job can no longer cha
 msgstr "Это останавливает ваш таймер и проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
 
 msgid "This unit has used this correction its limit number of times. Scrap it or raise a quality issue instead."
-msgstr "Эта единица уже использовала эту доработку максимально допустимое число раз. Отправьте её в брак или создайте несоответствие по качеству."
+msgstr "Эта единица уже использовала эту корректировку максимальное число раз. Отправьте её в брак или создайте запись о качестве."
 
 msgid "This unit is complete here"
 msgstr "Эта единица здесь завершена"

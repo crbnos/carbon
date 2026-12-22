@@ -1101,8 +1101,9 @@ export function methodSize(m: MethodModel): {
  * operation; parts kept while their operations are replaced go on none too,
  * as a delete leaves them. A correction named like one the source brings is
  * kept and takes the source's values and rows, as a correction's name is
- * unique on a method; every other correction is deleted. Points of use are
- * not copied: a new kit line holds no parts until it is saved.
+ * unique on a method; every other correction is deleted. A copied step
+ * keeps its points of use of copied kit lines: the commit judges a new kit
+ * line by its item's kit contents.
  */
 export function replaceMethod(
   m: MethodModel,
@@ -1253,6 +1254,13 @@ export function replaceMethod(
       }
     );
     if (triggers.length > 0) tx.set(m.triggers, copy, triggers);
+    const uses = (source.uses.get(from) ?? EMPTY_USES).flatMap(
+      (u): KitUse[] => {
+        const kit = copies.get(u.kit);
+        return kit ? [{ ...u, kit }] : [];
+      }
+    );
+    if (uses.length > 0) tx.set(m.uses, copy, uses);
   }
   return done(tx);
 }
@@ -1395,7 +1403,8 @@ export type KitUseRefusal = {
  * `items.utils.ts`): a part not in the kit, a use on an operation before the
  * one that supplies the kit, and uses of a part that add up to more than the
  * quantity per kit. `kitContents` is the document's, keyed by the saved kit
- * line's id, so a new kit line holds nothing yet. A use of a deleted kit goes
+ * line's id: a new kit line, or one whose item changed, is judged only by
+ * where it is issued, as the server checks its contents in the same save. A use of a deleted kit goes
  * with it and is not judged.
  */
 export function kitUseRefusals(
@@ -1414,15 +1423,22 @@ export function kitUseRefusals(
     if (isGone(m, kit)) continue;
     const refuse = (code: KitUseRefusal["code"]) =>
       refusals.push({ code, kit, itemId });
-    const kitId = m.rows.get(kit)!.id;
-    const perKit = kitId ? kitContents.get(kitId)?.get(itemId) : undefined;
-    if (perKit === undefined) {
+    // Contents are known only for a saved kit line that keeps its item. The
+    // server judges a new or re-itemed kit line by its item's contents in
+    // the same save, so the editor claims no refusal it cannot see.
+    const kitRow = m.rows.get(kit)!;
+    const known =
+      kitRow.id !== null &&
+      rowValues(kitRow, m.edits.get(kit)).itemId === kitRow.data.itemId;
+    const perKit = known ? kitContents.get(kitRow.id!)?.get(itemId) : undefined;
+    if (known && perKit === undefined) {
       refuse("use_not_in_kit");
       continue;
     }
     // A kit on no operation is issued before the first: any step may use it.
     const supply = place(m.parent.get(kit) ?? null);
     if (supply >= 0 && at >= 0 && at < supply) refuse("use_upstream");
+    if (perKit === undefined) continue;
     // Unlike the server, which refuses the uses past the limit in the order
     // it reads them, every use of an overdrawn part is refused here.
     let total = 0;

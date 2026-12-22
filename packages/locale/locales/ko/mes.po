@@ -38,7 +38,7 @@ msgstr ", 실행 중"
 
 #. placeholder {0}: suggestion.reason
 msgid "\"{0}\" calls for a correction on this unit."
-msgstr "“{0}”(으)로 인해 이 개에 대한 보정이 필요합니다."
+msgstr "“{0}”: 이 단위에 정정이 필요합니다."
 
 msgid "\"{column}\" is required."
 msgstr "«{column}»은(는) 필수입니다."
@@ -1075,7 +1075,7 @@ msgid "Correction: {0}"
 msgstr "보정: {0}"
 
 msgid "Correction: {correctionName}"
-msgstr "보정: {correctionName}"
+msgstr "정정: {correctionName}"
 
 #. placeholder {0}: board.unplannedCost.days
 msgid "Cost of unplanned maintenance, last {0} days"
@@ -1617,13 +1617,13 @@ msgid "General"
 msgstr "일반"
 
 msgid "Go back to an earlier operation to redo every operation from there, or send the unit through a correction, such as a rework station."
-msgstr "이전 공정으로 돌아가 그 지점부터 모든 공정을 다시 하거나, 재작업 스테이션 같은 보정으로 유닛을 보내세요."
+msgstr "이전 공정으로 돌아가 그 시점부터 모든 공정을 다시 수행하거나, 재작업 스테이션 같은 정정을 거치도록 단위를 보내세요."
 
 msgid "Go back to operation"
 msgstr "공정작업으로 돌아가기"
 
 msgid "Go back to operation, or run a correction"
-msgstr "공정으로 돌아가거나 보정을 실행하세요"
+msgstr "공정으로 돌아가거나 정정 실행"
 
 msgid "Go to onboarding"
 msgstr "온보딩으로 이동"
@@ -2310,7 +2310,7 @@ msgid "No completed steps yet"
 msgstr "아직 완료된 단계가 없음"
 
 msgid "No correction"
-msgstr "보정 없음"
+msgstr "정정 없음"
 
 msgid "No country found."
 msgstr "국가를 찾을 수 없습니다."
@@ -3924,7 +3924,7 @@ msgid "Start {label} timer"
 msgstr "{label} 타이머 시작"
 
 msgid "Start a correction?"
-msgstr "보정을 시작하시겠습니까?"
+msgstr "정정을 시작할까요?"
 
 msgid "Start anyway"
 msgstr "그래도 시작"
@@ -3933,7 +3933,7 @@ msgid "Start before earlier steps are finished?"
 msgstr "이전 단계가 완료되기 전에 시작하시겠습니까?"
 
 msgid "Start correction"
-msgstr "보정 시작"
+msgstr "정정 시작"
 
 msgid "Start Job"
 msgstr "작업 지시 시작"
@@ -4335,7 +4335,7 @@ msgid "This stops your clock and posts the job's time. The job can no longer cha
 msgstr "이는 시계를 중지하고 작업 지시의 시간을 전기합니다. 작업 지시는 더 이상 변경할 수 없습니다."
 
 msgid "This unit has used this correction its limit number of times. Scrap it or raise a quality issue instead."
-msgstr "이 개는 이 보정을 허용 횟수만큼 사용했습니다. 대신 스크랩하거나 품질 이슈를 등록하세요."
+msgstr "이 단위는 이 정정을 허용 횟수만큼 사용했습니다. 대신 스크랩하거나 품질 이슈를 등록하세요."
 
 msgid "This unit is complete here"
 msgstr "이 개는 여기서 완료되었습니다"

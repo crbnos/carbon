@@ -1918,8 +1918,8 @@ msgstr "+{moreParts} weitere"
 msgid "+{quantity} on order"
 msgstr "+{quantity} in Bestellung"
 
-msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘Z</2> undoes a change"
-msgstr "<0>↑</0> <1>↓</1> navigieren durch die Zeilen · <2>⌘Z</2> macht eine Änderung rückgängig"
+msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
+msgstr "<0>↑</0> <1>↓</1> bewegen sich durch die Zeilen · <2>⌘D</2> kopiert eine Zeile · <3>⌫</3> löscht sie · <4>⌘Z</4> macht eine Änderung rückgängig"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Lieferantenteil hinzufügen</0> für diesen Artikel, um einen bevorzugten Lieferanten festzulegen."
@@ -3162,6 +3162,9 @@ msgstr "Über dieses Feld"
 #. placeholder {0}: place.above
 msgid "above {0}"
 msgstr "über {0}"
+
+msgid "Above {limit}"
+msgstr "Über {limit}"
 
 msgid "Above {max}"
 msgstr "Über {max}"
@@ -6393,9 +6396,8 @@ msgstr "BAC"
 msgid "Back"
 msgstr "Zurück"
 
-#. placeholder {0}: head.readableId
-msgid "Back to {0}"
-msgstr "Zurück zu {0}"
+msgid "Back to {backLabel}"
+msgstr "Zurück zu {backLabel}"
 
 msgid "Back to a removed operation"
 msgstr "Zurück zu einem entfernten Arbeitsgang"
@@ -6720,6 +6722,9 @@ msgstr "Wird gerade genehmigt…"
 #. placeholder {0}: successorItem.readableIdWithRevision
 msgid "Being phased out — successor: <0>{0}</0>"
 msgstr "Wird auslaufen — Nachfolger: <0>{0}</0>"
+
+msgid "Below {limit}"
+msgstr "Unter {limit}"
 
 msgid "Below {min}"
 msgstr "Unter {min}"
@@ -8459,6 +8464,9 @@ msgstr "Auswahl löschen"
 
 msgid "Clear value"
 msgstr "Wert löschen"
+
+msgid "Clear work center"
+msgstr "Arbeitsplatz entfernen"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Clearing-Konto zwischen Wareneingang und Lieferantenrechnung; wird ausgeglichen, wenn beide gebucht wurden."
@@ -21526,6 +21534,12 @@ msgstr "Neue Artikelgruppe"
 msgid "New item name for {lineLabel}"
 msgstr "Neuer Artikelname für {lineLabel}"
 
+msgid "New jobs use {activeName} until the change notice is released."
+msgstr "Neue Fertigungsaufträge verwenden {activeName}, bis die Änderungsmitteilung freigegeben ist."
+
+msgid "New jobs use {activeName} until this Draft is Active."
+msgstr "Neue Fertigungsaufträge verwenden {activeName}, bis dieser Entwurf Aktiv ist."
+
 msgid "New Kanban"
 msgstr "Neuer Kanban"
 
@@ -23134,6 +23148,12 @@ msgstr "Keine Variable stimmt mit {query} überein"
 
 msgid "No variables available"
 msgstr "Keine Variablen verfügbar"
+
+msgid "No version is Active. New jobs can use this method once the change notice is released."
+msgstr "Keine Version ist Aktiv. Neue Fertigungsaufträge können diese Methode verwenden, sobald die Änderungsmitteilung freigegeben ist."
+
+msgid "No version is Active. New jobs can use this method once this Draft is Active."
+msgstr "Keine Version ist Aktiv. Neue Fertigungsaufträge können diese Methode verwenden, sobald dieser Entwurf Aktiv ist."
 
 msgid "No versions available"
 msgstr "Keine Versionen verfügbar"
@@ -31634,6 +31654,9 @@ msgstr "Wählen Sie einen Lieferanten für diese Rückgabe aus, um Positionen vo
 msgid "Set a target"
 msgstr "Ziel festlegen"
 
+msgid "Set as Active"
+msgstr "Als Aktiv festlegen"
+
 msgid "Set as Active Version"
 msgstr "Als aktive Version festlegen"
 
@@ -34714,6 +34737,9 @@ msgstr "Die Unternehmensvorlage bleibt unverändert."
 msgid "The company's timesheet mode, Standard or DCAA, turned on with Use DCAA controls at Settings → Projects. DCAA adds the entry window, reasons for late and changed time, the weekly certification and the timecard check."
 msgstr "Der Zeitnachweismodus des Unternehmens, Normal oder DCAA, wird mit DCAA-Steuerelemente verwenden in Einstellungen → Projekte aktiviert. DCAA fügt das Eingabefenster, Gründe für Verspätung und geänderte Zeit, die wöchentliche Bestätigung und die Zeitkartenprüfung hinzu."
 
+msgid "The configured line's description. Without a rule, the item's name."
+msgstr "Die Beschreibung der konfigurierten Position. Ohne Regel gilt der Artikelname."
+
 msgid "The connection could not be verified"
 msgstr "Die Verbindung konnte nicht überprüft werden"
 
@@ -36661,6 +36687,9 @@ msgstr "Dieser Arbeitsgang ist im Los, aber sein Werkstoff passt nicht zu den an
 
 msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
 msgstr "Dieser Arbeitsgang ist unsichtbar. Aus dieser Methode erzeugte Fertigungsaufträge lassen ihn weg, sodass die Werkstatt ihn nie anzeigt."
+
+msgid "This operation's work center does not run its process."
+msgstr "Der Arbeitsplatz dieses Arbeitsgangs führt sein Verfahren nicht aus."
 
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "Diese Seite Ihres Umsetzungs-Hub wird gerade erstellt. Beginnen Sie vom Befehlszentrum, während wir sie fertigstellen."
