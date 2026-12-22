@@ -12,15 +12,19 @@ export const REDACTED = "[REDACTED]";
  * (contact.workPhone, address.addressLine1, customer emails), and hiding them
  * turns the log into a lie about what a request contained — a redacted `phone`
  * field once made a PGRST204 failure look impossible because the logged
- * arguments no longer showed the key that caused it.
+ * arguments no longer showed the key that caused it. Plus a field that ends in
+ * "pin" (`pin`, `approverPin`, `p_pin`): a console PIN is four digits.
  */
-export const REDACT_FIELD_PATTERNS = DEFAULT_REDACT_FIELDS.filter(
-  (pattern) =>
-    !(
-      pattern instanceof RegExp &&
-      ["email", "phone", "address"].includes(pattern.source)
-    )
-);
+export const REDACT_FIELD_PATTERNS = [
+  ...DEFAULT_REDACT_FIELDS.filter(
+    (pattern) =>
+      !(
+        pattern instanceof RegExp &&
+        ["email", "phone", "address"].includes(pattern.source)
+      )
+  ),
+  /(?:^|[a-z_])pin$/i
+];
 
 /**
  * Replace a matched field's value with a visible marker. LogTape's default

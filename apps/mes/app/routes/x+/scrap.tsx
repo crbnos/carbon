@@ -9,15 +9,21 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { ActionFunctionArgs } from "react-router";
 import { scrapOperationQuantity } from "#/services/complete.server";
 import { erpPosting } from "#/services/erp";
+import { postScrapWithApproval } from "#/services/scrap-approval.server";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(
+  const { client, companyId, userId, sessionUserId } = await authorize(
     request,
     postingGate("issue", "jobOperationScrap")
   );
   return scrapOperationQuantity(
-    { client, serviceRole: getCarbonServiceRole(), post: erpPosting },
-    { request, companyId, userId }
+    {
+      client,
+      serviceRole: getCarbonServiceRole(),
+      post: erpPosting,
+      postWithApproval: postScrapWithApproval
+    },
+    { request, companyId, userId, sessionUserId }
   );
 }
