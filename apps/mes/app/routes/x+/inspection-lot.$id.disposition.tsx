@@ -350,7 +350,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
       requireOpen: true
     });
     if (dispositionResult.error) {
-      return refused(dispositionResult.error, "Failed to disposition lot");
+      // The engine's refusal names the rule, for the operator and the
+      // approver who signed for the scrap.
+      return refused(dispositionResult.error, dispositionResult.error.message);
     }
 
     // -------------------------------------------------------------
