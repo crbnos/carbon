@@ -26,7 +26,7 @@ DECLARE
   v text := gen_random_uuid()::text;  -- employee of B only
   d text := gen_random_uuid()::text;  -- employee of A with Production > Jobs Full
   loc_a text; loc_b text; item_a text; item_b text; job_a text; job_b text;
-  tag_id text; tag_number text; print_id text; n int;
+  tag_id text; tag_number text; chosen_number text; print_id text; n int;
 BEGIN
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Tags A ' || id(), 'system') RETURNING id INTO group_a;
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Tags B ' || id(), 'system') RETURNING id INTO group_b;
@@ -66,6 +66,19 @@ BEGIN
   ASSERT tag_number LIKE 'PT%', format('the tag was numbered %s, not from the PT sequence', tag_number);
   RESET ROLE;
   RAISE NOTICE 'PASS an employee with no Jobs page saves a tag, numbered PT';
+
+  -- 1b. A number the caller sends is replaced by the sequence's next one: a
+  -- chosen PT2147483647 would push the counter past what it holds.
+  PERFORM pg_temp.act_as(w);
+  SET LOCAL ROLE authenticated;
+  INSERT INTO "partialIdTag" ("companyId", "jobId", quantity, "containerNumber", "containerCount", "createdBy", "partialIdTagId")
+    VALUES (company_a, job_a, 400, 2, 4, w, 'PT2147483647')
+    RETURNING "partialIdTagId" INTO chosen_number;
+  RESET ROLE;
+  ASSERT chosen_number <> 'PT2147483647', 'an employee chose a tag''s number';
+  SELECT "next" INTO n FROM "sequence" WHERE "table" = 'partialIdTag' AND "companyId" = company_a;
+  ASSERT n < 1000, format('the sequence jumped to %s after a chosen number', n);
+  RAISE NOTICE 'PASS a tag takes the next number, never the one sent';
 
   -- 2. A tag cannot be made in another user's name.
   PERFORM pg_temp.act_as(w);
