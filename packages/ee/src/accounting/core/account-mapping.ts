@@ -553,13 +553,13 @@ export async function upsertAccountMappings(
 /**
  * Remove an integration's mappings for these Carbon accounts, so they read as
  * unmapped: anything that posts to one waits until it is mapped again.
- * Returns the number of mappings removed.
+ * Returns the accounts whose mapping was removed.
  */
 export async function clearAccountMappings(
   db: Db,
   args: { companyId: string; integration: string; accountIds: string[] }
-): Promise<{ data: number | null; error: string | null }> {
-  if (args.accountIds.length === 0) return { data: 0, error: null };
+): Promise<{ data: string[] | null; error: string | null }> {
+  if (args.accountIds.length === 0) return { data: [], error: null };
 
   try {
     const removed = await db
@@ -568,9 +568,9 @@ export async function clearAccountMappings(
       .where("integration", "=", args.integration)
       .where("companyId", "=", args.companyId)
       .where("entityId", "in", args.accountIds)
-      .returning("id")
+      .returning("entityId")
       .execute();
-    return { data: removed.length, error: null };
+    return { data: removed.map((row) => row.entityId), error: null };
   } catch (err) {
     return { data: null, error: toErrorMessage(err) };
   }

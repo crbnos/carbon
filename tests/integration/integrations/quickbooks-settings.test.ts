@@ -470,7 +470,10 @@ describe("clearing an account mapping", () => {
       }
     );
 
-    expect(result).toBeOk({ count: 2 });
+    expect(result).toBeOk({
+      count: 1,
+      clearedAccountIds: [company.account("supplies")]
+    });
     expect(await mapped(company, "quickbooks")).toEqual([
       { accountId: company.account("sales"), externalId: "qb-9" }
     ]);
@@ -494,7 +497,7 @@ describe("clearing an account mapping", () => {
       }
     );
 
-    expect(result).toBeOk({ count: 0 });
+    expect(result).toBeOk({ count: 0, clearedAccountIds: [] });
     expect(await mapped(otherCompany, "quickbooks")).toEqual(
       [
         {

@@ -185,11 +185,25 @@ export function AccountMapping({
   // session ("" when cleared), saved together by the footer's Save.
   const [edits, setEdits] = useState<Record<string, string>>({});
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const requiredSet = useMemo(
+    () => new Set(requiredAccountIds),
+    [requiredAccountIds]
+  );
   const savedToast = useAccountMappingsSavedToast();
-  const saveFetcher = useAction({
+  const clearedToast = useAccountMappingsClearedToast();
+  const saveFetcher = useAction<{
+    data: { count: number; clearedAccountIds: string[] } | null;
+  }>({
     onSuccess: ({ data }) => {
       setEdits({});
-      if (data) savedToast(data.count);
+      if (!data) return;
+      if (data.count > 0) savedToast(data.count);
+      if (data.clearedAccountIds.length > 0) {
+        clearedToast(
+          data.clearedAccountIds.length,
+          data.clearedAccountIds.filter((id) => requiredSet.has(id)).length
+        );
+      }
     }
   });
 
@@ -206,10 +220,6 @@ export function AccountMapping({
     [chart]
   );
 
-  const requiredSet = useMemo(
-    () => new Set(requiredAccountIds),
-    [requiredAccountIds]
-  );
   const blockingSet = useMemo(
     () => new Set(blocking.map((account) => account.id)),
     [blocking]
@@ -629,6 +639,31 @@ function AccountMappingRow({
       </div>
     </div>
   );
+}
+
+/**
+ * The toast for cleared account mappings: a warning when a required account
+ * is among them, since what posts to it now waits.
+ */
+function useAccountMappingsClearedToast() {
+  const { t } = useLingui();
+  return (cleared: number, required: number) => {
+    if (required === 0) {
+      toast.success(
+        cleared === 1
+          ? t`Cleared account mapping`
+          : t`Cleared ${cleared} account mappings`
+      );
+    } else if (required === 1) {
+      toast.warning(
+        t`Cleared the mapping of a required account. Records that post to it wait until it is mapped again.`
+      );
+    } else {
+      toast.warning(
+        t`Cleared the mappings of ${required} required accounts. Records that post to them wait until they are mapped again.`
+      );
+    }
+  };
 }
 
 /** The toast for saved account mappings. */

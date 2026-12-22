@@ -3483,7 +3483,8 @@ export const suggestAccountMappings = defineServiceFn({
  *
  * @remarks
  * A cleared account is unmapped: what posts to it waits until it is mapped
- * again, as for an account never mapped.
+ * again, as for an account never mapped. Returns the number of mappings
+ * saved and the accounts whose mapping was cleared.
  */
 export const saveAccountMappings = defineServiceFn({
   input: z
@@ -3530,10 +3531,13 @@ export const saveAccountMappings = defineServiceFn({
           cause: cleared.error
         });
       }
-      return (written.data ?? 0) + (cleared.data ?? 0);
+      return {
+        count: written.data ?? 0,
+        clearedAccountIds: cleared.data ?? []
+      };
     });
     if (saved.isErr()) return saved.error;
-    return { count: saved.value };
+    return saved.value;
   }
 });
 /**
