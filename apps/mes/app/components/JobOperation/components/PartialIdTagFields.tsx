@@ -330,7 +330,7 @@ function TagTotals({
   const total = numberFormatter.format(totalQuantity);
   const difference = numberFormatter.format(Math.abs(totalQuantity - sum));
   const count = draft.lines.length;
-  const hint = tagHint(t, totalQuantity, draft);
+  const hint = useTagHint(totalQuantity, draft);
 
   if (count === 0 && !hint) return null;
   return (
@@ -354,11 +354,13 @@ function TagTotals({
  * Why Log is disabled (`linesMatch`), when the total and difference do not
  * say it. Past the cap, the alert above says it.
  */
-function tagHint(
-  t: ReturnType<typeof useLingui>["t"],
+function useTagHint(
   totalQuantity: number,
   draft: PartialIdTagDraft
 ): string | null {
+  // Its own `useLingui`: the macro rewrites only a `t` it binds, never one
+  // passed in, so a passed `t` would leave these strings untranslated.
+  const { t } = useLingui();
   if (!(totalQuantity > 0)) return t`Enter a quantity to log`;
   if (draft.lines.length === 0 && draft.count <= MAX_PARTIAL_ID_TAGS) {
     return t`Enter a quantity per container`;
