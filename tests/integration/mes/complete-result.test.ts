@@ -163,10 +163,13 @@ async function setUp(
   tracking: Tracking,
   {
     issueError,
+    batchError,
     finishBlocked
   }: {
     /** The ERP refuses the operation's material issue with this message. */
     issueError?: string;
+    /** The ERP refuses the batch completion's posting with this message. */
+    batchError?: string;
     /** The operation's finish is refused (`createOperation`). */
     finishBlocked?: boolean;
   } = {}
@@ -180,6 +183,9 @@ async function setUp(
     posts.push({ name, input });
     if (issueError && input.type === "jobOperation") {
       return { data: null, error: { message: issueError } };
+    }
+    if (batchError && input.type === "jobOperationBatchComplete") {
+      return { data: null, error: { message: batchError } };
     }
     return { data: {}, error: null };
   };
@@ -373,6 +379,33 @@ test("with the flag, a log whose material issue fails answers logged, with the f
     .where("companyId", "=", company.companyId)
     .execute();
   expect(recorded.map((row) => Number(row.quantity))).toEqual([1]);
+});
+
+// Nothing is recorded when the ERP refuses the posting: read as logged, the
+// dialog would save and print tags for a quantity never logged.
+test("with the flag, a batch log whose posting is refused answers success false", async ({
+  client,
+  company
+}) => {
+  const { operationId, complete } = await setUp(client, company, "batch", {
+    batchError: "Lot is on hold"
+  });
+
+  const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
+
+  expect(location(answer)).toBeNull();
+  expect(body(answer)).toMatchObject({
+    success: false,
+    message: "Lot is on hold"
+  });
+  expect(body(answer)).not.toHaveProperty("completed");
+  const operation = await company.db
+    .selectFrom("jobOperation")
+    .select("status")
+    .where("id", "=", operationId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(operation.status).not.toBe("Done");
 });
 
 // The ERP posts a batch log's quantity before the finish runs. An untracked

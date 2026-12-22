@@ -1,8 +1,8 @@
 -- Partial ID tags: one row per container of a finished quantity,
 -- with its own number (PT000001), printed as a 4x6 label from the MES.
 -- job, jobOperation, item and trackedEntity have a single-column key, so the
--- foreign keys are single-column; the authz rule checks that each reference
--- is in the tag's company.
+-- foreign keys are single-column. Only the server writes a tag: the MES save
+-- reads each reference in the tag's company before it inserts.
 
 DO $$ BEGIN
   CREATE TYPE "partialIdTagStatus" AS ENUM ('Active', 'Void');

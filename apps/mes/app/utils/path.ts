@@ -282,7 +282,6 @@ export const path = {
     onboarding: `${ERP_URL}/onboarding`,
     operation: (id: string) => generatePath(`${x}/operation/${id}`),
     operations: `${x}/operations?saved=1`,
-    partialIdTag: (id: string) => generatePath(`${x}/partial-id-tag/${id}`),
     partialIdTagsNew: `${x}/partial-id-tags/new`,
     partialIdTagVoid: (id: string) =>
       generatePath(`${x}/partial-id-tag/${id}/void`),

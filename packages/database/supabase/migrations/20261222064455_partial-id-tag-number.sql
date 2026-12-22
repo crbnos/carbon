@@ -9,9 +9,9 @@ FROM "company" c
 ON CONFLICT ("table", "companyId") DO NOTHING;
 
 -- Every insert takes the next number, whatever it sends: only the system
--- numbers a tag, and any employee may insert one, so a chosen number
--- (PT2147483647) could push the counter past what it holds and stop every
--- later tag. A backup load keeps the numbers it restores. A company missing
+-- numbers a tag, and an import or a service-role caller could send one, so a
+-- chosen number (PT2147483647) could push the counter past what it holds and
+-- stop every later tag. A backup load keeps the numbers it restores. A company missing
 -- its sequence row gets one, so a tag is never left unnumbered.
 CREATE OR REPLACE FUNCTION set_partial_id_tag_readable_id_on_insert()
 RETURNS TRIGGER AS $$
