@@ -8,6 +8,7 @@ import {
   buildRequestBillLines,
   encodeRampDefaultCoding,
   listRampDefaultCodingOptions,
+  rampDefaultCodingChoices,
   RAMP_BILL_CODING_OFF,
   RAMP_DEPOSITS_APPLIED_MEMO,
   RAMP_GL_ACCOUNT_FIELD_ID,
@@ -309,6 +310,41 @@ describe("buildRequestBillLines", () => {
       })
     ).toThrow("no lines");
   });
+});
+
+describe("rampDefaultCodingChoices", () => {
+  const offered = [
+    { value: '["dept","mfg"]', label: "Department: Manufacturing" }
+  ];
+  const gone = '["dept","old"]';
+
+  it("offers Ramp's options as they are when the saved value is among them", () => {
+    expect(rampDefaultCodingChoices(offered, '["dept","mfg"]', true)).toEqual(
+      offered
+    );
+  });
+
+  // Ramp refuses a whole bill that selects an option it does not know.
+  it("keeps a saved value Ramp no longer offers, marked", () => {
+    expect(rampDefaultCodingChoices(offered, gone, true)).toEqual([
+      ...offered,
+      { value: gone, label: "Not in Ramp: dept: old" }
+    ]);
+  });
+
+  // A failed read says nothing about the value, and a save must not clear it.
+  it("keeps the saved value unmarked when Ramp could not be read", () => {
+    expect(rampDefaultCodingChoices([], gone, false)).toEqual([
+      { value: gone, label: "dept: old" }
+    ]);
+  });
+
+  it.each([undefined, "", "dept:mfg"])(
+    "adds nothing for a saved value that names no option (%s)",
+    (saved) => {
+      expect(rampDefaultCodingChoices(offered, saved, true)).toEqual(offered);
+    }
+  );
 });
 
 describe("listRampDefaultCodingOptions", () => {

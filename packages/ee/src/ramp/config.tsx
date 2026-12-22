@@ -369,7 +369,7 @@ export const Ramp = defineIntegration({
       availableWhen: (c) => !c.ownsRemoteCodingSurface,
       label: "Code bills from the invoice",
       description:
-        "Code each bill with the accounts the invoice posted to in Carbon, such as inventory clearing, instead of accounts payable. Turn on when your accounting system books payables from Ramp's bills.",
+        "Code each bill with the accounts the invoice posted to in Carbon, such as inventory clearing, instead of accounts payable. Turn on when your accounting system books payables from Ramp's bills. Needs Carbon connected to that system, with these accounts mapped.",
       group: "Bill coding",
       type: "switch" as const,
       required: false,

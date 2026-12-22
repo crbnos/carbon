@@ -221,6 +221,32 @@ export function buildRequestBillLines(args: {
 
 const RAMP_DEFAULT_CODING_MAX_OPTIONS = 200;
 
+/**
+ * The Default coding picker's choices: Ramp's options, plus the saved value
+ * when they lack it, so a save cannot clear it unseen. `read`: whether Ramp
+ * answered; when it did, a saved value it no longer offers is marked, as Ramp
+ * refuses a whole bill that selects an option it does not know.
+ */
+export function rampDefaultCodingChoices(
+  options: Array<{ value: string; label: string }>,
+  saved: unknown,
+  read: boolean
+): Array<{ value: string; label: string }> {
+  const coding = decodeRampDefaultCoding(saved);
+  if (
+    !coding ||
+    typeof saved !== "string" ||
+    options.some((option) => option.value === saved)
+  ) {
+    return options;
+  }
+  const ids = `${coding.field_external_id}: ${coding.field_option_external_id}`;
+  return [
+    ...options,
+    { value: saved, label: read ? `Not in Ramp: ${ids}` : ids }
+  ];
+}
+
 type FieldLister = Pick<
   RampClient,
   "listAccountingFields" | "listAccountingFieldOptions"

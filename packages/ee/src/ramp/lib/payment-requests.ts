@@ -393,6 +393,13 @@ export async function pushReadyPaymentRequests(args: {
       throw new Error(`Supplier ${request.supplierId} not found`);
     }
     // Before the vendor, so a request its invoice cannot code changes nothing in Ramp.
+    // Ramp's options are the seat holder's, and only Carbon's integration with
+    // that system knows their ids: without it every line would arrive uncoded.
+    if (billCoding.fromInvoice && !delegatedTo) {
+      throw new Error(
+        `Cannot code ${request.readableId} request ${request.requestNumber}: "Code bills from the invoice" needs Carbon connected to the accounting system that holds Ramp's connection. Connect it, or turn the setting off.`
+      );
+    }
     const { lineItems, uncodedAccountIds } = buildRequestBillLines({
       request: {
         amount: Number(request.amount),
@@ -407,7 +414,7 @@ export async function pushReadyPaymentRequests(args: {
     // never updated: an uncoded line could not be put right later.
     if (billCoding.fromInvoice && uncodedAccountIds.length) {
       throw new Error(
-        `Cannot code ${request.readableId} request ${request.requestNumber}: Ramp has no match for ${await describeAccounts(db, companyId, uncodedAccountIds)}. Map ${uncodedAccountIds.length === 1 ? "it" : "them"} in the accounting system that holds Ramp's connection, then retry.`
+        `Cannot code ${request.readableId} request ${request.requestNumber}: Carbon has no mapping to the accounting system that holds Ramp's connection for ${await describeAccounts(db, companyId, uncodedAccountIds)}. Map ${uncodedAccountIds.length === 1 ? "it" : "them"} on the Account Mapping tab of that system's integration in Carbon, then retry.`
       );
     }
     const vendorId = await resolveOrCreateRampSpendVendor(
@@ -485,11 +492,9 @@ export async function pushReadyPaymentRequests(args: {
 type InvoiceCodingSource = Awaited<ReturnType<typeof loadBillPushLines>> & {
   /** The deposits applied to the invoice, in its currency. */
   prepaid: number;
-  /** The invoice's requests that are not cancelled. */
   requests: Array<{ requestNumber: number; amount: number }>;
 };
 
-/** An invoice's costed lines, its applied deposits and its live requests. */
 async function loadInvoiceCodingSource(
   db: Kysely<KyselyDatabase>,
   companyId: string,
@@ -563,6 +568,10 @@ async function describeAccounts(
     ])
   );
   return accountIds
-    .map((id) => (id ? (labels.get(id) ?? id) : "a line with no account"))
+    .map((id) =>
+      id
+        ? (labels.get(id) ?? id)
+        : "a line with no account (an Accounting default is not set)"
+    )
     .join(", ");
 }

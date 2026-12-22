@@ -480,6 +480,8 @@ describe("a push-only install's bill coding", () => {
     field_external_id: "dept-field",
     field_option_external_id: "dept-manufacturing"
   };
+  /** Carbon's accounting integration with the system holding Ramp's seat. */
+  const SEAT_HOLDER = "rillet";
 
   /** The sync context of a push-only install with these stored settings. */
   const pushOnly = (f: Payable, settings: Record<string, string> = {}) =>
@@ -583,11 +585,27 @@ describe("a push-only install's bill coding", () => {
       postPurchaseInvoice
     );
     expect(posted.error).toBeNull();
-    for (const account of [f.account("grni"), f.account("supplies")]) {
-      await f.mapping.link("account", account, "ramp", account);
-    }
     return invoiceId;
   }
+
+  /**
+   * Maps the accounts to the system that holds Ramp's seat. Ramp shows that
+   * system's options, so a line carries its id for the account.
+   */
+  async function mapToSeatHolder(f: Payable, accounts: string[]) {
+    for (const account of accounts) {
+      await f.mapping.link(
+        "account",
+        account,
+        SEAT_HOLDER,
+        `${SEAT_HOLDER}-${account}`
+      );
+    }
+  }
+  const seatHolderAccount = (id: string) => ({
+    field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
+    field_option_external_id: `${SEAT_HOLDER}-${id}`
+  });
 
   /** The Ready request posting made for the invoice, now asking for `amount`. */
   async function askFor(f: Payable, invoiceId: string, amount: number) {
@@ -606,11 +624,6 @@ describe("a push-only install's bill coding", () => {
     });
     return request.id;
   }
-
-  const glAccount = (id: string) => ({
-    field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
-    field_option_external_id: id
-  });
 
   test("an install that stored no setting still codes the bill to payables", async ({
     db,
@@ -640,20 +653,8 @@ describe("a push-only install's bill coding", () => {
   }) => {
     const f = await createPayable(db, client);
     const invoiceId = await postedInvoice(f);
-    // Posting made a Ready request for the whole invoice; ask for 400 of it.
-    const request = await f.db
-      .selectFrom("paymentRequest")
-      .select("id")
-      .where("companyId", "=", f.companyId)
-      .where("purchaseInvoiceId", "=", invoiceId)
-      .executeTakeFirstOrThrow();
-    await updatePaymentRequest(f.db, {
-      companyId: f.companyId,
-      userId: USER,
-      requestId: request.id,
-      amount: 400,
-      status: "Ready"
-    });
+    await mapToSeatHolder(f, [f.account("grni"), f.account("supplies")]);
+    const requestId = await askFor(f, invoiceId, 400);
 
     expect(
       await pushRampPaymentRequests(
@@ -661,20 +662,47 @@ describe("a push-only install's bill coding", () => {
           codeBillsFromInvoice: "true",
           billDefaultCoding: encodeRampDefaultCoding(manufacturing)
         }),
-        f.ramp
+        f.ramp,
+        SEAT_HOLDER
       )
     ).toEqual({ sent: 1, failed: 0 });
 
     // 400 of a 1,000 invoice is 40% of each line: 360 and 40.
-    const account = (id: string) => ({
-      field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
-      field_option_external_id: id
-    });
     expect(sentLines().toSorted((a, b) => b.amount - a.amount)).toEqual([
-      { amount: 360, coding: [account(f.account("grni")), manufacturing] },
-      { amount: 40, coding: [account(f.account("supplies")), manufacturing] }
+      {
+        amount: 360,
+        coding: [seatHolderAccount(f.account("grni")), manufacturing]
+      },
+      {
+        amount: 40,
+        coding: [seatHolderAccount(f.account("supplies")), manufacturing]
+      }
     ]);
-    expect((await f.status(request.id)).status).toBe("Sent");
+    expect((await f.status(requestId)).status).toBe("Sent");
+  });
+
+  // Without Carbon's integration with the seat holder, no line could be coded.
+  test("sends nothing from the invoice for an install with no accounting integration", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const invoiceId = await postedInvoice(f);
+    const requestId = await askFor(f, invoiceId, 400);
+
+    expect(
+      await pushRampPaymentRequests(
+        pushOnly(f, { codeBillsFromInvoice: "true" }),
+        f.ramp
+      )
+    ).toEqual({ sent: 0, failed: 1 });
+
+    expect(draftsCreated()).toEqual([]);
+    expect((await f.status(requestId)).status).toBe("Ready");
+    const [warning] = await f.requestWarnings();
+    expect(warning?.errorMessage).toContain(
+      "needs Carbon connected to the accounting system that holds Ramp's connection"
+    );
   });
 
   test("sends nothing for a request whose invoice has no posted journal to code it from", async ({
@@ -687,7 +715,8 @@ describe("a push-only install's bill coding", () => {
     expect(
       await pushRampPaymentRequests(
         pushOnly(f, { codeBillsFromInvoice: "true" }),
-        f.ramp
+        f.ramp,
+        SEAT_HOLDER
       )
     ).toEqual({ sent: 0, failed: 1 });
 
@@ -695,33 +724,6 @@ describe("a push-only install's bill coding", () => {
     expect((await f.status(request.id)).status).toBe("Ready");
     expect(await f.requestWarnings()).toEqual([
       expect.objectContaining({ entityId: request.id, status: "Warning" })
-    ]);
-  });
-
-  // In push-only the options Ramp shows are the seat holder's, so a line
-  // carries that system's id for the account, read from its mappings.
-  test("codes the lines with the ids of the system that holds Ramp's seat", async ({
-    db,
-    client
-  }) => {
-    const f = await createPayable(db, client);
-    const invoiceId = await postedInvoice(f);
-    for (const account of [f.account("grni"), f.account("supplies")]) {
-      await f.mapping.link("account", account, "rillet", `rillet-${account}`);
-    }
-    await askFor(f, invoiceId, 400);
-
-    expect(
-      await pushRampPaymentRequests(
-        pushOnly(f, { codeBillsFromInvoice: "true" }),
-        f.ramp,
-        "rillet"
-      )
-    ).toEqual({ sent: 1, failed: 0 });
-
-    expect(sentLines().toSorted((a, b) => b.amount - a.amount)).toEqual([
-      { amount: 360, coding: [glAccount(`rillet-${f.account("grni")}`)] },
-      { amount: 40, coding: [glAccount(`rillet-${f.account("supplies")}`)] }
     ]);
   });
 
@@ -733,26 +735,23 @@ describe("a push-only install's bill coding", () => {
   }) => {
     const f = await createPayable(db, client);
     const invoiceId = await postedInvoice(f);
-    await f.mapping.link(
-      "account",
-      f.account("grni"),
-      "rillet",
-      `rillet-${f.account("grni")}`
-    );
+    await mapToSeatHolder(f, [f.account("grni")]);
     const requestId = await askFor(f, invoiceId, 400);
 
     expect(
       await pushRampPaymentRequests(
         pushOnly(f, { codeBillsFromInvoice: "true" }),
         f.ramp,
-        "rillet"
+        SEAT_HOLDER
       )
     ).toEqual({ sent: 0, failed: 1 });
 
     expect(draftsCreated()).toEqual([]);
     expect((await f.status(requestId)).status).toBe("Ready");
     const [warning] = await f.requestWarnings();
-    expect(warning?.errorMessage).toContain("Ramp has no match for supplies.");
+    expect(warning?.errorMessage).toContain(
+      "holds Ramp's connection for supplies. Map it on the Account Mapping tab"
+    );
   });
 
   // The other system booked the deposit as a prepayment from its own Ramp
@@ -771,6 +770,11 @@ describe("a push-only install's bill coding", () => {
     api.bills = [];
 
     const invoiceId = await postedInvoice(f, { orderId: f.orderId });
+    await mapToSeatHolder(f, [
+      f.account("grni"),
+      f.account("supplies"),
+      f.prepaymentAccount
+    ]);
     await f.applyDeposit(invoiceId, depositId!, 100);
     // The 900 left, in two requests.
     await askFor(f, invoiceId, 450);
@@ -779,7 +783,8 @@ describe("a push-only install's bill coding", () => {
     expect(
       await pushRampPaymentRequests(
         pushOnly(f, { codeBillsFromInvoice: "true" }),
-        f.ramp
+        f.ramp,
+        SEAT_HOLDER
       )
     ).toEqual({ sent: 2, failed: 0 });
 
@@ -795,9 +800,9 @@ describe("a push-only install's bill coding", () => {
       booked.set(id, Math.round(((booked.get(id) ?? 0) + amount) * 100) / 100);
     }
     expect(Object.fromEntries(booked)).toEqual({
-      [f.account("grni")]: 900,
-      [f.account("supplies")]: 100,
-      [f.prepaymentAccount]: -100
+      [`${SEAT_HOLDER}-${f.account("grni")}`]: 900,
+      [`${SEAT_HOLDER}-${f.account("supplies")}`]: 100,
+      [`${SEAT_HOLDER}-${f.prepaymentAccount}`]: -100
     });
   });
 });
