@@ -7887,8 +7887,8 @@ msgstr "Wert löschen"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared} Kontenzuordnungen entfernt"
 
-msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
-msgstr "Ein erforderlicher Steuersatz dieses Steuerschlüssels wurde entfernt. Dokumente, die ihn verwenden, werden zurückgehalten, bis er wieder zugeordnet ist."
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "Ein erforderlicher Steuersatz dieses Steuerschlüssels wurde entfernt. Dokumente, die ihn verwenden, werden nicht synchronisiert, bis er wieder zugeordnet ist und sie erneut versucht werden."
 
 msgid "Cleared account mapping"
 msgstr "Kontenzuordnung entfernt"
@@ -7899,11 +7899,11 @@ msgstr "Zuordnung des Dimensionswerts entfernt"
 msgid "Cleared tax code mapping"
 msgstr "Zuordnung des Steuerschlüssels entfernt"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "Zuordnung eines erforderlichen Kontos entfernt. Datensätze, die auf dieses Konto buchen, warten, bis es wieder zugeordnet ist."
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "Zuordnung eines erforderlichen Kontos entfernt. Datensätze, die auf dieses Konto buchen, werden nicht synchronisiert, bis es wieder zugeordnet ist und sie erneut versucht werden."
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "Zuordnungen von {required} erforderlichen Konten entfernt. Datensätze, die auf diese Konten buchen, warten, bis sie wieder zugeordnet sind."
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "Zuordnungen von {required} erforderlichen Konten entfernt. Datensätze, die auf diese Konten buchen, werden nicht synchronisiert, bis die Konten wieder zugeordnet sind und die Datensätze erneut versucht werden."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Clearing-Konto zwischen Wareneingang und Lieferantenrechnung; wird ausgeglichen, wenn beide gebucht wurden."
@@ -32972,8 +32972,8 @@ msgstr "Steuercodes"
 msgid "Tax Codes"
 msgstr "Steuercodes"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "Steuercodes, die bei Kunden, Lieferanten oder Dokumenten verwendet werden, für die es keinen Provider-Satz gibt. Die Synchronisierung bleibt deaktiviert, bis sie zugeordnet werden."
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "Steuercodes, die bei Kunden, Lieferanten oder Dokumenten verwendet werden, für die es keinen Provider-Satz gibt. Die Synchronisierung kann erst aktiviert werden, wenn sie zugeordnet sind, und Dokumente, die sie verwenden, werden nicht synchronisiert."
 
 msgid "Tax codes, rates"
 msgstr "Steuercodes, Sätze"
@@ -33324,6 +33324,9 @@ msgstr "Die Buchhaltungsdimension, die Artikel zur Berichterstattung und Analyse
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "Die Konten, auf die Carbon automatisch bucht"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "Die Konten, deren Zuordnung Sie entfernt haben, waren bereits nicht mehr zugeordnet"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "Die Aktion, die eine gespeicherte Methode (ihre Werkstoffe, Arbeitsgänge und Arbeitsanweisungen) auf einen Fertigungsauftrag oder eine Angebotsposition kopiert."

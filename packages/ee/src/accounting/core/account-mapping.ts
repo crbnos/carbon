@@ -551,26 +551,44 @@ export async function upsertAccountMappings(
 }
 
 /**
- * Remove an integration's mappings for these Carbon accounts, so they read as
- * unmapped: anything that posts to one waits until it is mapped again.
- * Returns the accounts whose mapping was removed.
+ * Remove an integration's mappings of these Carbon accounts, so they read as
+ * unmapped: a record that posts to one stops with a warning until the account
+ * is mapped and the record retried.
+ *
+ * @remarks
+ * Each entry names the provider account the mapping was read as, and is
+ * removed only while it still holds it. `changed` lists the accounts mapped
+ * to another provider account since; an account in neither list was already
+ * unmapped.
  */
 export async function clearAccountMappings(
   db: Db,
-  args: { companyId: string; integration: string; accountIds: string[] }
-): Promise<{ data: string[] | null; error: string | null }> {
-  if (args.accountIds.length === 0) return { data: [], error: null };
+  args: {
+    companyId: string;
+    integration: string;
+    accounts: { accountId: string; externalId: string }[];
+  }
+): Promise<{
+  data: { cleared: string[]; changed: string[] } | null;
+  error: string | null;
+}> {
+  if (args.accounts.length === 0) {
+    return { data: { cleared: [], changed: [] }, error: null };
+  }
 
   try {
-    const removed = await db
-      .deleteFrom("externalIntegrationMapping")
-      .where("entityType", "=", ACCOUNT_MAPPING_ENTITY_TYPE)
-      .where("integration", "=", args.integration)
-      .where("companyId", "=", args.companyId)
-      .where("entityId", "in", args.accountIds)
-      .returning("entityId")
-      .execute();
-    return { data: removed.map((row) => row.entityId), error: null };
+    const { removed, changed } = await createMappingService(
+      db,
+      args.companyId
+    ).unlinkIfUnchanged(
+      ACCOUNT_MAPPING_ENTITY_TYPE,
+      args.accounts.map(({ accountId, externalId }) => ({
+        entityId: accountId,
+        externalId
+      })),
+      args.integration
+    );
+    return { data: { cleared: removed, changed }, error: null };
   } catch (err) {
     return { data: null, error: toErrorMessage(err) };
   }

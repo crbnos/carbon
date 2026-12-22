@@ -240,8 +240,9 @@ async function isGroupDimensionValue(
 /**
  * Remove an integration's mappings for these dimension values, each only while
  * it still maps to the provider value the caller read, so they read as
- * unmapped. A journal carrying one then waits, drops it, or creates the
- * provider value again, as the company's settings say.
+ * unmapped. A journal carrying one then waits or drops it, as the company's
+ * settings say, or, with the slot's auto-create on, creates a provider value
+ * of its name, which the provider can refuse while one of that name exists.
  * @returns `cleared`: the values whose mapping was removed. `changed`: those
  * mapped to another provider value since the read, left as they are.
  */

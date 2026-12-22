@@ -202,7 +202,7 @@ export function TaxRateMapping({
         )
       ) {
         toast.warning(
-          t`Cleared a required rate of this tax code. Documents that use it wait until it is mapped again.`
+          t`Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried.`
         );
       } else if (data?.count === 0) {
         toast.success(t`Cleared tax code mapping`);
@@ -325,7 +325,8 @@ export function TaxRateMapping({
           description={
             <Trans>
               Tax codes used on customers, suppliers or documents with no
-              provider rate for that use. Sync stays off until they are mapped.
+              provider rate for that use. Sync cannot be turned on until they
+              are mapped, and documents that use them do not sync.
             </Trans>
           }
           count={unmappedCodes.length}

@@ -7887,8 +7887,8 @@ msgstr "मान साफ़ करें"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared} खाता मैपिंग हटाई गईं"
 
-msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
-msgstr "इस कर कोड की आवश्यक दर हटा दी गई। इसका उपयोग करने वाले दस्तावेज़ तब तक रुके रहेंगे जब तक इसे फिर से मैप नहीं किया जाता।"
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "इस कर कोड की आवश्यक दर हटा दी गई। इसका उपयोग करने वाले दस्तावेज़ तब तक सिंक नहीं होंगे जब तक इसे फिर से मैप करके उन्हें दोबारा आज़माया नहीं जाता।"
 
 msgid "Cleared account mapping"
 msgstr "खाता मैपिंग हटाई गई"
@@ -7899,11 +7899,11 @@ msgstr "आयाम मान की मैपिंग हटा दी गई
 msgid "Cleared tax code mapping"
 msgstr "कर कोड की मैपिंग हटा दी गई"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "एक आवश्यक खाते की मैपिंग हटाई गई। इस खाते में पोस्ट होने वाले रिकॉर्ड दोबारा मैप होने तक प्रतीक्षा करेंगे।"
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "एक आवश्यक खाते की मैपिंग हटाई गई। इस खाते में पोस्ट होने वाले रिकॉर्ड तब तक सिंक नहीं होंगे जब तक इसे दोबारा मैप करके उन्हें फिर से आज़माया नहीं जाता।"
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "{required} आवश्यक खातों की मैपिंग हटाई गई। इन खातों में पोस्ट होने वाले रिकॉर्ड दोबारा मैप होने तक प्रतीक्षा करेंगे।"
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "{required} आवश्यक खातों की मैपिंग हटाई गई। इन खातों में पोस्ट होने वाले रिकॉर्ड तब तक सिंक नहीं होंगे जब तक खातों को दोबारा मैप करके रिकॉर्ड फिर से आज़माए नहीं जाते।"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "माल प्राप्ति और आपूर्तिकर्ता चालान के बीच क्लीयरिंग खाता; दोनों के पोस्ट करने पर संतुलन होता है।"
@@ -32972,8 +32972,8 @@ msgstr "कर कोड"
 msgid "Tax Codes"
 msgstr "कर कोड"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "कर कोड ग्राहकों, आपूर्तिकर्ताओं या दस्तावेज़ों पर उपयोग किए जाते हैं जिनके पास उस उपयोग के लिए कोई प्रदाता दर नहीं है। जब तक वे मैप नहीं किए जाते, सिंक बंद रहता है।"
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "कर कोड ग्राहकों, आपूर्तिकर्ताओं या दस्तावेज़ों पर उपयोग किए जाते हैं जिनके पास उस उपयोग के लिए कोई प्रदाता दर नहीं है। जब तक वे मैप नहीं किए जाते, सिंक चालू नहीं किया जा सकता, और उनका उपयोग करने वाले दस्तावेज़ सिंक नहीं होते।"
 
 msgid "Tax codes, rates"
 msgstr "कर कोड, दरें"
@@ -33324,6 +33324,9 @@ msgstr "लेखांकन आयाम जो रिपोर्टिंग
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "वे खाते जो Carbon स्वचालित रूप से पोस्ट करता है"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "आपके द्वारा हटाए गए खाते पहले से ही अनमैप थे"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "किसी सहेजी गई विधि (इसकी सामग्री, ऑपरेशन और कार्य निर्देश) को किसी जॉब या कोटेशन पंक्ति पर प्रतिलिपि करने की कार्रवाई।"

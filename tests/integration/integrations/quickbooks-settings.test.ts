@@ -475,7 +475,9 @@ describe("clearing an account mapping", () => {
       {
         integrationId: "quickbooks",
         mappings: [{ accountId: company.account("sales"), externalId: "qb-9" }],
-        clearAccountIds: [company.account("supplies")]
+        clear: [
+          { accountId: company.account("supplies"), externalId: "qb-supplies" }
+        ]
       }
     );
 
@@ -502,7 +504,12 @@ describe("clearing an account mapping", () => {
       as.employee(INTEGRATIONS),
       {
         integrationId: "quickbooks",
-        clearAccountIds: [otherCompany.account("supplies")]
+        clear: [
+          {
+            accountId: otherCompany.account("supplies"),
+            externalId: "qb-supplies"
+          }
+        ]
       }
     );
 
@@ -526,7 +533,15 @@ describe("clearing an account mapping", () => {
 
     const result = await settings.saveAccountMappings(
       as.employee(INTEGRATIONS),
-      { integrationId: "ramp", clearAccountIds: [company.account("supplies")] }
+      {
+        integrationId: "ramp",
+        clear: [
+          {
+            accountId: company.account("supplies"),
+            externalId: "ramp-supplies"
+          }
+        ]
+      }
     );
 
     expect(result).toBeRefused({
@@ -551,7 +566,9 @@ describe("clearing an account mapping", () => {
         mappings: [
           { accountId: company.account("supplies"), externalId: "qb-9" }
         ],
-        clearAccountIds: [company.account("supplies")]
+        clear: [
+          { accountId: company.account("supplies"), externalId: "qb-supplies" }
+        ]
       }
     );
 
@@ -562,6 +579,63 @@ describe("clearing an account mapping", () => {
         { accountId: company.account("sales"), externalId: "qb-sales" }
       ].sort((a, b) => a.accountId.localeCompare(b.accountId))
     );
+  });
+
+  // Another person re-mapped supplies after this page loaded: its clear names
+  // the account it was read as, so the new mapping must not be removed.
+  test("is refused, with nothing in the save applied, when the account was mapped again since it was read", async ({
+    as,
+    company
+  }) => {
+    await withMappings(company);
+
+    const result = await settings.saveAccountMappings(
+      as.employee(INTEGRATIONS),
+      {
+        integrationId: "quickbooks",
+        mappings: [{ accountId: company.account("sales"), externalId: "qb-9" }],
+        clear: [
+          { accountId: company.account("supplies"), externalId: "qb-old" }
+        ]
+      }
+    );
+
+    expect(result).toBeRefused({
+      category: "conflict",
+      message:
+        "An account's mapping changed since the page loaded. Reload to see it."
+    });
+    expect(await mapped(company, "quickbooks")).toEqual(
+      [
+        { accountId: company.account("supplies"), externalId: "qb-supplies" },
+        { accountId: company.account("sales"), externalId: "qb-sales" }
+      ].sort((a, b) => a.accountId.localeCompare(b.accountId))
+    );
+  });
+
+  // A second tab cleared it first.
+  test("accepts a clear of an account already unmapped, clearing nothing", async ({
+    as,
+    company
+  }) => {
+    await withMappings(company);
+    const clear = [
+      { accountId: company.account("supplies"), externalId: "qb-supplies" }
+    ];
+    await settings.saveAccountMappings(as.employee(INTEGRATIONS), {
+      integrationId: "quickbooks",
+      clear
+    });
+
+    const result = await settings.saveAccountMappings(
+      as.employee(INTEGRATIONS),
+      { integrationId: "quickbooks", clear }
+    );
+
+    expect(result).toBeOk({ count: 0, clearedAccountIds: [] });
+    expect(await mapped(company, "quickbooks")).toEqual([
+      { accountId: company.account("sales"), externalId: "qb-sales" }
+    ]);
   });
 });
 

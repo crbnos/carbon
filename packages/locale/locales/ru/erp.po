@@ -7887,8 +7887,8 @@ msgstr "Очистить значение"
 msgid "Cleared {cleared} account mappings"
 msgstr "Удалено сопоставлений счетов: {cleared}"
 
-msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
-msgstr "Удалена обязательная ставка этого налогового кода. Документы, которые его используют, ждут, пока код не будет сопоставлен снова."
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "Удалена обязательная ставка этого налогового кода. Документы, которые его используют, не синхронизируются, пока код не будет сопоставлен снова и они не будут отправлены повторно."
 
 msgid "Cleared account mapping"
 msgstr "Сопоставление счета удалено"
@@ -7899,11 +7899,11 @@ msgstr "Удалено сопоставление значения измере�
 msgid "Cleared tax code mapping"
 msgstr "Удалено сопоставление налогового кода"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "Удалено сопоставление обязательного счета. Записи, проводимые на этот счет, ждут, пока он не будет сопоставлен снова."
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "Удалено сопоставление обязательного счета. Записи, проводимые на этот счет, не синхронизируются, пока он не будет сопоставлен снова и записи не будут отправлены повторно."
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "Удалены сопоставления обязательных счетов: {required}. Записи, проводимые на эти счета, ждут, пока они не будут сопоставлены снова."
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "Удалены сопоставления обязательных счетов: {required}. Записи, проводимые на эти счета, не синхронизируются, пока счета не будут сопоставлены снова и записи не будут отправлены повторно."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Счет учета между поступлением и счетом-фактурой полученным; уравниваются, когда оба проведены."
@@ -32972,8 +32972,8 @@ msgstr "Налоговые коды"
 msgid "Tax Codes"
 msgstr "Налоговые коды"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "Налоговые коды, используемые для покупателей, поставщиков или документов без ставки поставщика для этого использования. Синхронизация остается отключенной, пока они не будут сопоставлены."
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "Налоговые коды, используемые для покупателей, поставщиков или документов без ставки поставщика для этого использования. Синхронизацию нельзя включить, пока они не будут сопоставлены, а документы, которые их используют, не синхронизируются."
 
 msgid "Tax codes, rates"
 msgstr "Налоговые коды, ставки"
@@ -33324,6 +33324,9 @@ msgstr "Измерение бухгалтерии, которое категор
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "Счета, на которые Carbon автоматически проводит операции"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "Счета, сопоставление которых вы удалили, уже не были сопоставлены"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "Действие копирования сохраненного метода (его материалы, операции и рабочие инструкции) на производственный заказ или строку предложения."

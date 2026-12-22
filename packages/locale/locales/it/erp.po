@@ -7887,8 +7887,8 @@ msgstr "Cancella valore"
 msgid "Cleared {cleared} account mappings"
 msgstr "Rimossi {cleared} mapping di account"
 
-msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
-msgstr "Rimossa un'aliquota obbligatoria di questo codice fiscale. I documenti che lo usano restano in attesa finché non viene di nuovo associato."
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "Rimossa un'aliquota obbligatoria di questo codice fiscale. I documenti che lo usano non vengono sincronizzati finché non viene di nuovo associato e non vengono riprovati."
 
 msgid "Cleared account mapping"
 msgstr "Mapping di account rimosso"
@@ -7899,11 +7899,11 @@ msgstr "Associazione del valore di dimensione rimossa"
 msgid "Cleared tax code mapping"
 msgstr "Associazione del codice fiscale rimossa"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "Rimosso il mapping di un account obbligatorio. Le registrazioni che lo usano restano in attesa finché non viene mappato di nuovo."
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "Rimosso il mapping di un account obbligatorio. Le registrazioni che lo usano non vengono sincronizzate finché non viene mappato di nuovo e non vengono riprovate."
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "Rimossi i mapping di {required} account obbligatori. Le registrazioni che li usano restano in attesa finché non vengono mappati di nuovo."
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "Rimossi i mapping di {required} account obbligatori. Le registrazioni che li usano non vengono sincronizzate finché gli account non vengono mappati di nuovo e le registrazioni non vengono riprovate."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Conto di compensazione tra entrata merci e fattura fornitore; si bilancia quando entrambi hanno registrato."
@@ -32972,8 +32972,8 @@ msgstr "Codici di Imposta"
 msgid "Tax Codes"
 msgstr "Codici di Imposta"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "Codici di imposta utilizzati su clienti, fornitori o documenti senza un'aliquota provider per quell'utilizzo. La sincronizzazione rimane disattivata finché non sono mappati."
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "Codici di imposta utilizzati su clienti, fornitori o documenti senza un'aliquota provider per quell'utilizzo. La sincronizzazione non può essere attivata finché non sono mappati, e i documenti che li usano non vengono sincronizzati."
 
 msgid "Tax codes, rates"
 msgstr "Codici imposta, aliquote"
@@ -33324,6 +33324,9 @@ msgstr "La dimensione contabile che categorizza gli articoli per il reporting e 
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "I conti su cui Carbon registra automaticamente"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "Gli account di cui hai rimosso il mapping non erano già più mappati"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "L'azione che copia un metodo salvato (i suoi materiali, operazioni e istruzioni di lavoro) su un ordine di produzione o su una riga offerta."

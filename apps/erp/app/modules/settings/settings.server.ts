@@ -186,6 +186,7 @@ import { getCustomFieldsSchemas } from "../shared/shared.service";
 import { grantsSchema } from "../users/users.models";
 import {
   accountMappingChangesRefinement,
+  accountMappingRefSchema,
   accountMappingEntrySchema,
   apiKeyValidator,
   calculatedShelfLifeInputScopes,
@@ -3488,20 +3489,22 @@ export const suggestAccountMappings = defineServiceFn({
  * mappings of others, in one save.
  *
  * @remarks
- * A cleared account is unmapped: what posts to it waits until it is mapped
- * again, as for an account never mapped. Returns the number of mappings
- * saved and the accounts whose mapping was cleared.
+ * A cleared account is unmapped, as one never mapped: a record that posts to
+ * it stops with a warning until it is mapped and the record retried. A clear
+ * names the provider account it was read as; an account mapped to another
+ * since is refused as changed, and nothing in the save applies. Returns the
+ * number of mappings saved and the accounts whose mapping was cleared.
  */
 export const saveAccountMappings = defineServiceFn({
   input: z
     .object({
       integrationId: z.string().min(1),
       mappings: z.array(accountMappingEntrySchema).default([]),
-      clearAccountIds: z.array(z.string().min(1)).default([])
+      clear: z.array(accountMappingRefSchema).default([])
     })
     .superRefine(accountMappingChangesRefinement),
   permission: { "settings.integrations": "Edit" },
-  async run(ctx, { integrationId, mappings, clearAccountIds }) {
+  async run(ctx, { integrationId, mappings, clear }) {
     // Other integrations keep their own account rows under the same entity
     // type (Ramp's chart push): only an accounting integration's are mappings.
     if (
@@ -3529,17 +3532,23 @@ export const saveAccountMappings = defineServiceFn({
       const cleared = await clearAccountMappings(tx.asSystem.pg, {
         companyId: ctx.company.id,
         integration: integrationId,
-        accountIds: clearAccountIds
+        accounts: clear
       });
-      if (cleared.error) {
+      if (cleared.error || !cleared.data) {
         return new InternalFailure({
           message: "Failed to clear account mappings",
           cause: cleared.error
         });
       }
+      if (cleared.data.changed.length > 0) {
+        return new ConflictRefusal({
+          message:
+            "An account's mapping changed since the page loaded. Reload to see it."
+        });
+      }
       return {
         count: written.data ?? 0,
-        clearedAccountIds: cleared.data ?? []
+        clearedAccountIds: cleared.data.cleared
       };
     });
     if (saved.isErr()) return saved.error;
@@ -3631,8 +3640,9 @@ export const updateDimensionSync = defineServiceFn({
 /**
  * Map Carbon dimension values to an accounting integration's analytics values,
  * or clear their mappings. A cleared value reads as unmapped: a journal
- * carrying it waits, drops it, or creates the provider value again, as the
- * company's settings say. A clear names the provider value it was read as and
+ * carrying it waits or goes without it, as the company's settings say, or,
+ * with the slot's auto-create on, creates a provider value of its name, which
+ * the provider can refuse while one of that name exists. A clear names the provider value it was read as and
  * is refused, with nothing cleared, when the mapping changed since.
  */
 export const saveDimensionValueMappings = defineServiceFn({
@@ -3709,7 +3719,9 @@ export const saveDimensionValueMappings = defineServiceFn({
  * name and percentage are read from the provider, never from the form. A
  * Reverse Charge code charges no tax on sales, so its sales rate must be 0%.
  * `clear` removes mappings: a document that uses a cleared code and direction
- * waits until it is mapped again. Each clear names the rate it was read as,
+ * stops with a warning until it is mapped and the document retried; lines
+ * with no tax code go untaxed while the No tax code row is unmapped. Each
+ * clear names the rate it was read as,
  * and the save is refused when a mapping changed since. Written all or none.
  */
 export const saveTaxCodeMappings = defineServiceFn({

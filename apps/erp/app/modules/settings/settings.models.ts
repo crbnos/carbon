@@ -793,14 +793,23 @@ export const accountMappingEntrySchema = z.object({
 });
 
 /**
+ * A cleared account mapping, named by the provider account it was read as: a
+ * mapping changed since is not cleared.
+ */
+export const accountMappingRefSchema = z.object({
+  accountId: z.string().min(1),
+  externalId: z.string().min(1)
+});
+
+/**
  * A save from the Account Mapping tab changes at least one account, and never
  * both maps and clears the same one.
  */
 export function accountMappingChangesRefinement(
-  value: { mappings: { accountId: string }[]; clearAccountIds: string[] },
+  value: { mappings: { accountId: string }[]; clear: { accountId: string }[] },
   ctx: z.RefinementCtx
 ) {
-  if (value.mappings.length === 0 && value.clearAccountIds.length === 0) {
+  if (value.mappings.length === 0 && value.clear.length === 0) {
     ctx.addIssue({
       code: "custom",
       message: "No account mappings to save",
@@ -808,12 +817,12 @@ export function accountMappingChangesRefinement(
     });
     return;
   }
-  const cleared = new Set(value.clearAccountIds);
+  const cleared = new Set(value.clear.map((entry) => entry.accountId));
   if (value.mappings.some((mapping) => cleared.has(mapping.accountId))) {
     ctx.addIssue({
       code: "custom",
       message: "An account cannot be mapped and cleared in the same save",
-      path: ["clearAccountIds"]
+      path: ["clear"]
     });
   }
 }
@@ -822,7 +831,8 @@ export function accountMappingChangesRefinement(
  * Save from the Account Mapping tab, and confirm-all from match-by-code and
  * AI suggest. `mappings` is a repeated form field (per the sync-operation
  * `ids` precedent) — each entry a JSON-encoded account → provider account
- * pair. `clearAccountIds` names the accounts whose mapping the tab cleared.
+ * pair. `clear` names each account whose mapping the tab cleared, with the
+ * provider account it was read as, in the same encoding.
  */
 export const accountMappingBulkUpsertValidator = z
   .object({
@@ -845,7 +855,24 @@ export const accountMappingBulkUpsertValidator = z
           .pipe(accountMappingEntrySchema)
       )
     ),
-    clearAccountIds: zfd.repeatableOfType(z.string().min(1))
+    clear: zfd.repeatable(
+      z.array(
+        z
+          .string()
+          .transform((value, ctx) => {
+            try {
+              return JSON.parse(value);
+            } catch {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Invalid account mapping payload"
+              });
+              return z.NEVER;
+            }
+          })
+          .pipe(accountMappingRefSchema)
+      )
+    )
   })
   .superRefine(accountMappingChangesRefinement);
 

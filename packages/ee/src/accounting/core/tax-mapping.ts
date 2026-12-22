@@ -125,7 +125,8 @@ export async function getTaxCodeMappings(
 /**
  * Remove an integration's tax-code mappings for these codes and directions,
  * each only while it still maps to the rate the caller read, so they read as
- * unmapped: a document that uses one waits until it is mapped again.
+ * unmapped: a document that uses one stops with a warning until it is mapped
+ * and the document retried.
  * @returns `cleared`: the mappings removed. `changed`: those mapped to another
  * rate since the read, left as they are.
  */

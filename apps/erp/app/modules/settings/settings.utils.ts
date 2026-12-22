@@ -926,26 +926,50 @@ export function integrationsForShell<
 }
 
 /**
- * What a save of the Account Mapping tab sends, from the provider account
- * picked for each Carbon account this session ("" for a cleared pick) and the
- * saved mappings. A pick equal to the saved mapping, or a clear of an account
- * with no mapping, changes nothing.
+ * A provider account picked for one Carbon account on the Account Mapping tab
+ * ("" for a cleared pick), and the saved mapping the row showed when it was
+ * picked (null when unmapped).
+ */
+export type AccountPick = { externalId: string; from: string | null };
+
+/**
+ * The provider account a row shows: its pick while the saved mapping is the
+ * one the pick was made on, else the saved mapping. A pick made on a mapping
+ * that changed since (another save on the page, or a reload after another
+ * person's) is dropped, so it never clears or replaces a mapping the person
+ * did not see.
+ */
+export function shownAccountPick(
+  pick: AccountPick | undefined,
+  saved: string | null
+): string {
+  return pick && pick.from === saved ? pick.externalId : (saved ?? "");
+}
+
+/**
+ * What a save of the Account Mapping tab sends, from the picks of this
+ * session and the saved mappings. A pick equal to the saved mapping, a clear
+ * of an account with no mapping, and a pick dropped by `shownAccountPick`
+ * change nothing. A clear names the provider account it was made on.
  */
 export function accountMappingChanges(
-  edits: Record<string, string>,
+  picks: Record<string, AccountPick>,
   saved: ReadonlyMap<string, { externalId: string | null }>
 ): {
   mapped: { accountId: string; externalId: string }[];
-  cleared: string[];
+  cleared: { accountId: string; externalId: string }[];
 } {
   const mapped: { accountId: string; externalId: string }[] = [];
-  const cleared: string[] = [];
-  for (const [accountId, externalId] of Object.entries(edits)) {
-    const current = saved.get(accountId)?.externalId;
-    if (externalId) {
-      if (externalId !== current) mapped.push({ accountId, externalId });
+  const cleared: { accountId: string; externalId: string }[] = [];
+  for (const [accountId, pick] of Object.entries(picks)) {
+    const current = saved.get(accountId)?.externalId ?? null;
+    if (pick.from !== current) continue;
+    if (pick.externalId) {
+      if (pick.externalId !== current) {
+        mapped.push({ accountId, externalId: pick.externalId });
+      }
     } else if (current) {
-      cleared.push(accountId);
+      cleared.push({ accountId, externalId: current });
     }
   }
   return { mapped, cleared };
