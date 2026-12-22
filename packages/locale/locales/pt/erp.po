@@ -18842,6 +18842,9 @@ msgstr "Padrão do local: sem horizonte de congelamento"
 msgid "Location Name"
 msgstr "Nome da Localização"
 
+msgid "Location not known"
+msgstr "Localização desconhecida"
+
 msgid "Location ownership updated"
 msgstr "Propriedade do local atualizada"
 

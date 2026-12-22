@@ -3151,8 +3151,9 @@ export function classifyStockRow(params: {
   if (!locationIds.has(locationId)) return error("Location not found");
 
   const storageUnitName = text(record.storageUnitName);
-  // A blank cell takes the item's default unit at the location, as a receipt
-  // does; with none, the stock is booked to no unit.
+  // A blank cell takes the item's default unit at the location, when that
+  // unit qualifies (importStockQuantities); with none, the stock is booked to
+  // no unit.
   let storageUnitId: string | null =
     defaultStorageUnitMap.get(defaultStorageUnitKey(item.id, locationId)) ??
     null;
@@ -6005,7 +6006,7 @@ export async function importStockQuantities(
           .select([
             "pickMethod.itemId",
             "pickMethod.locationId",
-            "pickMethod.defaultStorageUnitId"
+            "storageUnit.id as storageUnitId"
           ])
           .where("pickMethod.companyId", "=", companyId)
           .where("pickMethod.itemId", "in", itemIds)
@@ -6019,12 +6020,10 @@ export async function importStockQuantities(
       : [];
   const defaultStorageUnitMap = new Map<string, string>();
   for (const d of defaultStorageUnits) {
-    if (d.defaultStorageUnitId) {
-      defaultStorageUnitMap.set(
-        defaultStorageUnitKey(d.itemId, d.locationId),
-        d.defaultStorageUnitId
-      );
-    }
+    defaultStorageUnitMap.set(
+      defaultStorageUnitKey(d.itemId, d.locationId),
+      d.storageUnitId
+    );
   }
 
   // Existing batch / serial numbers on the referenced items, any status.

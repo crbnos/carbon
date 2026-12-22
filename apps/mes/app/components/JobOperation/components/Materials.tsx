@@ -440,18 +440,16 @@ export function MaterialSource({
   const liveStorageUnits = (
     material as JobMaterial & { liveStorageUnits?: LiveStorageUnit[] }
   ).liveStorageUnits?.filter((unit) => unit.quantity > 0);
+  // A part pulled from inventory is where its stock is now: the live bins,
+  // which are read for those parts only. Any other part comes to the unit its
+  // job material names.
   const locations = madeHere
     ? [t`WIP`]
-    : liveStorageUnits
+    : material.methodType === "Pull from Inventory" && liveStorageUnits
       ? liveStorageUnits.length
         ? liveStorageUnits.map((unit) => unit.name ?? t`No storage unit`)
-        : // The bins are read for parts pulled from inventory only.
-          [
-            material.methodType === "Pull from Inventory"
-              ? t`No stock at this location`
-              : t`Location not known`
-          ]
-      : [material.storageUnitName ?? t`Location not known`];
+        : [t`No stock at this location`]
+      : [material.storageUnitName ?? t`No storage unit`];
 
   return (
     // Compact: the badges join the caller's own wrapping row.

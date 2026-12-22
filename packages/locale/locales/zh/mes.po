@@ -2454,9 +2454,6 @@ msgstr "无库存"
 msgid "No stock at this location"
 msgstr "此地点没有库存"
 
-msgid "No storage unit"
-msgstr "无存储单元"
-
 msgid "No time can be logged on it until it's resumed."
 msgstr "在恢复之前，无法在此工单上记录工时。"
 

@@ -2454,9 +2454,6 @@ msgstr "Aucun stock"
 msgid "No stock at this location"
 msgstr "Aucun stock sur ce site"
 
-msgid "No storage unit"
-msgstr "Aucune unité de stockage"
-
 msgid "No time can be logged on it until it's resumed."
 msgstr "Aucun temps ne peut être enregistré sur cet ordre de fabrication tant qu'il n'est pas repris."
 

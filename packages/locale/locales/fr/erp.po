@@ -18842,6 +18842,9 @@ msgstr "Valeur du site : aucun horizon de figement"
 msgid "Location Name"
 msgstr "Nom du lieu"
 
+msgid "Location not known"
+msgstr "Emplacement inconnu"
+
 msgid "Location ownership updated"
 msgstr "Propriété du site mise à jour"
 

@@ -24,6 +24,7 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 ```
 
 - A stock import before and after the accounting cutover: `tests/integration/accounting/always-post-inventory-documents.test.ts`.
+- A stock import row with a blank Storage Unit, and which default units it takes: `tests/integration/inventory/stock-import-default-storage-unit.test.ts`.
 - A method built by import equals one built in the editors, column for column: `tests/integration/items/method-import-parity.test.ts`.
 
 ## Rules no test proves yet
@@ -50,7 +51,7 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 
 - Import gate — Edit on the page that owns what the import writes (`pageOfTable`), the page its RLS insert policy names. The importer writes through a service-role connection, so this gate is the only authorization. Two moved tables also admit the page that keeps writing them (`importAnyOf`).
 - Idempotent re-import — an `externalIntegrationMapping` row per record (`integration` `csv`): the same file updates instead of duplicating. Config and material lookups are create-only and skip duplicates instead; inventory quantity rows have no key, so they post again.
-- Opening stock — `inventoryQuantity`, `batchQuantity`, `serialQuantity`: Positive Adjmt. rows for items that exist, one journal per file. The bulk path calls the same row builders as `bookAdjustment` (`buildItemLedgerRow`, `buildCostLedgerRow`, `buildAdjustmentJournalLines`), and `planStockRows` replays cost layers row by row as `bookAdjustment` would.
+- Opening stock — `inventoryQuantity`, `batchQuantity`, `serialQuantity`: Positive Adjmt. rows for items that exist, one journal per file. The bulk path calls the same row builders as `bookAdjustment` (`buildItemLedgerRow`, `buildCostLedgerRow`, `buildAdjustmentJournalLines`), and `planStockRows` replays cost layers row by row as `bookAdjustment` would. A blank Storage Unit takes the item's default unit at the row's location when the MES would list stock there (in that location, active, nettable, not line-side); otherwise the row is in no unit.
 - Method import — `bom`, `operations`, `partWithMethod`: appends to the target make method version under the editors' locks; a part with an error writes nothing, other parts continue. `inserted`/`updated` count parts, `added` counts rows.
 - Journal import — one row per journal line, grouped by reference; a journal is whole or nothing, written through the manual entry's building blocks.
 - Enum mapping — a CSV value → an allowed value; an unknown value takes the field's Default. A Default fills every blank cell, so method fields preset none.

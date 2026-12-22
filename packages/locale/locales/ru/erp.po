@@ -18842,6 +18842,9 @@ msgstr "По площадке: без границы"
 msgid "Location Name"
 msgstr "Название местоположения"
 
+msgid "Location not known"
+msgstr "Неизвестное местоположение"
+
 msgid "Location ownership updated"
 msgstr "Право собственности площадки обновлено"
 

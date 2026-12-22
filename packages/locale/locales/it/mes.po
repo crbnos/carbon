@@ -2454,9 +2454,6 @@ msgstr "Nessun stock"
 msgid "No stock at this location"
 msgstr "Nessuna giacenza in questa ubicazione"
 
-msgid "No storage unit"
-msgstr "Nessuna unità di stoccaggio"
-
 msgid "No time can be logged on it until it's resumed."
 msgstr "Non è possibile registrare tempi su questo ordine di produzione finché non viene ripreso."
 

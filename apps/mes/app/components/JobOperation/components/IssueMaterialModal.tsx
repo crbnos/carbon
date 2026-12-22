@@ -1604,12 +1604,15 @@ function IssueMaterialBody({
                         inventoryMode === "unissue" ? issuedQuantity : undefined
                       }
                     />
-                    {/* Only once the bins are read: while they load, or when
-                        the read fails, an empty list would claim no stock. */}
+                    {/* Only once the bins are read: while they load an empty
+                        list would claim no stock, and a failed read says so. */}
                     {trackingType === "Inventory" &&
                       inventoryMode === "issue" &&
-                      inventoryBins.data &&
-                      !inventoryBins.data.error && (
+                      (inventoryBins.isError || inventoryBins.data?.error ? (
+                        <p className="text-sm text-destructive">
+                          {t`Failed to load the bins. Close this and try again.`}
+                        </p>
+                      ) : inventoryBins.data ? (
                         <div className="text-sm text-muted-foreground">
                           {inventoryBins.data.data.length ? (
                             <>
@@ -1627,7 +1630,7 @@ function IssueMaterialBody({
                             t`No stock at this location`
                           )}
                         </div>
-                      )}
+                      ) : null)}
                   </>
                 )}
               {issueBlocked && inventoryMode === "issue" && (

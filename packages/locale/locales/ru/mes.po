@@ -2454,9 +2454,6 @@ msgstr "Нет запасов"
 msgid "No stock at this location"
 msgstr "На этой площадке нет запаса"
 
-msgid "No storage unit"
-msgstr "Нет единицы хранения"
-
 msgid "No time can be logged on it until it's resumed."
 msgstr "Пока производственный заказ не возобновлён, время на него записать нельзя."
 
