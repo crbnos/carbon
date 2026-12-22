@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
@@ -52,9 +53,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.quote?.supplierQuoteId, "Supplier Quote");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, companyId, companyGroupId } = await authorize(request, {
-    "purchasing.supplierQuotes": "View"
-  });
+  const { api, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

@@ -21,8 +21,8 @@ import { useParams } from "react-router";
 import type { z } from "zod";
 import { Customer, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { customerPartValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { customerPartValidator } from "../../items.models";
 
 type CustomerPartFormProps = {
   initialValues: z.infer<typeof customerPartValidator> & {

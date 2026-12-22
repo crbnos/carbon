@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -25,9 +26,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
+import {
+  isQuoteLocked,
+  quotePaymentValidator
+} from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import { isQuoteLocked, quotePaymentValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 type QuotePaymentFormProps = {
   initialValues: z.infer<typeof quotePaymentValidator>;
@@ -52,7 +56,7 @@ const QuotePaymentForm = ({ initialValues }: QuotePaymentFormProps) => {
   const { isPhone } = useViewport();
   const quoteStatus = routeData?.quote?.status ?? "";
   const isDisabled =
-    !isEditable || !permissions.has({ "sales.quotes": "Edit" });
+    !isEditable || !permissions.has(Permissions.Sales.Quotes.Edit);
 
   return (
     <Card>

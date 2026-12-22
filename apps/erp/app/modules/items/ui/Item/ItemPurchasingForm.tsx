@@ -23,9 +23,9 @@ import { Link, useParams } from "react-router";
 import type { z } from "zod";
 import { Hidden, Number, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { itemPurchasingValidator } from "~/modules/items/items.models";
+import type { SupplierPart } from "~/modules/items/types";
 import { useSuppliers } from "~/stores/suppliers";
-import { itemPurchasingValidator } from "../../items.models";
-import type { SupplierPart } from "../../types";
 
 type ItemPurchasingFormProps = {
   initialValues: z.infer<typeof itemPurchasingValidator>;

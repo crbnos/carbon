@@ -5,6 +5,7 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -15,9 +16,10 @@ import { MoveAccountForm } from "~/modules/accounting/ui/ChartOfAccounts";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyGroupId, api } = await authorize(request, {
-    "accounting.chartOfAccounts": "View"
-  });
+  const { client, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Accounting.ChartOfAccounts.View
+  );
 
   const { accountId } = params;
   if (!accountId) throw notFound("accountId not found");

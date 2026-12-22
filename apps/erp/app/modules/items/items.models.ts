@@ -2,11 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
+import {
+  type GateLevel,
+  ITEM_TYPE_PAGES,
+  type PageGate
+} from "@carbon/database/access";
 import { isChangeNoticeLocked } from "@carbon/database/change-notice";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { nonConformancePriority } from "../quality/quality.models";
+import { nonConformancePriority } from "~/modules/quality/quality.models";
 import {
   deliveryDateControlTypes,
   methodItemType,
@@ -15,8 +21,8 @@ import {
   operationTypes,
   sourcingType,
   standardFactorType
-} from "../shared/shared.models";
-import type { DiffEntry, DiffStatus } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import type { DiffEntry, DiffStatus } from "~/modules/shared/shared.utils";
 
 export const batchPropertyDataTypes = [
   "text",
@@ -1161,6 +1167,20 @@ export const serviceValidator = applyStorageAndShelfLifeRefines(
     })
   )
 );
+
+/**
+ * `{ "<type's page>": level }`: a gate on the page of an item type. Creating
+ * an item, or a record that creates one (a revision, a change notice's New
+ * Part, a supplier part), is its type's page at Create.
+ */
+export function itemPageGate(
+  type: Database["public"]["Enums"]["itemType"],
+  level: GateLevel
+): PageGate {
+  const gate: PageGate = {};
+  gate[ITEM_TYPE_PAGES[type]] = level;
+  return gate;
+}
 
 export const supplierPartValidator = z.object({
   id: zfd.text(z.string().optional()),

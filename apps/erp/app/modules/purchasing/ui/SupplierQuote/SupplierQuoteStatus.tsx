@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { SUPPLIER_QUOTE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
-import type { supplierQuoteStatusType } from "../../purchasing.models";
+import type { supplierQuoteStatusType } from "~/modules/purchasing/purchasing.models";
 
 type SupplierQuoteStatusProps = {
   status?: (typeof supplierQuoteStatusType)[number] | null;

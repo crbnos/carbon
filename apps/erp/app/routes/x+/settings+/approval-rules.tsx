@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getApprovalRules } from "@carbon/ee/approvals.server";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -26,9 +27,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.approvalRules": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.ApprovalRules.View
+  );
 
   const serviceRole = getCarbonServiceRole();
 

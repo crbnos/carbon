@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { downloadText } from "@carbon/files";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { VStack } from "@carbon/react";
@@ -39,7 +40,8 @@ import {
   getPeriodColumnLabel,
   PivotControlBar,
   PivotLinesDrawer,
-  PivotTree
+  PivotTree,
+  useCanReadLedger
 } from "~/modules/accounting/ui/Reports";
 import {
   buildPivotTree,
@@ -169,7 +171,7 @@ export const shouldRevalidate = revalidateIgnoringPivotDisplay;
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, userId, api } = await authorize(
     request,
-    { "accounting.reporting": "View" }
+    Permissions.Accounting.Reporting.View
   );
 
   const reportKey = analyticsReportKeys.find((key) => key === params.reportKey);
@@ -352,6 +354,7 @@ export default function AnalyticsReportRoute() {
   const { t, i18n } = useLingui();
   const { locale } = useLocale();
   const [searchParams] = useUrlParams();
+  const canReadLines = useCanReadLedger();
 
   // measure / % of total / sort are applied client-side; when only those change
   // the loader is skipped (revalidateIgnoringPivotDisplay), so overlay them from
@@ -516,7 +519,7 @@ export default function AnalyticsReportRoute() {
         pivot={pivot}
         state={state}
         columnLabels={columnLabels}
-        onCellClick={onCellClick}
+        onCellClick={canReadLines ? onCellClick : undefined}
       />
       <PivotLinesDrawer
         open={drillTitle !== null}

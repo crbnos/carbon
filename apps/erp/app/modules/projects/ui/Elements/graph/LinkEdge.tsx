@@ -10,7 +10,7 @@ import {
   getBezierPath
 } from "@xyflow/react";
 import { memo } from "react";
-import type { ProjectElementLinkType } from "../../../projects.models";
+import type { ProjectElementLinkType } from "~/modules/projects/projects.models";
 
 export type LinkEdgeData = {
   linkType: ProjectElementLinkType;

@@ -32,8 +32,8 @@ import {
   useChargeNumbers
 } from "~/components/Form";
 import { useUser } from "~/hooks";
+import { contractLineBuildValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { contractLineBuildValidator } from "../../sales.models";
 
 /**
  * Build on a part CLIN, as a task's Create Job asks:

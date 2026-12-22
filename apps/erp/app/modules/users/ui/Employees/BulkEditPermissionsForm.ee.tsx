@@ -3,7 +3,6 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { StoredGrant } from "@carbon/database/access-write";
-import { subjectGates } from "@carbon/ee/permission-grants";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -24,16 +23,17 @@ import {
   allMatchingRequest
 } from "~/components/Table";
 import { usePermissions } from "~/hooks";
-import {
-  bulkPermissionsAllMatchingValidator,
-  bulkPermissionsValidator
-} from "~/modules/users/users.models";
-import { path } from "~/utils/path";
-import AccessGrid from "../components/AccessGrid.ee";
+import AccessGrid from "~/modules/users/ui/components/AccessGrid.ee";
 import {
   AllMatchingUsersNote,
   type BulkUserActionFetcher
-} from "../components/AllMatchingUsers";
+} from "~/modules/users/ui/components/AllMatchingUsers";
+import {
+  bulkPermissionsAllMatchingValidator,
+  bulkPermissionsGate,
+  bulkPermissionsValidator
+} from "~/modules/users/users.models";
+import { path } from "~/utils/path";
 
 type BulkEditPermissionsProps = {
   userIds: string[];
@@ -74,7 +74,7 @@ const BulkEditPermissionsBody = ({
   // The overrides to apply. A module left on "No change" is not touched.
   const [grants, setGrants] = useState<StoredGrant[]>([]);
 
-  const canEditPermissions = permissions.has(subjectGates("Edit").person);
+  const canEditPermissions = permissions.has(bulkPermissionsGate);
 
   return (
     <ValidatedForm

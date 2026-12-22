@@ -6,6 +6,7 @@ import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -25,9 +26,10 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId } = await authorize(request, {
-    "purchasing.suppliers": "Create"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Purchasing.Suppliers.Create
+  );
 
   const client = getCarbonServiceRole();
 

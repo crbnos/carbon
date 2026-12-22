@@ -14,6 +14,7 @@ import {
   USER,
   seedBatch
 } from "@tests/helpers/company";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 
@@ -71,11 +72,9 @@ async function open(company: Company, operationId: string) {
     { module: "Production", page: "production.jobs", level: "Edit" }
   ]);
   const load = (url: URL) =>
-    operationPage({
-      request: new Request(url, { headers }),
-      params: { operationId },
-      context: {}
-    } as unknown as Parameters<typeof operationPage>[0]).then(
+    callRoute(operationPage, new Request(url, { headers }), {
+      params: { operationId }
+    }).then(
       () => url,
       (thrown) => {
         if (!(thrown instanceof Response)) throw thrown;

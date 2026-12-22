@@ -6,7 +6,7 @@ import { ActionMenu, cn } from "@carbon/react";
 import type { ColumnDef, Row } from "@tanstack/react-table";
 import type { MutableRefObject } from "react";
 import { LuChevronRight } from "react-icons/lu";
-import { rangeBetween } from "../rangeSelection";
+import { rangeBetween } from "~/components/Table/rangeSelection";
 import IndeterminateCheckbox from "./IndeterminateCheckbox";
 
 // The columns the Table adds itself: expand, select and actions.

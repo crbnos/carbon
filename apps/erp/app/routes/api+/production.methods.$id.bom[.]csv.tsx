@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { flattenTree } from "~/components/TreeView";
 import type { BomItemAttributes } from "~/modules/items/items.service";
@@ -55,9 +56,10 @@ const operationHeaders = [
 ];
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
 
   const { id } = params;
   const withOperations = request.url.includes("withOperations=true");

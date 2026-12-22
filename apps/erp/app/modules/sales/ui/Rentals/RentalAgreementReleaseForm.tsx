@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -21,7 +22,7 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { DatePicker, Hidden, Submit } from "~/components/Form";
 import { useCompanyToday, usePermissions } from "~/hooks";
-import { rentalAgreementReleaseValidator } from "../../sales.models";
+import { rentalAgreementReleaseValidator } from "~/modules/sales/sales.models";
 
 type RentalAgreementReleaseFormProps = {
   initialValues: z.infer<typeof rentalAgreementReleaseValidator>;
@@ -86,7 +87,7 @@ const RentalAgreementReleaseForm = ({
               <HStack>
                 <Submit
                   isDisabled={
-                    !permissions.has({ "sales.rentalAgreements": "Edit" })
+                    !permissions.has(Permissions.Sales.RentalAgreements.Edit)
                   }
                 >
                   <Trans>Release unit</Trans>

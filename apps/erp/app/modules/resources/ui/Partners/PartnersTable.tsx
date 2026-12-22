@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Avatar,
   HStack,
@@ -119,7 +120,7 @@ const PartnersTable = memo((props: PartnersTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "resources.abilities": "Full" })}
+            disabled={!permissions.has(Permissions.Resources.Abilities.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deletePartner(
@@ -144,7 +145,7 @@ const PartnersTable = memo((props: PartnersTableProps) => {
       isTruncated={isTruncated}
       columns={columns}
       primaryAction={
-        permissions.has({ "resources.abilities": "Create" }) && (
+        permissions.has(Permissions.Resources.Abilities.Create) && (
           <New label={t`Partner`} to={`new?${params.toString()}`} />
         )
       }

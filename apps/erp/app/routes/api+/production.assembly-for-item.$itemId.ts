@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 
 /**
@@ -11,9 +12,10 @@ import type { LoaderFunctionArgs } from "react-router";
  * (it can be opened/finished), else null (one can be created from the item's model).
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "production.assemblies": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Production.Assemblies.View
+  );
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");
 

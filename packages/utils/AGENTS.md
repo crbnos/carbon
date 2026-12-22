@@ -39,6 +39,7 @@ cd packages/utils && pnpm exec vitest list
 - `Operator` — the condition vocabulary of `src/rules.ts`. Storage rules, sales rules and workflows share it, and the evaluator gates real inventory transactions and sales lines.
 - Field-to-field condition — a `Condition` with `valueField` compares its field with another field of the context, not a fixed `value`. An empty compared field leaves the condition out of the rule (`all`, `any` and `none` alike; a rule left with nothing to judge passes), so the bin's field goes in `field` and the item's in `valueField`; `canCompareFields` is that rule, and the AST schema refuses any other pair or an operator other than `eq`/`neq`. Only storage rules offer it: `item.storageTypeId`, which the storage evaluator reads from `itemStorage` (`packages/ee/src/rules/storage/server.ts`), is left out of `getFieldsForSalesRules`.
 - Planning sizing — `computePlanningOrders` takes `todayDate` as input and reads no clock. The MRP engine and the item planning tab size an order through it, and it must match the SQL `calculate_quantity_to_order`.
+- `needsAccess` — the reason a refused gate carries: `pages: [{ page, level }]` and `match: "all" | "any"` (`NeedsAccessReason`). Every other code is a `ValueReason` of names. Only `needs-access` reads the page registry at run time, so `error-reason` stays light.
 - `requireAffected` — a single-record write that changed no row is an error with `NOT_APPLIED_CODE`, not a silent success.
 
 ## Never

@@ -8,10 +8,10 @@ import { Link } from "react-router";
 import { ItemThumbnail } from "~/components";
 import { useSerialNumbers } from "~/modules/inventory/ui/Shipments/ShipmentLines";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
+import { useElementField } from "~/modules/projects/ui/Elements/ElementProperties";
 import type { ItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
-import type { ProjectElementPage } from "../../projects.service";
-import { useElementField } from "../Elements/ElementProperties";
 import { PropertyCombobox } from "./PropertyFields";
 
 type Element = ProjectElementPage["element"];

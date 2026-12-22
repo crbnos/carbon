@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ManifestEntry } from "@carbon/api";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { createCatalogSearch, type McpServerDeps } from "@carbon/ee/mcp";
 import { serveMcpRequest } from "@carbon/ee/mcp.server";
 import { getAppUrl } from "@carbon/env";
+import { EntitlementError } from "@carbon/errors";
 import { addLogContext } from "@carbon/logger/context.server";
 import { datetime } from "@carbon/utils/datetime";
 import { getRequestOrigin } from "@carbon/utils/headers";
@@ -18,8 +18,8 @@ import {
   oauthContext,
   oauthRatelimit,
   oauthRateLimitResponse
-} from "../v1+/lib/authenticate.server";
-import type { AuthedContext } from "../v1+/lib/base.server";
+} from "~/routes/api+/v1+/lib/authenticate.server";
+import type { AuthedContext } from "~/routes/api+/v1+/lib/base.server";
 
 // The MCP engine lives in `@carbon/ee/mcp.server` and takes the dispatch, the
 // manifest and one catalog search index for the process as injected deps —
@@ -34,8 +34,8 @@ let mcpDeps: Promise<McpDeps> | undefined;
 function loadMcpDeps(): Promise<McpDeps> {
   if (mcpDeps) return mcpDeps;
   const loading: Promise<McpDeps> = Promise.all([
-    import("../v1+/lib/call.server"),
-    import("../v1+/lib/operations.server"),
+    import("~/routes/api+/v1+/lib/call.server"),
+    import("~/routes/api+/v1+/lib/operations.server"),
     import("./lib/tool-metadata.json")
   ]).then(
     ([{ callOperation }, { isListOperation, operationsByName }, json]) => {

@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { salesReturnOrderFromAssetsValidator } from "~/modules/sales/sales.models";
@@ -14,9 +15,10 @@ import { path } from "~/utils/path";
  * serial. `onReturn` lists the assets already on this RMA.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "sales.returns": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Sales.Returns.View
+  );
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 

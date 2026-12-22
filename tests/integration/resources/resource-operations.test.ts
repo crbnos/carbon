@@ -5,6 +5,7 @@
 // What
 // the published resources operations write, and refuse, read back from the rows.
 
+import { Permissions } from "@carbon/database/access";
 import { clientRefusingWritesTo, keyCaller } from "@tests/helpers/callers";
 import {
   type Company,
@@ -465,10 +466,10 @@ describe("a process and its ability", () => {
     return id;
   };
   const abilitiesKey = async (company: Company) => ({
-    caller: await keyCaller(company, { "resources.abilities": "Create" })
+    caller: await keyCaller(company, Permissions.Resources.Abilities.Create)
   });
   const processesKey = async (company: Company) => ({
-    caller: await keyCaller(company, { "resources.processes": "Create" })
+    caller: await keyCaller(company, Permissions.Resources.Processes.Create)
   });
 
   test("creating an ability turns its process's gate on", async ({

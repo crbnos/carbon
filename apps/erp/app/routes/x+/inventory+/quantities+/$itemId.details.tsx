@@ -5,6 +5,7 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import { VStack } from "@carbon/react";
 import { pluckUnique } from "@carbon/utils/arrays";
@@ -29,9 +30,10 @@ import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "inventory.quantities": "View"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Inventory.Quantities.View
+  );
 
   const { itemId } = params;
   if (!itemId) throw notFound("itemId not found");

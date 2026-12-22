@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { VStack } from "@carbon/react";
@@ -36,7 +37,7 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "purchasing.rfqs": "View" });
+  const { api } = await authorize(request, Permissions.Purchasing.Rfqs.View);
 
   const { rfqId } = params;
   if (!rfqId) throw new Error("Could not find rfqId");
@@ -56,12 +57,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client: viewClient } = await authorize(request, {
-    "purchasing.rfqs": "View"
-  });
-  const { client, companyId, userId } = await authorize(request, {
-    "purchasing.rfqs": "Edit"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.View
+  );
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.Edit
+  );
 
   const { rfqId: id } = params;
   if (!id) throw new Error("Could not find id");

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -65,17 +66,17 @@ import { useFetcher, useParams } from "react-router";
 import { Empty } from "~/components";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import type { action as matchBomAction } from "~/routes/x+/assembly+/$id.component-mappings.auto";
-import type { action as mapComponentAction } from "~/routes/x+/assembly+/$id.component-mappings.new";
-import type { action as reassignAction } from "~/routes/x+/assembly+/$id.steps.components.reassign";
-import { path } from "~/utils/path";
-import type { FlattenedBomMaterial } from "../../production.service";
-import { toViewerStep } from "../../production.utils";
+import type { FlattenedBomMaterial } from "~/modules/production/production.service";
+import { toViewerStep } from "~/modules/production/production.utils";
 import type {
   AssemblyComponentMapping,
   AssemblyInstructionStepRow,
   AssemblyUnit
-} from "../../types";
+} from "~/modules/production/types";
+import type { action as matchBomAction } from "~/routes/x+/assembly+/$id.component-mappings.auto";
+import type { action as mapComponentAction } from "~/routes/x+/assembly+/$id.component-mappings.new";
+import type { action as reassignAction } from "~/routes/x+/assembly+/$id.steps.components.reassign";
+import { path } from "~/utils/path";
 import { ComponentColorSwatch } from "./AssemblyStepBom";
 
 type SortMode = "count" | "alpha";
@@ -188,12 +189,12 @@ export default function AssemblyBomTree({
 
   const permissions = usePermissions();
   const canGroup =
-    !isDisabled && permissions.has({ "production.assemblies": "Create" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Create);
   const canAddStep =
-    !isDisabled && permissions.has({ "production.assemblies": "Edit" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Edit);
   const canMap =
     !isDisabled &&
-    permissions.has({ "production.assemblies": "Edit" }) &&
+    permissions.has(Permissions.Production.Assemblies.Edit) &&
     Boolean(modelUploadId);
 
   const autoMatchFetcher = useAction<typeof matchBomAction>({
@@ -1108,9 +1109,9 @@ function UnitListRow({
   const permissions = usePermissions();
   const deleteFetcher = useFetcher<{ success: boolean }>();
   const canUpdate =
-    !isDisabled && permissions.has({ "production.assemblies": "Edit" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Edit);
   const canDelete =
-    !isDisabled && permissions.has({ "production.assemblies": "Full" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Full);
   const allHidden = hidden === "all";
 
   if (deleteFetcher.state !== "idle") return null;

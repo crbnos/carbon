@@ -34,16 +34,17 @@ import {
   Submit
 } from "~/components/Form";
 import { ReplenishmentSystemIcon } from "~/components/Icons";
-import { useCompanySettings, useNextItemId } from "~/hooks";
-import { path } from "~/utils/path";
+import { useCompanySettings, useNextItemId, usePermissions } from "~/hooks";
 import {
   type ChangeNoticeChangeType,
   changeNoticeAffectedItemValidator,
   changeNoticeChangeTypes,
   changeNoticeNewPartValidator,
+  itemPageGate,
   itemReplenishmentSystems,
   itemTrackingTypes
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 
 // The "Add affected item" modal, opened from the sidebar's bottom button —
 // mirrors the PO "Add Line Item" flow (bottom button → modal). On success it
@@ -101,6 +102,7 @@ function AffectedItemFormBody({
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
+  const permissions = usePermissions();
   const fetcher = useFetcher<{ success: boolean; id?: string }>();
 
   const [changeType, setChangeType] =
@@ -143,10 +145,14 @@ function AffectedItemFormBody({
     }
   }, [fetcher.state, fetcher.data, onClose, navigate, changeOrderId]);
 
-  const changeTypeOptions = changeNoticeChangeTypes.map((c) => ({
-    label: c,
-    value: c
-  }));
+  // A New Part mints a Part, so it needs Create on Parts, as the server checks.
+  const canCreatePart = permissions.has(itemPageGate("Part", "Create"));
+  const changeTypeOptions = changeNoticeChangeTypes
+    .filter((c) => c !== "New Part" || canCreatePart)
+    .map((c) => ({
+      label: c,
+      value: c
+    }));
   const translateItemTrackingType = (v: string) =>
     v === "Inventory"
       ? t`Inventory`

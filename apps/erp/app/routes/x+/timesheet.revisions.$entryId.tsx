@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -46,7 +46,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!ownsEntry) {
     const canViewProjects = holdsGate(
       permissions,
-      [{ "projects.projects": "View" }, { "projects.approvals": "View" }],
+      Permissions.some(
+        Permissions.Projects.Projects.View,
+        Permissions.Projects.Approvals.View
+      ),
       companyId
     );
     if (!canViewProjects) {

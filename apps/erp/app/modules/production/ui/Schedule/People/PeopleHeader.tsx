@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Calendar,
@@ -267,7 +268,7 @@ export function PeopleHeader({
 
       <HStack className="flex-wrap gap-y-2">
         {range === "day" &&
-          permissions.has({ "production.resourcePlanning": "Edit" }) && (
+          permissions.has(Permissions.Production.ResourcePlanning.Edit) && (
             <Button
               variant="secondary"
               leftIcon={<LuCopy />}
@@ -277,7 +278,7 @@ export function PeopleHeader({
             </Button>
           )}
         {range === "week" &&
-          permissions.has({ "production.resourcePlanning": "Edit" }) && (
+          permissions.has(Permissions.Production.ResourcePlanning.Edit) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -363,7 +364,7 @@ export function PeopleHeader({
             icon={<LuChevronRight />}
             aria-label={range === "day" ? t`Next Day` : t`Next Week`}
           />
-          {permissions.has({ "production.resourcePlanning": "Edit" }) && (
+          {permissions.has(Permissions.Production.ResourcePlanning.Edit) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <IconButton

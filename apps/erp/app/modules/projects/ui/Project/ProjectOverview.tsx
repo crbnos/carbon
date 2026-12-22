@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { RoundingMode, round } from "@carbon/database/precision";
 import { stopWorkEnd } from "@carbon/ee/project-control";
 import { Badge, cn, Progress } from "@carbon/react";
@@ -33,15 +34,18 @@ import {
   useUser,
   useBaseCurrency
 } from "~/hooks";
-import { FundingBar } from "~/modules/sales/ui/Contracts";
-import { useItems, usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import type {
   ProjectElementPriority,
   ProjectStateGroup
-} from "../../projects.models";
-import type { Project, ProjectState } from "../../types";
-import { ElementPriorityIcon, sortStates } from "../Elements/ElementProperties";
+} from "~/modules/projects/projects.models";
+import type { Project, ProjectState } from "~/modules/projects/types";
+import {
+  ElementPriorityIcon,
+  sortStates
+} from "~/modules/projects/ui/Elements/ElementProperties";
+import { FundingBar } from "~/modules/sales/ui/Contracts";
+import { useItems, usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import { ProjectDescription, ProjectProperties } from "./ProjectProperties";
 import { StateIcon } from "./StateIcon";
 
@@ -156,7 +160,7 @@ export default function ProjectOverview({
   if (!project) return null;
 
   const isDisabled =
-    !permissions.has({ "projects.projects": "Edit" }) ||
+    !permissions.has(Permissions.Projects.Projects.Edit) ||
     project.status === "Closed";
   const isContract = project.costTreatment === "Contract";
 

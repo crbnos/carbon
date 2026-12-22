@@ -43,15 +43,15 @@ import {
   useUser,
   useBaseCurrency
 } from "~/hooks";
-import { useItems } from "~/stores";
-import { getPrivateUrl, path } from "~/utils/path";
-import { isPurchaseOrderEditLocked } from "../../purchasing.models";
+import { isPurchaseOrderEditLocked } from "~/modules/purchasing/purchasing.models";
 import type {
   PurchaseOrder,
   PurchaseOrderDelivery,
   PurchaseOrderLine,
   Supplier
-} from "../../types";
+} from "~/modules/purchasing/types";
+import { useItems } from "~/stores";
+import { getPrivateUrl, path } from "~/utils/path";
 import { PurchaseOrderLineSummaryDates } from "./PurchaseOrderLineDates";
 
 const LineItems = ({

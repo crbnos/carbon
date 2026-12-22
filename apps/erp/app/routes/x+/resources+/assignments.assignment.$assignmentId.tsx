@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -24,9 +25,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, api } = await authorize(request, {
-    "resources.assignments": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Resources.Assignments.View
+  );
 
   const { assignmentId } = params;
   if (!assignmentId) {

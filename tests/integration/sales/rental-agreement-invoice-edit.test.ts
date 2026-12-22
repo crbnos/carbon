@@ -163,7 +163,7 @@ test("an early invoice of 3 periods puts the wording on each of Unit A's rent li
   const drafted = await draftEarlyRentalInvoice(f.db, {
     ...args,
     fromPeriodStart: preview.firstPeriodStart,
-    canDraftCreditMemo: true
+    creditMemoRefusal: () => null
   });
   const lines = await linesOf(f, drafted.invoiceId!);
   expect(lines).toHaveLength(3);

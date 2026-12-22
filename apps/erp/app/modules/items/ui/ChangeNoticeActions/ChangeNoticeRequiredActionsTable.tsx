@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -17,8 +18,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { ChangeNoticeRequiredAction } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { ChangeNoticeRequiredAction } from "../../types";
 
 type ChangeNoticeRequiredActionsTableProps = {
   data: ChangeNoticeRequiredAction[];
@@ -71,7 +72,7 @@ const ChangeNoticeRequiredActionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "parts.changeNoticeActions": "Edit" })
+                !permissions.has(Permissions.Parts.ChangeNoticeActions.Edit)
               }
               onClick={() => {
                 navigate(
@@ -88,7 +89,7 @@ const ChangeNoticeRequiredActionsTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
               disabled={
-                !permissions.has({ "parts.changeNoticeActions": "Full" })
+                !permissions.has(Permissions.Parts.ChangeNoticeActions.Full)
               }
               onClick={() => {
                 navigate(
@@ -114,7 +115,7 @@ const ChangeNoticeRequiredActionsTable = memo(
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "parts.changeNoticeActions": "Create" }) && (
+          permissions.has(Permissions.Parts.ChangeNoticeActions.Create) && (
             <New
               label={t`Action`}
               to={`${path.to.newChangeNoticeRequiredAction}?${params.toString()}`}

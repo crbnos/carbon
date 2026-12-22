@@ -24,7 +24,7 @@ Applies when you add or move code in an ERP module, or write a route loader or a
 - Write a posting engine (a body that throws messages written for the person) as a building block in `.service.ts`: `export async function <name>(ctx: ServiceContext, raw)`. Its first line parses its own input schema, exported beside it. Use `ctx.asSystem.pg` for the database, `ctx.company.id` and `ctx.auditUserId` for company and user.
 - Run a posting from its operation through `run(ctx, "<posting-name>", () => service.<name>(ctx, input))`. `run` turns a throw into a refusal; without it a throw is `internal` and its message is withheld.
 - When a caller needs the `{ data, error }` shape, with the refusal as `error`, call `invokePosting` instead. An older building block that holds `db`, `companyId` and `userId` passes those in place of `ctx`; with `{ as: rule }` it checks the caller first.
-- Keep a posting's permission as a `<name>Permission` constant beside its body, passed as `as`.
+- Keep a posting's permission as a `<name>Permission` constant, passed as `as`: beside its body, or in `packages/api/src/postings.ts` (`MES_POSTING_PERMISSIONS`) when MES calls it.
 - Put a posting's live-database tests in `tests/integration/`, with a system context from `systemServiceOf` (`tests/helpers/handles.ts`).
 - In a loader, read through the service functions with the `api` from the loader's own `authorize` call.
 - Read a paged result as `data: { rows, count }`. A list loader that hands the raw page on returns `{ data: page.data?.rows ?? null, count: page.data?.count ?? null, error: page.error }`.
@@ -60,7 +60,7 @@ Applies when you add or move code in an ERP module, or write a route loader or a
 - Posting caller: `invokePosting` and `authorizePostingCaller` in `apps/erp/app/modules/shared/shared.service.ts`.
 - Loader: `apps/erp/app/routes/x+/customer+/$customerId.tsx`.
 - Action with a validator and a redirect: `apps/erp/app/routes/x+/job+/$jobId.details.tsx`.
-- Imports: `defineServiceFn`, `ServiceContext`, `toResult` from `@carbon/api/service-fn.server`; refusals from `@carbon/api/refusal`; `payload`, `unwrap`, `paged`, `run`, `attempt` from `@carbon/api/service-tools.server`; `dataOrThrow`, `respond`, `registerCarbon` from `@carbon/api/carbon.server`; `authorize` from `@carbon/auth/auth.server`.
+- Imports: `defineServiceFn`, `ServiceContext`, `toResult` from `@carbon/api/service-fn.server`; refusals from `@carbon/errors`; `payload`, `unwrap`, `paged`, `run`, `attempt` from `@carbon/api/service-tools.server`; `dataOrThrow`, `respond`, `registerCarbon` from `@carbon/api/carbon.server`; `authorize` from `@carbon/auth/auth.server`.
 - The ERP wires `authorize` once: `registerCarbon` in `apps/erp/app/modules/carbon.server.ts`.
 
 ## See also

@@ -4,8 +4,6 @@
 
 import {
   type AccessSubjectType,
-  type AnyOfGate,
-  claimsFor,
   clampLevel,
   type ExpandedClaims,
   type Grant,
@@ -25,7 +23,8 @@ import {
   type PageGate,
   type PageId,
   pageById,
-  pagesOf
+  pagesOf,
+  Permissions
 } from "@carbon/database/access";
 import type {
   GrantInput,
@@ -99,54 +98,82 @@ export function overrideSubject({
 }
 
 /**
- * A person's grants after a bulk edit. Each chosen grant becomes an override;
- * one whose level equals what the row inherits (`rowLevel` without the
- * person's own grant there) stores nothing. `addOnly` only raises a level
- * above what the person holds on the row today. The person's other grants are
- * kept, page overrides inside an edited module too: the bulk
- * edit never replaces.
+ * A person's grants after a bulk edit: page rows only. A page level equal to the role's stores nothing,
+ * and Add never lowers today's level on a page.
  */
 export function bulkEditGrants({
-  chosen,
+  grants,
   own,
   role,
   admin,
   addOnly
 }: {
   /** A module by any name `toModule` reads. */
-  chosen: readonly { module: string; page: string | null; level: Level }[];
+  grants: readonly { module: string; page: string | null; level: Level }[];
   own: readonly StoredGrant[];
   role: readonly StoredGrant[];
   admin: boolean;
   addOnly: boolean;
 }): GrantInput[] {
-  const subject = overrideSubject({ own, inherited: role, admin });
+  const today = overrideSubject({ own, inherited: role, admin });
+  const roleOnly = overrideSubject({ own: [], inherited: role, admin });
   const key = (g: { module: string; page: string | null }) =>
     `${moduleId(g.module)}:${g.page ?? ""}`;
 
   const edited = new Map<string, GrantInput>();
-  for (const grant of chosen) {
+  const touched = new Set<ModuleId>();
+  // Module rows first, so a page chosen in the same edit wins over its module.
+  const ordered = [...grants].sort(
+    (a, b) => Number(a.page !== null) - Number(b.page !== null)
+  );
+  for (const grant of ordered) {
     const module = toModule(grant.module);
     if (!module) continue;
-    const row = { module, page: grant.page };
-    const base = rowLevel(subject, row, "person");
-    const level = clampLevel(
-      grant.page ?? (moduleId(module) as string),
-      addOnly ? higherLevel(grant.level, rowLevel(subject, row)) : grant.level
-    );
-    edited.set(key(row), {
-      module,
-      page: grant.page,
-      level: level === base ? null : level
-    });
+    const id = moduleId(module) as ModuleId;
+    const pages = grant.page
+      ? [grant.page]
+      : pagesOf(id).filter((page) => page !== id);
+    if (pages.length === 0) {
+      const row = { module, page: null };
+      const base = rowLevel(today, row, "person");
+      const level = clampLevel(
+        id,
+        addOnly ? higherLevel(grant.level, rowLevel(today, row)) : grant.level
+      );
+      edited.set(key(row), { ...row, level: level === base ? null : level });
+      continue;
+    }
+    touched.add(id);
+    for (const page of pages) {
+      const base = levelOf(roleOnly, page).level;
+      const chosen = clampLevel(page, grant.level);
+      const level = addOnly
+        ? higherLevel(levelOf(today, page).level, chosen)
+        : chosen;
+      edited.set(key({ module, page }), {
+        module,
+        page,
+        level: level === base ? null : level
+      });
+    }
   }
 
+  const dropped = (g: StoredGrant) =>
+    g.page === null && touched.has(moduleId(g.module) as ModuleId);
+  const kept = own.filter((g) => !edited.has(key(g)) && !dropped(g));
+  const keptPages = new Set(kept.map(key));
+  const carried = own.filter(dropped).flatMap((g) =>
+    pagesOf(moduleId(g.module) as ModuleId).flatMap((page) => {
+      const row = { module: g.module, page };
+      if (edited.has(key(row)) || keptPages.has(key(row))) return [];
+      const level = levelOf(today, page).level;
+      return level === levelOf(roleOnly, page).level ? [] : [{ ...row, level }];
+    })
+  );
+
   return [
-    ...own.flatMap((g) =>
-      edited.has(key(g))
-        ? []
-        : [{ module: g.module, page: g.page, level: g.level }]
-    ),
+    ...kept.map((g) => ({ module: g.module, page: g.page, level: g.level })),
+    ...carried,
     ...edited.values()
   ];
 }
@@ -235,10 +262,12 @@ export function subjectGates(
  * Types viewer (the role form's "Who has access" panel, and the person editor
  * reading what each role gives).
  */
-export const ACCESS_READER_GATE = {
-  anyOf: [{ "users.accounts": "View" }, { "users.employeeTypes": "View" }]
-} as const satisfies AnyOfGate;
+export const ACCESS_READER_GATE = Permissions.some(
+  Permissions.Users.Accounts.View,
+  Permissions.Users.EmployeeTypes.View
+);
 
+/** The modules among `grants` a subject of `type` may not hold. */
 export function refusedModules(
   type: AccessSubjectType,
   grants: readonly GrantInput[]
@@ -252,41 +281,36 @@ export function refusedModules(
   return [...refused];
 }
 
-export function claimsMayEditAccounts(claims: unknown, companyId: string) {
-  return holdsGate(
-    claimsFor(claims, companyId).permissions,
-    subjectGates("Edit").person,
-    companyId
-  );
-}
-
 /**
- * The pages where a key's grants after a write exceed both the actor's level and
- * what the key held before: what a key write refuses. Levels compare as `levelOf`
- * reads them, so a module grant counts on every page it reaches.
+ * The pages where a subject's grants after a write exceed both the actor's
+ * level and what the subject held before: what a grant write refuses, so no
+ * one gives a role, a person or a key more than they hold. Levels compare as
+ * `levelOf` reads them, so a module grant counts on every page it reaches.
  */
-export function keyGrantsAboveActor({
+export function grantsAboveActor({
+  type,
   actor,
   companyId,
   before,
   after
 }: {
+  type: AccessSubjectType;
   actor: ExpandedClaims;
   companyId: string;
   before: readonly Omit<Grant, "subject">[];
   after: readonly GrantInput[];
 }): PageId[] {
-  const asKey = (
+  const asSubject = (
     grants: readonly (Omit<Grant, "subject" | "level"> & {
       level: Level | null;
     })[]
   ): LevelSubject => ({
     grants: grants.flatMap((g) =>
-      g.level === null ? [] : [{ ...g, level: g.level, subject: "key" }]
+      g.level === null ? [] : [{ ...g, level: g.level, subject: type }]
     )
   });
-  const was = asKey(before);
-  const will = asKey(after);
+  const was = asSubject(before);
+  const will = asSubject(after);
   return PAGES.flatMap(({ id }) => {
     const level = levelOf(will, id).level;
     if (level === "None" || levelReaches(levelOf(was, id).level, level))

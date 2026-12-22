@@ -10,6 +10,7 @@
 
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { compareQueueCards, queueCardKey } from "./queue-order";
@@ -224,7 +225,7 @@ export async function nextJobBlockFor(
 ): Promise<NextJobBlock | null> {
   const { companyId, operation } = args;
   if (!args.requireNextJob) return null;
-  if (await permitted({ "production.priorities": "Edit" })) return null;
+  if (await permitted(Permissions.Production.Priorities.Edit)) return null;
   if (!operation.workCenterId || nextJobExempt(args)) return null;
 
   if (args.batchHasTime === undefined && operation.jobOperationBatchId) {

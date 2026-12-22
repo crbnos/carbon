@@ -17,7 +17,7 @@ import {
   findMatchingLocationId,
   getExtractionMatchCandidates
 } from "~/modules/documents/documents.models";
-import type { salesRfqValidator } from "../../sales.models";
+import type { salesRfqValidator } from "~/modules/sales/sales.models";
 
 type SalesRFQFormValues = z.infer<typeof salesRfqValidator>;
 

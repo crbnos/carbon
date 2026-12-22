@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   DropdownMenuContent,
@@ -82,7 +83,7 @@ const CustomerAccountsTable = memo(
       [unrevokedInviteSet]
     );
 
-    const canEdit = permissions.has({ "users.accounts": "Edit" });
+    const canEdit = permissions.has(Permissions.Users.Accounts.Edit);
 
     const rows = useMemo(
       () =>
@@ -236,7 +237,7 @@ const CustomerAccountsTable = memo(
                 resendInviteModal.onOpen();
               }}
               disabled={
-                !permissions.has({ "users.accounts": "Create" }) ||
+                !permissions.has(Permissions.Users.Accounts.Create) ||
                 !selectedRows.some(
                   (row) =>
                     row.active === false && !hasUnrevokedInviteForRow(row)
@@ -258,7 +259,7 @@ const CustomerAccountsTable = memo(
                 deactivateCustomerModal.onOpen();
               }}
               disabled={
-                !permissions.has({ "users.accounts": "Full" }) ||
+                !permissions.has(Permissions.Users.Accounts.Full) ||
                 selectedRows.every((row) => row.active === false)
               }
             >
@@ -297,7 +298,7 @@ const CustomerAccountsTable = memo(
             ) : (
               <>
                 <MenuItem
-                  disabled={!permissions.has({ "users.accounts": "Create" })}
+                  disabled={!permissions.has(Permissions.Users.Accounts.Create)}
                   onClick={() => {
                     setSelectedUserIds([row.user.id]);
                     resendInviteModal.onOpen();
@@ -311,7 +312,7 @@ const CustomerAccountsTable = memo(
                   )}
                 </MenuItem>
                 {hasUnrevokedInvite &&
-                  permissions.has({ "users.accounts": "Full" }) && (
+                  permissions.has(Permissions.Users.Accounts.Full) && (
                     <MenuItem
                       onClick={() => {
                         setSelectedUserIds([row.user.id]);
@@ -346,7 +347,7 @@ const CustomerAccountsTable = memo(
           data={rows}
           defaultColumnVisibility={defaultColumnVisibility}
           primaryAction={
-            permissions.has({ "users.accounts": "Create" }) && (
+            permissions.has(Permissions.Users.Accounts.Create) && (
               <New label={t`Customer`} to={`new?${params.toString()}`} />
             )
           }

@@ -5,6 +5,7 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -12,9 +13,10 @@ import { deleteProcedure } from "~/modules/production/production.service";
 import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "production.procedures": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Production.Procedures.Full
+  );
 
   const { id } = params;
 

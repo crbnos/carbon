@@ -66,12 +66,15 @@ import { ConfirmDelete } from "~/components/Modals";
 import { LevelLine } from "~/components/TreeView";
 import { usePermissions } from "~/hooks";
 import { ChangeNoticeStatus } from "~/modules/items/ui/ChangeNotice";
+import { issueAssociationValidator } from "~/modules/quality/quality.models";
+import type {
+  IssueAssociationKey,
+  IssueAssociationNode
+} from "~/modules/quality/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import type { action as associationAction } from "~/routes/x+/issue+/$id.association.new";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { issueAssociationValidator } from "../../quality.models";
-import type { IssueAssociationKey, IssueAssociationNode } from "../../types";
 
 export function IssueAssociationsSkeleton() {
   return (

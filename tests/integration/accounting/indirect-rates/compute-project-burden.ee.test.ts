@@ -7,7 +7,6 @@
 // The burden run and the burden billing run against the local database.
 
 import { registerPostings } from "@carbon/api/postings.server";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Db } from "@tests/helpers/database";
 import { createBillingCompany } from "@tests/helpers/project-billing";
 import { postings } from "~/modules/postings.server";
@@ -22,9 +21,6 @@ import { expect, test } from "@tests/helpers/test";
 // The burden run posts its rows through `post-project-burden`, which the app
 // registers at start: the test registers the ERP's postings the same way.
 registerPostings(postings);
-
-// requireEntitlement passes the client to the stubbed feature check only.
-const client = {} as SupabaseClient;
 
 async function burdenFixture(db: Db) {
   const f = await createBillingCompany(db);
@@ -188,7 +184,7 @@ test("the burden run posts the YTD catch-up once, and the billing run bills burd
     })
     .execute();
 
-  const burden = await computeProjectBurden(b.f.db, client, b.args);
+  const burden = await computeProjectBurden(b.f.db, b.args);
   expect(burden.error).toBeNull();
   expect(burden.data?.burdenRowCount).toEqual(1);
 
@@ -217,7 +213,7 @@ test("the burden run posts the YTD catch-up once, and the billing run bills burd
   ]);
 
   // A second run finds nothing to catch up.
-  const again = await computeProjectBurden(b.f.db, client, b.args);
+  const again = await computeProjectBurden(b.f.db, b.args);
   expect(again.data?.burdenRowCount).toEqual(0);
 
   const run = await b.f.db
@@ -232,13 +228,13 @@ test("the burden run posts the YTD catch-up once, and the billing run bills burd
   });
 
   // Billing: 10,000.00 of labor × 0.5 × (1 + 0.08 fee) = 5,400.00.
-  const billed = await computeBurdenBilling(b.f.db, client, b.args);
+  const billed = await computeBurdenBilling(b.f.db, b.args);
   expect(billed.error).toBeNull();
   expect(billed.data?.billableItemCount).toEqual(1);
 
   // A Final rate of 0.45 bills the difference: 4,860.00 − 5,400.00.
   await b.setRate("Final", [1, 2], 0.45);
-  const trueUp = await computeBurdenBilling(b.f.db, client, b.args);
+  const trueUp = await computeBurdenBilling(b.f.db, b.args);
   expect(trueUp.data?.billableItemCount).toEqual(1);
 
   const items = await b.f.db
@@ -299,14 +295,14 @@ test("the burden run refuses a period that is not Locked", async ({ db }) => {
     .where("id", "=", b.periodId)
     .where("companyId", "=", b.f.companyId)
     .execute();
-  const result = await computeProjectBurden(b.f.db, client, b.args);
+  const result = await computeProjectBurden(b.f.db, b.args);
   expect(result.data).toBeNull();
   expect(result.error?.message).toEqual(BURDEN_PERIOD_NOT_LOCKED);
 });
 
 test("the burden run refuses a pool with no rate", async ({ db }) => {
   const b = await burdenFixture(db);
-  const result = await computeProjectBurden(b.f.db, client, b.args);
+  const result = await computeProjectBurden(b.f.db, b.args);
   expect(result.error?.message).toEqual(
     "No Provisional rate for Overhead in FY2026 period 2"
   );
@@ -321,19 +317,17 @@ test("re-running an earlier period posts only that period's correction and leave
   await b.labor(10000, "2026-01-15");
   await b.labor(10000, "2026-02-10");
 
-  expect(
-    (await computeProjectBurden(b.f.db, client, january)).error
-  ).toBeNull();
-  expect((await computeProjectBurden(b.f.db, client, b.args)).error).toBeNull();
+  expect((await computeProjectBurden(b.f.db, january)).error).toBeNull();
+  expect((await computeProjectBurden(b.f.db, b.args)).error).toBeNull();
 
   // Nothing changed in January: re-running it posts nothing.
-  const rerun = await computeProjectBurden(b.f.db, client, january);
+  const rerun = await computeProjectBurden(b.f.db, january);
   expect(rerun.error).toBeNull();
   expect(rerun.data?.burdenRowCount).toEqual(0);
 
   // Cost backdated into January: the re-run posts January's correction only.
   await b.labor(2000, "2026-01-20");
-  const corrected = await computeProjectBurden(b.f.db, client, january);
+  const corrected = await computeProjectBurden(b.f.db, january);
   expect(corrected.data?.burdenRowCount).toEqual(1);
   expect(await b.burdenRows()).toEqual([
     {
@@ -354,7 +348,7 @@ test("re-running an earlier period posts only that period's correction and leave
   ]);
 
   // February is still whole: re-running it posts nothing.
-  const february = await computeProjectBurden(b.f.db, client, b.args);
+  const february = await computeProjectBurden(b.f.db, b.args);
   expect(february.data?.burdenRowCount).toEqual(0);
 });
 
@@ -369,10 +363,8 @@ test("a Provisional re-run of period 12 after the Final true-up does not undo th
   const nextJanuary = await b.addPeriod("2027-01-01", "2027-01-31", 2027, 1);
   await b.labor(10000, "2026-12-10");
 
-  expect(
-    (await computeProjectBurden(b.f.db, client, december)).error
-  ).toBeNull();
-  const trueUp = await computeProjectBurden(b.f.db, client, {
+  expect((await computeProjectBurden(b.f.db, december)).error).toBeNull();
+  const trueUp = await computeProjectBurden(b.f.db, {
     ...nextJanuary,
     rateType: "Final",
     fiscalYear: 2026
@@ -381,11 +373,11 @@ test("a Provisional re-run of period 12 after the Final true-up does not undo th
   expect(trueUp.data?.burdenRowCount).toEqual(1);
 
   // Relocking December runs the Provisional catch-up again.
-  const relock = await computeProjectBurden(b.f.db, client, december);
+  const relock = await computeProjectBurden(b.f.db, december);
   expect(relock.data?.burdenRowCount).toEqual(0);
 
   // The true-up itself stays idempotent.
-  const again = await computeProjectBurden(b.f.db, client, {
+  const again = await computeProjectBurden(b.f.db, {
     ...nextJanuary,
     rateType: "Final",
     fiscalYear: 2026
@@ -411,16 +403,14 @@ test("a Provisional re-run of period 12 leaves a true-up posted into period 12 i
   const december = await b.addPeriod("2026-12-01", "2026-12-31", 2026, 12);
   await b.labor(10000, "2026-12-10");
 
-  expect(
-    (await computeProjectBurden(b.f.db, client, december)).error
-  ).toBeNull();
-  const trueUp = await computeProjectBurden(b.f.db, client, {
+  expect((await computeProjectBurden(b.f.db, december)).error).toBeNull();
+  const trueUp = await computeProjectBurden(b.f.db, {
     ...december,
     rateType: "Final"
   });
   expect(trueUp.data?.burdenRowCount).toEqual(1);
 
-  const relock = await computeProjectBurden(b.f.db, client, december);
+  const relock = await computeProjectBurden(b.f.db, december);
   expect(relock.data?.burdenRowCount).toEqual(0);
 });
 
@@ -430,7 +420,7 @@ test("deactivating a pool keeps the burden it already posted", async ({
   const b = await burdenFixture(db);
   await b.setRate("Provisional", [1, 2], 0.5);
   await b.labor(10000, "2026-02-10");
-  expect((await computeProjectBurden(b.f.db, client, b.args)).error).toBeNull();
+  expect((await computeProjectBurden(b.f.db, b.args)).error).toBeNull();
 
   await b.f.db
     .updateTable("indirectPool")
@@ -439,7 +429,7 @@ test("deactivating a pool keeps the burden it already posted", async ({
     .where("companyId", "=", b.f.companyId)
     .execute();
 
-  const rerun = await computeProjectBurden(b.f.db, client, b.args);
+  const rerun = await computeProjectBurden(b.f.db, b.args);
   expect(rerun.error).toBeNull();
   expect(rerun.data?.burdenRowCount).toEqual(0);
   expect(await b.burdenRows()).toEqual([

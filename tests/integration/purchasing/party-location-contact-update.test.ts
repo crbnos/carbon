@@ -7,6 +7,7 @@
 // supplier update reaches only a supplier's address, a customer update only
 // a customer's: neither permission may rewrite the other's records.
 
+import type { TwoCompanies } from "@tests/helpers/callers";
 import { type Company, seed } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -136,6 +137,65 @@ test("a customer location's name and address are saved without custom fields", a
   });
   expect(await city(company, addressId)).toEqual({ city: "York" });
 });
+
+const UPDATE_LOCATION = {
+  supplier: (
+    as: TwoCompanies["as"],
+    addressId: string,
+    address: Record<string, string>
+  ) =>
+    updateSupplierLocation(as.employee(SUPPLIERS), {
+      addressId,
+      name: "New name",
+      address
+    }),
+  customer: (
+    as: TwoCompanies["as"],
+    addressId: string,
+    address: Record<string, string>
+  ) =>
+    updateCustomerLocation(as.employee(CUSTOMERS), {
+      addressId,
+      name: "New name",
+      address
+    })
+};
+
+test.for(["supplier", "customer"] as const)(
+  "a %s location update writes only the address fields it publishes",
+  async (party, { company, as }) => {
+    const { addressId } = await location(company, party);
+
+    const result = await UPDATE_LOCATION[party](as, addressId, {
+      city: "York",
+      phone: "555 0100"
+    });
+
+    expect(result).toBeOk({ id: addressId });
+    expect(
+      await company.db
+        .selectFrom("address")
+        .select(["city", "phone"])
+        .where("id", "=", addressId)
+        .executeTakeFirst()
+    ).toEqual({ city: "York", phone: null });
+  }
+);
+
+test.for(["supplier", "customer"] as const)(
+  "a %s location is renamed with an empty address",
+  async (party, { company, as }) => {
+    const { id, addressId } = await location(company, party);
+
+    const result = await UPDATE_LOCATION[party](as, addressId, {});
+
+    expect(result).toBeOk({ id: addressId });
+    expect(await locationName(company, `${party}Location`, id)).toEqual({
+      name: "New name"
+    });
+    expect(await city(company, addressId)).toEqual({ city: "Leeds" });
+  }
+);
 
 test("a supplier location update cannot change a customer's address", async ({
   company,

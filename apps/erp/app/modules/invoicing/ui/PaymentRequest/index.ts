@@ -4,5 +4,8 @@
 
 import PaymentRequests from "./PaymentRequests";
 
-export type { PaymentRequestRow, PaymentRequestsData } from "../../types";
+export type {
+  PaymentRequestRow,
+  PaymentRequestsData
+} from "~/modules/invoicing/types";
 export { PaymentRequests };

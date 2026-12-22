@@ -8,9 +8,9 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
 import { Hyperlink, MethodIcon, MethodItemTypeIcon, Table } from "~/components";
 import type { InfiniteOptions } from "~/components/Table";
+import type { MethodMaterial } from "~/modules/items/types";
 import { methodItemType, methodType } from "~/modules/shared/shared.models";
 import { useParts, useTools } from "~/stores";
-import type { MethodMaterial } from "../../types";
 import { getPathToMakeMethod } from "./utils";
 
 type MethodMaterialsTableProps = {

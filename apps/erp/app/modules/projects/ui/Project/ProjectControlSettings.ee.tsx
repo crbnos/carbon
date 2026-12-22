@@ -13,14 +13,14 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { createContext, useContext, useMemo } from "react";
 import { UpgradeOverlayRow } from "~/components/UpgradeOverlay";
 import { usePlanGate } from "~/hooks/usePlanGate";
-import type { Project } from "../../types";
-import type { PropertySave } from "../Element/PropertyFields";
+import type { Project } from "~/modules/projects/types";
+import type { PropertySave } from "~/modules/projects/ui/Element/PropertyFields";
 import {
   PropertyGroup,
   PropertyNumber,
   PropertySaveProvider,
   PropertySelect
-} from "../Element/PropertyFields";
+} from "~/modules/projects/ui/Element/PropertyFields";
 
 type ProjectControlSettingsProps = {
   project: Pick<

@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -55,7 +56,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.rfqSummary?.rfqId, "Sales RFQ");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, { "sales.rfqs": "View" });
+  const { companyId } = await authorize(request, Permissions.Sales.Rfqs.View);
 
   const { rfqId } = params;
   if (!rfqId) throw new Error("Could not find rfqId");
@@ -148,7 +149,7 @@ export default function SalesRFQRoute() {
   // add-line controls take: an unlocked RFQ and sales edit rights.
   const canDropDocuments =
     !isSalesRfqLocked(rfqSummary?.status) &&
-    permissions.has({ "sales.rfqs": "Edit" });
+    permissions.has(Permissions.Sales.Rfqs.Edit);
 
   const handleDrop = (
     document: FileObject & { path: string },

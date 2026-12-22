@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { data } from "react-router";
 import type { z } from "zod";
@@ -25,9 +26,10 @@ export async function reportViewAction(
   configValidator: z.ZodType
 ) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const formData = await request.formData();
   const intent = formData.get("intent");

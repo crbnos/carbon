@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -29,9 +30,10 @@ const logger = getLogger("erp", "change-notice");
  * change notice can hold hundreds of items, and each draft takes many reads.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "parts.changeNotices": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Parts.ChangeNotices.View
+  );
 
   const { id, affectedId } = params;
   if (!id) throw new Error("Could not find id");

@@ -14,10 +14,9 @@ import { path } from "~/utils/path";
 export async function loader({ request }: LoaderFunctionArgs) {
   return loadListPage(request, workflowRunsList, {
     dataKey: "data",
-    guard: ({ client, companyId }) =>
+    guard: ({ companyId }) =>
       requireFeature({
         request,
-        client,
         companyId,
         feature: "WORKFLOWS",
         redirectTo: path.to.workflows

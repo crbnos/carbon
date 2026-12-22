@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { qualityDocumentStatus } from "@carbon/database/lifecycle";
 import type { DocumentApprovalState } from "@carbon/ee/approvals";
 import { Select, ValidatedForm } from "@carbon/form";
@@ -25,10 +26,10 @@ import Assignee, { useOptimisticAssignment } from "~/components/Assignee";
 import { Tags } from "~/components/Form";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
 import { useTags } from "~/hooks/useTags";
+import type { QualityDocument } from "~/modules/quality/types";
 import type { action } from "~/routes/x+/quality-document+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import type { QualityDocument } from "../../types";
 import QualityDocumentStatus from "./QualityDocumentStatus";
 
 function getStatusHelperText(
@@ -187,7 +188,7 @@ const QualityDocumentProperties = () => {
         table="qualityDocument"
         value={assignee ?? ""}
         variant="inline"
-        isReadOnly={!permissions.has({ "quality.qualityDocuments": "Edit" })}
+        isReadOnly={!permissions.has(Permissions.Quality.QualityDocuments.Edit)}
       />
 
       <ValidatedForm

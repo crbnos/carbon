@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -80,10 +81,10 @@ import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import { assemblyStepStatuses } from "~/modules/production/production.models";
+import type { AssemblyInstructionStepRow } from "~/modules/production/types";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
-import { assemblyStepStatuses } from "../../production.models";
-import type { AssemblyInstructionStepRow } from "../../types";
 import type { AssemblyStepStatusValue } from "./AssemblyStepStatus";
 import {
   AssemblyStepStatusIcon,
@@ -960,7 +961,7 @@ function SubAssemblyRow({
             destructive
             disabled={
               isDisabled ||
-              !permissions.has({ "production.assemblies": "Full" })
+              !permissions.has(Permissions.Production.Assemblies.Full)
             }
             onClick={onDelete}
           >
@@ -1157,7 +1158,9 @@ function StepRow({
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "production.assemblies": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Production.Assemblies.Full)
+              }
               onClick={onDelete}
             >
               <DropdownMenuIcon icon={<LuTrash />} />

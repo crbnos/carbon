@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -43,9 +44,9 @@ import {
 } from "~/components/Layout/RecordHeader";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import type { CustomerDetail, CustomerStatus } from "~/modules/sales/types";
 import type { action } from "~/routes/x+/settings+/tags";
 import { path } from "~/utils/path";
-import type { CustomerDetail, CustomerStatus } from "../../types";
 
 const CustomerHeader = () => {
   const { t } = useLingui();
@@ -108,7 +109,7 @@ const CustomerHeader = () => {
       <DropdownMenuSeparator />
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
-        disabled={!permissions.has({ "sales.customers": "Full" })}
+        disabled={!permissions.has(Permissions.Sales.Customers.Full)}
         destructive
         onClick={deleteModal.onOpen}
       >

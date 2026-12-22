@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DateTimePicker, Select, ValidatedForm } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -31,7 +32,6 @@ import {
   WorkCenter
 } from "~/components/Form";
 import { useImageUpload, usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isMaintenanceDispatchLocked,
   maintenanceDispatchPriority,
@@ -39,8 +39,9 @@ import {
   maintenanceSeverity,
   maintenanceSource,
   oeeImpact
-} from "../../resources.models";
-import type { MaintenanceDispatchDetail } from "../../types";
+} from "~/modules/resources/resources.models";
+import type { MaintenanceDispatchDetail } from "~/modules/resources/types";
+import { path } from "~/utils/path";
 import MaintenanceOeeImpact from "./MaintenanceOeeImpact";
 import MaintenanceSeverity from "./MaintenanceSeverity";
 import MaintenanceSource from "./MaintenanceSource";
@@ -80,8 +81,8 @@ const MaintenanceDispatchForm = ({
   const isLocked = isMaintenanceDispatchLocked(routeData?.dispatch?.status);
 
   const isDisabled = isEditing
-    ? !permissions.has({ "resources.dispatches": "Edit" })
-    : !permissions.has({ "resources.dispatches": "Create" });
+    ? !permissions.has(Permissions.Resources.Dispatches.Edit)
+    : !permissions.has(Permissions.Resources.Dispatches.Create);
 
   const [content, setContent] = useState<JSONContent>(
     initialValues?.content

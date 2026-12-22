@@ -2,8 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { EntitlementError } from "@carbon/errors";
 import { expect, it } from "vitest";
-import { EntitlementError } from "../entitlements.server";
 import { serveMcpRequest } from "./server";
 
 // This file runs in the Community edition, where no company has the feature.

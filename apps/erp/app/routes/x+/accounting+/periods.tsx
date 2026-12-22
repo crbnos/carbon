@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { Button, RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -24,9 +25,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "accounting.accountingPeriods": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Accounting.AccountingPeriods.View
+  );
 
   const periods = await getAccountingPeriods(client, companyId);
   if (periods.error) {
@@ -53,7 +55,7 @@ export default function AccountingPeriodsRoute() {
         data={periods}
         count={count}
         primaryAction={
-          permissions.has({ "accounting.accountingPeriods": "Create" }) ? (
+          permissions.has(Permissions.Accounting.AccountingPeriods.Create) ? (
             <Button
               leftIcon={<LuCalendarPlus />}
               variant="primary"

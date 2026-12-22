@@ -3,13 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 
 const logger = getLogger("erp", "sales-return-order");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.returns": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Returns.View);
 
   const url = new URL(request.url);
   const customerId = url.searchParams.get("customerId");

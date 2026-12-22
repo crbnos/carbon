@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { serviceJobFixedPriceValidator } from "~/modules/service/service.models";
@@ -19,7 +20,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { jobId } = input.params;
-  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Edit);
   const result = await api.service.createServiceInvoice({
     serviceJobId: jobId,
     fixedPrice: input.data.fixedPrice

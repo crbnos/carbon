@@ -22,7 +22,7 @@ import { useCurrencyDecimals, useUser } from "~/hooks";
 import {
   serviceJobFixedPriceValidator,
   serviceJobRequiredFixedPriceValidator
-} from "../../service.models";
+} from "~/modules/service/service.models";
 
 /**
  * The confirm dialog of Complete and Create Invoice. On a Fixed Price job

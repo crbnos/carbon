@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidationRefusal } from "@carbon/api/refusal";
+import { ValidationError } from "@carbon/errors";
 import { describe, expect, test } from "vitest";
 import {
   commencementLines,
@@ -102,7 +102,7 @@ describe("purchaseLines", () => {
         assetAccount: { id: "ppe", class: "Asset" },
         accounts
       })
-    ).toThrow(ValidationRefusal);
+    ).toThrow(ValidationError);
   });
 });
 

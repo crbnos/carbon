@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -36,14 +37,14 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   planningGroupExcessRules,
   planningGroupPriorityRules,
   planningGroupValidator
-} from "../../projects.models";
-import type { PlanningGroupMember } from "../../types";
-import ProjectStatus from "../Projects/ProjectStatus";
+} from "~/modules/projects/projects.models";
+import type { PlanningGroupMember } from "~/modules/projects/types";
+import ProjectStatus from "~/modules/projects/ui/Projects/ProjectStatus";
+import { path } from "~/utils/path";
 import { usePlanningGroupExcessRuleLabels } from "./usePlanningGroupLabels";
 
 type PlanningGroupFormProps = {
@@ -77,8 +78,8 @@ const PlanningGroupForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const canSave = isEditing
-    ? permissions.has({ "projects.planningGroups": "Edit" })
-    : permissions.has({ "projects.planningGroups": "Create" });
+    ? permissions.has(Permissions.Projects.PlanningGroups.Edit)
+    : permissions.has(Permissions.Projects.PlanningGroups.Create);
 
   return (
     <ModalDrawerProvider type="drawer">

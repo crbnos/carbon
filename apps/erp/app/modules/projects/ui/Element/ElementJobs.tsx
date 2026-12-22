@@ -8,9 +8,9 @@ import { LuCirclePlay } from "react-icons/lu";
 import { Link } from "react-router";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { ProjectElementPage } from "../../projects.service";
 
 /**
  * The jobs charged to an element, one row each under its children (in

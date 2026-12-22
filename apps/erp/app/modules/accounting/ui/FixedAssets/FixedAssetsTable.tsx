@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   HStack,
@@ -33,13 +34,13 @@ import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type fixedAssetStatuses,
   visibleFixedAssetStatuses
-} from "../../accounting.models";
-import { fixedAssetInServiceDate } from "../../accounting.utils";
-import type { FixedAssetListItem } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import { fixedAssetInServiceDate } from "~/modules/accounting/accounting.utils";
+import type { FixedAssetListItem } from "~/modules/accounting/types";
+import { path } from "~/utils/path";
 import FixedAssetStatus from "./FixedAssetStatus";
 
 type FixedAssetsTableProps = {
@@ -209,7 +210,7 @@ const FixedAssetsTable = memo(
               shortcut={
                 isDraft ? MENU_ITEM_SHORTCUTS.edit : MENU_ITEM_SHORTCUTS.view
               }
-              disabled={!permissions.has({ "accounting.assets": "View" })}
+              disabled={!permissions.has(Permissions.Accounting.Assets.View)}
               onClick={() => navigate(path.to.fixedAsset(row.id))}
             >
               <MenuIcon icon={<LuPencil />} />
@@ -218,7 +219,7 @@ const FixedAssetsTable = memo(
             {isDraft && (
               <MenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
-                disabled={!permissions.has({ "accounting.assets": "Full" })}
+                disabled={!permissions.has(Permissions.Accounting.Assets.Full)}
                 destructive
                 onClick={() => {
                   setSelectedAsset(row);

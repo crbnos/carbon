@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
 import {
@@ -95,6 +96,7 @@ import {
   purchaseLineAccountClasses
 } from "~/modules/invoicing/invoicing.models";
 import type { PurchaseInvoice } from "~/modules/invoicing/types";
+import { ChangeInvoiceLineAccount } from "~/modules/invoicing/ui/InvoiceLineAccount/ChangeInvoiceLineAccount";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getSupplierPartPricing } from "~/modules/items/items.utils";
 import {
@@ -105,7 +107,6 @@ import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
 import type { ItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { ChangeInvoiceLineAccount } from "../InvoiceLineAccount/ChangeInvoiceLineAccount";
 
 type PurchaseInvoiceLineFormProps = {
   initialValues: z.infer<typeof purchaseInvoiceLineValidator> & {
@@ -164,10 +165,12 @@ const PurchaseInvoiceLineForm = ({
     !["Draft", "Pending", "Voided"].includes(
       routeData?.purchaseInvoice?.status ?? ""
     ) &&
-    permissions.has({
-      "invoicing.purchaseInvoices": "Edit",
-      "accounting.journalEntries": "Edit"
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Invoicing.PurchaseInvoices.Edit,
+        Permissions.Accounting.JournalEntries.Edit
+      )
+    );
   // Settlement decimals come from the document currency's row (loader data);
   // 2 is only the last resort for a currency-less document
   // The loader's currency row is the primary source — it is correct on first
@@ -437,8 +440,8 @@ const PurchaseInvoiceLineForm = ({
   });
 
   const isDisabled = isEditing
-    ? !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
-    : !permissions.has({ "invoicing.purchaseInvoices": "Create" });
+    ? !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
+    : !permissions.has(Permissions.Invoicing.PurchaseInvoices.Create);
 
   // These badges render DOCUMENT-currency values, so both formatters take the
   // document's currency and decimals. Defaulting to base currency is what

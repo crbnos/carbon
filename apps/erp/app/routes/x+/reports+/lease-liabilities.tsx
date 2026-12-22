@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -70,10 +71,13 @@ function parseDateParam(raw: string | null): string | null {
 export async function loader({ request }: LoaderFunctionArgs) {
   // The lease tables' RLS is View on Leases (Purchasing): without it every lease reads
   // as absent and the report would show no liability at all.
-  const { client, companyId, api } = await authorize(request, {
-    "accounting.reporting": "View",
-    "purchasing.leases": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Accounting.Reporting.View,
+      Permissions.Purchasing.Leases.View
+    )
+  );
 
   const url = new URL(request.url);
   const asOf =

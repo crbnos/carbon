@@ -112,6 +112,7 @@ import { useSettings } from "~/hooks";
 // Deep service import (not the ~/modules/accounting barrel) to keep this
 // route's type graph light — see the TS2589 note in
 // ~/modules/settings/ui/Integrations/index.ts.
+import { Permissions } from "@carbon/database/access";
 import {
   getActiveDimensionsWithValues,
   getTaxCodesList
@@ -582,9 +583,10 @@ async function getTaxRateTabData(
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const { id: integrationId } = params;
   if (!integrationId) throw new Error("Integration ID not found");
@@ -1379,9 +1381,10 @@ export async function action(args: ActionFunctionArgs) {
  */
 async function installIntegration({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, email } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, userId, email } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const { id: integrationId } = params;
   if (!integrationId) throw new Error("Integration ID not found");
@@ -1391,7 +1394,6 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
   if (!isIntegrationWhitelisted(integrationId)) {
     await requireFeature({
       request,
-      client,
       companyId,
       feature: "INTEGRATIONS",
       redirectTo: path.to.integrations

@@ -77,10 +77,9 @@ test("companyHasFeature answers by each company's own plan, or by its Carbon own
     ])
     .execute();
 
-  // An API key's client cannot read the plan row: the gate must not ask it.
-  const callerThatReadsNothing = {} as never;
+  // The gate takes no client: an API key's client cannot read the plan row.
   const hasMcp = (f: { companyId: string }) =>
-    companyHasFeature(callerThatReadsNothing, f.companyId, {
+    companyHasFeature(f.companyId, {
       feature: "MCP"
     });
   expect(

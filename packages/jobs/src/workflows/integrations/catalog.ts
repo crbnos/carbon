@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   type ActionInputLike,
   type IntegrationDeclarationLike,
@@ -118,7 +119,7 @@ export async function buildPieceActionDeclarations(): Promise<
         // The display name is vendor prose, spliced into a `msg` template like
         // every other piece string, so it is made safe the same way.
         label: `${entry.label}: ${vendorText(action.displayName)}`,
-        permission: { "workflows.workflows": "Edit" },
+        permission: Permissions.Workflows.Workflows.Edit,
         inputs,
         ...(Object.keys(advancedInputs).length === 0 ? {} : { advancedInputs }),
         outputs: {

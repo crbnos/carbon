@@ -25,12 +25,12 @@ import {
   TextArea
 } from "~/components/Form";
 import { useCurrencyDecimals, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type BillableItemAction,
   billableItemActionValidator
-} from "../../projects.models";
-import type { ContractBillableItem } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ContractBillableItem } from "~/modules/projects/types";
+import { path } from "~/utils/path";
 
 /**
  * One review action on the selected billable items: hold or write off (a

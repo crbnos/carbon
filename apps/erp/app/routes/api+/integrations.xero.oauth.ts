@@ -5,6 +5,7 @@
 import { getAppUrl, XERO_CLIENT_ID, XERO_CLIENT_SECRET } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import { Permissions } from "@carbon/database/access";
 import { Xero } from "@carbon/ee";
 import {
   connectedOrganizationId,
@@ -34,7 +35,10 @@ export const config = {
 const logger = getLogger("erp", "xero", "oauth");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const caller = await authorize(request, { "settings.integrations": "Edit" });
+  const caller = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
   const { client, userId, companyId } = caller;
 
   const url = new URL(request.url);

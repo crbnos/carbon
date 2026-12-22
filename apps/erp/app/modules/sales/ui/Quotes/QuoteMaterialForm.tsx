@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -33,13 +34,13 @@ import {
 import { itemTypeLabel } from "~/components/Form/itemTypeLabel";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { lookupBuyPrice as lookupBuyPriceAsync } from "~/modules/items/items.utils";
+import type { quoteOperationValidator } from "~/modules/sales/sales.models";
+import { quoteMaterialValidator } from "~/modules/sales/sales.models";
 import { methodType } from "~/modules/shared/shared.models";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import type { action as editQuoteMaterialAction } from "~/routes/x+/quote+/methods+/$quoteId.$lineId.material.$id";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { quoteOperationValidator } from "../../sales.models";
-import { quoteMaterialValidator } from "../../sales.models";
 
 type QuoteMaterialFormProps = {
   initialValues: z.infer<typeof quoteMaterialValidator> & {
@@ -327,7 +328,7 @@ const QuoteMaterialForm = ({
           </VStack>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.has({ "sales.quotes": "Edit" })}>
+          <Submit isDisabled={!permissions.has(Permissions.Sales.Quotes.Edit)}>
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

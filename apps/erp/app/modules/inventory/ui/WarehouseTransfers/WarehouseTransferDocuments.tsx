@@ -13,10 +13,10 @@ import {
   RelatedDocumentSkeleton
 } from "~/components/DocumentPage";
 import { useRouteData } from "~/hooks";
+import type { getWarehouseTransferRelatedItems } from "~/modules/inventory/inventory.service";
+import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
+import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { path } from "~/utils/path";
-import type { getWarehouseTransferRelatedItems } from "../../inventory.service";
-import { ReceiptStatus } from "../Receipts";
-import { ShipmentStatus } from "../Shipments";
 
 type RelatedItems = Awaited<
   ReturnType<typeof getWarehouseTransferRelatedItems>

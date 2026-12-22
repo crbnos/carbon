@@ -23,6 +23,12 @@ AS $function$
       RAISE EXCEPTION 'Not authorized to read claims for this user'
         USING ERRCODE = 'insufficient_privilege';
     END IF;
+    -- A token bound to one company (request_company_scope) reads no other's.
+    IF request_company_scope() IS DISTINCT FROM company
+       AND request_company_scope() IS NOT NULL THEN
+      RAISE EXCEPTION 'Not authorized to read claims for this company'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
 
     SELECT role INTO company_role FROM "userToCompany" WHERE "userId" = uid AND "companyId" = company;
 

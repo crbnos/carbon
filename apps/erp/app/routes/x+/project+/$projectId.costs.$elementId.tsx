@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import {
   Drawer,
@@ -31,9 +32,10 @@ import { getGenericQueryFilters } from "~/utils/query";
 const logger = getLogger("erp", "project-costs-element");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId, elementId } = params;
   if (!projectId) throw new Error("Could not find projectId");

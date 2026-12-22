@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { fetchAllFromTable } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Hidden,
   Input,
@@ -67,9 +68,10 @@ const samplingStandardValidator = z.object({
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "settings.quality": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Quality.View
+  );
 
   const [companySettings, locations, storageUnits] = await Promise.all([
     api.settings.getCompanySettings({}),

@@ -5,7 +5,7 @@
 import { Status } from "@carbon/react";
 import { ASSEMBLY_INSTRUCTION_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
-import type { assemblyInstructionStatuses } from "../../production.models";
+import type { assemblyInstructionStatuses } from "~/modules/production/production.models";
 
 type AssemblyInstructionStatusProps = {
   status?: (typeof assemblyInstructionStatuses)[number] | null;

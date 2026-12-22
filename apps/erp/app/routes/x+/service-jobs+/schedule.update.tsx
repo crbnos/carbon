@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -22,7 +23,10 @@ const scheduleForm = z.discriminatedUnion("intent", [
 ]);
 
 export async function action(args: ActionFunctionArgs) {
-  const { api } = await authorize(args.request, { "service.schedule": "Edit" });
+  const { api } = await authorize(
+    args.request,
+    Permissions.Service.Schedule.Edit
+  );
   const input = await validator(scheduleForm).request(args);
   if ("invalid" in input) return input.invalid;
   const form = input.data;

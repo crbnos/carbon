@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -24,12 +25,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isSalesOrderLocked,
   salesOrderPaymentValidator
-} from "../../sales.models";
-import type { SalesOrder } from "../../types";
+} from "~/modules/sales/sales.models";
+import type { SalesOrder } from "~/modules/sales/types";
+import { path } from "~/utils/path";
 
 type SalesOrderPaymentFormProps = {
   initialValues: z.infer<typeof salesOrderPaymentValidator>;
@@ -51,7 +52,7 @@ const SalesOrderPaymentForm = ({
   );
 
   const isDisabled =
-    !permissions.has({ "sales.salesOrders": "Edit" }) || isLocked;
+    !permissions.has(Permissions.Sales.SalesOrders.Edit) || isLocked;
 
   return (
     <Card>

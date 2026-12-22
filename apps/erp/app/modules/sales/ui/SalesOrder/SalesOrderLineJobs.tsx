@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { scrapAllowance } from "@carbon/database/precision";
 import { DatePicker, ValidatedForm } from "@carbon/form";
 import {
@@ -70,13 +71,13 @@ import { JobOperationStatus } from "~/modules/production/ui/Jobs/JobOperationSta
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import { OperationDueDatePicker } from "~/modules/production/ui/Jobs/OperationDueDatePicker";
 import { useJobRelease } from "~/modules/production/ui/Jobs/useJobRelease";
-import { path } from "~/utils/path";
 import type {
   Opportunity,
   SalesOrder,
   SalesOrderJob,
   SalesOrderLine
-} from "../../types";
+} from "~/modules/sales/types";
+import { path } from "~/utils/path";
 
 type SalesOrderLineJobsProps = {
   salesOrder: SalesOrder;
@@ -336,7 +337,7 @@ export function SalesOrderJobItem({
             table="job"
             size="sm"
             value={job.assignee ?? ""}
-            isReadOnly={!permissions.has({ "production.jobs": "Edit" })}
+            isReadOnly={!permissions.has(Permissions.Production.Jobs.Edit)}
           />
         </HStack>
         <HStack className="justify-between items-center" spacing={8}>
@@ -362,7 +363,7 @@ export function SalesOrderJobItem({
             isDisabled={
               job.status !== "Draft" ||
               release.isPending ||
-              !permissions.has({ "production.jobs": "Edit" }) ||
+              !permissions.has(Permissions.Production.Jobs.Edit) ||
               (job?.quantity === 0 && job?.scrapQuantity === 0)
             }
             leftIcon={<LuCirclePlay />}

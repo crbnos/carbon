@@ -7,6 +7,8 @@ import { accountFkClassified } from "./conformance/accounting/account-fk-classif
 import { accountFkRestrict } from "./conformance/accounting/account-fk-restrict";
 import { journalStatusFilter } from "./conformance/accounting/journal-status-filter";
 import { edgeFunctionAuthorizesCaller } from "./conformance/authz/edge-function-authorizes-caller";
+import { gateViaPermissions } from "./conformance/authz/gate-via-permissions";
+import { journalReadsReviewed } from "./conformance/authz/journal-reads-reviewed";
 import { movedTablesCovered } from "./conformance/authz/moved-tables-covered";
 import { noAuthzDdlInMigrations } from "./conformance/authz/no-authz-ddl-in-migrations";
 import { noLegacyRls } from "./conformance/authz/no-legacy-rls";
@@ -50,6 +52,7 @@ import { noRequiredColumnWithoutDefault } from "./conformance/migrations/no-requ
 import { noViewWithoutInvoker } from "./conformance/migrations/no-view-without-invoker";
 import { moduleShape } from "./conformance/modules/module-shape";
 import { noDuplicatedAppFile } from "./conformance/modules/no-duplicated-app-file";
+import { noParentImport } from "./conformance/modules/no-parent-import";
 import { noServerCodeInClient } from "./conformance/modules/no-server-code-in-client";
 import { sideEffectImportDeclared } from "./conformance/modules/side-effect-import-declared";
 import { noInlineFractionDigits } from "./conformance/numbers/no-inline-fraction-digits";
@@ -83,6 +86,7 @@ export const CHECKS: Check[] = [
   movedTablesCovered,
   routeMapsToPage,
   routeGateNamesPage,
+  journalReadsReviewed,
   noQueryInLoop,
   noUnscopedKyselyWrite,
   noMissingAuditColumn,
@@ -128,6 +132,8 @@ export const CHECKS: Check[] = [
   noBareOutlet,
   noLocalTimezone,
   noDateUtc,
+  gateViaPermissions,
+  noParentImport,
   noIntegrationIdBranching,
   testMocksOwnModule,
   testReadsSource,

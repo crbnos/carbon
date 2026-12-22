@@ -19,7 +19,7 @@ import {
   YAxis
 } from "recharts";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
-import type { BurnPoint } from "../../projects.models";
+import type { BurnPoint } from "~/modules/projects/projects.models";
 
 /**
  * The hours burn of one milestone: posted hours of its elements, added up day

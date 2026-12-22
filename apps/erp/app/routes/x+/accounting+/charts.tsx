@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -15,6 +16,7 @@ import { useLoaderData } from "react-router";
 import type { Chart } from "~/modules/accounting/types";
 import { ChartOfAccountsTree } from "~/modules/accounting/ui/ChartOfAccounts";
 import ChartOfAccountsTableFilters from "~/modules/accounting/ui/ChartOfAccounts/ChartOfAccountsTableFilters";
+import { useLedgerPath } from "~/modules/accounting/ui/Reports";
 import { months } from "~/modules/shared/shared.models";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -30,7 +32,7 @@ export const shouldRevalidate = revalidateOnSearchChange;
 export async function loader({ request }: LoaderFunctionArgs) {
   const { api } = await authorize(
     request,
-    { "accounting.chartOfAccounts": "View" },
+    Permissions.Accounting.ChartOfAccounts.View,
     { bypassRls: true }
   );
 
@@ -69,6 +71,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export default function ChartOfAccountsRoute() {
   const { chartOfAccounts, fiscalStartMonth } = useLoaderData<typeof loader>();
   const [search, setSearch] = useState("");
+  const ledgerPath = useLedgerPath(path.to.chartOfAccountsLedger);
 
   return (
     <VStack spacing={0} className="h-full">
@@ -80,7 +83,11 @@ export default function ChartOfAccountsRoute() {
         search={search}
         onSearchChange={setSearch}
       />
-      <ChartOfAccountsTree data={chartOfAccounts} search={search} />
+      <ChartOfAccountsTree
+        data={chartOfAccounts}
+        search={search}
+        ledgerPath={ledgerPath}
+      />
       <RecordOutlet />
     </VStack>
   );

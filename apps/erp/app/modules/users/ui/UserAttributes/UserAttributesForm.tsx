@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { safeStorageFileName, storage } from "@carbon/files";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -40,8 +41,7 @@ import { UserSelect } from "~/components/Selectors";
 import SupplierAvatar from "~/components/SupplierAvatar";
 import { usePermissions, useUser } from "~/hooks";
 import { DataType } from "~/modules/shared/types";
-import { getPrivateUrl, path } from "~/utils/path";
-import type { PublicAttributes } from "../../types";
+import type { PublicAttributes } from "~/modules/users/types";
 import {
   attributeBooleanValidator,
   attributeCustomerValidator,
@@ -51,7 +51,8 @@ import {
   attributeTextValidator,
   attributeUserValidator,
   deleteUserAttributeValueValidator
-} from "../../users.models";
+} from "~/modules/users/users.models";
+import { getPrivateUrl, path } from "~/utils/path";
 
 type UserAttributesFormProps = {
   attributeCategory?: PublicAttributes;
@@ -75,7 +76,7 @@ const UserAttributesForm = ({ attributeCategory }: UserAttributesFormProps) => {
   >({});
 
   const isAuthorized = !personId;
-  if (!isAuthorized && !permissions.has({ "people.attributes": "Edit" }))
+  if (!isAuthorized && !permissions.has(Permissions.People.Attributes.Edit))
     throw new Error("Unauthorized");
 
   const userId = isAuthorized ? user.id : personId;

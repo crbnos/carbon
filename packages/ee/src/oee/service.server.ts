@@ -6,10 +6,11 @@ import { posting } from "@carbon/api/postings.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { endSensorMachineTime } from "@carbon/database/machine-time";
+import { EntitlementError } from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { EntitlementError, requireEntitlement } from "../entitlements.server";
+import { requireEntitlement } from "../entitlements.server";
 import { integrations } from "../index";
 import { resolveIntegrationSecrets } from "../integrations/secrets";
 import { companyHasFeature } from "../plan.server";
@@ -75,7 +76,7 @@ export async function getOeeProvider(
   integrationId: string
 ): Promise<Result<{ provider: OeeProvider; minimumStateSeconds: number }>> {
   try {
-    const entitled = await companyHasFeature(serviceClient, companyId, {
+    const entitled = await companyHasFeature(companyId, {
       feature: "INTEGRATIONS"
     });
     if (!entitled) return { data: null, error: "Not entitled" };
@@ -134,7 +135,6 @@ export async function postEndedMachineEvents(
 }
 
 export async function upsertWorkCenterDevice(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -147,7 +147,7 @@ export async function upsertWorkCenterDevice(
     workCenterId: string;
   }
 ): Promise<Result<{ id: string }>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     // Only an active OEE integration maps devices: a row for any other
     // integration would hold the work center's one device slot, and nothing
@@ -262,7 +262,6 @@ export async function upsertWorkCenterDevice(
 }
 
 export async function deleteWorkCenterDevice(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -271,7 +270,7 @@ export async function deleteWorkCenterDevice(
     externalDeviceId: string;
   }
 ): Promise<Result<null>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     const endedEventIds = await db.transaction().execute(async (trx) => {
       const device = await trx
@@ -316,7 +315,6 @@ export async function deleteWorkCenterDevice(
  * the row was only a question waiting for an answer.
  */
 export async function assignUnattributedMachineTime(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -325,7 +323,7 @@ export async function assignUnattributedMachineTime(
     jobOperationId: string;
   }
 ): Promise<Result<{ productionEventId: string }>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     const result = await db.transaction().execute(async (trx) => {
       const row = await trx
@@ -408,14 +406,13 @@ export async function assignUnattributedMachineTime(
 
 /** Dismiss unattributed time: it was not job time, so the row is deleted. */
 export async function dismissUnattributedMachineTime(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
     unattributedMachineTimeId: string;
   }
 ): Promise<Result<null>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     // A running row is still the sync's to close: deleting it would let the
     // next sync open the same time again.

@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { database } from "@carbon/database/postgrest";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
@@ -21,7 +22,7 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.units": "View" });
+  const { api } = await authorize(request, Permissions.Parts.Units.View);
 
   const { uomId } = params;
   if (!uomId) throw notFound("uomId not found");
@@ -35,9 +36,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "parts.units": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Parts.Units.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(unitOfMeasureValidator).validate(formData);

@@ -26,12 +26,12 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import Select from "~/components/Select";
+import type { PurchaseOrderLine } from "~/modules/purchasing/types";
 import type {
   action as moveAction,
   loader as moveLoader
 } from "~/routes/x+/purchase-order+/$orderId.move-lines";
 import { path } from "~/utils/path";
-import type { PurchaseOrderLine } from "../../types";
 
 type MovePurchaseOrderLinesModalProps = {
   purchaseOrderId: string;

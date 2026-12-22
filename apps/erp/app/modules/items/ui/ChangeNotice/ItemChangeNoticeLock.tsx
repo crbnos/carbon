@@ -6,10 +6,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useRouteData } from "~/hooks";
+import { isChangeNoticeOpen } from "~/modules/items/items.models";
+import type { ChangeNoticeForItem } from "~/modules/items/items.service";
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { isChangeNoticeOpen } from "../../items.models";
-import type { ChangeNoticeForItem } from "../../items.service";
 
 /**
  * Reads `openChangeNotices` from the part/tool parent route data; other item types

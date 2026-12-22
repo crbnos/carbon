@@ -4,7 +4,7 @@
 
 import type { WorkflowIssue } from "@carbon/ee/workflows";
 import { useReactFlow } from "@xyflow/react";
-import { useNodeLabel } from "../Runs/useNodeLabel";
+import { useNodeLabel } from "~/modules/workflows/ui/Runs/useNodeLabel";
 import { useBuilderStore } from "./context";
 import { useDefinition } from "./useDefinition";
 

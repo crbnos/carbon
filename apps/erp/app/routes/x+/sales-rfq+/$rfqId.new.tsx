@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -25,9 +26,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     throw new Error("rfqId not found");
   }
 
-  const { client: viewClient } = await authorize(request, {
-    "sales.rfqs": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Sales.Rfqs.View
+  );
 
   const rfq = await getSalesRFQ(viewClient, rfqId);
   await requireUnlocked({
@@ -37,9 +39,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked RFQ. Reopen it first."
   });
 
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.rfqs": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.Rfqs.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(salesRfqLineValidator).validate(formData);

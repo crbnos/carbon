@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -16,9 +17,10 @@ export async function loader(args: LoaderFunctionArgs) {
   const { supplierStageId } = args.params;
   if (!supplierStageId) throw notFound("supplierStageId not found");
 
-  const { api } = await authorize(args.request, {
-    "purchasing.supplierStages": "Full"
-  });
+  const { api } = await authorize(
+    args.request,
+    Permissions.Purchasing.SupplierStages.Full
+  );
   const supplierStage = await api.purchasing.getSupplierStage({
     supplierStageId
   });

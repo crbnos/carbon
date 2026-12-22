@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
@@ -30,9 +31,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "production.outbound": "View"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Production.Outbound.View
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const locationId = await resolveLocationId(client, request, {

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   getDueDateForColumn,
   schedulePriorityValidator
-} from "../../../production.models";
+} from "~/modules/production/production.models";
 import {
   getDateOnly,
   getEmptyDueDateColumnId,

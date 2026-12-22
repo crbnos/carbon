@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Badge,
@@ -42,10 +43,13 @@ import {
   UnitOfMeasure
 } from "~/components/Form";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import {
+  isSalesRfqLocked,
+  salesRfqLineValidator
+} from "~/modules/sales/sales.models";
+import type { SalesRFQ, SalesRFQLine } from "~/modules/sales/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { isSalesRfqLocked, salesRfqLineValidator } from "../../sales.models";
-import type { SalesRFQ, SalesRFQLine } from "../../types";
 import DeleteSalesRFQLine from "./DeleteSalesRFQLine";
 
 type SalesRFQLineFormProps = {
@@ -223,7 +227,7 @@ const SalesRFQLineForm = ({
                   </ModalCardDescription>
                 </ModalCardHeader>
                 {isEditing &&
-                  permissions.has({ "sales.rfqs": "Edit" }) &&
+                  permissions.has(Permissions.Sales.Rfqs.Edit) &&
                   !isLocked && (
                     <CardAction className="pr-12">
                       <DropdownMenu>
@@ -353,8 +357,8 @@ const SalesRFQLineForm = ({
                   isDisabled={
                     isLocked ||
                     (isEditing
-                      ? !permissions.has({ "sales.rfqs": "Edit" })
-                      : !permissions.has({ "sales.rfqs": "Create" }))
+                      ? !permissions.has(Permissions.Sales.Rfqs.Edit)
+                      : !permissions.has(Permissions.Sales.Rfqs.Create))
                   }
                 >
                   <Trans>Save</Trans>

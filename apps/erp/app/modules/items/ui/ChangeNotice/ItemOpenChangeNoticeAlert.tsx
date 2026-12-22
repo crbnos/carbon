@@ -6,9 +6,9 @@ import { Badge, Card } from "@carbon/react";
 import { Plural, Trans } from "@lingui/react/macro";
 import { LuGitPullRequestArrow } from "react-icons/lu";
 import { Link } from "react-router";
+import { isChangeNoticeOpen } from "~/modules/items/items.models";
+import type { ChangeNoticeForItem } from "~/modules/items/items.service";
 import { path } from "~/utils/path";
-import { isChangeNoticeOpen } from "../../items.models";
-import type { ChangeNoticeForItem } from "../../items.service";
 
 type ItemOpenChangeNoticeAlertProps = {
   changeNotices: ChangeNoticeForItem[];

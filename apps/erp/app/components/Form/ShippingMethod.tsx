@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { ComboboxProps } from "@carbon/form";
 import { Combobox, CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
@@ -25,7 +26,7 @@ const ShippingMethod = (props: ShippingMethodSelectProps) => {
     onCreate: () => create.open("")
   });
 
-  return permissions.has({ "inventory.shippingMethods": "Create" }) ? (
+  return permissions.has(Permissions.Inventory.ShippingMethods.Create) ? (
     <>
       <CreatableCombobox
         ref={triggerRef}

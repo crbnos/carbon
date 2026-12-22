@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useNavigate, useParams } from "react-router";
 import { useRouteData } from "~/hooks";
@@ -12,9 +13,10 @@ import { getCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "parts.changeNotices": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.ChangeNotices.View
+  );
 
   const { supplierPartId } = params;
   if (!supplierPartId) throw new Error("Could not find supplierPartId");

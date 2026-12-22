@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem, Status } from "@carbon/react";
 import { formatPeriodLabel } from "@carbon/utils/accounting";
 import { PERIOD_CLOSE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
@@ -20,9 +21,12 @@ import {
 import { useNavigate } from "react-router";
 import { DateTime, Hyperlink, Table } from "~/components";
 import { usePermissions } from "~/hooks";
+import { periodCloseStatuses } from "~/modules/accounting/accounting.models";
+import type {
+  AccountingPeriodListItem,
+  PeriodCloseStatus
+} from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import { periodCloseStatuses } from "../../accounting.models";
-import type { AccountingPeriodListItem, PeriodCloseStatus } from "../../types";
 
 type PeriodsTableProps = {
   data: AccountingPeriodListItem[];
@@ -155,7 +159,7 @@ const PeriodsTable = memo(
                 : undefined
             }
             disabled={
-              !permissions.has({ "accounting.accountingPeriods": "View" })
+              !permissions.has(Permissions.Accounting.AccountingPeriods.View)
             }
             onClick={() => navigate(path.to.accountingPeriodClose(row.id))}
           >
@@ -163,7 +167,7 @@ const PeriodsTable = memo(
             {row.closeStatus === "Closed" ? t`View Period` : t`Close Period`}
           </MenuItem>
           {row.closeStatus === "Open" &&
-            permissions.has({ "accounting.accountingPeriods": "Full" }) && (
+            permissions.has(Permissions.Accounting.AccountingPeriods.Full) && (
               <MenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive

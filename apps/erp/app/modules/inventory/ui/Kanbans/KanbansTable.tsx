@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -63,11 +64,11 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { usePermissions, usePrinting, useUrlParams } from "~/hooks";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
+import type { KanbanItem, KanbanSummary } from "~/modules/inventory/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { useSuppliers } from "~/stores";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import type { KanbanItem, KanbanSummary } from "../../types";
 import {
   KanbanCodeLinks,
   type KanbanOutput,
@@ -340,7 +341,7 @@ const KanbansTable = memo(
             />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {permissions.has({ "inventory.kanbans": "Edit" }) && (
+            {permissions.has(Permissions.Inventory.Kanbans.Edit) && (
               <DropdownMenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
                 <Link to={`${path.to.kanban(kanban.id)}?${params}`}>
                   <DropdownMenuIcon icon={<LuPencil />} />
@@ -352,7 +353,7 @@ const KanbansTable = memo(
               <DropdownMenuIcon icon={<LuPrinter />} />
               <Trans>Print Label</Trans>
             </DropdownMenuItem>
-            {permissions.has({ "inventory.kanbans": "Full" }) && (
+            {permissions.has(Permissions.Inventory.Kanbans.Full) && (
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
@@ -466,7 +467,7 @@ const KanbansTable = memo(
         const itemType = item?.type;
         // Only show link for supported types (Service and Fixture not yet supported)
         const canViewItem =
-          permissions.has({ "inventory.kanbans": "View" }) &&
+          permissions.has(Permissions.Inventory.Kanbans.View) &&
           !!row.itemId &&
           !!itemType &&
           itemType !== "Service" &&
@@ -548,7 +549,7 @@ const KanbansTable = memo(
               <Button variant="secondary" asChild leftIcon={<LuSettings />}>
                 <Link to={path.to.inventorySettings}>Settings</Link>
               </Button>
-              {permissions.has({ "inventory.kanbans": "Create" }) && (
+              {permissions.has(Permissions.Inventory.Kanbans.Create) && (
                 <New label={t`Kanban`} to={path.to.newKanban} />
               )}
             </div>

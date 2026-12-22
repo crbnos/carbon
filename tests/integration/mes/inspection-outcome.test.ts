@@ -13,6 +13,7 @@ import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { holdUnits, raiseIssue } from "@tests/helpers/job-unit-hold";
 import { mesFloor } from "@tests/helpers/mes-floor";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -78,16 +79,23 @@ async function inspectedFloor(
   return { ...floor, lotId, issueId, sample };
 }
 
+type Grants = Parameters<typeof employeeSession>[1];
+
+/** An inspector who may also post the lot's completions to the job. */
+const INSPECTOR: Grants = [
+  { module: "Quality", page: "quality.inspections", level: "Edit" },
+  { module: "Production", page: "production.jobs", level: "Edit" }
+];
+
 /** Submits the lot's forms as an inspector, and says what the ERP was asked
  *  to complete since the last submit. Neither form names a serial: MES reads
  *  the lot and its current holds. */
 async function inspector(
   company: Company,
-  lot: Awaited<ReturnType<typeof inspectedFloor>>
+  lot: Awaited<ReturnType<typeof inspectedFloor>>,
+  grants: Grants = INSPECTOR
 ) {
-  const session = await employeeSession(company, [
-    { module: "Quality", page: "quality.inspections", level: "Edit" }
-  ]);
+  const session = await employeeSession(company, grants);
   let seen = 0;
   const submit = async (
     route: "disposition" | "complete-passed",
@@ -100,22 +108,29 @@ async function inspector(
       `/x/inspection-lot/${lot.lotId}/${route}`,
       "http://mes.test"
     );
-    const action = route === "disposition" ? disposition : completePassed;
-    const response = await action({
-      params: { id: lot.lotId },
-      url,
-      pattern: `/x/inspection-lot/:id/${route}`,
-      context: {},
-      request: new Request(url, {
-        method: "POST",
-        headers: session.headers,
-        body
-      })
-    } as never).catch((thrown: unknown) => thrown);
+    const request = new Request(url, {
+      method: "POST",
+      headers: session.headers,
+      body
+    });
+    const options = { params: { id: lot.lotId } };
+    const answered: Promise<unknown> =
+      route === "disposition"
+        ? callRoute(disposition, request, options)
+        : callRoute(completePassed, request, options);
+    const response = await answered.catch((thrown: unknown) => thrown);
     expect((response as Response).status).toBe(302);
-    const completed = erp
-      .sentFor(company.companyId)
-      .filter(({ input }) => input.type === "jobOperationSerialComplete");
+    // Each posting runs as the operator.
+    const sent = erp.sentFor(company.companyId);
+    expect(
+      sent.filter(
+        ({ caller }) =>
+          caller?.mode !== "caller" || caller.userId !== session.userId
+      )
+    ).toEqual([]);
+    const completed = sent.filter(
+      ({ input }) => input.type === "jobOperationSerialComplete"
+    );
     const since = completed.slice(seen);
     seen = completed.length;
     return since.map(({ input }) => [
@@ -219,6 +234,16 @@ test("a disposition of a lot that is already closed completes nothing", async ({
   expect(await accept()).toEqual([]);
   expect(await completePassed()).toEqual([]);
   expect((await lotRow(company, lot.lotId)).status).toBe("Failed");
+});
+
+test("an operator who cannot edit jobs is refused an accept before the lot closes", async ({
+  company
+}) => {
+  const lot = await inspectedFloor(company, "Pending");
+  const { accept } = await inspector(company, lot, [INSPECTOR[0]!]);
+  expect(await accept()).toEqual([]);
+  expect((await lotRow(company, lot.lotId)).status).toBe("In Progress");
+  expect(erp.sentFor(company.companyId)).toEqual([]);
 });
 
 test("another company's lot and operation are not found", async ({

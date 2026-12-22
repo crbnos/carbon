@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -31,13 +32,14 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   depreciationMethods,
   fixedAssetClassValidator,
+  macrsConventions,
+  macrsPropertyClasses,
   taxDepreciationMethods
-} from "../../accounting.models";
-import { macrsConventions, macrsPropertyClasses } from "../../accounting.utils";
+} from "~/modules/accounting/accounting.models";
+import { path } from "~/utils/path";
 
 type AssetClassFormProps = {
   initialValues: z.infer<typeof fixedAssetClassValidator>;
@@ -73,8 +75,8 @@ const AssetClassForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "accounting.assetClasses": "Edit" })
-    : !permissions.has({ "accounting.assetClasses": "Create" });
+    ? !permissions.has(Permissions.Accounting.AssetClasses.Edit)
+    : !permissions.has(Permissions.Accounting.AssetClasses.Create);
 
   const [taxMethod, setTaxMethod] = useState<string>(
     initialValues.taxDepreciationMethod ?? ""

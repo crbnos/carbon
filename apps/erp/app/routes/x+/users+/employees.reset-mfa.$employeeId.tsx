@@ -9,6 +9,7 @@ import {
   getTotpFactors
 } from "@carbon/auth/mfa.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   HStack,
@@ -30,7 +31,7 @@ import type { Result } from "~/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await authorize(request, { "users.accounts": "Edit" });
+  const { client } = await authorize(request, Permissions.Users.Accounts.Edit);
 
   const { employeeId } = params;
   if (!employeeId) throw new Error("Employee ID is required");
@@ -59,9 +60,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "users.accounts": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Users.Accounts.Edit
+  );
 
   const { employeeId } = params;
   if (!employeeId) throw new Error("Employee ID is required");

@@ -23,7 +23,8 @@ BEGIN
   SELECT array_agg("companyId"::text)
   INTO employee_companies
   FROM "userToCompany"
-  WHERE "userId" = auth.uid()::text AND "role" = 'employee';
+  WHERE "userId" = auth.uid()::text AND "role" = 'employee'
+    AND (request_company_scope() IS NULL OR "companyId" = request_company_scope());
 
   IF employee_companies IS NULL THEN
     RETURN '{}';

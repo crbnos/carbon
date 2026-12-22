@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Copy,
@@ -28,8 +29,8 @@ import { useShape } from "~/components/Form/Shape";
 import { useSubstance } from "~/components/Form/Substance";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { MaterialType } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { MaterialType } from "../../types";
 
 type MaterialTypesTableProps = {
   data: MaterialType[];
@@ -144,7 +145,7 @@ const MaterialTypesTable = memo((props: MaterialTypesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             disabled={
-              !permissions.has({ "parts.types": "Edit" }) ||
+              !permissions.has(Permissions.Parts.Types.Edit) ||
               row.companyId === null
             }
             onClick={() => {
@@ -157,7 +158,7 @@ const MaterialTypesTable = memo((props: MaterialTypesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.has({ "parts.types": "Full" }) ||
+              !permissions.has(Permissions.Parts.Types.Full) ||
               row.companyId === null
             }
             destructive
@@ -189,7 +190,7 @@ const MaterialTypesTable = memo((props: MaterialTypesTableProps) => {
         }
       ]}
       primaryAction={
-        permissions.has({ "parts.types": "Create" }) && (
+        permissions.has(Permissions.Parts.Types.Create) && (
           <New
             label={t`Material Type`}
             to={`${path.to.newMaterialType}?${params.toString()}`}

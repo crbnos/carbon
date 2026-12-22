@@ -27,6 +27,7 @@ export const PAGES = [
     id: "accounting.journalEntries",
     label: "Journal Entries",
     maxLevel: "Full",
+    exactReads: true,
     tables: ["journal", "journalLine", "journalLineDimension"],
     paths: ["/x/accounting/journals", "/x/journal-entry/"]
   },
@@ -211,6 +212,7 @@ export const PAGES = [
     label: "Bank Accounts",
     maxLevel: "Full",
     tables: ["supplierBankAccount", "customerBankAccount"],
+    privateReads: ["supplierBankAccount", "customerBankAccount"],
     paths: [
       "/x/supplier/$supplierId/bank-accounts",
       "/x/customer/$customerId/bank-accounts"

@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -15,9 +16,10 @@ import { deleteSupplierPart } from "~/modules/items/items.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "parts.tools": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.Tools.Full
+  );
 
   const { supplierPartId } = params;
   if (!supplierPartId) throw notFound("supplierPartId not found");
@@ -39,9 +41,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "parts.tools": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.Tools.Full
+  );
 
   const { itemId, supplierPartId } = params;
   if (!itemId) throw notFound("Could not find itemId");

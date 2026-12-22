@@ -41,14 +41,16 @@ export function companySettings({ app, ui }: RecordContext) {
       await expect(strict).toBeChecked({ checked: on });
     },
     /** Turns console (shared-station) mode on. The signed-in person gets a
-     *  console PIN, shown once; it is closed unread. */
+     *  console PIN, shown once: returned, for leaving console mode again. */
     async enableConsoleMode() {
       await app.goto("/x/settings/people");
       const consoleMode = ui.switch("Use console mode");
       await expect(consoleMode).not.toBeChecked();
       await ui.press("Use console mode", { saves: true });
+      const pin = await ui.read("Console PIN");
       await ui.press("Done");
       await expect(consoleMode).toBeChecked();
+      return pin;
     },
     /** Turns console (shared-station) mode off again. */
     async disableConsoleMode() {

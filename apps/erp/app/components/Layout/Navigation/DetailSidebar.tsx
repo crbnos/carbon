@@ -21,8 +21,8 @@ import {
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
+import { CompactTabRow } from "~/components/Layout/CompactTabRow";
 import { useOptimisticLocation } from "~/hooks";
-import { CompactTabRow } from "../CompactTabRow";
 
 type DetailSidebarProps = {
   links: {

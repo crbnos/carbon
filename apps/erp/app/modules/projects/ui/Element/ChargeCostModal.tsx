@@ -30,8 +30,8 @@ import {
 } from "~/components/Form";
 import { useCompanyToday, useUser } from "~/hooks";
 import { useCurrencyDecimals } from "~/hooks/useCurrencies";
+import { projectExpenseValidator } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";
-import { projectExpenseValidator } from "../../projects.models";
 
 type ChargeCostModalProps = {
   open?: boolean;

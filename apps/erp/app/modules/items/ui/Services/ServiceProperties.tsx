@@ -30,17 +30,26 @@ import { ReplenishmentSystemIcon } from "~/components/Icons";
 import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { useRouteData } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
+import {
+  SERVICE_NAME_MAX_LENGTH,
+  serviceReplenishmentSystems
+} from "~/modules/items/items.models";
+import type {
+  ItemFile,
+  MakeMethod,
+  Service,
+  SupplierPart
+} from "~/modules/items/types";
+import {
+  FileBadge,
+  ItemDescription,
+  TaxableProperty
+} from "~/modules/items/ui/Item";
 import { methodType } from "~/modules/shared/shared.models";
 import type { action } from "~/routes/x+/items+/update";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import {
-  SERVICE_NAME_MAX_LENGTH,
-  serviceReplenishmentSystems
-} from "../../items.models";
-import type { ItemFile, MakeMethod, Service, SupplierPart } from "../../types";
-import { FileBadge, ItemDescription, TaxableProperty } from "../Item";
 
 type ServicePropertiesProps = {
   data?: {

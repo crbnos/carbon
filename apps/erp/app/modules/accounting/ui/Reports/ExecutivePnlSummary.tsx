@@ -11,7 +11,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useRealtime } from "~/hooks";
-import type { ChartPeriodSeries } from "../../types";
+import type { ChartPeriodSeries } from "~/modules/accounting/types";
 import { reportFrameClassName } from "./ColumnStepper";
 import { computeExecutivePnl, type ExecutivePnlRowKey } from "./executivePnl";
 import {

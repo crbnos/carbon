@@ -26,11 +26,11 @@ import {
   useQuantityFormatter,
   useBaseCurrency
 } from "~/hooks";
+import { projectCostTypes } from "~/modules/projects/projects.models";
+import type { ProjectLedgerEntry } from "~/modules/projects/types";
+import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
 import { useItems, usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { projectCostTypes } from "../../projects.models";
-import type { ProjectLedgerEntry } from "../../types";
-import { useGovernmentContracting } from "../useGovernmentContracting";
 
 type ElementLabel = { readableId: string; name: string };
 

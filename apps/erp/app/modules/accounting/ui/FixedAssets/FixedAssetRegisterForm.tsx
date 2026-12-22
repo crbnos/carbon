@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -21,7 +22,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { DatePicker, Number, Submit } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { fixedAssetRegisterValidator } from "../../accounting.models";
+import { fixedAssetRegisterValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetRegisterFormProps = {
   open?: boolean;
@@ -103,7 +104,9 @@ const FixedAssetRegisterForm = ({
             <ModalDrawerFooter>
               <HStack>
                 <Submit
-                  isDisabled={!permissions.has({ "accounting.assets": "Edit" })}
+                  isDisabled={
+                    !permissions.has(Permissions.Accounting.Assets.Edit)
+                  }
                 >
                   <Trans>Register</Trans>
                 </Submit>

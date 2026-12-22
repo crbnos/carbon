@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   HStack,
@@ -20,8 +21,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Hidden, Input, Number, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { qualityDocumentValidator } from "~/modules/quality/quality.models";
 import { path } from "~/utils/path";
-import { qualityDocumentValidator } from "../../quality.models";
 
 type QualityDocumentFormProps = {
   initialValues: z.infer<typeof qualityDocumentValidator>;
@@ -42,8 +43,8 @@ const QualityDocumentForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.qualityDocuments": "Edit" })
-    : !permissions.has({ "quality.qualityDocuments": "Create" });
+    ? !permissions.has(Permissions.Quality.QualityDocuments.Edit)
+    : !permissions.has(Permissions.Quality.QualityDocuments.Create);
 
   return (
     <ModalDrawerProvider type="modal">

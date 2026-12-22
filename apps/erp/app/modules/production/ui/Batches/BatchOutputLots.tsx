@@ -5,7 +5,7 @@
 import { HStack, Input, Switch, VStack } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuLayers } from "react-icons/lu";
-import type { BatchCandidate } from "../../types";
+import type { BatchCandidate } from "~/modules/production/types";
 
 export type OutputLotsState = {
   mergeOutput: boolean;

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { OnshapePropertyValue } from "@carbon/ee";
 import {
   bomColumnIds,
@@ -45,9 +46,10 @@ const querySchema = z.object({
 
 /** Fields page data for the element the panel is open on. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorizePanel(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, userId } = await authorizePanel(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const url = new URL(request.url);
   const parsed = querySchema.safeParse({
@@ -240,9 +242,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 /** Replace the property map, the description modes and the push defaults. */
 export async function action({ request }: ActionFunctionArgs) {
-  const { api } = await authorizePanel(request, {
-    "settings.integrations": "Edit"
-  });
+  const { api } = await authorizePanel(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
   return panelResponse(
     await api.settings.saveOnshapePropertyMap(
       await request.json().catch(() => null)

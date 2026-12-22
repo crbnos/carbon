@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { getErrorMessage } from "@carbon/utils/errors";
@@ -51,9 +52,10 @@ const SWITCHES: LineField[] = [
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "purchasing.leases": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.Edit
+  );
 
   const { id, lineId } = params;
   if (!id || !lineId) {

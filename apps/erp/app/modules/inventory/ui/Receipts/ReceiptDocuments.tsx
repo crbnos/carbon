@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { getDocumentType } from "@carbon/files";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -73,7 +74,7 @@ function useSourceDocument(receipt?: Receipt): DocumentLink | null {
 
   switch (receipt.sourceDocument) {
     case "Purchase Order":
-      return permissions.has({ "purchasing.purchaseOrders": "View" })
+      return permissions.has(Permissions.Purchasing.PurchaseOrders.View)
         ? {
             to: path.to.purchaseOrderDetails(id),
             icon: <LuShoppingCart />,
@@ -81,7 +82,7 @@ function useSourceDocument(receipt?: Receipt): DocumentLink | null {
           }
         : null;
     case "Purchase Invoice":
-      return permissions.has({ "invoicing.purchaseInvoices": "View" })
+      return permissions.has(Permissions.Invoicing.PurchaseInvoices.View)
         ? {
             to: path.to.purchaseInvoice(id),
             icon: <LuCreditCard />,
@@ -89,7 +90,7 @@ function useSourceDocument(receipt?: Receipt): DocumentLink | null {
           }
         : null;
     case "Inbound Transfer":
-      return permissions.has({ "inventory.receipts": "View" })
+      return permissions.has(Permissions.Inventory.Receipts.View)
         ? {
             to: path.to.warehouseTransferDetails(id),
             icon: <LuTruck />,
@@ -97,7 +98,7 @@ function useSourceDocument(receipt?: Receipt): DocumentLink | null {
           }
         : null;
     case "Sales Return Order":
-      return permissions.has({ "sales.returns": "View" })
+      return permissions.has(Permissions.Sales.Returns.View)
         ? {
             to: path.to.salesReturnOrderDetails(id),
             icon: <LuUndo2 />,
@@ -105,7 +106,7 @@ function useSourceDocument(receipt?: Receipt): DocumentLink | null {
           }
         : null;
     case "Rental Agreement":
-      return permissions.has({ "sales.rentalAgreements": "View" })
+      return permissions.has(Permissions.Sales.RentalAgreements.View)
         ? {
             to: path.to.rentalAgreementDetails(id),
             icon: <LuKeyRound />,
@@ -134,7 +135,7 @@ function useParty(
 
   if (receipt.sourceDocument === "Sales Return Order") {
     const customer = customers.find((c) => c.id === customerId);
-    if (!customer || !permissions.has({ "sales.customers": "View" }))
+    if (!customer || !permissions.has(Permissions.Sales.Customers.View))
       return null;
     return {
       to: path.to.customer(customer.id),
@@ -145,7 +146,7 @@ function useParty(
   }
 
   const supplier = suppliers.find((s) => s.id === receipt.supplierId);
-  if (!supplier || !permissions.has({ "purchasing.suppliers": "View" }))
+  if (!supplier || !permissions.has(Permissions.Purchasing.Suppliers.View))
     return null;
   return {
     to: path.to.supplier(supplier.id),
@@ -186,7 +187,7 @@ const ReceiptDocuments = () => {
   // A rental receipt has no supplier, and `receipt` has no customer.
   const hidesSupplier =
     isSalesReturn || receipt.sourceDocument === "Rental Agreement";
-  const inspections = permissions.has({ "quality.inspections": "View" })
+  const inspections = permissions.has(Permissions.Quality.Inspections.View)
     ? (routeData?.receiptInspections ?? [])
     : [];
   const receiptLines = routeData?.receiptLines ?? [];
@@ -365,7 +366,8 @@ function InvoiceRows({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  if (!permissions.has({ "invoicing.purchaseInvoices": "View" })) return null;
+  if (!permissions.has(Permissions.Invoicing.PurchaseInvoices.View))
+    return null;
 
   // A receipt raised from an invoice already lists it as its source.
   return (
@@ -402,7 +404,7 @@ function ServiceJobRows({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  if (!permissions.has({ "service.jobs": "View" })) return null;
+  if (!permissions.has(Permissions.Service.Jobs.View)) return null;
 
   return (
     <>
@@ -485,7 +487,7 @@ function StreamedReceiptDocuments({
   // rendered up front.
   const customer = useParty(receipt, relatedItems.customerId);
   const hasInvoices =
-    permissions.has({ "invoicing.purchaseInvoices": "View" }) &&
+    permissions.has(Permissions.Invoicing.PurchaseInvoices.View) &&
     relatedItems.invoices.some(
       (invoice) =>
         !(
@@ -495,7 +497,7 @@ function StreamedReceiptDocuments({
     );
 
   const hasServiceJobs =
-    permissions.has({ "service.jobs": "View" }) &&
+    permissions.has(Permissions.Service.Jobs.View) &&
     relatedItems.serviceJobs.length > 0;
 
   if (!customer && !hasInvoices && !hasServiceJobs && files.length === 0) {

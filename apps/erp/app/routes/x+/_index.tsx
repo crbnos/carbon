@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { CONTROLLED_ENVIRONMENT, getAppUrl } from "@carbon/env";
 import {
   gatesDone,
@@ -165,7 +166,7 @@ export default function AppIndexRoute() {
   const enrollFetcher = useAction();
   // Self-serve: anyone who can update company settings can enroll their
   // company — no Carbon staff required.
-  const canEnroll = permissions.has({ "settings.company": "Edit" });
+  const canEnroll = permissions.has(Permissions.Settings.Company.Edit);
 
   return (
     <div className="relative w-full h-full overflow-hidden">

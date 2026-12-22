@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import {
   type ProjectCostTreatment,
   projectCostTreatments
-} from "../projects.models";
+} from "~/modules/projects/projects.models";
 
 /**
  * The cost treatments as a person reads them: a name that says where the cost

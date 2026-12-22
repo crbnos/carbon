@@ -7,7 +7,7 @@ import { Button } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuArrowLeftToLine } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
-import { accountingActivationGate } from "../../accounting.models";
+import { accountingActivationGate } from "~/modules/accounting/accounting.models";
 import { activationStepPath } from "./ActivationSteps";
 
 /**

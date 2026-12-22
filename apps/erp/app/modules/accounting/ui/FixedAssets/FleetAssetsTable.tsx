@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -27,9 +28,9 @@ import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
+import { visibleFleetStatuses } from "~/modules/accounting/accounting.models";
+import type { getFleetAssets } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
-import { visibleFleetStatuses } from "../../accounting.models";
-import type { getFleetAssets } from "../../accounting.service";
 import FleetStatus from "./FleetStatus";
 
 export type FleetAssetRow = NonNullable<
@@ -157,13 +158,13 @@ const FleetAssetsTable = memo(
         if (!id) return null;
         const onBooks = isOnBooks(row);
         const isOutOfService = Boolean(row.outOfServiceSince);
-        const canUpdate = permissions.has({ "accounting.assets": "Edit" });
-        const canCreate = permissions.has({ "accounting.assets": "Create" });
+        const canUpdate = permissions.has(Permissions.Accounting.Assets.Edit);
+        const canCreate = permissions.has(Permissions.Accounting.Assets.Create);
 
         return (
           <>
             <MenuItem
-              disabled={!permissions.has({ "accounting.assets": "View" })}
+              disabled={!permissions.has(Permissions.Accounting.Assets.View)}
               onClick={() => navigate(path.to.fixedAsset(id))}
             >
               <MenuIcon icon={<LuPencil />} />
@@ -172,7 +173,7 @@ const FleetAssetsTable = memo(
             {row.fleetStatus === "Available" && (
               <MenuItem
                 disabled={
-                  !permissions.has({ "sales.rentalAgreements": "Create" })
+                  !permissions.has(Permissions.Sales.RentalAgreements.Create)
                 }
                 onClick={() =>
                   navigate(`${path.to.newRentalAgreement}?fixedAssetId=${id}`)

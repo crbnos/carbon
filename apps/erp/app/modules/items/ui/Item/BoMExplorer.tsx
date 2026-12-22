@@ -30,9 +30,9 @@ import {
 import { OnshapeSync } from "~/components/OnshapeSync";
 import type { FlatTreeItem } from "~/components/TreeView";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import type { MakeMethod, Method } from "~/modules/items/types";
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import type { MakeMethod, Method } from "../../types";
 
 type BoMExplorerProps = {
   itemType: ItemType;

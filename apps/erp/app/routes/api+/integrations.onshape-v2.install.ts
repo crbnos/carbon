@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape";
 import { beginOnshapeAuthorization } from "@carbon/ee/onshape.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -11,9 +12,10 @@ import { isIntegrationInstallWithheld } from "~/modules/settings/settings.servic
 import { path } from "~/utils/path";
 
 async function beginAuthorization(request: Request) {
-  const { client, userId, companyId, email } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, userId, companyId, email } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
   if (
     await isIntegrationInstallWithheld(client, {
       companyId,

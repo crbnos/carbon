@@ -38,9 +38,13 @@ import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { useBaseCurrency, useCurrencyFormatter, usePermissions } from "~/hooks";
+import {
+  memoDirection,
+  memoPage,
+  memoStatus
+} from "~/modules/invoicing/invoicing.models";
 import { useCustomers, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { memoDirection, memoPage, memoStatus } from "../../invoicing.models";
 import MemoStatus from "./MemoStatus";
 
 // The `memo` table is not present in the committed (cloud-generated) DB types, so

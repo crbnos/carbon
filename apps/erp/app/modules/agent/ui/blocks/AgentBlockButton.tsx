@@ -4,8 +4,8 @@
 
 import { Button } from "@carbon/react";
 import { useState } from "react";
-import { buttonBlock } from "../../agent.models";
-import { useAgentActions } from "../AgentActionsContext";
+import { buttonBlock } from "~/modules/agent/agent.models";
+import { useAgentActions } from "~/modules/agent/ui/AgentActionsContext";
 
 export function AgentBlockButton({ input }: { input: unknown }) {
   const { sendMessage } = useAgentActions();

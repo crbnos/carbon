@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
@@ -20,9 +21,10 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await authorize(request, {
-    "purchasing.purchaseOrders": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.Full
+  );
   const { lineId, orderId } = params;
   if (!lineId) throw notFound("lineId not found");
   if (!orderId) throw notFound("orderId not found");
@@ -60,9 +62,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   // The operation refuses an order in approval, released or finished, and a
   // line that has been received or invoiced.
-  const { api } = await authorize(request, {
-    "purchasing.purchaseOrders": "Full"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.Full
+  );
   const result = await api.purchasing.deletePurchaseOrderLine({
     purchaseOrderLineId: lineId
   });

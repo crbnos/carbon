@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import type { OnshapePanelMe } from "@carbon/ee";
 import { authorizePanel } from "@carbon/ee/onshape/panel-session.server";
 import { getLogger } from "@carbon/logger";
@@ -43,7 +43,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     companies: (choices.data ?? []).map(({ id, name }) => ({ id, name })),
     canEditFields: holdsGate(
       permissions,
-      { "settings.integrations": "Edit" },
+      Permissions.Settings.Integrations.Edit,
       companyId
     )
   };

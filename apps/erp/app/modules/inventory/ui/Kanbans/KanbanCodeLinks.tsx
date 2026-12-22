@@ -18,9 +18,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { createContext, useContext, useState } from "react";
 import { LuCheck, LuLink, LuQrCode, LuTag } from "react-icons/lu";
+import type { KanbanSummary } from "~/modules/inventory/types";
 import type { kanbanOutputTypes } from "~/modules/settings/settings.models";
 import { path } from "~/utils/path";
-import type { KanbanSummary } from "../../types";
 
 export type KanbanOutput = (typeof kanbanOutputTypes)[number];
 

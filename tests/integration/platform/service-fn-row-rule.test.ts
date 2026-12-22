@@ -9,6 +9,7 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import type { Insertable } from "kysely";
 import { z } from "zod";
@@ -82,7 +83,7 @@ async function supplierPart(company: Company, itemId: string): Promise<string> {
 
 const FORBIDDEN = {
   category: "forbidden",
-  message: "You do not have permission to do this"
+  title: "You do not have permission to do this"
 };
 
 test("a row is checked against the page of its type", async ({
@@ -93,9 +94,13 @@ test("a row is checked against the page of its type", async ({
   expect(await setCost(ctx, { itemId: await item(company, "Tool") })).toBeOk(
     "ran"
   );
+  // The refusal names the page the row's type picked, not every item page.
   expect(
     await setCost(ctx, { itemId: await item(company, "Part") })
-  ).toBeRefused(FORBIDDEN);
+  ).toBeRefused({
+    ...FORBIDDEN,
+    reason: needsAccess("parts.parts", "Edit")
+  });
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(
     await setCost(ctx, { itemId: await item(company, "Fixture") })

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   asWeekNumbering,
   interpolateSequenceFormat
@@ -65,7 +66,7 @@ const SequenceForm = ({ initialValues }: SequenceFormProps) => {
     return `${p}${next.toString().padStart(size, "0")}${s}`;
   };
 
-  const isDisabled = !permissions.has({ "settings.sequences": "Edit" });
+  const isDisabled = !permissions.has(Permissions.Settings.Sequences.Edit);
 
   return (
     <Drawer

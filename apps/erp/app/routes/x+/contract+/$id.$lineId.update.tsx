@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 
@@ -57,9 +58,10 @@ const NUMBER_FIELDS: readonly LineField[] = [
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
 
   const { id, lineId } = params;
   if (!id || !lineId) {

@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { QUOTE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
-import type { quoteStatusType } from "../../sales.models";
+import type { quoteStatusType } from "~/modules/sales/sales.models";
 
 type QuoteStatusProps = {
   status?: (typeof quoteStatusType)[number] | null;

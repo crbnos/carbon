@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import {
   Alert,
@@ -46,6 +47,10 @@ import {
   useUser
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
+import type {
+  PurchaseInvoice,
+  PurchaseInvoiceLine
+} from "~/modules/invoicing/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type { Supplier } from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
@@ -53,7 +58,6 @@ import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { PurchaseInvoice, PurchaseInvoiceLine } from "../../types";
 import DeletePurchaseInvoiceLine from "./DeletePurchaseInvoiceLine";
 import MapExtractedInvoiceLinesModal from "./MapExtractedInvoiceLinesModal";
 import PurchaseInvoiceLineForm from "./PurchaseInvoiceLineForm";
@@ -109,7 +113,7 @@ export default function PurchaseInvoiceExplorer() {
   );
   const canReorder =
     !isDisabled &&
-    permissions.has({ "invoicing.purchaseInvoices": "Edit" }) &&
+    permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit) &&
     lines.length > 1;
 
   const editMode = useLineOrderEditMode<PurchaseInvoiceLine>({
@@ -177,7 +181,7 @@ export default function PurchaseInvoiceExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.has({ "invoicing.purchaseInvoices": "Edit" }) && (
+              {permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -205,7 +209,7 @@ export default function PurchaseInvoiceExplorer() {
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
                   isDisabled ||
-                  !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+                  !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -379,7 +383,7 @@ function PurchaseInvoiceLineItem({
                 destructive
                 disabled={
                   isDisabled ||
-                  !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+                  !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
                 }
                 onClick={(e) => {
                   e.stopPropagation();

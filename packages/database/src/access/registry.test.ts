@@ -7,17 +7,18 @@ import { Constants } from "../constants";
 import {
   PAGES,
   type Page,
+  type PageId,
+  pageGate,
   pageOfRow,
   pageOfTable,
   pageOfUrl,
   pagesOfUrl,
-  readPages,
   routeUrl,
   tableReadGate,
   urlCoverage,
   urlSegments
 } from "./registry";
-import { holdsGate } from "./resolve";
+import { holdsGate, widenReads } from "./resolve";
 
 /** The rendered policies of a table, one per line. */
 
@@ -160,23 +161,45 @@ describe("pageOfTable", () => {
   });
 });
 
-// A grant on a page of the new module would read every table of that module,
-// so a moved table keeps a page of its old module instead.
+// A private table and its page, beside another page of the same module.
+const PRIVATE_READS: [string, PageId, PageId][] = [
+  ["apiKey", "settings.apiKeys", "settings.printing"],
+  ["apiKeyRateLimit", "settings.apiKeys", "settings.printing"],
+  ["webhook", "settings.webhooks", "settings.printing"],
+  ["integrationConnection", "settings.integrations", "settings.printing"],
+  ["supplierBankAccount", "accounting.bankAccounts", "accounting.paymentTerms"],
+  ["customerBankAccount", "accounting.bankAccounts", "accounting.paymentTerms"],
+  ["timeCardEntry", "people.timecards", "people.employees"],
+  ["payrollPeriodTotal", "people.payrollTotals", "people.holidays"]
+] as const;
+
 describe("privateReads", () => {
-  it.each([
-    ["apiKey", "settings.apiKeys"],
-    ["apiKeyRateLimit", "settings.apiKeys"],
-    ["webhook", "settings.webhooks"],
-    ["integrationConnection", "settings.integrations"]
-  ])("reads %s on its own page only", (table, page) => {
-    expect(tableReadGate(table)).toEqual({ anyOf: [{ [page]: "View" }] });
-    expect(reads(table, "settings.printing")).toBe(false);
+  it.each(PRIVATE_READS)(
+    "reads %s on %s only, not with %s",
+    (table, page, sibling) => {
+      expect(tableReadGate(table).anyOf).toEqual([{ [page]: "View" }]);
+      expect(reads(table, page)).toBe(true);
+      expect(reads(table, sibling)).toBe(false);
+    }
+  );
+
+  it("keeps companyIntegration a read of any Settings page", () => {
+    expect(reads("companyIntegration", "settings.printing")).toBe(true);
   });
 
-  it("does not widen a View gate on a page with private tables to its module", () => {
-    expect(readPages("settings.apiKeys")).toEqual(["settings.apiKeys"]);
-    expect(readPages("settings.webhooks")).toEqual(["settings.webhooks"]);
-    expect(readPages("settings.printing")).toContain("settings.company");
+  it.each(PRIVATE_READS)(
+    "does not widen a View gate on %s's page %s to its module",
+    (_table, page) => {
+      const gate = pageGate(page, "View");
+      expect(widenReads(gate)).toBe(gate);
+    }
+  );
+});
+
+// A service-function read of these pages needs the page; RLS reads the module.
+describe("exactReads", () => {
+  it("keeps the table read gate module-wide, as RLS reads it", () => {
+    expect(reads("journal", "accounting.paymentTerms")).toBe(true);
   });
 });
 

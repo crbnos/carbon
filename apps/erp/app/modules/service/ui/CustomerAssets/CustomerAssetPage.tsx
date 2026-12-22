@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -38,17 +39,20 @@ import {
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import SalesReturnOrderStatus from "~/modules/sales/ui/SalesReturnOrders/SalesReturnOrderStatus";
-import { path } from "~/utils/path";
-import { customerAssetUpdateValidator } from "../../service.models";
+import { customerAssetUpdateValidator } from "~/modules/service/service.models";
 import type {
   CustomerAssetDetail,
   CustomerAssetReturnLine,
   CustomerAssetServiceJob
-} from "../../types";
-import { useCoverageLabels } from "../ServiceJob/CoverageBadge";
-import ServiceJobStatus from "../ServiceJob/ServiceJobStatus";
-import { ServiceRichText } from "../ServiceRichText";
-import { CustomerAssetStatus, WarrantyBadge } from "../ServiceStatus";
+} from "~/modules/service/types";
+import { useCoverageLabels } from "~/modules/service/ui/ServiceJob/CoverageBadge";
+import ServiceJobStatus from "~/modules/service/ui/ServiceJob/ServiceJobStatus";
+import { ServiceRichText } from "~/modules/service/ui/ServiceRichText";
+import {
+  CustomerAssetStatus,
+  WarrantyBadge
+} from "~/modules/service/ui/ServiceStatus";
+import { path } from "~/utils/path";
 
 type CustomerAssetPageProps = {
   asset: CustomerAssetDetail;
@@ -68,8 +72,8 @@ export default function CustomerAssetPage({
   const { t } = useLingui();
   const navigate = useNavigate();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "service.customerAssets": "Edit" });
-  const canViewSales = permissions.has({ "sales.returns": "View" });
+  const canUpdate = permissions.has(Permissions.Service.CustomerAssets.Edit);
+  const canViewSales = permissions.has(Permissions.Sales.Returns.View);
   const coverageLabels = useCoverageLabels();
   const returnTypeLabels = {
     "Return to Stock": t`Return to Stock`,
@@ -107,7 +111,7 @@ export default function CustomerAssetPage({
           actions={
             <Button
               leftIcon={<LuWrench />}
-              isDisabled={!permissions.has({ "service.jobs": "Create" })}
+              isDisabled={!permissions.has(Permissions.Service.Jobs.Create)}
               onClick={() =>
                 navigate(
                   `${path.to.newServiceJob}?customerId=${asset.customerId}&customerAssetId=${asset.id}`

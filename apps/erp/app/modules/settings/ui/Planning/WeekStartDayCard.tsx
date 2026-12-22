@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { WeekStartDay } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -86,7 +87,7 @@ export function WeekStartDayCard({
           <Submit
             isDisabled={
               fetcher.state !== "idle" ||
-              !permissions.has({ "settings.planning": "Edit" })
+              !permissions.has(Permissions.Settings.Planning.Edit)
             }
           >
             <Trans>Save</Trans>

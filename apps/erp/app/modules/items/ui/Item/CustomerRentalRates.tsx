@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardAction,
@@ -48,9 +49,9 @@ const CustomerRentalRates = ({ itemId, rates }: CustomerRentalRatesProps) => {
   const { t } = useLingui();
   const navigate = useNavigate();
   const permissions = usePermissions();
-  const canCreate = permissions.has({ "sales.rentalAgreements": "Create" });
-  const canUpdate = permissions.has({ "sales.rentalAgreements": "Edit" });
-  const canDelete = permissions.has({ "sales.rentalAgreements": "Full" });
+  const canCreate = permissions.has(Permissions.Sales.RentalAgreements.Create);
+  const canUpdate = permissions.has(Permissions.Sales.RentalAgreements.Edit);
+  const canDelete = permissions.has(Permissions.Sales.RentalAgreements.Full);
 
   return (
     <Card>

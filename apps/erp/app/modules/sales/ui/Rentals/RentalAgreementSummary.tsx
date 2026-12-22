@@ -19,9 +19,9 @@ import { Link } from "react-router";
 import { DateTime } from "~/components";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, useRouteData } from "~/hooks";
+import { rentalLineDocuments } from "~/modules/sales/sales.utils";
+import { useInvoiceAutomationHint } from "~/modules/sales/ui/useInvoiceAutomationHint";
 import { getPrivateUrl, path } from "~/utils/path";
-import { rentalLineDocuments } from "../../sales.utils";
-import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
 import { LeaseClassificationBadge } from "./RentalLeaseClassification";
 import RentalStatus from "./RentalStatus";
 import type {

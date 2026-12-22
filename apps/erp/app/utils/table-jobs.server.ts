@@ -3,8 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { readGate } from "@carbon/api/permissions";
-import type { ServiceError } from "@carbon/api/refusal";
-import { readClaimsFresh } from "@carbon/auth";
+import type {
+  ErrorCategory,
+  ServiceContext
+} from "@carbon/api/service-fn.server";
 import { authorize } from "@carbon/auth/auth.server";
 import {
   getCarbonServiceRole,
@@ -14,10 +16,10 @@ import type { Gate } from "@carbon/database/access";
 import type { Result } from "@carbon/database/postgrest";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { adminsAmong, isCompanyAdmin } from "@carbon/ee/permissions.server";
-import { companyHasFeature } from "@carbon/ee/plan.server";
+import { companyFeatureState } from "@carbon/ee/plan.server";
+import { ForbiddenError, refusal, type ServiceError } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import {
-  MAX_BULK_PROBLEMS,
   releaseTableJobLock,
   type TableBulkAction,
   type TableBulkActionCarry,
@@ -42,19 +44,22 @@ import {
   deletePurchaseOrders
 } from "~/modules/purchasing/purchasing.server";
 import { systemContext } from "~/modules/service-context.server";
-import { permissionsValidator } from "~/modules/users/users.models";
 import {
-  bulkUpdatePermissions,
-  deactivateUsers,
-  resendInvites
-} from "~/modules/users/users.server";
+  bulkPermissionsGate,
+  deactivateUsersGate,
+  editPermissionsParams,
+  resendInvitesGate,
+  resetToRoleParams
+} from "~/modules/users/users.models";
 import {
+  bulkEditPeoplePermissions,
   queueInviteResends,
-  queuePermissionUpdates,
   queueUserDeactivations,
+  resetPeopleToRole,
   selectUsersForBulkAction
 } from "~/modules/users/users.service";
 import { getDatabaseClient } from "~/services/database.server";
+import { problemLines, readClaims } from "~/utils/table-jobs-helpers.server";
 import { decodeCursor } from "./cursor";
 import {
   exportListRows,
@@ -87,7 +92,6 @@ import {
   refreshingClientFactory,
   rowLimitRefusal,
   TABLE_JOBS_FULL_MESSAGE,
-  type TableJobClaims,
   type TableJobRefusal,
   tableJobBusyMessage,
   tableJobBusyRefusal
@@ -113,30 +117,6 @@ async function canReadList(
 
   const claims = await readClaims(context);
   return holdsListGate(claims, definition.gate, context.companyId);
-}
-
-/** The user's claims for the company, read fresh as the user (not through
- *  the permission cache, which can hold a revoked permission for an hour).
- *  Throws when the read fails, so a job step retries or fails instead of
- *  telling the user they lost access. */
-async function readClaims({
-  companyId,
-  userId
-}: TableJobContext): Promise<TableJobClaims> {
-  try {
-    return await readClaimsFresh(
-      await getUserScopedClient(userId),
-      userId,
-      companyId
-    );
-  } catch (error) {
-    logger.error("Failed to read the claims of a table job's user", {
-      companyId,
-      userId,
-      error
-    });
-    throw error;
-  }
 }
 
 async function fetchPage(
@@ -217,6 +197,8 @@ const LIST_KEY_PARAM = "listKey";
  * `carry` is what the previous chunk of the same run returned.
  */
 type BulkActionDefinition<TParams> = BulkActionMeta & {
+  /** Runs in the job even for a few selected rows, so the route never runs it. */
+  alwaysInBackground?: true;
   params: z.ZodType<TParams>;
   run(
     ids: string[],
@@ -244,24 +226,6 @@ function carriedPurchaseOrders(
       (entry): entry is [string, string] => typeof entry[1] === "string"
     )
   );
-}
-
-type RowProblem = { readableId: string; message: string };
-
-/** The notification's line per failed row, then per row done with a warning. */
-function problemLines(
-  failed: RowProblem[],
-  warnings: RowProblem[] = []
-): Pick<TableBulkActionResult, "problems" | "problemCount"> {
-  const lines = [
-    ...failed.map((p) => `${p.readableId}: ${p.message}`),
-    ...warnings.map((p) => `${p.readableId} (done): ${p.message}`)
-  ];
-  if (lines.length === 0) return {};
-  return {
-    problems: lines.slice(0, MAX_BULK_PROBLEMS),
-    problemCount: lines.length
-  };
 }
 
 /** A Delete chunk's counts. The delete is refused only when it could delete
@@ -311,13 +275,13 @@ function gateOf(fn: { permission: unknown }): Gate {
   return rule as Gate;
 }
 
-const ITEM_LISTS = [
-  partsList,
-  materialsList,
-  toolsList,
-  consumablesList,
-  servicesList
-];
+const ITEM_LIST_KEYS = [
+  partsList.key,
+  materialsList.key,
+  toolsList.key,
+  consumablesList.key,
+  servicesList.key
+] as const;
 
 /**
  * Each bulk action runs the same service functions as its action route, so
@@ -326,7 +290,7 @@ const ITEM_LISTS = [
 const BULK_ACTIONS = {
   "items.update": defineBulkAction({
     label: "Update items",
-    lists: ITEM_LISTS.map((list) => list.key),
+    lists: ITEM_LIST_KEYS,
     gate: itemsBulkUpdateGate,
     params: itemBulkUpdateValidator,
     run: async (ids, change, context) => {
@@ -493,7 +457,7 @@ const BULK_ACTIONS = {
   "users.deactivate": defineBulkAction({
     label: "Deactivate users",
     lists: [employeeAccountsList.key],
-    gate: gateOf(deactivateUsers),
+    gate: deactivateUsersGate,
     params: z.object({ ip: z.string().optional() }),
     run: async (ids, { ip }, { companyId, userId }) => {
       const selected = await selectUsersForBulkAction({
@@ -522,7 +486,7 @@ const BULK_ACTIONS = {
   "users.invite": defineBulkAction({
     label: "Send invites",
     lists: [employeeAccountsList.key],
-    gate: gateOf(resendInvites),
+    gate: resendInvitesGate,
     params: z.object({ location: z.string(), ip: z.string() }),
     run: async (ids, { location, ip }, { companyId, userId }) => {
       const selected = await selectUsersForBulkAction({
@@ -550,40 +514,46 @@ const BULK_ACTIONS = {
   "users.permissions": defineBulkAction({
     label: "Edit permissions",
     lists: [employeeAccountsList.key],
-    gate: gateOf(bulkUpdatePermissions),
+    gate: bulkPermissionsGate,
     // Checked before the run (`canRunBulkAction`); each write checks it again.
     feature: SUBJECT_RULES.person.feature,
-    params: z.object({
-      grants: permissionsValidator.shape.grants,
-      addOnly: z.boolean(),
-      ip: z.string().optional()
-    }),
-    run: async (ids, { grants, addOnly, ip }, { companyId, userId }) => {
-      const { allowed, skipped } = await selectUsersForBulkAction({
-        action: "permissions",
-        userIds: ids,
-        companyId,
-        actorId: userId
-      });
-      if (allowed.length > 0) {
-        await queuePermissionUpdates({
-          userIds: allowed,
-          companyId,
-          actorId: userId,
-          grants,
-          addOnly,
-          ip
-        });
-      }
-      return { done: allowed.length, skipped, failed: 0 };
-    }
+    // One transaction per person: a smaller step stays far below its time limit.
+    idsPerStep: 100,
+    alwaysInBackground: true,
+    params: editPermissionsParams,
+    run: async (ids, params, context) =>
+      bulkEditPeoplePermissions(getDatabaseClient(), ids, params, {
+        ...context,
+        actorClaims: await readClaims(context)
+      })
+  }),
+  "users.resetToRole": defineBulkAction({
+    label: "Reset to role",
+    lists: [employeeAccountsList.key],
+    gate: bulkPermissionsGate,
+    // No plan feature: a plan without Permissions may still clear own settings.
+    // One transaction per person: a smaller step stays far below its time limit.
+    idsPerStep: 100,
+    alwaysInBackground: true,
+    params: resetToRoleParams,
+    run: async (ids, params, context) =>
+      resetPeopleToRole(getDatabaseClient(), ids, params, {
+        ...context,
+        actorClaims: await readClaims(context)
+      })
   })
 };
 
 export type TableBulkActionKey = keyof typeof BULK_ACTIONS;
 
-type BulkActionParams<K extends TableBulkActionKey> = z.input<
+export type BulkActionParams<K extends TableBulkActionKey> = z.input<
   (typeof BULK_ACTIONS)[K]["params"]
+>;
+
+/** The Employees table's permission actions, which an operation also starts (`startUsersBulkAction`). */
+export type UsersBulkActionKey = Extract<
+  TableBulkActionKey,
+  "users.permissions" | "users.resetToRole"
 >;
 
 function getBulkAction(key: string): BulkActionDefinition<unknown> | undefined {
@@ -651,11 +621,19 @@ async function canRunBulkAction(
   ) {
     return false;
   }
-  return bulkAction.feature
-    ? companyHasFeature(getCarbonServiceRole(), context.companyId, {
-        feature: bulkAction.feature
-      })
-    : true;
+  if (!bulkAction.feature) return true;
+  const entitled = await companyFeatureState(context.companyId, {
+    feature: bulkAction.feature
+  });
+  // A failed plan read is a failure to start or retry, never "no permission".
+  if (entitled === null) {
+    logger.error("Failed to read the plan of a bulk action's company", {
+      companyId: context.companyId,
+      actionKey: action.key
+    });
+    throw new Error("Failed to read the plan of a bulk action's company");
+  }
+  return entitled;
 }
 
 async function runBulkAction(
@@ -806,9 +784,10 @@ export async function startTableJob(
  * The background path of a bulk action route. When the request names every
  * matching row (`allMatching`, a form field or a JSON body value), or more
  * selected `ids` than one request may act on (the action's `idsPerStep`, so a
- * request ends before the load balancer's 600 s), it checks the action's own
- * permission, starts the job and answers what the route returns. Null when
- * the route acts on the selection itself.
+ * request ends before the load balancer's 600 s), or for any selection of an
+ * action with `alwaysInBackground`, it checks the action's own permission,
+ * starts the job and answers what the route returns. Null when the route acts
+ * on the selection itself.
  */
 export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
   request: Request,
@@ -821,11 +800,11 @@ export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
   const ids = selection.ids ?? [];
   const tooManyIds =
     action.idsPerStep !== undefined && ids.length > action.idsPerStep;
-  if (!allMatching && !tooManyIds) return null;
+  if (!allMatching && !tooManyIds && !action.alwaysInBackground) return null;
 
   // Selected rows come from the action's one list; the job reads no list
   // pages for them.
-  const run = allMatching ?? { listKey: action.lists[0]!, search: "", ids };
+  const run = allMatching ?? { listKey: action.lists[0], search: "", ids };
   const list = getListDefinition(run.listKey);
   const gate = list ? bulkActionGate(action, list) : null;
   if (!gate) {
@@ -847,6 +826,51 @@ export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
   return bulkStartFormResponse(
     await startBulkRun({ companyId, userId, actionKey, params, ...run })
   );
+}
+
+/** The error a refused bulk start answers. */
+const BULK_START_REFUSAL = {
+  busy: "conflict",
+  full: "unavailable",
+  "row-limit": "rule",
+  "not-supported": "validation",
+  "no-permission": "forbidden",
+  "not-started": "internal"
+} as const satisfies Record<TableJobRefusal["code"], ErrorCategory>;
+
+/**
+ * Starts an Employees table bulk action on `userIds` in the background, as
+ * the caller of an operation, the job the table's routes start. The start
+ * checks the action's gate and feature as a route's does. The job acts as a
+ * person, so an API key may not start it. Returns how many people it was
+ * started for.
+ */
+export async function startUsersBulkAction<K extends UsersBulkActionKey>(
+  ctx: ServiceContext,
+  actionKey: K,
+  userIds: string[],
+  params: BulkActionParams<K>
+): Promise<{ count: number } | ServiceError> {
+  if (ctx.actor.type === "apiKey") {
+    return new ForbiddenError({
+      message: "An API key cannot start a background bulk action"
+    });
+  }
+  const started = await startBulkRun({
+    companyId: ctx.company.id,
+    userId: ctx.auditUserId,
+    actionKey,
+    params,
+    listKey: BULK_ACTIONS[actionKey].lists[0],
+    search: "",
+    ids: userIds
+  });
+  if (!started.success) {
+    return refusal(BULK_START_REFUSAL[started.refusal.code], {
+      message: started.message
+    });
+  }
+  return { count: userIds.length };
 }
 
 async function startBulkRun({
@@ -905,7 +929,7 @@ async function startBulkRun({
       context
     );
   } catch {
-    // `readClaims` logged it.
+    // `readClaims` or the plan read logged it.
     return {
       success: false,
       message: "The bulk action could not start",

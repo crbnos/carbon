@@ -12,7 +12,9 @@ import pg from "pg";
 import { waitForPort, waitUntil } from "../helpers.js";
 import { type DbTarget, dbUrl } from "../stack.js";
 import type { StackHosts, StackMode } from "../topology.js";
+import type { Slot } from "../worktree.js";
 import { readDevJwt } from "../worktree.js";
+import { flushPermissionCache } from "./compose.js";
 import { syncWorktreeCron } from "./shared-db.js";
 
 /**
@@ -270,7 +272,13 @@ async function migrateUp(
  * then the RLS policies. Every command that changes a database runs these.
  */
 export function databaseTasks(
-  stack: { root: string; db: DbTarget; mode: StackMode; hosts: StackHosts },
+  stack: {
+    root: string;
+    db: DbTarget;
+    mode: StackMode;
+    hosts: StackHosts;
+    slot: Pick<Slot, "redisDb"> | null;
+  },
   opts: {
     migrate: boolean;
     regen: boolean;
@@ -339,6 +347,22 @@ export function databaseTasks(
       title: "Sync RLS policies with the authz manifest",
       enabled: opts.migrate,
       task: () => syncAuthz(root, db)
+    },
+    {
+      // A migration can change anyone's claims and cannot reach Redis, as the
+      // deploy's permission-cache-flush job does. Directly: the slot's Redis is
+      // here, and an event would be lost while the ERP has not registered.
+      title: "Clear cached permissions",
+      enabled: opts.migrate && stack.slot !== null,
+      task: async () => {
+        if (!applied) return "no migrations applied";
+        try {
+          const flushed = await flushPermissionCache(stack.slot!.redisDb);
+          return `${flushed} cached permission sets cleared`;
+        } catch (err) {
+          return (err as Error).message;
+        }
+      }
     }
   ];
 }

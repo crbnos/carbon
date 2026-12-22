@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -56,9 +57,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.receipt?.receiptId, "Receipt");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "inventory.receipts": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Inventory.Receipts.View
+  );
 
   const serviceRole = await getCarbonServiceRole();
 

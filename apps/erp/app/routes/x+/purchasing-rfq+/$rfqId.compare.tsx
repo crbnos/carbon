@@ -4,12 +4,16 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { getSupplierQuotesForComparison } from "~/modules/purchasing/purchasing.service";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, { "purchasing.rfqs": "View" });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.View
+  );
 
   const { rfqId } = params;
   if (!rfqId) throw new Error("rfqId not found");

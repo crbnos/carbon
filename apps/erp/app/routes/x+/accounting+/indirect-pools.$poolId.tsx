@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   indirectPoolAccountValidator,
   indirectPoolValidator
@@ -31,9 +32,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "indirect-pool");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "accounting.indirectPools": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Accounting.IndirectPools.View
+  );
 
   const { poolId } = params;
   if (!poolId) throw notFound("Pool ID was not found");
@@ -189,7 +191,7 @@ export default function IndirectPoolRoute() {
         accounts={pool.accounts as IndirectPoolAccountRow[]}
         dimensions={dimensions}
         action={path.to.indirectPool(pool.id)}
-        isDisabled={!permissions.has({ "accounting.indirectPools": "Edit" })}
+        isDisabled={!permissions.has(Permissions.Accounting.IndirectPools.Edit)}
       />
     </IndirectPoolForm>
   );

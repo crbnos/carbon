@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ChartPeriodSeries, PeriodCell } from "../../types";
-import { NET_INCOME_ACCOUNT_ID } from "../../types";
+import type { ChartPeriodSeries, PeriodCell } from "~/modules/accounting/types";
+import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
 
 /**
  * The condensed lines an executive P&L rolls the income-statement account tree

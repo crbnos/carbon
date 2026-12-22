@@ -33,7 +33,7 @@ import { MethodItemTypeIcon, TimeTypeIcon } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
-import type { Costs } from "../../types";
+import type { Costs } from "~/modules/sales/types";
 import { CostRowLabel, costRowLabelCellClass } from "./CostRowLabel";
 
 const QuoteLineCosting = ({

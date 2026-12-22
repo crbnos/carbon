@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
@@ -26,7 +27,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "quality.issues": "View" });
+  const { api } = await authorize(request, Permissions.Quality.Issues.View);
 
   const [workflows, types, requiredActions] = await Promise.all([
     api.quality.getIssueWorkflowsList({}),

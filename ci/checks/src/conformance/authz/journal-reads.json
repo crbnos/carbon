@@ -1,0 +1,96 @@
+{
+  "apps/erp/app/modules/accounting/accounting.server.ts": [
+    "reverseDepreciationRun"
+  ],
+  "apps/erp/app/modules/accounting/accounting.service.ts": [
+    "computePeriodReadiness",
+    "documentsVoidedIn",
+    "generalLedgerLinesQuery",
+    "getFixedAssetRelatedItems",
+    "getJournalEntry",
+    "getPeriodExternalGlSyncReadiness",
+    "getPeriodRunRelatedItems",
+    "readJobStockLines",
+    "readProductionExceptions",
+    "readProductionTieOut",
+    "readSalesDetailTieOut",
+    "readVoidDates",
+    "readWipTimeReversals",
+    "saveJournalEntryWithLines",
+    "scopedJournals",
+    "selectUnrelievedCost",
+    "selectWipLines",
+    "taxLiabilityLedger",
+    "withGeneralLedgerDimensions"
+  ],
+  "apps/erp/app/modules/invoicing/invoicing.service.ts": [
+    "getOpenInvoicesForParty",
+    "getOpenReimbursementsForEmployee",
+    "getSettlementRelatedItems",
+    "loadInvoiceProjectCharges",
+    "loadPurchaseDateLines",
+    "loadTransactionInvoices",
+    "loadTransactionReimbursements",
+    "planPurchaseInvoiceLedgerPosting",
+    "postedProcessorFee",
+    "readClientLegacyDepositRefunds",
+    "readLegacyDepositRefunds",
+    "readSourceControlLines",
+    "readTargetControlLines",
+    "rebuildPaymentJournals",
+    "rebuildPreCutoverSalesInvoice",
+    "refuseCreditReleasedAfter"
+  ],
+  "apps/erp/app/modules/production/production.service.ts": ["readPostedNet"],
+  "apps/erp/app/modules/projects/projects.service.ts": [
+    "loadExpenseCreditAccount",
+    "loadTimesheetBookings",
+    "onInventoryAccount",
+    "postProjectExpense",
+    "selectUnrelievedCloseCost"
+  ],
+  "apps/erp/app/modules/purchasing/purchasing.service.ts": [
+    "cancel",
+    "getLeaseRelatedDocuments",
+    "voidLeaseJournal"
+  ],
+  "apps/erp/app/modules/service/service.service.ts": [
+    "reconcileServiceJobTime"
+  ],
+  "apps/erp/app/modules/shared/shared.service.ts": [
+    "claimJournalReference",
+    "documentJournalLines",
+    "loadJournalEntryImportLookups"
+  ],
+  "apps/erp/app/routes/x+/invoicing+/charges.$id.tsx": ["loader"],
+  "apps/erp/app/routes/x+/reimbursements+/$reimbursementId.tsx": ["loader"],
+  "packages/ee/src/accounting/core/dimension-mapping.ts": [
+    "getUnmappedSlottedDimensionValues",
+    "loadJournalLineDimensions"
+  ],
+  "packages/ee/src/accounting/core/document-costing.ts": [
+    "loadBillCostingLines",
+    "loadChargeCostingLines"
+  ],
+  "packages/ee/src/accounting/core/memo-party.ts": [
+    "memoPartyLookupFromClient",
+    "memoPartyLookupFromDatabase"
+  ],
+  "packages/ee/src/accounting/core/sales-invoice-source.ts": [
+    "loadSalesInvoices"
+  ],
+  "packages/ee/src/accounting/providers/quickbooks-online/entities/journal-entry.ts": [
+    "QboJournalEntrySyncer.fetchLocal"
+  ],
+  "packages/ee/src/accounting/providers/rillet/entities/journal-entry.ts": [
+    "RilletJournalEntrySyncer.fetchLocal"
+  ],
+  "packages/ee/src/accounting/providers/xero/entities/journal-entry.ts": [
+    "JournalEntrySyncer.fetchLocal"
+  ],
+  "packages/ee/src/indirect-rates/ice.server.ts": ["buildIceSchedule"],
+  "packages/ee/src/indirect-rates/loaders.server.ts": [
+    "loadAbsorbedOverhead",
+    "loadGlCells"
+  ]
+}

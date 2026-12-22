@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape";
 import type { LoaderFunctionArgs } from "react-router";
 import { completeOnshapeAuthorization } from "~/modules/settings/settings.service";
@@ -17,9 +18,10 @@ export const config = {
  * Onshape app.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { userId, companyId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { userId, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   return completeOnshapeAuthorization({
     request,

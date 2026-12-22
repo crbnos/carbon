@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { storage } from "@carbon/files";
 import type { JSONContent } from "@carbon/react";
 import { RecordOutlet, VStack } from "@carbon/react";
@@ -52,9 +53,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.dispatch?.maintenanceDispatchId, "Maintenance Dispatch");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "resources.dispatches": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Resources.Dispatches.View
+  );
 
   const { dispatchId } = params;
   if (!dispatchId) throw new Error("Could not find dispatchId");

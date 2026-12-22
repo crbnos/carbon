@@ -9,9 +9,9 @@ import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
+import type { Receipt, ReceiptLine } from "~/modules/inventory/types";
 import type { action as trackingAction } from "~/routes/x+/receipt+/lines.tracking";
 import { path } from "~/utils/path";
-import type { Receipt, ReceiptLine } from "../../types";
 
 type CandidateEntity = {
   id: string;

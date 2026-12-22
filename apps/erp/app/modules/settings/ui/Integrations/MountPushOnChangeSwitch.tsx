@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { MountEntityType } from "@carbon/ee/mount";
 import { useAction } from "@carbon/query";
 import {
@@ -61,7 +62,7 @@ export function MountPushOnChangeSwitch({
             aria-label={labels[entityType]}
             checked={checked}
             disabled={
-              !permissions.has({ "settings.integrations": "Edit" }) ||
+              !permissions.has(Permissions.Settings.Integrations.Edit) ||
               fetcher.state !== "idle"
             }
             onCheckedChange={(next) =>

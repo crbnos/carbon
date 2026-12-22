@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Gate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { projectStatus } from "@carbon/database/lifecycle";
 import { EPSILON, equals, round } from "@carbon/database/precision";
 import {
@@ -47,8 +48,12 @@ import {
   months,
   optionalTiptapDoc,
   toTiptapDoc
-} from "../shared/shared.models";
-import { type DiffEntry, diffFields, diffRows } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import {
+  type DiffEntry,
+  diffFields,
+  diffRows
+} from "~/modules/shared/shared.utils";
 
 type Enums = Database["public"]["Enums"];
 
@@ -963,10 +968,10 @@ export function assertCanApprove(args: {
 }
 
 /** Issue to Project moves stock to a project: its route and its sidebar entry. */
-export const PROJECT_ISSUE_GATE = {
-  "inventory.quantities": "Edit",
-  "projects.projects": "Edit"
-} as const satisfies Gate;
+export const PROJECT_ISSUE_GATE = Permissions.all(
+  Permissions.Inventory.Quantities.Edit,
+  Permissions.Projects.Projects.Edit
+) satisfies Gate;
 
 export const projectIssueDirections = ["Issue", "Return"] as const;
 
@@ -4220,24 +4225,24 @@ export function isProjectReportKey(value: string): value is ProjectReportKey {
  * CSV and the Reports list all read this one map.
  */
 export const projectReportPermissions: Record<ProjectReportKey, Gate> = {
-  "late-entries": { "projects.reports": "View" },
-  "missing-time": { "projects.reports": "View" },
-  "labor-transfers": { "projects.reports": "View" },
-  "timesheet-audit": { "projects.reports": "View" },
-  "labor-distribution": {
-    "projects.reports": "View",
-    "people.employees": "View"
-  },
+  "late-entries": Permissions.Projects.Reports.View,
+  "missing-time": Permissions.Projects.Reports.View,
+  "labor-transfers": Permissions.Projects.Reports.View,
+  "timesheet-audit": Permissions.Projects.Reports.View,
+  "labor-distribution": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.People.Employees.View
+  ),
   // Either contracts list opens the contracts the report rolls up.
-  "cost-by-clin": withContractRead({ "projects.reports": "View" }),
-  "rd-section-174a": {
-    "projects.reports": "View",
-    "accounting.reporting": "View"
-  },
-  "rd-form-6765-g": {
-    "projects.reports": "View",
-    "accounting.reporting": "View"
-  }
+  "cost-by-clin": withContractRead(Permissions.Projects.Reports.View),
+  "rd-section-174a": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  ),
+  "rd-form-6765-g": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  )
 };
 
 /**
@@ -4270,6 +4275,12 @@ export const missingTimeActionValidator = z.discriminatedUnion("intent", [
     endDate: z.string().refine(isCalendarDate)
   })
 ]);
+
+/** Who reminds employees of missing time; the server and the Remind button read this one gate. */
+export const missingTimeReminderGate = Permissions.all(
+  Permissions.Projects.Reports.View,
+  Permissions.People.Employees.Edit
+);
 
 /** True for a valid `YYYY-MM-DD` date. */
 function isCalendarDate(value: string) {

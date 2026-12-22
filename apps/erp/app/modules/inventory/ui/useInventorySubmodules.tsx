@@ -25,14 +25,14 @@ import {
 import { GroupedContentSidebar } from "~/components/Layout";
 import { usePermissions } from "~/hooks";
 import { useSavedViews } from "~/hooks/useSavedViews";
+import {
+  type receiptInspectionStatusType,
+  storageTypesGate
+} from "~/modules/inventory/inventory.models";
 import { PROJECT_ISSUE_GATE } from "~/modules/projects/projects.models";
 import type { AuthenticatedRouteGroup } from "~/types";
 import { visibleGroups } from "~/utils/nav";
 import { path } from "~/utils/path";
-import {
-  type receiptInspectionStatusType,
-  storageTypesGate
-} from "../inventory.models";
 
 const receiptsByInspectionStatus = (
   statuses: (typeof receiptInspectionStatusType)[number][]

@@ -8,8 +8,8 @@ import { useLingui } from "@lingui/react/macro";
 import { LuDownload } from "react-icons/lu";
 import { DocumentPreview } from "~/components";
 import DocumentIcon from "~/components/DocumentIcon";
+import type { ItemFile } from "~/modules/items/types";
 import type { ItemType } from "~/modules/shared/types";
-import type { ItemFile } from "../../types";
 import { useItemDocuments } from "./ItemDocuments";
 
 type FileBadgeProps = {

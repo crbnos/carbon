@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteData, useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -14,7 +15,7 @@ import StockTransferLineForm from "~/modules/inventory/ui/StockTransfers/StockTr
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "inventory.stockTransfers": "Create" });
+  await authorize(request, Permissions.Inventory.StockTransfers.Create);
 
   return null;
 }

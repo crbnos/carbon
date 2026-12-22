@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Array as ArrayInput,
   Hidden,
@@ -75,14 +76,18 @@ import { MeasurementLimits } from "~/components/MeasurementLimits";
 import { ConfirmDelete } from "~/components/Modals";
 import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
-import { procedureStepType } from "~/modules/shared/shared.models";
-import { EXPLORER_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
 import {
   procedureParameterValidator,
   procedureStepValidator
-} from "../../production.models";
-import type { Procedure, ProcedureParameter, ProcedureStep } from "../../types";
+} from "~/modules/production/production.models";
+import type {
+  Procedure,
+  ProcedureParameter,
+  ProcedureStep
+} from "~/modules/production/types";
+import { procedureStepType } from "~/modules/shared/shared.models";
+import { EXPLORER_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "procedureexplorer");
 
@@ -315,7 +320,7 @@ export default function ProcedureExplorer() {
                 </Reorder.Group>
               ) : (
                 <Empty>
-                  {permissions.has({ "production.procedures": "Edit" }) && (
+                  {permissions.has(Permissions.Production.Procedures.Edit) && (
                     <Button
                       isDisabled={isDisabled}
                       leftIcon={<LuCirclePlus />}
@@ -341,7 +346,7 @@ export default function ProcedureExplorer() {
                     className="w-full"
                     isDisabled={
                       isDisabled ||
-                      !permissions.has({ "production.procedures": "Edit" })
+                      !permissions.has(Permissions.Production.Procedures.Edit)
                     }
                     leftIcon={<LuCirclePlus />}
                     variant="secondary"
@@ -401,7 +406,7 @@ export default function ProcedureExplorer() {
                   ))
               ) : (
                 <Empty>
-                  {permissions.has({ "production.procedures": "Edit" }) && (
+                  {permissions.has(Permissions.Production.Procedures.Edit) && (
                     <Button
                       isDisabled={isDisabled}
                       leftIcon={<LuCirclePlus />}
@@ -427,7 +432,7 @@ export default function ProcedureExplorer() {
                     className="w-full"
                     isDisabled={
                       isDisabled ||
-                      !permissions.has({ "production.procedures": "Edit" })
+                      !permissions.has(Permissions.Production.Procedures.Edit)
                     }
                     leftIcon={<LuCirclePlus />}
                     variant="secondary"
@@ -602,7 +607,9 @@ function ProcedureStepItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={!permissions.has({ "production.procedures": "Edit" })}
+                disabled={
+                  !permissions.has(Permissions.Production.Procedures.Edit)
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(attribute);
@@ -697,7 +704,9 @@ function ProcedureParameterItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={!permissions.has({ "production.procedures": "Edit" })}
+                disabled={
+                  !permissions.has(Permissions.Production.Procedures.Edit)
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(parameter);

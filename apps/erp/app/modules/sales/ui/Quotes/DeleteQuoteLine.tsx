@@ -6,9 +6,9 @@ import { getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import { useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
+import type { QuotationLine } from "~/modules/sales/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { QuotationLine } from "../../types";
 
 export default function DeleteQuoteLine({
   isOpen,

@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { createExpressDashboardLoginLink } from "@carbon/stripe/connect.server";
 import { redirect, redirectExternal } from "@carbon/utils/redirect";
@@ -15,9 +16,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "stripe-connect");
 
 async function handle({ request }: { request: Request }) {
-  const { client, companyId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const existing = await client
     .from("companyIntegration")

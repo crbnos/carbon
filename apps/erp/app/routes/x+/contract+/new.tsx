@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { suggestContractType } from "@carbon/database/contract-schedule";
 import { validator } from "@carbon/form";
@@ -45,9 +46,10 @@ export const handle: Handle = {
  *  project picked. A contract started from a customer (`?customerId=`) opens
  *  with that customer's currency and suggested type already filled in. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "sales.serviceContracts": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Create
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const billingBasis: ContractBillingBasis =

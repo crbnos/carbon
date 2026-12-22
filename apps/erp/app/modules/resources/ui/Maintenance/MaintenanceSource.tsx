@@ -4,7 +4,7 @@
 
 import { Badge, cn } from "@carbon/react";
 import { LuCalendarClock, LuRefreshCcwDot, LuShieldX } from "react-icons/lu";
-import type { maintenanceSource } from "../../resources.models";
+import type { maintenanceSource } from "~/modules/resources/resources.models";
 
 type MaintenanceSourceProps = {
   source?: (typeof maintenanceSource)[number] | null;

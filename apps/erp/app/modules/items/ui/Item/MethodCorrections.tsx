@@ -41,12 +41,12 @@ import {
   Submit
 } from "~/components/Form";
 import { ConfirmDelete } from "~/components/Modals";
-import { path } from "~/utils/path";
 import {
   correctionReturnTo,
   inspectionFailedResult,
   methodCorrectionValidator
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 import BillOfMaterial from "./BillOfMaterial";
 import BillOfProcess from "./BillOfProcess";
 import { useMethodEditable } from "./useMethodEditable";

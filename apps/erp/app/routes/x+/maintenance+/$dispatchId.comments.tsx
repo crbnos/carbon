@@ -5,6 +5,7 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import {
   Button,
@@ -79,7 +80,7 @@ export default function MaintenanceDispatchCommentsRoute() {
         </h2>
       </HStack>
 
-      {permissions.has({ "resources.dispatches": "Edit" }) && (
+      {permissions.has(Permissions.Resources.Dispatches.Edit) && (
         <Card>
           <CardContent className="py-4">
             <VStack spacing={2}>

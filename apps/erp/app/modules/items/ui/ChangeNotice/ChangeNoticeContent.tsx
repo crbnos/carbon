@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import {
   Card,
@@ -62,7 +63,7 @@ export function ChangeNoticeContentSection({
   );
 
   const body =
-    permissions.has({ "parts.changeNotices": "Edit" }) && !isDisabled ? (
+    permissions.has(Permissions.Parts.ChangeNotices.Edit) && !isDisabled ? (
       <Editor
         label={title}
         className="[&_.ProseMirror]:text-sm"

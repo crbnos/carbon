@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -40,9 +41,10 @@ const NOTHING = { request: null, delivery: null, ...NO_STOCK };
  * changes, so a second feeder sees it was delivered.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "inventory.pickingLists": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Inventory.PickingLists.View
+  );
   const { materialRequestId } = params;
   if (!materialRequestId) return data(NOTHING, 400);
 

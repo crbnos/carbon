@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import {
   Button,
@@ -68,19 +69,19 @@ import {
   useUser
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { isSalesOrderLocked } from "~/modules/sales/sales.models";
+import type {
+  Customer,
+  SalesOrder,
+  SalesOrderLine,
+  SalesOrderRelatedItems
+} from "~/modules/sales/types";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores/items";
 import { usePeople } from "~/stores/people";
 import { path } from "~/utils/path";
-import { isSalesOrderLocked } from "../../sales.models";
-import type {
-  Customer,
-  SalesOrder,
-  SalesOrderLine,
-  SalesOrderRelatedItems
-} from "../../types";
 import DeleteSalesOrderLine from "./DeleteSalesOrderLine";
 import SalesOrderLineForm from "./SalesOrderLineForm";
 
@@ -198,7 +199,7 @@ export default function SalesOrderExplorer() {
   const lines = salesOrderData?.lines ?? [];
   const canReorder =
     !isDisabled &&
-    permissions.has({ "sales.salesOrders": "Edit" }) &&
+    permissions.has(Permissions.Sales.SalesOrders.Edit) &&
     lines.length > 1;
 
   const editMode = useLineOrderEditMode<SalesOrderLine>({
@@ -239,7 +240,7 @@ export default function SalesOrderExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.has({ "sales.salesOrders": "Edit" }) && (
+              {permissions.has(Permissions.Sales.SalesOrders.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -268,7 +269,7 @@ export default function SalesOrderExplorer() {
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
                   isDisabled ||
-                  !permissions.has({ "sales.salesOrders": "Edit" })
+                  !permissions.has(Permissions.Sales.SalesOrders.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -511,7 +512,7 @@ function SalesOrderLineItem({
                   destructive
                   disabled={
                     isDisabled ||
-                    !permissions.has({ "sales.salesOrders": "Full" })
+                    !permissions.has(Permissions.Sales.SalesOrders.Full)
                   }
                   onClick={(e) => {
                     e.stopPropagation();

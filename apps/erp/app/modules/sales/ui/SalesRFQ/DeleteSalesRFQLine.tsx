@@ -5,8 +5,8 @@
 import { useLingui } from "@lingui/react/macro";
 import { useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
+import type { SalesRFQLine } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { SalesRFQLine } from "../../types";
 
 export default function DeleteSalesRFQLine({
   isOpen,

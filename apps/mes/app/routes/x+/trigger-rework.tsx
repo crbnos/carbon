@@ -2,14 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  triggerCorrectionPermission,
-  triggerReworkPermission
-} from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { holdsGate } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -19,30 +14,23 @@ import {
   correctionIdOfTarget,
   triggerReworkValidator
 } from "#/services/models";
+import { reworkGate } from "#/utils/rework";
 
 const log = getLogger("mes");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId, caller, permissions } = await authorize(request);
-  // Both postings run as the system, so they check nothing about the caller.
-  // An operator on the floor may send a unit back; an API key needs the
-  // postings' own rules.
-  if (
-    caller === "apiKey" &&
-    !holdsGate(
-      permissions,
-      { ...triggerReworkPermission, ...triggerCorrectionPermission },
-      companyId
-    )
-  ) {
-    return data(
-      {},
-      await flash(request, error(null, "This API key cannot edit jobs"))
-    );
-  }
-
   const formData = await request.formData();
+  // The target is an earlier operation, or one of the part's corrections (for
+  // example a "send to rework station" routing). Which posting runs decides
+  // the gate, so the target is read before `authorize`.
+  const target = String(formData.get("targetJobOperationId") ?? "");
+  const jobCorrectionId = correctionIdOfTarget(target);
+  const { client, companyId, userId } = await authorize(
+    request,
+    reworkGate(target)
+  );
+
   const validation = await validator(triggerReworkValidator).validate(formData);
 
   if (validation.error) {
@@ -51,20 +39,16 @@ export async function action({ request }: ActionFunctionArgs) {
 
   const { targetJobOperationId, ...reworkData } = validation.data;
 
-  // The target is an earlier operation, or one of the part's corrections
-  // (for example a "send to rework station" routing).
-  const jobCorrectionId = correctionIdOfTarget(targetJobOperationId);
-
   const result =
     jobCorrectionId !== null
       ? await erpPosting(
           "trigger-correction",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...reworkData, jobCorrectionId }
         )
       : await erpPosting(
           "trigger-rework",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...reworkData, targetJobOperationId }
         );
 
@@ -86,7 +70,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // The new operations and materials change what the job needs.
   const recalculated = await erpPosting(
     "recalculate",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       type: "jobRequirements",
       id: validation.data.jobId

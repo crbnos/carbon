@@ -45,8 +45,8 @@ import {
   useQuantityFormatter
 } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import type { getTimesheetApprovals } from "~/modules/projects/projects.service";
 import { path } from "~/utils/path";
-import type { getTimesheetApprovals } from "../../projects.service";
 
 type ApprovalGroup = NonNullable<
   Awaited<ReturnType<typeof getTimesheetApprovals>>["data"]

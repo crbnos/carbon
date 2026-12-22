@@ -4,7 +4,12 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
-import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import {
+  anyOf,
+  holdsGate,
+  pagesOf,
+  Permissions
+} from "@carbon/database/access";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoaderFunctionArgs } from "react-router";
 import { QualityKPIs } from "~/modules/quality/quality.models";
@@ -69,7 +74,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // Allow avgDaysToClose as a special key; it reads issues too
   const gate =
     kpi?.gate ??
-    (key === "avgDaysToClose" ? { "quality.issues": "View" as const } : null);
+    (key === "avgDaysToClose" ? Permissions.Quality.Issues.View : null);
   if (!gate || !holdsGate(permissions, gate, companyId))
     return { data: [], previousPeriodData: [] };
 

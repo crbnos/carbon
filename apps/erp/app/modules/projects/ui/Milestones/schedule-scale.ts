@@ -8,7 +8,7 @@ import {
   parseDate,
   startOfWeek
 } from "@internationalized/date";
-import { dayIndex } from "../Elements/timeline-geometry";
+import { dayIndex } from "~/modules/projects/ui/Elements/timeline-geometry";
 
 /** The Schedule's zoom: the bottom header row shows weeks, months or quarters. */
 export const scheduleScales = ["week", "month", "quarter"] as const;

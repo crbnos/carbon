@@ -96,6 +96,7 @@
     "@carbon/content": "workspace:*",
     "@carbon/database": "workspace:*",
     "@carbon/env": "workspace:*",
+    "@carbon/errors": "workspace:*",
     "@carbon/files": "workspace:*",
     "@carbon/kv": "workspace:*",
     "@carbon/lib": "workspace:*",

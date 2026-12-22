@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getMountIntegration,
   readMountNcConfig,
@@ -25,9 +26,10 @@ export const config = {
 /** POST — send one issue to Mount again after its send failed. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "quality.issues": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Quality.Issues.Edit
+  );
   const { id } = params;
   if (!id) return data({ error: "Issue not found" }, { status: 404 });
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -61,6 +62,7 @@ import {
   type DrawerPlannedOrder
 } from "~/modules/production/production.utils";
 import type { PlanningAction } from "~/modules/production/types";
+import type { ProductionPlanningItem } from "~/modules/production/types";
 import {
   draftsOfRefusedOrders,
   openNewSupplyActions,
@@ -93,7 +95,6 @@ import type { action as mrpAction } from "~/routes/api+/mrp";
 import type { action as bulkUpdateAction } from "~/routes/x+/production+/planning.update";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import type { ProductionPlanningItem } from "../../types";
 import { ProductionPlanningOrderDrawer } from "./ProductionPlanningOrderDrawer";
 
 /** A grid row with its persisted MRP worklist, rendered as the
@@ -202,9 +203,9 @@ const ProductionPlanningTable = ({
   );
 
   // ── Planning actions (the MRP worklist) ──────────────────────────────────
-  const canUpdateActions = permissions.has({
-    "production.materialPlanning": "Edit"
-  });
+  const canUpdateActions = permissions.has(
+    Permissions.Production.MaterialPlanning.Edit
+  );
   const canApplyActions = permissions.has(applyPlanningActionsPermission);
   const actionTypeOptions = usePlanningActionTypeOptions("Make");
   const [people] = usePeople();
@@ -323,7 +324,7 @@ const ProductionPlanningTable = ({
   });
 
   const isDisabled =
-    !permissions.has({ "production.materialPlanning": "Create" }) ||
+    !permissions.has(Permissions.Production.MaterialPlanning.Create) ||
     bulkUpdateFetcher.state !== "idle" ||
     mrpFetcher.state !== "idle" ||
     drafts.isReadingPlannedOrders;

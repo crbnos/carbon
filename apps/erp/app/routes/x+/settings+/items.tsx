@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { Hidden, Select, Submit, ValidatedForm, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
@@ -55,9 +56,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, companyId } = await authorize(request, {
-    "settings.items": "View"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Settings.Items.View
+  );
 
   const companySettings = await api.settings.getCompanySettings({});
   if (!companySettings.data)

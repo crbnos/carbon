@@ -18,8 +18,8 @@ import {
   RiProgress8Line
 } from "react-icons/ri";
 import { Link, useNavigate } from "react-router";
+import type { Opportunity } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { Opportunity } from "../../types";
 
 function getOpportunityStarted(opportunity: Opportunity, state: string) {
   switch (state) {

@@ -3,11 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.finishes": "View" });
+  const { api } = await authorize(request, Permissions.Parts.Finishes.View);
 
   if (!params.substanceId) {
     return data({ error: "Substance ID is required" }, { status: 400 });

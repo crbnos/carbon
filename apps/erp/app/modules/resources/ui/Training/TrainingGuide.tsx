@@ -18,9 +18,9 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { LuFileText, LuUpload } from "react-icons/lu";
 import { FileDropzone } from "~/components";
 import { useUser } from "~/hooks";
+import { trainingGuideKeyPrefix } from "~/modules/resources/resources.models";
 import type { action } from "~/routes/x+/training+/update";
 import { getPrivateUrl, path } from "~/utils/path";
-import { trainingGuideKeyPrefix } from "../../resources.models";
 
 const PdfViewer = lazy(
   () => import("~/modules/documents/ui/Documents/PdfViewer")

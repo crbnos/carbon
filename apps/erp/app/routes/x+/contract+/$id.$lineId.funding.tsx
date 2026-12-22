@@ -5,6 +5,7 @@
 import { assertIsPost, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -17,9 +18,10 @@ const logger = getLogger("erp", "contract-line-funding");
  *  terms of a billing line, on a Draft or Active contract. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, companyId } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
 
   const { lineId } = params;
   if (!lineId) throw new Error("Could not find lineId");

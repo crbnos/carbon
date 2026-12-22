@@ -11,11 +11,11 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { useState } from "react";
-import { UserSelect } from "../Selectors";
+import { UserSelect } from "~/components/Selectors";
 import type {
   IndividualOrGroup,
   UserSelectProps
-} from "../Selectors/UserSelect/types";
+} from "~/components/Selectors/UserSelect/types";
 
 export type UserProps = {
   name: string;

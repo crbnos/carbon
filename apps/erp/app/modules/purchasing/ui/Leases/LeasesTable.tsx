@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MenuIcon, MenuItem, useDisclosure } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -27,9 +28,12 @@ import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { useDateFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import {
+  leaseStatuses,
+  lesseeClassifications
+} from "~/modules/purchasing/purchasing.models";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { leaseStatuses, lesseeClassifications } from "../../purchasing.models";
 import LeaseStatus from "./LeaseStatus";
 import { useLesseeClassificationLabel } from "./LesseeClassificationBadge";
 import type { Lease } from "./types";
@@ -224,7 +228,7 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
     return (row: Lease) => (
       <>
         <MenuItem
-          disabled={!permissions.has({ "purchasing.leases": "View" })}
+          disabled={!permissions.has(Permissions.Purchasing.Leases.View)}
           onClick={() => {
             navigate(path.to.lease(row.id!));
           }}
@@ -234,7 +238,7 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
         </MenuItem>
         <MenuItem
           disabled={
-            !permissions.has({ "purchasing.leases": "Full" }) ||
+            !permissions.has(Permissions.Purchasing.Leases.Full) ||
             row.status !== "Draft"
           }
           destructive
@@ -261,7 +265,7 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
           left: ["leaseId"]
         }}
         primaryAction={
-          permissions.has({ "purchasing.leases": "Create" }) && (
+          permissions.has(Permissions.Purchasing.Leases.Create) && (
             <New label={t`Lease`} to={path.to.newLease} />
           )
         }

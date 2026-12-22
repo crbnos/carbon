@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -34,8 +35,8 @@ import {
 import PaymentTerm from "~/components/Form/PaymentTerm";
 import { usePermissions, useRouteData } from "~/hooks";
 import { salesInvoiceValidator } from "~/modules/invoicing/invoicing.models";
+import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
-import { isSalesInvoiceLocked } from "../../invoicing.models";
 
 type SalesInvoiceFormValues = z.infer<typeof salesInvoiceValidator>;
 
@@ -272,8 +273,8 @@ const SalesInvoiceForm = ({ initialValues }: SalesInvoiceFormProps) => {
             isDisabled={
               isEditing
                 ? isLocked ||
-                  !permissions.has({ "invoicing.salesInvoices": "Edit" })
-                : !permissions.has({ "invoicing.salesInvoices": "Create" })
+                  !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
+                : !permissions.has(Permissions.Invoicing.SalesInvoices.Create)
             }
           >
             <Trans>Save</Trans>

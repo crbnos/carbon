@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { PrintButton } from "@carbon/printing/ui";
 import type {
   TrackedEntityOption,
@@ -116,9 +117,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.pickingList?.pickingListId, "Picking List");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "mes.picking": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Mes.Picking.View
+  );
   const pickingListId = params.pickingListId!;
 
   const result = await getPickingListForExecution(

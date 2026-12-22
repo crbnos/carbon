@@ -4,7 +4,7 @@
 
 // OAuth 2.0 authorization-server rules shared by `/register` and `/authorize`.
 
-import { type Claims, holdsGate } from "@carbon/database/access";
+import { type Claims, holdsGate, Permissions } from "@carbon/database/access";
 
 // The only scope the MCP resource advertises (`/.well-known/oauth-protected-resource`).
 // A token carries no permissions of its own: every MCP call is gated on the
@@ -89,7 +89,7 @@ export async function companiesToAuthorize<
     employee.map(async (m) =>
       holdsGate(
         (await claimsOf(m.companyId)).permissions,
-        { "settings.apiKeys": "Edit" },
+        Permissions.Settings.ApiKeys.Edit,
         m.companyId
       )
     )

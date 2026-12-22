@@ -30,6 +30,11 @@ export interface RatelimitResponse {
   reset: number;
   /** Promise that resolves when all pending operations complete */
   pending: Promise<unknown>;
+  /**
+   * Redis did not answer, so nothing was counted and `success` is the fail-open
+   * default. A limit that must hold without Redis refuses on this.
+   */
+  unavailable?: true;
 }
 
 /**

@@ -32,18 +32,18 @@ import {
   Select,
   Submit
 } from "~/components/Form";
+import type { BuildFromPartSource } from "~/modules/projects/projects.models";
+import {
+  BUILD_FROM_PART_MAX_DEPTH,
+  buildFromPartValidator
+} from "~/modules/projects/projects.models";
+import { useSerialOptions } from "~/modules/projects/ui/Element/SerialSelect";
 import type {
   BuildFromPartPreview,
   BuildFromPartResult
 } from "~/routes/x+/project+/$projectId.elements.build";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { BuildFromPartSource } from "../../projects.models";
-import {
-  BUILD_FROM_PART_MAX_DEPTH,
-  buildFromPartValidator
-} from "../../projects.models";
-import { useSerialOptions } from "../Element/SerialSelect";
 import { ElementTypeIcon } from "./ElementTypeIcon";
 
 type ParentOption = {

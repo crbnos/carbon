@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,9 +17,10 @@ import FailureModeForm from "~/modules/resources/ui/FailureModes/FailureModeForm
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "resources.failureModes": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Resources.FailureModes.View
+  );
 
   const { failureModeId } = params;
   if (!failureModeId) throw notFound("failureModeId not found");

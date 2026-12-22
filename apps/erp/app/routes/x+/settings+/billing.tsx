@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { requireCompanyOwner } from "@carbon/auth/company.server";
+import { Permissions } from "@carbon/database/access";
 import {
   SelectControlled,
   Submit,
@@ -51,9 +52,10 @@ const transferOwnershipValidator = z.object({
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "settings.billing": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.Billing.View
+  );
   await requireCompanyOwner({ companyId, userId });
 
   // Get company plan and usage data for payment section

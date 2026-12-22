@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import {
   Badge,
@@ -87,7 +88,7 @@ const ContractInvoiceGrid = ({
   const contractId = contract.id!;
   const { currencyCode } = contract;
   const decimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canEdit = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const action = path.to.contractSchedule(contractId);
 
   // Every invoice with its rows, persisted or planned live.

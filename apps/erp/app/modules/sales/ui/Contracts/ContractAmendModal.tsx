@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import {
@@ -76,8 +77,6 @@ import {
   useQuantityFormatter
 } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
-import type { ContractAmendmentPreview } from "~/modules/sales/sales.service";
-import { type Item, useItems } from "~/stores";
 import {
   type contractAmendmentChangeValidator,
   contractAmendmentEffects,
@@ -93,7 +92,9 @@ import {
   customerContractTypes,
   isProjectBillingMethod,
   newContractLineBillingValues
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import type { ContractAmendmentPreview } from "~/modules/sales/sales.service";
+import { type Item, useItems } from "~/stores";
 import {
   ContractLineBillingFields,
   ProjectRevenueUpgrade,
@@ -1001,7 +1002,7 @@ const ContractAmendBody = ({
               !isValid ||
               isRefused ||
               needsUpgrade ||
-              !permissions.has({ "sales.serviceContracts": "Edit" })
+              !permissions.has(Permissions.Sales.ServiceContracts.Edit)
             }
           >
             <Trans>Amend</Trans>

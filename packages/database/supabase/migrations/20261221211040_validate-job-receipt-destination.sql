@@ -1,4 +1,4 @@
--- Forked from 20261221181749_job-receipt-holds-and-cost.sql.
+-- Forked from 20261221191749_job-receipt-holds-and-cost.sql.
 CREATE OR REPLACE FUNCTION util.receive_job_output(p_job_id text, p_quantity_complete numeric, p_storage_unit_id text, p_location_id text, p_company_id text, p_user_id text, p_worked_unit_ids text[], p_complete_job boolean DEFAULT true)
  RETURNS void
  LANGUAGE plpgsql

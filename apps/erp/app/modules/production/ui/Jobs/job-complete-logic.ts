@@ -12,9 +12,12 @@
 // database always agree on which units a completion takes.
 
 import { round } from "@carbon/database/precision";
-import type { JobReceiptTracking, JobSerialUnit } from "../../types";
+import type {
+  JobReceiptTracking,
+  JobSerialUnit
+} from "~/modules/production/types";
 
-export type { JobSerialUnit } from "../../types";
+export type { JobSerialUnit } from "~/modules/production/types";
 
 /** What a job has received to inventory, from api+/production.job.$jobId.receipts. */
 export type JobReceiptSnapshot = {
@@ -28,7 +31,9 @@ export type JobReceiptSnapshot = {
   quantityReceivedToInventory: number;
   trackedEntityIds: string[];
   holds: Awaited<
-    ReturnType<typeof import("../../production.service").getJobReceiptHolds>
+    ReturnType<
+      typeof import("~/modules/production/production.service").getJobReceiptHolds
+    >
   >;
   /** The job's Consumed units that were booked out of stock (issued or shipped). */
   issuedTrackedEntityIds: string[];

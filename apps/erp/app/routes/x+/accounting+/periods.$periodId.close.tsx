@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -75,7 +76,7 @@ export const handle: Handle = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, userId, api } = await authorize(
     request,
-    { "accounting.accountingPeriods": "View" }
+    Permissions.Accounting.AccountingPeriods.View
   );
 
   const { periodId } = params;
@@ -202,7 +203,9 @@ export default function AccountingPeriodCloseRoute() {
   const reopenFetcher = useAction<typeof action>();
   const permissions = usePermissions();
   const isClosed = period?.closeStatus === "Closed";
-  const canReopen = permissions.has({ "accounting.accountingPeriods": "Full" });
+  const canReopen = permissions.has(
+    Permissions.Accounting.AccountingPeriods.Full
+  );
 
   const periodLabel =
     period && period.fiscalYear && period.periodNumber

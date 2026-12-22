@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useParams } from "react-router";
 import { DocumentPageHeader } from "~/components/DocumentPage";
 import { usePermissions, useRouteData } from "~/hooks";
@@ -30,7 +31,7 @@ const JournalEntryHeader = () => {
   // bar, which replaces the dock.
   const isDraft = journalEntry.status === "Draft";
   const showDraftActions =
-    isDraft && permissions.has({ "accounting.journalEntries": "Edit" });
+    isDraft && permissions.has(Permissions.Accounting.JournalEntries.Edit);
 
   return (
     <>

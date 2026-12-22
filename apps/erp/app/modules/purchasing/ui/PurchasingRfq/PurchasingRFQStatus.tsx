@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { PURCHASING_RFQ_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
-import type { purchasingRfqStatusType } from "../../purchasing.models";
+import type { purchasingRfqStatusType } from "~/modules/purchasing/purchasing.models";
 
 type PurchasingRFQStatusProps = {
   status?: (typeof purchasingRfqStatusType)[number] | null;

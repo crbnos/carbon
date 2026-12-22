@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,7 +47,7 @@ export function useCreate(): CreateLink[] {
 
   const result = useMemo(() => {
     const links: CreateLink[] = [];
-    if (permissions.has({ "parts.parts": "Create" })) {
+    if (permissions.has(Permissions.Parts.Parts.Create)) {
       links.push({
         name: t`Part`,
         to: path.to.newPart,
@@ -55,7 +56,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "quality.issues": "Create" })) {
+    if (permissions.has(Permissions.Quality.Issues.Create)) {
       links.push({
         name: t`Issue`,
         to: path.to.newIssue,
@@ -64,7 +65,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "production.jobs": "Create" })) {
+    if (permissions.has(Permissions.Production.Jobs.Create)) {
       links.push({
         name: t`Job`,
         to: path.to.newJob,
@@ -73,7 +74,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "production.batches": "Edit" })) {
+    if (permissions.has(Permissions.Production.Batches.Edit)) {
       links.push({
         name: t`Batch`,
         to: path.to.newOperationBatch,
@@ -82,7 +83,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "inventory.pickingLists": "Create" })) {
+    if (permissions.has(Permissions.Inventory.PickingLists.Create)) {
       links.push({
         name: t`Picking List`,
         to: path.to.pickingSchedule,
@@ -103,7 +104,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "resources.dispatches": "Create" })) {
+    if (permissions.has(Permissions.Resources.Dispatches.Create)) {
       links.push({
         name: t`Maintenance`,
         to: path.to.newMaintenanceDispatch,
@@ -112,7 +113,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "purchasing.purchaseOrders": "Create" })) {
+    if (permissions.has(Permissions.Purchasing.PurchaseOrders.Create)) {
       links.push({
         name: t`Purchase Order`,
         to: path.to.newPurchaseOrder,
@@ -121,7 +122,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "purchasing.suppliers": "Create" })) {
+    if (permissions.has(Permissions.Purchasing.Suppliers.Create)) {
       links.push({
         name: t`Supplier`,
         to: path.to.newSupplier,
@@ -130,7 +131,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "sales.customers": "Create" })) {
+    if (permissions.has(Permissions.Sales.Customers.Create)) {
       links.push({
         name: t`Customer`,
         to: path.to.newCustomer,
@@ -157,7 +158,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "service.jobs": "Create" })) {
+    if (permissions.has(Permissions.Service.Jobs.Create)) {
       links.push({
         name: t`Service Job`,
         to: path.to.newServiceJob,
@@ -166,7 +167,7 @@ export function useCreate(): CreateLink[] {
       });
     }
 
-    if (permissions.has({ "users.accounts": "Create" })) {
+    if (permissions.has(Permissions.Users.Accounts.Create)) {
       links.push({
         name: t`Employee`,
         to: path.to.newEmployee,

@@ -6,7 +6,7 @@ import Dagre from "@dagrejs/dagre";
 import type {
   ProjectElementLinkType,
   ProjectElementType
-} from "../../../projects.models";
+} from "~/modules/projects/projects.models";
 
 export const CARD_WIDTH = 256;
 export const CARD_HEIGHT = 100;

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { equals } from "@carbon/database/precision";
 import { Button, RecordOutlet, useDisclosure } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -30,9 +31,10 @@ import { path } from "~/utils/path";
  *  from its page and changed with Amend. A project contract has no Revenue
  *  step, so a link to it lands on Review. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -179,7 +181,7 @@ export default function ContractSetupRoute() {
                       !hasLines ||
                       !isBalanced ||
                       hasBlockingGap ||
-                      !permissions.has({ "sales.serviceContracts": "Edit" })
+                      !permissions.has(Permissions.Sales.ServiceContracts.Edit)
                     }
                     onClick={confirm.onOpen}
                   >

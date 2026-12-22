@@ -23,9 +23,12 @@ import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
 import { Recipients, SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import { supplierQuoteFinalizeValidator } from "~/modules/purchasing/purchasing.models";
+import type {
+  SupplierQuote,
+  SupplierQuoteLine
+} from "~/modules/purchasing/types";
 import { path } from "~/utils/path";
-import { supplierQuoteFinalizeValidator } from "../../purchasing.models";
-import type { SupplierQuote, SupplierQuoteLine } from "../../types";
 import SupplierFilesPicker from "./SupplierFilesPicker";
 
 type SupplierQuoteSendModalProps = {

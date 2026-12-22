@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import {
   Card,
@@ -58,7 +59,7 @@ const ShipmentNotes = ({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {permissions.has({ "inventory.stockTransfers": "Edit" }) ? (
+          {permissions.has(Permissions.Inventory.StockTransfers.Edit) ? (
             <Editor
               label={t`Stock Transfer Notes`}
               initialValue={(notes ?? {}) as JSONContent}

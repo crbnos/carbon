@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { storage } from "@carbon/files";
 import { registerReactPdfWorker } from "@carbon/files/pdf/worker";
 import { useAction } from "@carbon/query";
@@ -25,9 +26,9 @@ import {
   usePaneResize
 } from "@carbon/react";
 import { ModelUploadPreview } from "@carbon/viewer/model-upload-preview";
-import { useLingui } from "@lingui/react/macro";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
+import { useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -162,7 +163,7 @@ export default function InspectionDocumentEditor({
   // Active and Archived versions are what lots were inspected against.
   const isLocked = status !== "Draft";
   const canUpdate =
-    permissions.has({ "quality.inspectionPlans": "Edit" }) && !isLocked;
+    permissions.has(Permissions.Quality.InspectionPlans.Edit) && !isLocked;
   const [items] = useItems();
   const deleteDisclosure = useDisclosure();
   // A model plan: the characteristic whose PMI item the model shows.

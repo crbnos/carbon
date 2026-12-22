@@ -29,11 +29,11 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useState } from "react";
 import { LuCircleCheck, LuFile, LuTriangleAlert } from "react-icons/lu";
+import FileDropzone from "#/components/FileDropzone";
 import { useUser } from "#/hooks";
 import type { BatchStep } from "#/services/operations.service";
 import { usePeople } from "#/stores";
 import { path } from "#/utils/path";
-import FileDropzone from "../../FileDropzone";
 import { useMeasurementLimits } from "./Step";
 
 // How a step type is captured in the grid: a typed cell per job (values differ

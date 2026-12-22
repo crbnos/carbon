@@ -33,6 +33,7 @@ import {
 } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { createLease } from "@tests/helpers/lease";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -1359,30 +1360,40 @@ test("a company loads open AR, AP and a partial payment today and enables accoun
   ]).toEqual([60, 40, 60, 0]);
 });
 
-test("a caller without Edit on Journal Entries posts today, and not on a past date", async ({
-  company,
-  as
-}) => {
-  const caller = as.apiKey({
-    "invoicing.salesInvoices": ["view", "update"]
-  });
-  const invoiceId = await drafts.salesInvoice(company);
-  const refused = await operations.postSalesInvoice(caller, {
-    invoiceId,
-    postingDate: POSTED
-  });
-  expect(refused).toBeRefused({ status: 403 });
-  // The refused post gives the claim back.
-  expect((await datesOf(company, "salesInvoice", invoiceId)).status).toBe(
-    "Draft"
-  );
+// Each post's refusal must come back as the 403 naming the page, not a 500.
+test.for([
+  {
+    table: "salesInvoice",
+    page: "invoicing.salesInvoices",
+    draft: drafts.salesInvoice,
+    post: operations.postSalesInvoice
+  },
+  {
+    table: "purchaseInvoice",
+    page: "invoicing.purchaseInvoices",
+    draft: drafts.purchaseInvoice,
+    post: operations.postPurchaseInvoice
+  }
+] as const)(
+  "a caller without Edit on Journal Entries posts a $table today, and not on a past date",
+  async ({ table, page, draft, post }, { company, as }) => {
+    const caller = as.apiKey({ [page]: ["view", "update"] });
+    const invoiceId = await draft(company);
+    const refused = await post(caller, { invoiceId, postingDate: POSTED });
+    expect(refused).toBeRefused({
+      status: 403,
+      reason: needsAccess("accounting.journalEntries", "Edit")
+    });
+    // The refused post gives the claim back.
+    expect((await datesOf(company, table, invoiceId)).status).toBe("Draft");
 
-  const posted = await operations.postSalesInvoice(caller, { invoiceId });
-  expect(posted).toBeOk();
-  expect((await datesOf(company, "salesInvoice", invoiceId)).postingDate).toBe(
-    company.today
-  );
-});
+    const posted = await post(caller, { invoiceId });
+    expect(posted).toBeOk();
+    expect((await datesOf(company, table, invoiceId)).postingDate).toBe(
+      company.today
+    );
+  }
+);
 
 test("each operation passes its posting date to the posting", async ({
   company,

@@ -116,10 +116,7 @@ export type MrpResult = { success: true; skipped: boolean };
  */
 export type MrpDeps = {
   /** Whether the company has PLANNING_GROUPS (`companyHasFeature`). */
-  companyHasPlanningGroups: (
-    client: SupabaseClient<Database>,
-    companyId: string
-  ) => Promise<boolean>;
+  companyHasPlanningGroups: (companyId: string) => Promise<boolean>;
   /** The peg writer, run in the planning-action transaction. */
   writeGroupPegs: WriteGroupPegs;
 };
@@ -615,7 +612,7 @@ async function loadMrpInputs(
   // segment exists. The plan is read only when the company has a group.
   const planningGroupsEnabled =
     planningGroupRows.length > 0 &&
-    (await companyHasPlanningGroups(deps, client, companyId));
+    (await companyHasPlanningGroups(deps, companyId));
   const activeGroupIds = new Set(
     planningGroupRows.filter((group) => group.active).map((group) => group.id)
   );
@@ -1023,12 +1020,11 @@ async function writeMrpPlan(
  */
 async function companyHasPlanningGroups(
   deps: MrpDeps | undefined,
-  client: SupabaseClient<Database>,
   companyId: string
 ): Promise<boolean> {
   if (!deps) return false;
   try {
-    return await deps.companyHasPlanningGroups(client, companyId);
+    return await deps.companyHasPlanningGroups(companyId);
   } catch (err) {
     logger.warning("could not read the planning groups feature", {
       companyId,

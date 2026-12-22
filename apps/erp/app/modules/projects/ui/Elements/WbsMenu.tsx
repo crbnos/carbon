@@ -38,8 +38,8 @@ import {
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Confirm } from "~/components/Modals";
+import type { WbsCsvResult } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";
-import type { WbsCsvResult } from "../../projects.models";
 
 type ImportResponse = {
   success: boolean;

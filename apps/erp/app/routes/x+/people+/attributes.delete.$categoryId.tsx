@@ -5,13 +5,17 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { deleteAttributeCategory } from "~/modules/people/people.service";
 import { path } from "~/utils/path";
 
 export async function action({ request, params }: LoaderFunctionArgs) {
-  const { client } = await authorize(request, { "people.attributes": "Edit" });
+  const { client } = await authorize(
+    request,
+    Permissions.People.Attributes.Edit
+  );
 
   const { categoryId } = params;
   if (!categoryId) {

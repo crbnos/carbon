@@ -11,10 +11,10 @@ import {
   type Result
 } from "@carbon/database/postgrest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Cursor, Paging } from "../cursor";
-import { toPage } from "../cursor";
-import type { Filter, Sort } from "../query";
-import { getGenericQueryFilters } from "../query";
+import type { Cursor, Paging } from "~/utils/cursor";
+import { toPage } from "~/utils/cursor";
+import type { Filter, Sort } from "~/utils/query";
+import { getGenericQueryFilters } from "~/utils/query";
 import { accountingLists } from "./accounting.server";
 import { documentsLists } from "./documents.server";
 import {
@@ -299,7 +299,7 @@ type ParamReader = string | ((params: URLSearchParams) => unknown);
  * ```ts
  * export const salesOrdersList = searchList({
  *   key: "sales-orders",
- *   gate: { "sales.salesOrders": "View" },
+ *   gate: Permissions.Sales.SalesOrders.View,
  *   paging: SALES_ORDERS_PAGING,
  *   service: getSalesOrders,
  *   params: { status: "status", customerId: "customerId" }

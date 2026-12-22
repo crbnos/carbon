@@ -189,7 +189,7 @@ test("the rate run computes YTD Actual rates through the cascade and writes the 
   });
 
   const run = () =>
-    computeIndirectRates(db, {} as never, {
+    computeIndirectRates(db, {
       companyId,
       userId: USER,
       accountingPeriodId: id("period")

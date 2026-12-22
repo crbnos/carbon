@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
-import type { LineagePayload } from "../utils";
+import type { LineagePayload } from "~/modules/inventory/ui/Traceability/utils";
 
 type ExpandDirection = "up" | "down" | "both";
 

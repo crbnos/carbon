@@ -39,7 +39,7 @@ cd apps/erp && pnpm exec vitest list app/modules/people
 - Title and role — `employeeJob.title` is free text. `userToCompany.role` says whether the user is an employee, customer or supplier.
 - Shift — a schedule at one location: start and end times and a flag per weekday. `employeeShift` is each person's standing shift.
 - Holiday — a day the company does not work. The scheduler closes every work center that is not `alwaysOn` and treats every person as absent.
-- Timecard — attendance: `timeCardEntry` rows from clocking in and out. A timesheet is hours charged to a project or job, and belongs to projects.
+- Timecard — attendance: `timeCardEntry` rows from clocking in and out. Read only on Timecards or by the person (`privateReads`), as `payrollPeriodTotal` is on Payroll Totals. A timesheet is hours charged to a project or job, and belongs to projects.
 - Attribute — a custom field on an employee: category, attribute, then a value per user in `userAttributeValue`.
 - Contact — a person at a customer or supplier. Not an employee.
 

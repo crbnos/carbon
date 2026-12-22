@@ -5,7 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { Badge, Button, ClientOnly, cn, useDebounce } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
@@ -144,7 +144,7 @@ export const handle: Handle = {
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, userId, permissions, api } = await authorize(
     request,
-    { "production.forecast": "View" }
+    Permissions.Production.Forecast.View
   );
 
   const url = new URL(request.url);
@@ -523,7 +523,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
           }),
       // Qualifications are readable with resources view only; without it the
       // list would read as "nobody is qualified", so it is left out.
-      holdsGate(permissions, { "resources.abilities": "View" }, companyId)
+      holdsGate(permissions, Permissions.Resources.Abilities.View, companyId)
         ? getQualifiedPeopleByProcess(client, companyId, {
             processIds: unschedulableProcessIds,
             fromDate: toCalendarDate(now(timeZone)).toString()

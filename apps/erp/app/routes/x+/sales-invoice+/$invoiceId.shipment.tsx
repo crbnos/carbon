@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -27,9 +28,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!invoiceId) throw new Error("Could not find invoiceId");
 
   // Check if SI is locked
-  const { client: viewClient } = await authorize(request, {
-    "invoicing.salesInvoices": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.View
+  );
 
   const invoice = await getSalesInvoice(viewClient, invoiceId);
   if (invoice.error) {
@@ -46,9 +48,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked sales invoice. Reopen it first."
   });
 
-  const { client, companyId, userId } = await authorize(request, {
-    "invoicing.salesInvoices": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(salesInvoiceShipmentValidator).validate(

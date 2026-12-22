@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Card,
@@ -48,9 +49,9 @@ export function GoodsInStorageCard({
   storageUnits: GoodsInStorageUnit[];
 }) {
   const { t } = useLingui();
-  const canEditLocations = usePermissions().has({
-    "resources.locations": "Edit"
-  });
+  const canEditLocations = usePermissions().has(
+    Permissions.Resources.Locations.Edit
+  );
   const fetcher = useAction({
     onSuccess: ({ data }) => {
       if (data?.locationGoodsInStorage) {

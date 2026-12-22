@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getQuoteDisplayId } from "@carbon/documents/utils";
 import { DatePicker, InputControlled, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
@@ -39,12 +40,12 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { isQuoteLocked } from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import type { action } from "~/routes/x+/items+/update";
 import type { action as exchangeRateAction } from "~/routes/x+/quote+/$quoteId.exchange-rate";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isQuoteLocked } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 const QuoteProperties = () => {
   const { t } = useLingui();
@@ -111,7 +112,7 @@ const QuoteProperties = () => {
       : routeData?.quote?.assignee;
   const permissions = usePermissions();
 
-  const canUpdate = permissions.has({ "sales.quotes": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.Quotes.Edit);
   const isLocked = isQuoteLocked(routeData?.quote?.status);
   const isDisabled = !canUpdate || isLocked;
 

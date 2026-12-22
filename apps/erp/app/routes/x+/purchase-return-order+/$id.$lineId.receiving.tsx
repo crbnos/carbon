@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -22,9 +23,10 @@ import { path } from "~/utils/path";
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "purchasing.returns": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Returns.Edit
+  );
 
   const { id: orderId, lineId } = params;
   if (!orderId) throw notFound("Could not find orderId");

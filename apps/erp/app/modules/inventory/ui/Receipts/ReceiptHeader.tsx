@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useRuleViolations } from "@carbon/ee/rules";
 import {
   Badge,
@@ -116,7 +117,7 @@ const ReceiptHeader = () => {
   const putAwayReadyCount = routeData?.putAwayReadyCount ?? 0;
   const putAwayTransfers = routeData?.putAwayTransfers ?? [];
   const canPutAway =
-    permissions.has({ "inventory.stockTransfers": "Create" }) &&
+    permissions.has(Permissions.Inventory.StockTransfers.Create) &&
     permissions.is("employee");
   const putAwayRules = useRuleViolations({
     action: path.to.receiptPutAway(receiptId)
@@ -135,9 +136,9 @@ const ReceiptHeader = () => {
     Boolean(receipt.sourceDocumentId) &&
     !isInvoiced &&
     !isVoided &&
-    permissions.has({ "invoicing.purchaseInvoices": "View" });
+    permissions.has(Permissions.Invoicing.PurchaseInvoices.View);
   const canInvoice =
-    isPosted && permissions.has({ "invoicing.purchaseInvoices": "Create" });
+    isPosted && permissions.has(Permissions.Invoicing.PurchaseInvoices.Create);
   const isInvoicing =
     navigation.state !== "idle" &&
     navigation.location?.pathname === path.to.newPurchaseInvoice;
@@ -192,7 +193,7 @@ const ReceiptHeader = () => {
                 <DropdownMenuItem
                   disabled={
                     isInvoiced ||
-                    !permissions.has({ "inventory.receipts": "Edit" })
+                    !permissions.has(Permissions.Inventory.Receipts.Edit)
                   }
                   destructive
                   onClick={voidModal.onOpen}
@@ -206,7 +207,7 @@ const ReceiptHeader = () => {
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "inventory.receipts": "Full" }) ||
+                !permissions.has(Permissions.Inventory.Receipts.Full) ||
                 !permissions.is("employee")
               }
               destructive

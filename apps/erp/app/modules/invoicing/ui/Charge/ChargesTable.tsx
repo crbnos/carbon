@@ -21,8 +21,8 @@ import { Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
+import { chargeStatus, chargeType } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
-import { chargeStatus, chargeType } from "../../invoicing.models";
 import ChargeStatus from "./ChargeStatus";
 
 type ChargeRow = Database["public"]["Tables"]["charge"]["Row"];

@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useAction, useRevalidator } from "@carbon/query";
 import {
@@ -80,7 +81,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.instruction?.name, "Assembly Instruction");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "production.assemblies": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Production.Assemblies.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -177,9 +181,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.assemblies": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Production.Assemblies.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -238,7 +243,7 @@ export default function AssemblyInstructionRoute() {
 
   const isDisabled =
     instruction.status !== "Draft" ||
-    !permissions.has({ "production.assemblies": "Edit" });
+    !permissions.has(Permissions.Production.Assemblies.Edit);
 
   // Motion planning runs server-side and patches step motions when it lands
   // (the explorer polls while it runs). Until then the stored motions are
@@ -698,9 +703,9 @@ export default function AssemblyInstructionRoute() {
                         <span className="text-xs font-medium text-foreground">
                           {t`The part has a newer model than this instruction.`}
                         </span>
-                        {permissions.has({
-                          "production.assemblies": "Create"
-                        }) && (
+                        {permissions.has(
+                          Permissions.Production.Assemblies.Create
+                        ) && (
                           <Link
                             to={`${path.to.newAssemblyInstruction}?itemId=${instruction.itemId}`}
                             className="whitespace-nowrap text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
@@ -800,9 +805,9 @@ export default function AssemblyInstructionRoute() {
                             isLoading={retryFetcher.state !== "idle"}
                             isDisabled={
                               retryFetcher.state !== "idle" ||
-                              !permissions.has({
-                                "production.assemblies": "Edit"
-                              })
+                              !permissions.has(
+                                Permissions.Production.Assemblies.Edit
+                              )
                             }
                           >
                             Try again

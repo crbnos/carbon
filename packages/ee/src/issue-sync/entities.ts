@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import type { SyncedEntityType, SyncedField } from "./types";
 
 /**
@@ -45,7 +46,7 @@ export const syncedEntities: Record<SyncedEntityType, SyncedEntity> = {
     assigneeColumn: "assignee",
     dueDateColumn: "dueDate",
     fields: TASK_FIELDS,
-    permissions: { "quality.issues": "Edit" },
+    permissions: Permissions.Quality.Issues.Edit,
     detailPath: (parentId) => `/x/issue/${parentId}/details`
   },
   changeOrderActionTask: {
@@ -57,7 +58,7 @@ export const syncedEntities: Record<SyncedEntityType, SyncedEntity> = {
     assigneeColumn: "assignee",
     dueDateColumn: "dueDate",
     fields: TASK_FIELDS,
-    permissions: { "parts.changeNotices": "Edit" },
+    permissions: Permissions.Parts.ChangeNotices.Edit,
     detailPath: (parentId) => `/x/items/change-notice/${parentId}/details`
   },
   // Every element type links (Parameter included). Name and
@@ -78,7 +79,7 @@ export const syncedEntities: Record<SyncedEntityType, SyncedEntity> = {
       "priority",
       "dueDate"
     ],
-    permissions: { "projects.projects": "Edit" },
+    permissions: Permissions.Projects.Projects.Edit,
     detailPath: (projectId, id) => `/x/project/${projectId}/element/${id}`
   }
 };

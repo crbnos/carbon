@@ -4,6 +4,7 @@
 
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { withSplitParents } from "@carbon/lib/production/material-issue";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -15,9 +16,10 @@ import { zfd } from "zod-form-data";
  * smart-ordered for the TrackedEntityPicker. POST: pick/unpick a chosen lot.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "inventory.pickingLists": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Inventory.PickingLists.View
+  );
   const { lineId } = params;
   if (!lineId) throw new Response("Not found", { status: 404 });
 

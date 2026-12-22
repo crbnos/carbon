@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -15,8 +16,8 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { CustomerStatus } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { CustomerStatus } from "../../types";
 
 type CustomerStatusesTableProps = {
   data: CustomerStatus[];
@@ -81,7 +82,7 @@ const CustomerStatusesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "sales.statuses": "Full" })}
+              disabled={!permissions.has(Permissions.Sales.Statuses.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.deleteCustomerStatus(row.id)}?${params.toString()}`
@@ -104,7 +105,7 @@ const CustomerStatusesTable = memo(
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "sales.statuses": "Create" }) && (
+          permissions.has(Permissions.Sales.Statuses.Create) && (
             <New
               label={t`Customer Status`}
               to={`${path.to.newCustomerStatus}?${params.toString()}`}

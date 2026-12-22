@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,7 +17,7 @@ import MaterialFinishForm from "~/modules/items/ui/MaterialFinishes/MaterialFini
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.finishes": "View" });
+  const { api } = await authorize(request, Permissions.Parts.Finishes.View);
 
   const { id } = params;
   if (!id) throw notFound("id not found");
@@ -40,9 +41,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "parts.finishes": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.Finishes.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

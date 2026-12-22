@@ -18,6 +18,7 @@ const logger = getLogger("mes", "model", "optimize-cancel");
  * cancels the assembler job so the waiting Inngest run fails non-retriably.
  */
 export async function action({ request }: ActionFunctionArgs) {
+  // `{}`, as `model.reoptimize`: the system write only stamps a model the caller's RLS read found.
   const { client, companyId } = await authorize(request, {});
 
   const formData = await request.formData();
@@ -45,6 +46,7 @@ export async function action({ request }: ActionFunctionArgs) {
       optimizeError: "Cancelled by user"
     })
     .eq("id", modelUploadId)
+    .eq("companyId", companyId)
     .in("optimizeStatus", ["Queued", "Processing"])
     .select("id");
 

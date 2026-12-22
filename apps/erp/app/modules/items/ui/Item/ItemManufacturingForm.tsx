@@ -25,8 +25,8 @@ import {
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 
+import { itemManufacturingValidator } from "~/modules/items/items.models";
 import type { action } from "~/routes/x+/part+/$itemId.details";
-import { itemManufacturingValidator } from "../../items.models";
 
 type ItemManufacturingFormProps = {
   initialValues: z.infer<typeof itemManufacturingValidator>;

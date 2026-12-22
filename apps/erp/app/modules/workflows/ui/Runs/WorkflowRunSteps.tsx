@@ -7,19 +7,19 @@ import { topologicalNodeOrder } from "@carbon/ee/workflows";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
-import type { WorkflowRunStep } from "../../workflows.service";
-import { MAX_RUN_STEPS } from "../../workflows.utils";
-import { useWorkflowLabel } from "../Builder/catalog";
+import { useWorkflowLabel } from "~/modules/workflows/ui/Builder/catalog";
 import {
   actionInputLabelKey,
   operationInputLabelKey,
   outputLabel
-} from "../Builder/labelKeys";
+} from "~/modules/workflows/ui/Builder/labelKeys";
 import {
   humanizeField,
   metaForNodeType,
   NODE_KIND_META
-} from "../Builder/nodes/meta";
+} from "~/modules/workflows/ui/Builder/nodes/meta";
+import type { WorkflowRunStep } from "~/modules/workflows/workflows.service";
+import { MAX_RUN_STEPS } from "~/modules/workflows/workflows.utils";
 import { ConditionDetail } from "./ConditionDetail";
 import { DataDetail } from "./DataDetail";
 import { StepStatus } from "./RunStatus";

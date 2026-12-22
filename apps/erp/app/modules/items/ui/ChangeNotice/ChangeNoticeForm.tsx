@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Combobox,
   DatePicker,
@@ -40,12 +41,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   changeNoticePriority,
   changeNoticeValidator
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import ChangeNoticePriority from "./ChangeNoticePriority";
 
 type ChangeNoticeFormValues = z.infer<typeof changeNoticeValidator>;
@@ -138,8 +139,8 @@ const ChangeNoticeForm = ({
       withBlocker={false}
       isDisabled={
         isEditing
-          ? !permissions.has({ "parts.changeNotices": "Edit" })
-          : !permissions.has({ "parts.changeNotices": "Create" })
+          ? !permissions.has(Permissions.Parts.ChangeNotices.Edit)
+          : !permissions.has(Permissions.Parts.ChangeNotices.Create)
       }
     >
       <Trans>Save</Trans>

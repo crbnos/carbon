@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { ComboboxProps } from "@carbon/form";
 import { Combobox, CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
@@ -36,7 +37,7 @@ const PaymentTerm = (props: PaymentTermSelectProps) => {
     onCreate: () => create.open("")
   });
 
-  return permissions.has({ "accounting.paymentTerms": "Create" }) ? (
+  return permissions.has(Permissions.Accounting.PaymentTerms.Create) ? (
     <>
       <CreatableCombobox
         ref={triggerRef}

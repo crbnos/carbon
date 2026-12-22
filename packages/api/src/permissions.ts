@@ -11,11 +11,7 @@ import {
   placeOf,
   widenReads
 } from "@carbon/database/access";
-import {
-  ForbiddenRefusal,
-  NotFoundRefusal,
-  ValidationRefusal
-} from "./refusal";
+import { ForbiddenError, NotFoundError, ValidationError } from "@carbon/errors";
 
 export type { GateLevel };
 
@@ -28,12 +24,12 @@ export type { GateLevel };
  * lists that are the same for everyone (countries, currency codes), which a
  * user being onboarded reads before they have a company.
  */
-export type Permissions = PageGate | "system" | "employee" | "authenticated";
+export type Permission = PageGate | "system" | "employee" | "authenticated";
 
 /** One permission per value of a string field. Data, so the API manifest can read it. */
 type KeyedRule<I> = {
   [K in keyof I & string]: I[K] extends string
-    ? { by: K; rules: Record<I[K], Permissions> }
+    ? { by: K; rules: Record<I[K], Permission> }
     : never;
 }[keyof I & string];
 
@@ -79,13 +75,14 @@ export type RowSpec = {
 };
 
 export type PermissionRule<I> =
-  | Permissions
+  | Permission
   | KeyedRule<I>
   | AnyOfGate
+  | readonly PageGate[]
   | RowRule<I>;
 
-/** What a gate checks against the actor. */
-export type Requirement = Permissions | AnyOfGate;
+/** What a gate checks against the actor: a `Permissions.some` is any one of its gates. */
+export type Requirement = Permission | AnyOfGate | readonly PageGate[];
 
 /** A row rule with the ids its input names: the rows decide, once read. */
 export type RowsToRead = { row: RowSpec; ids: string[] };
@@ -209,14 +206,14 @@ export function readGate<R>(rule: R): R {
 
 /**
  * What `rule` requires for `input`, or the rows that decide it. A keyed rule
- * throws `ValidationRefusal` (400) naming its field when the value has no rule
+ * throws `ValidationError` (400) naming its field when the value has no rule
  * of its own: the caller sent something the operation does not accept, which
  * is not a 403. A row rule does the same when its field holds no id.
  */
 export function resolvePermissions<I>(
-  rule: Permissions | KeyedRule<I>,
+  rule: Permission | KeyedRule<I>,
   input: I
-): Permissions;
+): Permission;
 export function resolvePermissions<I>(
   rule: PermissionRule<I>,
   input: I
@@ -236,7 +233,7 @@ export function resolvePermissions<I>(
       ids.length === 0 ||
       !ids.every((id) => typeof id === "string")
     ) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Invalid input — ${row.id}: expected an id or a list of ids`
       });
     }
@@ -246,12 +243,12 @@ export function resolvePermissions<I>(
     const value = (input as Record<string, unknown> | null | undefined)?.[
       rule.by
     ];
-    const rules = rule.rules as Record<string, Permissions>;
+    const rules = rule.rules as Record<string, Permission>;
     // Own keys only: an inherited one ("constructor") must not resolve.
     if (typeof value === "string" && Object.hasOwn(rules, value)) {
-      return rules[value] as Permissions;
+      return rules[value] as Permission;
     }
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Invalid input — ${rule.by}: expected one of ${Object.keys(rules).join(", ")}`
     });
   }
@@ -261,8 +258,8 @@ export function resolvePermissions<I>(
 /**
  * What the rows a row rule read require: each row's first matching case,
  * all of them together. `rows` carry the source row's `id` and the case
- * columns of the last table. An id with no row is `NotFoundRefusal`; a row no
- * case matches is `ForbiddenRefusal` (an item type no page owns).
+ * columns of the last table. An id with no row is `NotFoundError`; a row no
+ * case matches is `ForbiddenError` (an item type no page owns).
  */
 export function requirementOfRows(
   { row, ids }: RowsToRead,
@@ -273,14 +270,14 @@ export function requirementOfRows(
   for (const id of ids) {
     const found = byId.get(id);
     if (!found)
-      throw new NotFoundRefusal({ message: `${row.from} ${id} was not found` });
+      throw new NotFoundError({ message: `${row.from} ${id} was not found` });
     const match = row.cases.find((rowCase) =>
       rowCase.equals === undefined
         ? found[rowCase.column] != null
         : found[rowCase.column] === rowCase.equals
     );
     if (!match)
-      throw new ForbiddenRefusal({ message: "Insufficient permissions" });
+      throw new ForbiddenError({ message: "Insufficient permissions" });
     for (const [page, level] of Object.entries(match.then) as [
       string,
       GateLevel

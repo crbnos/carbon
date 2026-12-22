@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -42,9 +43,12 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
+import {
+  consumableValidator,
+  itemTrackingTypes
+} from "~/modules/items/items.models";
+import ItemStorageFields from "~/modules/items/ui/Item/ItemStorageFields";
 import { path } from "~/utils/path";
-import { consumableValidator, itemTrackingTypes } from "../../items.models";
-import ItemStorageFields from "../Item/ItemStorageFields";
 
 type ConsumableFormProps = {
   initialValues: z.infer<typeof consumableValidator> & { tags: string[] };
@@ -223,8 +227,8 @@ const ConsumableForm = ({
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={
                   isEditing
-                    ? !permissions.has({ "parts.consumables": "Edit" })
-                    : !permissions.has({ "parts.consumables": "Create" })
+                    ? !permissions.has(Permissions.Parts.Consumables.Edit)
+                    : !permissions.has(Permissions.Parts.Consumables.Create)
                 }
               >
                 <Trans>Save</Trans>

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { SINGLE_TENANT } from "@carbon/env";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
@@ -12,7 +13,7 @@ import { apiKeyValidator } from "~/modules/settings/settings.models";
 import { ApiKeyForm } from "~/modules/settings/ui";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "settings.apiKeys": "Edit" });
+  await authorize(request, Permissions.Settings.ApiKeys.Edit);
 
   return { canSetRateLimit: SINGLE_TENANT };
 }

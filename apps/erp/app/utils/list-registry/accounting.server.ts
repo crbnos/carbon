@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { RunType } from "@carbon/database/run-type";
 import {
   DEPRECIATION_RUNS_PAGING,
@@ -31,7 +32,7 @@ import { resolveCompanyGroupId, searchList } from "./index.server";
 
 export const journalEntriesList = searchList({
   key: "journal-entries",
-  gate: { "accounting.journalEntries": "View" },
+  gate: Permissions.Accounting.JournalEntries.View,
   paging: JOURNAL_ENTRIES_PAGING,
   service: getJournalEntries,
   params: { status: "status" }
@@ -39,7 +40,7 @@ export const journalEntriesList = searchList({
 
 export const fixedAssetsList = searchList({
   key: "fixed-assets",
-  gate: { "accounting.assets": "View" },
+  gate: Permissions.Accounting.Assets.View,
   paging: FIXED_ASSETS_PAGING,
   service: getFixedAssets,
   params: { status: "status" }
@@ -47,21 +48,21 @@ export const fixedAssetsList = searchList({
 
 export const assetClassesList = searchList({
   key: "asset-classes",
-  gate: { "accounting.assetClasses": "View" },
+  gate: Permissions.Accounting.AssetClasses.View,
   paging: FIXED_ASSET_CLASSES_PAGING,
   service: getFixedAssetClasses
 });
 
 export const depreciationRunsList = searchList({
   key: "depreciation-runs",
-  gate: { "accounting.depreciation": "View" },
+  gate: Permissions.Accounting.Depreciation.View,
   paging: DEPRECIATION_RUNS_PAGING,
   service: getDepreciationRuns
 });
 
 export const fleetAssetsList = searchList({
   key: "fleet-assets",
-  gate: { "accounting.fleet": "View" },
+  gate: Permissions.Accounting.Fleet.View,
   paging: FLEET_ASSETS_PAGING,
   service: getFleetAssets,
   params: { fleetStatus: "fleetStatus" }
@@ -69,7 +70,7 @@ export const fleetAssetsList = searchList({
 
 export const dimensionsList = {
   key: "accounting-dimensions",
-  gate: { "accounting.dimensions": "View" },
+  gate: Permissions.Accounting.Dimensions.View,
   ...DIMENSIONS_PAGING,
   query: async (client, companyId, context) => {
     const { companyGroupId, error } = await resolveCompanyGroupId(
@@ -92,7 +93,7 @@ export const dimensionsList = {
 
 export const intercompanyTransactionsList = {
   key: "intercompany-transactions",
-  gate: { "accounting.intercompany": "View" },
+  gate: Permissions.Accounting.Intercompany.View,
   ...INTERCOMPANY_TRANSACTIONS_PAGING,
   query: async (client, companyId, context) => {
     const { companyGroupId, error } = await resolveCompanyGroupId(
@@ -115,7 +116,7 @@ export const intercompanyTransactionsList = {
 
 export const paymentTermsList = searchList({
   key: "payment-terms",
-  gate: { "accounting.paymentTerms": "View" },
+  gate: Permissions.Accounting.PaymentTerms.View,
   paging: PAYMENT_TERMS_PAGING,
   service: getPaymentTerms
 });
@@ -142,14 +143,14 @@ function periodRunsQuery(type: RunType) {
 
 export const revenueRecognitionRunsList = {
   key: "revenue-recognition-runs",
-  gate: { "accounting.revenueRecognition": "View" },
+  gate: Permissions.Accounting.RevenueRecognition.View,
   ...PERIOD_RUNS_PAGING,
   query: periodRunsQuery("Revenue Recognition")
 } satisfies ListDefinition;
 
 export const leaseRunsList = {
   key: "lease-runs",
-  gate: { "accounting.leases": "View" },
+  gate: Permissions.Accounting.Leases.View,
   ...PERIOD_RUNS_PAGING,
   query: periodRunsQuery("Lease")
 } satisfies ListDefinition;

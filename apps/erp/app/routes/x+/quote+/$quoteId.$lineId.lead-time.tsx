@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { runQuoteLeadTimeWhatIf } from "@carbon/planning";
 import type { ActionFunctionArgs } from "react-router";
@@ -19,9 +20,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   // Read-only capable-to-promise what-if — nothing is persisted, so `view` is
   // sufficient (same reasoning as $jobId.expedite.tsx).
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.quotes": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.Quotes.View
+  );
 
   const { quoteId, lineId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");

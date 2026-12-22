@@ -24,9 +24,15 @@ import { LuBoxes, LuChevronDown, LuFileText, LuPlus } from "react-icons/lu";
 import { ActiveFilters, Filter } from "~/components/Table/components/Filter";
 import type { ColumnFilter } from "~/components/Table/components/Filter/types";
 import { useUrlParams } from "~/hooks";
+import type {
+  ProjectElementType,
+  ProjectLayout
+} from "~/modules/projects/projects.models";
+import {
+  projectElementTypes,
+  projectLayouts
+} from "~/modules/projects/projects.models";
 import { PROJECT_SHORTCUTS } from "~/shortcuts";
-import type { ProjectElementType, ProjectLayout } from "../../projects.models";
-import { projectElementTypes, projectLayouts } from "../../projects.models";
 import { ElementTypeIcon, useElementTypeLabels } from "./ElementTypeIcon";
 
 type ElementsHeaderProps = {

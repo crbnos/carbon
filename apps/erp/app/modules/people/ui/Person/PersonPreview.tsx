@@ -23,8 +23,8 @@ import { Avatar, DateTime } from "~/components";
 import { AuditLogDrawer } from "~/components/AuditLog";
 import { Enumerable } from "~/components/Enumerable";
 import { useRouteData, useUser } from "~/hooks";
+import type { EmployeeSummary } from "~/modules/people/types";
 import { path } from "~/utils/path";
-import type { EmployeeSummary } from "../../types";
 
 const PersonHeader = () => {
   const { personId } = useParams();

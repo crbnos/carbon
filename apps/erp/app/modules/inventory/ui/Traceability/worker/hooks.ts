@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { LineageEdge, LineagePayload } from "../utils";
+import type {
+  LineageEdge,
+  LineagePayload
+} from "~/modules/inventory/ui/Traceability/utils";
 import type { LayoutDirection, LayoutResult } from "./core";
 import { TracingGraphManager } from "./TracingGraphManager";
 

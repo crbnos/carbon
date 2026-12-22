@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import type { purchaseReturnOrderStatusType } from "../../purchasing.models";
+import type { purchaseReturnOrderStatusType } from "~/modules/purchasing/purchasing.models";
 
 type PurchaseReturnOrderStatusProps = {
   status?: (typeof purchaseReturnOrderStatusType)[number] | null;

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   type MountNcConfig,
   type MountNcDispositionAction,
@@ -101,7 +102,7 @@ export function MountNonConformances({
 }) {
   const { enabled, config } = readMountNcConfig(metadata);
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "settings.integrations": "Edit" });
+  const canEdit = permissions.has(Permissions.Settings.Integrations.Edit);
   const query = useMountNcOverview(config);
   const overview = query.data;
 
@@ -144,7 +145,7 @@ export function MountNcSyncAction({
 }) {
   const { enabled, config } = readMountNcConfig(metadata);
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "settings.integrations": "Edit" });
+  const canEdit = permissions.has(Permissions.Settings.Integrations.Edit);
   const { formatRelativeTime } = useDateFormatter();
   const overview = useMountNcOverview(config).data;
   const readAt = overview?.readAt;
@@ -265,7 +266,7 @@ function MountNcSyncSwitch({
       aria-label={t`Send NCs to Mount`}
       checked={checked}
       disabled={
-        !permissions.has({ "settings.integrations": "Edit" }) ||
+        !permissions.has(Permissions.Settings.Integrations.Edit) ||
         fetcher.state !== "idle" ||
         (!checked && !isSetUp)
       }

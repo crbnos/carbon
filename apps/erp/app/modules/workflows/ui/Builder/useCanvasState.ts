@@ -5,8 +5,8 @@
 import type { Viewport } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
+import type { WorkflowCanvasState } from "~/modules/workflows/workflows.models";
 import { path } from "~/utils/path";
-import type { WorkflowCanvasState } from "../../workflows.models";
 
 const DEBOUNCE_MS = 800;
 

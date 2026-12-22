@@ -5,14 +5,16 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { deleteAssemblyInstructionStepSlide } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "production.assemblies": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Production.Assemblies.Full
+  );
 
   const { slideId } = params;
   if (!slideId) throw new Error("slideId is not found");

@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,7 +17,10 @@ import { DimensionForm } from "~/modules/accounting/ui/Dimensions";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "accounting.dimensions": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.Dimensions.View
+  );
 
   const { dimensionId } = params;
   if (!dimensionId) throw notFound("dimensionId not found");
@@ -30,9 +34,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "accounting.dimensions": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Accounting.Dimensions.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(dimensionValidator).validate(formData);

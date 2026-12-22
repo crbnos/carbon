@@ -9,7 +9,7 @@
 #   ./deploy.sh init [--force]    # swarm init + create Docker secrets + .env
 #   ./deploy.sh build             # build erp+mes images on this host
 #   ./deploy.sh deploy            # docker stack deploy
-#   ./deploy.sh up                # build + deploy + wait + migrate (one shot)
+#   ./deploy.sh up                # build + deploy + wait + migrate + roll apps (one shot)
 #   ./deploy.sh migrate           # (re)apply DB migrations only
 #   ./deploy.sh secret <name> <value>   # create/rotate one secret
 #   ./deploy.sh status            # services + tasks
@@ -218,6 +218,8 @@ cmd_migrate() {
     # Migrations, then the seed (as BYOC's bootstrap job runs it): the config row
     # Postgres reads to call the API, the plan rows, the Inngest event URL, and
     # the ADMIN_EMAIL account. Both are idempotent, so a retry repeats them safely.
+    # Last, the permission cache flush event: a migration can change anyone's
+    # claims and cannot reach Redis. Not queued, they expire within the hour.
     log "Running migrations and seed"
     docker service create \
     --name "$job" \
@@ -241,7 +243,10 @@ cmd_migrate() {
     && SUPABASE_ANON_KEY="$(cat /run/secrets/anon_key)" \
     SUPABASE_SERVICE_ROLE_KEY="$(cat /run/secrets/service_role_key)" \
     INNGEST_EVENT_KEY="$(cat /run/secrets/inngest_event_key)" \
-    pnpm run db:seed' >/dev/null
+    pnpm run db:seed \
+    && { EVENT_URL="${INNGEST_BASE_URL}e/$(cat /run/secrets/inngest_event_key)" \
+    node -e '\''fetch(process.env.EVENT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "carbon/permission-cache.flush", data: {} }) }).then((r) => { if (!r.ok) throw new Error("Inngest answered " + r.status); })'\'' \
+    || echo "permission cache flush not queued"; }' >/dev/null
 
     # Wait for the one-shot job to finish, then ALWAYS surface its logs and abort on
     # failure — a detached job otherwise dies silently and `up` would roll on regardless.
@@ -262,6 +267,9 @@ cmd_migrate() {
         docker service rm "$job" >/dev/null 2>&1 || true
         error "Migrations or seed failed — see logs above."
     fi
+    if docker service logs "$job" 2>&1 | grep -q "permission cache flush not queued"; then
+        warn "Inngest refused the permission cache flush: cached permissions expire within the hour"
+    fi
     docker service rm "$job" >/dev/null 2>&1 || true
     log "Migrations and seed applied"
 }
@@ -273,6 +281,8 @@ cmd_up() {
     cmd_migrate
     load_env
     log "Rolling apps now that the schema exists"
+    # The new erp sends the permission cache flush itself once its boot
+    # self-sync has registered its Inngest functions (inngest-self-sync.server.ts).
     docker service update --force --detach=true "${STACK_NAME}_erp" >/dev/null
     docker service update --force --detach=true "${STACK_NAME}_mes" >/dev/null
     log "Stack up. Check: $SCRIPT_NAME status"

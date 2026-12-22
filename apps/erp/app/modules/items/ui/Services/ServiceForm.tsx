@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -32,13 +33,13 @@ import {
 } from "~/components/Form";
 import { ReplenishmentSystemIcon } from "~/components/Icons";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   EACH_UNIT_OF_MEASURE_CODE,
   SERVICE_NAME_MAX_LENGTH,
   serviceReplenishmentSystems,
   serviceValidator
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 
 type ServiceFormProps = {
   initialValues: z.infer<typeof serviceValidator> & { tags: string[] };
@@ -166,8 +167,8 @@ const ServiceForm = ({
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={
                   isEditing
-                    ? !permissions.has({ "parts.services": "Edit" })
-                    : !permissions.has({ "parts.services": "Create" })
+                    ? !permissions.has(Permissions.Parts.Services.Edit)
+                    : !permissions.has(Permissions.Parts.Services.Create)
                 }
               >
                 <Trans>Save</Trans>

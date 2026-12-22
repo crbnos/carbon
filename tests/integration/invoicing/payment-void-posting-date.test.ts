@@ -240,7 +240,7 @@ test("a void is refused a future date, a date before the cutover, a date before 
   );
   await refused(finance, "2026-10-31", /before the accounting cutover/i);
   await refused(finance, "2026-11-19", /posted on 2026-11-20/);
-  await refused(noJournalEdit, voidOn, /Edit on Journal Entries/);
+  await refused(noJournalEdit, voidOn, /Journal Entries: Update/);
   await seedBatch(company, (trx) =>
     trx
       .updateTable("accountingPeriod")

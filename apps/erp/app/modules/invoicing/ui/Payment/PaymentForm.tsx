@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
@@ -155,7 +156,7 @@ const PaymentForm = ({
   const permissions = usePermissions();
   const isEditing = Boolean(initialValues.id);
   const isLocked = isPaymentLocked(initialValues.status);
-  const canMutate = permissions.has({ "invoicing.payments": "Edit" });
+  const canMutate = permissions.has(Permissions.Invoicing.Payments.Edit);
 
   const initialKind = initialPaymentKind(initialValues);
   const [paymentKind, setPaymentKind] = useState(initialKind);
@@ -419,7 +420,7 @@ const PaymentForm = ({
           isDisabled={
             isEditing
               ? isLocked || !canMutate
-              : !permissions.has({ "invoicing.payments": "Create" })
+              : !permissions.has(Permissions.Invoicing.Payments.Create)
           }
         >
           <Trans>Save</Trans>

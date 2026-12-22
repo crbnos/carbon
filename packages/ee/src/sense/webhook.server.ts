@@ -66,7 +66,7 @@ export async function ensureSenseWebhook(
   }
 
   const serviceRole = getCarbonServiceRole();
-  await requireEntitlement(serviceRole, companyId, "INTEGRATIONS");
+  await requireEntitlement(companyId, "INTEGRATIONS");
 
   const row = await serviceRole
     .from("companyIntegration")

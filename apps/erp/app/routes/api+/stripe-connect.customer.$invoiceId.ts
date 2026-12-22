@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import type { StripeCustomerResolution } from "~/modules/invoicing/invoicing.service";
@@ -22,9 +23,10 @@ export type { StripeCustomerResolution };
  * the decision before making it.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "invoicing.salesInvoices": "Create"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.Create
+  );
 
   const { invoiceId } = params;
   if (!invoiceId) {

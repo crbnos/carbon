@@ -4,7 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { EPSILON } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
@@ -45,9 +45,10 @@ const ACTIVITY_LIMIT = 6;
 const INVOICE_ID_BATCH_SIZE = 100;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId, permissions } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, client, companyId, permissions } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");
@@ -57,7 +58,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const canViewSales = holdsGate(permissions, CONTRACT_READ_GATE, companyId);
   const canReviewBilling =
     canViewSales &&
-    holdsGate(permissions, { "projects.approvals": "Edit" }, companyId);
+    holdsGate(permissions, Permissions.Projects.Approvals.Edit, companyId);
 
   const [
     elements,
@@ -569,7 +570,7 @@ export default function ProjectOverviewRoute() {
   const permissions = usePermissions();
   const project = routeData?.project;
   const isDisabled =
-    !permissions.has({ "projects.projects": "Edit" }) ||
+    !permissions.has(Permissions.Projects.Projects.Edit) ||
     project?.status === "Closed";
 
   return (

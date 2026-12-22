@@ -44,6 +44,7 @@ The checks read text, one function at a time. They cannot see a side effect or a
 - Re-read a total after the lock the other writer takes: `issueJobOperationMaterials` reads `quantityIssued` again after `lockUntrackedDraws` (same file).
 - Idempotency key on an external create: `idempotencyKey` in `packages/ee/src/accounting/core/operations.ts`.
 - Two-connection test: `tests/integration/accounting/period-close-concurrency.test.ts`.
+- A count across rows (the last active Admin): lock every row of the set in one order, `lockActiveAdmins` (`packages/database/src/access/write.ts`), proven by `tests/integration/users/last-admin-concurrency.ee.test.ts`.
 
 ## See also
 

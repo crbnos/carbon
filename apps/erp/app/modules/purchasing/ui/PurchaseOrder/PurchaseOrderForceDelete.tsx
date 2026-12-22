@@ -30,13 +30,13 @@ import {
 import { Input, Submit, TextArea } from "~/components/Form";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useRouteData, useUser } from "~/hooks";
+import { purchaseOrderForceDeleteRequestValidator } from "~/modules/purchasing/purchasing.models";
+import type { PurchaseOrderForceDeleteRequest } from "~/modules/purchasing/purchasing.service";
 import {
   type ForceDeleteApproval,
   NO_FORCE_DELETE_APPROVAL
 } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { purchaseOrderForceDeleteRequestValidator } from "../../purchasing.models";
-import type { PurchaseOrderForceDeleteRequest } from "../../purchasing.service";
 
 type ForceDeleteRouteData = {
   isAdmin: boolean;

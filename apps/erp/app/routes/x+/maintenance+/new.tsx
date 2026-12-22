@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { msg } from "@lingui/core/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -24,9 +25,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "resources.dispatches": "Create"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Resources.Dispatches.Create
+  );
 
   const [failureModes, defaults] = await Promise.all([
     api.resources.getFailureModesList({}),

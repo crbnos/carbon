@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import { Spinner, useMount, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -34,7 +35,7 @@ import { path } from "~/utils/path";
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "production.jobs": "View" },
+    Permissions.Production.Jobs.View,
     { bypassRls: true }
   );
 
@@ -222,7 +223,7 @@ export default function JobMakeMethodRoute() {
             {(model) => (
               <CadModel
                 key={`cad:${model.itemId}`}
-                isReadOnly={!permissions.has({ "production.jobs": "Edit" })}
+                isReadOnly={!permissions.has(Permissions.Production.Jobs.Edit)}
                 metadata={{
                   itemId: model?.itemId ?? undefined
                 }}

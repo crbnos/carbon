@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { subjectGates } from "@carbon/ee/permission-grants";
 import {
   Badge,
@@ -50,13 +51,16 @@ import {
   ResendInviteModal,
   RevokeInviteModal
 } from "~/modules/users/ui";
+import { useBulkUserActionFetcher } from "~/modules/users/ui/components/AllMatchingUsers";
 import {
+  bulkPermissionsGate,
   canBulkActOnUser,
-  nonOperatorPinResetPermission
+  deactivateUsersGate,
+  nonOperatorPinResetPermission,
+  resendInvitesGate
 } from "~/modules/users/users.models";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import { useBulkUserActionFetcher } from "../components/AllMatchingUsers";
 
 type EmployeesTableProps = {
   data: Employee[];
@@ -325,7 +329,7 @@ const EmployeesTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               onClick={() => open("permissions", bulkEditDrawer.onOpen)}
               disabled={
-                !permissions.has(subjectGates("Edit").person) ||
+                !permissions.has(bulkPermissionsGate) ||
                 (!allMatching && usersFor("permissions").length === 0)
               }
             >
@@ -337,7 +341,7 @@ const EmployeesTable = memo(
             <DropdownMenuItem
               onClick={() => open("invite", resendInviteModal.onOpen)}
               disabled={
-                !permissions.has({ "users.accounts": "Create" }) ||
+                !permissions.has(resendInvitesGate) ||
                 (!allMatching && usersFor("invite").length === 0)
               }
             >
@@ -349,7 +353,7 @@ const EmployeesTable = memo(
             <DropdownMenuItem
               onClick={() => open("deactivate", deactivateEmployeeModal.onOpen)}
               disabled={
-                !permissions.has({ "users.accounts": "Full" }) ||
+                !permissions.has(deactivateUsersGate) ||
                 (!allMatching && usersFor("deactivate").length === 0)
               }
             >
@@ -394,7 +398,7 @@ const EmployeesTable = memo(
                 {/* A hint only: the row has no operator flag or type, so the
                     synthetic email stands in; resetConsoleOperatorPin decides. */}
                 {settings.consoleEnabled &&
-                  permissions.has({ "users.operators": "Edit" }) &&
+                  permissions.has(Permissions.Users.Operators.Edit) &&
                   (permissions.has(nonOperatorPinResetPermission) ||
                     isConsoleOperatorEmail(row.email)) && (
                     <MenuItem
@@ -435,7 +439,7 @@ const EmployeesTable = memo(
             ) : (
               <>
                 <MenuItem
-                  disabled={!permissions.has({ "users.accounts": "Create" })}
+                  disabled={!permissions.has(Permissions.Users.Accounts.Create)}
                   onClick={() => {
                     setBulkAllMatching(null);
                     setSelectedUserIds([row.id!]);
@@ -450,7 +454,7 @@ const EmployeesTable = memo(
                   )}
                 </MenuItem>
                 {hasUnrevokedInvite &&
-                  permissions.has({ "users.accounts": "Full" }) && (
+                  permissions.has(Permissions.Users.Accounts.Full) && (
                     <MenuItem
                       onClick={() => {
                         setSelectedUserIds([row.id!]);
@@ -489,7 +493,7 @@ const EmployeesTable = memo(
           infinite={infinite}
           defaultColumnVisibility={defaultColumnVisibility}
           primaryAction={
-            permissions.has({ "users.accounts": "Create" }) && (
+            permissions.has(Permissions.Users.Accounts.Create) && (
               <New label={t`Account`} to={`new?${params.toString()}`} />
             )
           }

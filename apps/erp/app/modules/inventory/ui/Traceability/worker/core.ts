@@ -4,7 +4,7 @@
 
 import Dagre from "@dagrejs/dagre";
 import type { Position } from "@xyflow/react";
-import type { EntityCluster } from "../cluster";
+import type { EntityCluster } from "~/modules/inventory/ui/Traceability/cluster";
 import {
   activityHeadline,
   annotateEdgeWeights,
@@ -16,7 +16,7 @@ import {
   type LineageNode,
   type LineagePayload,
   payloadToFlow
-} from "../utils";
+} from "~/modules/inventory/ui/Traceability/utils";
 
 // Position's values ARE these strings. Typed as the enum but written as
 // literals so the worker bundle never pulls in @xyflow/react at runtime.

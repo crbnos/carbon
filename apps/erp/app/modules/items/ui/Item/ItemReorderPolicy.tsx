@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import { Status } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import type { ItemReorderingPolicy } from "../../types";
+import type { ItemReorderingPolicy } from "~/modules/items/types";
 
 export function ItemReorderPolicy({
   reorderingPolicy,

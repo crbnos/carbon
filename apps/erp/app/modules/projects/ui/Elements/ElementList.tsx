@@ -34,20 +34,20 @@ import type {
   ChangeOperationMark,
   ProjectElementType,
   RequirementStatus
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import {
   buildElementTree,
   type ElementWbsCode,
   projectElementTypes
-} from "../../projects.models";
-import type { ProjectElementListItem } from "../../projects.service";
-import type { ProjectLabel, ProjectState } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementListItem } from "~/modules/projects/projects.service";
+import type { ProjectLabel, ProjectState } from "~/modules/projects/types";
 import {
   changeOperationStatus,
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { StateIcon } from "../Project/StateIcon";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { StateIcon } from "~/modules/projects/ui/Project/StateIcon";
 import {
   DatePill,
   OwnerPill,

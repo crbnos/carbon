@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardAction,
@@ -47,7 +48,7 @@ const SupplierBankAccounts = ({ bankAccounts }: SupplierBankAccountsProps) => {
   if (!supplierId) throw new Error("supplierId not found");
 
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "purchasing.suppliers": "Create" });
+  const canEdit = permissions.has(Permissions.Purchasing.Suppliers.Create);
   const isEmpty = !bankAccounts || bankAccounts.length === 0;
 
   const countries = useCountries();
@@ -205,7 +206,9 @@ const SupplierBankAccounts = ({ bankAccounts }: SupplierBankAccountsProps) => {
                         <DropdownMenuItem
                           shortcut={MENU_ITEM_SHORTCUTS.edit}
                           disabled={
-                            !permissions.has({ "purchasing.suppliers": "Edit" })
+                            !permissions.has(
+                              Permissions.Purchasing.Suppliers.Edit
+                            )
                           }
                           onClick={() => navigate(account.id)}
                         >
@@ -216,7 +219,9 @@ const SupplierBankAccounts = ({ bankAccounts }: SupplierBankAccountsProps) => {
                           shortcut={MENU_ITEM_SHORTCUTS.delete}
                           destructive
                           disabled={
-                            !permissions.has({ "purchasing.suppliers": "Full" })
+                            !permissions.has(
+                              Permissions.Purchasing.Suppliers.Full
+                            )
                           }
                           onClick={() => {
                             setSelected(account);

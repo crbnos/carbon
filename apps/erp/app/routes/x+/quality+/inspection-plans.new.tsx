@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -15,15 +16,16 @@ import { InspectionDocumentForm } from "~/modules/quality/ui/InspectionDocument"
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "quality.inspectionPlans": "Create" });
+  await authorize(request, Permissions.Quality.InspectionPlans.Create);
   return null;
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "quality.inspectionPlans": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Quality.InspectionPlans.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(inspectionDocumentValidator).validate(

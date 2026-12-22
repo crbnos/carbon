@@ -10,6 +10,7 @@
 
 import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as sales from "~/modules/sales/sales.server";
@@ -113,7 +114,8 @@ async function quote(company: Company, status: "Draft" | "Sent" | "Ordered") {
   return { id, lineId };
 }
 
-async function rfq(company: Company) {
+/** A Ready for Quote RFQ with one line, for the company's part unless `unmatched`. */
+async function rfq(company: Company, { unmatched = false } = {}) {
   const id = `${company.prefix}-rfq`;
   await sequences(company);
   await seedBatch(company, async (trx) => {
@@ -134,7 +136,7 @@ async function rfq(company: Company) {
       .values({
         salesRfqId: id,
         customerPartId: "CP-1",
-        itemId: company.partId,
+        itemId: unmatched ? null : company.partId,
         quantity: [4],
         unitOfMeasureCode: "EA",
         companyId: company.companyId,
@@ -251,6 +253,39 @@ describe("converting an RFQ a sales rule fires on", () => {
       violations: [{ ruleId: "__evaluation-error__", severity: "error" }]
     });
     expect(await quotesOf(company)).toEqual([]);
+  });
+});
+
+// A line with no item becomes a new part, made as the system.
+describe("converting an RFQ with a line no item matches", () => {
+  test("is refused without Create on Parts, naming it, and converts nothing", async ({
+    as,
+    company
+  }) => {
+    const id = await rfq(company, { unmatched: true });
+
+    const result = await sales.convertSalesRfq(as.employee(SALES), { id });
+
+    expect(result).toBeRefused({
+      category: "forbidden",
+      reason: needsAccess("parts.parts", "Create")
+    });
+    expect(await quotesOf(company)).toEqual([]);
+  });
+
+  test("converts, making the part, with Create on Parts", async ({
+    as,
+    company
+  }) => {
+    const id = await rfq(company, { unmatched: true });
+
+    const result = await sales.convertSalesRfq(
+      as.employee({ ...SALES, "parts.parts": ["view", "create"] }),
+      { id }
+    );
+
+    expect(result).toBeOk();
+    expect(await quotesOf(company)).toHaveLength(1);
   });
 });
 

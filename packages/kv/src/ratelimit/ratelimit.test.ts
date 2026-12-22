@@ -189,7 +189,13 @@ describe("ephemeral cache", () => {
 });
 
 describe("when Redis fails", () => {
-  const failOpen = { success: true, limit: 0, remaining: 0, reset: 0 };
+  const failOpen = {
+    success: true,
+    limit: 0,
+    remaining: 0,
+    reset: 0,
+    unavailable: true
+  };
 
   it("fails open on an error", async () => {
     const down = {

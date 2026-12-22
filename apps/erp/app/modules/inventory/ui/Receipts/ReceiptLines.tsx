@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import {
   getDocumentType,
   isPreviewableDocumentType,
@@ -126,6 +127,9 @@ import type {
   ReceiptLine,
   RentalReceiptLine
 } from "~/modules/inventory/types";
+import BatchPropertiesConfig from "~/modules/inventory/ui/Batches/BatchPropertiesConfig";
+import { BatchPropertiesFields } from "~/modules/inventory/ui/Batches/BatchPropertiesFields";
+import { RentalUnitRow } from "~/modules/inventory/ui/Shipments/RentalUnitRow";
 import {
   getInspectionStatusVariant,
   useInspectionLotStatusLabel
@@ -135,9 +139,6 @@ import { useItems } from "~/stores";
 import type { StorageItem } from "~/types";
 import { path } from "~/utils/path";
 import { stripSpecialCharacters } from "~/utils/string";
-import BatchPropertiesConfig from "../Batches/BatchPropertiesConfig";
-import { BatchPropertiesFields } from "../Batches/BatchPropertiesFields";
-import { RentalUnitRow } from "../Shipments/RentalUnitRow";
 import { ReceiptSerialImportModal } from "./ReceiptSerialImportModal";
 import { ReturnEntityForm } from "./ReturnEntityForm";
 import {
@@ -246,7 +247,7 @@ const ReceiptLines = () => {
     routeData?.receipt.status === "Draft" &&
     routeData.receipt.sourceDocument === "Purchase Order" &&
     hasSerialLine &&
-    permissions.has({ "inventory.receipts": "Create" });
+    permissions.has(Permissions.Inventory.Receipts.Create);
 
   return (
     <ReceiptSavesContext.Provider value={saves}>
@@ -424,7 +425,7 @@ const ReceiptLines = () => {
       )}
       <ReceiptSerialImportModal
         receiptId={receiptId}
-        canEditQuantities={permissions.has({ "inventory.receipts": "Edit" })}
+        canEditQuantities={permissions.has(Permissions.Inventory.Receipts.Edit)}
         open={canImportSerials && importDisclosure.isOpen}
         onClose={importDisclosure.onClose}
       />
@@ -698,7 +699,7 @@ function ReceiptLineInspectionBadge({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {inspection && permissions.has({ "quality.inspections": "View" }) ? (
+        {inspection && permissions.has(Permissions.Quality.Inspections.View) ? (
           <Link
             to={path.to.inspection(inspection.id)}
             // The label replaces the badge text, so it names the status too.

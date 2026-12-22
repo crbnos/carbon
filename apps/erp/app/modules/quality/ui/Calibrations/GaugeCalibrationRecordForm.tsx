@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Boolean,
   DatePicker,
@@ -67,10 +68,10 @@ import {
 } from "~/components/Form";
 import { useGauges } from "~/components/Form/Gauge";
 import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
+import { gaugeCalibrationRecordValidator } from "~/modules/quality/quality.models";
+import type { Gauge } from "~/modules/quality/types";
+import { GaugeRole } from "~/modules/quality/ui/Gauge/GaugeStatus";
 import { path } from "~/utils/path";
-import { gaugeCalibrationRecordValidator } from "../../quality.models";
-import type { Gauge } from "../../types";
-import { GaugeRole } from "../Gauge/GaugeStatus";
 
 type GaugeCalibrationRecordFormProps = {
   initialValues: z.infer<typeof gaugeCalibrationRecordValidator>;
@@ -93,8 +94,8 @@ const GaugeCalibrationRecordForm = ({
   const location = useLocation();
   const isEditing = !location.pathname.includes("new");
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.records": "Edit" })
-    : !permissions.has({ "quality.records": "Create" });
+    ? !permissions.has(Permissions.Quality.Records.Edit)
+    : !permissions.has(Permissions.Quality.Records.Create);
 
   const routeData = useRouteData<{
     companySettings: Database["public"]["Tables"]["companySettings"]["Row"];

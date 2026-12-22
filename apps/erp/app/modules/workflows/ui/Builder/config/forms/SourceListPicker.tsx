@@ -18,8 +18,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuChevronDown } from "react-icons/lu";
-import { describeValueType } from "../../catalog";
-import { Section } from "../layout";
+import { describeValueType } from "~/modules/workflows/ui/Builder/catalog";
+import { Section } from "~/modules/workflows/ui/Builder/config/layout";
 
 type SourceListPickerProps = {
   /** Whether the node holds a source at all — it can outlive the variable it named. */

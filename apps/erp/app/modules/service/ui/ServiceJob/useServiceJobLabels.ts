@@ -7,7 +7,7 @@ import type {
   ServiceBillingMethod,
   ServiceEstimateStatus,
   ServiceWorkSite
-} from "../../service.models";
+} from "~/modules/service/service.models";
 
 /** Where the work is done: at our depot or at the customer's site. */
 export function useWorkSiteLabels(): Record<ServiceWorkSite, string> {

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { isSalesRuleSurface } from "@carbon/utils/rules";
@@ -28,7 +29,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.salesRules": "View" });
+  const { api } = await authorize(request, Permissions.Sales.SalesRules.View);
 
   const rules = await api.shared.getEnforcementRules({
     search: null,

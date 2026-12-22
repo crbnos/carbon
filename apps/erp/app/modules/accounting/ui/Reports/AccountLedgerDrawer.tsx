@@ -30,8 +30,8 @@ import type {
   AccountLedgerLine,
   AccountLedgerSummary
 } from "~/modules/accounting/types";
+import JournalEntryStatus from "~/modules/accounting/ui/JournalEntries/JournalEntryStatus";
 import { path } from "~/utils/path";
-import JournalEntryStatus from "../JournalEntries/JournalEntryStatus";
 
 type AccountLedgerDrawerProps = {
   account: {

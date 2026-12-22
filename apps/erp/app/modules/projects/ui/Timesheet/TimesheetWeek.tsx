@@ -48,10 +48,10 @@ import { Link, useFetcher, useNavigate } from "react-router";
 import { useCellSave } from "~/components/Setup";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import type { TimesheetEntryStatus as TimesheetEntryStatusType } from "~/modules/projects/projects.models";
+import { timesheetRowKey } from "~/modules/projects/projects.models";
+import { TimesheetEntryStatus } from "~/modules/projects/ui/Element/TimesheetEntryStatus";
 import { path } from "~/utils/path";
-import type { TimesheetEntryStatus as TimesheetEntryStatusType } from "../../projects.models";
-import { timesheetRowKey } from "../../projects.models";
-import { TimesheetEntryStatus } from "../Element/TimesheetEntryStatus";
 import { CertificationModal } from "./CertificationModal";
 import {
   TimesheetChangeModal,

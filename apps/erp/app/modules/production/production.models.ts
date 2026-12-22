@@ -4,6 +4,7 @@
 
 import type { Database, WeekStartDay } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
+import { Permissions } from "@carbon/database/access";
 import * as lifecycle from "@carbon/database/lifecycle";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { groupBy } from "@carbon/utils/object";
@@ -17,7 +18,7 @@ import { zfd } from "zod-form-data";
 import {
   isIsoDate,
   plannedOrderValidator
-} from "../purchasing/purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 import {
   jsonInput,
   methodItemType,
@@ -31,7 +32,7 @@ import {
   stepKeyInput,
   stepPhotoCapturesInput,
   toTiptapDoc
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
 import type {
   ItemOrderStatus,
   JobOrderStatusCategory,
@@ -47,7 +48,7 @@ export const KPIs = [
     key: "utilization",
     label: "Work Center Utilization",
     emptyMessage: "No work center utilization data within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: false
   },
   {
@@ -55,14 +56,14 @@ export const KPIs = [
     key: "estimatesVsActuals",
     label: "Estimates vs Actuals",
     emptyMessage: "No completed jobs within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: true
   },
   {
     key: "completionTime",
     label: "Completion Time",
     emptyMessage: "No completed jobs within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: true
   }
 ] as const;
@@ -1404,6 +1405,9 @@ export const productionQuantityValidator = z
     message: "Scrap reason is required",
     path: ["scrapReasonId"]
   });
+
+/** Who corrects a production quantity; the server and the menu read this one literal. */
+export const productionQuantityEditGate = Permissions.Production.Jobs.Edit;
 
 export const scheduleOperationUpdateValidator = z.object({
   id: z.string().min(1, { message: "ID is required" }),

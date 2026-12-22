@@ -3,15 +3,36 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { destroyAuthSession } from "@carbon/auth/session.server";
+import {
+  destroyAuthSession,
+  getAuthSession
+} from "@carbon/auth/session.server";
+import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
+import { forgetTerminalResponse } from "#/services/console-mode.server";
+import { forgetTerminal } from "#/services/console-toggle";
 import { path } from "#/utils/path";
+
+const log = getLogger("mes", "logout");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
+  const formData = await request.formData();
+  // A plain sign-out keeps the terminal: the next sign-in starts in console mode.
+  if (formData.get(forgetTerminal.name) !== forgetTerminal.value) {
+    return destroyAuthSession(request);
+  }
 
-  return destroyAuthSession(request);
+  // The picker's sign-out forgets the terminal too. Safe for anyone at it to
+  // press: nobody holds the station's session after it.
+  const session = await getAuthSession(request);
+  const response = await forgetTerminalResponse(request);
+  log.info("Console terminal signed out and forgotten", {
+    companyId: session?.companyId,
+    userId: session?.userId
+  });
+  return response;
 }
 
 export async function loader() {

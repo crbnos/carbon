@@ -27,8 +27,8 @@ import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 import { Link } from "react-router";
 import Money from "~/components/Money";
 import { usePermissions, useBaseCurrency } from "~/hooks";
+import { accountingActivationGate } from "~/modules/accounting/accounting.models";
 import { path } from "~/utils/path";
-import { accountingActivationGate } from "../../accounting.models";
 import {
   accountLabel,
   activationStepPath,

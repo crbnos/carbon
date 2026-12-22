@@ -13,7 +13,7 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
   classify,
   type DatabaseErrorKind,
-  type FailureReason,
+  type ValueReason,
   reasonText
 } from "@carbon/database/database-error";
 import type { ErrorCategory } from "./error-status";
@@ -21,7 +21,7 @@ import type { ErrorCategory } from "./error-status";
 export type DatabaseRefusal = {
   category: ErrorCategory;
   message: string;
-  reason: FailureReason;
+  reason: ValueReason;
 };
 
 // The category of each kind of database failure, or null for one the caller
@@ -64,7 +64,7 @@ export function databaseRefusal(error: unknown): DatabaseRefusal | null {
 const IDENTITY_COLUMNS = new Set(["companyId", "companyGroupId"]);
 
 /** The column names a reason quotes (`"a", "b"`), identity columns left out. */
-export function reasonColumns({ values }: FailureReason): string[] {
+export function reasonColumns({ values }: ValueReason): string[] {
   const quoted = values.columns ?? (values.column && `"${values.column}"`);
   if (!quoted) return [];
   return [...quoted.matchAll(/"([^"]+)"/g)]

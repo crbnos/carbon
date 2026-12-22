@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { getTestId } from "@carbon/testing";
 import { parseDate } from "@internationalized/date";
@@ -28,7 +29,7 @@ import {
   leaseDurations,
   leaseEndDate,
   leaseValidator
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 
 type LeaseDetailsValues = z.infer<typeof leaseValidator>;
 
@@ -218,8 +219,8 @@ const LeaseDetailsForm = ({ initialValues, action }: LeaseDetailsFormProps) => {
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "purchasing.leases": "Edit" })
-                : !permissions.has({ "purchasing.leases": "Create" })
+                ? !permissions.has(Permissions.Purchasing.Leases.Edit)
+                : !permissions.has(Permissions.Purchasing.Leases.Create)
             }
           >
             <Trans>Next</Trans>

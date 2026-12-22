@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -71,8 +72,8 @@ export default function PaymentRequests({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "invoicing.payments": "Edit" });
-  const canCreate = permissions.has({ "invoicing.payments": "Create" });
+  const canUpdate = permissions.has(Permissions.Invoicing.Payments.Edit);
+  const canCreate = permissions.has(Permissions.Invoicing.Payments.Create);
   const [editing, setEditing] = useState<PaymentRequestRow | "new" | null>(
     null
   );

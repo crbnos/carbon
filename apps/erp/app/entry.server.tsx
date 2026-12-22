@@ -41,7 +41,7 @@ export const instrumentations = createTracing({
   // code (`trigger`) and must not pull in the tracing SDK.
   spanProcessors: [new InngestSpanProcessor(inngest)]
 });
-scheduleInngestSelfSync();
+scheduleInngestSelfSync((event) => inngest.send(event));
 
 // Feature flags: every process reads the shared copy in Redis and syncs it in
 // the background. Until the first document loads, each flag answers its

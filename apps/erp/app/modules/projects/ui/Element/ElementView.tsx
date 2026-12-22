@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Copy,
   DropdownMenu,
@@ -42,27 +43,27 @@ import { useIntegrations } from "~/hooks/useIntegrations";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { useResolved } from "~/hooks/useResolved";
 import { JobForm } from "~/modules/production/ui/Jobs";
-import { PROJECT_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
 import {
   isProjectPlanLocked,
   PROJECT_ISSUE_GATE,
   projectPlanLockedMessage
-} from "../../projects.models";
-import type { ProjectElementPage } from "../../projects.service";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
 import type {
   Project,
   ProjectLabel,
   ProjectMilestone,
   ProjectState
-} from "../../types";
+} from "~/modules/projects/types";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { useElementField } from "../Elements/ElementProperties";
-import { useElementRoutes } from "../Elements/ElementRoutes";
-import { ElementTypeIcon } from "../Elements/ElementTypeIcon";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { useElementField } from "~/modules/projects/ui/Elements/ElementProperties";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
+import { ElementTypeIcon } from "~/modules/projects/ui/Elements/ElementTypeIcon";
+import { PROJECT_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 import { AddPurchaseOrderModal } from "./AddPurchaseOrderModal";
 import { ChargeCostModal } from "./ChargeCostModal";
 import { ElementChildren } from "./ElementChildren";
@@ -171,17 +172,21 @@ export function ElementView({
   // Service Jobs page's.
   const canUpdate =
     permissions.has(
-      isProject ? { "projects.projects": "Edit" } : { "service.jobs": "Edit" }
+      isProject
+        ? Permissions.Projects.Projects.Edit
+        : Permissions.Service.Jobs.Edit
     ) && !isClosed;
   const canCreate =
     permissions.has(
       isProject
-        ? { "projects.projects": "Create" }
-        : { "service.jobs": "Create" }
+        ? Permissions.Projects.Projects.Create
+        : Permissions.Service.Jobs.Create
     ) && !isClosed;
   const canDelete =
     permissions.has(
-      isProject ? { "projects.projects": "Full" } : { "service.jobs": "Full" }
+      isProject
+        ? Permissions.Projects.Projects.Full
+        : Permissions.Service.Jobs.Full
     ) && !isClosed;
   // Charges need a chargeable element of an open project; the posting
   // functions refuse anything else with the reason.
@@ -195,7 +200,7 @@ export function ElementView({
   const canChargeCost =
     usesProjectCharges &&
     canCharge &&
-    permissions.has({ "projects.projects": "Edit" });
+    permissions.has(Permissions.Projects.Projects.Edit);
   const canAddChild = canCreate && element.type !== "Parameter";
   // Add Job: the job form in a modal, charged to this element. A project's,
   // not a service order's.
@@ -203,14 +208,14 @@ export function ElementView({
     isProject &&
     element.type !== "Parameter" &&
     canCharge &&
-    permissions.has({ "production.jobs": "Create" });
+    permissions.has(Permissions.Production.Jobs.Create);
   // Add Purchase Order: a line charged to this element, on a Draft order of
   // the supplier or a new one. A project's, not a service order's.
   const canAddPurchaseOrder =
     isProject &&
     element.type !== "Parameter" &&
     canCharge &&
-    permissions.has({ "purchasing.purchaseOrders": "Create" });
+    permissions.has(Permissions.Purchasing.PurchaseOrders.Create);
   // After the lock milestone completes, the plan changes only through a
   // Draft change request: "Add line" is off, with the Plan page's reason.
   const lockMilestone = milestones.find(
@@ -855,7 +860,7 @@ function ElementActivity({
   );
   const auditLogEnabled = useResolved(rootRouteData?.auditLogEnabled, false);
   const showHistory =
-    auditLogEnabled && !isGated && has({ "settings.auditLogs": "View" });
+    auditLogEnabled && !isGated && has(Permissions.Settings.AuditLogs.View);
   return (
     <div className="flex w-full flex-col gap-4">
       <ElementComments

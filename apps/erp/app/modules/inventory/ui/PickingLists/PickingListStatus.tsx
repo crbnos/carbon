@@ -4,7 +4,7 @@
 
 import { Badge } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import type { pickingListStatusType } from "../../inventory.models";
+import type { pickingListStatusType } from "~/modules/inventory/inventory.models";
 
 type Props = {
   status: (typeof pickingListStatusType)[number];

@@ -11,6 +11,7 @@ import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import { rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import { type Company, USER } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test as base } from "@tests/helpers/test";
@@ -115,21 +116,20 @@ type Connect = (
   options?: { integrationId?: string }
 ) => Promise<Started>;
 
-const connectRequest = (
+const postConnect = (
   form: Record<string, string>,
   cookie: string,
   integrationId = "ramp"
-) => ({
-  request: new Request(
-    `http://localhost/api/integrations/${integrationId}/connect`,
-    {
+) =>
+  callRoute(
+    connectAction,
+    new Request(`http://localhost/api/integrations/${integrationId}/connect`, {
       method: "POST",
       headers: { Cookie: cookie },
       body: new URLSearchParams({ mode: "provider", ...form })
-    }
-  ),
-  params: { id: integrationId }
-});
+    }),
+    { params: { id: integrationId } }
+  );
 
 /** A session that may edit integrations. */
 const test = base
@@ -161,16 +161,16 @@ const test = base
         state: state ?? issued.state,
         ...query
       })}`;
-      const response = (await loader({
-        request: new Request(url, {
+      const response = (await callRoute(
+        loader,
+        new Request(url, {
           headers: {
             Cookie: [session.headers.Cookie, replay ?? issued.cookie]
               .map((cookie) => cookie.split(";")[0])
               .join("; ")
           }
-        }),
-        params: {}
-      } as never)) as Response;
+        })
+      )) as Response;
       const location = new URL(response.headers.get("Location")!);
       return {
         location: location.pathname + location.search,
@@ -182,8 +182,10 @@ const test = base
   /** The connect step's form, posted to the connect route. */
   .extend("startConnect", async ({ session }): Promise<Connect> => {
     return async (form, { integrationId }: { integrationId?: string } = {}) => {
-      const response = (await connectAction(
-        connectRequest(form, session.headers.Cookie, integrationId) as never
+      const response = (await postConnect(
+        form,
+        session.headers.Cookie,
+        integrationId
       )) as Response;
       const location = new URL(response.headers.get("Location")!);
       return {
@@ -423,13 +425,14 @@ test("starts a connect with a connect step only from its form", async ({
   company,
   session
 }) => {
-  const response = (await connectLoader({
-    request: new Request(
+  const response = (await callRoute(
+    connectLoader,
+    new Request(
       "http://localhost/api/integrations/ramp/connect?mode=provider",
       { headers: { Cookie: session.headers.Cookie } }
     ),
-    params: { id: "ramp" }
-  } as never)) as Response;
+    { params: { id: "ramp" } }
+  )) as Response;
 
   expect(
     new URL(response.headers.get("Location")!).searchParams.get("error")
@@ -456,9 +459,7 @@ test("refuses a caller who may not edit integrations, staging nothing", async ({
   const viewer = await employeeSession(company, [
     { module: "Settings", page: "settings.integrations", level: "View" }
   ]);
-  const refused = await connectAction(
-    connectRequest(sandboxOwnApp, viewer.headers.Cookie) as never
-  ).then(
+  const refused = await postConnect(sandboxOwnApp, viewer.headers.Cookie).then(
     () => undefined,
     (thrown: unknown) => thrown as Response
   );

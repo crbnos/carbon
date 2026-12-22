@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Combobox,
@@ -32,13 +33,13 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   maintenanceDispatchPriority,
   maintenanceFrequency
-} from "../../resources.models";
-import type { MaintenanceSchedule } from "../../types";
-import MaintenancePriority from "../Maintenance/MaintenancePriority";
+} from "~/modules/resources/resources.models";
+import type { MaintenanceSchedule } from "~/modules/resources/types";
+import MaintenancePriority from "~/modules/resources/ui/Maintenance/MaintenancePriority";
+import { path } from "~/utils/path";
 
 type MaintenanceSchedulesTableProps = {
   data: MaintenanceSchedule[];
@@ -266,7 +267,7 @@ const MaintenanceSchedulesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "resources.schedules": "Full" })}
+              disabled={!permissions.has(Permissions.Resources.Schedules.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.deleteMaintenanceSchedule(row.id!)}?${params.toString()}`
@@ -303,7 +304,7 @@ const MaintenanceSchedulesTable = memo(
                 }}
               />
             )}
-            {permissions.has({ "resources.schedules": "Create" }) && (
+            {permissions.has(Permissions.Resources.Schedules.Create) && (
               <New
                 label={t`Scheduled Maintenance`}
                 to={`${path.to.newMaintenanceSchedule}?${params.toString()}`}

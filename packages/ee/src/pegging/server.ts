@@ -2,8 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { companyHasFeature } from "../plan.server";
 import { writeGroupPegs } from "./peg-writer";
 
@@ -24,9 +22,7 @@ export { createManualPeg, upsertPlanningGroup } from "./service.server";
  * company without PLANNING_GROUPS.
  */
 export const planningGroupMrpDeps = {
-  companyHasPlanningGroups: (
-    client: SupabaseClient<Database>,
-    companyId: string
-  ) => companyHasFeature(client, companyId, { feature: "PLANNING_GROUPS" }),
+  companyHasPlanningGroups: (companyId: string) =>
+    companyHasFeature(companyId, { feature: "PLANNING_GROUPS" }),
   writeGroupPegs
 };

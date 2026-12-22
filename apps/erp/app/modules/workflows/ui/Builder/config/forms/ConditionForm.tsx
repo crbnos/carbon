@@ -38,13 +38,13 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { LuGripVertical, LuPlus, LuX } from "react-icons/lu";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import ClauseRow from "~/modules/workflows/ui/Builder/config/ClauseRow";
+import { CombinatorToggle } from "~/modules/workflows/ui/Builder/config/CombinatorToggle";
+import { FormStack } from "~/modules/workflows/ui/Builder/config/layout";
+import { useBuilderStore } from "~/modules/workflows/ui/Builder/context";
+import { OutputHandle } from "~/modules/workflows/ui/Builder/OutputHandle";
+import { conditionPathLabel } from "~/modules/workflows/ui/Builder/ports";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
-import { useBuilderStore } from "../../context";
-import { OutputHandle } from "../../OutputHandle";
-import { conditionPathLabel } from "../../ports";
-import ClauseRow from "../ClauseRow";
-import { CombinatorToggle } from "../CombinatorToggle";
-import { FormStack } from "../layout";
 import type { NodeFormProps } from "./index";
 
 const newClause = (): Clause => ({

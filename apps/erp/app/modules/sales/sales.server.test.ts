@@ -8,7 +8,8 @@ import {
   cancelContract,
   convertQuote,
   convertSalesRfq,
-  createContractFromSalesOrder
+  createContractFromSalesOrder,
+  setSalesReturnOrderLineDisposition
 } from "~/modules/sales/sales.server";
 
 type Held = Parameters<typeof employee>[0];
@@ -90,5 +91,22 @@ describe("an operation that writes another page's document", () => {
   ])("gates %s", async (_case, held, call, admitted) => {
     const { error } = await call(held);
     expect(error?.category === "forbidden").toBe(!admitted);
+  });
+});
+
+// Scrap and Rework open a quality Issue: an API caller must go through escalateReturnOrderLine.
+describe("setting an RMA line's disposition directly", () => {
+  const set = (disposition: string): Result =>
+    setSalesReturnOrderLineDisposition(as({ "sales.returns": "all" }), {
+      lineId: "line-1",
+      disposition
+    } as never);
+
+  it.each(["Scrap", "Rework"])("refuses %s as invalid input", async (value) => {
+    expect((await set(value)).error?.category).toBe("validation");
+  });
+
+  it("takes a disposition that opens no Issue past the input check", async () => {
+    expect((await set("Use As Is")).error?.category).not.toBe("validation");
   });
 });

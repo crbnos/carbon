@@ -3,9 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
+import { Permissions } from "@carbon/database/access";
 import { ICE_SCHEDULES } from "@carbon/ee/indirect-rates";
 import { buildIceSchedule } from "@carbon/ee/indirect-rates.server";
+import { EntitlementError } from "@carbon/errors";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
@@ -26,9 +27,10 @@ const iceQuery = z.object({
  * answers 402.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "accounting.indirectRates": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Accounting.IndirectRates.View
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const query = iceQuery.safeParse({
@@ -44,7 +46,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   let table: Awaited<ReturnType<typeof buildIceSchedule>>;
   try {
-    table = await buildIceSchedule(getDatabaseClient(), client, {
+    table = await buildIceSchedule(getDatabaseClient(), {
       companyId,
       fiscalYear,
       schedule

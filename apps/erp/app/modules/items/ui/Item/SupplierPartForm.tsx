@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -62,9 +61,12 @@ import {
 import Grid from "~/components/Grid";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
+import {
+  itemPageGate,
+  supplierPartValidator
+} from "~/modules/items/items.models";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { supplierPartValidator } from "../../items.models";
 
 /** The item types a supplier part can be saved for: each has a purchasing route. */
 export const supplierPartItemTypes = [
@@ -114,7 +116,8 @@ type PurchaseHistoryItem = {
 
 type SupplierPartFormProps = {
   initialValues: z.infer<typeof supplierPartValidator>;
-  type: SupplierPartItemType;
+  // Left out with `selectItem`: the picked item decides it.
+  type?: SupplierPartItemType;
   unitOfMeasureCode: string;
   priceBreaks?: PriceBreak[];
   purchasingHistory?: PurchaseHistoryItem[];
@@ -215,16 +218,19 @@ const SupplierPartForm = ({
   );
 
   const isEditing = initialValues.id !== undefined;
-  const isDisabled = isEditing
-    ? !permissions.has({ [ITEM_TYPE_PAGES[type]]: "Edit" })
-    : !permissions.has({ [ITEM_TYPE_PAGES[type]]: "Create" });
+  // Until an item is picked there is no gate to read; Save waits for the item.
+  const isDisabled = itemType
+    ? !permissions.has(itemPageGate(itemType, isEditing ? "Edit" : "Create"))
+    : false;
 
-  const action = getAction(
-    isEditing,
-    itemType,
-    selectItem ? selectedItemId : itemId,
-    initialValues.id
-  );
+  const action = itemType
+    ? getAction(
+        isEditing,
+        itemType,
+        selectItem ? selectedItemId : itemId,
+        initialValues.id
+      )
+    : undefined;
   const createdMessage = {
     Part: t`Part supplier created`,
     Material: t`Material supplier created`,
@@ -235,7 +241,11 @@ const SupplierPartForm = ({
   const fetcher = useAction({
     onSuccess: () => {
       toast.success(
-        isEditing ? t`Supplier part updated` : createdMessage[itemType]
+        isEditing
+          ? t`Supplier part updated`
+          : itemType
+            ? createdMessage[itemType]
+            : t`Supplier part created`
       );
       onSaved?.();
       onClose();
@@ -358,6 +368,7 @@ const SupplierPartForm = ({
               <Submit
                 isDisabled={
                   isDisabled ||
+                  !itemType ||
                   hasInvalidPriceBreaks ||
                   (selectItem && !selectedItemId) ||
                   fetcher.state !== "idle"

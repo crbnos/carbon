@@ -37,10 +37,10 @@ import {
   useUser,
   useBaseCurrency
 } from "~/hooks";
+import { accountingActivationGate } from "~/modules/accounting/accounting.models";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { itemType } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { accountingActivationGate } from "../../accounting.models";
 import { accountLabel, useAccountsById } from "./ActivationSteps";
 
 /**

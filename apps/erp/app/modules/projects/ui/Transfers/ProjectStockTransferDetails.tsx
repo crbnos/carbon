@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -28,17 +29,17 @@ import {
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   fromStockOwner,
   projectStockTransferValidator
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import type {
   ProjectBorrow,
   ProjectStockTransfer,
   StockOwnerProject
-} from "../../types";
+} from "~/modules/projects/types";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import ProjectBorrowStatus from "./ProjectBorrowStatus";
 import { StockOwner, stockOwnerOptions } from "./StockOwner";
 
@@ -65,7 +66,7 @@ export default function ProjectStockTransferDetails({
   const formatQuantity = useQuantityFormatter();
   const isEditable =
     transfer.status === "Draft" &&
-    permissions.has({ "projects.projects": "Edit" });
+    permissions.has(Permissions.Projects.Projects.Edit);
 
   // The transfer's own owners stay listed even when a project no longer
   // keeps project stock, so the form never loses its value.

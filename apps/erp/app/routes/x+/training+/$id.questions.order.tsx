@@ -5,15 +5,17 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { updateTrainingQuestionOrder } from "~/modules/resources/resources.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "resources.training": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Resources.Training.Edit
+  );
 
   const updateMap = (await request.formData()).get("updates") as string;
   if (!updateMap) {

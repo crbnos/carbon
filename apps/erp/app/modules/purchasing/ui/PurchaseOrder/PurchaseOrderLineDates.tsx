@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
+import { Permissions } from "@carbon/database/access";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
   Button,
@@ -29,9 +30,9 @@ import {
   type PurchaseOrderLineDateField,
   purchaseOrderLineDateRefusal
 } from "~/modules/purchasing/purchasing.models";
+import type { PurchaseOrder } from "~/modules/purchasing/types";
 import type { action } from "~/routes/x+/purchase-order+/$orderId.$lineId.date";
 import { path } from "~/utils/path";
-import type { PurchaseOrder } from "../../types";
 
 type LineDates = {
   id: string;
@@ -84,7 +85,7 @@ export function PurchaseOrderLineSummaryDates({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "purchasing.purchaseOrders": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.PurchaseOrders.Edit);
   const fields: {
     field: PurchaseOrderLineDateField;
     label: string;
@@ -237,7 +238,7 @@ export function PurchaseOrderLineDateFields({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "purchasing.purchaseOrders": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.PurchaseOrders.Edit);
   const fields: {
     field: PurchaseOrderLineDateField;
     label: string;

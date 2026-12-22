@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -19,9 +20,10 @@ import { SINGLE_LOAD_LIMIT } from "~/utils/pagination";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.serialNumbers": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.SerialNumbers.Create
+  );
   // Items that already have a sequence can't get a second one.
   const existing = await getItemSerialSequences(client, companyId, {
     search: null,
@@ -40,9 +42,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "settings.serialNumbers": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.SerialNumbers.Create
+  );
 
   const validation = await validator(itemSerialSequenceValidator).validate(
     await request.formData()

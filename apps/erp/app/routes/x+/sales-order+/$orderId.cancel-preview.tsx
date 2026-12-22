@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { LIVE_JOB_STATUSES } from "~/modules/sales/sales.service";
 
@@ -15,7 +16,10 @@ export type CancelPreviewJob = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await authorize(request, { "sales.salesOrders": "Edit" });
+  const { client } = await authorize(
+    request,
+    Permissions.Sales.SalesOrders.Edit
+  );
 
   const { orderId } = params;
   if (!orderId) {

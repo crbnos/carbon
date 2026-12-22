@@ -7,11 +7,11 @@ import { CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import { getLocalTimeZone } from "@internationalized/date";
 import { useMemo, useRef } from "react";
+import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem, useUser } from "~/hooks";
 import type { getLocationsList } from "~/modules/resources/resources.service";
 import LocationForm from "~/modules/resources/ui/Locations/LocationForm";
 import { path } from "~/utils/path";
-import { Enumerable } from "../Enumerable";
 import { useEmptyState } from "./emptyStates";
 
 type LocationSelectProps = Omit<

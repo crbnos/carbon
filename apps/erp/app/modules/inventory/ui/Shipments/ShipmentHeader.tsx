@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -111,7 +112,7 @@ const ShipmentHeader = () => {
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "inventory.shipments": "Full" }) ||
+                !permissions.has(Permissions.Inventory.Shipments.Full) ||
                 !permissions.is("employee")
               }
               destructive
@@ -145,7 +146,7 @@ const ShipmentHeader = () => {
               label={<Trans>Packing Slip</Trans>}
             />
             {shipment.sourceDocument === "Sales Order" &&
-              permissions.has({ "invoicing.salesInvoices": "View" }) && (
+              permissions.has(Permissions.Invoicing.SalesInvoices.View) && (
                 <InvoiceButton
                   shipment={shipment}
                   relatedItems={routeData?.relatedItems}
@@ -243,7 +244,7 @@ function InvoiceButton({
                 !isPosted ||
                 isVoided ||
                 isInvoicing ||
-                !permissions.has({ "invoicing.salesInvoices": "Create" })
+                !permissions.has(Permissions.Invoicing.SalesInvoices.Create)
               }
               isLoading={isInvoicing}
               onClick={createInvoice}

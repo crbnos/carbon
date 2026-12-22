@@ -33,11 +33,15 @@ import { useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigation, useParams } from "react-router";
 import { useCompanyToday, useUser } from "~/hooks";
+import { reconcileReceiptLineSerials } from "~/modules/inventory/inventory.models";
+import { getReceiptTracking } from "~/modules/inventory/inventory.utils";
+import type {
+  Receipt,
+  ReceiptLine,
+  RentalReceiptLine
+} from "~/modules/inventory/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { reconcileReceiptLineSerials } from "../../inventory.models";
-import { getReceiptTracking } from "../../inventory.utils";
-import type { Receipt, ReceiptLine, RentalReceiptLine } from "../../types";
 
 type ReceiptPostModalProps = {
   open?: boolean;

@@ -24,10 +24,10 @@ import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import type { SupplierPart } from "~/modules/items/types";
 import { SupplierPartForm } from "~/modules/items/ui/Item";
 import { SupplierPartPrice } from "~/modules/items/ui/Item/SupplierParts";
+import type { PlannedOrder } from "~/modules/purchasing/purchasing.models";
+import type { PurchasingPlanningItem } from "~/modules/purchasing/types";
 import type { loader as supplierPartsLoader } from "~/routes/api+/purchasing.planning-supplier-parts";
 import { path } from "~/utils/path";
-import type { PlannedOrder } from "../../purchasing.models";
-import type { PurchasingPlanningItem } from "../../types";
 
 type DrawerSuppliersTabProps = {
   item: PurchasingPlanningItem;

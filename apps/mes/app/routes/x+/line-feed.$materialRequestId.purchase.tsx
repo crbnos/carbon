@@ -4,28 +4,15 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
-import {
-  type PurchaseRequest,
-  requestPurchaseForMaterialRequest
-} from "#/services/purchase-requisition.server";
+import { requestPurchaseForMaterialRequest } from "#/services/purchase-requisition.server";
 
 const logger = getLogger("mes", "line-feed-purchase");
 
 const refuse = (message: string) => ({ success: false as const, message });
-
-const REFUSALS: Record<
-  Extract<PurchaseRequest, { ok: false }>["refusal"],
-  string
-> = {
-  notFound: "Material request not found",
-  notOpen: "This request is already closed",
-  noPart: "This request names no part to buy",
-  changed: "The request changed. Try again."
-};
 
 /**
  * Asks purchasing for the part a material request is waiting on, when the
@@ -34,15 +21,16 @@ const REFUSALS: Record<
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId, permissions } = await authorize(request, {
-    "mes.lineFeed": "View"
-  });
+  const { companyId, userId, permissions } = await authorize(
+    request,
+    Permissions.Mes.LineFeed.View
+  );
   const { materialRequestId } = params;
   if (!materialRequestId) return refuse("Missing materialRequestId");
   // The write runs as the system, so the gate is here: whoever delivers a
   // request may ask purchasing for it.
   if (
-    !holdsGate(permissions, { "inventory.pickingLists": "Edit" }, companyId)
+    !holdsGate(permissions, Permissions.Inventory.PickingLists.Edit, companyId)
   ) {
     return refuse("Only an inventory editor can request a purchase here");
   }
@@ -52,10 +40,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
       getDatabaseClient(),
       { companyId, userId, materialRequestId }
     );
-    if (!requested.ok) return refuse(REFUSALS[requested.refusal]);
+    if (requested.isErr()) return refuse(requested.error.message);
     return {
       success: true as const,
-      message: requested.created
+      message: requested.value.created
         ? "Sent to purchasing"
         : "Purchasing already has this request"
     };

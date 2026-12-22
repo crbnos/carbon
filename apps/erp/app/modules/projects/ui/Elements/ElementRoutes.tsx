@@ -4,9 +4,9 @@
 
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
+import type { ProjectElementType } from "~/modules/projects/projects.models";
+import { projectElementTypes } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";
-import type { ProjectElementType } from "../../projects.models";
-import { projectElementTypes } from "../../projects.models";
 
 /**
  * Where the element list and the element page link and post. A project's

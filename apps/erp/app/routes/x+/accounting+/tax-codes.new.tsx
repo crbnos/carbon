@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -13,9 +14,10 @@ import { TaxCodeForm } from "~/modules/accounting/ui/Tax";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "accounting.taxCodes": "Create"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.TaxCodes.Create
+  );
 
   const taxAuthorities = await api.accounting.getTaxAuthoritiesList({});
 

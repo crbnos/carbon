@@ -8,7 +8,7 @@ import type {
   WorkflowNodeType
 } from "@carbon/ee/workflows";
 import type { ComponentType } from "react";
-import type { BuilderNode } from "../../../../types";
+import type { BuilderNode } from "~/modules/workflows/types";
 import { ActionForm } from "./ActionForm";
 import { ComputeForm } from "./ComputeForm";
 import { ConditionForm } from "./ConditionForm";

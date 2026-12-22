@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -92,7 +93,8 @@ function SupplierAssignment({
   const { t } = useLingui();
   const permissions = usePermissions();
 
-  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
+  const canEdit =
+    permissions.has(Permissions.Quality.Issues.Edit) && !isDisabled;
 
   // The supplier being saved, before the server answers.
   const currentSupplierId =
@@ -237,7 +239,7 @@ export function TaskItem({
       status={currentStatus as ActionTaskStatus}
       notes={content as JSONContent}
       canEditNotes={
-        permissions.has({ "quality.issues": "Edit" }) && !isDisabled
+        permissions.has(Permissions.Quality.Issues.Edit) && !isDisabled
       }
       onNotesChange={(value) => {
         setContent(value);
@@ -397,7 +399,8 @@ function useTaskStatus({
   const permissions = usePermissions();
   const optimisticStatus = useOptimisticTaskStatus(task.id!);
 
-  const isDisabled = !permissions.has({ "quality.issues": "Edit" }) || disabled;
+  const isDisabled =
+    !permissions.has(Permissions.Quality.Issues.Edit) || disabled;
 
   const onOperationStatusChange = useCallback(
     (id: string, status: IssueActionTask["status"]) => {
@@ -489,7 +492,8 @@ function TaskDueDate({
   const [isOpen, setIsOpen] = useState(false);
   const permissions = usePermissions();
 
-  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
+  const canEdit =
+    permissions.has(Permissions.Quality.Issues.Edit) && !isDisabled;
   const pendingValue = dueDateAction.pending?.get("dueDate") ?? task.dueDate;
 
   const handleDateChange = (date: string | null) => {
@@ -578,7 +582,8 @@ function TaskProcesses({
     setLocalProcessIds(currentProcessIds);
   }, [currentProcessIds]);
 
-  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
+  const canEdit =
+    permissions.has(Permissions.Quality.Issues.Edit) && !isDisabled;
   const fetchers = useFetchers();
   const pendingUpdate = fetchers.find(
     (f) =>

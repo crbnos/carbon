@@ -1,0 +1,28 @@
+{
+  "name": "@carbon/errors",
+  "dependencies": {
+    "@carbon/database": "workspace:*"
+  },
+  "devDependencies": {
+    "@carbon/config": "workspace:*",
+    "@types/node": "catalog:",
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "exports": {
+    ".": "./src/service-error.ts",
+    "./database-refusal": "./src/database-refusal.ts",
+    "./error-status": "./src/error-status.ts",
+    "./rule-error": "./src/rule-error.ts"
+  },
+  "private": true,
+  "scripts": {
+    "clean": "rimraf .turbo node_modules dist",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "sideEffects": false,
+  "version": "0.0.0"
+}

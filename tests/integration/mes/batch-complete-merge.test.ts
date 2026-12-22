@@ -15,6 +15,7 @@ import {
   completeActiveBatch,
   createActiveBatch
 } from "@tests/helpers/operation-batch";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -66,17 +67,11 @@ async function submit(
   }
   const url = new URL(`/x/batch/${batchId}/complete`, "http://mes.test");
   const before = erp.sentFor(company.companyId).length;
-  await action({
-    params: { batchId },
-    url,
-    pattern: "/x/batch/:batchId/complete",
-    context: {},
-    request: new Request(url, {
-      method: "POST",
-      headers: session.headers,
-      body
-    })
-  } as never);
+  await callRoute(
+    action,
+    new Request(url, { method: "POST", headers: session.headers, body }),
+    { params: { batchId } }
+  );
   return erp.sentFor(company.companyId).slice(before);
 }
 

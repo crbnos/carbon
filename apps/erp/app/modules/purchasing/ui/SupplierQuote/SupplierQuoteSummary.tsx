@@ -33,14 +33,14 @@ import { useAccounts } from "~/components/Form/Account";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { SummaryLineList, SummaryLineRow } from "~/components/SummaryLineRow";
 import { useCurrencyFormatter, useRouteData, useUser } from "~/hooks";
-import { useItems } from "~/stores";
-import { getPrivateUrl, path } from "~/utils/path";
 import type {
   PurchaseOrderLine,
   SupplierQuote,
   SupplierQuoteLine,
   SupplierQuoteLinePrice
-} from "../../types";
+} from "~/modules/purchasing/types";
+import { useItems } from "~/stores";
+import { getPrivateUrl, path } from "~/utils/path";
 
 const LineItems = ({
   currencyCode,

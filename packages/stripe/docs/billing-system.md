@@ -21,7 +21,7 @@ The Stripe sync itself has no test (see `packages/stripe/AGENTS.md`).
 
 ## Rules no test proves yet
 
-- Gating is a no-op off Cloud. `companyHasPlan`, `requirePlan` and `getPlan` pass every self-hosted edition and every bypass-listed company.
+- Gating is a no-op off Cloud. `requirePlan` and `getPlan` pass every self-hosted edition and every bypass-listed company.
 - `companyHasFeature` and `requireFeature` are the same, except that the Community edition always fails them.
 - A plan read is cached in Redis for 5 minutes (`getCompanyPlanId`). `syncStripeDataToKV` clears the key when it writes. Any other change, such as a hand-edited plan row or a group owner change, takes up to 5 minutes, or `DEL companyPlan:<companyId>` in Redis.
 - The client's plan (`getPlan`, read by `apps/erp/app/routes/x+/_layout.tsx`) comes from the same `companyPlan` mirror as the server gates, so the UI and the API agree.
@@ -52,7 +52,7 @@ The Stripe sync itself has no test (see `packages/stripe/AGENTS.md`).
 ## Never
 
 - Write `companyPlan` subscription state outside `syncStripeDataToKV`.
-- Use `companyHasPlan` or `requirePlan` for a feature Community must not have (role authoring, console mode). Off Cloud they pass. Use `companyHasFeature` or `requireFeature`.
+- Use `requirePlan` for a feature Community must not have (role authoring, console mode). Off Cloud they pass. Use `companyHasFeature` or `requireFeature`.
 - Add an update policy to `companyGroup`. Ownership changes go through `setCompanyGroupOwner` as the system.
 - Delete a company's storage inside the purge transaction. Storage waits on the open transaction until it times out; `removeCompanyFiles` runs first.
 - Test plan logic off Cloud. Set `CARBON_EDITION=cloud` and use a company that is not bypassed.
@@ -60,7 +60,7 @@ The Stripe sync itself has no test (see `packages/stripe/AGENTS.md`).
 ## How it connects
 
 - @carbon/stripe — the Stripe client, the webhook handler and the sync.
-- @carbon/auth — `getCompanyPlanId` (also read by the API-key gate in `requirePermissions`), the owner checks.
+- @carbon/auth — `getCompanyPlanId` (also read by the API-key gate, `authenticateApiKey`), the owner checks.
 - settings — the Billing page, `transferCompanyOwnership`, and `canManageBackups` (staff, or the `BACKUPS` feature).
 - MCP — the `MCP` feature gates `POST /api/mcp` with `companyHasFeature`.
 - backups — the purge wipes tables in replica mode, as a restore does; without that permission (`canSetReplicationRole`) it falls back to a plain cascade, which fails for a company that ever posted.

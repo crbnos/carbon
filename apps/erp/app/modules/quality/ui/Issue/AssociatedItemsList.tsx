@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { EPSILON } from "@carbon/database/precision";
 import {
   Hidden,
@@ -53,17 +54,17 @@ import { useFetcher } from "react-router";
 import { z } from "zod";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import TrackedEntityStatus from "~/modules/inventory/ui/Traceability/TrackedEntityStatus";
+import {
+  assignIssueItemEntitiesValidator,
+  disposition,
+  splitIssueItemValidator
+} from "~/modules/quality/quality.models";
+import type { IssueAssociationNode } from "~/modules/quality/types";
 import type { action as assignAction } from "~/routes/x+/issue+/item+/assign-entities";
 import type { action as splitAction } from "~/routes/x+/issue+/item+/split";
 import type { action } from "~/routes/x+/issue+/item+/update";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import {
-  assignIssueItemEntitiesValidator,
-  disposition,
-  splitIssueItemValidator
-} from "../../quality.models";
-import type { IssueAssociationNode } from "../../types";
 import { DispositionStatus } from "./DispositionStatus";
 
 type AssociatedItemsListProps = {
@@ -294,7 +295,8 @@ export function AssociatedItemsList({
     return null;
   }
 
-  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
+  const canEdit =
+    permissions.has(Permissions.Quality.Issues.Edit) && !isDisabled;
   // Tracked rows (with entity links) derive their quantity from the links, so
   // only link-less rows get the input; the update route enforces the same.
   const canEditQuantity = canEdit && !isQuantityReadOnly;

@@ -1,4 +1,4 @@
--- Forked from 20261221180512_partial-job-receipt.sql. The setting governs
+-- Forked from 20261221190512_partial-job-receipt.sql. The setting governs
 -- open issues. A final Scrap or Return to Supplier remains binding even
 -- when a later inspection accepted the unit or the setting changed.
 CREATE OR REPLACE VIEW public."unitQualityHold" WITH (security_invoker = true) AS

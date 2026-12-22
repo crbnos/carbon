@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useMount, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
@@ -23,9 +24,10 @@ import { path } from "~/utils/path";
 import { getGenericQueryFilters } from "~/utils/query";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
 
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");

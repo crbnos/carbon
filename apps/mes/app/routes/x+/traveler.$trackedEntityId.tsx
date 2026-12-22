@@ -60,7 +60,7 @@ export default function TravelerRoute() {
       <MesAppBar title={<Trans>Traveler</Trans>} />
       <MesQueueHeader
         title={
-          result.kind === "notFound" ? (
+          result.kind === "notFound" || result.kind === "failed" ? (
             <Trans>Traveler</Trans>
           ) : (
             result.unit.readableId
@@ -74,6 +74,9 @@ export default function TravelerRoute() {
             className="h-full"
             title={t`This label does not belong to a unit in this company`}
           />
+        )}
+        {result.kind === "failed" && (
+          <MesEmptyState className="h-full" title={result.message} />
         )}
         {result.kind === "status" && (
           <MesEmptyState

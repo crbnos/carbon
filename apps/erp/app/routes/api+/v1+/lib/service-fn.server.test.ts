@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ConflictRefusal } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { Permissions } from "@carbon/database/access";
+import { ConflictError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { AuthedContext } from "./base.server";
@@ -11,10 +12,10 @@ import { callServiceFn } from "./service-fn.server";
 
 const cancel = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, { jobId }) {
     if (jobId === "moved") {
-      return new ConflictRefusal({ message: "The job's status changed" });
+      return new ConflictError({ message: "The job's status changed" });
     }
     return { jobId, actor: ctx.actor.type, by: ctx.auditUserId };
   }
@@ -22,7 +23,7 @@ const cancel = defineServiceFn({
 
 const list = defineServiceFn({
   input: z.object({}),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(_ctx, _input) {
     return { rows: [{ id: "j1" }], count: 7 };
   }

@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { fetchAllFromTable } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { RecordOutlet, useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -21,9 +22,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "inventory.storageUnits": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Inventory.StorageUnits.View
+  );
 
   const { storageUnitId } = params;
   if (!storageUnitId) throw notFound("storageUnitId not found");

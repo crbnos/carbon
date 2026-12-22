@@ -10,6 +10,7 @@ import {
   USER,
   seedBatch
 } from "@tests/helpers/company";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { loader as expand } from "~/routes/api+/traceability.expand";
@@ -27,14 +28,13 @@ const get = async (
   headers: Record<string, string>,
   query: Record<string, string>
 ) =>
-  loader({
-    request: new Request(
+  callRoute(
+    loader,
+    new Request(
       `http://localhost/api/traceability?${new URLSearchParams(query)}`,
       { headers }
-    ),
-    params: {},
-    context: {}
-  } as unknown as Parameters<typeof loader>[0]);
+    )
+  );
 
 /** A job operation with a step recorded for its first and second unit. */
 async function recordedOperation(company: Company) {

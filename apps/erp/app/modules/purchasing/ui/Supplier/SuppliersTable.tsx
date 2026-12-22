@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -520,7 +521,7 @@ const SuppliersTable = memo(function SuppliersTable({
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
-          disabled={!permissions.has({ "purchasing.suppliers": "Full" })}
+          disabled={!permissions.has(Permissions.Purchasing.Suppliers.Full)}
           onClick={() => {
             setSelectedSupplier(row);
             deleteModal.onOpen();
@@ -577,7 +578,7 @@ const SuppliersTable = memo(function SuppliersTable({
           }
         ]}
         primaryAction={
-          permissions.has({ "purchasing.suppliers": "Create" }) && (
+          permissions.has(Permissions.Purchasing.Suppliers.Create) && (
             <div className="flex items-center gap-2">
               <Button
                 className="max-md:hidden"

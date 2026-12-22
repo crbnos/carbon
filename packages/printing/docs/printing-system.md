@@ -27,6 +27,7 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - A long QR value shrinks its module until it fits the label (`fitQrModule`).
 - A label type with no built-in renderer and no template fails the job, naming the label type and media size that need a template.
 - The ProxyBox API key never leaves the server: it is read with the service role (`getPrinterApiKey`) only by delivery and `testPrinterRoute`. It is not stored on the job: delivery finds the route by the job's `printerUrl`, so a changed key applies to the next delivery.
+- Both shells read printer routes as the system through `getPrinterChoices`, which returns no `printerUrl`, so printing a label needs only View on the source document's page, which `apps/mes/app/routes/x+/print.tsx` checks. Settings › Printing only manages printers.
 
 ## Where to start reading
 

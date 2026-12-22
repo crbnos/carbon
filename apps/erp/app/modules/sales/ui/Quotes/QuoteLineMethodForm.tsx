@@ -9,8 +9,8 @@ import { useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useMemo, useState } from "react";
 import { RevisionSuffix } from "~/components";
+import type { getQuoteLinesList } from "~/modules/sales/sales.service";
 import { path } from "~/utils/path";
-import type { getQuoteLinesList } from "../../sales.service";
 
 export function QuoteLineMethodForm() {
   const { t } = useLingui();

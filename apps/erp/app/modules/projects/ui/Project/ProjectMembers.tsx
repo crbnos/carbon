@@ -19,7 +19,7 @@ import { useState } from "react";
 import { LuPlus, LuTrash } from "react-icons/lu";
 import { Avatar } from "~/components";
 import { Employee, Hidden, Submit } from "~/components/Form";
-import { projectMemberValidator } from "../../projects.models";
+import { projectMemberValidator } from "~/modules/projects/projects.models";
 
 export type ProjectMember = {
   userId: string;

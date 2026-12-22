@@ -32,12 +32,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   itemPlanningValidator,
   itemReorderingPolicies
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import { ItemReorderPolicy } from "./ItemReorderPolicy";
 
 type ItemPlanningFormProps = {

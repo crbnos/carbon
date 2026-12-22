@@ -16,8 +16,8 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Input, Submit, TextArea } from "~/components/Form";
+import { projectChangeRequestValidator } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";
-import { projectChangeRequestValidator } from "../../projects.models";
 
 /**
  * Opens a change request; the new route goes to the Elements page with it.

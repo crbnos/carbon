@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import * as Comlink from "comlink";
-import type { LineageEdge } from "../utils";
+import type { LineageEdge } from "~/modules/inventory/ui/Traceability/utils";
 import type { LayoutInput, LayoutResult, SelectionPathResult } from "./core";
 
 type WorkerApi = {

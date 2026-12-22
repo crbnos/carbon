@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, InputControlled, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -37,12 +38,12 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
+import type { SalesInvoice } from "~/modules/invoicing/types";
 import type { action as exchangeRateAction } from "~/routes/x+/sales-invoice+/$invoiceId.exchange-rate";
 import type { action } from "~/routes/x+/sales-invoice+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isSalesInvoiceLocked } from "../../invoicing.models";
-import type { SalesInvoice } from "../../types";
 
 const SalesInvoiceProperties = () => {
   const { t } = useLingui();
@@ -109,7 +110,7 @@ const SalesInvoiceProperties = () => {
       ? optimisticAssignment
       : routeData?.salesInvoice?.assignee;
 
-  const canUpdate = permissions.has({ "invoicing.salesInvoices": "Edit" });
+  const canUpdate = permissions.has(Permissions.Invoicing.SalesInvoices.Edit);
   const isLocked = isSalesInvoiceLocked(routeData?.salesInvoice?.status);
   const isDisabled = !canUpdate || isLocked;
 

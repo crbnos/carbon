@@ -5,6 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
 
+import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
@@ -86,20 +87,20 @@ import {
   useUser
 } from "~/hooks";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
-import { itemType, methodType } from "~/modules/shared/shared.models";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   isSalesOrderLocked,
   salesOrderLineValidator
-} from "../../sales.models";
-import { methodTakesConfiguration } from "../../sales.utils";
+} from "~/modules/sales/sales.models";
+import { methodTakesConfiguration } from "~/modules/sales/sales.utils";
 import type {
   PriceTraceStep,
   SalesOrder,
   SalesOrderLineType
-} from "../../types";
-import { PriceTraceModal } from "../Pricing/PriceTraceModal";
+} from "~/modules/sales/types";
+import { PriceTraceModal } from "~/modules/sales/ui/Pricing/PriceTraceModal";
+import { itemType, methodType } from "~/modules/shared/shared.models";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { DeliveryDateCheckAlert } from "./DeliveryDateCheckAlert";
 
 type SalesOrderLineFormProps = {
@@ -1281,8 +1282,10 @@ const SalesOrderLineForm = ({
                       isDisabled={
                         !isEditable ||
                         (isEditing
-                          ? !permissions.has({ "sales.salesOrders": "Edit" })
-                          : !permissions.has({ "sales.salesOrders": "Create" }))
+                          ? !permissions.has(Permissions.Sales.SalesOrders.Edit)
+                          : !permissions.has(
+                              Permissions.Sales.SalesOrders.Create
+                            ))
                       }
                       onConfigured={onConfigured}
                     />
@@ -1297,8 +1300,10 @@ const SalesOrderLineForm = ({
                         !configuration) ||
                       !isEditable ||
                       (isEditing
-                        ? !permissions.has({ "sales.salesOrders": "Edit" })
-                        : !permissions.has({ "sales.salesOrders": "Create" }))
+                        ? !permissions.has(Permissions.Sales.SalesOrders.Edit)
+                        : !permissions.has(
+                            Permissions.Sales.SalesOrders.Create
+                          ))
                     }
                   >
                     <Trans>Save</Trans>

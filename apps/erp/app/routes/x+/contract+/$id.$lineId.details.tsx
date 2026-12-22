@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
@@ -108,9 +109,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, client, companyId } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
 
   const { id, lineId } = params;
   if (!id) throw notFound("id not found");
@@ -139,7 +141,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // that opened it as a modal.
   const back = requestReferrer(request) ?? path.to.contractLine(id, lineId);
 
-  const upgrade = await projectRevenueRefusal(client, companyId, [line]);
+  const upgrade = await projectRevenueRefusal(companyId, [line]);
   if (upgrade) {
     throw redirect(back, await flash(request, error(null, upgrade)));
   }

@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -12,7 +13,7 @@ import FailureModeForm from "~/modules/resources/ui/FailureModes/FailureModeForm
 import { getParams, path, requestReferrer } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "resources.failureModes": "Create" });
+  await authorize(request, Permissions.Resources.FailureModes.Create);
 
   return null;
 }

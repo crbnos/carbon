@@ -19,8 +19,8 @@ import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DatePicker, Submit } from "~/components/Form";
 import { useCompanyToday } from "~/hooks";
-import { journalEntryReverseValidator } from "../../accounting.models";
-import { latestReversalDate } from "../../accounting.utils";
+import { journalEntryReverseValidator } from "~/modules/accounting/accounting.models";
+import { latestReversalDate } from "~/modules/accounting/accounting.utils";
 
 type JournalEntryReverseFormProps = {
   action: string;

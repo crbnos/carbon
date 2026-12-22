@@ -6,18 +6,10 @@
 // assets and service jobs. The operations that run them are in
 // `service.server.ts`.
 
-import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostServiceJobResult,
   postServiceJobInput
 } from "@carbon/api/postings";
-import {
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
@@ -38,6 +30,13 @@ import { EPSILON, round } from "@carbon/database/precision";
 import { inOrder, maybeSingle, rpcValue } from "@carbon/database/rows";
 import { getNextSequence } from "@carbon/database/sequence";
 import { ServiceJobEstimateEmail } from "@carbon/documents/email";
+import {
+  InternalError,
+  NotFoundError,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -59,20 +58,17 @@ import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { z } from "zod";
-import type { GenericQueryFilters } from "~/utils/query";
-import { LIST_COUNT, setGenericQueryFilters } from "~/utils/query";
-import { stripSpecialCharacters } from "~/utils/string";
-import type { LineTax } from "../accounting/accounting.utils";
+import type { LineTax } from "~/modules/accounting/accounting.utils";
 import {
   diffLaborGroups,
   type LaborDimension,
   type LaborGroup,
   withoutSupersededEntries
-} from "../resources/resources.service";
+} from "~/modules/resources/resources.service";
 import {
   getCustomerContact,
   refreshSalesReturnOrderStatus
-} from "../sales/sales.service";
+} from "~/modules/sales/sales.service";
 import {
   allocateJournalLineIds,
   createAdjustmentJournal,
@@ -83,8 +79,11 @@ import {
   resolveAccountingPeriod,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR,
   withItemDescription
-} from "../shared/shared.service";
-import { getUser } from "../users/users.service";
+} from "~/modules/shared/shared.service";
+import { getUser } from "~/modules/users/users.service";
+import type { GenericQueryFilters } from "~/utils/query";
+import { LIST_COUNT, setGenericQueryFilters } from "~/utils/query";
+import { stripSpecialCharacters } from "~/utils/string";
 import type {
   customerAssetPatchValidator,
   customerAssetValidator,
@@ -616,15 +615,14 @@ export async function editableServiceJob(ctx: ServiceContext, jobId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the service job",
       cause: job.error
     });
   }
-  if (!job.data)
-    return new NotFoundRefusal({ message: "Service job not found" });
+  if (!job.data) return new NotFoundError({ message: "Service job not found" });
   if (isServiceJobLocked(job.data.status)) {
-    return new RuleRefusal({ message: SERVICE_JOB_LOCKED });
+    return new RuleError({ message: SERVICE_JOB_LOCKED });
   }
   return job.data;
 }
@@ -659,9 +657,9 @@ export async function lockServiceJob(
     .where("companyId", "=", args.companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!job) throw new NotFoundRefusal({ message: "Service job not found" });
+  if (!job) throw new NotFoundError({ message: "Service job not found" });
   if (args.open && isServiceJobLocked(job.status)) {
-    throw new ValidationRefusal({ message: SERVICE_JOB_LOCKED });
+    throw new ValidationError({ message: SERVICE_JOB_LOCKED });
   }
   return job;
 }
@@ -792,7 +790,7 @@ export async function refuseUnlessEmployee(
   );
   return active
     ? null
-    : new RuleRefusal({ message: "Choose an employee of this company" });
+    : new RuleError({ message: "Choose an employee of this company" });
 }
 
 /**
@@ -811,14 +809,14 @@ export async function refuseUnlessServiceItem(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (item.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the item",
       cause: item.error
     });
   }
-  if (!item.data) return new NotFoundRefusal({ message: "Item not found" });
+  if (!item.data) return new NotFoundError({ message: "Item not found" });
   if (item.data.type !== "Service") {
-    return new RuleRefusal({ message: `${what} must be a Service item` });
+    return new RuleError({ message: `${what} must be a Service item` });
   }
   return null;
 }
@@ -838,7 +836,7 @@ export async function refuseWithoutLaborCostRate(ctx: ServiceContext) {
     .eq("id", ctx.company.id)
     .maybeSingle();
   if (settings.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the company settings",
       cause: settings.error
     });
@@ -847,7 +845,7 @@ export async function refuseWithoutLaborCostRate(ctx: ServiceContext) {
     settings.data?.serviceLaborCostRate === null ||
     settings.data?.serviceLaborCostRate === undefined
   ) {
-    return new RuleRefusal({ message: SERVICE_LABOR_COST_RATE_MISSING });
+    return new RuleError({ message: SERVICE_LABOR_COST_RATE_MISSING });
   }
   return null;
 }
@@ -869,13 +867,13 @@ export async function companyCustomerAsset(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (asset.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the asset",
       cause: asset.error
     });
   }
   if (!asset.data)
-    return new NotFoundRefusal({ message: "Customer asset not found" });
+    return new NotFoundError({ message: "Customer asset not found" });
   return asset.data;
 }
 
@@ -918,13 +916,13 @@ export async function companyServiceUnit(
       { merge: false }
     >();
   if (row.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the unit",
       cause: row.error
     });
   }
   if (!row.data) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message:
         unit.assetType === "Sale"
           ? "Customer asset not found"
@@ -933,7 +931,7 @@ export async function companyServiceUnit(
   }
   const found = row.data;
   if (customerIds.some((customerId) => customerId !== found.customerId)) {
-    return new RuleRefusal({ message: "The unit belongs to another customer" });
+    return new RuleError({ message: "The unit belongs to another customer" });
   }
   return {
     customerAssetId: unit.assetType === "Sale" ? found.id : null,
@@ -1093,7 +1091,7 @@ export async function serviceJobFieldRefusal(
               job.rentalAgreementLineId)
         )
       ) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             "A job from a return or on a customer asset or rental unit keeps its customer."
         });
@@ -1130,7 +1128,7 @@ export async function serviceJobFieldRefusal(
           ? "rentalAgreementLineId"
           : "customerAssetId";
       if (jobs.some((job) => job[other])) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             field === "customerAssetId"
               ? "The job is on a rented unit, not a customer asset"
@@ -1150,13 +1148,13 @@ export async function serviceJobFieldRefusal(
         .eq("companyId", ctx.company.id)
         .eq("lineType", "Part");
       if (parts.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the job's parts",
           cause: parts.error
         });
       }
       if ((parts.count ?? 0) > 0) {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Return the issued parts before changing the job's location."
         });
       }
@@ -1167,11 +1165,11 @@ export async function serviceJobFieldRefusal(
         (job) =>
           job.estimateStatus === "Sent" || job.estimateStatus === "Accepted"
       )
-        ? new RuleRefusal({ message: SERVICE_JOB_BILL_RATE_LOCKED })
+        ? new RuleError({ message: SERVICE_JOB_BILL_RATE_LOCKED })
         : null;
     case "fixedPrice":
       return jobs.some((job) => job.billingMethod !== "Fixed Price")
-        ? new RuleRefusal({
+        ? new RuleError({
             message: "Only a Fixed Price job has a fixed price."
           })
         : null;
@@ -1204,11 +1202,11 @@ export async function serviceJobFieldValues(
   const text = value?.trim() ? value : null;
   const required = REQUIRED_FIELD_LABELS[field];
   if (required && !text) {
-    return new ValidationRefusal({ message: `${required} is required` });
+    return new ValidationError({ message: `${required} is required` });
   }
   const refuseUnlessOneOf = (values: readonly string[]) =>
     text && !values.includes(text)
-      ? new ValidationRefusal({ message: `${required ?? field} is not valid` })
+      ? new ValidationError({ message: `${required ?? field} is not valid` })
       : null;
 
   switch (field) {
@@ -1279,7 +1277,7 @@ export async function serviceJobFieldValues(
       );
     case "dueDate":
       return text && !/^\d{4}-\d{2}-\d{2}$/.test(text)
-        ? new ValidationRefusal({ message: "Enter a date" })
+        ? new ValidationError({ message: "Enter a date" })
         : { dueDate: text };
     case "laborBillRate":
     case "fixedPrice": {
@@ -1290,7 +1288,7 @@ export async function serviceJobFieldValues(
       }
       const amount = Number(text);
       if (!Number.isFinite(amount) || amount < 0) {
-        return new ValidationRefusal({
+        return new ValidationError({
           message:
             field === "laborBillRate"
               ? "The bill rate must be a number of 0 or more"
@@ -1310,7 +1308,7 @@ export async function serviceJobFieldValues(
         try {
           document = JSON.parse(text) as Json;
         } catch {
-          return new ValidationRefusal({ message: "The notes are not valid" });
+          return new ValidationError({ message: "The notes are not valid" });
         }
       }
       return field === "findings"
@@ -1322,7 +1320,7 @@ export async function serviceJobFieldValues(
       if (text === "true" || text === "false") {
         return { repairable: text === "true" };
       }
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Repairable must be true or false"
       });
   }
@@ -1536,7 +1534,7 @@ export async function setServiceJobDayHours(
     }
     const manualEntries = entries.filter((entry) => !entry.startTime);
     if (manualEntries.length > 1) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "This day has more than one entry on the job. Edit it on the job."
       });
@@ -2008,7 +2006,7 @@ export async function chargeCost(
 > {
   const { reimbursementLineId, purchaseInvoiceLineId } = charge;
   if (reimbursementLineId && purchaseInvoiceLineId) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message:
         "A charge is paid by one line: a reimbursement line or a supplier invoice line"
     });
@@ -2027,13 +2025,13 @@ export async function chargeCost(
     purchaseInvoiceLineId
   });
   if (line.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the cost line",
       cause: line.error
     });
   }
   if (!line.data) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message:
         "Cost line not found. Link a line of a posted reimbursement or supplier invoice."
     });
@@ -2045,14 +2043,14 @@ export async function chargeCost(
     charge.id
   );
   if (paid.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the cost line",
       cause: paid.error
     });
   }
   const other = paid.data[0];
   if (other) {
-    return new RuleRefusal({
+    return new RuleError({
       message: other.serviceJobId
         ? `This line already pays a charge on ${other.serviceJobId}`
         : CHARGE_COST_LINE_TAKEN
@@ -2196,10 +2194,6 @@ export async function deleteServiceJobAssignment(
 }
 
 // --- Service jobs: postings ---------------------------------------------------
-
-export const postServiceJobPermission = {
-  "service.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof postServiceJobInput>>;
 
 /**
  * One 'Service Job' journal of a job's lines, each tagged with the job's
@@ -2444,7 +2438,7 @@ export async function reconcileServiceJobTime(
   const unrated = time.filter((entry) => entry.unitCost === null);
   if (unrated.length > 0) {
     if (rate === null) {
-      throw new ValidationRefusal({ message: SERVICE_LABOR_COST_RATE_MISSING });
+      throw new ValidationError({ message: SERVICE_LABOR_COST_RATE_MISSING });
     }
     await trx
       .updateTable("serviceJobTime")
@@ -2535,7 +2529,7 @@ export async function reconcileServiceJobTime(
     expenseAccountIds
   );
   if (kept.changed.length > 0) {
-    throw new ValidationRefusal({ message: TIME_ENTRY_BEFORE_CUTOVER_ERROR });
+    throw new ValidationError({ message: TIME_ENTRY_BEFORE_CUTOVER_ERROR });
   }
   const delta = diffLaborGroups(kept.desired, prior);
   if (delta.length === 0) return null;
@@ -2805,7 +2799,7 @@ async function refuseReopenOfDepartedUnit(
     replacement ||
     (line && (Number(line.quantityShipped) > 0 || line.disposition === "Scrap"))
   ) {
-    throw new ValidationRefusal({ message: SERVICE_JOB_UNIT_LEFT_ERROR });
+    throw new ValidationError({ message: SERVICE_JOB_UNIT_LEFT_ERROR });
   }
 }
 
@@ -2852,7 +2846,7 @@ export async function postServiceJob(
           companyId
         });
         if (!serviceJobStatus.is("completable", job.status)) {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: `A job that is ${job.status} cannot be completed.`
           });
         }
@@ -2867,7 +2861,7 @@ export async function postServiceJob(
           .limit(1)
           .executeTakeFirst();
         if (running) {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: "Stop the running clock first."
           });
         }
@@ -2919,12 +2913,12 @@ export async function postServiceJob(
           companyId
         });
         if (job.status === "Invoiced") {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: "An invoiced job cannot be reopened."
           });
         }
         if (job.status !== "Completed") {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: `A job that is ${job.status} cannot be reopened.`
           });
         }
@@ -3099,11 +3093,6 @@ export type CreateServiceInvoiceResult = {
   invoiceId: string;
 };
 
-export const createServiceInvoicePermission = {
-  "service.jobs": "Edit",
-  "invoicing.salesInvoices": "Create"
-} satisfies PermissionRule<z.output<typeof createServiceInvoiceInput>>;
-
 /**
  * Drafts the invoice of one Completed Billable service job, in one
  * transaction:
@@ -3137,28 +3126,28 @@ export async function createServiceInvoice(
     // Row lock: two invoices of one job must not both bill it.
     const job = await lockServiceJob(trx, { serviceJobId, companyId });
     if (job.status === "Invoiced") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Service job ${job.serviceJobId} is already invoiced.`
       });
     }
     if (job.status !== "Completed") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Service job ${job.serviceJobId} is ${job.status}. Only a Completed job is invoiced.`
       });
     }
     if (job.coverage !== "Billable") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Service job ${job.serviceJobId} is ${job.coverage}. Only a Billable job is invoiced.`
       });
     }
     if (fixedPrice !== undefined) {
       if (job.billingMethod !== "Fixed Price") {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "Only a Fixed Price job has a fixed price."
         });
       }
       if (job.fixedPrice !== null) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `Service job ${job.serviceJobId} already has a fixed price.`
         });
       }
@@ -3414,7 +3403,7 @@ export async function fileServiceJobEstimatePdf(
       upsert: true
     });
   if (upload.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to file the estimate PDF",
       cause: upload.error
     });
@@ -3564,7 +3553,7 @@ export function planServiceJobInvoiceLines(args: {
   // One line: the fixed price, with no item.
   if (job.billingMethod === "Fixed Price") {
     if (job.fixedPrice === null) {
-      throw new ValidationRefusal({ message: SERVICE_JOB_FIXED_PRICE_MISSING });
+      throw new ValidationError({ message: SERVICE_JOB_FIXED_PRICE_MISSING });
     }
     return [
       {
@@ -3587,7 +3576,7 @@ export function planServiceJobInvoiceLines(args: {
   const lines: PlannedServiceJobInvoiceLine[] = [];
   if (hours > EPSILON) {
     if (job.laborBillRate === null) {
-      throw new ValidationRefusal({ message: SERVICE_JOB_BILL_RATE_MISSING });
+      throw new ValidationError({ message: SERVICE_JOB_BILL_RATE_MISSING });
     }
     lines.push({
       invoiceLineType: "Service",
@@ -3615,7 +3604,7 @@ export function planServiceJobInvoiceLines(args: {
   }
 
   if (lines.length === 0) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Service job ${job.serviceJobId} has no billable time, part or charge to invoice.`
     });
   }
@@ -3662,7 +3651,7 @@ export function serviceCoverageAccount(
 ): string {
   if (coverageAccountRole(coverage) === "warrantyExpenseAccount") {
     if (!defaults.warrantyExpenseAccount) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: MISSING_WARRANTY_EXPENSE_ACCOUNT
       });
     }

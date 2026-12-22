@@ -7,7 +7,7 @@ import { round } from "@carbon/database/precision";
 import { parseCsvLines } from "@carbon/files/csv";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getItemStorageUnitQuantities } from "../items/items.utils";
+import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
 
 /** A lineage depth the traceability graph walks: 1 to 5 hops. */
 export function clampDepth(n: number): number {

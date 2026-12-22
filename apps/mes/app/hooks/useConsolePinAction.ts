@@ -6,9 +6,13 @@ import { useAction } from "@carbon/query";
 import { useCallback, useEffect, useRef } from "react";
 import { beginConsolePinChange } from "#/utils/console-pin-activity";
 
+/** What console.pin-in, console.pin-out and console.toggle answer: every failure is the sentence `error`. */
 type ConsolePinResult = { success?: boolean; error?: string };
 
-/** A router action that pauses operator heartbeats until the PIN change settles. */
+/**
+ * A router action on console.pin-in, console.pin-out or console.toggle that
+ * pauses operator heartbeats until the change settles.
+ */
 export function useConsolePinAction({
   onSuccess,
   onError

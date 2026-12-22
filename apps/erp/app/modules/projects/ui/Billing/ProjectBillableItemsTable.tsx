@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -27,14 +28,14 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import { withContractRead } from "~/modules/sales/sales.models";
-import { BillableItemStatus } from "~/modules/service/ui/ServiceStatus";
-import { path } from "~/utils/path";
 import type {
   BillableItemAction,
   ProjectCostType
-} from "../../projects.models";
-import type { ContractBillableItem } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ContractBillableItem } from "~/modules/projects/types";
+import { withContractRead } from "~/modules/sales/sales.models";
+import { BillableItemStatus } from "~/modules/service/ui/ServiceStatus";
+import { path } from "~/utils/path";
 import BillableItemActionModal from "./BillableItemActionModal";
 
 const STATUSES = ["Unbilled", "On Hold", "Billed", "Written Off"] as const;
@@ -70,7 +71,7 @@ const ProjectBillableItemsTable = memo(
     const formatQuantity = useQuantityFormatter();
     const { formatDate } = useDateFormatter();
     const canUpdate = permissions.has(
-      withContractRead({ "projects.approvals": "Edit" })
+      withContractRead(Permissions.Projects.Approvals.Edit)
     );
     const acting = useDrawerItem<{
       action: BillableItemAction;

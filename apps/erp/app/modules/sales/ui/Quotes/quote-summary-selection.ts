@@ -6,7 +6,7 @@ import type {
   QuotationLine,
   QuotationPrice,
   SalesOrderLine
-} from "../../types";
+} from "~/modules/sales/types";
 
 export type SelectedLine = {
   quantity: number;

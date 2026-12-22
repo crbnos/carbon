@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import Dagre from "@dagrejs/dagre";
-import type { BuilderEdge, BuilderNode } from "../../types";
+import type { BuilderEdge, BuilderNode } from "~/modules/workflows/types";
 import {
   COLLAPSED_NODE_CARD_HEIGHT,
   MAX_NODE_CARD_WIDTH,

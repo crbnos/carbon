@@ -14,7 +14,7 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 - Treat the apps as React Router v7 apps with `remix-flat-routes`, not Remix.
 - Start every new source file with its SPDX header: `AGPL-3.0-only`, or `LicenseRef-Carbon-Commercial` under `packages/ee/` and in `.ee.` files. Write it with `pnpm --filter @carbon/checks license-headers`. Moving a file across that boundary swaps its header (`commercial-licensing.md`).
 - Read and write with the Supabase client (`SupabaseClient<Database>`); use Kysely for multi-row transactions.
-- Import ERP app code as `~/…` and MES app code as `#/…`. Import workspace packages as `@carbon/*`.
+- Import ERP app code as `~/…` and MES app code as `#/…`, never a `../` path (`no-parent-import`); a sibling import (`./x`) is fine. Import workspace packages as `@carbon/*`.
 - Import `redirect` and `redirectExternal` from `@carbon/utils/redirect`. `redirect` stays on this origin, so a destination from a query string needs no check. Leave the origin only with `redirectExternal` and a URL the server built.
 - Authenticate every request with `authorize` (`@carbon/auth/auth.server`). `flash` is in `@carbon/auth/session.server`; `error`, `success` and `assertIsPost` in `@carbon/auth`.
 - Name folders in kebab-case (`packages/ee/src/paperless-parts`). Name `ui/` feature folders and component files in PascalCase (`ui/StorageRules/StorageRuleForm.tsx`).

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { PropsWithChildren } from "react";
-import useUserSelectContext from "../provider";
+import useUserSelectContext from "~/components/Selectors/UserSelect/provider";
 
 const Combobox = ({ children }: PropsWithChildren) => {
   const { onKeyDown } = useUserSelectContext();

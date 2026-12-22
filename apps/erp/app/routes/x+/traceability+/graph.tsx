@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { Button, Loading, useHydrated, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -50,7 +51,7 @@ export const handle: Handle = {
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
-    { "inventory.traceability": "View" },
+    Permissions.Inventory.Traceability.View,
     { bypassRls: true }
   );
 

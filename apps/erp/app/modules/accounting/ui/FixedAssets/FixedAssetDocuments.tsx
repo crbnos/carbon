@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { anyOf, ITEM_PAGES, Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentProps, ReactNode } from "react";
 import { Suspense } from "react";
@@ -122,17 +122,17 @@ function FixedAssetDocumentList({
   const [suppliers] = useSuppliers();
   const [customers] = useCustomers();
 
-  const canViewPurchasing = permissions.has({
-    "purchasing.purchaseOrders": "View"
-  });
-  const canViewSales = permissions.has({ "sales.salesOrders": "View" });
-  const canViewInvoicing = permissions.has({
-    "invoicing.purchaseInvoices": "View"
-  });
-  const canViewInventory = permissions.has({ "inventory.receipts": "View" });
-  const canViewProduction = permissions.has({ "production.jobs": "View" });
+  const canViewPurchasing = permissions.has(
+    Permissions.Purchasing.PurchaseOrders.View
+  );
+  const canViewSales = permissions.has(Permissions.Sales.SalesOrders.View);
+  const canViewInvoicing = permissions.has(
+    Permissions.Invoicing.PurchaseInvoices.View
+  );
+  const canViewInventory = permissions.has(Permissions.Inventory.Receipts.View);
+  const canViewProduction = permissions.has(Permissions.Production.Jobs.View);
   const canViewParts = permissions.has(anyOf(ITEM_PAGES, "View"));
-  const canViewAccounting = permissions.has({ "accounting.assets": "View" });
+  const canViewAccounting = permissions.has(Permissions.Accounting.Assets.View);
 
   const purchaseOrders = canViewPurchasing
     ? (related?.purchaseOrders ?? [])

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -29,9 +30,9 @@ import { stripeCustomerChoiceValidator } from "~/modules/invoicing/invoicing.mod
 import StripeCustomerPanel, {
   useStripeCustomerResolution
 } from "~/modules/invoicing/ui/SalesInvoice/StripeCustomerPanel";
+import { untaxedContractInvoices } from "~/modules/sales/sales.utils";
 import type { loader as contractConfirmLoader } from "~/routes/x+/contract+/$id.confirm";
 import { path } from "~/utils/path";
-import { untaxedContractInvoices } from "../../sales.utils";
 import type { Contract, ContractRouteData } from "./types";
 import { useContractLabels } from "./useContractLabels";
 
@@ -122,7 +123,7 @@ const ContractConfirmBody = ({
   // Invoices that post on their own need the invoicing permission too.
   const needsInvoicing =
     mode !== "Draft Only" &&
-    !permissions.has({ "invoicing.salesInvoices": "Create" });
+    !permissions.has(Permissions.Invoicing.SalesInvoices.Create);
 
   // An unlinked billing customer is linked as part of confirming: resolve it
   // against the connected account the way the invoice post modal does. The
@@ -286,7 +287,7 @@ const ContractConfirmBody = ({
           isDisabled={
             isStripeBlocked ||
             needsInvoicing ||
-            !permissions.has({ "sales.serviceContracts": "Edit" })
+            !permissions.has(Permissions.Sales.ServiceContracts.Edit)
           }
         >
           <Trans>Confirm</Trans>

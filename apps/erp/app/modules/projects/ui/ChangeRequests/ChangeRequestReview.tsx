@@ -36,15 +36,18 @@ import { Link, useFetcher, useNavigate } from "react-router";
 import EmployeeAvatar from "~/components/EmployeeAvatar";
 import { Hidden, Submit, TextArea } from "~/components/Form";
 import { useDateFormatter, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type ProjectChangeRequestIntent,
   type ProjectPlanTable,
   projectChangeRequestCommentValidator
-} from "../../projects.models";
-import type { ChangeRequestReview as Review } from "../../projects.service";
-import type { ProjectChangeRequestComment } from "../../types";
-import { PlanDiffGroups, planDiffGroups } from "../Baselines/PlanDiffViewer";
+} from "~/modules/projects/projects.models";
+import type { ChangeRequestReview as Review } from "~/modules/projects/projects.service";
+import type { ProjectChangeRequestComment } from "~/modules/projects/types";
+import {
+  PlanDiffGroups,
+  planDiffGroups
+} from "~/modules/projects/ui/Baselines/PlanDiffViewer";
+import { path } from "~/utils/path";
 import ChangeRequestStatus from "./ChangeRequestStatus";
 
 type ChangeRequestReviewProps = {

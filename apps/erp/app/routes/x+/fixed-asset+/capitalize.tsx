@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
@@ -29,9 +30,10 @@ const logger = getLogger("erp", "fixed-asset-capitalize");
 const RENTAL_FLEET_CLASS_NAME = "Rental Fleet";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "accounting.assets": "View"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Accounting.Assets.View
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const itemId = searchParams.get("itemId");
@@ -139,9 +141,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "accounting.assets": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Accounting.Assets.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(fixedAssetCapitalizeValidator).validate(

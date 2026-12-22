@@ -15,13 +15,15 @@ import { purchaseReturnOrderLineValidator } from "~/modules/purchasing/purchasin
 import { PurchaseReturnOrderLineForm } from "~/modules/purchasing/ui/PurchaseReturnOrders";
 import type { PurchaseReturnOrderLine } from "~/modules/purchasing/ui/PurchaseReturnOrders/types";
 // returnReason is shared reference data; its list read lives in the sales module
+import { Permissions } from "@carbon/database/access";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "purchasing.returns": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Purchasing.Returns.View
+  );
 
   const { id: orderId, lineId } = params;
   if (!orderId) throw notFound("orderId not found");

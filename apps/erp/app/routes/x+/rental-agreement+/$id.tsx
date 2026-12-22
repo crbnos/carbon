@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -37,9 +38,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.rentalAgreement?.rentalAgreementId, "Rental Agreement");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "sales.rentalAgreements": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Sales.RentalAgreements.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

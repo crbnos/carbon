@@ -27,9 +27,9 @@ import {
   useUser,
   useBaseCurrency
 } from "~/hooks";
+import { accountingActivationGate } from "~/modules/accounting/accounting.models";
+import FixedAssetStatus from "~/modules/accounting/ui/FixedAssets/FixedAssetStatus";
 import { path } from "~/utils/path";
-import { accountingActivationGate } from "../../accounting.models";
-import FixedAssetStatus from "../FixedAssets/FixedAssetStatus";
 import { activationStepPath } from "./ActivationSteps";
 
 /**

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Combobox, Hidden, Number, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import { Badge, HStack, IconButton, Subheading, VStack } from "@carbon/react";
@@ -10,10 +11,10 @@ import { LuCirclePlus, LuTrash } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Empty } from "~/components";
 import { usePermissions } from "~/hooks";
+import { assemblyStepMaterialValidator } from "~/modules/production/production.models";
+import type { FlattenedBomMaterial } from "~/modules/production/production.service";
+import type { AssemblyStepMaterial } from "~/modules/production/types";
 import { path } from "~/utils/path";
-import { assemblyStepMaterialValidator } from "../../production.models";
-import type { FlattenedBomMaterial } from "../../production.service";
-import type { AssemblyStepMaterial } from "../../types";
 
 type AssemblyStepMaterialsProps = {
   stepId: string;
@@ -106,7 +107,7 @@ export default function AssemblyStepMaterials({
             </p>
           </Empty>
         ) : (
-          permissions.has({ "production.assemblies": "Create" }) && (
+          permissions.has(Permissions.Production.Assemblies.Create) && (
             <ValidatedForm
               key={formKey}
               validator={assemblyStepMaterialValidator}
@@ -185,23 +186,24 @@ function MaterialRow({
       <Badge variant="secondary" className="tabular-nums">
         {material.quantity != null ? `×${material.quantity}` : "as needed"}
       </Badge>
-      {!isDisabled && permissions.has({ "production.assemblies": "Full" }) && (
-        <IconButton
-          aria-label={`Delete ${material.item?.name ?? "material"}`}
-          icon={<LuTrash />}
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            deleteFetcher.submit(new FormData(), {
-              method: "post",
-              action: path.to.deleteAssemblyStepMaterial(
-                instructionId,
-                material.id
-              )
-            });
-          }}
-        />
-      )}
+      {!isDisabled &&
+        permissions.has(Permissions.Production.Assemblies.Full) && (
+          <IconButton
+            aria-label={`Delete ${material.item?.name ?? "material"}`}
+            icon={<LuTrash />}
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              deleteFetcher.submit(new FormData(), {
+                method: "post",
+                action: path.to.deleteAssemblyStepMaterial(
+                  instructionId,
+                  material.id
+                )
+              });
+            }}
+          />
+        )}
     </li>
   );
 }

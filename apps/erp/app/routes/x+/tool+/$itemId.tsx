@@ -6,7 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { ITEM_PAGES } from "@carbon/database/access";
+import { ITEM_PAGES, Permissions } from "@carbon/database/access";
 import {
   HStack,
   Input,
@@ -65,7 +65,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "parts.tools": "View" },
+    Permissions.Parts.Tools.View,
     { bypassRls: true }
   );
 

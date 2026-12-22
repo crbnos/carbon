@@ -6,6 +6,7 @@ import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { type JSONContent, RecordOutlet } from "@carbon/react";
 import { getItemReadableId } from "@carbon/utils/items";
@@ -36,9 +37,10 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "invoicing.purchaseInvoices": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Invoicing.PurchaseInvoices.View
+  );
 
   const { lineId } = params;
   if (!lineId) throw notFound("lineId not found");
@@ -65,9 +67,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!lineId) throw new Error("Could not find lineId");
 
   // Check if PI is locked
-  const { client: viewClient } = await authorize(request, {
-    "invoicing.purchaseInvoices": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Invoicing.PurchaseInvoices.View
+  );
 
   const purchaseInvoice = await getPurchaseInvoice(viewClient, invoiceId);
   if (purchaseInvoice.error) {
@@ -87,9 +90,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a confirmed purchase invoice."
   });
 
-  const { api } = await authorize(request, {
-    "invoicing.purchaseInvoices": "Create"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Invoicing.PurchaseInvoices.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(purchaseInvoiceLineValidator).validate(

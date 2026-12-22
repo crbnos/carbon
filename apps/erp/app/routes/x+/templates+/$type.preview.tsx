@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { DOCUMENT_PDFS } from "@carbon/documents/pdf";
 import {
   CURRENT_TEMPLATE_FORMAT_VERSION,
@@ -29,9 +30,10 @@ const logger = getLogger("erp", "settings", "templates");
  * Buffer/streams) and guarantees the preview matches the real PDF route.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.documentTemplates": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.DocumentTemplates.View
+  );
   const documentType = requireTemplateType(params);
 
   const validation = await validator(documentTemplatePreviewValidator).validate(

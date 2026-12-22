@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
@@ -58,7 +59,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
 
   switch (shipment.sourceDocument) {
     case "Sales Order":
-      return permissions.has({ "sales.salesOrders": "View" })
+      return permissions.has(Permissions.Sales.SalesOrders.View)
         ? {
             to: path.to.salesOrderDetails(id),
             icon: <RiProgress8Line />,
@@ -66,7 +67,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
           }
         : null;
     case "Sales Invoice":
-      return permissions.has({ "invoicing.salesInvoices": "View" })
+      return permissions.has(Permissions.Invoicing.SalesInvoices.View)
         ? {
             to: path.to.salesInvoice(id),
             icon: <LuCreditCard />,
@@ -74,7 +75,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
           }
         : null;
     case "Purchase Order":
-      return permissions.has({ "purchasing.purchaseOrders": "View" })
+      return permissions.has(Permissions.Purchasing.PurchaseOrders.View)
         ? {
             to: path.to.purchaseOrderDetails(id),
             icon: <LuShoppingCart />,
@@ -82,7 +83,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
           }
         : null;
     case "Outbound Transfer":
-      return permissions.has({ "inventory.shipments": "View" })
+      return permissions.has(Permissions.Inventory.Shipments.View)
         ? {
             to: path.to.warehouseTransferDetails(id),
             icon: <LuTruck />,
@@ -90,7 +91,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
           }
         : null;
     case "Purchase Return Order":
-      return permissions.has({ "purchasing.returns": "View" })
+      return permissions.has(Permissions.Purchasing.Returns.View)
         ? {
             to: path.to.purchaseReturnOrderDetails(id),
             icon: <LuUndo2 />,
@@ -98,7 +99,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
           }
         : null;
     case "Sales Return Order":
-      return permissions.has({ "sales.returns": "View" })
+      return permissions.has(Permissions.Sales.Returns.View)
         ? {
             to: path.to.salesReturnOrderDetails(id),
             icon: <LuUndo2 />,
@@ -106,7 +107,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
           }
         : null;
     case "Rental Agreement":
-      return permissions.has({ "sales.rentalAgreements": "View" })
+      return permissions.has(Permissions.Sales.RentalAgreements.View)
         ? {
             to: path.to.rentalAgreementDetails(id),
             icon: <LuKeyRound />,
@@ -114,7 +115,7 @@ function useSourceDocument(shipment?: Shipment): SourceDocument | null {
           }
         : null;
     case "Customer Contract":
-      return permissions.has({ "sales.serviceContracts": "View" })
+      return permissions.has(Permissions.Sales.ServiceContracts.View)
         ? {
             to: path.to.contractDetails(id),
             icon: <LuFolderKanban />,
@@ -146,7 +147,7 @@ function useParty(
 
   if (isPurchase) {
     const supplier = suppliers.find((s) => s.id === shipment.supplierId);
-    if (!supplier || !permissions.has({ "purchasing.suppliers": "View" }))
+    if (!supplier || !permissions.has(Permissions.Purchasing.Suppliers.View))
       return null;
     return {
       to: path.to.supplier(supplier.id),
@@ -157,7 +158,8 @@ function useParty(
   }
 
   const customer = customers.find((c) => c.id === shipment.customerId);
-  if (!customer || !permissions.has({ "sales.customers": "View" })) return null;
+  if (!customer || !permissions.has(Permissions.Sales.Customers.View))
+    return null;
   return {
     to: path.to.customer(customer.id),
     icon: <LuSquareUser />,
@@ -233,7 +235,7 @@ const ShipmentDocuments = () => {
 
   const hasRows = Boolean(partyRow || sourceRow || packingSlipRow);
 
-  if (!permissions.has({ "invoicing.salesInvoices": "View" })) {
+  if (!permissions.has(Permissions.Invoicing.SalesInvoices.View)) {
     return hasRows ? (
       <RelatedDocumentGroup>
         {partyRow}

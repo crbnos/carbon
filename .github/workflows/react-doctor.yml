@@ -17,6 +17,13 @@ concurrency:
 jobs:
   react-doctor:
     runs-on: ubuntu-latest
+    # Building React Doctor's scan cache holds every changed file's results in
+    # memory: on a pull request of about 2,000 changed files the first scan
+    # passed Node's 4 GB heap and aborted. A larger heap only moved the failure
+    # to the runner (its worker processes each took the same limit). Without
+    # the cache that scan peaks at 1.2 GB.
+    env:
+      REACT_DOCTOR_NO_CACHE: "1"
     steps:
       # React Doctor compares against the event's base commit
       # (`pull_request.base.sha`). GitHub's merge commit is built on main as it

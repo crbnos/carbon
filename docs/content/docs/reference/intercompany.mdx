@@ -24,10 +24,10 @@ The transaction is a byproduct of posting the invoice, not a separate step. The 
 
 ### Recording one by hand
 
-You can also create a transaction directly from the accounting **Intercompany** screen with **New IC Transaction**, choosing a **source company** and a **target company** (they must be different), an amount, a description, and the two accounts to hit. This posts a balanced <Term>journal</Term> on the source company — a debit line to one account and a matching credit to the other, both tagged with the target as the **intercompany partner** — plus the tracking record. Use it for an adjustment, or for a position no invoice created.
+You can also create a transaction directly from the accounting **Intercompany** screen with **New IC Transaction**. The **source company** is always the company you are working in; you choose a **target company** (another company of the group), an amount, a description, and the two accounts to hit. This posts a balanced <Term>journal</Term> on the source company — a debit line to one account and a matching credit to the other, both tagged with the target as the **intercompany partner** — plus the tracking record. Use it for an adjustment, or for a position no invoice created.
 
 <Callout type="note">
-The source and target are picked from the group's active companies, and **elimination entities are excluded** from that list. You transact between real operating companies. The <Term id="elimination-entity">elimination entity</Term> is where the cancelling entries land later, not a party to the trade.
+The target is picked from the group's active companies, and **elimination entities are excluded** from that list. You transact between real operating companies. The <Term id="elimination-entity">elimination entity</Term> is where the cancelling entries land later, not a party to the trade.
 </Callout>
 
 ## The matching lifecycle
@@ -100,8 +100,11 @@ Exact errors surfaced by intercompany matching and elimination.
 ### "Debit and credit account must be different"
 The new IC transaction picked the same account for both the debit and the credit line. Choose two distinct accounts — the whole point is to move value from one to the other.
 
-### "Source and target company must be different"
-An intercompany transaction is between two companies. Pick a target company other than the source.
+### "The target company must be another company of the group"
+An intercompany transaction is between two companies, and the source is the company you are in. Pick another company as the target.
+
+### "The company could not be found…" / "The account could not be found…"
+The target company or one of the two accounts is not in your company group: it was deleted, or the id belongs to another group. Pick a company and accounts of your own group.
 
 ### "No elimination entity found for company group …"
 **Generate Eliminations** ran but the group has no company flagged as an elimination entity, so there is nowhere to post the reversing journals. Add an elimination entity to the group under company settings, then run elimination again.

@@ -14,7 +14,7 @@ import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ItemThumbnail } from "~/components";
 import { useQuantityFormatter } from "~/hooks";
-import type { RentalShipmentLine } from "../../types";
+import type { RentalShipmentLine } from "~/modules/inventory/types";
 
 type RentalUnitRowProps = {
   line: Omit<RentalShipmentLine, "shipped">;

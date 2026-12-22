@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Array as ArrayInput,
   Hidden,
@@ -229,7 +230,7 @@ export default function TrainingExplorer() {
             </Reorder.Group>
           ) : (
             <Empty>
-              {permissions.has({ "resources.training": "Edit" }) && (
+              {permissions.has(Permissions.Resources.Training.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -255,7 +256,7 @@ export default function TrainingExplorer() {
                 className="w-full"
                 isDisabled={
                   isDisabled ||
-                  !permissions.has({ "resources.training": "Edit" })
+                  !permissions.has(Permissions.Resources.Training.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -441,7 +442,7 @@ function TrainingQuestionItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={!permissions.has({ "resources.training": "Edit" })}
+                disabled={!permissions.has(Permissions.Resources.Training.Edit)}
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(question);

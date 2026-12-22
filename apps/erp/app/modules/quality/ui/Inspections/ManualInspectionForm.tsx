@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
@@ -165,7 +166,7 @@ const ManualInspectionForm = ({
               <HStack>
                 <Submit
                   isDisabled={
-                    !permissions.has({ "quality.inspections": "Create" })
+                    !permissions.has(Permissions.Quality.Inspections.Create)
                   }
                 >
                   {t`Create`}

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import type { ItemLedger } from "../../types";
+import type { ItemLedger } from "~/modules/inventory/types";
 import { collapseTransferPairs, withRunningBalance } from "./ledgerFeed";
 
 const row = (

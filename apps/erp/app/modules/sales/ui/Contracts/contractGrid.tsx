@@ -8,7 +8,7 @@ import {
   contractLineBillingFormValues,
   type customerContractLineValidator,
   newContractLineBillingValues
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 import type { Contract, ContractLine } from "./types";
 
 type ContractLineFormValues = z.infer<typeof customerContractLineValidator>;

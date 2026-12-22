@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Boolean,
   Number,
@@ -44,12 +45,12 @@ import {
   WorkCenter
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   maintenanceDispatchPriority,
   maintenanceFrequency,
   maintenanceScheduleValidator
-} from "../../resources.models";
+} from "~/modules/resources/resources.models";
+import { path } from "~/utils/path";
 
 function getPriorityIcon(
   priority: (typeof maintenanceDispatchPriority)[number]
@@ -129,8 +130,8 @@ const MaintenanceScheduleForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "resources.schedules": "Edit" })
-    : !permissions.has({ "resources.schedules": "Create" });
+    ? !permissions.has(Permissions.Resources.Schedules.Edit)
+    : !permissions.has(Permissions.Resources.Schedules.Create);
 
   return (
     <ModalDrawerProvider type={type}>

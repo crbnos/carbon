@@ -26,14 +26,14 @@ import { Form } from "react-router";
 import { Avatar } from "~/components";
 import type { AccountMenuItem } from "~/components/AvatarMenu";
 import { useAccountMenu } from "~/components/AvatarMenu";
-import { useUser } from "~/hooks";
-import type { useNotifications } from "~/hooks/useNotifications";
-import { path } from "~/utils/path";
 import {
   useCompanyGroups,
   useCompanySwitchRedirect
-} from "../Navigation/CompanySwitcher";
-import { NotificationsPanel } from "../Topbar/Notifications";
+} from "~/components/Layout/Navigation/CompanySwitcher";
+import { NotificationsPanel } from "~/components/Layout/Topbar/Notifications";
+import { useUser } from "~/hooks";
+import type { useNotifications } from "~/hooks/useNotifications";
+import { path } from "~/utils/path";
 import { SheetRowButton, SheetRowContent, SheetRowGroup } from "./SheetRow";
 
 /** Consecutive items with the same `group`, as the desktop separators split them. */

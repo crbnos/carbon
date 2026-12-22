@@ -23,6 +23,39 @@ import { createCarbonWithAuthGetter } from "./client";
 
 export { useCarbon } from "@carbon/react/CarbonContext";
 
+/**
+ * The browser's client and the token it acts with. An empty token clears the
+ * last one, from realtime too.
+ */
+export function createCarbonStore(accessToken: string): StoreApi<ICarbonStore> {
+  const store = {
+    current: null
+  } as React.MutableRefObject<StoreApi<ICarbonStore> | null>;
+  store.current = createStore<ICarbonStore>((set, get) => ({
+    accessToken,
+    isRealtimeAuthSet: false,
+    carbon: createCarbonWithAuthGetter(
+      store as React.MutableRefObject<StoreApi<{ accessToken: string }>>
+    ),
+    setAuthToken: async (accessToken) => {
+      const { carbon } = get();
+
+      if (accessToken) {
+        await carbon.realtime.setAuth(accessToken);
+        set({ accessToken, isRealtimeAuthSet: true });
+        return;
+      }
+      // No token (a console terminal nobody is pinned in at): realtime
+      // keeps its last token until it next asks the store, so it is told
+      // now and its socket closed, or the operator who pinned out acts on.
+      set({ accessToken: "", isRealtimeAuthSet: false });
+      await carbon.realtime.setAuth();
+      carbon.realtime.disconnect();
+    }
+  }));
+  return store.current;
+}
+
 export const CarbonProvider = ({
   children,
   session
@@ -34,20 +67,7 @@ export const CarbonProvider = ({
   ) as React.MutableRefObject<StoreApi<ICarbonStore> | null>;
 
   if (!store.current) {
-    store.current = createStore<ICarbonStore>((set, get) => ({
-      accessToken: session.accessToken ?? "",
-      isRealtimeAuthSet: false,
-      carbon: createCarbonWithAuthGetter(
-        store as React.MutableRefObject<StoreApi<{ accessToken: string }>>
-      ),
-      setAuthToken: async (accessToken) => {
-        const { carbon } = get();
-
-        await carbon.realtime.setAuth(accessToken);
-
-        set({ accessToken, isRealtimeAuthSet: true });
-      }
-    }));
+    store.current = createCarbonStore(session.accessToken ?? "");
     // Keep a module-level reference for HMR recovery
     setCarbonHmrStore(store.current);
   }
@@ -59,10 +79,10 @@ export const CarbonProvider = ({
   const initialLoad = useRef(true);
   const refresh = useFetcher<{}>();
 
+  // An empty token clears the last one: a console terminal nobody is pinned
+  // in on must not keep acting as the operator who pinned out.
   useEffect(() => {
-    if (session.accessToken) {
-      setAuthToken(session.accessToken);
-    }
+    setAuthToken(session.accessToken ?? "");
   }, [carbon, setAuthToken, session.accessToken]);
 
   // The access token the client holds comes from the shell loader, so only the

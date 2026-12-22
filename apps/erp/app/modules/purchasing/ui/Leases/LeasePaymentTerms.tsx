@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ChoiceCardGroup } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -18,7 +19,7 @@ import { usePermissions } from "~/hooks";
 import type {
   leasePaymentFrequencies,
   leasePaymentTimings
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 import { type LeaseTerm, useLeaseTermSave } from "./LeaseSetupSteps";
 import type { Lease } from "./types";
 import { useLeaseFrequencyLabel } from "./useLeaseLabels";
@@ -42,7 +43,7 @@ const LeasePaymentTerms = ({ lease }: LeasePaymentTermsProps) => {
   const { save } = useLeaseTermSave(id);
   const isDisabled =
     lease.status !== "Draft" ||
-    !permissions.has({ "purchasing.leases": "Edit" });
+    !permissions.has(Permissions.Purchasing.Leases.Edit);
 
   const onChange = (field: LeaseTerm, value: string | null) => {
     const current = lease[field];

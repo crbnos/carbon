@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -29,8 +30,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { returnReasonValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { returnReasonValidator } from "../../sales.models";
 
 type ReturnReasonFormProps = {
   initialValues: z.infer<typeof returnReasonValidator>;
@@ -64,8 +65,8 @@ const ReturnReasonForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.returnReasons": "Edit" })
-    : !permissions.has({ "sales.returnReasons": "Create" });
+    ? !permissions.has(Permissions.Sales.ReturnReasons.Edit)
+    : !permissions.has(Permissions.Sales.ReturnReasons.Create);
 
   return (
     <ModalDrawerProvider type={type}>

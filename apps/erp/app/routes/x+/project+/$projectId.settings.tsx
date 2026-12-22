@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { projectControlSettingsValidator } from "@carbon/ee/project-control";
 import { validationError, validator } from "@carbon/form";
@@ -28,7 +29,7 @@ type Intent = (typeof intents)[number];
  * settings. An old link to Settings lands on the Overview.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  await authorize(request, { "projects.projects": "View" });
+  await authorize(request, Permissions.Projects.Projects.View);
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");
   throw redirect(path.to.project(projectId));
@@ -38,9 +39,10 @@ export const middleware = [redirectBeforeLoaders(loader)];
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, client, companyId } = await authorize(request, {
-    "projects.projects": "Edit"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.Edit
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");
@@ -82,7 +84,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       // upgrade redirect; `requireEntitlement` in the ee function is the lock.
       await requireFeature({
         request,
-        client,
         companyId,
         feature: "GOVERNMENT_CONTRACTING",
         redirectTo: path.to.project(projectId)

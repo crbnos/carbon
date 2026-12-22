@@ -7,7 +7,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
 import { LuMail, LuPhone, LuUser } from "react-icons/lu";
 import { Table } from "~/components";
-import type { Contact } from "../../types";
+import type { Contact } from "~/modules/people/types";
 
 type ContactTableProps = {
   data: Contact[];

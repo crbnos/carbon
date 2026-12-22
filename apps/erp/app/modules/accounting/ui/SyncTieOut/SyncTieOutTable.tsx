@@ -19,8 +19,9 @@ import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
+import type { AccountingSyncTieOutListItem } from "~/modules/accounting/accounting.service";
+import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
 import { path } from "~/utils/path";
-import type { AccountingSyncTieOutListItem } from "../../accounting.service";
 
 type SyncTieOutTableProps = {
   data: AccountingSyncTieOutListItem[];
@@ -61,6 +62,8 @@ const SyncTieOutTable = memo(
     const { t } = useLingui();
     const { locale } = useLocale();
     const baseCurrency = useBaseCurrency();
+    const canOpenCell = useCanReadLedger();
+
     const columns = useMemo<ColumnDef<AccountingSyncTieOutListItem>[]>(() => {
       const formatAmount = (value: number | null | undefined) =>
         value == null ? (
@@ -90,11 +93,14 @@ const SyncTieOutTable = memo(
         {
           accessorKey: "accountingPeriodId",
           header: t`Period`,
-          cell: ({ row }) => (
-            <Hyperlink to={path.to.accountingSyncTieOutCell(row.original.id)}>
-              {periodLabel(row.original.accountingPeriod, locale)}
-            </Hyperlink>
-          ),
+          cell: ({ row }) =>
+            canOpenCell ? (
+              <Hyperlink to={path.to.accountingSyncTieOutCell(row.original.id)}>
+                {periodLabel(row.original.accountingPeriod, locale)}
+              </Hyperlink>
+            ) : (
+              periodLabel(row.original.accountingPeriod, locale)
+            ),
           meta: {
             mobile: "P1",
             icon: <LuCalendar />,
@@ -223,7 +229,7 @@ const SyncTieOutTable = memo(
           meta: { icon: <LuCalendar /> }
         }
       ];
-    }, [accounts, integrations, locale, t, baseCurrency]);
+    }, [accounts, baseCurrency, canOpenCell, integrations, locale, t]);
 
     return (
       <Table<AccountingSyncTieOutListItem>

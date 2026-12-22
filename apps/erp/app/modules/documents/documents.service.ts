@@ -2,14 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  InternalFailure,
-  NotFoundRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { generateDownloadToken } from "@carbon/auth/download-token.server";
 import type { Database } from "@carbon/database";
+import { InternalError, NotFoundError, ValidationError } from "@carbon/errors";
 import {
   getDocumentType,
   imageTransformErrorMessage,
@@ -435,12 +431,12 @@ export async function findModel(ctx: ServiceContext, modelUploadId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (model.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the model",
       cause: model.error
     });
   }
-  if (!model.data) return new NotFoundRefusal({ message: "Model not found" });
+  if (!model.data) return new NotFoundError({ message: "Model not found" });
   return null;
 }
 
@@ -453,7 +449,7 @@ export function refuseForeignPath(
   if (path.startsWith(`${ctx.company.id}/`) && !isUnsafeStoragePath(path)) {
     return null;
   }
-  return new ValidationRefusal({
+  return new ValidationError({
     message: "The file must be in this company's storage"
   });
 }
@@ -482,13 +478,13 @@ export async function documentDownloadUrl(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (document.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the document",
       cause: document.error
     });
   }
   if (!document.data)
-    return new NotFoundRefusal({ message: "Document not found" });
+    return new NotFoundError({ message: "Document not found" });
   return documentLink(
     { userId: ctx.auditUserId, companyId: ctx.company.id },
     document.data
@@ -502,7 +498,7 @@ export async function documentLink(
 ) {
   // The list mints no link for a row without a file either.
   if (!document.path) {
-    return new NotFoundRefusal({ message: "The document has no file" });
+    return new NotFoundError({ message: "The document has no file" });
   }
 
   const token = await generateDownloadToken(
@@ -538,9 +534,9 @@ export async function signRecordFileUrl(
     .createSignedUrl(key, FILE_LINK_SECONDS);
   if (!signed.data) {
     if (await isStorageNotFound(signed.error)) {
-      return new NotFoundRefusal({ message: "File not found" });
+      return new NotFoundError({ message: "File not found" });
     }
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to sign the file's link",
       cause: signed.error
     });

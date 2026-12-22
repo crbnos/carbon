@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useLingui } from "@lingui/react/macro";
-import type { invoiceAutomations } from "../sales.models";
+import type { invoiceAutomations } from "~/modules/sales/sales.models";
 
 type InvoiceAutomation = (typeof invoiceAutomations)[number];
 

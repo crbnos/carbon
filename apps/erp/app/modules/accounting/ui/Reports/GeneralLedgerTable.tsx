@@ -23,17 +23,17 @@ import {
 import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
-import { path } from "~/utils/path";
 import {
   journalEntrySourceTypes,
   journalLineDocumentType
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
 import type {
   AccountClass,
   GeneralLedgerDimension,
   GeneralLedgerRow
-} from "../../types";
-import JournalEntryStatus from "../JournalEntries/JournalEntryStatus";
+} from "~/modules/accounting/types";
+import JournalEntryStatus from "~/modules/accounting/ui/JournalEntries/JournalEntryStatus";
+import { path } from "~/utils/path";
 
 type GeneralLedgerTableProps = {
   data: GeneralLedgerRow[];

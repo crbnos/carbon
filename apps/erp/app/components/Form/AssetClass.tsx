@@ -7,12 +7,12 @@ import { CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import { useMemo, useRef } from "react";
 import { useFetcher } from "react-router";
+import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem } from "~/hooks";
 import type { getFixedAssetClassesList } from "~/modules/accounting/accounting.service";
 import AssetClassForm from "~/modules/accounting/ui/FixedAssets/AssetClassForm";
 import type { loader as newAssetClassLoader } from "~/routes/x+/accounting+/asset-classes.new";
 import { path } from "~/utils/path";
-import { Enumerable } from "../Enumerable";
 import { useEmptyState } from "./emptyStates";
 
 type AssetClassSelectProps = Omit<
