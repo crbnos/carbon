@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import { useLoaderQuery } from "@carbon/query";
 import {
+  Button,
   Select,
   SelectContent,
   SelectItem,
@@ -13,7 +14,7 @@ import {
   SelectValue,
   useDisclosure
 } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { usePermissions } from "~/hooks";
@@ -21,12 +22,17 @@ import type { ItemType } from "~/modules/shared/types";
 import type { loader as editabilityLoader } from "~/routes/api+/methods+/make.$id.editability";
 import { path } from "~/utils/path";
 import type { MethodChangeSize } from "../../items.utils";
+import { ItemChangeNoticeLock } from "../ChangeNotice";
 import MakeMethodVersionStatus from "../Item/MakeMethodVersionStatus";
 import {
+  ActiveVersionLockReason,
+  canRelease,
   type ChangeNoticeLockState,
   MethodVersionActions,
-  type MethodVersionRow
+  type MethodVersionRow,
+  useMethodVersions
 } from "../Item/MethodVersionActions";
+import { ReleaseDialog } from "../Item/ReleaseDialog";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { CopyFromItemDialog } from "./CopyFromItemDialog";
 import { useMethodEditorStore } from "./state/hooks";
@@ -65,6 +71,7 @@ export function VersionPicker({
     () => versions.toSorted((a, b) => b.version - a.version),
     [versions]
   );
+  const shown = versions.find((v) => v.id === current);
   return (
     <Select
       value={current}
@@ -75,22 +82,31 @@ export function VersionPicker({
       }}
     >
       <SelectTrigger size="sm" aria-label={t`Version`} className="w-auto gap-2">
-        <SelectValue />
+        {/* Its own label: Radix fills an empty value only once the items
+            mount on the client, so the server would render it blank. */}
+        <SelectValue>{shown && <VersionLabel version={shown} />}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {newestFirst.map((v) => (
           <SelectItem key={v.id} value={v.id}>
-            <span className="flex items-center gap-2">
-              {methodVersionName(v)}
-              <MakeMethodVersionStatus status={v.status as MakeMethodStatus} />
-              {v.nextRelease && (
-                <ChangeSizeBadge size={v.nextRelease.changeSize} />
-              )}
-            </span>
+            <VersionLabel version={v} />
           </SelectItem>
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/** A version as the picker names it: its label, status and change size. */
+function VersionLabel({ version }: { version: MethodVersion }) {
+  return (
+    <span className="flex items-center gap-2">
+      {methodVersionName(version)}
+      <MakeMethodVersionStatus status={version.status as MakeMethodStatus} />
+      {version.nextRelease && (
+        <ChangeSizeBadge size={version.nextRelease.changeSize} />
+      )}
+    </span>
   );
 }
 
@@ -162,4 +178,108 @@ function useCopyLock({
   return editability.data.editable
     ? null
     : (editability.data.message ?? t`This version is read only.`);
+}
+
+/**
+ * On a Draft: which version new jobs use until this one is Active, with the
+ * way to make it so (Set as Active, or Request Release under an approval
+ * rule) as the version menu offers it. A Draft a change notice owns is
+ * released with the notice, so it only says so.
+ */
+export function NewJobsNotice({
+  itemId,
+  type,
+  versions,
+  current,
+  changeNoticeLock,
+  ownedByChangeNotice
+}: {
+  itemId: string;
+  type: ItemType;
+  versions: readonly MethodVersionRow[];
+  current: string;
+  changeNoticeLock: ChangeNoticeLockState;
+  ownedByChangeNotice: boolean;
+}) {
+  const permissions = usePermissions();
+  const store = useMethodEditorStore();
+  const dialog = useDisclosure();
+  const {
+    current: draft,
+    nameOf,
+    activeAction
+  } = useMethodVersions({
+    itemId,
+    makeMethods: versions,
+    currentMethodId: current
+  });
+  if (!draft || draft.status !== "Draft") return null;
+  const active = versions.find((v) => v.status === "Active");
+  const activeName = active ? methodVersionName(active) : null;
+  const page = ITEM_TYPE_PAGES[type];
+  const canEdit = !!page && permissions.has({ [page]: "Edit" });
+  const action = activeAction(draft);
+  const { changeNotices, isLocked } = changeNoticeLock;
+
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>
+        {activeName ? (
+          ownedByChangeNotice ? (
+            <Trans>
+              New jobs use {activeName} until the change notice is released.
+            </Trans>
+          ) : (
+            <Trans>New jobs use {activeName} until this Draft is Active.</Trans>
+          )
+        ) : ownedByChangeNotice ? (
+          <Trans>
+            No version is Active. New jobs can use this method once the change
+            notice is released.
+          </Trans>
+        ) : (
+          <Trans>
+            No version is Active. New jobs can use this method once this Draft
+            is Active.
+          </Trans>
+        )}
+      </span>
+      {!ownedByChangeNotice && (
+        <>
+          <ItemChangeNoticeLock
+            changeNotices={changeNotices}
+            isLocked={isLocked}
+            className="w-fit"
+            reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
+          >
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={!canRelease(draft, action, isLocked, canEdit)}
+              onClick={async () => {
+                // The release takes what the page shows.
+                await store.getState().flush();
+                dialog.onOpen();
+              }}
+            >
+              {action === "request" ? (
+                <Trans>Request Release</Trans>
+              ) : (
+                <Trans>Set as Active</Trans>
+              )}
+            </Button>
+          </ItemChangeNoticeLock>
+          <ReleaseDialog
+            open={dialog.isOpen}
+            mode={action === "request" ? "request" : "activate"}
+            makeMethodId={draft.id}
+            methodToReplace={draft.id}
+            name={nameOf(draft)}
+            nextRelease={draft.nextRelease}
+            onClose={dialog.onClose}
+          />
+        </>
+      )}
+    </span>
+  );
 }

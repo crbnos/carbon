@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { useLoaderQuery } from "@carbon/query";
 import {
   cn,
   Popover,
@@ -14,14 +15,21 @@ import {
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
+import type { getWorkCentersList } from "~/modules/resources/resources.service";
+import { path } from "~/utils/path";
 import { flowInputOf } from "./flow-input";
 import {
   type MethodWarning,
   type MethodWarningCode,
-  methodWarnings
+  methodWarnings,
+  type WorkCenterProcesses
 } from "./method-warnings";
 import { useSelection } from "./selection";
-import { useLabels, useMethodEditor } from "./state/hooks";
+import {
+  useLabels,
+  useMethodEditor,
+  useMethodEditorStore
+} from "./state/hooks";
 import {
   correctionNumbers,
   operationLabel,
@@ -31,16 +39,39 @@ import {
   rowValues
 } from "./state/model";
 
+const NO_WORK_CENTERS: WorkCenterProcesses = new Map();
+
+/**
+ * The processes each active work center runs: the Work center picker's own
+ * read, so the page asks once. Empty until it arrives.
+ */
+export function useWorkCenterProcesses(): WorkCenterProcesses {
+  const workCenters = useLoaderQuery<
+    Awaited<ReturnType<typeof getWorkCentersList>>
+  >(path.to.api.workCenters);
+  const rows = workCenters.data?.data;
+  return useMemo(
+    () =>
+      rows
+        ? new Map<string, readonly string[]>(
+            rows.map((wc) => [wc.id ?? "", wc.processes ?? []])
+          )
+        : NO_WORK_CENTERS,
+    [rows]
+  );
+}
+
 /** The method's warnings, again after each change to the model. */
 export function useMethodWarnings(): MethodWarning[] {
   const model = useMethodEditor((s) => s.model);
   const head = useMethodEditor((s) => s.head);
   // The model changes in place: `version` reads it again when it does.
   const version = useMethodEditor((s) => s.version);
+  const workCenters = useWorkCenterProcesses();
   return useMemo(
-    () => methodWarnings(model, head, flowInputOf(model, head)),
+    () => methodWarnings(model, head, flowInputOf(model, head), workCenters),
     // oxlint-disable-next-line react/exhaustive-deps -- version marks an in-place change of model
-    [model, head, version]
+    [model, head, version, workCenters]
   );
 }
 
@@ -103,6 +134,8 @@ export function useWarningText(): (
         return count === 1
           ? t`The instruction names a part that is not on this method.`
           : t`The instruction names ${count} parts that are not on this method.`;
+      case "work-center-not-process":
+        return t`This operation's work center does not run its process.`;
     }
   };
 }
@@ -144,8 +177,14 @@ export function RowWarningMark({ rowKey }: { rowKey: RowKey }) {
  * operation they are on, each one selects its row, and a part off its step's
  * operation moves there in one click.
  */
-export function MethodWarningsButton() {
+export function MethodWarningsButton({
+  isDisabled = false
+}: {
+  /** The method is read only: no quick fix. */
+  isDisabled?: boolean;
+}) {
   const { t } = useLingui();
+  const store = useMethodEditorStore();
   const warnings = useMethodWarnings();
   const textOf = useWarningText();
   const labels = useLabels();
@@ -281,6 +320,20 @@ export function MethodWarningsButton() {
                         {textOf(w.code, w.count)}
                       </span>
                     </button>
+                    {w.code === "work-center-not-process" && (
+                      <button
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() =>
+                          store.getState().setFields(w.target as RowKey, {
+                            workCenterId: null
+                          })
+                        }
+                        className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-muted disabled:opacity-50"
+                      >
+                        <Trans>Clear work center</Trans>
+                      </button>
+                    )}
                     {move && (
                       <button
                         type="button"

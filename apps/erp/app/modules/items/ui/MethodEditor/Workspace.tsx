@@ -82,7 +82,7 @@ export function Workspace({
   isDisabled: boolean;
   /** Why the method cannot be edited, shown when `isDisabled`: a sentence, or one with its way out (Withdraw). */
   lockReason?: ReactNode;
-  /** What the method belongs to beyond its root, shown under the header in every state: the change notice that owns a Draft. */
+  /** What the method belongs to beyond its root, shown under the header in every state, one line each: the change notice that owns a Draft, the version new jobs use. */
   notice?: ReactNode;
   /** Extra header actions (History, ⋯). */
   actions?: ReactNode;
@@ -208,7 +208,8 @@ export function Workspace({
           </header>
 
           {notice && (
-            <div className="border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+            // One line per notice (the owning change notice, the version new jobs use).
+            <div className="flex flex-col gap-1 border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
               {notice}
             </div>
           )}

@@ -7,7 +7,7 @@ import { SCALE_FORMAT } from "@carbon/utils/format";
 import { plural } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo } from "react";
 import type { IconType } from "react-icons";
 import {
   LuArrowLeftRight,
@@ -52,32 +52,43 @@ export type StoryMode = "save" | "approve" | "submit" | "history";
 export function useValueText() {
   const { t } = useLingui();
   const number = useNumberFormatter(SCALE_FORMAT);
-  return (value: ReviewValue): string => {
-    switch (value.type) {
-      case "empty":
-        return "—";
-      case "text":
-        return value.text;
-      case "number": {
-        const amount = number.format(value.value);
-        return value.unit ? `${amount} ${value.unit}` : amount;
+  // Stable, so a memo of review groups that names values with it holds.
+  return useCallback(
+    (value: ReviewValue): string => {
+      switch (value.type) {
+        case "empty":
+          return "—";
+        case "text":
+          return value.text;
+        case "number": {
+          const amount = number.format(value.value);
+          return value.unit ? `${amount} ${value.unit}` : amount;
+        }
+        case "boolean":
+          return value.value ? t`Yes` : t`No`;
+        case "operation": {
+          const order = value.order;
+          return order === null ? t`Whole method` : t`Op ${order}`;
+        }
+        case "count":
+          return t`${plural(value.value, { one: "# entry", other: "# entries" })}`;
+        case "sequence":
+          return value.together
+            ? t`At the same time as the one before`
+            : t`After the one before`;
+        case "attached":
+          return t`Attached`;
+        case "limit": {
+          if (value.value === null)
+            return value.side === "above" ? t`Above maximum` : t`Below minimum`;
+          const amount = number.format(value.value);
+          const limit = value.unit ? `${amount} ${value.unit}` : amount;
+          return value.side === "above" ? t`Above ${limit}` : t`Below ${limit}`;
+        }
       }
-      case "boolean":
-        return value.value ? t`Yes` : t`No`;
-      case "operation": {
-        const order = value.order;
-        return order === null ? t`Whole method` : t`Op ${order}`;
-      }
-      case "count":
-        return t`${plural(value.value, { one: "# entry", other: "# entries" })}`;
-      case "sequence":
-        return value.together
-          ? t`At the same time as the one before`
-          : t`After the one before`;
-      case "attached":
-        return t`Attached`;
-    }
-  };
+    },
+    [t, number]
+  );
 }
 
 type KindLook = {

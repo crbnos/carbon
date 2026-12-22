@@ -36,7 +36,8 @@ import { path } from "~/utils/path";
 import {
   canWriteField,
   type MethodLabels,
-  partFieldsOf
+  partFieldsOf,
+  workCenterRunsProcess
 } from "../../items.utils";
 import {
   Field,
@@ -47,9 +48,11 @@ import {
   text,
   useRowForm
 } from "./InspectorForm";
+import { MaterialDescriptionRule } from "./InspectorRules";
 import { SequenceControl } from "./InspectorSequence";
 import { ItemSearchButton, PART_TYPES, TOOL_TYPES } from "./ItemSearch";
 import { buildMaterialsList, type MaterialRow } from "./materials-list";
+import { useWorkCenterProcesses } from "./MethodWarnings";
 import { useSelection } from "./selection";
 import {
   useChildren,
@@ -83,6 +86,7 @@ export function OperationFields() {
   const { row, set, reload } = useRowForm();
   const addLabel = useAddLabel();
   const itemId = useMethodEditor((s) => s.head.root.itemId);
+  const workCenters = useWorkCenterProcesses();
   const tags = useLoaderQuery<{ data: { name: string }[] | null }>(
     path.to.api.tags("operation")
   );
@@ -121,11 +125,20 @@ export function OperationFields() {
                 !v.description && typeof picked?.label === "string"
                   ? picked.label
                   : null;
+              const processId = id(picked);
+              // A work center that does not run the new process goes in the
+              // same change: the picker would show it empty, yet it would save.
+              const clearWorkCenter = !workCenterRunsProcess(
+                text(v.workCenterId) || null,
+                processId,
+                (wc) => workCenters.get(wc)
+              );
               set({
-                processId: id(picked),
-                ...(name !== null && { description: name })
+                processId,
+                ...(name !== null && { description: name }),
+                ...(clearWorkCenter && { workCenterId: null })
               });
-              if (name !== null) reload();
+              if (name !== null || clearWorkCenter) reload();
             }}
           />
         </Field>
@@ -149,7 +162,11 @@ export function OperationFields() {
             />
           </Field>
         )}
-        <Field name="operationType" label={t`Operation type`}>
+        <Field
+          name="operationType"
+          label={t`Operation type`}
+          rule={{ type: "enum", listOptions: operationTypes }}
+        >
           <Select
             name="operationType"
             label={t`Type`}
@@ -503,6 +520,7 @@ export function PartFields() {
         {canWriteField(rootType, "material", "storageUnitIds") && (
           <PullFrom locationId={locationId} onLocationChange={setLocationId} />
         )}
+        <MaterialDescriptionRule row={row} />
       </Section>
     </>
   );

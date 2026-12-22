@@ -415,7 +415,10 @@ function ReviewBody({
   }, [behind, catchingUp, catchUpFailed, data?.head, catchUp]);
   // The editor's own changes: operations go by the labels it shows ("Op 1b").
   const ctx = reviewContext(model, labels, data?.diff, true);
-  const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];
+  const valueText = useValueText();
+  const groups = data
+    ? reviewGroups(ctx, data.diff, data.refusals, valueText)
+    : [];
   const refused = data?.refusals.length ?? 0;
   const conflicts = data?.conflicts ?? [];
   // The size the commit records: the dry run's rows, as the server sizes them.
@@ -445,11 +448,12 @@ function ReviewBody({
           )}
         </DrawerDescription>
         {size && (
-          <p className="flex items-center gap-1.5 text-sm">
+          // A div: the badge is a div, which a <p> may not hold.
+          <div className="flex items-center gap-1.5 text-sm">
             <Trans>
               This is a <ChangeSizeBadge size={size} /> change
             </Trans>
-          </p>
+          </div>
         )}
       </DrawerHeader>
       <DrawerBody className="gap-6">

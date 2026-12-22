@@ -180,6 +180,39 @@ export function FieldRuleButton({
 }
 
 /**
+ * A part line's description on a configured quote or job: an item method's
+ * line has no description of its own (the item names it), so it is no field
+ * here, only the rule `getMethod` reads as `description:<line id>`.
+ */
+export function MaterialDescriptionRule({ row }: { row: RowView }) {
+  const { t } = useLingui();
+  const labels = useLabels();
+  const takesRules = useTakesRules(row);
+  const field = useRuleField(row, "description");
+  if (!takesRules) return null;
+  const itemName = labels.items[String(row.values.itemId ?? "")]?.name ?? null;
+  return (
+    <div className="flex min-w-0 items-center gap-3 @md:grid @md:grid-cols-[8rem_minmax(0,1fr)_auto]">
+      <span className="text-xs font-medium text-muted-foreground">
+        <Trans>Description</Trans>
+      </span>
+      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+        <Trans>
+          The configured line's description. Without a rule, the item's name.
+        </Trans>
+      </span>
+      <RuleButton
+        field={field}
+        label={t`Description`}
+        returnType={{ type: "text" }}
+        defaultValue={itemName}
+        className="shrink-0"
+      />
+    </div>
+  );
+}
+
+/**
  * Opens the rule for one field key. Filled when the field has a rule.
  * Disabled, with the reason, for a row that is not saved yet.
  */

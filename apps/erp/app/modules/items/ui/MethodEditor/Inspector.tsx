@@ -186,8 +186,9 @@ function Overview() {
         </p>
         <p className="text-xs">
           <Trans>
-            <Kbd>↑</Kbd> <Kbd>↓</Kbd> move through the rows · <Kbd>⌘Z</Kbd>{" "}
-            undoes a change
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> move through the rows · <Kbd>⌘D</Kbd>{" "}
+            copies a row · <Kbd>⌫</Kbd> deletes it · <Kbd>⌘Z</Kbd> undoes a
+            change
           </Trans>
         </p>
       </div>

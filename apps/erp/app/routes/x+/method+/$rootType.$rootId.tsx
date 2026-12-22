@@ -53,6 +53,7 @@ import {
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
 import { correctionLevels } from "~/modules/items/ui/MethodEditor/state/reload";
 import {
+  NewJobsNotice,
   VersionActions,
   VersionPicker
 } from "~/modules/items/ui/MethodEditor/VersionPicker";
@@ -173,6 +174,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
+  // A Draft a change notice owns is edited from the notice's affected item:
+  // the back link returns there. A failed read falls back to the item's page.
+  const owner = editability?.changeNotice ?? null;
+  let affectedItemId: string | null = null;
+  if (owner) {
+    const affected = await api.items.getChangeNoticeAffectedItems({
+      changeNoticeId: owner.id
+    });
+    affectedItemId =
+      affected.data?.find((a) => a.draftMakeMethodId === root.id)?.id ?? null;
+  }
+
   // Each correction's own rows: edited in the same editor, saved in the same commit.
   const correctionIds = (document.data.correctionRows?.correction ?? []).map(
     (c) => c.id
@@ -236,6 +249,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     },
     editability,
     editabilityUnavailable,
+    affectedItemId,
     openChangeNotices,
     changeNoticesUnavailable,
     versions: (makeMethods?.data ?? []).map(
@@ -286,6 +300,7 @@ export default function MethodRoute() {
     draft,
     editability,
     editabilityUnavailable,
+    affectedItemId,
     openChangeNotices,
     changeNoticesUnavailable,
     jobLive,
@@ -344,6 +359,35 @@ export default function MethodRoute() {
     t`This version is waiting for release approval, so it is read only.`
   ) : null;
 
+  const changeNoticeLock = {
+    changeNotices: openChangeNotices,
+    isLocked: openChangeNotices.length > 0 || changeNoticesUnavailable
+  };
+  const ownerNotice =
+    owner && !noticeLock ? <ChangeNoticeOwner notice={owner} /> : null;
+  // A Draft's release is its own strip, but not while it waits on an approver:
+  // the lock says so, with the request.
+  const newJobsNotice =
+    root.type === "make" && versions.length > 0 && !releasePending ? (
+      <NewJobsNotice
+        itemId={head.itemId}
+        type={head.itemType as ItemType}
+        versions={versions}
+        current={root.id}
+        changeNoticeLock={changeNoticeLock}
+        ownedByChangeNotice={owner !== null}
+      />
+    ) : null;
+  // Back to where the Draft is worked on: its change notice's affected item, else the record.
+  const back =
+    owner && affectedItemId
+      ? {
+          to: path.to.changeNoticeAffectedItem(owner.id, affectedItemId),
+          label: owner.readableId ?? head.readableId
+        }
+      : { to: backTo(root, head), label: head.readableId };
+  const backLabel = back.label;
+
   const canEditRules = permissions.has({ "parts.parts": "Edit" });
   const rules = useMemo(
     () => configuration && { ...configuration, canEdit: canEditRules },
@@ -380,11 +424,7 @@ export default function MethodRoute() {
                     type={head.itemType as ItemType}
                     versions={versions}
                     current={root.id}
-                    changeNoticeLock={{
-                      changeNotices: openChangeNotices,
-                      isLocked:
-                        openChangeNotices.length > 0 || changeNoticesUnavailable
-                    }}
+                    changeNoticeLock={changeNoticeLock}
                   />
                 </span>
               ) : (
@@ -395,8 +435,11 @@ export default function MethodRoute() {
             isDisabled={reason !== null}
             lockReason={reason ?? undefined}
             notice={
-              owner && !noticeLock ? (
-                <ChangeNoticeOwner notice={owner} />
+              ownerNotice || newJobsNotice ? (
+                <>
+                  {ownerNotice}
+                  {newJobsNotice}
+                </>
               ) : undefined
             }
             layout={layout}
@@ -417,16 +460,16 @@ export default function MethodRoute() {
                   <Button
                     variant="ghost"
                     isIcon
-                    aria-label={t`Back to ${head.readableId}`}
+                    aria-label={t`Back to ${backLabel}`}
                     asChild
                   >
-                    <Link to={backTo(root, head)}>
+                    <Link to={back.to}>
                       <LuArrowLeft className="size-4" aria-hidden />
                     </Link>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <Trans>Back to {head.readableId}</Trans>
+                  <Trans>Back to {backLabel}</Trans>
                 </TooltipContent>
               </Tooltip>
             }

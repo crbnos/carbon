@@ -270,6 +270,49 @@ describe("correction warnings", () => {
   });
 });
 
+describe("work center and process", () => {
+  const centers = new Map([
+    ["wc", ["cut"]],
+    ["wc2", ["weld"]]
+  ]);
+  const codesWith = (d: MethodDocument) => {
+    const model = buildModel(d);
+    return methodWarnings(model, d, flowInputOf(model, d), centers).map((w) => [
+      w.code,
+      w.target
+    ]);
+  };
+
+  it("names an operation whose work center does not run its process", () => {
+    const d = withRows({
+      operation: [
+        { ...op("op1", 1), processId: "weld" },
+        { ...op("op2", 2), processId: "cut" }
+      ]
+    });
+    const found = codesWith(d).filter(
+      ([code]) => code === "work-center-not-process"
+    );
+    expect(found).toEqual([["work-center-not-process", "operation:L-op1"]]);
+  });
+
+  it("says nothing of an outside operation or one with no process", () => {
+    const d = withRows({
+      operation: [
+        {
+          ...op("op1", 1),
+          processId: "weld",
+          operationType: "Outside Processing"
+        },
+        op("op2", 2)
+      ]
+    });
+    expect(codesWith(d).map(([code]) => code)).not.toContain(
+      "work-center-not-process"
+    );
+  });
+});
+
 describe("mentionedItemIds", () => {
   it("reads mention nodes from stored JSON text, and nothing from plain text", () => {
     expect(

@@ -34,7 +34,7 @@ import {
   methodDocumentFromJson
 } from "../../items.utils";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
-import { ChangeStoryView } from "./ChangeStory";
+import { ChangeStoryView, useValueText } from "./ChangeStory";
 import { ChangesAndFlow } from "./MethodFlow";
 import {
   type MethodReleaseRow,
@@ -284,10 +284,16 @@ function ReleaseReview({
 function ReleaseChanges({ state }: { state: MethodReleaseState }) {
   const model = useMethodEditor((s) => s.model);
   const labels = useMethodEditor((s) => s.labels);
+  const valueText = useValueText();
   const groups = useMemo(
     () =>
-      reviewGroups(reviewContext(model, labels, state.diff), state.diff, []),
-    [model, labels, state.diff]
+      reviewGroups(
+        reviewContext(model, labels, state.diff),
+        state.diff,
+        [],
+        valueText
+      ),
+    [model, labels, state.diff, valueText]
   );
   return (
     <ChangesAndFlow>

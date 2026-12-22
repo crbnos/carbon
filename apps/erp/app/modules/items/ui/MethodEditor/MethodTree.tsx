@@ -12,8 +12,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   IconButton,
+  Kbd,
   ToggleGroup,
-  ToggleGroupItem
+  ToggleGroupItem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
 } from "@carbon/react";
 import {
   type Active,
@@ -116,6 +120,7 @@ import {
   rowValues,
   savedOperationLabel
 } from "./state/model";
+import { treeRowKeyAction } from "./tree-keys";
 import { WhereUsed } from "./WhereUsed";
 
 /**
@@ -708,6 +713,7 @@ export function MethodTree({
   const selectRef = useRef(select);
   selectRef.current = select;
   const treeRef = useRef<HTMLDivElement>(null);
+  const commands = useRowCommands();
 
   const handlers = useRef<RowHandlers>({
     select: (next) => selectRef.current(next),
@@ -793,6 +799,40 @@ export function MethodTree({
       };
       const isOperation =
         key.startsWith("operation:") || key.startsWith("correction:");
+      // Delete and Copy act as the row's buttons do; a read-only method has none.
+      const command = treeRowKeyAction(event);
+      if (command) {
+        if (isDisabled) return;
+        event.preventDefault();
+        if (command === "duplicate") {
+          const under = rows[at]!.dataset.listedUnder as RowKey | undefined;
+          const copy = commands.copy(key, under ?? null);
+          // The keys go on with the copy, as the selection does.
+          if (copy)
+            requestAnimationFrame(() =>
+              treeRef.current
+                ?.querySelector<HTMLElement>(`[data-tree-row="${copy}"]`)
+                ?.focus()
+            );
+          return;
+        }
+        // The selection when the focused row is in it, else the focused row.
+        const selection = keysRef.current;
+        const inSelection = selection.includes(key);
+        commands.remove(inSelection ? selection : [key], inSelection);
+        // The focus stays in the tree, on the row that takes the deleted one's place.
+        requestAnimationFrame(() => {
+          const left = treeRef.current
+            ? [
+                ...treeRef.current.querySelectorAll<HTMLElement>(
+                  "[data-tree-row]"
+                )
+              ]
+            : [];
+          (left[Math.min(at, left.length - 1)] ?? treeRef.current)?.focus();
+        });
+        return;
+      }
       switch (event.key) {
         case "ArrowDown":
           if (event.altKey) nudge(key, 1);
@@ -822,7 +862,7 @@ export function MethodTree({
       }
       event.preventDefault();
     },
-    [closed, handlers, nudge, select]
+    [closed, handlers, nudge, select, isDisabled, commands]
   );
 
   const tabStop = keys[0] ?? operations[0] ?? null;
@@ -850,7 +890,7 @@ export function MethodTree({
         <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
-          <MethodWarningsButton />
+          <MethodWarningsButton isDisabled={isDisabled} />
         </div>
         <MethodFlow onSelect={selectOne} onOpenChild={openChild} />
       </div>
@@ -864,7 +904,7 @@ export function MethodTree({
           <>
             {toolbar}
             <ViewSwitch view={view} onChange={setView} />
-            <MethodWarningsButton />
+            <MethodWarningsButton isDisabled={isDisabled} />
           </>
         }
         onOpenChild={openChild}
@@ -878,7 +918,7 @@ export function MethodTree({
         <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
-          <MethodWarningsButton />
+          <MethodWarningsButton isDisabled={isDisabled} />
         </div>
         <WhereUsed isDisabled={isDisabled} />
       </div>
@@ -890,7 +930,7 @@ export function MethodTree({
       <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
         {toolbar}
         <ViewSwitch view={view} onChange={setView} />
-        <MethodWarningsButton />
+        <MethodWarningsButton isDisabled={isDisabled} />
         <button
           type="button"
           disabled={isDisabled}
@@ -2195,6 +2235,7 @@ function TreeRow({
       aria-selected={selected}
       aria-expanded={expanded}
       data-tree-row={rowKey}
+      data-listed-under={listedUnder ?? undefined}
       tabIndex={tabStop ? 0 : -1}
       onClick={(event) => {
         const target = event.target as HTMLElement;
@@ -2281,6 +2322,35 @@ function LandedWash() {
   );
 }
 
+/**
+ * A row's Copy and Delete, for its hover buttons and the tree's keys alike:
+ * a copy is selected; deleting the selection clears it.
+ */
+function useRowCommands() {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const { select } = useSelection();
+  return useMemo(
+    () => ({
+      copy: (key: RowKey, listedUnder: RowKey | null) => {
+        // A correction's copy needs a name of its own: the server refuses a second one.
+        const copy = store
+          .getState()
+          .duplicate(key, listedUnder, (name) =>
+            uniqueCorrectionName(store.getState().model, t`${name} (copy)`)
+          );
+        if (copy) select([copy]);
+        return copy;
+      },
+      remove: (keys: readonly RowKey[], clearSelection: boolean) => {
+        store.getState().remove(keys);
+        if (clearSelection) select([]);
+      }
+    }),
+    [store, select, t]
+  );
+}
+
 /** Make invisible or visible, Copy, Delete and an operation's ⋯ menu, over the row's right end while the pointer or focus is on it. */
 function RowActions({
   rowKey,
@@ -2292,13 +2362,10 @@ function RowActions({
   selected: boolean;
 }) {
   const { t } = useLingui();
-  const duplicate = useMethodEditor((s) => s.duplicate);
-  const store = useMethodEditorStore();
-  const remove = useMethodEditor((s) => s.remove);
+  const commands = useRowCommands();
   const setFields = useMethodEditor((s) => s.setFields);
   const rootType = useMethodEditor((s) => s.root.type);
   const row = useRow(rowKey);
-  const { select } = useSelection();
   // The row's own switch, as in its ⋯ menu: only an item's operations and steps have one.
   const switchable = row && canWriteField(rootType, row.entity, "active");
   const off = row?.values.active === false;
@@ -2316,29 +2383,38 @@ function RowActions({
           onClick={() => setFields(rowKey, { active: off })}
         />
       )}
-      <IconButton
-        aria-label={t`Copy`}
-        icon={<LuCopy />}
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          // A correction's copy needs a name of its own: the server refuses a second one.
-          const copy = duplicate(rowKey, listedUnder, (name) =>
-            uniqueCorrectionName(store.getState().model, t`${name} (copy)`)
-          );
-          if (copy) select([copy]);
-        }}
-      />
-      <IconButton
-        aria-label={t`Delete`}
-        icon={<LuTrash />}
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          remove([rowKey]);
-          if (selected) select([]);
-        }}
-      />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <IconButton
+            aria-label={t`Copy`}
+            aria-keyshortcuts="Meta+D Control+D"
+            icon={<LuCopy />}
+            variant="ghost"
+            size="sm"
+            onClick={() => commands.copy(rowKey, listedUnder)}
+          />
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-1.5">
+          <Trans>Copy</Trans>
+          <Kbd>⌘D</Kbd>
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <IconButton
+            aria-label={t`Delete`}
+            aria-keyshortcuts="Delete Backspace"
+            icon={<LuTrash />}
+            variant="ghost"
+            size="sm"
+            onClick={() => commands.remove([rowKey], selected)}
+          />
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-1.5">
+          <Trans>Delete</Trans>
+          <Kbd>⌫</Kbd>
+        </TooltipContent>
+      </Tooltip>
       {row?.entity === "operation" && <SequenceMenu opKey={rowKey} />}
     </span>
   );

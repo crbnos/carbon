@@ -613,4 +613,43 @@ describe("reviewGroups: corrections", () => {
       after: { type: "text", text: "Scrap" }
     });
   });
+
+  it("says a measurement trigger's limit: the step's in the same change, else as the method holds it", () => {
+    const { model, labels } = withCorrection();
+    const trigger: RevisionChange = {
+      entity: "correctionTrigger",
+      lineageId: "mctr_new",
+      op: "create",
+      fields: {
+        step: { before: null, after: "s2" },
+        measurementCondition: { before: null, after: "Above Maximum" },
+        correction: { before: null, after: "mcor_a" }
+      }
+    };
+    const stepChange: RevisionChange = {
+      entity: "step",
+      lineageId: "s2",
+      op: "update",
+      fields: {
+        maxValue: { before: null, after: 22.02 },
+        unitOfMeasureCode: { before: null, after: "mm" }
+      }
+    };
+    const named = (diff: RevisionChange[]) =>
+      reviewGroups(reviewContext(model, labels, diff), diff, [])
+        .flatMap((g) => g.rows)
+        .find((r) => r.entity === "correctionTrigger")!;
+
+    const atRevision = named([stepChange, trigger]);
+    expect(atRevision.name).toBe("Inspect · Above 22.02 mm → Rework");
+    expect(
+      atRevision.fields.find((f) => f.field === "measurementCondition")!.after
+    ).toEqual({ type: "limit", side: "above", value: 22.02, unit: "mm" });
+
+    setFields(model, "step:s2", { maxValue: 21.5 });
+    expect(named([trigger]).name).toBe("Inspect · Above 21.5 → Rework");
+
+    setFields(model, "step:s2", { maxValue: null });
+    expect(named([trigger]).name).toBe("Inspect · Above Maximum → Rework");
+  });
 });

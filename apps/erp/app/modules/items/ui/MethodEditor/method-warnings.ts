@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { MethodDocument } from "../../items.utils";
+import { type MethodDocument, workCenterRunsProcess } from "../../items.utils";
 import type { FlowInput } from "./flow-input";
 import { type FlowWarningCode, methodFlowWarnings } from "./flow-warnings";
 import { buildMaterialsList } from "./materials-list";
@@ -28,7 +28,11 @@ export type MethodWarningCode =
   | "measurement-no-limits"
   | "list-no-options"
   | "inspection-no-result"
-  | "mentions-missing-part";
+  | "mentions-missing-part"
+  | "work-center-not-process";
+
+/** The processes each active work center runs, by work center id. */
+export type WorkCenterProcesses = ReadonlyMap<string, readonly string[]>;
 
 export type MethodWarning = {
   code: MethodWarningCode;
@@ -55,7 +59,9 @@ const BLOCKING = new Set<MethodWarningCode>(["part-off-operation"]);
 export function methodWarnings(
   model: MethodModel,
   head: Pick<MethodDocument, "kitContents" | "labels" | "childMethods">,
-  flow: FlowInput
+  flow: FlowInput,
+  /** Until the work centers are read, no operation is said to be on the wrong one. */
+  workCenters: WorkCenterProcesses = new Map()
 ): MethodWarning[] {
   const warnings: MethodWarning[] = [];
   const opOf = (key: RowKey): RowKey | null => {
@@ -146,6 +152,19 @@ export function methodWarnings(
           String(rowValues(row, model.edits.get(tool)).toolId ?? "")
         );
     }
+  }
+
+  for (const op of operations) {
+    const v = rowValues(model.rows.get(op)!, model.edits.get(op));
+    if (
+      v.operationType !== "Outside Processing" &&
+      !workCenterRunsProcess(
+        typeof v.workCenterId === "string" ? v.workCenterId : null,
+        typeof v.processId === "string" ? v.processId : null,
+        (id) => workCenters.get(id)
+      )
+    )
+      push("work-center-not-process", op);
   }
 
   for (const op of operations) {

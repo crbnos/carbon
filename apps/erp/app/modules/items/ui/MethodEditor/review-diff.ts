@@ -49,7 +49,14 @@ export type ReviewValue =
   /** How an operation runs: after the one before it, or at the same time. */
   | { type: "sequence"; together: boolean }
   /** A document or file the review cannot name. */
-  | { type: "attached" };
+  | { type: "attached" }
+  /** A measurement result past a limit: "Above 22.02 mm"; `value` null when the step has none. */
+  | {
+      type: "limit";
+      side: "above" | "below";
+      value: number | null;
+      unit: string | null;
+    };
 
 export type ReviewField = {
   field: string;
@@ -518,6 +525,17 @@ export function reviewValue(
   }
 }
 
+/** A value in a row's name, untranslated: for tests and any caller without words. */
+function defaultNameText(value: ReviewValue): string {
+  if (value.type === "limit") {
+    const side = value.side === "above" ? "Above" : "Below";
+    if (value.value === null)
+      return value.side === "above" ? "Above Maximum" : "Below Minimum";
+    return [side, value.value, value.unit].filter((p) => p !== null).join(" ");
+  }
+  return value.type === "text" ? value.text : "";
+}
+
 /** A short value ("Task", "Hours/Piece") reads best as before → after. */
 const MIN_DIFF_WORDS = 4;
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -582,7 +600,9 @@ const isRowKey = (key: string): key is RowKey =>
 export function reviewGroups(
   ctx: ReviewContext,
   diff: readonly RevisionChange[],
-  refusals: readonly MethodRefusal[]
+  refusals: readonly MethodRefusal[],
+  /** Words a value in a row's name: a trigger's result. Untranslated by default. */
+  nameText: (value: ReviewValue) => string = defaultNameText
 ): ReviewGroup[] {
   const { model, labels, opOrder } = ctx;
   const materialColumn = METHOD_ROOT_TABLES[model.root.type].materialOperation;
@@ -648,6 +668,41 @@ export function reviewGroups(
     if (!isRowKey(key)) return undefined;
     const row = model.rows.get(key);
     return row && rowValues(row, model.edits.get(key));
+  };
+  // A step's limits as this diff leaves them: at that revision, in History.
+  const stepFields = new Map<RowKey, NonNullable<RevisionChange["fields"]>>();
+  for (const entry of diff)
+    if (entry.entity === "step" && entry.fields)
+      stepFields.set(
+        rowKey("step", entry.lineageId, levelOf(entry.correctionId)),
+        entry.fields
+      );
+  /**
+   * A measurement result as its limit: the step's in this diff, else as the
+   * method holds it now. Null for any other result.
+   */
+  const limitOf = (
+    condition: unknown,
+    step: RowKey | null
+  ): ReviewValue | null => {
+    if (condition !== "Above Maximum" && condition !== "Below Minimum")
+      return null;
+    const above = condition === "Above Maximum";
+    const field = above ? "maxValue" : "minValue";
+    const changed = step ? stepFields.get(step) : undefined;
+    const now = step ? valuesOf(step) : undefined;
+    const raw = changed?.[field] ? changed[field].after : now?.[field];
+    const unit = changed?.unitOfMeasureCode
+      ? changed.unitOfMeasureCode.after
+      : now?.unitOfMeasureCode;
+    const number =
+      raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
+    return {
+      type: "limit",
+      side: above ? "above" : "below",
+      value: Number.isFinite(number) ? number : null,
+      unit: text(unit)
+    };
   };
   /** The operation at or above `start`. */
   const operationAbove = (start: RowKey | null | undefined) => {
@@ -722,6 +777,17 @@ export function reviewGroups(
       : level;
   };
 
+  /** The step a trigger is on: as the model holds it, else as its change names it. */
+  const triggerStep = (
+    lineageId: string,
+    fields: RevisionChange["fields"]
+  ): RowKey | null => {
+    const found = triggerOf(lineageId);
+    if (found) return found.step;
+    const stepLineage = fields?.step?.after ?? fields?.step?.before;
+    return typeof stepLineage === "string" ? rowKey("step", stepLineage) : null;
+  };
+
   /** A trigger's name: its step and result, and the correction it starts. */
   const triggerName = (
     lineageId: string,
@@ -730,15 +796,14 @@ export function reviewGroups(
     const found = triggerOf(lineageId);
     const value = (field: string) =>
       fields?.[field]?.after ?? fields?.[field]?.before;
-    const stepLineage = value("step");
-    const step =
-      found?.step ??
-      (typeof stepLineage === "string" ? rowKey("step", stepLineage) : null);
-    const result =
-      found?.trigger.listValue ??
+    const step = triggerStep(lineageId, fields);
+    const condition =
       found?.trigger.measurementCondition ??
-      text(value("listValue")) ??
       text(value("measurementCondition"));
+    const limit = limitOf(condition, step);
+    const result = limit
+      ? nameText(limit)
+      : (found?.trigger.listValue ?? condition ?? text(value("listValue")));
     const correctionId = value("correction");
     const correction =
       found?.trigger.correction ??
@@ -860,6 +925,25 @@ export function reviewGroups(
         (creating && (spec.show === "operation" || text(after) === null))
       )
         continue;
+      // A trigger's result past a limit says the limit.
+      const step =
+        row.entity === "correctionTrigger" && field === "measurementCondition"
+          ? triggerStep(places.get(row.key)?.lineageId ?? "", fields)
+          : undefined;
+      if (step !== undefined) {
+        row.fields.push({
+          field,
+          label: spec.label,
+          diff: null,
+          before: creating
+            ? { type: "empty" }
+            : (limitOf(before, step) ??
+              reviewValue(ctx, row.entity, field, before)),
+          after:
+            limitOf(after, step) ?? reviewValue(ctx, row.entity, field, after)
+        });
+        continue;
+      }
       row.fields.push({
         field,
         label: spec.label,

@@ -33,7 +33,7 @@ import type {
   RevisionChange
 } from "../../items.utils";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
-import { ChangeStoryView } from "./ChangeStory";
+import { ChangeStoryView, useValueText } from "./ChangeStory";
 import {
   type ReleaseRequestStatus,
   useMethodRelease
@@ -441,12 +441,18 @@ function CommitChanges({ revision }: { revision: number }) {
   );
   const changes = query.data?.changes;
   // Rows and names come from the method now; a row removed since names itself from the change.
+  const valueText = useValueText();
   const groups = useMemo(
     () =>
       changes
-        ? reviewGroups(reviewContext(model, labels, changes), changes, [])
+        ? reviewGroups(
+            reviewContext(model, labels, changes),
+            changes,
+            [],
+            valueText
+          )
         : [],
-    [model, labels, changes]
+    [model, labels, changes, valueText]
   );
   if (query.isPending) return <Spinner className="m-3 size-4" />;
   if (query.error || !query.data) {

@@ -157,6 +157,24 @@ export function useMethodVersions<T extends MethodVersionRow>({
 }
 
 /**
+ * Whether the version may be made Active, or its release requested, by this
+ * user: the menu's Set as Active and the editor's notice ask the same.
+ */
+export function canRelease(
+  version: MethodVersionRow,
+  action: "activate" | "request" | null,
+  changeNoticeLocked: boolean,
+  canEdit: boolean
+): boolean {
+  return (
+    makeMethodStatus.next(version.status).includes("Active") &&
+    !changeNoticeLocked &&
+    action !== null &&
+    canEdit
+  );
+}
+
+/**
  * The version actions of an item's method, on the version shown: new and
  * duplicate versions, its release (Make Active, or a request under an approval
  * rule), rolling it out to open jobs, and a new change notice. A ⋯ menu with
@@ -298,12 +316,7 @@ export function MethodVersionActions({
             reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
           >
             <DropdownMenuItem
-              disabled={
-                !makeMethodStatus.next(current.status).includes("Active") ||
-                isLocked ||
-                action === null ||
-                !canEdit
-              }
+              disabled={!canRelease(current, action, isLocked, canEdit)}
               onClick={() => openWith(activeMethodModal.onOpen)}
             >
               <DropdownMenuIcon icon={<LuStar />} />
@@ -509,9 +522,11 @@ function ActiveVersionNote({
   );
 }
 
-// Why the active version can't change: the lock's default wording is about
-// creating new versions, which is not what Make Active does.
-function ActiveVersionLockReason({
+/**
+ * Why the active version can't change: the lock's default wording is about
+ * creating new versions, which is not what Make Active does.
+ */
+export function ActiveVersionLockReason({
   changeNotices
 }: {
   changeNotices: ChangeNoticeForItem[];

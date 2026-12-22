@@ -268,7 +268,10 @@ function RequestBody({
   const preview = useRequestPreview(request, pending);
   const data = preview.data;
   const ctx = reviewContext(model, labels, data?.diff);
-  const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];
+  const valueText = useValueText();
+  const groups = data
+    ? reviewGroups(ctx, data.diff, data.refusals, valueText)
+    : [];
   const changedOperations: ReadonlySet<RowKey> = new Set(
     groups.flatMap((g) => (g.operation ? [g.operation] : []))
   );
