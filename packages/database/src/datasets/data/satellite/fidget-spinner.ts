@@ -145,6 +145,90 @@ export const FS_TOOLS: ItemSpec[] = [
     type: "Tool",
     standardCost: 60,
     defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T05",
+    name: "SCANNER, BARCODE, HANDHELD",
+    type: "Tool",
+    standardCost: 120,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T06",
+    name: "DEBURRING TOOL, SWIVEL BLADE",
+    type: "Tool",
+    standardCost: 18,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T07",
+    name: "CLEANER, ULTRASONIC, 6 L",
+    type: "Tool",
+    standardCost: 240,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T08",
+    name: "FIXTURE, CAP PRESS, 22 MM",
+    type: "Tool",
+    standardCost: 40,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T09",
+    name: "PRINTER, LABEL, THERMAL",
+    type: "Tool",
+    standardCost: 210,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T10",
+    name: "TIMER, DIGITAL",
+    type: "Tool",
+    standardCost: 12,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T11",
+    name: "LOUPE, 10X",
+    type: "Tool",
+    standardCost: 15,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T12",
+    name: "REAMER, 22 MM, CARBIDE",
+    type: "Tool",
+    standardCost: 85,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T13",
+    name: "BLOW GUN, AIR",
+    type: "Tool",
+    standardCost: 14,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T14",
+    name: "TOOL, CAP REMOVAL, NYLON",
+    type: "Tool",
+    standardCost: 4,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T15",
+    name: "WHEEL, BUFFING, BENCH",
+    type: "Tool",
+    standardCost: 30,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-T16",
+    name: "FIXTURE, PRESS-OUT, 608",
+    type: "Tool",
+    standardCost: 45,
+    defaultMethodType: "Pull from Inventory"
   }
 ];
 
@@ -322,9 +406,27 @@ export const FS_METHODS: MakeMethodSpec[] = [
         machineUnit: "Minutes/Piece",
         tools: [
           {
+            tool: "FS-T05",
+            quantity: 1,
+            order: 3,
+            steps: ["Scan the assembly kit"]
+          },
+          {
+            tool: "FS-T06",
+            quantity: 1,
+            order: 4,
+            steps: ["Deburr arm edges"]
+          },
+          {
+            tool: "FS-T07",
+            quantity: 1,
+            order: 5,
+            steps: ["Ultrasonic clean, 5 minutes"]
+          },
+          {
             tool: "FS-T03",
             quantity: 1,
-            order: 2,
+            order: 6,
             steps: ["Measure center bore"]
           }
         ],
@@ -380,6 +482,12 @@ export const FS_METHODS: MakeMethodSpec[] = [
             quantity: 1,
             order: 5,
             steps: ["Press center bearing", "Press a weight into each arm"]
+          },
+          {
+            tool: "FS-T05",
+            quantity: 1,
+            order: 6,
+            steps: ["Apply retaining compound to the bores"]
           }
         ],
         steps: [
@@ -415,6 +523,20 @@ export const FS_METHODS: MakeMethodSpec[] = [
         order: 3,
         laborTime: 2,
         laborUnit: "Minutes/Piece",
+        tools: [
+          {
+            tool: "FS-T08",
+            quantity: 1,
+            order: 1,
+            steps: ["Press bottom finger cap", "Press top finger cap"]
+          },
+          {
+            tool: "FS-T01",
+            quantity: 1,
+            order: 2,
+            steps: ["Press bottom finger cap", "Press top finger cap"]
+          }
+        ],
         steps: [
           { name: "Fit a shield on each side of the bearing", type: "Task" },
           { name: "Press bottom finger cap", type: "Task" },
@@ -431,6 +553,14 @@ export const FS_METHODS: MakeMethodSpec[] = [
         operationOrder: "With Previous",
         laborTime: 1,
         laborUnit: "Minutes/Piece",
+        tools: [
+          {
+            tool: "FS-T09",
+            quantity: 1,
+            order: 3,
+            steps: ["Print the serial label"]
+          }
+        ],
         steps: [
           { name: "Print the serial label", type: "Task" },
           { name: "Fold the gift box and add the care card", type: "Task" }
@@ -445,9 +575,27 @@ export const FS_METHODS: MakeMethodSpec[] = [
         laborUnit: "Minutes/Piece",
         tools: [
           {
+            tool: "FS-T08",
+            quantity: 1,
+            order: 2,
+            steps: ["Press the engraved insert into the top cap"]
+          },
+          {
+            tool: "FS-T01",
+            quantity: 1,
+            order: 3,
+            steps: ["Press the engraved insert into the top cap"]
+          },
+          {
             tool: "FS-T04",
             quantity: 1,
             order: 6,
+            steps: ["Spin time from one flick"]
+          },
+          {
+            tool: "FS-T10",
+            quantity: 1,
+            order: 7,
             steps: ["Spin time from one flick"]
           }
         ],
@@ -476,6 +624,21 @@ export const FS_METHODS: MakeMethodSpec[] = [
         order: 6,
         laborTime: 1,
         laborUnit: "Minutes/Piece",
+        tools: [
+          {
+            tool: "FS-T11",
+            quantity: 1,
+            order: 1,
+            steps: ["Finish grade"]
+          },
+          {
+            // The packer scans the serial label to close out the unit.
+            tool: "FS-T05",
+            quantity: 1,
+            order: 2,
+            steps: ["Box and label"]
+          }
+        ],
         steps: [
           {
             name: "Finish grade",
@@ -508,6 +671,20 @@ export const FS_METHODS: MakeMethodSpec[] = [
             order: 1,
             laborTime: 3,
             laborUnit: "Minutes/Piece",
+            tools: [
+              {
+                tool: "FS-T12",
+                quantity: 1,
+                order: 1,
+                steps: ["Ream the bore with a 22 mm reamer"]
+              },
+              {
+                tool: "FS-T13",
+                quantity: 1,
+                order: 2,
+                steps: ["Blow out chips"]
+              }
+            ],
             steps: [
               { name: "Ream the bore with a 22 mm reamer", type: "Task" },
               { name: "Blow out chips", type: "Task" }
@@ -535,6 +712,14 @@ export const FS_METHODS: MakeMethodSpec[] = [
             order: 1,
             laborTime: 4,
             laborUnit: "Minutes/Piece",
+            tools: [
+              {
+                tool: "FS-T14",
+                quantity: 1,
+                order: 1,
+                steps: ["Pop off both finger caps"]
+              }
+            ],
             steps: [
               { name: "Pop off both finger caps", type: "Task" },
               { name: "Flush bearing in solvent", type: "Task" },
@@ -548,6 +733,20 @@ export const FS_METHODS: MakeMethodSpec[] = [
             order: 2,
             laborTime: 1,
             laborUnit: "Minutes/Piece",
+            tools: [
+              {
+                tool: "FS-T08",
+                quantity: 1,
+                order: 1,
+                steps: ["Press both caps back on"]
+              },
+              {
+                tool: "FS-T01",
+                quantity: 1,
+                order: 2,
+                steps: ["Press both caps back on"]
+              }
+            ],
             steps: [{ name: "Press both caps back on", type: "Task" }]
           }
         ]
@@ -565,6 +764,14 @@ export const FS_METHODS: MakeMethodSpec[] = [
             order: 1,
             laborTime: 2,
             laborUnit: "Minutes/Piece",
+            tools: [
+              {
+                tool: "FS-T15",
+                quantity: 1,
+                order: 1,
+                steps: ["Buff marked arms"]
+              }
+            ],
             steps: [{ name: "Buff marked arms", type: "Task" }]
           }
         ]
@@ -585,6 +792,20 @@ export const FS_METHODS: MakeMethodSpec[] = [
             order: 1,
             laborTime: 2,
             laborUnit: "Minutes/Piece",
+            tools: [
+              {
+                tool: "FS-T02",
+                quantity: 1,
+                order: 1,
+                steps: ["Re-seat the proud part"]
+              },
+              {
+                tool: "FS-T01",
+                quantity: 1,
+                order: 2,
+                steps: ["Re-seat the proud part"]
+              }
+            ],
             steps: [{ name: "Re-seat the proud part", type: "Task" }]
           }
         ]
@@ -607,6 +828,26 @@ export const FS_METHODS: MakeMethodSpec[] = [
             order: 1,
             laborTime: 5,
             laborUnit: "Minutes/Piece",
+            tools: [
+              {
+                tool: "FS-T14",
+                quantity: 1,
+                order: 1,
+                steps: ["Pop off both finger caps"]
+              },
+              {
+                tool: "FS-T16",
+                quantity: 1,
+                order: 2,
+                steps: ["Press out the bearing and the three weights"]
+              },
+              {
+                tool: "FS-T01",
+                quantity: 1,
+                order: 3,
+                steps: ["Press out the bearing and the three weights"]
+              }
+            ],
             steps: [
               { name: "Pop off both finger caps", type: "Task" },
               {

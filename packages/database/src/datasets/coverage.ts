@@ -323,13 +323,14 @@ export const DATASET_COVERAGE_FLOORS: Record<string, Record<string, number>> = {
     indirectRate: 72,
     // The FS-1000 fidget spinner: steps on every operation (20 on the routing,
     // 2 on FS-1100, 11 on the corrections), the parts and tools linked to
-    // them, the kit's seven placed parts, and five corrections with a trigger each.
+    // them (a tool on every step that needs one, rework included), the kit's
+    // seven placed parts, and five corrections with a trigger each.
     methodCorrection: 5,
     methodCorrectionTrigger: 5,
     methodMaterialStep: 5,
     methodMaterialUse: 7,
     methodOperationStep: 33,
-    methodOperationToolStep: 5,
+    methodOperationToolStep: 30,
     planningGroup: 1,
     // The ORBSEC Block 2 earned value baseline.
     projectBaseline: 1,

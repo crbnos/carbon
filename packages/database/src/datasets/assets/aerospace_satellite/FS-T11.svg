@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="470" cy="720" rx="280" ry="50" fill="url(#shadow)"/>
+
+  <path d="M260 600 L260 636 A170 80 0 0 0 600 636 L600 600 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="430" cy="600" rx="170" ry="80" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="430" cy="600" rx="140" ry="62" fill="none" stroke="#6e747a" stroke-width="3"/>
+  <path d="M578 584 L610 470 L650 480 L612 596 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <circle cx="596" cy="590" r="22" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <circle cx="596" cy="590" r="7" fill="#41474c"/>
+  <ellipse cx="660" cy="360" rx="140" ry="150" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="660" cy="360" rx="110" ry="120" fill="#cfe3ec" stroke="#41474c" stroke-width="3"/>
+  <path d="M580 330 A90 100 0 0 1 650 262" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="10" stroke-linecap="round"/>
+  <ellipse cx="660" cy="360" rx="126" ry="136" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="3"/>
+</svg>
