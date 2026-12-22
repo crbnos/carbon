@@ -1857,6 +1857,12 @@ msgstr "Operacja zlecenia"
 msgid "Job Traveler"
 msgstr "Przewodnik zlecenia"
 
+msgid "Job: high to low"
+msgstr "Zlecenie produkcyjne: malejąco"
+
+msgid "Job: low to high"
+msgstr "Zlecenie produkcyjne: rosnąco"
+
 msgid "Jobs"
 msgstr "Zlecenia produkcyjne"
 
@@ -3170,6 +3176,9 @@ msgstr "Ostatnie"
 msgid "Recent here"
 msgstr "Ostatnie tutaj"
 
+msgid "Recently released"
+msgstr "Ostatnio zwolnione"
+
 msgid "Recently used"
 msgstr "Ostatnio używane"
 
@@ -3872,6 +3881,9 @@ msgstr "Jednolity"
 
 msgid "Something else"
 msgstr "Coś innego"
+
+msgid "Sort jobs"
+msgstr "Sortuj zlecenia produkcyjne"
 
 msgid "Source"
 msgstr "Źródło"

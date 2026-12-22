@@ -1857,6 +1857,12 @@ msgstr "Opération d'OF"
 msgid "Job Traveler"
 msgstr "Fiche suiveuse"
 
+msgid "Job: high to low"
+msgstr "Ordre de fabrication : décroissant"
+
+msgid "Job: low to high"
+msgstr "Ordre de fabrication : croissant"
+
 msgid "Jobs"
 msgstr "Ordres de fabrication"
 
@@ -3170,6 +3176,9 @@ msgstr "Récent"
 msgid "Recent here"
 msgstr "Récents ici"
 
+msgid "Recently released"
+msgstr "Lancés récemment"
+
 msgid "Recently used"
 msgstr "Utilisés récemment"
 
@@ -3872,6 +3881,9 @@ msgstr "Uni"
 
 msgid "Something else"
 msgstr "Autre chose"
+
+msgid "Sort jobs"
+msgstr "Trier les ordres de fabrication"
 
 msgid "Source"
 msgstr "Source"

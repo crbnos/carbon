@@ -1857,6 +1857,12 @@ msgstr "작업 지시 공정"
 msgid "Job Traveler"
 msgstr "작업 이동표"
 
+msgid "Job: high to low"
+msgstr "작업 지시: 내림차순"
+
+msgid "Job: low to high"
+msgstr "작업 지시: 오름차순"
+
 msgid "Jobs"
 msgstr "작업 지시"
 
@@ -3170,6 +3176,9 @@ msgstr "최근"
 msgid "Recent here"
 msgstr "여기서 최근 사용"
 
+msgid "Recently released"
+msgstr "최근 릴리스순"
+
 msgid "Recently used"
 msgstr "최근 사용"
 
@@ -3872,6 +3881,9 @@ msgstr "단색"
 
 msgid "Something else"
 msgstr "기타"
+
+msgid "Sort jobs"
+msgstr "작업 지시 정렬"
 
 msgid "Source"
 msgstr "소스"

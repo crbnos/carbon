@@ -115,7 +115,7 @@ export async function getOpenJobs(
   let query = client
     .from("jobs")
     .select(
-      "id, jobId, status, itemReadableIdWithRevision, name, quantity, quantityComplete, dueDate, deadlineType, assignee, jobMakeMethodId"
+      "id, jobId, status, itemReadableIdWithRevision, name, quantity, quantityComplete, dueDate, releasedDate, deadlineType, assignee, jobMakeMethodId"
     )
     .eq("companyId", args.companyId)
     .eq("locationId", args.locationId);

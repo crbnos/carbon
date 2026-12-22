@@ -1857,6 +1857,12 @@ msgstr "Job Operation"
 msgid "Job Traveler"
 msgstr "Job Traveler"
 
+msgid "Job: high to low"
+msgstr "Job: high to low"
+
+msgid "Job: low to high"
+msgstr "Job: low to high"
+
 msgid "Jobs"
 msgstr "Jobs"
 
@@ -3170,6 +3176,9 @@ msgstr "Recent"
 msgid "Recent here"
 msgstr "Recent here"
 
+msgid "Recently released"
+msgstr "Recently released"
+
 msgid "Recently used"
 msgstr "Recently used"
 
@@ -3872,6 +3881,9 @@ msgstr "Solid"
 
 msgid "Something else"
 msgstr "Something else"
+
+msgid "Sort jobs"
+msgstr "Sort jobs"
 
 msgid "Source"
 msgstr "Source"

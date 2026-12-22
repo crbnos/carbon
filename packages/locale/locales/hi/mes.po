@@ -1857,6 +1857,12 @@ msgstr "जॉब ऑपरेशन"
 msgid "Job Traveler"
 msgstr "जॉब ट्रैवलर"
 
+msgid "Job: high to low"
+msgstr "जॉब: उच्च से निम्न"
+
+msgid "Job: low to high"
+msgstr "जॉब: निम्न से उच्च"
+
 msgid "Jobs"
 msgstr "जॉब"
 
@@ -3170,6 +3176,9 @@ msgstr "हाल ही में"
 msgid "Recent here"
 msgstr "यहाँ हाल के"
 
+msgid "Recently released"
+msgstr "हाल ही में जारी"
+
 msgid "Recently used"
 msgstr "हाल ही में उपयोग किया गया"
 
@@ -3872,6 +3881,9 @@ msgstr "ठोस"
 
 msgid "Something else"
 msgstr "कुछ और"
+
+msgid "Sort jobs"
+msgstr "जॉब क्रमबद्ध करें"
 
 msgid "Source"
 msgstr "स्रोत"

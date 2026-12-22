@@ -1857,6 +1857,12 @@ msgstr "İş emri operasyonu"
 msgid "Job Traveler"
 msgstr "İş emri takip kartı"
 
+msgid "Job: high to low"
+msgstr "İş emri: azalan"
+
+msgid "Job: low to high"
+msgstr "İş emri: artan"
+
 msgid "Jobs"
 msgstr "İş emirleri"
 
@@ -3170,6 +3176,9 @@ msgstr "Son"
 msgid "Recent here"
 msgstr "Son kullanılanlar"
 
+msgid "Recently released"
+msgstr "Son serbest bırakılanlar"
+
 msgid "Recently used"
 msgstr "Son kullanılanlar"
 
@@ -3872,6 +3881,9 @@ msgstr "Düz"
 
 msgid "Something else"
 msgstr "Başka bir şey"
+
+msgid "Sort jobs"
+msgstr "İş emirlerini sırala"
 
 msgid "Source"
 msgstr "Kaynak"

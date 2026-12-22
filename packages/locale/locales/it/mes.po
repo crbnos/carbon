@@ -1857,6 +1857,12 @@ msgstr "Operazione dell'ordine"
 msgid "Job Traveler"
 msgstr "Cartellino di produzione"
 
+msgid "Job: high to low"
+msgstr "Ordine di produzione: decrescente"
+
+msgid "Job: low to high"
+msgstr "Ordine di produzione: crescente"
+
 msgid "Jobs"
 msgstr "Ordini di produzione"
 
@@ -3170,6 +3176,9 @@ msgstr "Recenti"
 msgid "Recent here"
 msgstr "Recenti qui"
 
+msgid "Recently released"
+msgstr "Rilasciati di recente"
+
 msgid "Recently used"
 msgstr "Usato di recente"
 
@@ -3872,6 +3881,9 @@ msgstr "Tinta unita"
 
 msgid "Something else"
 msgstr "Qualcos'altro"
+
+msgid "Sort jobs"
+msgstr "Ordina gli ordini di produzione"
 
 msgid "Source"
 msgstr "Origine"

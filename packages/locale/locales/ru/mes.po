@@ -1857,6 +1857,12 @@ msgstr "Операция заказа"
 msgid "Job Traveler"
 msgstr "Маршрутный лист"
 
+msgid "Job: high to low"
+msgstr "Производственный заказ: по убыванию"
+
+msgid "Job: low to high"
+msgstr "Производственный заказ: по возрастанию"
+
 msgid "Jobs"
 msgstr "Производственные заказы"
 
@@ -3170,6 +3176,9 @@ msgstr "Недавние"
 msgid "Recent here"
 msgstr "Недавние здесь"
 
+msgid "Recently released"
+msgstr "Недавно запущенные"
+
 msgid "Recently used"
 msgstr "Недавно использованные"
 
@@ -3872,6 +3881,9 @@ msgstr "Сплошной"
 
 msgid "Something else"
 msgstr "Другое"
+
+msgid "Sort jobs"
+msgstr "Сортировать производственные заказы"
 
 msgid "Source"
 msgstr "Источник"

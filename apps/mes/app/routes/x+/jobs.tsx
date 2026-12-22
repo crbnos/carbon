@@ -9,6 +9,11 @@ import {
   Button,
   Input,
   MultiSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Status,
   Table,
   Tbody,
@@ -38,6 +43,8 @@ import {
   getWorkCenterOptionsByLocation
 } from "#/services/operations.service";
 import type { Handle } from "#/utils/handle";
+import type { JobSort } from "#/utils/jobSort";
+import { defaultJobSort, isJobSort, sortJobs } from "#/utils/jobSort";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
 import { QUEUES } from "#/utils/queues";
@@ -96,6 +103,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 }
 
 const WORK_CENTER_FILTER_KEY = "mes-jobs-work-center-filter";
+const SORT_KEY = "mes-jobs-sort";
 
 type Job = {
   id: string;
@@ -106,6 +114,7 @@ type Job = {
   quantity: number | null;
   quantityComplete: number | null;
   dueDate: string | null;
+  releasedDate: string | null;
   deadlineType: string | null;
   assignee: string | null;
   jobMakeMethodId: string | null;
@@ -144,6 +153,17 @@ export default function JobsRoute() {
     string[]
   >(`${WORK_CENTER_FILTER_KEY}:${userId}:${company.id}`, []);
 
+  const [storedSort, setStoredSort] = useLocalStorage<JobSort>(
+    `${SORT_KEY}:${userId}:${company.id}`,
+    defaultJobSort
+  );
+  const sort = isJobSort(storedSort) ? storedSort : defaultJobSort;
+  const sortLabels: Record<JobSort, string> = {
+    jobIdAsc: t`Job: low to high`,
+    jobIdDesc: t`Job: high to low`,
+    releasedDesc: t`Recently released`
+  };
+
   const workCenterOptions = useMemo(
     () => workCenters.map((wc) => ({ label: wc.name, value: wc.id })),
     [workCenters]
@@ -156,10 +176,12 @@ export default function JobsRoute() {
     return storedWorkCenterIds.filter((id) => available.has(id));
   }, [storedWorkCenterIds, workCenters]);
 
+  const sortedJobs = useMemo(() => sortJobs(jobs as Job[], sort), [jobs, sort]);
+
   const filteredJobs = useMemo(() => {
     const selected = new Set(selectedWorkCenterIds);
     const term = searchTerm.toLowerCase();
-    return (jobs as Job[]).filter(
+    return sortedJobs.filter(
       (job) =>
         (selected.size === 0 ||
           job.workCenterIds.some((id) => selected.has(id))) &&
@@ -168,7 +190,7 @@ export default function JobsRoute() {
           job.itemReadableIdWithRevision?.toLowerCase().includes(term) ||
           job.name?.toLowerCase().includes(term))
     );
-  }, [jobs, searchTerm, selectedWorkCenterIds]);
+  }, [sortedJobs, searchTerm, selectedWorkCenterIds]);
 
   const isFiltered = searchTerm !== "" || selectedWorkCenterIds.length > 0;
   const clearFilters = () => {
@@ -206,6 +228,24 @@ export default function JobsRoute() {
                 maxPreview={2}
               />
             </div>
+            <Select
+              value={sort}
+              onValueChange={(value) => setStoredSort(value as JobSort)}
+            >
+              <SelectTrigger
+                aria-label={t`Sort jobs`}
+                className="sm:w-48 sm:shrink-0"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(sortLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {filteredJobs.length > 0 ? (

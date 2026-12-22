@@ -1857,6 +1857,12 @@ msgstr "Auftragsvorgang"
 msgid "Job Traveler"
 msgstr "Fertigungsauftrag-Laufkarte"
 
+msgid "Job: high to low"
+msgstr "Fertigungsauftrag: absteigend"
+
+msgid "Job: low to high"
+msgstr "Fertigungsauftrag: aufsteigend"
+
 msgid "Jobs"
 msgstr "Fertigungsaufträge"
 
@@ -3170,6 +3176,9 @@ msgstr "Zuletzt"
 msgid "Recent here"
 msgstr "Zuletzt hier"
 
+msgid "Recently released"
+msgstr "Zuletzt freigegeben"
+
 msgid "Recently used"
 msgstr "Zuletzt verwendet"
 
@@ -3872,6 +3881,9 @@ msgstr "Einfarbig"
 
 msgid "Something else"
 msgstr "Etwas anderes"
+
+msgid "Sort jobs"
+msgstr "Fertigungsaufträge sortieren"
 
 msgid "Source"
 msgstr "Quelle"
