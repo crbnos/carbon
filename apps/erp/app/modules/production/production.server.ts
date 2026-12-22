@@ -169,6 +169,8 @@ import {
   jobStatus,
   jobValidator,
   makeToAssetItemError,
+  reworkJobValidator,
+  reworkUnitsInput,
   PLANNING_EDITABLE_JOB_STATUSES,
   peopleAbsenceRangeValidator,
   peopleAbsenceValidator,
@@ -3035,6 +3037,142 @@ export const createJob = defineServiceFn({
       jobId: created.data.id,
       ...(budget.note && { budgetNote: budget.note })
     };
+  }
+});
+
+/**
+ * Create a job that reworks units already in stock.
+ *
+ * @remarks
+ * The job takes the serials, lot quantities or untracked quantities in
+ * `units`, all of its item, and returns them to stock when it completes. With
+ * `methodCorrectionId` its routing is that correction of the item's method;
+ * otherwise it starts with none. It never gets the item's make method.
+ */
+export const createReworkJob = defineServiceFn({
+  input: reworkJobValidator.safeExtend({ customFields: customFieldsInput }),
+  permission: Permissions.Production.Jobs.Create,
+
+  async run(
+    ctx,
+    {
+      id: _id,
+      configuration: _configuration,
+      units,
+      methodCorrectionId,
+      ...job
+    }
+  ) {
+    const companyId = ctx.company.id;
+
+    const refusal = await jobCreationRefusal(ctx, job);
+    if (refusal) return refusal;
+
+    const created = await service.insertJob(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      {
+        ...job,
+        jobId: job.jobId || undefined,
+        fixedAssetClassId: null,
+        fixedAssetId: null,
+        projectId: job.projectId || null,
+        projectElementId: job.projectElementId || null,
+        consumeToProject: false,
+        receiveToProjectStock: false,
+        reworkFromStock: true,
+        companyId,
+        createdBy: ctx.auditUserId
+      },
+      { source: "erp", skipMethod: true }
+    );
+    if (created.error || !created.data) {
+      return new InternalError({
+        message: "Failed to insert job",
+        cause: created.error
+      });
+    }
+    const jobId = created.data.id;
+
+    const saved = await Result.tryPromise({
+      try: () =>
+        ctx.asSystem.pg.transaction().execute(async (trx) => {
+          await service.replaceReworkUnits(trx, {
+            jobId,
+            itemId: job.itemId,
+            units,
+            companyId,
+            userId: ctx.auditUserId
+          });
+          if (methodCorrectionId) {
+            await service.insertReworkJobRouting(trx, {
+              jobId,
+              itemId: job.itemId,
+              methodCorrectionId,
+              quantity: job.quantity,
+              companyId,
+              userId: ctx.auditUserId
+            });
+          }
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      // The job and its units are one record: a refused unit takes back the job.
+      await ctx.asSystem.pg
+        .deleteFrom("job")
+        .where("id", "=", jobId)
+        .where("companyId", "=", companyId)
+        .where("status", "in", ["Draft", "Planned"])
+        .execute();
+      const error = saved.error;
+      if (error instanceof ValidationError) return error;
+      const refused = service.ruleRefusal(error);
+      if (refused) return refused;
+      throw error;
+    }
+    return { jobId };
+  }
+});
+
+/** Replace the units of a rework job that is not released yet. */
+export const setJobReworkUnits = defineServiceFn({
+  input: z.object({ jobId: z.string().min(1), units: reworkUnitsInput }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { jobId, units }) {
+    const companyId = ctx.company.id;
+    const job = await ctx.asSystem.pg
+      .selectFrom("job")
+      .select(["itemId", "reworkFromStock"])
+      .where("id", "=", jobId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!job) return new NotFoundError({ message: "Job not found" });
+    if (!job.reworkFromStock) {
+      return new ValidationError({
+        message: "Only a rework job takes rework units"
+      });
+    }
+    const saved = await Result.tryPromise({
+      try: () =>
+        ctx.asSystem.pg.transaction().execute((trx) =>
+          service.replaceReworkUnits(trx, {
+            jobId,
+            itemId: job.itemId,
+            units,
+            companyId,
+            userId: ctx.auditUserId
+          })
+        ),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      const refused = service.ruleRefusal(saved.error);
+      if (refused) return refused;
+      throw saved.error;
+    }
+    return { jobId };
   }
 });
 

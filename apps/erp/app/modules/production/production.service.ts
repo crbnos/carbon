@@ -5907,6 +5907,8 @@ export async function insertJob(
     planningGroupId?: string | null;
     /** The project contract line (CLIN) whose part the job builds. */
     customerContractLineId?: string | null;
+    /** The job reworks units already in stock instead of making new ones. */
+    reworkFromStock?: boolean;
   },
   options?: {
     skipMethod?: boolean;
@@ -6035,6 +6037,7 @@ export async function insertJob(
       projectElementId: input.projectElementId || null,
       consumeToProject: input.consumeToProject ?? false,
       receiveToProjectStock: input.receiveToProjectStock ?? false,
+      reworkFromStock: input.reworkFromStock ?? false,
       planningGroupId: input.planningGroupId ?? null,
       customerContractLineId: input.customerContractLineId ?? null,
       configuration: (input.configuration as Json | undefined) ?? null,
@@ -21526,6 +21529,34 @@ export async function getMethod(
     versionId
   });
 
+  // A rework job reworks units already in stock: it has no make method to get.
+  const targetJobId =
+    type === "itemToJob" || type === "jobToJob" || type === "quoteLineToJob"
+      ? targetId
+      : type === "itemToJobMakeMethod"
+        ? ((
+            await db
+              .selectFrom("jobMakeMethod")
+              .select("jobId")
+              .where("id", "=", targetId)
+              .where("companyId", "=", companyId)
+              .executeTakeFirst()
+          )?.jobId ?? null)
+        : null;
+  if (targetJobId) {
+    const targetJob = await db
+      .selectFrom("job")
+      .select("reworkFromStock")
+      .where("id", "=", targetJobId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (targetJob?.reworkFromStock) {
+      throw new ValidationError({
+        message: "A rework job has no make method to get"
+      });
+    }
+  }
+
   switch (type) {
     case "itemToItem": {
       const [sourceMakeMethod, targetMakeMethod, targetItemReplenishment] =
@@ -33121,6 +33152,178 @@ async function insertCorrectionDefinition(
   }
 
   return { operationIds: correctionOperationIds };
+}
+
+/** A database rule's refusal (a guard's RAISE or a CHECK) as the person's message. */
+export function ruleRefusal(error: unknown): ValidationError | null {
+  const kind = classify(error)?.kind;
+  if (kind !== "breaksRule" && kind !== "raised") return null;
+  return new ValidationError({
+    message: error instanceof Error ? error.message : "Refused",
+    cause: error
+  });
+}
+
+/** The units a rework job takes from stock, as the job form sends them. */
+export type ReworkUnitInput = {
+  trackedEntityId?: string;
+  locationId: string;
+  storageUnitId?: string;
+  quantity: number;
+  nonConformanceItemId?: string;
+  salesReturnOrderLineId?: string;
+};
+
+/**
+ * Replaces a rework job's units. The database refuses a unit of another item,
+ * a serial already on an open rework job, and any change once the job is
+ * released (`sync_check_job_rework_unit`).
+ */
+export async function replaceReworkUnits(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    jobId: string;
+    itemId: string;
+    units: ReworkUnitInput[];
+    companyId: string;
+    userId: string;
+  }
+) {
+  const { jobId, itemId, units, companyId, userId } = args;
+  await trx
+    .deleteFrom("jobReworkUnit")
+    .where("jobId", "=", jobId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (units.length === 0) return;
+  await trx
+    .insertInto("jobReworkUnit")
+    .values(
+      units.map((unit) => ({
+        jobId,
+        itemId,
+        trackedEntityId: unit.trackedEntityId ?? null,
+        locationId: unit.locationId,
+        storageUnitId: unit.storageUnitId ?? null,
+        quantity: unit.quantity,
+        nonConformanceItemId: unit.nonConformanceItemId ?? null,
+        salesReturnOrderLineId: unit.salesReturnOrderLineId ?? null,
+        companyId,
+        createdBy: userId
+      }))
+    )
+    .execute();
+}
+
+/**
+ * Gives a rework job its routing from one of its item's method corrections.
+ * The job snapshots the method's corrections as any job does, then runs the
+ * chosen one's operations, steps and parts as its own routing.
+ */
+export async function insertReworkJobRouting(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    jobId: string;
+    itemId: string;
+    methodCorrectionId: string;
+    quantity: number;
+    companyId: string;
+    userId: string;
+  }
+) {
+  const { jobId, itemId, methodCorrectionId, quantity, companyId, userId } =
+    args;
+  const correction = await trx
+    .selectFrom("methodCorrection")
+    .innerJoin("makeMethod", "makeMethod.id", "methodCorrection.makeMethodId")
+    .select(["methodCorrection.makeMethodId", "makeMethod.itemId"])
+    .where("methodCorrection.id", "=", methodCorrectionId)
+    .where("methodCorrection.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!correction || correction.itemId !== itemId) {
+    throw new ValidationError({
+      message: "The correction is not on this item's method"
+    });
+  }
+  const jobMakeMethod = await trx
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", jobId)
+    .where("parentMaterialId", "is", null)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const [workCenters, supplierProcesses] = await Promise.all([
+    trx
+      .selectFrom("workCenters")
+      .selectAll()
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("supplierProcess")
+      .selectAll()
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
+  // A rework job has no routing of its own for a trigger or a target to
+  // point at: an Earlier Operation correction re-inspects instead.
+  await snapshotJobCorrections(trx, {
+    makeMethodId: correction.makeMethodId,
+    jobId,
+    jobMakeMethodId: jobMakeMethod.id,
+    companyId,
+    userId,
+    stepMap: {},
+    operationMap: {},
+    unmatchedTargetReinspects: true,
+    laborAndOverheadRates: getRatesFromWorkCenters(workCenters),
+    outsideOperationRates: getRatesFromSupplierProcesses(supplierProcesses)
+  });
+  const snapshot = await trx
+    .selectFrom("jobCorrection")
+    .select("definition")
+    .where("jobMakeMethodId", "=", jobMakeMethod.id)
+    .where("methodCorrectionId", "=", methodCorrectionId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const definition = snapshot.definition as unknown as JobCorrectionDefinition;
+
+  await stampJobMethod(trx, jobId, {
+    message: "Added the rework routing",
+    summary: { op: "reworkRouting", methodCorrectionId },
+    companyId,
+    userId
+  });
+  const statuses = correctionInitialStatuses(
+    definition.operations.map((entry) => ({
+      operationOrder: String(entry.operation.operationOrder ?? "")
+    }))
+  );
+  const { operationIds } = await insertCorrectionDefinition(trx, {
+    jobId,
+    jobMakeMethodId: jobMakeMethod.id,
+    definition,
+    firstWithPrevious: false,
+    orders: definition.operations.map((_, i) => i + 1),
+    statuses,
+    reworkId: null,
+    quantity,
+    companyId,
+    userId
+  });
+  const groups = operationGroups(
+    definition.operations.map((entry, i) => ({
+      id: operationIds[i]!,
+      operationOrder: String(entry.operation.operationOrder ?? "")
+    }))
+  );
+  const edges = correctionDependencyEdges({
+    groups,
+    copyOperationIds: [],
+    downstreamOperationIds: []
+  }).map((edge) => ({ ...edge, jobId, companyId }));
+  if (edges.length > 0) {
+    await trx.insertInto("jobOperationDependency").values(edges).execute();
+  }
 }
 
 const NOT_STARTED = ["Todo", "Ready", "Waiting"];
