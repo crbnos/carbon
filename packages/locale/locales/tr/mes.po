@@ -309,6 +309,9 @@ msgstr "{serialNumber} askıda"
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} bunu istedi. Hiçbir şey teslim edilmez ve talep panodan kaldırılır."
 
+msgid "{stationName} has no console PIN to exit with. An admin can set one in <0>Users › Accounts</0>."
+msgstr "{stationName} için konsol modundan çıkmak üzere tanımlı bir PIN yok. Bir yönetici <0>Kullanıcılar › Hesaplar</0> bölümünden bir PIN tanımlayabilir."
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} stokta, hiçbir gözde değil"
 
@@ -553,8 +556,26 @@ msgstr "Görünüm"
 msgid "Apply link"
 msgstr "Bağlantıyı uygula"
 
+msgid "Approval needed"
+msgstr "Onay gerekli"
+
 msgid "Approvals"
 msgstr "Onaylar"
+
+msgid "Approve and Complete"
+msgstr "Onayla ve Tamamla"
+
+msgid "Approve and Log Scrap"
+msgstr "Onayla ve Fire Kaydet"
+
+msgid "Approve and Record Partial"
+msgstr "Onayla ve Kısmi Kaydet"
+
+msgid "Approve and Reject Lot"
+msgstr "Onayla ve Lot'u Reddet"
+
+msgid "Approve and Scrap"
+msgstr "Onayla ve Fire Olarak İşaretle"
 
 msgid "AQL"
 msgstr "AQL"
@@ -1012,6 +1033,9 @@ msgstr "Bağlanıyor"
 msgid "Console Mode"
 msgstr "Konsol Modu"
 
+msgid "Console mode was not changed"
+msgstr "Konsol modu değiştirilmedi"
+
 msgid "Consumed"
 msgstr "Tüketildi"
 
@@ -1079,6 +1103,9 @@ msgstr "Ülke kodu"
 
 msgid "Coverage"
 msgstr "Kapsam"
+
+msgid "Create"
+msgstr "Oluştur"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1352,15 +1379,21 @@ msgstr "Geçersiz kılmayı kaydetmek için aşağıya bir neden girin."
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Her iş emrinin değerini girin veya ilk satırdan tüm iş emirlerini bir kez doldurun. Boş satırlar atlanır."
 
-#. placeholder {0}: selectedPerson.name
+#. placeholder {0}: approver.name
 msgid "Enter PIN for {0}"
 msgstr "PIN'i {0} için girin"
+
+msgid "Enter PIN for {selectedName}"
+msgstr "{selectedName} için PIN girin"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Kimlik doğrulama uygulamanızdan 6 haneli kodu girin"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Devam etmek için kimlik doğrulama uygulamanızdan 6 haneli kodu girin."
+
+msgid "Enter the PIN for {selectedName} to exit console mode"
+msgstr "Konsol modundan çıkmak için {selectedName} PIN'ini girin"
 
 msgid "Error"
 msgstr "Hata"
@@ -2234,6 +2267,9 @@ msgstr "Etkin operasyon yok"
 msgid "No active work centers at this location."
 msgstr "Bu konumda etkin iş merkezi yok."
 
+msgid "No approver available"
+msgstr "Onaylayabilecek kimse yok"
+
 msgid "No assigned operations"
 msgstr "Atanmış operasyon yok"
 
@@ -2336,6 +2372,9 @@ msgstr "Bu Partide Malzeme yok."
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "Sizinle paylaşılan MES ekranı yok. Erişim için yöneticinize başvurun."
+
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Bu fireyi onaylayabilecek kimsenin konsol PIN'i yok. Bir onaylayıcı için yöneticiden PIN tanımlamasını isteyin."
 
 msgid "No open inspections"
 msgstr "Açık muayene yok"
@@ -2705,6 +2744,12 @@ msgstr "Operatör"
 msgid "Operator Performed"
 msgstr "Operatör Tarafından Yapıldı"
 
+msgid "Operators will pin in here with their own PIN."
+msgstr "Operatörler burada kendi PIN'leriyle giriş yapar."
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "Operatörler burada kendi PIN'leriyle giriş yapar. Konsol modundan daha sonra çıkmak için konsol PIN'inizi girin."
+
 msgid "Optional"
 msgstr "İsteğe bağlı"
 
@@ -2922,6 +2967,12 @@ msgstr "{substitutedFrom} yerine toplama, iş emrindeki stok kartı"
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "{substitutedFrom} yerine toplama, iş emrindeki stok kartı, {substitutedAssemblies} montaj için"
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Pin in to continue."
+msgstr "Devam etmek için PIN ile giriş yapın."
 
 msgid "Pin or unpin"
 msgstr "Sabitle veya sabitliği kaldır"
@@ -3689,6 +3740,9 @@ msgstr "Set {typed}"
 msgid "Set Clock Out"
 msgstr "İş bitişini ayarla"
 
+msgid "Set one in Users › Accounts"
+msgstr "Kullanıcılar › Hesaplar bölümünden tanımlayın"
+
 msgid "Set rates"
 msgstr "Oranları Ayarla"
 
@@ -3773,6 +3827,9 @@ msgstr "Oturumu Kapat"
 
 msgid "Sign out instead"
 msgstr "Bunun yerine oturumu kapat"
+
+msgid "Sign out of this terminal"
+msgstr "Bu terminalden çıkış yap"
 
 msgid "Sign-in code"
 msgstr "Giriş kodu"
@@ -4127,6 +4184,12 @@ msgstr "Sonuç kaydedilir kaydedilmez burada görünür."
 msgid "The serial lookup failed. Try again."
 msgstr "Seri numarası sorgusu başarısız oldu. Tekrar deneyin."
 
+msgid "the station account"
+msgstr "istasyon hesabı"
+
+msgid "The station account"
+msgstr "İstasyon hesabı"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Zamanlayıcı ve tamamlama tüm {0} iş emirleri tarafından paylaşılır. Buradaki adımlar, malzemeler ve dosyalar bu iş emrinin kendisinindir."
@@ -4250,6 +4313,9 @@ msgstr "Siz onu açıkken bu talep kapatıldı."
 
 msgid "This sample was removed"
 msgstr "Bu numune kaldırıldı"
+
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Bu firenin malzeme değeri yaklaşık <0>{value}</0>. Kaydedilmeden önce bir onaylayıcının PIN'ini girmesi gerekir."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Bu, saatini durdurur ve iş emrinin süresini muhasebeleştirir. İş emri artık değiştirilemez."
@@ -4389,6 +4455,12 @@ msgstr "İş takip kartı"
 
 msgid "Try again"
 msgstr "Tekrar deneyin"
+
+msgid "Turn on console mode"
+msgstr "Konsol modunu aç"
+
+msgid "Turn on console mode?"
+msgstr "Konsol modu açılsın mı?"
 
 msgid "Two-factor authentication"
 msgstr "İki faktörlü kimlik doğrulama"
@@ -4624,6 +4696,9 @@ msgstr "Kıvrımlı"
 msgid "WIP"
 msgstr "Yarı Mamul"
 
+msgid "Without one, signing out is the only way to leave console mode."
+msgstr "PIN olmadan konsol modundan çıkmanın tek yolu oturumu kapatmaktır."
+
 msgid "Work Center"
 msgstr "İş Merkezi"
 
@@ -4665,6 +4740,18 @@ msgstr "Bu kaydı değiştirmek için izniniz yok veya artık mevcut değil."
 
 msgid "You don't have the {processName} ability"
 msgstr "{processName} yetkinliğiniz yok"
+
+msgid "You have no console PIN"
+msgstr "Konsol PIN'iniz yok"
+
+msgid "You need {pageList}"
+msgstr "{pageList} iznine ihtiyacınız var"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList} iznine ihtiyacınız var: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList} sayfalarına erişim gerekli"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "{hoursElapsed} saattir zaman kaydı yapıyorsunuz. İş bitişini yapmayı unuttunuz mu?"

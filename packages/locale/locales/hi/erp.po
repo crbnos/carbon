@@ -57,6 +57,9 @@ msgstr "\"{taskName}\" अपने आप को बंद कर देता 
 msgid "\"{taskName}\" is done — all {0} of its Setup Map items are configured."
 msgstr "\"{taskName}\" पूरा हो गया — इसके सभी {0} Setup Map आइटम कॉन्फ़िगर किए गए हैं।"
 
+msgid "({issued} of {required} issued)"
+msgstr "({issued} / {required} जारी)"
+
 msgid "(excluded for this customer)"
 msgstr "(इस ग्राहक के लिए बाहर रखा गया)"
 
@@ -1415,6 +1418,9 @@ msgstr "{overdueBorrowCount, plural, one {# उधार अपनी भुग�
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# पंक्ति ऑर्डर में चालान के लिए बचे हुए से अधिक बिल करती है} other {# पंक्तियाँ ऑर्डर में चालान के लिए बचे हुए से अधिक बिल करती हैं}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# व्यक्ति की अपनी सेटिंग्स है} other {# लोगों की अपनी सेटिंग्स हैं}}"
+
 msgid "{overrides} overridden"
 msgstr "{overrides} ओवरराइड किए गए"
 
@@ -1674,6 +1680,9 @@ msgstr "+{more} और"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} ऑर्डर पर"
+
+msgid "<0/> and above"
+msgstr "<0/> और उससे अधिक"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>इस आइटम के लिए एक आपूर्तिकर्ता भाग जोड़ें</0> एक पसंदीदा आपूर्तिकर्ता सेट करने के लिए।"
@@ -2431,10 +2440,10 @@ msgid "A purchase order's type changes"
 msgstr "किसी क्रय आदेश के प्रकार में परिवर्तन"
 
 msgid "A purchase requisition is ordered"
-msgstr ""
+msgstr "क्रय अनुरोध का ऑर्डर दिया गया है"
 
 msgid "A purchase requisition is received"
-msgstr ""
+msgstr "क्रय अनुरोध प्राप्त हो गया है"
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "एक गुणवत्ता समस्या — एक लॉग किया गया विचलन अनुमति या दोष जांच और कार्य कार्य की एक कॉन्फ़िगरेबल वर्कफ़्लो के साथ।"
@@ -4782,8 +4791,8 @@ msgstr "अनुमोदन"
 msgid "Approval Date"
 msgstr "अनुमोदन तारीख"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "इस राशि पर या इससे अधिक पर अनुमोदन आवश्यक है, अगले नियम की न्यूनतम राशि तक"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "इस राशि या इससे अधिक पर अनुमोदन आवश्यक है, और अगले सक्षम नियम की न्यूनतम राशि से कम पर"
 
 msgid "Approval Rejected"
 msgstr "अनुमोदन अस्वीकृत"
@@ -4845,6 +4854,9 @@ msgstr "अनुमोदित"
 
 msgid "Approved <0/> by <1/>"
 msgstr "अनुमोदित <0/> द्वारा <1/>"
+
+msgid "Approved At"
+msgstr "अनुमोदित दिनांक"
 
 msgid "Approved By"
 msgstr "द्वारा अनुमोदित"
@@ -6578,6 +6590,9 @@ msgstr "दोनों"
 msgid "Both finishes compared against a date you choose."
 msgstr "दोनों समाप्तियों की तुलना आपके द्वारा चुनी गई तारीख से की गई है।"
 
+msgid "Both lines' issued quantities change. Stock and cost do not."
+msgstr "दोनों पंक्तियों की जारी मात्राएँ बदल जाती हैं। स्टॉक और लागत नहीं बदलते."
+
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
 msgstr "दोनों परीक्षाएँ पास होती हैं; अनफंडेड पर विचार करें (§41(d)(4)(H))"
 
@@ -7337,6 +7352,12 @@ msgstr "निरीक्षण योजना बदलें"
 
 msgid "Change labels"
 msgstr "लेबल बदलें"
+
+msgid "Change line"
+msgstr "पंक्ति बदलें"
+
+msgid "Change line of {part}"
+msgstr "{part} की पंक्ति बदलें"
 
 msgid "Change lines with Amend."
 msgstr "संशोधन से पंक्तियाँ बदलें"
@@ -8713,8 +8734,8 @@ msgid "Console Mode"
 msgstr "कंसोल मोड"
 
 #. placeholder {0}: data.pinError.toLowerCase()
-msgid "Console mode enabled, but {0}. Set one from Users → Employees → Set Console PIN."
-msgstr "कंसोल मोड सक्षम है, लेकिन {0}। उपयोगकर्ता → कर्मचारी → कंसोल PIN सेट करें से एक सेट करें।"
+msgid "Console mode enabled, but {0}. Set one from Users → Accounts → Set Console PIN."
+msgstr "कंसोल मोड चालू है, लेकिन {0}. उपयोगकर्ता → खाते → कंसोल PIN सेट करें से एक सेट करें."
 
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "कंसोल मोड सक्षम हो गया है। MES टर्मिनल पर अपनी पहचान करने के लिए इस PIN का उपयोग करें।"
@@ -8730,6 +8751,9 @@ msgstr "कंसोल ऑपरेटर खाते अनुमोदित
 
 msgid "Console Operator Created"
 msgstr "कंसोल ऑपरेटर बनाया गया"
+
+msgid "Console PIN"
+msgstr "कंसोल PIN"
 
 msgid "Construction in Progress"
 msgstr "निर्माण प्रगति में"
@@ -9296,6 +9320,15 @@ msgstr "मात्रा को सही करें"
 msgid "Correct Stock Movement"
 msgstr "स्टॉक आंदोलन को सही करें"
 
+msgid "Correct this unit's parts"
+msgstr "इस इकाई के पार्ट्स सुधारें"
+
+msgid "Correct traceability of {trackingNumber}"
+msgstr "{trackingNumber} की ट्रेसेबिलिटी सुधारें"
+
+msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
+msgstr "इस इकाई में दर्ज पार्ट्स सुधारें। सुधार आपके नाम और कारण के साथ इसके इतिहास में जोड़े जाते हैं। कुछ भी मिटाया नहीं जाता."
+
 msgid "Corrected Quantity"
 msgstr "सही की गई मात्रा"
 
@@ -9309,6 +9342,7 @@ msgid "Correction reason"
 msgstr "सुधार का कारण"
 
 #. placeholder {0}: entry.correctionReason
+#. placeholder {0}: event.reason
 msgid "Correction: {0}"
 msgstr "सुधार: {0}"
 
@@ -9711,6 +9745,9 @@ msgstr "उपकरण की मरम्मत और रखरखाव ग�
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "विक्रय आदेश को पूरा करने के लिए एक नया उत्पादन जॉब बनाएँ"
+
+msgid "Create a new role for different access."
+msgstr "अलग पहुँच के लिए नई भूमिका बनाएँ."
 
 msgid "Create a new Stripe customer instead"
 msgstr "इसके बजाय एक नया Stripe ग्राहक बनाएँ"
@@ -12773,6 +12810,9 @@ msgstr "कर्मचारी कौशल संपादित करें
 msgid "Edit Employee Type"
 msgstr "कर्मचारी प्रकार संपादित करें"
 
+msgid "Edit estimate document"
+msgstr "अनुमान दस्तावेज़ संपादित करें"
+
 msgid "Edit Estimate Line"
 msgstr "अनुमान पंक्ति संपादित करें"
 
@@ -13679,6 +13719,9 @@ msgstr "बल्क बैच में प्रत्येक नौकर�
 msgid "Estimated time"
 msgstr "अनुमानित समय"
 
+msgid "Estimated Value"
+msgstr "अनुमानित मूल्य"
+
 msgid "Estimated versus actual time by job"
 msgstr "जॉब के अनुसार अनुमानित बनाम वास्तविक समय"
 
@@ -13793,6 +13836,9 @@ msgstr "बाकी हर कर कोड। फिर से मैप क�
 
 msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
 msgstr "हर पार्ट फ़ाइल, जैसे ड्रॉइंग, RFQ या कोटेशन भेजते समय पहले से चिह्नित रहती है। जो नहीं भेजनी हों, उनका चिह्न हटा दें।"
+
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "इस प्रकार के हर व्यक्ति की अपनी सेटिंग्स हट जाएँगी और उसे प्रकार की पहुँच मिल जाएगी। यह पृष्ठभूमि में चलता है, और समाप्त होने पर आपको सूचना मिलती है."
 
 msgid "Every posted journal line in a period"
 msgstr "किसी अवधि की प्रत्येक पोस्ट की गई जर्नल पंक्ति"
@@ -15737,9 +15783,6 @@ msgstr "ग्रेड"
 
 msgid "Gradient"
 msgstr "ग्रेडिएंट"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "सभी को पूर्ण पहुंच देने के बजाय प्रत्येक उपयोगकर्ता को बारीक-दानेदार, प्रति-मॉड्यूल अनुमतियां प्रदान करें।"
 
 msgid "Grants Ability"
 msgstr "कौशल प्रदान करता है"
@@ -18061,6 +18104,9 @@ msgstr "श्रम इकाई"
 msgid "Labor Unit"
 msgstr "श्रम इकाई"
 
+msgid "Labor Warranty"
+msgstr "श्रम वारंटी"
+
 msgid "Labor Warranty (months)"
 msgstr "श्रम वारंटी (महीने)"
 
@@ -18544,6 +18590,9 @@ msgstr "पंक्ति {position}"
 msgid "Line Add-On"
 msgstr "लाइन ऐड-ऑन"
 
+msgid "Line changed"
+msgstr "पंक्ति बदली गई"
+
 msgid "Line Customer Part ID"
 msgstr "लाइन ग्राहक पार्ट आईडी"
 
@@ -18675,6 +18724,9 @@ msgstr "लिंक को समीक्षा की आवश्यकत�
 
 msgid "link outside company"
 msgstr "कंपनी के बाहर का लिंक"
+
+msgid "Link part"
+msgstr "पार्ट लिंक करें"
 
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "इस Carbon ग्राहक को इनमें से किसी एक से जोड़ें, या एक अलग Stripe ग्राहक बनाएँ।"
@@ -18975,6 +19027,9 @@ msgstr "{0} के लिए लॉट संख्या"
 
 msgid "Lot or Serial"
 msgstr "लॉट या सीरियल"
+
+msgid "Lot or serial number"
+msgstr "लॉट या सीरियल नंबर"
 
 msgid "Lot size"
 msgstr "लॉट आकार"
@@ -19853,6 +19908,9 @@ msgstr "न्यूनतम ऑर्डर:"
 msgid "Minimum Reserve Quantity"
 msgstr "न्यूनतम आरक्षित मात्रा"
 
+msgid "Minimum Scrap Value"
+msgstr "न्यूनतम स्क्रैप मूल्य"
+
 msgid "Minute"
 msgstr "मिनट"
 
@@ -20369,7 +20427,7 @@ msgid "Needed {0}"
 msgstr "आवश्यक {0}"
 
 msgid "Needed by"
-msgstr ""
+msgstr "इस तिथि तक आवश्यक"
 
 msgid "Needed By"
 msgstr "आवश्यक तिथि"
@@ -21062,7 +21120,7 @@ msgid "No {departmentName} work is scheduled at this location."
 msgstr "इस स्थान पर कोई {departmentName} कार्य निर्धारित नहीं है।"
 
 msgid "No {statusName} requisitions"
-msgstr ""
+msgstr "कोई {statusName} क्रय अनुरोध नहीं"
 
 msgid "No {title} yet"
 msgstr "अभी {title} नहीं है"
@@ -21797,6 +21855,9 @@ msgstr "कोई भाग ID नहीं"
 msgid "No parts"
 msgstr "कोई पार्ट्स नहीं"
 
+msgid "No parts are recorded in this unit."
+msgstr "इस इकाई में कोई पार्ट्स दर्ज नहीं है."
+
 msgid "No parts changed."
 msgstr "कोई पार्ट नहीं बदला।"
 
@@ -22257,6 +22318,9 @@ msgstr "कोई भी {0} के लिए योग्य नहीं ह�
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "कोई योग्य नहीं है। प्रक्रिया की कौशल में किसी को जोड़ें।"
 
+msgid "Nobody on this type has their own settings."
+msgstr "इस प्रकार के किसी भी व्यक्ति की अपनी सेटिंग्स नहीं हैं."
+
 msgid "Nobody staffed"
 msgstr "कोई तैनात नहीं"
 
@@ -22359,6 +22423,9 @@ msgstr "कॉन्फ़िगर नहीं किया गया"
 
 msgid "Not Configured"
 msgstr "कॉन्फ़िगर नहीं किया गया"
+
+msgid "Not confirmed"
+msgstr "पुष्टि नहीं की गई"
 
 msgid "Not delivered"
 msgstr "डिलीवर नहीं किया गया"
@@ -22710,6 +22777,9 @@ msgstr "का {0}h"
 
 msgid "of {budgetText}"
 msgstr "{budgetText} का"
+
+msgid "of any value"
+msgstr "किसी भी मूल्य का"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "फंडेड लागत का, 75% से 85% तक"
@@ -23337,6 +23407,9 @@ msgstr "खुली कर दरें"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "कटऑवर तारीख पर खाता बहियाँ खोलें। लेखांकन सक्षम करना एक-तरफा है।"
 
+msgid "Open the MES"
+msgstr "MES खोलें"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Onshape Government एकीकरण को खोलें और फिर से कनेक्ट करने के लिए इसकी सेटिंग्स को सहेजें।"
 
@@ -23743,9 +23816,6 @@ msgstr "बाहरी प्रसंस्करण"
 msgid "Outstanding"
 msgstr "बकाया"
 
-msgid "over <0/>"
-msgstr "<0/> से अधिक"
-
 msgid "Over estimate first"
 msgstr "पहले ओवर अनुमान करें"
 
@@ -23852,6 +23922,9 @@ msgstr "उद्धरण विधि के साथ लक्ष्य व�
 
 msgid "owes"
 msgstr "बकाया है"
+
+msgid "Own settings"
+msgstr "अपनी सेटिंग्स"
 
 msgid "Owner"
 msgstr "स्वामी"
@@ -24022,6 +24095,9 @@ msgstr "भाग विनिर्माण के लिए कॉन्फ�
 msgid "Part issued"
 msgstr "पार्ट निर्गम किया गया"
 
+msgid "Part linked"
+msgstr "पार्ट लिंक किया गया"
+
 msgid "Part Number"
 msgstr "भाग संख्या"
 
@@ -24096,6 +24172,9 @@ msgstr "पार्ट्स एक के बाद एक चलते है
 
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "पार्ट्स एक ही लोड में एक साथ चलते हैं — उदा. भट्टी, ओवन, या प्लेटिंग बाथ।"
+
+msgid "Parts Warranty"
+msgstr "पार्ट्स वारंटी"
 
 msgid "Parts Warranty (months)"
 msgstr "पार्ट्स वारंटी (महीने)"
@@ -24361,6 +24440,12 @@ msgstr "लंबित भुगतान, पोस्ट नहीं हु�
 
 msgid "People"
 msgstr "लोग"
+
+msgid "People with own settings"
+msgstr "अपनी सेटिंग्स वाले लोग"
+
+msgid "People with their own settings"
+msgstr "अपनी सेटिंग्स वाले लोग"
 
 msgid "Per"
 msgstr "प्रति"
@@ -24659,6 +24744,9 @@ msgstr "{0} को पिन करें"
 
 msgid "Pin {label}"
 msgstr "{label} को पिन करें"
+
+msgid "Pin in to continue."
+msgstr "जारी रखने के लिए PIN डालें."
 
 msgid "Pin or unpin"
 msgstr "पिन करें या अनपिन करें"
@@ -25893,7 +25981,7 @@ msgid "Purchase Order ID"
 msgstr "क्रय आदेश ID"
 
 msgid "Purchase order line"
-msgstr ""
+msgstr "क्रय आदेश पंक्ति"
 
 msgid "Purchase Order Line"
 msgstr "क्रय आदेश पंक्ति"
@@ -25947,7 +26035,7 @@ msgid "Purchase receipts"
 msgstr "क्रय प्राप्ति"
 
 msgid "Purchase requisition"
-msgstr ""
+msgstr "क्रय अनुरोध"
 
 msgid "Purchase Return"
 msgstr "क्रय रिटर्न"
@@ -26903,6 +26991,9 @@ msgstr "कर्मचारी को {displayId} का भुगतान �
 msgid "Record type"
 msgstr "रिकॉर्ड प्रकार"
 
+msgid "Recorded"
+msgstr "दर्ज किया गया"
+
 msgid "Recorded At"
 msgstr "दर्ज किया गया"
 
@@ -27327,6 +27418,9 @@ msgstr "निकालें {label}"
 
 msgid "Remove {name}"
 msgstr "{name} को निकालें"
+
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "किसी सेटिंग को निकालें ताकि इस व्यक्ति को वहाँ प्रकार की पहुँच फिर से मिल जाए। पहुँच बढ़ाने या जोड़ने के लिए अपग्रेड की आवश्यकता है।"
 
 msgid "Remove API key"
 msgstr "API कुंजी हटाएँ"
@@ -27858,6 +27952,9 @@ msgstr "वादा की गई तिथि आवश्यक करें"
 msgid "Require a signature to approve"
 msgstr "अनुमोदन के लिए हस्ताक्षर आवश्यक करें"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "अनुमानित सामग्री मूल्य के बराबर या उससे अधिक के स्क्रैप को दर्ज करने से पहले शॉप फ्लोर पर अनुमोदनकर्ता का PIN आवश्यक करें"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "शेड्यूलर किसी स्थान पर काम रखने से पहले एक असाइन किया गया ऑपरेटर आवश्यक करें। जब सक्षम हो, तो अनस्टाफ्ड वर्क सेंटर को कोई काम नहीं मिलते और कोई मानव कवरेज के बिना एक ऑपरेशन गैर-शेड्यूल करने योग्य दिखाई देता है। लाइट-आउट (24×7) वर्क सेंटर छूट प्राप्त हैं।"
 
@@ -28014,6 +28111,9 @@ msgstr "रीसेट करें"
 
 msgid "Reset all overrides"
 msgstr "सभी ओवरराइड रीसेट करें"
+
+msgid "Reset all to role"
+msgstr "सभी को भूमिका पर रीसेट करें"
 
 msgid "Reset PIN"
 msgstr "PIN रीसेट करें"
@@ -29369,6 +29469,9 @@ msgstr "स्क्रैप / गुणवत्ता की लागत"
 msgid "scrap +{scrap}"
 msgstr "स्क्रैप +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "स्क्रैप अनुमोदन"
+
 msgid "Scrap Not Posted"
 msgstr "स्क्रैप पोस्ट नहीं हुआ"
 
@@ -29410,6 +29513,9 @@ msgstr "इकाई को स्क्रैप करें"
 
 msgid "Scrap Unit"
 msgstr "स्क्रैप इकाई"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "जिस स्क्रैप का अनुमानित सामग्री मूल्य इससे बराबर या अधिक है, और अगले सक्षम नियम की न्यूनतम सीमा से कम है, उसके लिए टैबलेट पर अनुमोदनकर्ता के PIN की आवश्यकता है। 0 का अर्थ है हर स्क्रैप; इससे इस नियम के अनुमोदनकर्ता उच्च स्तरों पर हस्ताक्षर नहीं कर सकते।"
 
 msgid "Scrapped"
 msgstr "स्क्रैप किया गया"
@@ -30330,6 +30436,9 @@ msgstr "सेवा विवरण"
 msgid "Service end"
 msgstr "सेवा का अंत"
 
+msgid "Service Estimate"
+msgstr "सेवा अनुमान"
+
 msgid "Service ID"
 msgstr "सेवा ID"
 
@@ -30421,6 +30530,9 @@ msgstr "नियत तिथि सेट करें"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "{0} के हर पृष्ठ को {1} पर सेट करें"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "मॉड्यूल-स्तर की पहुँच सेट करें, फिर किसी मॉड्यूल को खोलकर उसके हर पेज को बारीकी से समायोजित करें। बदलाव इस प्रकार वाले सभी व्यक्तियों तक उनके अगले अनुरोध पर पहुँचता है, सिवाय उन <0>{overrides, plural, one {# व्यक्ति} other {# लोग}}</0> के जिनकी अपनी सेटिंग्स हैं।"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "मॉड्यूल-स्तर की पहुँच सेट करें, फिर किसी मॉड्यूल को विस्तृत करके उसके हर पृष्ठ को बारीकी से समायोजित करें। बदलाव इस प्रकार वाले हर व्यक्ति तक उसके अगले अनुरोध पर पहुँचता है।"
@@ -30620,8 +30732,8 @@ msgstr "उद्धरण साझा करें"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "{name} के साथ यह PIN साझा करें ताकि वे MES टर्मिनल पर पिन इन कर सकें।"
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "इस PIN को ऑपरेटर के साथ साझा करें ताकि वे MES टर्मिनल पर पिन इन कर सकें।"
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "यह PIN उनके साथ साझा करें। वे इसे MES में PIN से साइन इन करने, या स्क्रैप अनुमोदित करने के लिए दर्ज करते हैं।"
 
 msgid "Shared"
 msgstr "साझा"
@@ -31227,6 +31339,12 @@ msgstr "सिंगल साइन-ऑन (SSO)"
 
 msgid "Site"
 msgstr "साइट"
+
+msgid "Site Address"
+msgstr "साइट का पता"
+
+msgid "Site Name"
+msgstr "साइट का नाम"
 
 msgid "Sites & locations"
 msgstr "साइटें और स्थान"
@@ -32393,6 +32511,9 @@ msgstr "आपूर्तिकर्ता भाग"
 msgid "Supplier part actions"
 msgstr "आपूर्तिकर्ता पार्ट क्रियाएं"
 
+msgid "Supplier part created"
+msgstr "आपूर्तिकर्ता पार्ट बनाया गया"
+
 msgid "Supplier Part ID"
 msgstr "आपूर्तिकर्ता पार्ट ID"
 
@@ -33553,6 +33674,15 @@ msgstr "दैनिक रन केवल उन इकाइयों का 
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "डैश्ड थ्रेसहोल्ड जिसके नीचे आप इन्वेंटरी नहीं गिरना चाहते।"
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "डेटाबेस API इन रिकॉर्ड्स को केवल इस पेज के साथ पढ़ता है, और हर व्यक्ति अपने रिकॉर्ड पढ़ता है।"
+
+msgid "The database API reads these records only with this page."
+msgstr "डेटाबेस API इन रिकॉर्ड्स को केवल इस पेज के साथ पढ़ता है।"
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "डेटाबेस API अब भी इन रिकॉर्ड्स को मॉड्यूल के किसी भी पेज के साथ पढ़ता है।"
+
 msgid "The database is not available right now. Try again in a moment."
 msgstr "डेटाबेस अभी उपलब्ध नहीं है। कुछ देर बाद फिर से प्रयास करें।"
 
@@ -34202,6 +34332,9 @@ msgstr "जब माता-पिता जो इसकी आवश्यक�
 msgid "The part is taken from existing stock when its parent is built — no new job or purchase order."
 msgstr "पार्ट को मौजूदा स्टॉक से लिया जाता है जब इसका मूल आइटम बनाया जाता है — कोई नया जॉब या क्रय आदेश नहीं।"
 
+msgid "The part is taken from stock and recorded as consumed in this unit."
+msgstr "पार्ट को स्टॉक से लिया जाता है और इस इकाई में उपयोग किया गया दर्ज किया जाता है।"
+
 msgid "The part numbers of this document cannot change now."
 msgstr "इस दस्तावेज़ के पार्ट नंबर अभी नहीं बदल सकते।"
 
@@ -34783,6 +34916,9 @@ msgstr "उनकी तारीखें और विभाजन पंक�
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "प्रत्येक सामग्री के पास भंडारण इकाई होने तक उनका अगला बैकफ्लश अस्वीकार कर दिया जाएगा।"
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "जिन पेजों को उनकी अपनी सेटिंग्स कवर करती हैं, वहाँ वे इस प्रकार की सेटिंग्स पर भारी पड़ती हैं, इसलिए प्रकार में बदलाव वहाँ उन तक नहीं पहुँचता।"
+
 msgid "Theme"
 msgstr "थीम"
 
@@ -34934,6 +35070,9 @@ msgstr "इस बैकअप की अभी जांच नहीं की
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "यह ब्राउज़र पुश सूचनाओं का समर्थन नहीं करता। iPhone या iPad पर, पहले Carbon को होम स्क्रीन में जोड़ें।"
+
+msgid "This browser is a console terminal"
+msgstr "यह ब्राउज़र एक कंसोल टर्मिनल है"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "यह बाद में नहीं बदला जा सकता — {integrationName} केवल एक जुड़े हुए लेखांकन प्रणाली की अनुमति देता है, इसलिए यह विकल्प तय करता है कि Carbon क्या करने के लिए अनुमत है। स्विच करने के लिए, आप अनइंस्टॉल करेंगे और फिर से कनेक्ट करेंगे।"
@@ -35225,6 +35364,9 @@ msgstr "इस अवधि में कोई जर्नल प्रवि�
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "यह अवधि बंद है, इसलिए इसकी चेकलिस्ट केवल पढ़ने के लिए है।"
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "इस व्यक्ति की अपनी कोई सेटिंग्स नहीं है। इसके पास प्रकार की पहुँच है।"
 
 msgid "This PIN will not be shown again."
 msgstr "यह PIN फिर से नहीं दिखाया जाएगा।"
@@ -35930,6 +36072,10 @@ msgstr "ट्रेस लिंक"
 
 msgid "Traceability"
 msgstr "ट्रेसेबिलिटी"
+
+#. placeholder {0}: unit.readableId ?? unit.id
+msgid "Traceability of {0}"
+msgstr "{0} की ट्रेसेबिलिटी"
 
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "आपके आदेश, चालान, ग्राहक और बहुत कुछ का हर परिवर्तन ट्रैक करें।"
@@ -37024,6 +37170,9 @@ msgstr "सामग्री सूची का उपयोग करें"
 msgid "Use the calculated cost for {0}"
 msgstr "{0} के लिए परिकलित लागत का उपयोग करें"
 
+msgid "Use the MES on this browser."
+msgstr "इस ब्राउज़र पर MES का उपयोग करें।"
+
 msgid "Use the record's value"
 msgstr "रिकॉर्ड का मान उपयोग करें"
 
@@ -37078,9 +37227,6 @@ msgstr "उपयोगी जीवन (महीने)"
 
 msgid "User"
 msgstr "उपयोगकर्ता"
-
-msgid "User Permissions"
-msgstr "उपयोगकर्ता अनुमतियां"
 
 msgid "User roles"
 msgstr "उपयोगकर्ता भूमिकाएं"
@@ -38783,7 +38929,7 @@ msgid "You haven't created any contacts yet."
 msgstr "आपने अभी तक कोई संपर्क नहीं बनाया है।"
 
 msgid "You haven't requested anything yet"
-msgstr ""
+msgstr "आपने अभी तक कुछ अनुरोध नहीं किया है"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "आप इकाई को अपनी किताबों में रखते हैं और इसका मूल्यह्रास करते हैं। किराया राजस्व है क्योंकि यह अर्जित किया जाता है।"
@@ -38796,6 +38942,15 @@ msgstr "आप नेतृत्व करते हैं"
 
 msgid "You name a project owner with decision authority"
 msgstr "आप निर्णय लेने के अधिकार वाले परियोजना स्वामी का नाम देते हैं"
+
+msgid "You need {pageList}"
+msgstr "आपको {pageList} की आवश्यकता है"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "आपको {pageList} की आवश्यकता है: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "आपको {pageList} तक पहुँच की आवश्यकता है"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "इन विकल्पों को लोड करने के लिए आपको वर्कफ़्लो संपादित करने की अनुमति चाहिए।"
