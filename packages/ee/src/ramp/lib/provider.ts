@@ -63,6 +63,9 @@ export class RampProvider implements SyncProvider {
    */
   public readonly codingIdentityIntegrationId?: string;
 
+  /** The company turned on Invoice files, and its bills go to Ramp. */
+  public readonly sendsInvoiceFiles: boolean;
+
   constructor(
     public readonly client: RampClient,
     public readonly companyId: string,
@@ -83,6 +86,8 @@ export class RampProvider implements SyncProvider {
         bill: metadata.sync.pushInvoices
       }
     });
+    this.sendsInvoiceFiles =
+      metadata.sync.pushInvoiceFiles && this.syncConfig.entities.bill.enabled;
   }
 
   get id(): SpendProviderID.RAMP {

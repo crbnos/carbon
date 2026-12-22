@@ -48,6 +48,19 @@ export class RampApiError extends Error {
   }
 }
 
+/**
+ * Ramp will not take this file on this bill, such as for its type or size.
+ * Sending it again unchanged fails again.
+ */
+export class RampAttachmentRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RampAttachmentRefusedError";
+  }
+}
+
+const ATTACHMENT_REFUSED_STATUSES = [400, 413, 415, 422];
+
 /** A 429 from Ramp — carries the parsed `Retry-After` (seconds). */
 export class RampRateLimitError extends Error {
   public readonly retryAfterSeconds: number;
@@ -64,9 +77,22 @@ type SearchParamsInit =
   | Record<string, string | number | boolean | undefined>;
 
 type RequestOptions = {
+  /** Sent as JSON, or as a multipart form when it is `FormData`. */
   body?: unknown;
   searchParams?: SearchParamsInit;
   idempotencyKey?: string;
+};
+
+/** INVOICE is the bill's invoice document; FILE is a supporting file. */
+export type RampAttachmentType = "INVOICE" | "FILE";
+
+export type RampAttachmentBill = {
+  id: string;
+  isDraft: boolean;
+  /** How many files the bill has, of any type. */
+  files: number;
+  /** Unknown for a draft: Ramp lists its files without their types. */
+  hasInvoice?: boolean;
 };
 
 function toSearchParams(init?: SearchParamsInit): URLSearchParams {
@@ -293,7 +319,10 @@ export class RampClient {
     if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
 
     const init: RequestInit = { method, headers };
-    if (opts.body !== undefined) {
+    if (opts.body instanceof FormData) {
+      // No Content-Type: `fetch` writes it, with the boundary it chose.
+      init.body = opts.body;
+    } else if (opts.body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(opts.body);
     }
@@ -684,23 +713,98 @@ export class RampClient {
    * left the draft list, so both are read before Carbon creates again.
    */
   async findBillIdByRemoteId(remoteId: string): Promise<string | null> {
-    type Page = {
-      data?: Array<{ id?: string; draft_bill_id?: string | null }>;
-    };
-    const searchParams = { remote_id: remoteId, page_size: "2" };
-    const drafts = await this.request<Page>(
-      "GET",
-      "/developer/v1/bills/drafts",
-      { searchParams }
-    );
-    const draft = drafts.data?.find((row) => row.id);
-    if (draft?.id) return draft.id;
-    const bills = await this.request<Page>("GET", "/developer/v1/bills", {
-      searchParams
-    });
+    const draft = await this.firstByRemoteId<object>("drafts", remoteId);
+    if (draft) return draft.id;
     // A submitted bill keeps the draft it came from; the mapping names the draft.
-    const bill = bills.data?.find((row) => row.id);
-    return bill ? (bill.draft_bill_id ?? bill.id ?? null) : null;
+    const bill = await this.firstByRemoteId<{ draft_bill_id?: string | null }>(
+      "bills",
+      remoteId
+    );
+    return bill ? (bill.draft_bill_id ?? bill.id) : null;
+  }
+
+  private async firstByRemoteId<T>(
+    list: "drafts" | "bills",
+    remoteId: string
+  ): Promise<(T & { id: string }) | null> {
+    const page = await this.request<{ data?: Array<T & { id?: string }> }>(
+      "GET",
+      list === "drafts" ? "/developer/v1/bills/drafts" : "/developer/v1/bills",
+      { searchParams: { remote_id: remoteId, page_size: "2" } }
+    );
+    const row = page.data?.find((candidate) => candidate.id);
+    return (row as (T & { id: string }) | undefined) ?? null;
+  }
+
+  /**
+   * The bill a file for `remoteId` goes on: the submitted bill, else its
+   * draft; null when Ramp holds neither. The submitted bill is read first
+   * because Ramp does not say whether a draft still takes files after submit.
+   * Ramp reads both from a replica, so a file it just took may be missing.
+   */
+  async findBillForAttachment(
+    remoteId: string
+  ): Promise<RampAttachmentBill | null> {
+    const bill = await this.firstByRemoteId<{
+      attachments?: Array<{ attachment_type?: string }> | null;
+    }>("bills", remoteId);
+    if (bill) {
+      const attachments = bill.attachments ?? [];
+      return {
+        id: bill.id,
+        isDraft: false,
+        files: attachments.length,
+        hasInvoice: attachments.some(
+          (attachment) => attachment.attachment_type === "INVOICE"
+        )
+      };
+    }
+    const draft = await this.firstByRemoteId<{
+      invoice_urls?: string[] | null;
+    }>("drafts", remoteId);
+    // `invoice_urls` lists a draft's supporting files too (verified live).
+    return draft
+      ? {
+          id: draft.id,
+          isDraft: true,
+          files: (draft.invoice_urls ?? []).length
+        }
+      : null;
+  }
+
+  /**
+   * Attach a file to a bill. Ramp takes one INVOICE per bill and any number of
+   * FILEs, and has no endpoint to remove either. It documents no idempotency
+   * key for this call, so a repeat is a second copy: after a lost answer, look
+   * at the bill's files before you call again.
+   *
+   * @throws {RampAttachmentRefusedError} When Ramp refuses the file itself.
+   */
+  async uploadBillAttachment(
+    bill: Pick<RampAttachmentBill, "id" | "isDraft">,
+    args: { file: Blob; name: string; type: RampAttachmentType }
+  ): Promise<{ id?: string }> {
+    const body = new FormData();
+    body.append("attachment_type", args.type);
+    body.append("file", args.file, args.name);
+    // First, because a revoked connection answers the token request with a 400
+    // too, and that says nothing about the file.
+    await this.getAccessToken();
+    try {
+      return await this.request<{ id?: string }>(
+        "POST",
+        `/developer/v1/bills/${bill.isDraft ? "drafts/" : ""}${bill.id}/attachments`,
+        { body }
+      );
+    } catch (err) {
+      if (
+        err instanceof RampApiError &&
+        ATTACHMENT_REFUSED_STATUSES.includes(err.status)
+      ) {
+        throw new RampAttachmentRefusedError(err.message);
+      }
+      throw err;
+    }
   }
 
   // ---- Webhooks ----

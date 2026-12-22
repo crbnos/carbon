@@ -4,10 +4,14 @@
 
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { upsertDocument } from "~/modules/documents/documents.service";
+import {
+  queueRampAttachmentPush,
+  upsertDocument
+} from "~/modules/documents/documents.service";
 import { path } from "~/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -52,6 +56,12 @@ export async function action({ request }: ActionFunctionArgs) {
       )
     );
   }
+
+  await queueRampAttachmentPush(
+    getCarbonServiceRole(),
+    companyId,
+    sourceDocument
+  );
 
   return { document: createDocument.data };
 }

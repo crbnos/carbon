@@ -32,6 +32,7 @@ export {
 export { onshapePanelSyncFunction } from "./onshape-panel-sync";
 export { onshapeRevisionSyncFunction } from "./onshape-revision-sync";
 export { paperlessPartsFunction } from "./paperless-parts";
+export { rampAttachmentsFunction } from "./ramp-attachments";
 export { rampSweepFunction } from "./ramp-sweep";
 export { rampSyncFunction } from "./ramp-sync";
 export {

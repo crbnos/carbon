@@ -15,6 +15,7 @@ import {
 } from "@carbon/files";
 import { isHeic } from "@carbon/files/media";
 import { trigger } from "@carbon/jobs";
+import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { stripSpecialCharacters } from "@carbon/utils/string";
@@ -30,6 +31,8 @@ import type {
   documentSourceTypes,
   documentValidator
 } from "./documents.models";
+
+const logger = getLogger("erp", "documents");
 
 export async function deleteDocument(
   client: SupabaseClient<Database>,
@@ -322,6 +325,40 @@ export async function insertUploadedDocument(
       ? { sourceDocument, sourceDocumentId }
       : {})
   });
+}
+
+/**
+ * After a file is added to a record Ramp has too, send it there now instead of
+ * at the next hourly sync, if the company turned on Invoice files. Best effort:
+ * that sync sends the same files, so a lost event delays a file and loses
+ * nothing.
+ *
+ * @param client - The service role: the person adding a file may not be
+ * allowed to read the company's integrations.
+ */
+export async function queueRampAttachmentPush(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  sourceDocument: unknown
+) {
+  if (sourceDocument !== "Purchase Invoice") return;
+  try {
+    const ramp = await client
+      .from("companyIntegration")
+      .select("id")
+      .eq("id", "ramp")
+      .eq("companyId", companyId)
+      .eq("active", true)
+      .eq("metadata->>pushInvoiceFiles", "true")
+      .maybeSingle();
+    if (ramp.error) throw ramp.error;
+    if (ramp.data) await trigger("ramp-attachments", { companyId });
+  } catch (error) {
+    logger.warning("Failed to queue the Ramp push of an attachment", {
+      companyId,
+      error
+    });
+  }
 }
 
 export async function updateDocumentFavorite(
