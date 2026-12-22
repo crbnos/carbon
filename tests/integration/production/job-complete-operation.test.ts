@@ -12,7 +12,8 @@ import {
   type Company,
   createJob,
   USER,
-  seedBatch
+  seedBatch,
+  stampCutover
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -257,4 +258,108 @@ describe("completeOperation", () => {
     expect(row.status).toBe("Ready");
     expect(Number(row.quantityComplete ?? 0)).toBe(0);
   });
+});
+
+async function outputCost(company: Company) {
+  const row = await company.db
+    .selectFrom("itemCost")
+    .select("unitCost")
+    .where("companyId", "=", company.companyId)
+    .where("itemId", "=", company.assemblyId)
+    .executeTakeFirstOrThrow();
+  return row.unitCost;
+}
+
+test.for(["FIFO", "LIFO", "Average"] as const)(
+  "Complete Job with no recorded cost keeps the %s unit cost and creates no layer",
+  async (costingMethod, { company }) => {
+    const { db, companyId, assemblyId } = company;
+    await stampCutover(company);
+    const job = await readyJob(company, "no-cost", 10);
+    await seedBatch(company, async (trx) => {
+      await trx
+        .deleteFrom("jobMaterial")
+        .where("companyId", "=", companyId)
+        .where("id", "=", job.materialId)
+        .execute();
+      await trx
+        .updateTable("itemCost")
+        .set({ costingMethod, unitCost: 50 })
+        .where("companyId", "=", companyId)
+        .where("itemId", "=", assemblyId)
+        .execute();
+    });
+    const output = { ...company, partId: assemblyId };
+    await stockPart(output, 5);
+    expect(await partOnHand(output)).toBe(5);
+    expect(await outputCost(company)).toBe(50);
+
+    expect(
+      await completeJob(contextFor(company), {
+        jobId: job.jobId,
+        quantityComplete: 10
+      })
+    ).toBeOk();
+    expect(await partOnHand(output)).toBe(15);
+    expect.soft(await outputCost(company)).toBe(50);
+    expect(
+      await db
+        .selectFrom("costLedger")
+        .select(["quantity", "cost"])
+        .where("companyId", "=", companyId)
+        .where("documentType", "=", "Job Receipt")
+        .where("documentId", "=", job.jobId)
+        .execute()
+    ).toEqual([]);
+  }
+);
+
+test("Average cost ignores negative stock when Complete Job receives ten units for $200", async ({
+  company
+}) => {
+  const { db, companyId, assemblyId, locationId } = company;
+  await stampCutover(company);
+  // Ten assemblies take two $10 parts each.
+  await stockPart(company, 20);
+  const job = await readyJob(company, "below-zero", 10);
+  await seedBatch(company, async (trx) => {
+    await trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "Average", unitCost: 10 })
+      .where("companyId", "=", companyId)
+      .where("itemId", "=", assemblyId)
+      .execute();
+    await trx
+      .insertInto("itemLedger")
+      .values({
+        entryType: "Negative Adjmt.",
+        itemId: assemblyId,
+        quantity: -5,
+        locationId,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const output = { ...company, partId: assemblyId };
+  expect(await partOnHand(output)).toBe(-5);
+  expect(await outputCost(company)).toBe(10);
+
+  expect(
+    await completeJob(contextFor(company), {
+      jobId: job.jobId,
+      quantityComplete: 10
+    })
+  ).toBeOk();
+  expect(await partOnHand(output)).toBe(5);
+  expect(
+    await db
+      .selectFrom("costLedger")
+      .select(["quantity", "cost"])
+      .where("companyId", "=", companyId)
+      .where("documentType", "=", "Job Receipt")
+      .where("documentId", "=", job.jobId)
+      .execute()
+  ).toEqual([{ quantity: 10, cost: 200 }]);
+  expect(await outputCost(company)).toBe(20);
 });

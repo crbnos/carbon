@@ -5,6 +5,7 @@
 // Finished output is received while its job stays open, and a job whose
 // remaining units are rejected for good can still be completed and closed.
 
+import { Permissions } from "@carbon/database/access";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { SCALE } from "@carbon/database/precision";
 import {
@@ -14,7 +15,11 @@ import {
   upsertInspectionSample
 } from "@carbon/database/quality";
 import { loadBuildable } from "@packages/planning/src/promising/buildable";
-import { callersOf, type TwoCompanies } from "@tests/helpers/callers";
+import {
+  callersOf,
+  keyCaller,
+  type TwoCompanies
+} from "@tests/helpers/callers";
 import {
   type Company,
   createJob,
@@ -768,6 +773,40 @@ async function shipOutput(
   expect(sale).toEqual([{ quantity: -quantity, cost: -cost }]);
   return shipmentId;
 }
+
+test("a cost-free early receipt and its completion keep the item cost without opening layers", async ({
+  company
+}) => {
+  const job = await openJob(company, 10, { serial: false });
+  await seedBatch(company, async (trx) => {
+    await trx
+      .updateTable("jobMaterial")
+      .set({ quantity: 0, estimatedQuantity: 0 })
+      .where("companyId", "=", company.companyId)
+      .where("id", "=", job.materialId)
+      .execute();
+    await trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "FIFO", unitCost: 50 })
+      .where("companyId", "=", company.companyId)
+      .where("itemId", "=", company.assemblyId)
+      .execute();
+  });
+  await reportFinished(company, job, 6);
+  expect(
+    await receive(company, { jobId: job.jobId, quantityComplete: 6 })
+  ).toBeOk();
+  expect.soft(await outputCost(company)).toBe(50);
+  expect.soft((await valuation(company, job)).layers).toEqual([]);
+
+  await reportFinished(company, job, 4);
+  expect(
+    await complete(company, { jobId: job.jobId, quantityComplete: 10 })
+  ).toBeOk();
+  expect(await receivedQuantities(company, job.jobId)).toEqual([6, 4]);
+  expect.soft(await outputCost(company)).toBe(50);
+  expect((await valuation(company, job)).layers).toEqual([]);
+});
 
 describe("proportional job receipt cost", () => {
   async function setProportionalCost(as: TwoCompanies["as"], enabled: boolean) {
@@ -3486,6 +3525,45 @@ test("the receipt's RPC needs the same permission when it is called without the 
   expect(await receiveThroughTheApi(company, job, "Edit", 1)).toBeNull();
   expect(await receivedQuantities(company, job.jobId)).toEqual([1]);
 });
+
+test.for(["View", "other company", "Edit"] as const)(
+  "receive_finished_job_output requires Jobs Edit in the job's company (API key: %s)",
+  async (access, { company, otherCompany }) => {
+    const job = await openJob(company, 2, { serial: false });
+    await reportFinished(company, job, 1);
+    const key = await keyCaller(
+      access === "other company" ? otherCompany : company,
+      access === "View"
+        ? Permissions.Production.Jobs.View
+        : Permissions.Production.Jobs.Edit
+    );
+    const result = await key.rpc("receive_finished_job_output", {
+      p_job_id: job.jobId,
+      p_quantity_complete: 1,
+      p_company_id: company.companyId,
+      p_user_id: USER
+    });
+    if (access === "Edit") {
+      expect(result.error).toBeNull();
+      expect(await receivedQuantities(company, job.jobId)).toEqual([1]);
+    } else {
+      expect(result.error).toMatchObject({
+        code: "42501",
+        message: "Not authorized for this company"
+      });
+      expect(await receivedQuantities(company, job.jobId)).toEqual([]);
+      expect(await valuation(company, job)).toMatchObject({
+        layers: [],
+        discharges: [],
+        issued: 0,
+        wip: 0
+      });
+      expect(
+        (await jobState(company, job.jobId)).quantityReceivedToInventory
+      ).toBe(0);
+    }
+  }
+);
 
 // The total is what the job has received once the call returns, so it is
 // above zero, whole for serials, and never below what is already in stock.
