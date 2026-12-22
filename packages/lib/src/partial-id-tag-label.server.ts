@@ -19,6 +19,13 @@ type LoadedPartialIdTagLabel = PartialIdTagLabelItem & {
   status: Database["public"]["Enums"]["partialIdTagStatus"];
 };
 
+type PartialIdTagPrintOrder = {
+  id: string;
+  createdAt: string;
+  saveKey: string | null;
+  containerNumber: number;
+};
+
 /**
  * The labels of the given tags, read for the print task and the MES download
  * routes alike. Job fields are read now, so a reprint shows the job as it is.
@@ -38,11 +45,12 @@ export async function loadPartialIdTagLabels(
     client
       .from("partialIdTag")
       .select(
-        "id, partialIdTagId, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdAt, job(jobId, quantity, unitOfMeasureCode, location!job_locationId_fkey(timezone), customer!job_customerId_fkey(name)), item(readableIdWithRevision, name), trackedEntity(readableId), createdByUser:user!partialIdTag_createdBy_fkey(fullName)"
+        "id, partialIdTagId, saveKey, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdAt, job(jobId, quantity, unitOfMeasureCode, location!job_locationId_fkey(timezone), customer!job_customerId_fkey(name)), item(readableIdWithRevision, name), trackedEntity(readableId), createdByUser:user!partialIdTag_createdBy_fkey(fullName)"
       )
       .in("id", ids)
       .eq("companyId", companyId)
       .order("createdAt")
+      .order("saveKey")
       .order("containerNumber")
       .order("id");
   type TagRow = NonNullable<
@@ -57,14 +65,7 @@ export async function loadPartialIdTagLabels(
       { cause: read.error }
     );
   }
-  // A save's tags print in container order, the saves oldest first, across
-  // the groups. PostgREST answers every timestamp in UTC in one format, so the
-  // strings sort as the instants do.
-  const tags = read.data.sort(
-    (a, b) =>
-      (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) ||
-      a.containerNumber - b.containerNumber
-  );
+  const tags = read.data.sort(comparePartialIdTagsForPrint);
   if (tags.length === 0) return [];
 
   // The stamp is the job location's local time, embedded in the read; a
@@ -105,4 +106,25 @@ export async function loadPartialIdTagLabels(
       status: tag.status
     };
   });
+}
+
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The order tags print in, across the groups a download reads them in: the
+ * saves oldest first, each save's tags together in container order. Two saves
+ * can share a createdAt, so the save key comes before the container number.
+ * PostgREST answers every timestamp in UTC in one format, so the strings sort
+ * as the instants do.
+ */
+export function comparePartialIdTagsForPrint(
+  a: PartialIdTagPrintOrder,
+  b: PartialIdTagPrintOrder
+): number {
+  return (
+    compareText(a.createdAt, b.createdAt) ||
+    compareText(a.saveKey ?? "", b.saveKey ?? "") ||
+    a.containerNumber - b.containerNumber ||
+    compareText(a.id, b.id)
+  );
 }

@@ -38,7 +38,7 @@ The generate function for every other document, the deliver function, the printe
 - Which printer: `getPrinterContextForSource`, `resolveContextAssignment`, `getCachedPrinterConfig` (`packages/printing/`).
 - Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `printOperationLabel` (`@carbon/lib/production/operation-label`), which the MES's `autoPrintOperationLabel` and the ERP's `completeTrackedOperation` bind to their print queue.
 - Travelers: `claimTravelerPrint`, `releaseTravelerPrintClaim`, `printTravelersOnStart` (ERP `inventory.service.ts`, MES `services/printing.server.ts`).
-- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`. Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-print.server.ts`), called by the task's `recordPrint` once a tag's label goes to a printer, and by the MES downloads.
+- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`. Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-print.server.ts`), called by the task's `recordPrint` once a tag's label goes to a printer, by the MES downloads, and by the ERP Print Manager's reprint (`reprintPrintJob`).
 
 ## Domain terms
 

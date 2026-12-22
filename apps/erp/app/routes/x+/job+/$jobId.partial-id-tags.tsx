@@ -39,14 +39,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { limit, cursor, sorts, filters } =
     getGenericQueryFilters(searchParams);
 
-  const result = await api.production.getJobPartialIdTags({
-    jobId,
-    search,
-    limit,
-    cursor,
-    sorts,
-    filters
-  });
+  // A later page (`?after=`) is read for its rows only: skip the operations
+  // the Operation filter lists.
+  const [result, operations] = await Promise.all([
+    api.production.getJobPartialIdTags({
+      jobId,
+      search,
+      limit,
+      cursor,
+      sorts,
+      filters
+    }),
+    cursor ? null : api.production.getJobOperationsList({ jobId })
+  ]);
+
+  if (operations?.error) {
+    throw redirect(
+      requestReferrer(request) ?? path.to.job(jobId),
+      await flash(
+        request,
+        error(operations.error, "Failed to fetch job operations")
+      )
+    );
+  }
 
   if (result.error) {
     if (cursor) {
@@ -74,12 +89,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     count: result.data.count ?? 0,
     tags: page.rows,
-    nextCursor: page.nextCursor
+    nextCursor: page.nextCursor,
+    operations: operations?.data ?? []
   };
 }
 
 export default function PartialIdTagsRoute() {
-  const { count, tags, nextCursor } = useLoaderData<typeof loader>();
+  const { count, tags, nextCursor, operations } =
+    useLoaderData<typeof loader>();
 
   const { setIsExplorerCollapsed } = usePanels();
 
@@ -93,7 +110,12 @@ export default function PartialIdTagsRoute() {
         spacing={0}
         className="h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))]"
       >
-        <PartialIdTagsTable data={tags} count={count} nextCursor={nextCursor} />
+        <PartialIdTagsTable
+          data={tags}
+          count={count}
+          nextCursor={nextCursor}
+          operations={operations}
+        />
       </VStack>
       <RecordOutlet />
     </>

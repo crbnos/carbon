@@ -9,7 +9,10 @@ import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { MAX_PARTIAL_ID_TAGS } from "#/utils/partialIdTags";
+import {
+  MAX_PARTIAL_ID_TAG_REMARKS,
+  MAX_PARTIAL_ID_TAGS
+} from "#/utils/partialIdTags";
 
 // Round an optional produced/scrap quantity to internal precision at parse, so a
 // decimal typed on the floor is stored at the same scale everywhere.
@@ -581,7 +584,7 @@ export const partialIdTagsValidator = z.object({
     .array(
       z.object({
         quantity: z.number().positive(),
-        remarks: z.string().optional()
+        remarks: z.string().max(MAX_PARTIAL_ID_TAG_REMARKS).optional()
       })
     )
     .min(1)

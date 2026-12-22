@@ -1284,8 +1284,9 @@ export const manifest = {
     update: false,
     delete: false
   }),
-  // Who printed a tag: the print task and the MES downloads write it as the
-  // service role, and no API caller changes the record.
+  // Who printed a tag: the print task, the MES downloads and the ERP Print
+  // Manager's reprint write it as the service role, and no API caller changes
+  // the record.
   partialIdTagPrint: company({
     read: "employee",
     create: false,

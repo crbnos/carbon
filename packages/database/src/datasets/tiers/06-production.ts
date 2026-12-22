@@ -834,8 +834,9 @@ async function seedMaterialRequests(
 /**
  * Partial ID tags made yesterday at a root operation: one row per container,
  * "n of N" in order, of the job's part and unit, as the MES saves them. The
- * trigger gives each its PT number. A voided container was voided later that
- * day by the applying user, and says who and when as the MES void does.
+ * trigger gives each its PT number in insert order, so a spec listed first
+ * has the earlier numbers. A voided container was voided later that day by
+ * the applying user, and says who and when as the MES void does.
  */
 async function seedPartialIdTags(
   ctx: Ctx,

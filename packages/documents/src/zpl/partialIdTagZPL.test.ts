@@ -19,7 +19,7 @@ const item: PartialIdTagLabelItem = {
   itemReadableId: "BRK-1001.B",
   itemDescription: "Mounting bracket, machined and deburred",
   jobReadableId: "J000123",
-  jobQuantity: "2,000 EA",
+  jobQuantity: "2000 EA",
   quantity: "500",
   unitOfMeasureCode: "EA",
   batchNumber: null,
@@ -86,12 +86,13 @@ describe("generatePartialIdTagZPL", () => {
 
 describe("the tag's quantity and logo", () => {
   // The column left of the QR code is 2.14" wide, and a character is 0.55 of
-  // the font's height: "200,000 EA" (10 characters) fits at 0.38", not 0.39",
-  // and "12,345,678.5 EA" (15) at 0.25". Wider, it would print over the code.
+  // the font's height: "200000 EA" (9 characters) fits at 0.43", not 0.44",
+  // and "12345678.5 EA" (13) at 0.29". Wider, it would print over the code.
+  // The loader formats a quantity without thousands separators.
   it.each([
     ["500", 0.5, 102],
-    ["200,000", 0.38, 77],
-    ["12,345,678.5", 0.25, 51]
+    ["200000", 0.43, 87],
+    ["12345678.5", 0.29, 59]
   ])(
     "prints the quantity whole, at the largest font that fits the column (%s EA)",
     (quantity, inches, dotsAt203) => {

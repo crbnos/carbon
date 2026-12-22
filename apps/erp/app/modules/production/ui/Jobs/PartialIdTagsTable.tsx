@@ -17,11 +17,12 @@ type PartialIdTagsTableProps = {
   count: number;
   // The loader's cursor for the next page (infinite scroll).
   nextCursor: string | null;
+  operations: { id: string; description: string | null }[];
 };
 
 /** A job's partial ID tags, read-only: tags are made and voided in the MES. */
 const PartialIdTagsTable = memo(
-  ({ data, count, nextCursor }: PartialIdTagsTableProps) => {
+  ({ data, count, nextCursor, operations }: PartialIdTagsTableProps) => {
     const { t } = useLingui();
     const [people] = usePeople();
     const formatQuantity = useQuantityFormatter();
@@ -37,11 +38,20 @@ const PartialIdTagsTable = memo(
         {
           accessorKey: "jobOperationId",
           header: t`Operation`,
-          cell: ({ row }) => row.original.jobOperation?.description ?? null
+          cell: ({ row }) => row.original.jobOperation?.description ?? null,
+          meta: {
+            filter: {
+              type: "static",
+              options: operations.map((operation) => ({
+                value: operation.id,
+                label: <Enumerable value={operation.description} />
+              }))
+            }
+          }
         },
         {
           id: "item",
-          header: t`Part`,
+          header: t`Item`,
           cell: ({ row }) => row.original.item?.readableIdWithRevision
         },
         {
@@ -65,7 +75,10 @@ const PartialIdTagsTable = memo(
           accessorKey: "remarks",
           header: t`Remarks`,
           cell: ({ row }) => (
-            <span className="max-w-[200px] truncate block">
+            <span
+              className="max-w-[200px] truncate block"
+              title={row.original.remarks ?? ""}
+            >
               {row.original.remarks}
             </span>
           )
@@ -90,13 +103,13 @@ const PartialIdTagsTable = memo(
         {
           id: "prints",
           header: t`Prints`,
-          cell: ({ row }) => row.original.partialIdTagPrint.length
+          cell: ({ row }) => row.original.printCount[0]?.count ?? 0
         },
         {
           id: "lastPrintedBy",
           header: t`Last Printed By`,
           cell: ({ row }) => {
-            const [last] = row.original.partialIdTagPrint;
+            const [last] = row.original.lastPrint;
             return last ? <EmployeeAvatar employeeId={last.createdBy} /> : null;
           }
         },
@@ -104,7 +117,7 @@ const PartialIdTagsTable = memo(
           id: "lastPrintedAt",
           header: t`Last Printed At`,
           cell: ({ row }) => {
-            const [last] = row.original.partialIdTagPrint;
+            const [last] = row.original.lastPrint;
             return last ? (
               <DateTime value={last.createdAt} variant="absolute" />
             ) : null;
@@ -148,7 +161,7 @@ const PartialIdTagsTable = memo(
           )
         }
       ];
-    }, [formatQuantity, people, t]);
+    }, [formatQuantity, operations, people, t]);
 
     return (
       <Table<PartialIdTag>

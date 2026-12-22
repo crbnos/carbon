@@ -303,7 +303,7 @@ function describeDocument(
       parts.push(KANBAN_CARD_NAMES[doc.item.action]);
       break;
     case "partialIdTag":
-      parts.push(doc.item.itemReadableId);
+      if (doc.item.itemReadableId) parts.push(doc.item.itemReadableId);
       parts.push(`${doc.item.containerNumber} of ${doc.item.containerCount}`);
       break;
     case "storageUnitLabel":

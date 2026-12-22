@@ -9454,10 +9454,15 @@ export const getProductionQuantities = defineServiceFn({
  * @remarks
  * Lists the partial ID tags of one job, newest first: each container tag an
  * operator made while logging a finished quantity in the MES, with its PT
- * number, operation, part, quantity, "n of N", remarks and status. A Void tag
- * names who voided it and when. Read-only: tags are made and voided in the MES.
+ * number, operation, item, quantity, "n of N", remarks and status. A Void tag
+ * names who voided it and when. Each tag has `printCount`, how many times its
+ * label was printed (`[{ count }]`), and `lastPrint`, its newest print's
+ * `createdBy` and `createdAt` (empty if never printed). Read-only: tags are
+ * made and voided in the MES.
  *
  * @param jobId - The job's id.
+ * @param search - Keep only tags whose PT number or remarks contain this
+ * text.
  * @mcp read
  */
 export const getJobPartialIdTags = defineServiceFn({

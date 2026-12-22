@@ -3448,19 +3448,16 @@ export async function getPartialIdTags(
   companyId: string,
   args?: { search?: string | null } & GenericQueryFilters
 ) {
+  // The list shows how often a tag was printed and its last print, so it
+  // reads a count and the newest print, not every print.
   let query = client
     .from("partialIdTag")
     .select(
-      "*, jobOperation(description), item(readableIdWithRevision), partialIdTagPrint(output, printerName, createdBy, createdAt)",
+      "*, jobOperation(description), item(readableIdWithRevision), printCount:partialIdTagPrint(count), lastPrint:partialIdTagPrint(createdBy, createdAt)",
       { count: listCount(args) }
     )
     .eq("jobId", jobId)
-    .eq("companyId", companyId)
-    // Each tag's prints newest first: the first is the last print.
-    .order("createdAt", {
-      referencedTable: "partialIdTagPrint",
-      ascending: false
-    });
+    .eq("companyId", companyId);
 
   if (args?.search) {
     query = query.or(searchFilter(["partialIdTagId", "remarks"], args.search));
@@ -3468,7 +3465,9 @@ export async function getPartialIdTags(
   if (args) {
     query = setGenericQueryFilters(query, args, PARTIAL_ID_TAGS_PAGING);
   }
-  return query;
+  return query
+    .order("createdAt", { referencedTable: "lastPrint", ascending: false })
+    .limit(1, { referencedTable: "lastPrint" });
 }
 
 export async function getProductionDataByOperations(

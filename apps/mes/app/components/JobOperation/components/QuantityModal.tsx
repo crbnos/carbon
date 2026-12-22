@@ -29,7 +29,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { usePartialIdTagPageHold } from "#/components/JobOperation/hooks/usePartialIdTagPageHold";
@@ -129,6 +129,7 @@ export function QuantityModal({
   const canTag =
     type === "complete" && !parentIsSerial && partialIdTags !== undefined;
   const [tagsOn, setTagsOn] = useState(false);
+  const tagsSwitchId = useId();
   const [logged, setLogged] = useState<{
     redirectTo: string | null;
     warning: string | null;
@@ -501,11 +502,14 @@ export function QuantityModal({
               )}
               {canTag && (
                 <div className="flex items-center justify-between rounded-lg border bg-card px-4 py-3">
-                  <span className="text-sm font-medium">
+                  <label
+                    htmlFor={tagsSwitchId}
+                    className="flex-1 cursor-pointer text-sm font-medium"
+                  >
                     <Trans>Print partial ID tags</Trans>
-                  </span>
+                  </label>
                   <Switch
-                    aria-label={t`Print partial ID tags`}
+                    id={tagsSwitchId}
                     checked={tagsOn}
                     onCheckedChange={setTagsOn}
                     // Locked from submit, when the baseline is set: the router

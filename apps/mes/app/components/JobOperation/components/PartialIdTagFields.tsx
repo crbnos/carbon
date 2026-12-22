@@ -3,19 +3,29 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { equals } from "@carbon/database/precision";
-import { NumberControlled } from "@carbon/form";
 import {
   ChoiceCardGroup,
   cn,
   FormControl,
   FormLabel,
   Input,
+  NumberDecrementStepper,
+  NumberField,
+  NumberIncrementStepper,
+  NumberInput,
+  NumberInputGroup,
+  NumberInputStepper,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { useId, useState } from "react";
-import { LuDownload, LuPrinter } from "react-icons/lu";
+import {
+  LuChevronDown,
+  LuChevronUp,
+  LuDownload,
+  LuPrinter
+} from "react-icons/lu";
 import { usePrinting } from "#/hooks";
 import { decimalInput } from "#/utils/display";
 import {
@@ -23,6 +33,7 @@ import {
   fillRemarks,
   linesMatch,
   linesTotal,
+  MAX_PARTIAL_ID_TAG_REMARKS,
   MAX_PARTIAL_ID_TAGS,
   type PartialIdTagLine,
   type PrinterPlace,
@@ -129,6 +140,7 @@ export function PartialIdTagFields({
 }) {
   const { t } = useLingui();
   const numberFormatter = useNumberFormatter(formatOptions);
+  const perContainerId = useId();
   const remarksId = useId();
   const sum = linesTotal(draft.lines);
   const matches = linesMatch(totalQuantity, draft.lines);
@@ -137,18 +149,44 @@ export function PartialIdTagFields({
   const difference = numberFormatter.format(Math.abs(totalQuantity - sum));
   const count = draft.lines.length;
   const max = MAX_PARTIAL_ID_TAGS;
+  // Why Log is disabled (`linesMatch`), when the total and difference do not
+  // say it. Past the cap, the alert above says it.
+  const hint = !(totalQuantity > 0)
+    ? t`Enter a quantity to log`
+    : count === 0 && draft.count <= max
+      ? t`Enter a quantity per container`
+      : draft.lines.some((line) => !(line.quantity > 0))
+        ? t`Every tag needs a quantity above 0`
+        : null;
 
   return (
     <VStack spacing={4}>
-      <NumberControlled
-        name="quantityPerContainer"
-        label={t`Quantity per container`}
-        value={draft.perContainer}
-        onChange={draft.setPerContainer}
-        minValue={0}
-        formatOptions={formatOptions}
-        size="lg"
-      />
+      {/* Unnamed, so the log's form does not post it: only the lines are
+          saved, in their own request. */}
+      <FormControl>
+        <FormLabel htmlFor={perContainerId}>
+          <Trans>Quantity per container</Trans>
+        </FormLabel>
+        <NumberField
+          id={perContainerId}
+          value={draft.perContainer}
+          onChange={draft.setPerContainer}
+          minValue={0}
+          formatOptions={formatOptions}
+        >
+          <NumberInputGroup className="relative">
+            <NumberInput size="lg" />
+            <NumberInputStepper>
+              <NumberIncrementStepper>
+                <LuChevronUp size="1em" strokeWidth="3" />
+              </NumberIncrementStepper>
+              <NumberDecrementStepper>
+                <LuChevronDown size="1em" strokeWidth="3" />
+              </NumberDecrementStepper>
+            </NumberInputStepper>
+          </NumberInputGroup>
+        </NumberField>
+      </FormControl>
       {draft.count > max && (
         <p role="alert" className="text-sm text-destructive">
           {t`At most ${max} tags per log`}
@@ -209,6 +247,7 @@ export function PartialIdTagFields({
                     >
                       <GridCellInput
                         aria-label={t`Remarks of tag ${n}`}
+                        maxLength={MAX_PARTIAL_ID_TAG_REMARKS}
                         value={line.remarks}
                         onChange={(e) =>
                           draft.setLineRemarks(index, e.target.value)
@@ -229,21 +268,26 @@ export function PartialIdTagFields({
         <Input
           id={remarksId}
           size="lg"
+          maxLength={MAX_PARTIAL_ID_TAG_REMARKS}
           value={draft.remarks}
           onChange={(e) => draft.setRemarks(e.target.value)}
         />
       </FormControl>
-      {count > 0 && (
+      {(count > 0 || hint) && (
         <div
           className={cn(
-            "flex w-full items-center justify-between gap-4 text-sm tabular-nums",
-            matches ? "text-muted-foreground" : "text-destructive"
+            "flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm tabular-nums",
+            // No lines yet is a step to take, not a mistake.
+            matches || count === 0
+              ? "text-muted-foreground"
+              : "text-destructive"
           )}
         >
-          <span>{t`${tagged} of ${total}`}</span>
-          {!equals(sum, totalQuantity) && (
+          {count > 0 && <span>{t`${tagged} of ${total}`}</span>}
+          {count > 0 && !equals(sum, totalQuantity) && (
             <span>{t`Difference: ${difference}`}</span>
           )}
+          {hint && <span>{hint}</span>}
         </div>
       )}
       <ChoiceCardGroup

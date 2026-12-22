@@ -4,8 +4,10 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { resolveLabelLogo } from "@carbon/documents/labels";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
 import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
+import { getCompanyLogoForLabel } from "@carbon/lib/label-company.server";
 import { compareLabelItems, labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
@@ -13,10 +15,6 @@ import {
   getCompanySettings,
   getDocumentTemplateConfig
 } from "#/services/inventory.service";
-import {
-  getCompanyLogoForLabel,
-  resolveLabelLogo
-} from "#/services/labelLogo.server";
 import { getTrackedEntitiesByOperationId } from "#/services/operations.service";
 import { path } from "#/utils/path";
 

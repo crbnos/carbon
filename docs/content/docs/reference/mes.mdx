@@ -126,7 +126,7 @@ A partial ID tag is a 4" x 6" label for one container of finished parts. It prin
 To tag what you log, turn on **"Print partial ID tags"** in the **"Log Completed"** dialog:
 
 1. Enter the **"Quantity per container"**. Carbon makes one line per container, and the last line takes the rest: 1,500 at 400 gives 400, 400, 400 and 300.
-2. Change a line's quantity or remarks if one container differs. **"Log Completed"** stays disabled until the lines add up to the quantity; the total under the lines shows the difference in red.
+2. Change a line's quantity or remarks if one container differs. **"Log Completed"** stays disabled until the lines add up to the quantity and while a line is 0 or empty; the total under the lines shows the difference in red.
 3. Choose the **"Printer"**. The work center's printer is preselected. **"Download"** prints nothing and gives you one PDF and one ZPL file of the new tags.
 
 One log makes at most 200 tags. A serial-tracked part has no switch: each unit prints its own label.
@@ -139,7 +139,7 @@ The dialog stays open after the log to show the tags' result, such as **"Sent 4 
 If the quantity is logged but a step after it fails, such as issuing the materials, the dialog says the quantity is logged and shows the error, then saves the tags. It never offers to log the same quantity again.
 </Callout>
 
-On the operation screen, **More actions** then **"Partial ID Tags"** lists the job's tags, newest first. **"Reprint"** prints a tag again with its first number, date, time and operator, for example after a print failed.
+On the operation screen, **"More actions"** then **"Partial ID Tags"** lists the job's tags, newest first. **"Reprint"** prints a tag again, for example after a print failed. The reprint has the same number and the original date, time and operator.
 
 Under each tag, the list shows who printed it and when, newest first: each print on a printer, with the printer's name, and each PDF or ZPL download. A tag no printer took and nobody downloaded shows **"Not printed yet"**. A reprint adds a line; the tag itself does not change.
 

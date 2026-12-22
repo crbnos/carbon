@@ -215,7 +215,8 @@ export async function savePartialIdTags(
   );
 
   // The tags are saved: a print that cannot be queued is reported, never a
-  // failure. Reprint from the tag list prints them later.
+  // failure. The outcome offers their downloads, and the operation view's tag
+  // list reprints them.
   let printFailed = false;
   if (printerRouteId) {
     try {
@@ -282,7 +283,26 @@ export async function readPartialIdTagDownload(
     )
   ].slice(0, MAX_PARTIAL_ID_TAGS);
 
-  const labels = (await loadPartialIdTagLabels(serviceRole, { companyId, ids }))
+  // The label read throws on a failed query: answer a logged 500, never the
+  // database's text.
+  let loaded: Awaited<ReturnType<typeof loadPartialIdTagLabels>>;
+  try {
+    loaded = await loadPartialIdTagLabels(serviceRole, { companyId, ids });
+  } catch (error) {
+    logger.error("Failed to read the partial ID tag download", {
+      companyId,
+      output,
+      requested: ids.length,
+      error
+    });
+    return {
+      refused: new Response("Failed to read the partial ID tags", {
+        status: 500
+      })
+    };
+  }
+
+  const labels = loaded
     .filter((label) => label.status === "Active")
     .map(({ status: _status, ...label }) => label);
   if (labels.length === 0) {

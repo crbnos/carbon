@@ -87,7 +87,7 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'PASS no API caller saves a tag';
 
-  -- 5. Its author included, no API caller voids a tag.
+  -- 3. Its author included, no API caller voids a tag.
   PERFORM pg_temp.act_as(w);
   SET LOCAL ROLE authenticated;
   UPDATE "partialIdTag" SET status = 'Void', "voidedBy" = w, "voidedAt" = now()
@@ -97,7 +97,7 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'PASS no API caller voids a tag';
 
-  -- 6. Another company reads none of A's tags.
+  -- 4. Another company reads none of A's tags.
   PERFORM pg_temp.act_as(v);
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO n FROM "partialIdTag" WHERE id = tag_id;
@@ -105,7 +105,7 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'PASS another company reads no tag of A';
 
-  -- 7. The server records who printed a tag; any employee of A reads it.
+  -- 5. The server records who printed a tag; any employee of A reads it.
   INSERT INTO "partialIdTagPrint" ("companyId", "partialIdTagId", output, "printerName", "createdBy")
     VALUES (company_a, tag_id, 'Printer', 'Laser 4x6', w)
     RETURNING id INTO print_id;
@@ -116,7 +116,7 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'PASS an employee reads who printed a tag';
 
-  -- 8. No API caller writes the print record: it is the server's.
+  -- 6. No API caller writes the print record: it is the server's.
   PERFORM pg_temp.act_as(w);
   SET LOCAL ROLE authenticated;
   BEGIN
@@ -134,7 +134,7 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'PASS no API caller records, changes or deletes a print';
 
-  -- 9. Another company reads none of A's print records.
+  -- 7. Another company reads none of A's print records.
   PERFORM pg_temp.act_as(v);
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO n FROM "partialIdTagPrint" WHERE id = print_id;
@@ -142,7 +142,7 @@ BEGIN
   RESET ROLE;
   RAISE NOTICE 'PASS another company reads no print record of A';
 
-  -- 10. Not even a Jobs Delete holder deletes a tag through the API: a wrong
+  -- 8. Not even a Jobs Delete holder deletes a tag through the API: a wrong
   -- tag is voided, so its number and who printed it stay.
   INSERT INTO "user" (id, email) VALUES (d, d || '@authz.invalid');
   INSERT INTO "userToCompany" ("userId", "companyId", role) VALUES (d, company_a, 'employee');

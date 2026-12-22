@@ -9,6 +9,12 @@ import { path } from "#/utils/path";
 /** The most tags one log saves. The tag route refuses more. */
 export const MAX_PARTIAL_ID_TAGS = 200;
 
+/**
+ * The longest remarks a tag takes. The label prints them on two wrapped
+ * lines (`partialIdTagLines`); longer text would be cut off the tag.
+ */
+export const MAX_PARTIAL_ID_TAG_REMARKS = 80;
+
 export type PartialIdTagLine = {
   quantity: number;
   remarks: string;

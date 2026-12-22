@@ -32,8 +32,6 @@ export function PartialIdTagsOutcome({
   /** Sends the same tags again, without logging the quantity again. */
   onRetry: () => void;
 }) {
-  const { t } = useLingui();
-
   if (save.status === "saving") {
     return (
       <div className="flex w-full items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
@@ -71,36 +69,7 @@ export function PartialIdTagsOutcome({
           <Plural value={count} one="Saved # tag" other="Saved # tags" />
         </AlertTitle>
         <AlertDescription>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button
-              asChild
-              variant="secondary"
-              size="lg"
-              leftIcon={<LuDownload />}
-            >
-              <a
-                href={path.to.file.partialIdTagLabelsPdf(save.ids)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t`Download PDF`}
-              </a>
-            </Button>
-            <Button
-              asChild
-              variant="secondary"
-              size="lg"
-              leftIcon={<LuDownload />}
-            >
-              <a
-                href={path.to.file.partialIdTagLabelsZpl(save.ids)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t`Download ZPL`}
-              </a>
-            </Button>
-          </div>
+          <TagDownloadLinks ids={save.ids} />
         </AlertDescription>
       </Alert>
     );
@@ -114,7 +83,13 @@ export function PartialIdTagsOutcome({
           <Trans>The tags are saved, but printing failed</Trans>
         </AlertTitle>
         <AlertDescription>
-          <Trans>Reprint them later from the job's Partial ID Tags.</Trans>
+          {/* The assembly view has no tag list, so the files are the way to
+              print them from here. */}
+          <Trans>
+            Download them now, or reprint them later from Partial ID Tags under
+            More actions in the operation view.
+          </Trans>
+          <TagDownloadLinks ids={save.ids} />
         </AlertDescription>
       </Alert>
     );
@@ -131,5 +106,32 @@ export function PartialIdTagsOutcome({
         />
       </AlertTitle>
     </Alert>
+  );
+}
+
+/** The PDF and ZPL files of the saved tags. */
+function TagDownloadLinks({ ids }: { ids: string[] }) {
+  const { t } = useLingui();
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      <Button asChild variant="secondary" size="lg" leftIcon={<LuDownload />}>
+        <a
+          href={path.to.file.partialIdTagLabelsPdf(ids)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t`Download PDF`}
+        </a>
+      </Button>
+      <Button asChild variant="secondary" size="lg" leftIcon={<LuDownload />}>
+        <a
+          href={path.to.file.partialIdTagLabelsZpl(ids)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t`Download ZPL`}
+        </a>
+      </Button>
+    </div>
   );
 }
