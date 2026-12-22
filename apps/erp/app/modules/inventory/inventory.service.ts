@@ -34094,8 +34094,8 @@ export async function linkPartToUnit(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  const unit = await readCorrectionUnit(db, companyId, trackedEntityId);
-  const [timeZone, accounting] = await Promise.all([
+  const [unit, timeZone, accounting] = await Promise.all([
+    readCorrectionUnit(db, companyId, trackedEntityId),
     getCompanyTimeZone(db, companyId),
     loadConsumeAccountingContext(db, companyId)
   ]);

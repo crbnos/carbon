@@ -7,6 +7,7 @@
 // unit is complete, received or on a closed job. One batch item is on two
 // lines of the job, both of which need 0.
 
+import type { Action } from "@carbon/database/access";
 import { callersOf } from "@tests/helpers/callers";
 import {
   type Company,
@@ -42,7 +43,7 @@ describe("traceability correction", () => {
   });
 
   /** An employee holding `level` on the page, and Full on Jobs. */
-  const employee = (level: string[]) =>
+  const employee = (level: readonly Action[]) =>
     callersOf(f, getTestServiceRoleClient()).employee({
       "production.jobs": ["view", "create", "update", "delete"],
       "production.traceabilityCorrections": level
@@ -446,7 +447,7 @@ describe("traceability correction", () => {
 
   test("Full on Jobs does not correct a unit, nor does View on the page", async () => {
     const s = await scene("denied");
-    for (const level of [[], ["view"]]) {
+    for (const level of [[], ["view"]] as const) {
       expect(
         await production.linkPartToUnit(employee(level), {
           trackedEntityId: s.unitId,
@@ -459,7 +460,7 @@ describe("traceability correction", () => {
     }
     expect((await issued(s)).counted).toEqual([0, 0]);
     // Nor does View on the module's other pages read the unit's history.
-    const read = (level: string[]) =>
+    const read = (level: readonly Action[]) =>
       production.getUnitTraceability(employee(level), {
         trackedEntityId: s.unitId
       });
