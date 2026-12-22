@@ -15,6 +15,7 @@
     "@carbon/documents": "workspace:*",
     "@carbon/ee": "workspace:*",
     "@carbon/env": "workspace:*",
+    "@carbon/errors": "workspace:*",
     "@carbon/files": "workspace:*",
     "@carbon/form": "workspace:*",
     "@carbon/jobs": "workspace:*",

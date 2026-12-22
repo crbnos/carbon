@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { LabelDownloadModal } from "@carbon/printing/ui";
 import {
@@ -694,7 +695,9 @@ const StorageUnitsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.has({ "inventory.storageUnits": "Edit" })}
+              disabled={
+                !permissions.has(Permissions.Inventory.StorageUnits.Edit)
+              }
               onClick={() => {
                 navigate(`${path.to.storageUnit(row.id)}?${params.toString()}`);
               }}
@@ -704,7 +707,7 @@ const StorageUnitsTable = memo(
             </MenuItem>
             <MenuItem
               disabled={
-                !permissions.has({ "inventory.storageUnits": "Create" })
+                !permissions.has(Permissions.Inventory.StorageUnits.Create)
               }
               onClick={() => {
                 const newParams = new URLSearchParams(params);
@@ -718,7 +721,9 @@ const StorageUnitsTable = memo(
             </MenuItem>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
-              disabled={!permissions.has({ "inventory.storageUnits": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Inventory.StorageUnits.Full)
+              }
               destructive
               onClick={() => {
                 navigate(

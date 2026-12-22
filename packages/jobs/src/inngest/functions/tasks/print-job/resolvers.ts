@@ -7,6 +7,7 @@ import { getPickLabel, type PickLabel } from "@carbon/database/pick-labels";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
 import { type KanbanLabelAction, kanbanLabelCode } from "@carbon/documents/zpl";
 import { ERP_URL } from "@carbon/env";
+import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
 import {
   loadPackingSlipDocument,
   type PackingSlipPDFProps
@@ -50,8 +51,6 @@ export type ResolvedData<T> = {
   readableId: string | null;
 };
 
-type TrackedEntity = Database["public"]["Tables"]["trackedEntity"]["Row"];
-
 export async function resolveTrackedEntityData(
   client: SupabaseClient<Database>,
   sourceDocument: string,
@@ -67,7 +66,14 @@ export async function resolveTrackedEntityData(
 
   if (!trackedEntities?.length) return null;
 
-  const items = await enrichTrackedEntities(client, trackedEntities);
+  // The queue runs as the service role, so it is both readers.
+  const items = await loadProductLabelItems(
+    { client, role: null, serviceRole: client },
+    {
+      companyId,
+      trackedEntityIds: trackedEntities.map((entity) => entity.id)
+    }
+  );
   if (items.length === 0) return null;
 
   return { items, readableId };
@@ -172,7 +178,7 @@ async function queryTrackedEntities(
   sourceDocumentId: string,
   companyId: string
 ): Promise<{
-  trackedEntities: TrackedEntity[] | null;
+  trackedEntities: { id: string }[] | null;
   readableId: string | null;
 }> {
   switch (sourceDocument) {
@@ -181,11 +187,12 @@ async function queryTrackedEntities(
         .from("receipt")
         .select("receiptId")
         .eq("id", sourceDocumentId)
+        .eq("companyId", companyId)
         .single();
 
       const { data: trackedEntities } = await client
         .from("trackedEntity")
-        .select("*")
+        .select("id")
         .eq("attributes ->> Receipt", sourceDocumentId)
         .eq("companyId", companyId);
 
@@ -196,11 +203,12 @@ async function queryTrackedEntities(
         .from("shipment")
         .select("shipmentId")
         .eq("id", sourceDocumentId)
+        .eq("companyId", companyId)
         .single();
 
       const { data: trackedEntities } = await client
         .from("trackedEntity")
-        .select("*")
+        .select("id")
         .eq("attributes ->> Shipment", sourceDocumentId)
         .eq("companyId", companyId);
 
@@ -221,7 +229,7 @@ async function queryTrackedEntities(
 
       const { data: trackedEntities } = await client
         .from("trackedEntity")
-        .select("*")
+        .select("id")
         .eq("attributes->>Job Make Method", jobOperation?.jobMakeMethodId)
         .eq("companyId", companyId)
         // Unit-axis order (see MES getTrackedEntitiesByMakeMethodId), so
@@ -239,8 +247,9 @@ async function queryTrackedEntities(
     case "Split": {
       const { data: trackedEntity } = await client
         .from("trackedEntity")
-        .select("*")
+        .select("id, readableId")
         .eq("id", sourceDocumentId)
+        .eq("companyId", companyId)
         .single();
 
       return {
@@ -251,8 +260,9 @@ async function queryTrackedEntities(
     case "Job": {
       const { data: trackedEntity } = await client
         .from("trackedEntity")
-        .select("*")
+        .select("id, attributes")
         .eq("id", sourceDocumentId)
+        .eq("companyId", companyId)
         .single();
 
       if (!trackedEntity) return { trackedEntities: null, readableId: null };
@@ -265,12 +275,13 @@ async function queryTrackedEntities(
           .from("job")
           .select("jobId")
           .eq("id", jobId)
+          .eq("companyId", companyId)
           .single();
         readableId = job?.jobId ?? null;
       }
 
       return {
-        trackedEntities: [trackedEntity],
+        trackedEntities: [{ id: trackedEntity.id }],
         readableId
       };
     }
@@ -279,12 +290,14 @@ async function queryTrackedEntities(
         .from("stockTransfer")
         .select("stockTransferId")
         .eq("id", sourceDocumentId)
+        .eq("companyId", companyId)
         .single();
 
       const { data: lines } = await client
         .from("stockTransferLine")
         .select("trackedEntityId")
         .eq("stockTransferId", sourceDocumentId)
+        .eq("companyId", companyId)
         .not("trackedEntityId", "is", null);
 
       const entityIds = [
@@ -304,7 +317,7 @@ async function queryTrackedEntities(
 
       const { data: trackedEntities } = await client
         .from("trackedEntity")
-        .select("*")
+        .select("id")
         .in("id", entityIds)
         .eq("companyId", companyId);
 
@@ -337,40 +350,6 @@ async function queryTrackedEntities(
     default:
       return { trackedEntities: null, readableId: null };
   }
-}
-
-async function enrichTrackedEntities(
-  client: SupabaseClient<Database>,
-  trackedEntities: TrackedEntity[]
-): Promise<ProductLabelItem[]> {
-  const sourceDocIds = [
-    ...new Set(
-      trackedEntities
-        .map((te) => te.sourceDocumentId)
-        .filter(Boolean) as string[]
-    )
-  ];
-
-  const { data: items } = await client
-    .from("item")
-    .select("id, readableId, revision, itemTrackingType")
-    .in("id", sourceDocIds);
-
-  const itemMap = new Map(items?.map((i) => [i.id, i]) ?? []);
-
-  return trackedEntities.flatMap((te) => {
-    const item = itemMap.get(te.sourceDocumentId ?? "");
-    if (!item) return [];
-
-    return {
-      itemId: item.readableId,
-      revision: item.revision ?? "0",
-      number: te.readableId || te.id,
-      trackedEntityId: te.id,
-      quantity: te.quantity ?? 1,
-      trackingType: item.itemTrackingType
-    };
-  });
 }
 
 /**
@@ -414,6 +393,7 @@ export async function resolvePackingSlipData(
 ): Promise<{ pdfProps: PackingSlipPDFProps; readableId: string }> {
   const document = await loadPackingSlipDocument({
     client,
+    role: null,
     serviceRole: client,
     companyId,
     shipmentId

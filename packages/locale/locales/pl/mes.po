@@ -46,6 +46,14 @@ msgstr "„{column}\" jest wymagane."
 msgid "(Inactive)"
 msgstr "(Nieaktywny)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# wybrana partia produkcyjna ma przekroczoną datę ważności.} few {# wybrane partie produkcyjne mają przekroczoną datę ważności.} many {# wybranych partii produkcyjnych ma przekroczoną datę ważności.} other {# wybranych partii produkcyjnych ma przekroczoną datę ważności.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# wybrany numer seryjny ma przekroczoną datę ważności.} few {# wybrane numery seryjne mają przekroczoną datę ważności.} many {# wybranych numerów seryjnych ma przekroczoną datę ważności.} other {# wybranych numerów seryjnych ma przekroczoną datę ważności.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Pokaż # kolejny pojemnik} few {Pokaż # kolejne pojemniki} many {Pokaż # kolejnych pojemników} other {Pokaż # kolejnych pojemników}}"
@@ -858,6 +866,9 @@ msgstr "Wybierz, jak Carbon się z tobą komunikuje."
 msgid "Choose Pass or Fail"
 msgstr "Wybierz Zgodny lub Niezgodny"
 
+msgid "Choose stock that has not expired."
+msgstr "Wybierz zapas, który nie wygasł."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Wybierz operację do otwarcia dla tej sztuki"
 
@@ -1335,6 +1346,9 @@ msgstr "Puste stanowiska robocze"
 msgid "End Operations"
 msgstr "Zakończ operacje"
 
+msgid "Enter a reason below to record the override."
+msgstr "Wpisz poniżej powód, aby zarejestrować nadpisanie."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Wpisz wartość każdego zlecenia produkcyjnego lub wypełnij wszystkie zlecenia jednocześnie z pierwszego wiersza. Puste wiersze są pomijane."
 
@@ -1372,6 +1386,9 @@ msgstr "Wygasło"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Wygasło {0}"
+
+msgid "Expired stock selected"
+msgstr "Wybrano wygasły zapas"
 
 msgid "Expires <0/>"
 msgstr "Wygasa <0/>"
@@ -1743,6 +1760,9 @@ msgstr "Wydaj {partName}"
 
 msgid "Issue another material"
 msgstr "Wydaj kolejny materiał"
+
+msgid "Issue anyway"
+msgstr "Wydaj mimo to"
 
 msgid "Issue Material"
 msgstr "Wydaj materiał"
@@ -2552,6 +2572,9 @@ msgstr "Nic nie zaplanowano na tym stanowisku roboczym"
 msgid "Nothing to scrap"
 msgstr "Nic do braków"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Nic nie wydano. Wydaj więcej tylko w celu wymiany części."
+
 msgid "Notifications"
 msgstr "Powiadomienia"
 
@@ -2730,6 +2753,9 @@ msgstr "Po terminie"
 
 msgid "Overdue PMs?"
 msgstr "Przeterminowane PM?"
+
+msgid "Override required"
+msgstr "Wymagane nadpisanie"
 
 msgid "Parameters"
 msgstr "Parametry"
@@ -3831,11 +3857,20 @@ msgstr "Rozpocznij korektę"
 msgid "Start Job"
 msgstr "Rozpocznij zlecenie"
 
+msgid "Start Labor"
+msgstr "Rozpocznij robociznę"
+
+msgid "Start Machine"
+msgstr "Rozpocznij pracę maszyny"
+
 msgid "Start maintenance"
 msgstr "Rozpocznij utrzymanie ruchu"
 
 msgid "Start or pause the operation"
 msgstr "Uruchom lub wstrzymaj operację"
+
+msgid "Start Setup"
+msgstr "Rozpocznij ustawienie"
 
 msgid "Start work"
 msgstr "Rozpocznij pracę"
@@ -4055,6 +4090,9 @@ msgstr "Kontrola zostanie oznaczona jako Zaliczona, a jej sztuki zostaną oznacz
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Kontrola zostanie oznaczona jako Zaliczona. Jej sztuki zostaną oznaczone jako Dostępne, z wyjątkiem tych, które nie zaliczyły próbki ({fails}) — te pozostaną Odrzucone."
+
+msgid "The issue will go through with a warning."
+msgstr "Wydanie zostanie zrealizowane z ostrzeżeniem."
 
 msgid "the job"
 msgstr "zlecenie"
@@ -4477,9 +4515,9 @@ msgstr "Przesłany podpis"
 msgid "Uploaded: {0}"
 msgstr "Przesłano: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Przesyłanie {0}"
 

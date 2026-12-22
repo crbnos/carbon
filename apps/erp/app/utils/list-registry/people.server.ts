@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   ATTRIBUTE_CATEGORIES_PAGING,
   getAttributeCategories,
@@ -20,21 +21,21 @@ import { searchList } from "./index.server";
 
 export const peopleList = searchList({
   key: "people",
-  gate: { "people.employees": "View" },
+  gate: Permissions.People.Employees.View,
   paging: EMPLOYEES_PAGING,
   service: getPeople
 });
 
 export const attributeCategoriesList = searchList({
   key: "attribute-categories",
-  gate: { "people.attributes": "View" },
+  gate: Permissions.People.Attributes.View,
   paging: ATTRIBUTE_CATEGORIES_PAGING,
   service: getAttributeCategories
 });
 
 export const holidaysList = searchList({
   key: "holidays",
-  gate: { "people.holidays": "View" },
+  gate: Permissions.People.Holidays.View,
   paging: HOLIDAYS_PAGING,
   service: getHolidays
 });
@@ -51,7 +52,7 @@ const SHIFT_DAYS = [
 
 export const shiftsList = searchList({
   key: "shifts",
-  gate: { "people.shifts": "View" },
+  gate: Permissions.People.Shifts.View,
   paging: SHIFTS_PAGING,
   service: getShifts,
   exportValues: {
@@ -64,7 +65,7 @@ export const shiftsList = searchList({
 
 export const timecardEntriesList = searchList({
   key: "timecards",
-  gate: { "people.timecards": "View" },
+  gate: Permissions.People.Timecards.View,
   paging: TIMECARD_ENTRIES_PAGING,
   service: getTimecardEntries,
   // Plain ISO times, as the background export writes every date.

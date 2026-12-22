@@ -145,6 +145,12 @@ import { useCurrencyDecimals, useImageUpload, useUser } from "~/hooks";
 import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import { useTags } from "~/hooks/useTags";
+import { methodOperationValidator } from "~/modules/items/items.models";
+import type {
+  ConfigurationParameter,
+  ConfigurationRule,
+  MakeMethod
+} from "~/modules/items/types";
 import {
   AddStepActions,
   AddStepPanel
@@ -178,12 +184,6 @@ import type { action as editMethodOperationToolAction } from "~/routes/x+/items+
 import type { action as newMethodOperationToolAction } from "~/routes/x+/items+/methods+/operation.tool.new";
 import { useItems } from "~/stores";
 import { getPrivateUrl, path } from "~/utils/path";
-import { methodOperationValidator } from "../../items.models";
-import type {
-  ConfigurationParameter,
-  ConfigurationRule,
-  MakeMethod
-} from "../../types";
 import { OperationRowDetails, OperationRowTitle } from "./MethodRow";
 import type { ReleaseLockProps } from "./ReleaseLockAlert";
 import ReleaseLockAlert, { getReleaseLockFlags } from "./ReleaseLockAlert";
@@ -3199,7 +3199,7 @@ function StepTools({
 
 // Reference images ("slides") for an EXISTING step — upload (one image/slide to the
 // private bucket), caption, delete, persisted immediately via the slide routes. Copied
-// to job/quote by get-method. See .ai/specs/2026-07-14-mes-execution-views.md §4.
+// to job/quote by get-method.
 function StepSlides({
   step,
   isDisabled

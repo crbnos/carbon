@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { salesOrderShipmentValidator } from "~/modules/sales/sales.models";
@@ -17,9 +18,10 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
   const { orderId } = input.params;
 
-  const { api } = await authorize(args.request, {
-    "sales.salesOrders": "Edit"
-  });
+  const { api } = await authorize(
+    args.request,
+    Permissions.Sales.SalesOrders.Edit
+  );
   const result = await api.sales.updateSalesOrderShipping({
     salesOrderId: orderId,
     shipping: input.data,

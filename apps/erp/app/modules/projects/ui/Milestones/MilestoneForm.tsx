@@ -19,7 +19,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import { DatePicker, Hidden, Input, Submit } from "~/components/Form";
-import { projectMilestoneValidator } from "../../projects.models";
+import { projectMilestoneValidator } from "~/modules/projects/projects.models";
 
 type MilestoneFormProps = {
   open?: boolean;

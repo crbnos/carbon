@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   API_KEYS_PAGING,
   CUSTOM_FIELD_TABLES_PAGING,
@@ -20,7 +21,7 @@ import { searchList } from "./index.server";
 
 export const apiKeysList = {
   key: "api-keys",
-  gate: { "settings.apiKeys": "Edit" },
+  gate: Permissions.Settings.ApiKeys.Edit,
   ...API_KEYS_PAGING,
   query: (
     client,
@@ -48,14 +49,14 @@ export const apiKeysList = {
 
 export const sequencesList = searchList({
   key: "sequences",
-  gate: { "settings.sequences": "View" },
+  gate: Permissions.Settings.Sequences.View,
   paging: SEQUENCES_PAGING,
   service: getSequences
 });
 
 export const itemSerialSequencesList = searchList({
   key: "serial-numbers",
-  gate: { "settings.serialNumbers": "View" },
+  gate: Permissions.Settings.SerialNumbers.View,
   paging: ITEM_SERIAL_SEQUENCES_PAGING,
   service: getItemSerialSequences,
   // The stored timing; none means the company's default.
@@ -66,14 +67,14 @@ export const itemSerialSequencesList = searchList({
 
 export const webhooksList = searchList({
   key: "webhooks",
-  gate: { "settings.webhooks": "View" },
+  gate: Permissions.Settings.Webhooks.View,
   paging: WEBHOOKS_PAGING,
   service: getWebhooks
 });
 
 export const customFieldTablesList = searchList({
   key: "custom-field-tables",
-  gate: { "settings.customFields": "View" },
+  gate: Permissions.Settings.CustomFields.View,
   paging: CUSTOM_FIELD_TABLES_PAGING,
   service: getCustomFieldsTables
 });

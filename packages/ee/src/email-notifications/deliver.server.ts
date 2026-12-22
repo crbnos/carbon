@@ -2,8 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { companyHasFeature } from "../plan.server";
 
 /**
@@ -22,10 +20,9 @@ import { companyHasFeature } from "../plan.server";
  * gated here.
  */
 export async function emailNotificationsEnabled(
-  client: SupabaseClient<Database>,
   companyId: string
 ): Promise<boolean> {
-  return companyHasFeature(client, companyId, {
+  return companyHasFeature(companyId, {
     feature: "EMAIL_NOTIFICATIONS"
   });
 }

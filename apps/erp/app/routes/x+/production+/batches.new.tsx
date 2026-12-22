@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import type { BatchRules } from "@carbon/utils/batch-compatibility";
 import { redirect } from "@carbon/utils/redirect";
@@ -19,9 +20,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // The wizard's mutations submit to batching.update and the batch-operations
   // server fn, which both need Batches at Edit; gate the wizard on the same
   // level so opening it never dead-ends at submit.
-  const { client, companyId, userId, api } = await authorize(request, {
-    "production.batches": "Edit"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Production.Batches.Edit
+  );
 
   const url = new URL(request.url);
   const batchId = url.searchParams.get("batchId");

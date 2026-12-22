@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -63,8 +64,8 @@ const FixedAssetHeader = () => {
   // A hint only: the server decides (`placeFixedAssetInService`).
   const canPlaceInService =
     asset.status === "Active" && !fixedAssetInServiceDate(asset);
-  const canUpdate = permissions.has({ "accounting.assets": "Edit" });
-  const canCreate = permissions.has({ "accounting.assets": "Create" });
+  const canUpdate = permissions.has(Permissions.Accounting.Assets.Edit);
+  const canCreate = permissions.has(Permissions.Accounting.Assets.Create);
   // A CIP asset takes cost from attached jobs until it is capitalized into
   // its in-service class; both actions only make sense on a CIP class.
   const canAttachJob = isCipClass && (isDraft || isUnderConstruction);
@@ -184,7 +185,9 @@ const FixedAssetHeader = () => {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
-                  disabled={!permissions.has({ "accounting.assets": "Full" })}
+                  disabled={
+                    !permissions.has(Permissions.Accounting.Assets.Full)
+                  }
                   destructive
                   onClick={deleteModal.onOpen}
                 >

@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { ScrollArea, useCloseRoute, useViewport } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
@@ -21,9 +22,10 @@ import { path } from "~/utils/path";
 export const meta = newRecordMeta("Issue Workflow");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "quality.issueWorkflows": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Quality.IssueWorkflows.Create
+  );
   const requiredActions = await getRequiredActionsList(client, companyId);
 
   return {

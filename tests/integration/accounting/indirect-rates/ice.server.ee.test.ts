@@ -7,15 +7,11 @@
 // Every ICE schedule against the local database: each reader runs its SQL,
 // and Schedules A, B, G and H read the seeded values back.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { createBillingCompany } from "@tests/helpers/project-billing";
 
 import { ICE_SCHEDULES } from "@carbon/ee/indirect-rates";
 import { buildIceSchedule } from "@carbon/ee/indirect-rates.server";
 import { expect, test } from "@tests/helpers/test";
-
-// Read only by the plan check, which an enterprise company skips.
-const client = {} as SupabaseClient;
 
 test("every ICE schedule reads its year, and A, B, G and H show the seeded values", async ({
   db
@@ -99,7 +95,7 @@ test("every ICE schedule reads its year, and A, B, G and H show the seeded value
   for (const schedule of ICE_SCHEDULES) {
     tables.set(
       schedule,
-      await buildIceSchedule(db, client, {
+      await buildIceSchedule(db, {
         companyId: company.companyId,
         fiscalYear: 2026,
         schedule

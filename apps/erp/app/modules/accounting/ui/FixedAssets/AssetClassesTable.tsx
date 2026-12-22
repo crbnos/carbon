@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -25,8 +26,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type { FixedAssetClassListItem } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import type { FixedAssetClassListItem } from "../../types";
 
 type AssetClassesTableProps = {
   data: FixedAssetClassListItem[];
@@ -127,7 +128,9 @@ const AssetClassesTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "accounting.assetClasses": "Edit" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.AssetClasses.Edit)
+            }
             onClick={() => navigate(path.to.assetClass(row.id))}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -135,7 +138,9 @@ const AssetClassesTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "accounting.assetClasses": "Full" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.AssetClasses.Full)
+            }
             destructive
             onClick={() => {
               setSelectedClass(row);

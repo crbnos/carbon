@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -17,7 +18,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.noQuoteReasons": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Sales.NoQuoteReasons.View
+  );
 
   const { id } = params;
   if (!id) throw notFound("id not found");
@@ -43,9 +47,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "sales.noQuoteReasons": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.NoQuoteReasons.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(noQuoteReasonValidator).validate(formData);

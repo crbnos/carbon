@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import type {
   OnshapePropertyValue,
   PartPlan,
@@ -59,9 +60,10 @@ const ITEM_COLUMNS =
 
 /** Plan a part push without writing; the apply makes no Onshape call. */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await authorizePanel(request, {
-    "parts.parts": "Edit"
-  });
+  const { client, companyId, userId } = await authorizePanel(
+    request,
+    Permissions.Parts.Parts.Edit
+  );
 
   const parsed = payloadSchema.safeParse(
     await request.json().catch(() => null)

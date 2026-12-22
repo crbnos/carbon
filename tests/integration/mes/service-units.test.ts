@@ -10,6 +10,7 @@ import { loader as serviceUnits } from "@mes/routes/api+/service-units";
 import { action as newServiceJob } from "@mes/routes/x+/service.new";
 import { USER } from "@tests/helpers/company";
 import { createRental, type Rental } from "@tests/helpers/rental";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 
@@ -76,11 +77,7 @@ async function serialOf(f: Rental, trackedEntityId: string) {
 async function lookUp(headers: Record<string, string>, serial: string) {
   const url = new URL("http://mes.test/api/service-units");
   url.searchParams.set("serial", serial);
-  return serviceUnits({
-    request: new Request(url, { headers }),
-    params: {},
-    context: {}
-  } as unknown as Parameters<typeof serviceUnits>[0]);
+  return callRoute(serviceUnits, new Request(url, { headers }));
 }
 
 /** Posts New Job: a redirect when it opened, else the toast it shows. */
@@ -98,15 +95,15 @@ async function openJob(
   // The MES session's user context: only the location is read.
   const context = { get: () => ({ locationId: f.locationId }) };
   try {
-    const result = await newServiceJob({
-      request: new Request("http://mes.test/x/service/new", {
+    const result = await callRoute(
+      newServiceJob,
+      new Request("http://mes.test/x/service/new", {
         method: "POST",
         headers,
         body
       }),
-      params: {},
-      context
-    } as unknown as Parameters<typeof newServiceJob>[0]);
+      { context }
+    );
     return { opened: false as const, toast: await toast(result) };
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;

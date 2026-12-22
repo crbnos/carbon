@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, RecordOutlet, VStack } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -49,7 +50,7 @@ export default function AssetClassesRoute() {
         infinite={infinite}
         taxDepreciationEnabled={taxDepreciationEnabled}
         primaryAction={
-          permissions.has({ "accounting.assetClasses": "Create" }) && (
+          permissions.has(Permissions.Accounting.AssetClasses.Create) && (
             <NewAction label={t`Add Asset Class`} to={path.to.newAssetClass}>
               <Button
                 leftIcon={<LuCirclePlus />}

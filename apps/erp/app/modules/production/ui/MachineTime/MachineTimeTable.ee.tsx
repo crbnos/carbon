@@ -30,8 +30,8 @@ import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { useUrlParams } from "~/hooks";
 import { useCompanyTimeZone } from "~/hooks/useCompanyTimeZone";
+import type { getUnattributedMachineTimes } from "~/modules/production/production.service";
 import { path } from "~/utils/path";
-import type { getUnattributedMachineTimes } from "../../production.service";
 
 export type UnattributedMachineTime = NonNullable<
   Awaited<ReturnType<typeof getUnattributedMachineTimes>>["data"]

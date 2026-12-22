@@ -23,15 +23,16 @@ import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { exportOnlyColumn } from "~/components/Table/utils";
 import { useBaseCurrency, useQuantityFormatter } from "~/hooks";
-import { jobStatus } from "~/modules/production/production.models";
-import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
-import { path } from "~/utils/path";
 import {
   type ProductionReportJob,
   wipMovementColumns,
   wipMovements,
   type productionJobOptions
-} from "../../../accounting.utils";
+} from "~/modules/accounting/accounting.utils";
+import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
+import { jobStatus } from "~/modules/production/production.models";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
+import { path } from "~/utils/path";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
 import { productionExport } from "./closeReportLinks";
@@ -65,6 +66,7 @@ const ProductionJobsTable = memo(
     const movementLabels = useWipMovementLabels();
     const itemLink = useItemLink();
     const pageViews = useReportViews(views);
+    const canReadLines = useCanReadLedger();
 
     const columns = useMemo<ColumnDef<ProductionReportJob>[]>(() => {
       const balance = (
@@ -212,6 +214,9 @@ const ProductionJobsTable = memo(
               if (value === 0) {
                 return <span className="text-muted-foreground">—</span>;
               }
+              if (!canReadLines) {
+                return <Money value={value} currency={baseCurrency} />;
+              }
               return (
                 <AmountLink
                   value={value}
@@ -278,7 +283,8 @@ const ProductionJobsTable = memo(
       movementLabels,
       itemLink,
       options,
-      linkTo
+      linkTo,
+      canReadLines
     ]);
 
     return (

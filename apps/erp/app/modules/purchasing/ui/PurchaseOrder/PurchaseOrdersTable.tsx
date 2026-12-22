@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLoaderQuery } from "@carbon/query";
 import {
   BarProgress,
@@ -505,7 +506,9 @@ const PurchaseOrdersTable = memo(
             <DropdownMenuGroup>
               <DropdownMenuItem
                 disabled={
-                  !permissions.has({ "purchasing.purchaseOrders": "Edit" }) ||
+                  !permissions.has(
+                    Permissions.Purchasing.PurchaseOrders.Edit
+                  ) ||
                   // Every matching row: the server approves the orders the
                   // user may and skips the rest.
                   (!scope?.allMatching &&
@@ -529,7 +532,9 @@ const PurchaseOrdersTable = memo(
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={
-                  !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
+                  !permissions.has(
+                    Permissions.Purchasing.PurchaseOrders.Full
+                  ) ||
                   // Every matching row: the server deletes the Draft and
                   // Planned orders and skips the rest.
                   (!scope?.allMatching &&
@@ -557,7 +562,9 @@ const PurchaseOrdersTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "purchasing.purchaseOrders": "View" })}
+            disabled={
+              !permissions.has(Permissions.Purchasing.PurchaseOrders.View)
+            }
             onClick={() => edit(row)}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -567,7 +574,7 @@ const PurchaseOrdersTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.duplicate}
             disabled={
-              !permissions.has({ "purchasing.purchaseOrders": "Create" }) ||
+              !permissions.has(Permissions.Purchasing.PurchaseOrders.Create) ||
               !row.id
             }
             onClick={() => {
@@ -586,7 +593,7 @@ const PurchaseOrdersTable = memo(
             disabled={
               !row.id ||
               !["Draft", "Planned"].includes(row.status ?? "") ||
-              !permissions.has({ "purchasing.purchaseOrders": "Edit" })
+              !permissions.has(Permissions.Purchasing.PurchaseOrders.Edit)
             }
             onClick={() => {
               if (!row.id) return;
@@ -602,7 +609,7 @@ const PurchaseOrdersTable = memo(
             disabled={
               !["To Receive", "To Receive and Invoice"].includes(
                 row.status ?? ""
-              ) || !permissions.has({ "inventory.receipts": "Edit" })
+              ) || !permissions.has(Permissions.Inventory.Receipts.Edit)
             }
             onClick={() => {
               receive(row);
@@ -614,7 +621,7 @@ const PurchaseOrdersTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
+              !permissions.has(Permissions.Purchasing.PurchaseOrders.Full) ||
               !["Draft", "Planned"].includes(row.status ?? "")
             }
             destructive
@@ -661,7 +668,7 @@ const PurchaseOrdersTable = memo(
             updatedAt: false
           }}
           primaryAction={
-            permissions.has({ "purchasing.purchaseOrders": "Create" }) && (
+            permissions.has(Permissions.Purchasing.PurchaseOrders.Create) && (
               <New label={t`Purchase Order`} to={path.to.newPurchaseOrder} />
             )
           }

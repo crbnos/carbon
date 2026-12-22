@@ -6,7 +6,7 @@ import { Button, HStack, VStack } from "@carbon/react";
 import { Plural, Trans } from "@lingui/react/macro";
 import { LuLoaderCircle } from "react-icons/lu";
 import { DateTime } from "~/components";
-import { totalScopeRows } from "../../settings.utils";
+import { totalScopeRows } from "~/modules/settings/settings.utils";
 import { ExcludedRowsInfo } from "./ExcludedRowsInfo";
 
 export type RestoreRun = {

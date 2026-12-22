@@ -177,7 +177,7 @@ test("a future date, a date before the cutover and a caller without Edit on Jour
     [
       issued,
       as.apiKey({ "invoicing.purchaseInvoices": "all" }),
-      /Edit on Journal Entries/i
+      /Journal Entries: Update/
     ]
   ] as const) {
     const result = await postPurchaseInvoice(caller, {
@@ -300,7 +300,7 @@ test("with the fallback, a caller without Edit on Journal Entries posts today an
     postingDate: company.today,
     refusedDate: {
       rule: "permission",
-      reason: expect.stringMatching(/Edit on Journal Entries/)
+      reason: expect.stringMatching(/Journal Entries: Update/)
     }
   });
   expect((await posted(company, invoiceId)).invoice).toEqual({
@@ -713,7 +713,7 @@ test("a move is refused for the day the invoice is already on, a date before the
   await refused(
     as.apiKey({ "invoicing.purchaseInvoices": "all" }),
     issued,
-    /Edit on Journal Entries/i
+    /Journal Entries: Update/
   );
   await receiveStock(company, invoiceId);
   await refused(caller, issued, /receives stock posts today/);

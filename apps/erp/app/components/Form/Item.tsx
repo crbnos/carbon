@@ -34,6 +34,8 @@ import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuFilter, LuTriangleAlert } from "react-icons/lu";
+import { MethodItemTypeIcon } from "~/components/Icons";
+import { ItemLifecycleBadge } from "~/components/ItemLifecycleBadge";
 import { useDrawerItem } from "~/hooks";
 import ConsumableForm from "~/modules/items/ui/Consumables/ConsumableForm";
 import MaterialForm from "~/modules/items/ui/Materials/MaterialForm";
@@ -45,8 +47,6 @@ import type { ItemType, MethodItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { latestRevisionByReadableId } from "~/stores/items";
 import { path } from "~/utils/path";
-import { MethodItemTypeIcon } from "../Icons";
-import { ItemLifecycleBadge } from "../ItemLifecycleBadge";
 import type { EntityKey } from "./emptyStates";
 import { useEmptyState } from "./emptyStates";
 

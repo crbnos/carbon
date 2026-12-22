@@ -41,7 +41,7 @@ export const instrumentations = createTracing({
   // code (`trigger`) and must not pull in the tracing SDK.
   spanProcessors: [new InngestSpanProcessor(inngest)]
 });
-scheduleInngestSelfSync();
+scheduleInngestSelfSync((event) => inngest.send(event));
 
 // Feature flags: every process reads the shared copy in Redis and syncs it in
 // the background. Until the first document loads, each flag answers its
@@ -57,8 +57,7 @@ export const streamTimeout = 60_000;
 // hardening) is still this safe subset — object-src 'none' (no plugins),
 // base-uri 'self', frame-ancestors 'self' (no cross-origin framing while still
 // allowing same-origin embeds like previews). The strict nonce policy runs
-// report-only beside it until its reports are clean
-// (.ai/plans/2026-09-28-csp-csrf.md).
+// report-only beside it until its reports are clean.
 const BASELINE_CSP_DIRECTIVES = [
   "object-src 'none'",
   "base-uri 'self'",

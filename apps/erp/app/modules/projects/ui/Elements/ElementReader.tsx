@@ -10,19 +10,19 @@ import { createElement, useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Empty } from "~/components";
 import { useQuantityFormatter } from "~/hooks";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import type {
   ElementVerification,
   RequirementStatus,
   TestCaseVerdict
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import {
   buildReaderOutline,
   formatAllocation,
   formatRequirementTarget
-} from "../../projects.models";
-import type { ProjectElementListItem } from "../../projects.service";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementListItem } from "~/modules/projects/projects.service";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import { ElementTypeIcon, useElementTypeLabels } from "./ElementTypeIcon";
 import { VerificationStatus } from "./VerificationStatus";
 

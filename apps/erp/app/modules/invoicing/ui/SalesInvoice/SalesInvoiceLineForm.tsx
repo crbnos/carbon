@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
@@ -79,16 +80,16 @@ import {
   useUser
 } from "~/hooks";
 import { salesInvoiceLineValidator } from "~/modules/invoicing/invoicing.models";
+import {
+  isItemlessServiceLine,
+  isSalesInvoiceLocked
+} from "~/modules/invoicing/invoicing.models";
 import type { SalesInvoice } from "~/modules/invoicing/types";
+import { ChangeInvoiceLineAccount } from "~/modules/invoicing/ui/InvoiceLineAccount/ChangeInvoiceLineAccount";
 import { itemType, methodType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import {
-  isItemlessServiceLine,
-  isSalesInvoiceLocked
-} from "../../invoicing.models";
-import { ChangeInvoiceLineAccount } from "../InvoiceLineAccount/ChangeInvoiceLineAccount";
 import ContractInvoiceLineSource from "./ContractInvoiceLineSource";
 import RentalInvoiceLineSummary from "./RentalInvoiceLineSummary";
 
@@ -187,10 +188,12 @@ const SalesInvoiceItemLineForm = ({
     !["Draft", "Pending", "Voided"].includes(
       routeData?.salesInvoice?.status ?? ""
     ) &&
-    permissions.has({
-      "invoicing.salesInvoices": "Edit",
-      "accounting.journalEntries": "Edit"
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Invoicing.SalesInvoices.Edit,
+        Permissions.Accounting.JournalEntries.Edit
+      )
+    );
 
   // A Service line with no item is a service job's labor or fixed price
   // line: no item, no method and no location, only its description, quantity,
@@ -339,8 +342,8 @@ const SalesInvoiceItemLineForm = ({
     : hasInvalidMethodType
       ? true
       : isEditing
-        ? !permissions.has({ "invoicing.salesInvoices": "Edit" })
-        : !permissions.has({ "invoicing.salesInvoices": "Create" });
+        ? !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
+        : !permissions.has(Permissions.Invoicing.SalesInvoices.Create);
 
   const onTypeChange = (t: ItemType | "Item") => {
     if (t === itemFilter) return;

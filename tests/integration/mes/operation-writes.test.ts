@@ -9,6 +9,7 @@
 // posted.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
+import { action as eventRoute } from "@mes/routes/x+/event";
 import {
   completeOperationQuantity,
   scrapOperationQuantity
@@ -32,6 +33,9 @@ import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { holdUnits, raiseIssue } from "@tests/helpers/job-unit-hold";
 import { addActivity, mesFloor } from "@tests/helpers/mes-floor";
+import { callRoute } from "@tests/helpers/route";
+import { employeeSession } from "@tests/helpers/session";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -68,14 +72,27 @@ async function toast(response: unknown) {
 }
 
 async function setUp(client: Client, company: Company, floor: Floor) {
-  const posts: { name: string; input: Record<string, unknown> }[] = [];
+  // A client of its own, so each posting shows whether it ran as the operator
+  // (`client`) or as the system: a wrong one either half-applies or skips a gate.
+  const serviceRole = getTestServiceRoleClient();
+  const posts: {
+    name: string;
+    as: "caller" | "system" | "other";
+    input: Record<string, unknown>;
+  }[] = [];
   const numbered: string[] = [];
   const post = async (
     name: string,
-    _caller: unknown,
+    caller: { client: unknown },
     input: Record<string, unknown>
   ) => {
-    posts.push({ name, input });
+    const as =
+      caller.client === serviceRole
+        ? "system"
+        : caller.client === client
+          ? "caller"
+          : "other";
+    posts.push({ name, as, input });
     return { data: {}, error: null };
   };
   const step = { id: `${company.prefix}-step` };
@@ -97,18 +114,17 @@ async function setUp(client: Client, company: Company, floor: Floor) {
     ...floor,
     op: floor.operationId,
     stepId: step.id,
-    caller: { companyId: company.companyId, userId: USER },
+    caller: { companyId: company.companyId, userId: USER, client },
     /** What the ERP was asked to post. */
     posts,
     /** The units numbered on first touch. */
     numbered,
     deps: {
       client,
-      serviceRole: client,
+      serviceRole,
       post: post as never,
       db: () => company.db,
       permitted: async () => true,
-      requireMachinePermission: async () => undefined,
       numberUnit: async ({ trackedEntityId }: { trackedEntityId: string }) => {
         numbered.push(trackedEntityId);
       }
@@ -232,6 +248,7 @@ test("a kanban Complete scan completes the unit the screen held", async ({
   expect(scene.posts).toEqual([
     {
       name: "issue",
+      as: "system",
       input: {
         type: "jobOperationSerialComplete",
         quantity: 1,
@@ -292,6 +309,29 @@ test("a kanban Complete scan skips a unit on hold for the next unit", async ({
   await end(scene);
   expect(scene.posts.map(({ input }) => input.trackedEntityId)).toEqual([
     scene.unit(3)
+  ]);
+});
+
+// The card is gated on Complete; closing the operation is a Finish too.
+test("a kanban Complete scan that reaches the target completes the last unit under the Complete gate alone", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, {
+    later: false,
+    done: [],
+    quantity: 1
+  });
+  await end(scene, `?trackedEntityId=${scene.unit(1)}`);
+  expect(scene.posts).toMatchObject([
+    {
+      name: "issue",
+      as: "system",
+      input: {
+        type: "jobOperationSerialComplete",
+        trackedEntityId: scene.unit(1)
+      }
+    }
   ]);
 });
 
@@ -381,16 +421,19 @@ test("a kanban Start scan starts no timer on a unit on hold", async ({
   expect(location(thrown)).toContain(`/x/operation/${op}`);
 });
 
-const start = ({ deps, caller, op }: Scene, fields = {}) =>
-  productionEventAction(deps, {
-    ...caller,
-    request: form({
-      jobOperationId: op,
-      action: "Start",
-      type: "Labor",
-      ...fields
-    })
+const start = async ({ deps, caller, op }: Scene, fields = {}) => {
+  const request = form({
+    jobOperationId: op,
+    action: "Start",
+    type: "Labor",
+    ...fields
   });
+  return productionEventAction(deps, {
+    ...caller,
+    request,
+    formData: await request.formData()
+  });
+};
 
 test("Start runs a later operation's timer on no unit when none was picked", async ({
   client,
@@ -447,6 +490,37 @@ test("Start runs no timer on a unit of another job", async ({
   expect(await toast(response)).toMatch(/not part of this job/);
 });
 
+// The route's gate is the timer's only page check: the shared timer trusts it.
+test("the event route runs no timer for an operator who cannot create jobs", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  const viewer = await employeeSession(company, [
+    { module: "Production", page: "production.jobs", level: "View" }
+  ]);
+  const url = new URL("/x/event", "http://mes.test");
+  const body = new FormData();
+  body.set("jobOperationId", scene.op);
+  body.set("action", "Start");
+  body.set("type", "Labor");
+  const refusal = await callRoute(
+    eventRoute,
+    new Request(url, {
+      method: "POST",
+      headers: {
+        ...viewer.headers,
+        Referer: `http://mes.test/x/operation/${scene.op}`
+      },
+      body
+    })
+  ).catch((thrown: unknown) => thrown);
+  // Back on the operation screen, not home or the sign-in page.
+  expect((refusal as Response).status).toBe(302);
+  expect(location(refusal)).toBe(`/x/operation/${scene.op}`);
+  expect((await scene.rows()).timers).toEqual([]);
+});
+
 test("Start runs on no unit, and says so, when every unit is done", async ({
   client,
   company
@@ -469,7 +543,6 @@ const complete = (
 ) =>
   completeOperationQuantity(deps, {
     ...caller,
-    permissions: {},
     request: form({ jobOperationId: op, quantity: "1", ...fields })
   });
 
@@ -542,6 +615,7 @@ test("Complete posts the named unit, whatever the form says about tracking", asy
   expect(scene.posts).toMatchObject([
     {
       name: "issue",
+      as: "system",
       input: {
         type: "jobOperationSerialComplete",
         trackedEntityId: scene.unit(2)
@@ -571,6 +645,7 @@ test("Scrap scraps only a named open unit", async ({ client, company }) => {
   expect(scene.posts).toMatchObject([
     {
       name: "issue",
+      as: "caller",
       input: { type: "jobOperationScrap", trackedEntityId: scene.unit(3) }
     }
   ]);
@@ -643,9 +718,40 @@ test("an item sticker scan issues nothing and asks for the unit", async ({
   });
 });
 
+test("a batch sticker scan reports a failed stock read and issues nothing", async ({
+  client,
+  company,
+  transaction
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await company.db
+    .updateTable("jobMaterial")
+    .set({ requiresBatchTracking: true, requiresSerialTracking: false })
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", scene.materialId)
+    .executeTakeFirstOrThrow();
+  // Only the stock reader uses this transaction. The job and its unit still load.
+  await sql`SET LOCAL search_path = pg_catalog`.execute(transaction.db);
+  const answer = await refused(scene, () =>
+    issueScannedItem(
+      scene.caller,
+      {
+        jobOperationId: scene.op,
+        itemId: company.partId,
+        parentTrackedEntityId: scene.unit(2)
+      },
+      { ...scene.deps, db: () => transaction.db }
+    )
+  );
+  expect(answer).toEqual({
+    success: false,
+    message: "Failed to read the lots in stock"
+  });
+});
+
 const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
   issueTravelerUnit(
-    scene.deps.client,
+    scene.deps.serviceRole,
     {
       ...scene.caller,
       trackedEntityId: "part",
@@ -750,6 +856,7 @@ test("Unconsume gives back only what a unit of the operation consumed, from a fi
   expect(scene.posts).toMatchObject([
     {
       name: "issue",
+      as: "caller",
       input: {
         type: "unconsumeTrackedEntities",
         parentTrackedEntityId: unit(1)

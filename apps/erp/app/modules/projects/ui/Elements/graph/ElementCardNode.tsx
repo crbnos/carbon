@@ -15,14 +15,17 @@ import {
 import { Link } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
-import { handleClass } from "~/modules/workflows/ui/Builder/handles";
-import { path } from "~/utils/path";
 import type {
   ProjectElementType,
   ProjectStateGroup
-} from "../../../projects.models";
-import { StateIcon } from "../../Project/StateIcon";
-import { ElementTypeIcon, useElementTypeLabels } from "../ElementTypeIcon";
+} from "~/modules/projects/projects.models";
+import {
+  ElementTypeIcon,
+  useElementTypeLabels
+} from "~/modules/projects/ui/Elements/ElementTypeIcon";
+import { StateIcon } from "~/modules/projects/ui/Project/StateIcon";
+import { handleClass } from "~/modules/workflows/ui/Builder/handles";
+import { path } from "~/utils/path";
 import { CARD_HEIGHT, CARD_WIDTH } from "./tree-layout";
 
 /** The trace link handles show only while the card is hovered. */

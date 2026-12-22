@@ -5,6 +5,7 @@
 // An operator enters one result of an Inspection step that records results
 // by position. The same writer serves the API: `recordInspectionResult`.
 
+import { jobStepRecordPermission } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -54,7 +55,12 @@ const resultEntryValidator = z.object({
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
+  // Writes the result and its step record past RLS: the gate of an operator's
+  // step record (`x+/record.tsx`), the page the ERP's `recordInspectionResult` checks.
+  const { companyId, userId } = await authorize(
+    request,
+    jobStepRecordPermission
+  );
   const form = Object.fromEntries(await request.formData());
   const parsed = resultEntryValidator.safeParse(
     Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ""))

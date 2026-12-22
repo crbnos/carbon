@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getPickLabel } from "@carbon/database/pick-labels";
 import { PickLabelPDF } from "@carbon/documents/pdf";
 import { pickLabelPageSize } from "@carbon/documents/zpl";
@@ -20,9 +21,10 @@ const log = getLogger("mes", "pick-label");
  * for, or 4" x 2" when that size cannot hold one (`pickLabelPageSize`).
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "mes.picking": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Mes.Picking.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

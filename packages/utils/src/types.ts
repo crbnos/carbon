@@ -101,4 +101,5 @@ export interface TrackedActivityAttributes {
   Job?: string;
   Receipt?: string;
   "Work Center"?: string;
+  "Expired Override Reason"?: string;
 }

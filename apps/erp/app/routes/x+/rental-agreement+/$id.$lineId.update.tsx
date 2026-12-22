@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -47,9 +48,10 @@ const isLineField = (field: string): field is LineField =>
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.rentalAgreements": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.RentalAgreements.Edit
+  );
 
   const { id, lineId } = params;
   if (!id || !lineId) {

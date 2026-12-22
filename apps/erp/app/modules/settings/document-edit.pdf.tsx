@@ -5,6 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { type Database, getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DOCUMENT_PDFS } from "@carbon/documents/pdf";
 import type {
   DocumentEdit,
@@ -109,7 +110,7 @@ export async function requireDocumentEditRecord(
   if (!type || !isDocumentEditType(type) || !id) {
     throw new Response("Document not found", { status: 404 });
   }
-  const { client, companyId, companyGroupId } = await authorize(
+  const { client, companyId, companyGroupId, role } = await authorize(
     request,
     documentEditPermissions[type]
   );
@@ -125,7 +126,7 @@ export async function requireDocumentEditRecord(
   }
   if (!record.data) throw new Response("Document not found", { status: 404 });
 
-  return { client, companyGroupId, key, record: record.data };
+  return { client, companyGroupId, role, key, record: record.data };
 }
 
 /**
@@ -155,12 +156,15 @@ export async function templatePreviewProps(
 ): Promise<Record<string, unknown>> {
   const { companyId, documentType, previewId } = args;
   if (previewId) {
-    await authorize(request, {
-      "settings.documentTemplates": "Edit",
-      ...(isDocumentEditType(documentType)
-        ? documentEditPermissions[documentType]
-        : {})
-    });
+    await authorize(
+      request,
+      Permissions.all(
+        Permissions.Settings.DocumentTemplates.Edit,
+        isDocumentEditType(documentType)
+          ? documentEditPermissions[documentType]
+          : {}
+      )
+    );
   }
   const [companyFormats, real] = await Promise.all([
     getCompanyFormats(client, companyId),
@@ -212,6 +216,7 @@ interface DocumentEditPrinter {
       documentId: string;
       companyId: string;
       companyGroupId: string;
+      role: Database["public"]["Enums"]["role"] | null;
       edit: DocumentEdit | null;
       valueCollector?: ValueCollector;
     }
@@ -567,9 +572,13 @@ const DOCUMENT_EDIT_PRINTERS: Record<DocumentEditType, DocumentEditPrinter> = {
     }
   },
   packingSlip: {
-    render: (client, { documentId: id, companyId, edit, valueCollector }) =>
+    render: (
+      client,
+      { documentId: id, companyId, role, edit, valueCollector }
+    ) =>
       renderPackingSlip({
         client,
+        role,
         serviceRole: getCarbonServiceRole(),
         companyId,
         shipmentId: id,
@@ -693,6 +702,7 @@ export async function renderDocumentWithEdit(
     documentId: string;
     companyId: string;
     companyGroupId: string;
+    role: Database["public"]["Enums"]["role"] | null;
     edit: DocumentEdit | null;
     valueCollector?: ValueCollector;
   }

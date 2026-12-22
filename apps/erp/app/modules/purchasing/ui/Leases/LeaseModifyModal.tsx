@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -29,11 +30,11 @@ import {
   TextArea
 } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   leaseModifyValidator,
   leasePaymentFrequencies
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
+import { path } from "~/utils/path";
 import LeaseJournalPreview from "./LeaseJournalPreview";
 import type {
   Lease,
@@ -299,7 +300,7 @@ const LeaseModifyBody = ({
         </Button>
         <Submit
           isDisabled={
-            !permissions.has({ "purchasing.leases": "Edit" }) ||
+            !permissions.has(Permissions.Purchasing.Leases.Edit) ||
             shortTermTooLong
           }
         >

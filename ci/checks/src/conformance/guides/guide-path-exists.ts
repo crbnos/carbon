@@ -10,7 +10,9 @@ import { loadGuides } from "../../sources/guides";
 // literal ones: a glob, a placeholder (`{name}`, `<id>`, `$id`) or a command
 // is not a file. A path is read from the repo root, then from the guide's own
 // folder (a package guide names `scripts/x.sh`), and a file the root
-// `.gitignore` names is one a build generates. A line that names a path because it must not exist carries
+// `.gitignore` names is one a build generates. `.ai/` itself may be named, a
+// file in it may not: git ignores the folder, so nobody else has the file. A
+// line that names a path because it must not exist carries
 // `<!-- guide-path-exists: absent -->`.
 export const guidePathExists = defineCheck({
   id: "guide-path-exists",
@@ -29,7 +31,7 @@ export const guidePathExists = defineCheck({
   reads: { repo: loadGuides },
   rule() {
     const roots =
-      /^(?:apps|packages|ci|e2e|scripts|docs|contrib|crates|\.claude|\.github)\//;
+      /^(?:apps|packages|ci|e2e|scripts|docs|contrib|crates|\.ai|\.claude|\.github)\//;
     const notLiteral = /[*{}<>$…(\s]/;
 
     return ({ repo }) => {

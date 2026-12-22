@@ -38,7 +38,7 @@ export async function upsertDemandForecasts(
   // run before any write. An empty batch writes nothing and needs no gate.
   const companyId = forecasts[0]?.companyId;
   if (companyId) {
-    await requireEntitlement(client, companyId, "FORECAST");
+    await requireEntitlement(companyId, "FORECAST");
   }
 
   // Delete existing forecasts with 0 quantity, upsert others
@@ -96,7 +96,7 @@ export async function deleteDemandForecasts(
 ) {
   const { itemId, locationId, companyId, futurePeriodIds } = params;
 
-  await requireEntitlement(client, companyId, "FORECAST");
+  await requireEntitlement(companyId, "FORECAST");
 
   const result = await client
     .from("demandForecast")
@@ -128,7 +128,7 @@ export async function upsertDemandProjections(
   // run before any write. An empty batch writes nothing and needs no gate.
   const companyId = forecasts[0]?.companyId;
   if (companyId) {
-    await requireEntitlement(client, companyId, "FORECAST");
+    await requireEntitlement(companyId, "FORECAST");
   }
 
   // Delete existing forecasts with 0 quantity, upsert others
@@ -186,7 +186,7 @@ export async function deleteDemandProjections(
 ) {
   const { itemId, locationId, companyId, futurePeriodIds } = params;
 
-  await requireEntitlement(client, companyId, "FORECAST");
+  await requireEntitlement(companyId, "FORECAST");
 
   const result = await client
     .from("demandProjection")

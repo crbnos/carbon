@@ -6,6 +6,7 @@ import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { toDocumentAmount } from "@carbon/database/accounting-currency";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -55,9 +56,10 @@ export const meta = newRecordMeta("Payment");
  *   financingRequestId -> the contract financing request the payment receives
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "invoicing.payments": "Create"
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Invoicing.Payments.Create
+  );
 
   const url = new URL(request.url);
   const customerId = url.searchParams.get("customerId");
@@ -192,9 +194,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action(args: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(args.request, {
-    "invoicing.payments": "Create"
-  });
+  const { client, companyId } = await authorize(
+    args.request,
+    Permissions.Invoicing.Payments.Create
+  );
   const input = await validator(paymentValidator).request(args);
   if ("invalid" in input) return input.invalid;
   // `createPayment` refuses the same deposit; checked here too so only that
@@ -211,7 +214,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.invoicing.createPayment({
     ...input.data,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     // Set by the loader, so the action can seed applications without
     // reading the URL again.
     seedInvoiceIds: String(formData.get("seedInvoiceIds") ?? "")

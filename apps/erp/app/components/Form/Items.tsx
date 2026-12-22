@@ -16,6 +16,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useRef, useState } from "react";
+import { MethodItemTypeIcon } from "~/components/Icons";
 import { useDrawerItem } from "~/hooks";
 import ConsumableForm from "~/modules/items/ui/Consumables/ConsumableForm";
 import MaterialForm from "~/modules/items/ui/Materials/MaterialForm";
@@ -25,7 +26,6 @@ import ToolForm from "~/modules/items/ui/Tools/ToolForm";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
-import { MethodItemTypeIcon } from "../Icons";
 import { useEmptyState } from "./emptyStates";
 
 type ItemsSelectProps = Omit<CreatableMultiSelectProps, "options">;

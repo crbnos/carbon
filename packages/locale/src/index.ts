@@ -11,4 +11,4 @@ export {
   resolveLanguage,
   supportedLanguages
 } from "./config";
-export { LocaleProvider } from "./i18n";
+export { createI18n, LocaleProvider } from "./i18n";

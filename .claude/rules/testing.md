@@ -17,7 +17,7 @@ Applies when you write, review or delete a test, and when you decide whether a t
 2. What is the seam? One of the homes below. Not a private helper, not the call shape between two of our modules.
 3. Where do the expected values come from? A worked example, a literal computed by hand, the spec, or an identity that must hold (debits = credits). Never the formula the code uses.
 
-If you cannot answer all three, the test is a scratch proof. Keep it in your scratchpad or `.ai/runs/`, not the repo.
+If you cannot answer all three, the test is a scratch proof. Keep it in your scratchpad or `.ai/`, which is git-ignored.
 
 ## Where a check lives
 
@@ -79,7 +79,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Mark a test that creates or drops a trigger or policy `ALONE` in `tests/vitest.config.ts`.
 - Put what Postgres alone decides, row-level security above all, in `tests/integration/sql/*.test.sql`. A row it looks up belongs in `tests/integration/sql/setup.sql` or in the test.
 - Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the stack reads) to `forceRerunTriggers` in `tests/vitest.config.ts`.
-- Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack. The stack's Postgres starts from a snapshot image of the migrated database, built when a migration, the authz rules or `init.sql` change; CI saves it from main (`.github/workflows/test-snapshot.yml`) and `crbn test --snapshot` builds it alone. On a pull request, CI posts the run's summary as one comment, edited by each run (`.github/workflows/integration-tests.yml`); the run's page lists every test.
+- Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack. The stack's Postgres starts from a chain of snapshot images (`packages/dev/src/services/test-snapshot.ts`): a new migration rebuilds only the last; `crbn test --snapshot` builds them alone. On a pull request, CI posts the run's summary as one comment, edited by each run (`.github/workflows/integration-tests.yml`); the run's page lists every test.
 - Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS the browsers run on the Mac, which has a GPU; elsewhere in Playwright's image. Runs take turns on a machine (`takeMachineLock`) and size their workers to it (`getWorkerConcurrency`); `--workers` overrides. CI builds the apps once per run, or takes the build of the same files from the Actions cache, and its test machines start it with `--built` and run the test files dealt to each by their last times (`dealFiles`, `.github/workflows/browser-tests.yml`).
 
 ## Never
@@ -106,10 +106,10 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 
 - `test-reads-source`: no test reads `.sql`, `.ts` or `.tsx` text.
 - `test-mocks-own-module`: no `vi.mock` of a relative or `~/` path, a `@carbon/*` package, or an unresolved package.
-- `database-tests-home`: a test that needs a database lives in `tests/integration`.
-- `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
-- `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
-- `unit-test-no-database`: a test or `*-test-fixture.ts` beside the code builds no database client, real or faked, nor reads `DATABASE_URL`.
+- `carbon/database-tests-home`: a test that needs a database lives in `tests/integration`.
+- `carbon/no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
+- `carbon/test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
+- `carbon/unit-test-no-database`: a test or `*-test-fixture.ts` beside the code builds no database client, real or faked, nor reads `DATABASE_URL`.
 - `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
 ## Copy from

@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { activeJobStatuses } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
 import {
@@ -386,7 +387,9 @@ const WorkCentersTable = memo(
           </MenuItem>
           {row.active ? (
             <MenuItem
-              disabled={!permissions.has({ "resources.workCenters": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Resources.WorkCenters.Full)
+              }
               onClick={() => onDeactivate(row)}
             >
               <MenuIcon icon={<LuPower />} />
@@ -394,7 +397,9 @@ const WorkCentersTable = memo(
             </MenuItem>
           ) : (
             <MenuItem
-              disabled={!permissions.has({ "resources.workCenters": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Resources.WorkCenters.Full)
+              }
               onClick={() => onActivate(row)}
             >
               <MenuIcon icon={<LuCheck />} />
@@ -404,7 +409,7 @@ const WorkCentersTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "resources.workCenters": "Full" })}
+            disabled={!permissions.has(Permissions.Resources.WorkCenters.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteWorkCenter(row.id!)}?${params?.toString()}`
@@ -436,7 +441,7 @@ const WorkCentersTable = memo(
             }
           ]}
           primaryAction={
-            permissions.has({ "resources.workCenters": "Edit" }) && (
+            permissions.has(Permissions.Resources.WorkCenters.Edit) && (
               <New label={t`Work Center`} to={`new?${params.toString()}`} />
             )
           }

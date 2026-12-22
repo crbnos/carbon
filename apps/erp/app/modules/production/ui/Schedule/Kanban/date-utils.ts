@@ -7,7 +7,7 @@ import {
   getDueDateForColumn,
   isDateColumnId,
   isDateColumnSentinel
-} from "../../../production.models";
+} from "~/modules/production/production.models";
 
 export { getDueDateForColumn, isDateColumnId, isDateColumnSentinel };
 

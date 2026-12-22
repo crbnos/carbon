@@ -9,7 +9,7 @@ import {
   LuTriangleAlert,
   LuWrench
 } from "react-icons/lu";
-import type { maintenanceSeverity } from "../../resources.models";
+import type { maintenanceSeverity } from "~/modules/resources/resources.models";
 
 type MaintenanceSeverityProps = {
   severity?: (typeof maintenanceSeverity)[number] | null;

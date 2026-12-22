@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// // Scanning units into a Draft inventory count: each row of the spec's scan
-// table (.ai/specs/implemented/2026-10-30-inventory-count-tracked-units.md).
+// Scanning units into a Draft inventory count: what each kind of scan does to
+// the count.
 
 import {
   createCompany,

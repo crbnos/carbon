@@ -10,8 +10,8 @@ import AddressAutocomplete from "~/components/Form/AddressAutocomplete";
 import { useRouteData } from "~/hooks";
 import { subsidiaryValidator } from "~/modules/settings/settings.models";
 import type { BaseCurrencyChange, Company } from "~/modules/settings/types";
+import { BaseCurrencyField } from "~/modules/settings/ui/Company/BaseCurrencyField";
 import { path } from "~/utils/path";
-import { BaseCurrencyField } from "../Company/BaseCurrencyField";
 
 type CompanyFormProps = {
   company: z.infer<typeof subsidiaryValidator>;

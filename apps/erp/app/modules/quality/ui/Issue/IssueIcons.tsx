@@ -11,7 +11,7 @@ import { MediumPriorityIcon } from "~/assets/icons/MediumPriorityIcon";
 import type {
   nonConformancePriority,
   nonConformanceSource
-} from "../../quality.models";
+} from "~/modules/quality/quality.models";
 
 export function getPriorityIcon(
   priority: (typeof nonConformancePriority)[number],

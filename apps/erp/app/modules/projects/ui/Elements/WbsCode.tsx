@@ -5,7 +5,7 @@
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuPin, LuTriangleAlert } from "react-icons/lu";
-import type { ElementWbsCode } from "../../projects.models";
+import type { ElementWbsCode } from "~/modules/projects/projects.models";
 
 /**
  * An element's WBS code in muted tabular figures. A pin marks a code stored

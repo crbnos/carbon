@@ -682,7 +682,7 @@ export const notifyFunction = inngest.createFunction(
     const emailAllowed =
       wantsEmail &&
       (await step.run("check-email-plan", () =>
-        emailNotificationsEnabled(client, payload.companyId)
+        emailNotificationsEnabled(payload.companyId)
       ));
 
     if (wantsEmail && !emailAllowed) {

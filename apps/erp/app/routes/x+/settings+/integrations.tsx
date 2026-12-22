@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   integrations as availableIntegrations,
   getIntegrationIdsByRole,
@@ -30,9 +31,10 @@ export const config = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, email, userId } = await authorize(request, {
-    "settings.integrations": "View"
-  });
+  const { client, companyId, email, userId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.View
+  );
 
   const integrations = await getIntegrationsWithHealth(client, companyId);
   if (integrations.error) {

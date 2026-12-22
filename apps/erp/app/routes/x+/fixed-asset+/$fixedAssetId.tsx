@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import {
   Badge,
@@ -51,9 +52,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.asset?.fixedAssetId, "Fixed Asset");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "accounting.assets": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Accounting.Assets.View
+  );
 
   const { fixedAssetId } = params;
   if (!fixedAssetId) throw new Error("Could not find fixedAssetId");

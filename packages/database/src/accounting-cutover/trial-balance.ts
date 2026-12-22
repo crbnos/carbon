@@ -2,10 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The prior system's trial balance and Migration Clearing
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 3, steps 4
-// and 5): the Draft opening journal the wizard keeps, everything the opening
-// journal is built from, and Migration Clearing per control account.
+// The prior system's trial balance and Migration Clearing: the Draft
+// opening journal the wizard keeps, everything the opening journal is built
+// from, and Migration Clearing per control account.
 
 import { sql } from "kysely";
 import { nanoid } from "nanoid";

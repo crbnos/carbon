@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createServiceContext } from "@carbon/api/service-fn.server";
+import { Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import type {
   PeriodCloseTaskRow,
@@ -14,6 +16,7 @@ import {
   earnedValueClosedCheck,
   evaluateCloseChecklist,
   periodRunChecks,
+  refusal,
   shippedNotInvoicedCheck
 } from "./accounting.service";
 import {
@@ -175,6 +178,39 @@ describe("periodPostingRefusal", () => {
       expect(periodPostingRefusal(status, source)).toBe(refusal);
     }
   );
+});
+
+describe("refusal", () => {
+  const ctx = createServiceContext({
+    actor: { type: "user", role: "employee", userId: "u1", permissions: {} },
+    company: { id: "C1", groupId: "G1" },
+    caller: {} as never,
+    system: () => ({}) as never,
+    pg: () => ({}) as never,
+    kv: () => ({}) as never
+  });
+
+  it("keeps a building block's own message as a rule refusal", () => {
+    expect(
+      refusal(ctx, new Error("Only open periods can be locked"), "Failed")
+    ).toMatchObject({
+      category: "rule",
+      message: "Only open periods can be locked"
+    });
+  });
+
+  // A person refused for a missing page must be told which page to ask for.
+  it("returns an access refusal as it is, naming the pages it needs", () => {
+    const forbidden = ctx.lacks(Permissions.Accounting.JournalEntries.View);
+    expect(refusal(ctx, forbidden, "Failed")).toBe(forbidden);
+    expect(forbidden?.reason).toEqual({
+      code: "needsAccess",
+      values: {
+        pages: [{ page: "accounting.journalEntries", level: "View" }],
+        match: "all"
+      }
+    });
+  });
 });
 
 describe("closeTaskChangeRefusal", () => {

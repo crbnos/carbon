@@ -4,15 +4,17 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { saveJournalLineDimensions } from "~/modules/accounting/accounting.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "accounting.journalEntries": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Accounting.JournalEntries.Edit
+  );
 
   const { journalLineId } = params;
   if (!journalLineId) throw new Error("Could not find journalLineId");

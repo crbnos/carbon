@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Combobox, Radios, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -137,7 +138,7 @@ export function DimensionMapping({
     onSuccess: () => toast.success(t`Updated dimension sync settings`)
   });
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "settings.integrations": "Edit" });
+  const canUpdate = permissions.has(Permissions.Settings.Integrations.Edit);
   const [showMatchDrawer, setShowMatchDrawer] = useState(false);
 
   const nextKeyRef = useRef(slots.length);

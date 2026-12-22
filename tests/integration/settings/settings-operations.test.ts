@@ -7,6 +7,8 @@
 // rows. The writes a page makes past RLS are in settings-scoping.test.ts, and
 // one record's custom fields in record-custom-fields.test.ts.
 
+import { Permissions } from "@carbon/database/access";
+import { redis } from "@carbon/kv";
 import {
   BUILT_IN_SECTION_IDS,
   DEFAULT_DOCUMENT_SETTINGS,
@@ -35,7 +37,7 @@ import {
 } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
-import { describe } from "vitest";
+import { describe, vi } from "vitest";
 import * as settings from "~/modules/settings/settings.server";
 import { DataType } from "~/modules/shared/types";
 
@@ -485,7 +487,7 @@ describe("a printer route", () => {
     // A caller RLS refuses the delete, without an error.
     await settings.removePrinterRoute(
       as.employee(PRINTING, {
-        caller: await keyCaller(company, { "settings.printing": "View" })
+        caller: await keyCaller(company, Permissions.Settings.Printing.View)
       }),
       { id }
     );
@@ -1230,6 +1232,41 @@ describe("a custom field definition", () => {
       listOptions: ["Red", "Blue"],
       tags: []
     });
+  });
+
+  // The cached schema has no expiry: one read while the save waits must not
+  // outlive it.
+  test("saved while a page reads it leaves no old schema in the cache", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const id = await definition(company);
+    const key = `customFields:${company.companyId}::`;
+    const holder = await connect();
+    const saves: ReturnType<typeof settings.updateCustomField>[] = [];
+    await holder.transaction().execute(async (trx) => {
+      await sql`SELECT 1 FROM "customField" WHERE "id" = ${id} FOR UPDATE`.execute(
+        trx
+      );
+      saves.push(
+        settings.updateCustomField(as.employee(FIELDS), { id, name: "Hue" })
+      );
+      await vi.waitUntil(
+        async () => {
+          await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
+          const waiting = await sql`
+            SELECT 1 FROM pg_stat_activity
+            WHERE pg_backend_pid() = ANY(pg_blocking_pids("pid"))`.execute(trx);
+          return waiting.rows.length === 1;
+        },
+        { timeout: 15_000, interval: 25 }
+      );
+      await redis.set(key, "[]");
+    });
+
+    expect(await saves[0]).toBeOk({ id });
+    expect(await redis.get(key)).toBeNull();
   });
 
   test("of another company is neither changed nor deleted", async ({

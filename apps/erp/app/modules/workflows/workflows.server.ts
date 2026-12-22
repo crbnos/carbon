@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { CURRENT_DEFINITION_FORMAT_VERSION } from "@carbon/ee/workflows";
+import { InternalError } from "@carbon/errors";
 import { z } from "zod";
 import { createNode, TRIGGER_POSITION } from "./ui/Builder/graph";
 import * as service from "./workflows.service";
@@ -24,7 +25,7 @@ export const createWorkflow = defineServiceFn({
     name: z.string().trim().min(1),
     description: z.string().optional()
   }),
-  permission: { "workflows.workflows": "Create" },
+  permission: Permissions.Workflows.Workflows.Create,
 
   async run(ctx, { name, description }) {
     const gated = await service.refuseUnlessWorkflowsEnabled(ctx);
@@ -40,7 +41,7 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create workflow",
         cause: created.error
       });
@@ -58,7 +59,7 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (version.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create the first workflow version",
         cause: version.error
       });
@@ -80,7 +81,7 @@ export const createWorkflow = defineServiceFn({
  */
 export const deleteWorkflow = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "workflows.workflows": "Full" },
+  permission: Permissions.Workflows.Workflows.Full,
 
   async run(ctx, { id }) {
     const gated = await service.refuseUnlessWorkflowsEnabled(ctx);
@@ -92,7 +93,7 @@ export const deleteWorkflow = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete workflow",
         cause: deleted.error
       });

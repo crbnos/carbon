@@ -17,8 +17,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuCircleAlert, LuInfo, LuTriangleAlert } from "react-icons/lu";
-import type { CompanyBackupSummary } from "../../settings.service";
-import { areaLabel, tableArea } from "../../settings.utils";
+import type { CompanyBackupSummary } from "~/modules/settings/settings.service";
+import { areaLabel, tableArea } from "~/modules/settings/settings.utils";
 import { CONFIRM_WORD, disclosureState } from "./disclosure-state";
 import { formatBackupDate, formatBackupName } from "./format";
 

@@ -27,6 +27,7 @@ import {
 import { mesFloor } from "@tests/helpers/mes-floor";
 import { getTestAnonClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import * as production from "~/modules/production/production.server";
 
 type Client = SupabaseClient<Database>;
 
@@ -189,20 +190,22 @@ const setCompany = (
       .execute()
   );
 
-test("a Machine Start without production.jobs Create is refused before the press, and writes no timer", async ({
+// The page is the caller's gate (`timerStartPermission`), not the timer's.
+test("a Machine Start without production.jobs Create is refused at its gate, and writes no timer", async ({
   company,
-  client
+  client,
+  as
 }) => {
   const workCenterId = await createWorkCenter(company);
   const { operationId } = await readyOperation(company, "1", workCenterId);
   const timer = timerOf(company, client);
 
   expect(
-    await timer.start(
-      { jobOperationId: operationId, type: "Machine" },
-      { permitted: false }
+    await production.startOperationTimer(
+      as.employee({ "production.jobs": ["view", "update"] }),
+      { jobOperationId: operationId, type: "Machine", workCenterId }
     )
-  ).toMatchObject({ ok: false, category: "forbidden" });
+  ).toBeRefused({ category: "forbidden" });
   expect(await timer.timers()).toEqual([]);
 });
 
@@ -477,9 +480,11 @@ test("a batch member is not held to the next job once its batch has time on it",
   ).toMatchObject({ ok: true });
 });
 
-test("a Machine End without production.jobs Edit is refused before the press, and ends nothing", async ({
+// The page is the caller's gate (`timerEndPermission`), not the timer's.
+test("a Machine End without production.jobs Edit is refused at its gate, and ends nothing", async ({
   company,
-  client
+  client,
+  as
 }) => {
   const workCenterId = await createWorkCenter(company);
   const { operationId } = await readyOperation(company, "1", workCenterId);
@@ -490,10 +495,12 @@ test("a Machine End without production.jobs Edit is refused before the press, an
   });
   const timer = timerOf(company, client);
 
-  expect(await timer.end({ eventId }, { permitted: false })).toMatchObject({
-    ok: false,
-    category: "forbidden"
-  });
+  expect(
+    await production.endOperationTimer(
+      as.employee({ "production.jobs": ["view", "create"] }),
+      { productionEventId: eventId }
+    )
+  ).toBeRefused({ category: "forbidden" });
   expect(await timer.timers()).toMatchObject([{ id: eventId, running: true }]);
   expect(timer.posted).toEqual([]);
 });

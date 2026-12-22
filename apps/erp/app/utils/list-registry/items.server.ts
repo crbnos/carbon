@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { anyOf, ITEM_PAGES, Permissions } from "@carbon/database/access";
 import {
   CHANGE_NOTICE_REQUIRED_ACTIONS_PAGING,
   CHANGE_NOTICE_TYPES_PAGING,
@@ -70,7 +70,7 @@ function withItemExport<TRow extends Record<string, unknown>>(
 export const partsList = withItemExport(
   searchList({
     key: "parts",
-    gate: { "parts.parts": "View" },
+    gate: Permissions.Parts.Parts.View,
     paging: PARTS_PAGING,
     service: getParts,
     params: { supplierId: "supplierId" }
@@ -81,7 +81,7 @@ export const partsList = withItemExport(
 export const materialsList = withItemExport(
   searchList({
     key: "materials",
-    gate: { "parts.materials": "View" },
+    gate: Permissions.Parts.Materials.View,
     paging: MATERIALS_PAGING,
     service: getMaterials,
     params: { supplierId: "supplierId" }
@@ -92,7 +92,7 @@ export const materialsList = withItemExport(
 export const toolsList = withItemExport(
   searchList({
     key: "tools",
-    gate: { "parts.tools": "View" },
+    gate: Permissions.Parts.Tools.View,
     paging: TOOLS_PAGING,
     service: getTools,
     params: { supplierId: "supplierId" }
@@ -103,7 +103,7 @@ export const toolsList = withItemExport(
 export const consumablesList = withItemExport(
   searchList({
     key: "consumables",
-    gate: { "parts.consumables": "View" },
+    gate: Permissions.Parts.Consumables.View,
     paging: CONSUMABLES_PAGING,
     service: getConsumables,
     params: { supplierId: "supplierId" }
@@ -114,7 +114,7 @@ export const consumablesList = withItemExport(
 export const servicesList = withItemExport(
   searchList({
     key: "services",
-    gate: { "parts.services": "View" },
+    gate: Permissions.Parts.Services.View,
     paging: SERVICES_PAGING,
     service: getServices,
     params: { supplierId: "supplierId", group: "group" }
@@ -124,7 +124,7 @@ export const servicesList = withItemExport(
 
 export const changeNoticesList = searchList({
   key: "change-notices",
-  gate: { "parts.changeNotices": "View" },
+  gate: Permissions.Parts.ChangeNotices.View,
   paging: CHANGE_NOTICES_PAGING,
   service: getChangeNotices,
   exportNames: { itemIds: "item" }
@@ -132,21 +132,21 @@ export const changeNoticesList = searchList({
 
 export const changeNoticeRequiredActionsList = searchList({
   key: "change-notice-actions",
-  gate: { "parts.changeNoticeActions": "View" },
+  gate: Permissions.Parts.ChangeNoticeActions.View,
   paging: CHANGE_NOTICE_REQUIRED_ACTIONS_PAGING,
   service: getChangeNoticeRequiredActions
 });
 
 export const changeNoticeTypesList = searchList({
   key: "change-notice-types",
-  gate: { "parts.changeNoticeTypes": "View" },
+  gate: Permissions.Parts.ChangeNoticeTypes.View,
   paging: CHANGE_NOTICE_TYPES_PAGING,
   service: getChangeNoticeTypes
 });
 
 export const materialDimensionsList = {
   key: "material-dimensions",
-  gate: { "parts.dimensions": "View" },
+  gate: Permissions.Parts.Dimensions.View,
   ...MATERIAL_DIMENSIONS_PAGING,
   // The list shows the dimensions of the company's unit system only.
   query: async (
@@ -169,49 +169,49 @@ export const materialDimensionsList = {
 
 export const materialFinishesList = searchList({
   key: "material-finishes",
-  gate: { "parts.finishes": "View" },
+  gate: Permissions.Parts.Finishes.View,
   paging: MATERIAL_FINISHES_PAGING,
   service: getMaterialFinishes
 });
 
 export const materialFormsList = searchList({
   key: "material-forms",
-  gate: { "parts.shapes": "View" },
+  gate: Permissions.Parts.Shapes.View,
   paging: MATERIAL_FORMS_PAGING,
   service: getMaterialForms
 });
 
 export const materialGradesList = searchList({
   key: "material-grades",
-  gate: { "parts.grades": "View" },
+  gate: Permissions.Parts.Grades.View,
   paging: MATERIAL_GRADES_PAGING,
   service: getMaterialGrades
 });
 
 export const itemPostingGroupsList = searchList({
   key: "item-posting-groups",
-  gate: { "parts.itemGroups": "View" },
+  gate: Permissions.Parts.ItemGroups.View,
   paging: ITEM_POSTING_GROUPS_PAGING,
   service: getItemPostingGroups
 });
 
 export const materialSubstancesList = searchList({
   key: "material-substances",
-  gate: { "parts.substances": "View" },
+  gate: Permissions.Parts.Substances.View,
   paging: MATERIAL_SUBSTANCES_PAGING,
   service: getMaterialSubstances
 });
 
 export const materialTypesList = searchList({
   key: "material-types",
-  gate: { "parts.types": "View" },
+  gate: Permissions.Parts.Types.View,
   paging: MATERIAL_TYPES_PAGING,
   service: getMaterialTypes
 });
 
 export const unitOfMeasuresList = searchList({
   key: "units-of-measure",
-  gate: { "parts.units": "View" },
+  gate: Permissions.Parts.Units.View,
   paging: UNIT_OF_MEASURES_PAGING,
   read: getUnitOfMeasures
 });

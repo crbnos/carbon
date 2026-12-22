@@ -5,9 +5,12 @@
 import { cn } from "@carbon/react";
 import { Handle, type NodeProps, Position, useStore } from "@xyflow/react";
 import { memo } from "react";
-import { NODE_RADIUS, NODE_SIZE } from "../constants";
-import { entityStatusMeta } from "../metadata";
-import type { EntityGroupNodeData } from "../utils";
+import {
+  NODE_RADIUS,
+  NODE_SIZE
+} from "~/modules/inventory/ui/Traceability/constants";
+import { entityStatusMeta } from "~/modules/inventory/ui/Traceability/metadata";
+import type { EntityGroupNodeData } from "~/modules/inventory/ui/Traceability/utils";
 
 type Props = NodeProps & {
   data: EntityGroupNodeData & {

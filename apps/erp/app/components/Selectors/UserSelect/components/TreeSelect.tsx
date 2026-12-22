@@ -8,9 +8,12 @@ import { FaChevronRight } from "react-icons/fa";
 import { LuCheck, LuUsers } from "react-icons/lu";
 import { useInView } from "react-intersection-observer";
 import { Avatar } from "~/components";
-import useUserSelectContext from "../provider";
-import type { GroupNode, IndividualOrGroup } from "../types";
-import { isGroup } from "../useUserSelect";
+import useUserSelectContext from "~/components/Selectors/UserSelect/provider";
+import type {
+  GroupNode,
+  IndividualOrGroup
+} from "~/components/Selectors/UserSelect/types";
+import { isGroup } from "~/components/Selectors/UserSelect/useUserSelect";
 
 const UserTreeSelect = () => {
   const {
