@@ -32844,19 +32844,141 @@ async function insertCorrectionOperations(
       operationOrder: String(entry.operation.operationOrder ?? "")
     }))
   );
+  const { operationIds: correctionOperationIds } =
+    await insertCorrectionDefinition(trx, {
+      jobId: input.jobId,
+      jobMakeMethodId,
+      definition,
+      // The first runs alongside the triggering operation's successors until
+      // the routing converges, as a rework's first copy does.
+      firstWithPrevious: true,
+      orders: definition.operations.map(
+        (_, i) => triggerOrder + increment * (i + 1)
+      ),
+      statuses: initialStatuses,
+      reworkId: rework!.id,
+      quantity: input.quantity,
+      companyId,
+      userId
+    });
+
+  // Then copies of the operations the unit runs again, in path order.
+  const copyOperationIds = await copyOperationsForCorrection(trx, {
+    sourceOperationIds: copyPath,
+    orders: copyPath.map(
+      (_, i) =>
+        triggerOrder + increment * (definition.operations.length + i + 1)
+    ),
+    quantity: input.quantity,
+    reworkId: rework!.id,
+    firstReady: correctionOperationIds.length === 0,
+    companyId,
+    userId
+  });
+
+  // Dependencies: each group waits for the group before; the routing waits
+  // for where the correction converges.
+  const groups = operationGroups(
+    definition.operations.map((entry, i) => ({
+      id: correctionOperationIds[i]!,
+      operationOrder: String(entry.operation.operationOrder ?? "")
+    }))
+  );
+  const newOperationIds = [...correctionOperationIds, ...copyOperationIds];
+  const downstream = await trx
+    .selectFrom("jobOperationDependency")
+    .select(["operationId"])
+    .where("jobId", "=", input.jobId)
+    .where("dependsOnId", "=", triggeringOperation.id)
+    .where("operationId", "not in", newOperationIds)
+    .execute();
+  const edges = correctionDependencyEdges({
+    groups,
+    copyOperationIds,
+    downstreamOperationIds: downstream.map((row) => row.operationId)
+  }).map((edge) => ({ ...edge, jobId: input.jobId, companyId }));
+  if (edges.length > 0) {
+    await trx.insertInto("jobOperationDependency").values(edges).execute();
+  }
+
+  // Scope every new operation to the units sent in (serial parts).
+  if (trackedEntityIds.length > 0) {
+    const jobMakeMethod = await trx
+      .selectFrom("jobMakeMethod")
+      .select("requiresSerialTracking")
+      .where("id", "=", jobMakeMethodId)
+      .executeTakeFirst();
+    if (jobMakeMethod?.requiresSerialTracking) {
+      const scopeRows = newOperationIds.flatMap((jobOperationId) =>
+        trackedEntityIds.map((trackedEntityId) => ({
+          jobOperationId,
+          trackedEntityId,
+          companyId,
+          createdBy: userId
+        }))
+      );
+      for (const rows of chunked(scopeRows)) {
+        await trx
+          .insertInto("jobOperationTrackedEntity")
+          .values(rows)
+          .execute();
+      }
+    }
+  }
+
+  await trx
+    .insertInto("productionQuantity")
+    .values({
+      jobOperationId: triggeringOperation.id,
+      type: "Rework",
+      quantity: input.quantity,
+      inspectionId: input.inspectionId ?? null,
+      companyId,
+      createdBy: userId
+    })
+    .execute();
+
+  return { reworkId: rework!.id, operationIds: newOperationIds };
+}
+
+/**
+ * Puts a correction definition on a job: its operations with their steps,
+ * slides, tools and parameters, then its materials on the operations they name
+ * (else the first). Used to start a correction, and to give a rework job its
+ * routing. Returns the new operation ids in definition order.
+ */
+async function insertCorrectionDefinition(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    jobId: string;
+    jobMakeMethodId: string;
+    definition: JobCorrectionDefinition;
+    /** The first operation runs alongside what comes after it. */
+    firstWithPrevious: boolean;
+    orders: number[];
+    statuses: ("Ready" | "Waiting")[];
+    /** The rework the operations belong to; none on a rework job's routing. */
+    reworkId: string | null;
+    quantity: number;
+    companyId: string;
+    userId: string;
+  }
+): Promise<{ operationIds: string[] }> {
+  const { jobMakeMethodId, definition, companyId, userId } = args;
   const correctionInserts = definition.operations.map((entry, i) => ({
     ...entry.operation,
     workInstruction: toJson(entry.operation.workInstruction ?? {}),
-    // The first runs alongside the triggering operation's successors until
-    // the routing converges, as a rework's first copy does.
-    operationOrder: i === 0 ? "With Previous" : entry.operation.operationOrder,
-    jobId: input.jobId,
+    operationOrder:
+      i === 0 && args.firstWithPrevious
+        ? "With Previous"
+        : entry.operation.operationOrder,
+    jobId: args.jobId,
     jobMakeMethodId,
-    order: triggerOrder + increment * (i + 1),
-    operationQuantity: input.quantity,
-    targetQuantity: input.quantity,
-    status: initialStatuses[i],
-    reworkId: rework!.id,
+    order: args.orders[i]!,
+    operationQuantity: args.quantity,
+    targetQuantity: args.quantity,
+    status: args.statuses[i]!,
+    reworkId: args.reworkId,
     companyId,
     createdBy: userId,
     customFields: {}
@@ -32935,71 +33057,6 @@ async function insertCorrectionOperations(
     await trx.insertInto("jobOperationParameter").values(rows).execute();
   }
 
-  // Then copies of the operations the unit runs again, in path order.
-  const copyOperationIds = await copyOperationsForCorrection(trx, {
-    sourceOperationIds: copyPath,
-    orders: copyPath.map(
-      (_, i) =>
-        triggerOrder + increment * (definition.operations.length + i + 1)
-    ),
-    quantity: input.quantity,
-    reworkId: rework!.id,
-    firstReady: correctionInserts.length === 0,
-    companyId,
-    userId
-  });
-
-  // Dependencies: each group waits for the group before; the routing waits
-  // for where the correction converges.
-  const groups = operationGroups(
-    definition.operations.map((entry, i) => ({
-      id: correctionOperationIds[i]!,
-      operationOrder: String(entry.operation.operationOrder ?? "")
-    }))
-  );
-  const newOperationIds = [...correctionOperationIds, ...copyOperationIds];
-  const downstream = await trx
-    .selectFrom("jobOperationDependency")
-    .select(["operationId"])
-    .where("jobId", "=", input.jobId)
-    .where("dependsOnId", "=", triggeringOperation.id)
-    .where("operationId", "not in", newOperationIds)
-    .execute();
-  const edges = correctionDependencyEdges({
-    groups,
-    copyOperationIds,
-    downstreamOperationIds: downstream.map((row) => row.operationId)
-  }).map((edge) => ({ ...edge, jobId: input.jobId, companyId }));
-  if (edges.length > 0) {
-    await trx.insertInto("jobOperationDependency").values(edges).execute();
-  }
-
-  // Scope every new operation to the units sent in (serial parts).
-  if (trackedEntityIds.length > 0) {
-    const jobMakeMethod = await trx
-      .selectFrom("jobMakeMethod")
-      .select("requiresSerialTracking")
-      .where("id", "=", jobMakeMethodId)
-      .executeTakeFirst();
-    if (jobMakeMethod?.requiresSerialTracking) {
-      const scopeRows = newOperationIds.flatMap((jobOperationId) =>
-        trackedEntityIds.map((trackedEntityId) => ({
-          jobOperationId,
-          trackedEntityId,
-          companyId,
-          createdBy: userId
-        }))
-      );
-      for (const rows of chunked(scopeRows)) {
-        await trx
-          .insertInto("jobOperationTrackedEntity")
-          .values(rows)
-          .execute();
-      }
-    }
-  }
-
-  // The correction's materials join the job only now.
   if (definition.materials.length > 0) {
     const itemIds = [...new Set(definition.materials.map((m) => m.itemId))];
     // Each material draws from its Pull From at the job's location, else the
@@ -33008,7 +33065,7 @@ async function insertCorrectionOperations(
     const job = await trx
       .selectFrom("job")
       .select("locationId")
-      .where("id", "=", input.jobId)
+      .where("id", "=", args.jobId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     const locationId = job?.locationId ?? null;
@@ -33037,7 +33094,7 @@ async function insertCorrectionOperations(
         definition.materials.map((material, index) => {
           const item = itemById.get(material.itemId);
           return {
-            jobId: input.jobId,
+            jobId: args.jobId,
             jobMakeMethodId,
             jobOperationId:
               (material.operationKey &&
@@ -33048,7 +33105,7 @@ async function insertCorrectionOperations(
             methodType: material.methodType,
             description: material.description,
             quantity: material.quantity,
-            estimatedQuantity: material.quantity * input.quantity,
+            estimatedQuantity: material.quantity * args.quantity,
             unitOfMeasureCode: material.unitOfMeasureCode,
             storageUnitId: binByMaterial[index] ?? null,
             unitCost: Number(item?.unitCost ?? 0),
@@ -33063,19 +33120,7 @@ async function insertCorrectionOperations(
       .execute();
   }
 
-  await trx
-    .insertInto("productionQuantity")
-    .values({
-      jobOperationId: triggeringOperation.id,
-      type: "Rework",
-      quantity: input.quantity,
-      inspectionId: input.inspectionId ?? null,
-      companyId,
-      createdBy: userId
-    })
-    .execute();
-
-  return { reworkId: rework!.id, operationIds: newOperationIds };
+  return { operationIds: correctionOperationIds };
 }
 
 const NOT_STARTED = ["Todo", "Ready", "Waiting"];
