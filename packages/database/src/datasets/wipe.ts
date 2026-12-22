@@ -136,6 +136,14 @@ const PARENT_CHECK_TABLES = [
   // Paid requests must go before their payments; their CHECK forbids clearing
   // paymentId, and their payment FK blocks deleting the payment first.
   "paymentRequest",
+  // purchaseRequisition_ordered_check: an Ordered requisition keeps its
+  // purchaseOrderLineId, so the nulling pass cannot free the order line.
+  "purchaseRequisition",
+  // *_one_root: exactly one of makeMethodId, quoteMakeMethodId and
+  // jobMakeMethodId. A revision names its change request, so it goes first.
+  "methodRevision",
+  "methodChangeRequest",
+  "methodDraft",
   // Not a CHECK, the same trap: approvalRule_methodChange_item_key allows one
   // methodChangeRequest rule per COALESCE(itemId, ''), so nulling the itemId
   // of two items' rules makes them collide.
