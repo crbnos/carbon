@@ -1637,6 +1637,14 @@ export type JobSpec = {
   loggedTime?: { startOffset: DayOffset; efficiency: number };
   /** Serial items only: one readableId per unit, as `assignSerialNumbers` numbers them. */
   serials?: string[];
+  /**
+   * Makes this a rework-from-stock job (`job.reworkFromStock`): the units in
+   * stock it reworks, each a lot or serial of the job's item that an earlier
+   * tier published as `te:<readableId>` with its shelf. Their quantities add
+   * up to the job quantity. Planned jobs only, and like the app's rework job
+   * it gets no copy of the item's method.
+   */
+  reworkUnits?: { readableId: string; quantity: number }[];
 };
 
 export type ShiftEventSpec = {

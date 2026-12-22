@@ -75,6 +75,19 @@ export const JOBS: JobSpec[] = [
     priority: 12
   },
   {
+    // Re-seat and re-align two stocked encoders whose index pulse drifted.
+    key: "rework-encoder",
+    item: "ENC-INC-2048",
+    status: "Planned",
+    quantity: 2,
+    deadlineType: "Soft Deadline",
+    dueDateOffset: 14,
+    reworkUnits: [
+      { readableId: "ENC2048-SN-0035", quantity: 1 },
+      { readableId: "ENC2048-SN-0036", quantity: 1 }
+    ]
+  },
+  {
     key: "draft",
     item: "HSG-9000",
     status: "Draft",

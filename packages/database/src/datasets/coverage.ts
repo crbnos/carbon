@@ -112,6 +112,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   jobOperationStep: 35, // min 44
   jobOperationStepRecord: 10,
   jobOperationTool: 4,
+  jobReworkUnit: 1,
   journal: 29, // min 37
   journalLine: 64, // min 80
   journalLineDimension: 2,

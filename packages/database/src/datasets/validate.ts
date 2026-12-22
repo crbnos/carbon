@@ -4688,6 +4688,55 @@ const RELEASED_JOB_STATUSES = new Set([
   "Cancelled"
 ]);
 
+/**
+ * The lots and serials in stock at seed time that a rework job can take: every
+ * onHandTracked entity with a shelf and every unit a Posted receipt line mints,
+ * less those a genealogy or production record consumes.
+ */
+function reworkableStock(
+  dataset: Dataset
+): Map<string, { item: string; quantity: number; available: boolean }> {
+  const stock = new Map<
+    string,
+    { item: string; quantity: number; available: boolean }
+  >();
+  for (const tracked of dataset.inventory.onHandTracked) {
+    if (!tracked.shelf) continue;
+    for (const entity of tracked.entities) {
+      stock.set(entity.readableId, {
+        item: tracked.item,
+        quantity: entity.quantity,
+        available: (entity.status ?? "Available") === "Available"
+      });
+    }
+  }
+  for (const po of dataset.purchasing.purchaseOrders) {
+    if (po.source !== "direct" || po.receipt?.status !== "Posted") continue;
+    for (const line of po.receipt.lines) {
+      if (!(line.receivedQuantity > 0) || line.toShelf === undefined) continue;
+      const minted =
+        line.units ??
+        (line.lotNumber === undefined
+          ? []
+          : [{ readableId: line.lotNumber, quantity: line.receivedQuantity }]);
+      for (const unit of minted) {
+        stock.set(unit.readableId, {
+          item: line.item,
+          quantity: unit.quantity,
+          available: true
+        });
+      }
+    }
+  }
+  for (const input of [
+    ...dataset.production.genealogyInputs,
+    ...dataset.production.productionRecordInputs
+  ]) {
+    stock.delete(input.readableId);
+  }
+  return stock;
+}
+
 export function jobs(ctx: ValidationCtx): void {
   const { dataset, ix, fail, need, needCustomer } = ctx;
   const { orderDateByRef } = ix;
@@ -4801,6 +4850,8 @@ export function jobs(ctx: ValidationCtx): void {
     );
   }
   const jobSerials = new Set<string>();
+  const reworkStock = reworkableStock(dataset);
+  const reworkedUnits = new Set<string>();
   for (const [jobIndex, job] of dataset.production.jobs.entries()) {
     const seen = documentRefs.seenBy.jobs[jobIndex]!;
     const where = `production.jobs "${job.key}"`;
@@ -4825,6 +4876,57 @@ export function jobs(ctx: ValidationCtx): void {
         if (collision !== undefined) {
           fail(`${where}: serials "${serial}" is ${collision}`);
         }
+      }
+    }
+    if (job.reworkUnits !== undefined) {
+      if (job.status !== "Planned") {
+        fail(`${where}: a rework job is seeded Planned, not ${job.status}`);
+      }
+      if (
+        job.serials !== undefined ||
+        job.salesOrder !== undefined ||
+        job.quantityComplete !== undefined ||
+        job.operationOverrides !== undefined ||
+        job.quantities !== undefined ||
+        job.operationNotes !== undefined ||
+        job.loggedTime !== undefined
+      ) {
+        fail(
+          `${where}: a rework job has no method copy, so no serials, sales order, completion, operation detail or logged time`
+        );
+      }
+      if (job.reworkUnits.length === 0) fail(`${where}: reworkUnits is empty`);
+      let total = 0;
+      for (const unit of job.reworkUnits) {
+        const unitWhere = `${where} reworkUnits "${unit.readableId}"`;
+        total += unit.quantity;
+        if (reworkedUnits.has(unit.readableId)) {
+          fail(`${unitWhere}: already on a rework job`);
+        }
+        reworkedUnits.add(unit.readableId);
+        const entity = reworkStock.get(unit.readableId);
+        if (!entity) {
+          fail(
+            `${unitWhere}: not a lot or serial in stock (an onHandTracked entity with a shelf or a Posted receipt unit, not consumed by a genealogy or production record)`
+          );
+          continue;
+        }
+        if (entity.item !== job.item) {
+          fail(
+            `${unitWhere}: is "${entity.item}", not the job's "${job.item}"`
+          );
+        }
+        if (!entity.available) fail(`${unitWhere}: is not Available`);
+        if (!(unit.quantity > 0) || unit.quantity > entity.quantity + EPSILON) {
+          fail(
+            `${unitWhere}: quantity ${unit.quantity} outside 0…${entity.quantity}`
+          );
+        }
+      }
+      if (Math.abs(total - job.quantity) > EPSILON) {
+        fail(
+          `${where}: reworkUnits add up to ${total}, not the job quantity ${job.quantity}`
+        );
       }
     }
     const orderRefs = [job.salesOrder, job.salesOrderLine, job.customer];

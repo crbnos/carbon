@@ -75,6 +75,19 @@ export const JOBS: JobSpec[] = [
     priority: 12
   },
   {
+    // Reflash two stocked ESCs to the current NDAA firmware.
+    key: "rework-esc",
+    item: "ESC-80A-NDAA",
+    status: "Planned",
+    quantity: 2,
+    deadlineType: "Soft Deadline",
+    dueDateOffset: 14,
+    reworkUnits: [
+      { readableId: "ESC80-SN-0053", quantity: 1 },
+      { readableId: "ESC80-SN-0054", quantity: 1 }
+    ]
+  },
+  {
     key: "draft",
     item: "BAT-700",
     status: "Draft",

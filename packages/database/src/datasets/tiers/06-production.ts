@@ -123,9 +123,30 @@ export async function runTier6(ctx: Ctx): Promise<void> {
       completedDate:
         spec.completedDateOffset === undefined
           ? null
-          : resolveDate(ctx.anchor, spec.completedDateOffset)
+          : resolveDate(ctx.anchor, spec.completedDateOffset),
+      reworkFromStock: spec.reworkUnits !== undefined
     });
     ctx.refs.documents[`job:${spec.key}`] = id;
+
+    // A rework job takes units already in stock and, as createReworkJob does,
+    // gets no copy of the item's method.
+    if (spec.reworkUnits) {
+      for (const unit of spec.reworkUnits) {
+        await insertRow(ctx, "jobReworkUnit", {
+          jobId: id,
+          itemId: item.id,
+          trackedEntityId: need(
+            ctx.refs.misc,
+            `te:${unit.readableId}`,
+            "tracked entity"
+          ),
+          locationId: plantId,
+          storageUnitId: need(ctx.refs.misc, `teShelf:${unit.readableId}`),
+          quantity: unit.quantity
+        });
+      }
+      continue;
+    }
 
     // The interceptor gives the job a bare root jobMakeMethod; this is what
     // fills it in, and it is the whole reason the job pages, the method
