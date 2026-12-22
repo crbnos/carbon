@@ -114,6 +114,57 @@ export class ExternalIntegrationMappingService {
   }
 
   /**
+   * Unlink these Carbon entities of one type from an external system, each
+   * only while it is still linked to the external id the caller read. A link
+   * changed since that read is left as it is.
+   * @returns `removed`: the entity ids unlinked. `changed`: those now linked
+   * to another external id. An entity in neither was already unlinked.
+   */
+  async unlinkIfUnchanged(
+    entityType: string,
+    links: { entityId: string; externalId: string }[],
+    integration: string
+  ): Promise<{ removed: string[]; changed: string[] }> {
+    if (links.length === 0) return { removed: [], changed: [] };
+    const removed = await this.db
+      .deleteFrom("externalIntegrationMapping")
+      .where("entityType", "=", entityType)
+      .where("integration", "=", integration)
+      .where("companyId", "=", this.companyId)
+      .where((eb) =>
+        eb.or(
+          links.map((link) =>
+            eb.and([
+              eb("entityId", "=", link.entityId),
+              eb("externalId", "=", link.externalId)
+            ])
+          )
+        )
+      )
+      .returning("entityId")
+      .execute();
+    const removedIds = new Set(removed.map((row) => row.entityId));
+    const kept = links
+      .map((link) => link.entityId)
+      .filter((entityId) => !removedIds.has(entityId));
+    const changed =
+      kept.length === 0
+        ? []
+        : await this.db
+            .selectFrom("externalIntegrationMapping")
+            .select("entityId")
+            .where("entityType", "=", entityType)
+            .where("integration", "=", integration)
+            .where("companyId", "=", this.companyId)
+            .where("entityId", "in", kept)
+            .execute();
+    return {
+      removed: [...removedIds],
+      changed: changed.map((row) => row.entityId)
+    };
+  }
+
+  /**
    * Get the external ID for a Carbon entity.
    */
   async getExternalId(
