@@ -149,16 +149,16 @@ import {
   upsertCompanyIntegration,
   withSyncOperationReferences
 } from "~/modules/settings/settings.service";
-import {
-  dimensionValueRowChanges,
-  taxCodeRowChanges
-} from "~/modules/settings/settings.utils";
 import { IntegrationForm, SyncActivity } from "~/modules/settings/ui";
 import { AccountingSyncControl } from "~/modules/settings/ui/Integrations/AccountingSyncControl";
 import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMapping";
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
+import {
+  dimensionValueRowChanges,
+  taxCodeRowChanges
+} from "~/modules/settings/ui/Integrations/mapping-changes";
 import {
   MountNcSyncAction,
   MountNonConformances

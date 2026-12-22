@@ -10,7 +10,10 @@ import {
   taxCodeMappingChangesRefinement,
   taxCodeMappingUpsertValidator
 } from "./settings.models";
-import { dimensionValueRowChanges, taxCodeRowChanges } from "./settings.utils";
+import {
+  dimensionValueRowChanges,
+  taxCodeRowChanges
+} from "./ui/Integrations/mapping-changes";
 
 const messages = (result: { success: boolean; error?: z.ZodError }) =>
   result.success ? [] : result.error!.issues.map((issue) => issue.message);

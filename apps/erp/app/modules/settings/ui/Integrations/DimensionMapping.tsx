@@ -610,6 +610,8 @@ function MappingSection({
   );
 }
 
+type DimensionValueSaveData = { data: { count: number } | null };
+
 /**
  * One Carbon dimension value → provider option row. Each row is its own
  * ValidatedForm posting intent=upsert-dimension-value-mapping; the
@@ -617,8 +619,6 @@ function MappingSection({
  * syncer surfaces it as the mapping's display metadata (mirroring the
  * account-mapping row form).
  */
-type DimensionValueSaveData = { data: { count: number } | null };
-
 function DimensionValueMappingRowForm({
   valueSave,
   dimensionId,

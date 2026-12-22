@@ -435,11 +435,6 @@ function useDirectionOptions(
   }, [current, formatRate, providerOptions]);
 }
 
-/**
- * One Carbon tax code → a sales rate and a purchase rate. Each row is its
- * own ValidatedForm posting intent=upsert-tax-code-mapping; the server reads
- * the chosen rates' names and percentages from the provider.
- */
 type TaxCodeRowSaveData = {
   data: {
     count: number;
@@ -447,6 +442,11 @@ type TaxCodeRowSaveData = {
   } | null;
 };
 
+/**
+ * One Carbon tax code → a sales rate and a purchase rate. Each row is its
+ * own ValidatedForm posting intent=upsert-tax-code-mapping; the server reads
+ * the chosen rates' names and percentages from the provider.
+ */
 function TaxCodeMappingRowForm({
   rowSave,
   code,

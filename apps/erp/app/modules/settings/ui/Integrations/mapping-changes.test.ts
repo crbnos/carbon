@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { accountMappingChanges, shownAccountPick } from "./settings.utils";
+import { accountMappingChanges, shownAccountPick } from "./mapping-changes";
 
 // Two accounts are mapped; a third, "supplies", is not.
 const saved = new Map([

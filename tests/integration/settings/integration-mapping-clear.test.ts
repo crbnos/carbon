@@ -21,7 +21,7 @@ import * as settings from "~/modules/settings/settings.server";
 import {
   dimensionValueRowChanges,
   taxCodeRowChanges
-} from "~/modules/settings/settings.utils";
+} from "~/modules/settings/ui/Integrations/mapping-changes";
 
 const INTEGRATIONS = { "settings.integrations": "all" } as const;
 

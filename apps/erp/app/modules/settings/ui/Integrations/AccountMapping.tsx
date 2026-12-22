@@ -47,7 +47,7 @@ import {
   type AccountPick,
   accountMappingChanges,
   shownAccountPick
-} from "~/modules/settings/settings.utils";
+} from "./mapping-changes";
 
 /**
  * Local structural mirrors of @carbon/ee/accounting's AccountMapping /
