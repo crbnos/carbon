@@ -93,7 +93,8 @@ import {
   linkPartToUnitInput,
   mergeTrackedEntities,
   reassignTrackedPart as postPartReassignment,
-  reassignTrackedPartInput
+  reassignTrackedPartInput,
+  scrapJobReworkUnit
 } from "~/modules/inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
 import { methodCommitFieldsValidator } from "~/modules/items/items.models";
@@ -3194,6 +3195,44 @@ export const createReworkJob = defineServiceFn({
       throw error;
     }
     return { jobId };
+  }
+});
+
+/**
+ * Scrap a unit a rework job holds, when its rework failed. Its issued cost
+ * leaves WIP for scrap; the rework spent on it stays for the units received.
+ */
+export const scrapReworkUnit = defineServiceFn({
+  input: z.object({
+    jobReworkUnitId: z.string().min(1),
+    quantity: z.number().positive()
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { jobReworkUnitId, quantity }) {
+    const companyId = ctx.company.id;
+    const scrapped = await Result.tryPromise({
+      try: () =>
+        ctx.asSystem.pg.transaction().execute((trx) =>
+          scrapJobReworkUnit(trx, {
+            jobReworkUnitId,
+            quantity,
+            companyId,
+            userId: ctx.auditUserId
+          })
+        ),
+      catch: (error) => error
+    });
+    if (scrapped.isErr()) {
+      const error = scrapped.error;
+      if (error instanceof ValidationError || error instanceof NotFoundError) {
+        return error;
+      }
+      const refused = service.ruleRefusal(error);
+      if (refused) return refused;
+      throw error;
+    }
+    return scrapped.value;
   }
 });
 

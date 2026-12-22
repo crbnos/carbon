@@ -32220,6 +32220,197 @@ async function createMaterialWipEntries(
 }
 
 /**
+ * Scrap a rework unit the job holds: the rework failed.
+ *
+ * @remarks
+ * The unit already left stock at the release, so no stock moves. Its issued
+ * cost leaves WIP for scrap (DR scrap, CR WIP); the rework spent on it stays
+ * in WIP for the units received, or for the close. A serial or lot is
+ * scrapped whole and gets a "Scrap" activity that takes it as input.
+ */
+export async function scrapJobReworkUnit(
+  trx: Transaction<KyselyDatabase>,
+  {
+    jobReworkUnitId,
+    quantity,
+    companyId,
+    userId
+  }: {
+    jobReworkUnitId: string;
+    quantity: number;
+    companyId: string;
+    userId: string;
+  }
+): Promise<{ jobId: string }> {
+  const unit = await trx
+    .selectFrom("jobReworkUnit")
+    .selectAll()
+    .where("id", "=", jobReworkUnitId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!unit) throw new NotFoundError({ message: "Rework unit not found" });
+  const job = await trx
+    .selectFrom("job")
+    .select(["id", "jobId", "status", "locationId"])
+    .where("id", "=", unit.jobId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (!["Ready", "In Progress", "Paused"].includes(job.status)) {
+    throw new ValidationError({
+      message: "A rework unit is scrapped only while its job is in progress"
+    });
+  }
+  const held = round(
+    Number(unit.quantityIssued) -
+      Number(unit.quantityReceived) -
+      Number(unit.quantityScrapped)
+  );
+  const scrapping = round(quantity);
+  if (scrapping - held > EPSILON) {
+    throw new ValidationError({
+      message: `The job holds only ${held} of this unit`
+    });
+  }
+  if (unit.trackedEntityId && !equals(scrapping, held)) {
+    throw new ValidationError({
+      message: "A serial or lot is scrapped whole"
+    });
+  }
+
+  if (unit.trackedEntityId) {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ status: "Scrapped" })
+      .where("id", "=", unit.trackedEntityId)
+      .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Scrapped"))
+      .execute();
+    const activityId = nanoid();
+    await trx
+      .insertInto("trackedActivity")
+      .values({
+        id: activityId,
+        type: "Scrap",
+        sourceDocument: "Job",
+        sourceDocumentId: job.id,
+        sourceDocumentReadableId: job.jobId ?? "",
+        attributes: { Job: job.id, Employee: userId },
+        companyId,
+        createdBy: userId
+      })
+      .execute();
+    await trx
+      .insertInto("trackedActivityInput")
+      .values({
+        trackedActivityId: activityId,
+        trackedEntityId: unit.trackedEntityId,
+        quantity: scrapping,
+        companyId,
+        createdBy: userId
+      })
+      .execute();
+  }
+
+  await trx
+    .updateTable("jobReworkUnit")
+    .set({
+      quantityScrapped: round(Number(unit.quantityScrapped) + scrapping),
+      updatedBy: userId
+    })
+    .where("id", "=", unit.id)
+    .where("companyId", "=", companyId)
+    .execute();
+
+  const cost = round(Number(unit.issuedUnitCost ?? 0) * scrapping);
+  if (cost <= 0) return { jobId: job.id };
+
+  const { accountDefaults, dimensionMap } = await loadConsumeAccountingContext(
+    trx,
+    companyId
+  );
+  const postingStatus = await journalPostingStatus(trx, companyId);
+  const today = datetime
+    .today(await getCompanyTimeZone(trx, companyId))
+    .toString();
+  const accountingPeriodId =
+    postingStatus === "Posted"
+      ? await getCurrentAccountingPeriod(companyId, trx, today)
+      : null;
+  const journalEntryId = await sequence.getNextSequence(
+    trx,
+    "journalEntry",
+    companyId
+  );
+  const journal = await trx
+    .insertInto("journal")
+    .values({
+      journalEntryId,
+      accountingPeriodId,
+      description: `Rework Scrap ${job.jobId ?? ""}`.trim(),
+      postingDate: today,
+      companyId,
+      sourceType: "Job Consumption",
+      status: postingStatus,
+      postedAt: datetime.timestamp(),
+      postedBy: userId,
+      createdBy: userId
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  const reference = nanoid();
+  const lines = await trx
+    .insertInto("journalLine")
+    .values(
+      [
+        {
+          accountId: resolveDefaultAccount(
+            accountDefaults,
+            "scrapAccount",
+            postingStatus
+          ).accountId,
+          description: "Scrap Account",
+          amount: debit("asset", cost)
+        },
+        {
+          accountId: accountDefaults.workInProgressAccount,
+          description: "WIP Account",
+          amount: credit("asset", cost)
+        }
+      ].map((line) => ({
+        ...line,
+        quantity: scrapping,
+        documentType: "Scrap" as const,
+        documentId: job.id,
+        documentLineReference: `rework-scrap:${unit.id}`,
+        journalLineReference: reference,
+        journalId: journal.id,
+        companyId
+      }))
+    )
+    .returning(["id"])
+    .execute();
+  const dimensions = [
+    ["Item", unit.itemId],
+    ["Location", job.locationId],
+    ["Employee", userId]
+  ].flatMap(([entityType, valueId]) =>
+    dimensionMap.has(entityType!) && valueId
+      ? lines.map((line) => ({
+          journalLineId: line.id,
+          dimensionId: dimensionMap.get(entityType!)!,
+          valueId,
+          companyId
+        }))
+      : []
+  );
+  if (dimensions.length > 0) {
+    await trx.insertInto("journalLineDimension").values(dimensions).execute();
+  }
+  return { jobId: job.id };
+}
+
+/**
  * Issue a rework job's units from stock into its WIP. The release calls it in
  * the transaction that sets the job Ready.
  *
