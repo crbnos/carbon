@@ -10,6 +10,7 @@ import {
   isScanWriterPath,
   kanbanCompleteTarget,
   kanbanScanPath,
+  scannedKanbanId,
   soleUnitId
 } from "./kanban";
 
@@ -235,24 +236,76 @@ describe("completeScanQuantity", () => {
 });
 
 describe("completeScanConfirmation", () => {
+  const lastOfFive = { quantity: 1, finishes: true };
+
   it("says what an untracked or batch part's scan records", () => {
     expect(
-      completeScanConfirmation({ quantity: 4, finishes: true }, false)
+      completeScanConfirmation({ quantity: 4, finishes: true }, { kind: "lot" })
     ).toEqual({ quantity: 4, finishes: true });
   });
 
-  // A serial scan completes one unit; at the first operation it then moves
-  // to the next unit instead of finishing.
-  it("says one unit for a serial part, and nothing of finishing", () => {
+  // The last open unit at a later operation, or at a first operation whose
+  // units all exist: the write completes it and finishes the operation.
+  it("says a serial scan of the last unit records one and finishes", () => {
     expect(
-      completeScanConfirmation({ quantity: 4, finishes: true }, true)
+      completeScanConfirmation(lastOfFive, {
+        kind: "serial",
+        movesToNextUnit: false
+      })
+    ).toEqual({ quantity: 1, finishes: true });
+  });
+
+  // Complete all on scan still posts one serial unit, then finishes the
+  // operation with the rest open.
+  it("says a serial scan with complete all records one and finishes", () => {
+    expect(
+      completeScanConfirmation(
+        { quantity: 4, finishes: true },
+        { kind: "serial", movesToNextUnit: false }
+      )
+    ).toEqual({ quantity: 1, finishes: true });
+  });
+
+  // At the first operation, a completion that makes the next unit opens it
+  // instead of finishing.
+  it("says nothing of finishing when the scan moves on to the next unit", () => {
+    expect(
+      completeScanConfirmation(lastOfFive, {
+        kind: "serial",
+        movesToNextUnit: true
+      })
     ).toEqual({ quantity: 1, finishes: false });
   });
 
-  // The write records no unit then, and finishes the operation.
-  it("says a serial part's scan with nothing left finishes the operation", () => {
+  // The write then names no unit, and records nothing.
+  it("says nothing when the scan cannot name a unit", () => {
     expect(
-      completeScanConfirmation({ quantity: 0, finishes: true }, true)
+      completeScanConfirmation(lastOfFive, { kind: "refused" })
+    ).toBeNull();
+  });
+
+  // The write then names no unit, records nothing, and finishes.
+  it("says a scan with nothing left finishes the operation", () => {
+    expect(
+      completeScanConfirmation(
+        { quantity: 0, finishes: true },
+        { kind: "refused" }
+      )
     ).toEqual({ quantity: 0, finishes: true });
+  });
+});
+
+describe("scannedKanbanId", () => {
+  it.each([
+    ["KB000012", "KB000012"],
+    ["LINE-2/KB 7", "LINE-2/KB 7"],
+    [null, null],
+    ["", null],
+    ["A".repeat(41), null],
+    ["KB1<script>", null]
+  ])("shows %s as %s", (passed, shown) => {
+    const url = new URL("https://mes.example.com/x/start/op1?confirm=1");
+    if (passed !== null) url.searchParams.set("kanban", passed);
+    expect(scannedKanbanId(url)).toBe(shown);
   });
 });

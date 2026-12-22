@@ -133,15 +133,48 @@ export function completeScanQuantity(operation: {
 }
 
 /**
- * What a Complete scan's confirm says it records. A serial part's scan
- * completes one unit; whether it then finishes the operation depends on the
- * unit (the first operation moves on to the next one), so that is not said.
- * With nothing left it records nothing and finishes as any part does.
+ * The unit a Complete scan's write works on, as `resolveWorkUnit` names it:
+ * none for an untracked part or a lot, a serial unit, or a refusal.
+ */
+export type CompleteScanUnit =
+  | { kind: "lot" }
+  | { kind: "refused" }
+  | {
+      kind: "serial";
+      /** A first operation whose completion makes the next unit opens that
+       *  unit instead of finishing (`serialCompletionSpawn`). */
+      movesToNextUnit: boolean;
+    };
+
+/**
+ * What a Complete scan's confirm says it records, as `endOperationByScan`
+ * writes it; null when the write records nothing because it names no unit. A
+ * serial scan completes one unit, complete all on scan or not, and then
+ * finishes the operation as any scan does, unless it moves on to the next
+ * unit. With nothing left the write names no unit and only finishes.
  */
 export function completeScanConfirmation(
   scan: { quantity: number; finishes: boolean },
-  requiresSerialTracking: boolean
-): { quantity: number; finishes: boolean } {
-  if (!requiresSerialTracking || scan.quantity === 0) return scan;
-  return { quantity: 1, finishes: false };
+  unit: CompleteScanUnit
+): { quantity: number; finishes: boolean } | null {
+  if (scan.quantity === 0) return scan;
+  if (unit.kind === "refused") return null;
+  if (unit.kind === "lot") return scan;
+  return { quantity: 1, finishes: scan.finishes && !unit.movesToNextUnit };
+}
+
+/** The query parameter the ERP's kanban Start and Complete cards add to the
+ *  MES link they forward to a confirm. */
+const SCANNED_KANBAN_PARAM = "kanban";
+
+/**
+ * The kanban ID a card passed with the link it forwarded, for the confirm to
+ * name the card. Display only: anyone can write it into a link, so it is
+ * shown only when it reads as a kanban ID, and nothing is looked up by it.
+ */
+export function scannedKanbanId(url: URL): string | null {
+  const passed = url.searchParams.get(SCANNED_KANBAN_PARAM);
+  return passed && /^[\p{L}\p{N}][\p{L}\p{N} ._/-]{0,39}$/u.test(passed)
+    ? passed
+    : null;
 }

@@ -826,7 +826,7 @@ export async function getScannedOperation(
   return client
     .from("jobOperation")
     .select(
-      "id, description, job(jobId), jobMakeMethod(item(readableIdWithRevision, name))"
+      "id, description, job(jobId), workCenter(name), jobMakeMethod(item(readableIdWithRevision, name))"
     )
     .eq("id", operationId)
     .eq("companyId", companyId)
@@ -846,7 +846,7 @@ export async function getScannedCompletion(
     client
       .from("jobOperation")
       .select(
-        "operationQuantity, targetQuantity, quantityReworked, ...process(completeAllOnScan), jobMakeMethod(requiresSerialTracking)"
+        "operationQuantity, targetQuantity, quantityReworked, jobMakeMethodId, ...process(completeAllOnScan), jobMakeMethod(requiresSerialTracking, requiresBatchTracking)"
       )
       .eq("id", operationId)
       .eq("companyId", companyId)
@@ -858,6 +858,34 @@ export async function getScannedCompletion(
       .eq("jobOperationId", operationId)
       .eq("companyId", companyId)
   ]);
+}
+
+/**
+ * What `serialCompletionSpawn` reads: a serial unit's quantity and status,
+ * and how many units its make method has, whatever their status.
+ */
+export async function getUnitSpawnFacts(
+  client: SupabaseClient<Database>,
+  {
+    unitId,
+    jobMakeMethodId,
+    companyId
+  }: { unitId: string; jobMakeMethodId: string; companyId: string }
+) {
+  const [unit, units] = await Promise.all([
+    client
+      .from("trackedEntity")
+      .select("quantity, status")
+      .eq("id", unitId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("trackedEntity")
+      .select("id", { count: "exact", head: true })
+      .contains("attributes", { "Job Make Method": jobMakeMethodId })
+      .eq("companyId", companyId)
+  ]);
+  return { unit, units };
 }
 
 /**

@@ -22,6 +22,7 @@ import {
   scannedCompletion,
   scannedOperationConfirmation
 } from "#/services/kanban-scan.server";
+import { scannedKanbanId } from "#/utils/kanban";
 import { recordMeta } from "#/utils/meta";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
@@ -63,9 +64,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         companyId,
         operationId
       }),
-      scannedCompletion(serviceRole, { companyId, operationId })
+      scannedCompletion(serviceRole, { request, companyId, operationId })
     ]);
-    return { operation, completion };
+    return {
+      operation,
+      completion,
+      kanbanId: scannedKanbanId(new URL(request.url))
+    };
   }
 
   return end(request, operationId);
@@ -85,7 +90,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function ConfirmEndRoute() {
-  const { operation, completion } = useLoaderData<typeof loader>();
+  const { operation, completion, kanbanId } = useLoaderData<typeof loader>();
   const { t } = useLingui();
 
   const quantity = completion?.quantity ?? 0;
@@ -101,6 +106,7 @@ export default function ConfirmEndRoute() {
   return (
     <ScannedOperationConfirmation
       operation={operation}
+      kanbanId={kanbanId}
       note={note}
       confirmLabel={t`Complete`}
     />

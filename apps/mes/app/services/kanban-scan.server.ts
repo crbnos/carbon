@@ -22,6 +22,7 @@ import {
 } from "@carbon/lib/production/event-writes";
 import { floorCheck, maintenanceRefusal } from "@carbon/lib/production/floor";
 import { nextJobMessage } from "@carbon/lib/production/next-job";
+import { serialCompletionSpawn } from "@carbon/lib/production/serial-units";
 import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import {
@@ -40,6 +41,7 @@ import {
   getRequiredScanShortfall,
   getScannedCompletion,
   getScannedOperation,
+  getUnitSpawnFacts,
   insertProductionQuantity,
   postEndedProductionEvents
 } from "#/services/operations.service";
@@ -47,7 +49,11 @@ import { autoPrintOperationLabel } from "#/services/printing.server";
 import { checkStrictBackflush } from "#/services/quality.server";
 import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
 import { resolveWorkUnit } from "#/services/work-unit.server";
-import { completeScanConfirmation, completeScanQuantity } from "#/utils/kanban";
+import {
+  type CompleteScanUnit,
+  completeScanConfirmation,
+  completeScanQuantity
+} from "#/utils/kanban";
 import { OUTSIDE_PROCESSING_REFUSAL } from "#/utils/operationView";
 import { path } from "#/utils/path";
 
@@ -102,18 +108,24 @@ export async function scannedOperationConfirmation(
     description: operation.data.description,
     jobReadableId: operation.data.job?.jobId ?? null,
     itemReadableId: item?.readableIdWithRevision ?? null,
-    itemName: item?.name ?? null
+    itemName: item?.name ?? null,
+    workCenterName: operation.data.workCenter?.name ?? null
   };
 }
 
 /**
  * What confirming a scanned end link records, as `endOperationByScan` works
- * it out; null when it cannot be read, and the confirm then says nothing of
- * it. A missing operation is `scannedOperationConfirmation`'s 404.
+ * it out; null when it cannot be read, or the write would name no unit, and
+ * the confirm then says nothing of it. A missing operation is
+ * `scannedOperationConfirmation`'s 404.
  */
 export async function scannedCompletion(
   client: SupabaseClient<Database>,
-  { companyId, operationId }: Pick<ScanArgs, "companyId" | "operationId">
+  {
+    request,
+    companyId,
+    operationId
+  }: Pick<ScanArgs, "request" | "companyId" | "operationId">
 ): Promise<{ quantity: number; finishes: boolean } | null> {
   const [operation, recorded] = await getScannedCompletion(
     client,
@@ -136,10 +148,67 @@ export async function scannedCompletion(
     quantityReworked: operation.data.quantityReworked,
     completed: recorded.data.reduce((sum, row) => sum + row.quantity, 0)
   });
-  return completeScanConfirmation(
-    scan,
-    operation.data.jobMakeMethod?.requiresSerialTracking ?? false
-  );
+  const method = operation.data.jobMakeMethod;
+  const tracked =
+    method?.requiresSerialTracking || method?.requiresBatchTracking;
+  // The write names a unit only for a tracked part with something to record.
+  if (!tracked || scan.quantity === 0 || !operation.data.jobMakeMethodId) {
+    return completeScanConfirmation(scan, { kind: "lot" });
+  }
+  const unit = await completeScanUnit(client, {
+    request,
+    companyId,
+    operationId,
+    jobMakeMethodId: operation.data.jobMakeMethodId,
+    operationQuantity: operation.data.operationQuantity,
+    serial: method.requiresSerialTracking
+  });
+  return unit ? completeScanConfirmation(scan, unit) : null;
+}
+
+/** The unit a scanned Complete's write works on, read as the write reads it. */
+async function completeScanUnit(
+  client: SupabaseClient<Database>,
+  args: Pick<ScanArgs, "request" | "companyId" | "operationId"> & {
+    jobMakeMethodId: string;
+    operationQuantity: number | null;
+    serial: boolean;
+  }
+): Promise<CompleteScanUnit | null> {
+  const { companyId, operationId } = args;
+  const work = await resolveWorkUnit({
+    client,
+    companyId,
+    operationId,
+    requestedUnitId: new URL(args.request.url).searchParams.get(
+      "trackedEntityId"
+    ),
+    mode: "advance"
+  });
+  if (work.kind === "refuse") return { kind: "refused" };
+  if (!args.serial || work.kind !== "unit") return { kind: "lot" };
+  if (!work.isFirstOperation) return { kind: "serial", movesToNextUnit: false };
+
+  const { unit, units } = await getUnitSpawnFacts(client, {
+    unitId: work.unitId,
+    jobMakeMethodId: args.jobMakeMethodId,
+    companyId
+  });
+  if (unit.error || !unit.data || units.error) {
+    logger.warning("Could not read whether a scanned Complete makes a unit", {
+      companyId,
+      operationId,
+      error: unit.error ?? units.error
+    });
+    return null;
+  }
+  const { nextUnits } = serialCompletionSpawn({
+    unitQuantity: Number(unit.data.quantity),
+    unitConsumed: unit.data.status === "Consumed",
+    units: units.count ?? 0,
+    operationQuantity: args.operationQuantity
+  });
+  return { kind: "serial", movesToNextUnit: nextUnits > 0 };
 }
 
 /** The timer a start link's `?type=` names; Labor when it names none or another. */

@@ -8,11 +8,12 @@ import { path } from "#/utils/path";
 
 /**
  * A traveler's or kanban card's start or end link opened from outside Carbon
- * (a phone's camera app): names the operation and job, and writes only when
- * the operator taps `confirmLabel`.
+ * (a phone's camera app): names the card, the operation and the job, and
+ * writes only when the operator taps `confirmLabel`.
  */
 export function ScannedOperationConfirmation({
   operation,
+  kanbanId,
   note,
   confirmLabel
 }: {
@@ -22,6 +23,8 @@ export function ScannedOperationConfirmation({
     itemReadableId: string | null;
     itemName: string | null;
   };
+  /** The card's kanban ID, as the ERP passed it (`scannedKanbanId`). */
+  kanbanId?: string | null;
   note?: string | null;
   confirmLabel: string;
 }) {
@@ -31,6 +34,7 @@ export function ScannedOperationConfirmation({
     <ScanConfirmation
       title={operation.description || t`Operation`}
       details={[
+        kanbanId ? t`Kanban ${kanbanId}` : null,
         operation.jobReadableId,
         operation.itemReadableId,
         operation.itemName

@@ -25,7 +25,10 @@ async function handleKanbanStart({
   client: SupabaseClient<Database>;
   companyId: string;
   id: string;
-}): Promise<{ data: string; error: null } | { data: null; error: string }> {
+}): Promise<
+  | { data: string; kanbanId: string | null; error: null }
+  | { data: null; error: string }
+> {
   const kanban = await getKanban(client, id, companyId);
   if (kanban.error) {
     return {
@@ -50,6 +53,7 @@ async function handleKanbanStart({
   if (!operation) {
     return {
       data: path.to.job(kanban.data.jobId!),
+      kanbanId: kanban.data.kanbanId,
       error: null
     };
   }
@@ -67,6 +71,7 @@ async function handleKanbanStart({
 
   return {
     data: path.to.external.mesJobOperationStart(operation.id, type),
+    kanbanId: kanban.data.kanbanId,
     error: null
   };
 }
@@ -86,7 +91,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // The job's page only reads; the MES start link writes.
   throw result.data.startsWith("/")
     ? redirect(result.data)
-    : redirectExternal(confirm ? markedToConfirm(result.data) : result.data);
+    : redirectExternal(
+        // The MES confirm names the card (`scannedKanbanId`).
+        confirm
+          ? markedToConfirm(result.data, { kanban: result.kanbanId })
+          : result.data
+      );
 }
 
 export default function KanbanStartRoute() {

@@ -165,6 +165,7 @@ import {
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
 import { quantityStepOrderRefusal } from "@carbon/lib/production/operation-status";
+import { serialCompletionSpawn } from "@carbon/lib/production/serial-units";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
@@ -36915,19 +36916,14 @@ export async function issueMaterial(
 
         // An unsplit seed is cut to one unit above; its other units go to the
         // next unit, since the completion of an item with no serial sequence
-        // receives them against a seed. Otherwise the next unit is spawned
-        // while the units number fewer than the operation quantity.
-        const seedUnitsLeft =
-          trackedEntity.status !== "Consumed"
-            ? Math.max(Number(trackedEntity.quantity) - 1, 0)
-            : 0;
-        const nextUnits =
-          seedUnitsLeft > 0
-            ? seedUnitsLeft
-            : trackedEntities.data.length <
-                (jobOperation.operationQuantity ?? 0)
-              ? 1
-              : 0;
+        // receives them against a seed. The MES confirm for a scanned
+        // Complete reads the same rule.
+        const { seedUnitsLeft, nextUnits } = serialCompletionSpawn({
+          unitQuantity: Number(trackedEntity.quantity),
+          unitConsumed: trackedEntity.status === "Consumed",
+          units: trackedEntities.data.length,
+          operationQuantity: jobOperation.operationQuantity
+        });
         if (nextUnits > 0) {
           // Number this lazily-spawned unit from the item's serial sequence, if
           // one is configured. This unit wasn't part of the initial pre-split at

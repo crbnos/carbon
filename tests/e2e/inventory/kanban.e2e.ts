@@ -5,10 +5,19 @@
 import { expect } from "@carbon/testing/helpers";
 import {
   openAsTheBrowser,
+  openFromThisSite,
   reopenFromThisSite,
   scanWithCamera
 } from "../camera.ts";
+import { erpPage } from "../context.ts";
 import { test } from "../test.ts";
+
+/** A Replenish confirm's details: kanban ID, item, quantity 5, location and
+ *  the storage unit it refills. */
+function cardDetails(storageUnit: string) {
+  const unit = storageUnit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^KB\\d+ · .+ · 5 · .+ · ${unit}$`);
+}
 
 test.describe("inventory.kanban", () => {
   test("a transfer kanban moves stock between two different storage units, in whole quantities", async ({
@@ -96,14 +105,40 @@ test.describe("inventory.kanban", () => {
     );
     await reopenFromThisSite(carbon.page);
     // The card's number tells two cards of one item at one location apart.
-    const unit = lineside.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await carbon.ui.sees(new RegExp(`^KB\\d+ · .+ · 5 · .+ · ${unit}$`));
+    await carbon.ui.sees(cardDetails(lineside));
+    await carbon.ui.sees(`Releases a stock transfer from ${shelf}`);
     const transfer = await kanban.confirmScan();
 
     await transfer.assert.hasStatus("Released");
   });
 
-  test("a kanban's Start and Complete cards scanned with a phone's camera ask in the MES, and Complete says how much it records", async ({
+  test("a kanban card opened by someone who may not view kanbans names the card and what replenishing makes", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create();
+    const shelf = await carbon.setup.storageUnit();
+    const lineside = (await carbon.storageUnit.create()).name;
+    const kanban = await carbon.kanban.create({
+      part,
+      replenishmentSystem: "Transfer",
+      fromStorageUnitId: shelf,
+      storageUnitId: lineside,
+      quantity: 5
+    });
+    // Any employee may replenish a card; this one may view receipts only.
+    const type = await carbon.employeeType.create([
+      "Inventory",
+      "Receipts: View"
+    ]);
+    const person = await carbon.employee.create({ employeeType: type.name });
+    const them = await person.join();
+
+    await openAsTheBrowser(them.page, erpPage(await kanban.cardLink()));
+    await them.ui.sees(cardDetails(lineside));
+    await them.ui.sees(`Releases a stock transfer from ${shelf}`);
+  });
+
+  test("a kanban's Start card opened from a Carbon page starts at once, and its Complete card scanned with a phone's camera asks in the MES, naming the card and what it records", async ({
     carbon
   }) => {
     // Its process completes all on scan: one Complete finishes the operation.
@@ -120,16 +155,18 @@ test.describe("inventory.kanban", () => {
     const operation = await carbon.operation.create({ job, workCenter });
     await job.release();
 
-    // The card forwards to the MES from this site: the MES asks only because
-    // the card passed on the confirm.
-    await scanWithCamera(carbon.page, await kanban.startCardLink());
-    await carbon.ui.press("Start Labor", { saves: true });
+    // Opened from a Carbon page, as a scanner typing into one does, the
+    // card's hop to the MES is same-site: the timer starts at once.
+    await openFromThisSite(carbon.page, await kanban.startCardLink());
     await operation.assert.hasProgressInMes({
       timer: /^Labor running/,
       completed: "0 of 5"
     });
 
+    // The card forwards to the MES from this site: the MES asks only because
+    // the card passed on the confirm, with its kanban ID.
     await scanWithCamera(carbon.page, await kanban.completeCardLink());
+    await carbon.ui.sees(/^Kanban KB\d+ · /);
     await carbon.ui.sees("Records 5 and finishes the operation");
     await carbon.ui.press("Complete", { saves: true });
     // Its only operation finished, so the job completed.

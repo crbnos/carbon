@@ -20,6 +20,7 @@ import {
 } from "@mes/services/issue.server";
 import {
   endOperationByScan,
+  scannedCompletion,
   startOperationByScan
 } from "@mes/services/kanban-scan.server";
 import { finishJobOperation } from "@mes/services/operations.service";
@@ -229,6 +230,35 @@ const end = ({ deps, caller, op }: Scene, query = "") =>
     request: get(`/x/end/${op}${query}`),
     operationId: op
   });
+
+// What the confirm of a Complete link opened from outside Carbon says the
+// scan records: it must match what `end` then writes.
+const confirmEnd = ({ deps, f, op }: Scene) =>
+  scannedCompletion(deps.serviceRole, {
+    request: get(`/x/end/${op}?confirm=1`),
+    companyId: f.companyId,
+    operationId: op
+  });
+
+test("a kanban Complete confirm on the last unit of a first operation whose units all exist says it finishes", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, {
+    later: false,
+    done: [],
+    quantity: 1
+  });
+  expect(await confirmEnd(scene)).toEqual({ quantity: 1, finishes: true });
+});
+
+test("a kanban Complete confirm says nothing of what it records when the scan would ask for the unit", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  expect(await confirmEnd(scene)).toBeNull();
+});
 
 test("a kanban Complete scan asks for the unit instead of completing one nobody picked", async ({
   client,

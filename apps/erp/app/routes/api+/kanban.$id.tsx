@@ -18,6 +18,7 @@ import {
   type KanbanScan,
   scanKanban
 } from "~/modules/inventory/inventory.server";
+import type { KanbanReplenishment } from "~/modules/inventory/inventory.utils";
 import { serviceContext } from "~/modules/service-context.server";
 import { path } from "~/utils/path";
 
@@ -67,37 +68,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // person confirms from this page.
   if (mustConfirmScan(request)) {
     const { api } = await authorize(request, {});
-    // Any employee may scan a card, but reading one takes View on kanbans:
-    // without it the page names no item, and the scan still runs.
-    const kanban = await api.inventory.getKanban({ kanbanId: id });
-    if (kanban.error?.category === "notFound") {
+    // Read as `scanKanban` reads it: whoever may replenish the card sees what
+    // it is and what replenishing makes, View on kanbans or not.
+    const card = await api.inventory.getKanbanCard({ kanbanId: id });
+    if (card.error?.category === "notFound") {
       throw redirect(
         path.to.authenticatedRoot,
-        await flash(request, error(kanban.error, "Kanban not found"))
+        await flash(request, error(card.error, "Kanban not found"))
       );
     }
-    if (kanban.error && kanban.error.category !== "forbidden") {
+    if (card.error) {
       logger.warning("Kanban scan confirmation could not read the card", {
         kanbanId: id,
-        error: kanban.error
+        error: card.error
       });
     }
-    const card = kanban.data
-      ? {
-          kanbanId: kanban.data.kanbanId,
-          readableIdWithRevision: kanban.data.readableIdWithRevision,
-          name: kanban.data.name,
-          quantity: kanban.data.quantity,
-          locationName: kanban.data.locationName,
-          storageUnitName: kanban.data.storageUnitName,
-          // `scanKanban` starts a timer for such a card once it releases the job.
-          startsTimer:
-            kanban.data.replenishmentSystem === "Make" &&
-            kanban.data.autoRelease &&
-            kanban.data.autoStartJob
-        }
-      : null;
-    return { confirm: { card }, data: null, error: null };
+    return { confirm: { card: card.data ?? null }, data: null, error: null };
   }
 
   return { confirm: null, ...(await replenish(request, id)) };
@@ -125,6 +111,27 @@ export default function KanbanRedirectRoute() {
   const promise = useLoaderData<typeof loader>();
   const { t } = useLingui();
 
+  function replenishmentNote(made: KanbanReplenishment): string {
+    switch (made.kind) {
+      case "purchaseOrderLine":
+        return made.supplierName
+          ? t`Adds a line to an open purchase order for ${made.supplierName}, or to a new one`
+          : t`Adds a line to an open purchase order, or to a new one`;
+      case "stockTransfer":
+        return made.fromStorageUnitName
+          ? t`Releases a stock transfer from ${made.fromStorageUnitName}`
+          : t`Releases a stock transfer`;
+      case "openJob":
+        return t`Its job ${made.jobReadableId} is still open, so nothing is made`;
+      case "job":
+        return made.startsTimer
+          ? t`Creates a job, releases it and starts a timer on its first operation`
+          : made.releases
+            ? t`Creates a job and releases it`
+            : t`Creates a job`;
+    }
+  }
+
   if (promise.confirm) {
     const { card } = promise.confirm;
     return (
@@ -142,11 +149,7 @@ export default function KanbanRedirectRoute() {
                 ]
               : []
           }
-          note={
-            card?.startsTimer
-              ? t`Releases the new job and starts a timer on its first operation`
-              : null
-          }
+          note={card ? replenishmentNote(card.replenishment) : null}
           confirmLabel={t`Replenish`}
           cancelTo={path.to.authenticatedRoot}
         />

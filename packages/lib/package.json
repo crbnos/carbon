@@ -57,6 +57,7 @@
     "./production/required-scans": "./src/production/required-scans.ts",
     "./production/required-scans-read": "./src/production/required-scans-read.ts",
     "./production/serial-numbering": "./src/production/serial-numbering.ts",
+    "./production/serial-units": "./src/production/serial-units.ts",
     "./production/shop-floor": "./src/production/shop-floor.ts",
     "./production/start-gates": "./src/production/start-gates.ts",
     "./production/step-backflush": "./src/production/step-backflush.ts",

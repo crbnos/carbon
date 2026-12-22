@@ -22,6 +22,7 @@ import {
   scanStartType,
   startOperationByScan
 } from "#/services/kanban-scan.server";
+import { scannedKanbanId } from "#/utils/kanban";
 import { recordMeta } from "#/utils/meta";
 
 // Starts a timer past RLS, as `x+/event.tsx` does.
@@ -60,7 +61,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getCarbonServiceRole(),
       { request, companyId, operationId }
     );
-    return { operation, type: scanStartType(new URL(request.url)) };
+    const url = new URL(request.url);
+    return {
+      operation,
+      type: scanStartType(url),
+      kanbanId: scannedKanbanId(url)
+    };
   }
 
   return start(request, operationId);
@@ -80,7 +86,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function ConfirmStartRoute() {
-  const { operation, type } = useLoaderData<typeof loader>();
+  const { operation, type, kanbanId } = useLoaderData<typeof loader>();
   const { t } = useLingui();
   const confirmLabel = {
     Setup: t`Start Setup`,
@@ -88,9 +94,17 @@ export default function ConfirmStartRoute() {
     Machine: t`Start Machine`
   }[type];
 
+  // A machine has one machine time: the start ends what runs there first.
+  const note =
+    type === "Machine" && operation.workCenterName
+      ? t`Ends any Machine timer running on ${operation.workCenterName}`
+      : null;
+
   return (
     <ScannedOperationConfirmation
       operation={operation}
+      kanbanId={kanbanId}
+      note={note}
       confirmLabel={confirmLabel}
     />
   );

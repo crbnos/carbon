@@ -6074,6 +6074,38 @@ export const getKanbans = defineServiceFn({
 });
 
 /**
+ * What a kanban card's confirm shows before a scan replenishes it: the card,
+ * and what replenishing it makes (`kanbanReplenishment`). It reads the card
+ * as `scanKanban` does, so a person who may replenish the card sees it
+ * without View on kanbans, and it returns nothing else. An API key needs View.
+ */
+export const getKanbanCard = defineServiceFn({
+  input: z.object({ kanbanId: z.string() }),
+  permission: "employee",
+  async run(ctx, { kanbanId }) {
+    const refusedKey = refuseKeyWithout(
+      ctx,
+      Permissions.Inventory.Kanbans.View
+    );
+    if (refusedKey) return refusedKey;
+    const kanban = unwrap(
+      ctx,
+      await service.getKanban(ctx.asCaller.supabase, kanbanId, ctx.company.id)
+    );
+    if (isServiceError(kanban)) return kanban;
+    return {
+      kanbanId: kanban.kanbanId,
+      readableIdWithRevision: kanban.readableIdWithRevision,
+      name: kanban.name,
+      quantity: kanban.quantity,
+      locationName: kanban.locationName,
+      storageUnitName: kanban.storageUnitName,
+      replenishment: utils.kanbanReplenishment(kanban)
+    };
+  }
+});
+
+/**
  * Get a kanban by id, as the kanban list shows it.
  *
  * @mcp read

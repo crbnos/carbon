@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils/redirect";
+import { redirect, withoutRoutesParam } from "@carbon/utils/redirect";
 import {
   createContext,
   type MiddlewareFunction,
@@ -118,9 +118,19 @@ const BASE = "https://own.invalid";
 /**
  * `link` marked to confirm, for a link that forwards to a GET writer behind a
  * printed code: the writer then asks, though the hop reaches it from this site.
+ * A data request's `_routes` is left out, as `getCurrentPath` leaves it out.
+ *
+ * @param shown - Query values the writer's confirm shows, such as the card
+ *   that forwarded the link. Display only: anyone can write them into a link.
  */
-export function markedToConfirm(link: string): string {
-  const url = new URL(link, BASE);
+export function markedToConfirm(
+  link: string,
+  shown: Record<string, string | null> = {}
+): string {
+  const url = new URL(withoutRoutesParam(link), BASE);
+  for (const [name, value] of Object.entries(shown)) {
+    if (value) url.searchParams.set(name, value);
+  }
   url.searchParams.set(SCAN_CONFIRM_PARAM, "1");
   return url.origin === BASE ? `${url.pathname}${url.search}` : url.href;
 }

@@ -66,9 +66,21 @@ describe("mustConfirmScan", () => {
 });
 
 describe("markedToConfirm", () => {
-  it("marks a link on another app, keeping its query", () => {
+  it("marks a link on another app, keeping its query and adding what it shows", () => {
     expect(
-      markedToConfirm("https://mes.example.com/x/start/op-1?type=Labor")
-    ).toBe("https://mes.example.com/x/start/op-1?type=Labor&confirm=1");
+      markedToConfirm("https://mes.example.com/x/start/op-1?type=Labor", {
+        kanban: "KB000012"
+      })
+    ).toBe(
+      "https://mes.example.com/x/start/op-1?type=Labor&kanban=KB000012&confirm=1"
+    );
+  });
+
+  // Middleware sees a data request's `_routes`; in the page's URL a reload
+  // would run only those loaders, and the confirm posts to that URL.
+  it("leaves a data request's _routes out", () => {
+    expect(
+      markedToConfirm("/x/end/op-1?_routes=routes%2Fx%2B%2Fend.%24operationId")
+    ).toBe("/x/end/op-1?confirm=1");
   });
 });

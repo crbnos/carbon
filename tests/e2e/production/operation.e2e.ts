@@ -2,7 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { reopenFromThisSite, scanWithCamera } from "../camera.ts";
+import {
+  openAsTheBrowser,
+  reopenFromThisSite,
+  scanWithCamera
+} from "../camera.ts";
 import { expect, test } from "../test.ts";
 
 test.describe("production.operation", () => {
@@ -41,6 +45,27 @@ test.describe("production.operation", () => {
   test("a traveler's Start code scanned with a phone's camera starts the timer once the operator confirms", async ({
     carbon
   }) => {
+    const workCenter = await carbon.setup.workCenter();
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 5 });
+    const operation = await carbon.operation.create({ job, workCenter });
+    await job.release();
+
+    await scanWithCamera(carbon.page, await operation.startLink("Machine"));
+    await reopenFromThisSite(carbon.page);
+    // A machine has one machine time: the start ends what runs there.
+    await carbon.ui.sees(`Ends any Machine timer running on ${workCenter}`);
+    await carbon.ui.press("Start Machine", { saves: true });
+
+    await operation.assert.hasProgressInMes({
+      timer: /^Machine running/,
+      completed: "0 of 5"
+    });
+  });
+
+  test("a traveler's Start code opened as a typed address starts the timer only once the operator confirms", async ({
+    carbon
+  }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
     const operation = await carbon.operation.create({
@@ -49,12 +74,13 @@ test.describe("production.operation", () => {
     });
     await job.release();
 
-    await scanWithCamera(carbon.page, await operation.startLink("Machine"));
-    await reopenFromThisSite(carbon.page);
-    await carbon.ui.press("Start Machine", { saves: true });
+    // A typed address, a bookmark and Safari opening a link the iPhone
+    // Camera read all arrive as a load the browser started itself.
+    await openAsTheBrowser(carbon.page, await operation.startLink("Labor"));
+    await carbon.ui.press("Start Labor", { saves: true });
 
     await operation.assert.hasProgressInMes({
-      timer: /^Machine running/,
+      timer: /^Labor running/,
       completed: "0 of 5"
     });
   });
