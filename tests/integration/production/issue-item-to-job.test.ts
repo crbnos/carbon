@@ -7,8 +7,13 @@
 // job's line for the item, checks stock, takes batches in pick order, and
 // says what it issued. A refusal changes nothing.
 
+import { NO_ORIGIN } from "@carbon/api/service-fn.server";
 import { untrackedDrawLockKey } from "@carbon/database/picked-consumption";
+import { validateDefinition } from "@carbon/ee/workflows";
 import { parseDate } from "@internationalized/date";
+import * as dispatcher from "@packages/jobs/src/workflows/actions/dispatcher";
+import { walkWorkflow } from "@packages/jobs/src/workflows/engine/execute";
+import * as owner from "@packages/jobs/src/workflows/engine/owner";
 import { callersOf } from "@tests/helpers/callers";
 import {
   type Company,
@@ -19,6 +24,8 @@ import {
   seedBatch
 } from "@tests/helpers/company";
 import { seedLot } from "@tests/helpers/lot-stock";
+import { createBin } from "@tests/helpers/picking";
+import { seedRefill, refillSteps } from "@tests/helpers/refill";
 import {
   backendPid,
   pausingAfterSelect,
@@ -26,9 +33,15 @@ import {
 } from "@tests/helpers/row-lock-race";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import { claims } from "@tests/helpers/test-context";
 import { sql } from "kysely";
 import { describe, vi } from "vitest";
-import { issueItemToJob } from "~/modules/production/production.server";
+import { pickStockTransferLineEntity } from "~/modules/inventory/inventory.server";
+import {
+  consumePreviousBatch,
+  recalculateConsumptionRate,
+  issueItemToJob
+} from "~/modules/production/production.server";
 
 type Tracking = "Inventory" | "Batch" | "Serial";
 type JobStatus = "Ready" | "Completed";
@@ -221,6 +234,20 @@ describe("issue material to a job", () => {
       line,
       makeMethodId: makeMethod.id,
       addLine,
+      addOperation: () => {
+        return f.db
+          .insertInto("jobOperation")
+          .values({
+            jobId: job.jobId,
+            jobMakeMethodId: makeMethod.id,
+            processId: `${f.prefix}-process-${key}`,
+            description: "Pack",
+            companyId: f.companyId,
+            createdBy: USER
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+      },
       addLot,
       consumed,
       quantityIssued
@@ -375,18 +402,7 @@ describe("issue material to a job", () => {
 
   test("refuses a job with two lines of the item when no operation is given", async () => {
     const s = await scenario("two-lines");
-    const second = await f.db
-      .insertInto("jobOperation")
-      .values({
-        jobId: s.jobId,
-        jobMakeMethodId: s.makeMethodId,
-        processId: `${f.prefix}-process-two-lines`,
-        description: "Pack",
-        companyId: f.companyId,
-        createdBy: USER
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
+    const second = await s.addOperation();
     await s.addLine(second.id);
 
     const refused = await issueItemToJob(planner(), {
@@ -600,5 +616,380 @@ describe("issue material to a job", () => {
     expect(result).toBeRefused({ category: "forbidden" });
     expect(await s.consumed()).toEqual({});
     expect(await s.quantityIssued()).toBe(0);
+  });
+
+  const refillOwner = () =>
+    as.employee({
+      "production.jobs": "all",
+      "inventory.stockTransfers": ["view"]
+    });
+
+  /** A dedicated bin. The new batch expires first, so the ordinary pick order
+   * would take the wrong one. The old load lasted exactly two days. */
+  async function refill(key: string, remaining = 2) {
+    const s = await scenario(key, { tracking: "Batch" });
+    const { itemId, oldId, newId, read, rateField } = await seedRefill(
+      f,
+      s,
+      shelfId,
+      remaining,
+      soon,
+      later
+    );
+    const input = {
+      jobId: s.jobId,
+      itemId,
+      stockTransferId: "st-" + newId,
+      rateField
+    };
+    return { s, input, oldId, newId, read };
+  }
+
+  test("a refill issues only the previous lot once and saves the measured daily rate", async () => {
+    const { input, read } = await refill("both");
+    const results = await Promise.all([
+      consumePreviousBatch(refillOwner(), input),
+      consumePreviousBatch(refillOwner(), input)
+    ]);
+    for (const result of results) expect(result).toBeOk();
+    expect(await read()).toEqual({
+      rate: 4,
+      prior: 0,
+      incoming: 12,
+      issued: 2
+    });
+    expect(await recalculateConsumptionRate(refillOwner(), input)).toBeOk();
+    expect(await read()).toEqual({
+      rate: 4,
+      prior: 0,
+      incoming: 12,
+      issued: 2
+    });
+  });
+
+  test("a whole load used by another operation cannot set this material’s rate", async () => {
+    const { s, input, read, oldId } = await refill("elsewhere", 0);
+    const other = await s.addOperation();
+    const otherLine = await s.addLine(other.id);
+    await f.db
+      .updateTable("trackedActivity")
+      .set({ sourceDocumentId: otherLine.id })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", "draw-" + oldId)
+      .execute();
+    expect(
+      await recalculateConsumptionRate(refillOwner(), {
+        ...input,
+        jobOperationId: s.job.operationId
+      })
+    ).toBeRefused({ category: "validation" });
+    expect((await read()).rate).toBeNull();
+  });
+
+  test("a refill refuses the only serial unit when it has finished this operation", async () => {
+    const { s, input, read } = await refill("finished");
+    await f.db
+      .updateTable("jobMakeMethod")
+      .set({ requiresSerialTracking: true })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", s.makeMethodId)
+      .execute();
+    await f.db
+      .updateTable("trackedEntity")
+      .set({
+        attributes: sql`attributes || jsonb_build_object(${"Operation " + s.job.operationId}::text, true)`
+      })
+      .where("companyId", "=", f.companyId)
+      .where(sql<string>`attributes->>'Job Make Method'`, "=", s.makeMethodId)
+      .executeTakeFirstOrThrow();
+    expect(await consumePreviousBatch(refillOwner(), input)).toBeRefused({
+      category: "rule"
+    });
+    expect(await read()).toEqual({
+      rate: null,
+      prior: 2,
+      incoming: 12,
+      issued: 0
+    });
+  });
+
+  test("recalculating alone changes only the job rate", async () => {
+    const { input, read } = await refill("rate");
+    expect(await recalculateConsumptionRate(refillOwner(), input)).toBeOk();
+    expect(await read()).toEqual({
+      rate: 4,
+      prior: 2,
+      incoming: 12,
+      issued: 0
+    });
+  });
+
+  test("a missing rate field cannot drain a batch, and transfers require view access", async () => {
+    const { input, read } = await refill("guard");
+    expect(await consumePreviousBatch(planner(), input)).toBeRefused({
+      category: "forbidden"
+    });
+    expect(
+      await consumePreviousBatch(refillOwner(), {
+        ...input,
+        rateField: "missing"
+      })
+    ).toBeRefused({ category: "validation" });
+    expect(await read()).toEqual({
+      rate: null,
+      prior: 2,
+      incoming: 12,
+      issued: 0
+    });
+  });
+
+  test("a refill refuses an over-issue without updating the rate", async () => {
+    const { input, read } = await refill("excess", 6);
+    expect(await consumePreviousBatch(refillOwner(), input)).toBeRefused({
+      category: "validation"
+    });
+    expect(await read()).toEqual({
+      rate: null,
+      prior: 6,
+      incoming: 12,
+      issued: 0
+    });
+  });
+
+  test("a refill never draws an expired batch or a newer load on a late trigger", async () => {
+    const { input, read, oldId } = await refill("expiry");
+    await f.db
+      .updateTable("trackedEntity")
+      .set({
+        expirationDate: parseDate(f.today).subtract({ days: 1 }).toString()
+      })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", oldId)
+      .execute();
+    expect((await consumePreviousBatch(refillOwner(), input)).isErr()).toBe(
+      true
+    );
+    expect(
+      (
+        await consumePreviousBatch(refillOwner(), {
+          ...input,
+          stockTransferId: "st-" + oldId
+        })
+      ).isErr()
+    ).toBe(true);
+    expect(await read()).toEqual({
+      rate: null,
+      prior: 2,
+      incoming: 12,
+      issued: 0
+    });
+  });
+  test("a workflow condition sees the saved refill rate instead of the cached job", async () => {
+    const { input, read, s } = await refill("wire");
+    const fieldId = s.itemId + "-rate";
+    const client = getTestServiceRoleClient();
+    const { callOperation } = await import("~/routes/api+/v1+/lib/call.server");
+    const { definition, catalog, payload } = refillSteps(f, input, fieldId);
+    expect(validateDefinition(definition, catalog)).toEqual([]);
+    const getClient = vi
+      .spyOn(owner, "getOwnerClient")
+      .mockResolvedValue(client);
+    const permissions = vi
+      .spyOn(owner, "readOwnerPermissions")
+      .mockResolvedValue(
+        claims(
+          { "production.jobs": "all", "inventory.stockTransfers": ["view"] },
+          f.companyId
+        )
+      );
+    const dispatch = vi
+      .spyOn(dispatcher, "getWorkflowDispatch")
+      .mockReturnValue((name, ctx, args) =>
+        callOperation(
+          name,
+          { ...ctx, authKind: "session", role: "employee", origin: NO_ORIGIN },
+          args
+        )
+      );
+    const settled = vi.fn(async () => undefined);
+    try {
+      const result = await walkWorkflow({
+        payload,
+        definition,
+        companyGroupId: f.groupId,
+        startedAt: "2026-01-03T09:01:00Z",
+        step: { run: async (_id, handler) => handler() },
+        ledger: {
+          claimStep: async ({ nodeId }) => ({
+            claimed: true,
+            stepRunId: nodeId
+          }),
+          settleStep: settled,
+          failInterruptedSteps: async () => 0,
+          finishRun: async () => undefined
+        },
+        catalog,
+        logger: { info: vi.fn(), error: vi.fn() }
+      });
+      expect(result).toMatchObject({
+        status: "Succeeded",
+        steps: 2,
+        error: null
+      });
+      expect(settled).toHaveBeenCalledWith(
+        expect.objectContaining({ stepRunId: "rate", branchTaken: "measured" })
+      );
+    } finally {
+      dispatch.mockRestore();
+      permissions.mockRestore();
+      getClient.mockRestore();
+    }
+    expect(await read()).toEqual({
+      rate: 4,
+      prior: 0,
+      incoming: 12,
+      issued: 2
+    });
+  });
+
+  test("a completed transfer of another item is a no-op even with a refill pending", async () => {
+    const { input, read } = await refill("pending-refill");
+    const unrelated = await refill("unrelated");
+    expect(
+      await consumePreviousBatch(refillOwner(), {
+        ...input,
+        stockTransferId: unrelated.input.stockTransferId
+      })
+    ).toBeOk();
+    expect(await read()).toEqual({
+      rate: null,
+      prior: 2,
+      incoming: 12,
+      issued: 0
+    });
+  });
+
+  test("a transfer in another company cannot close a batch or set a rate", async ({
+    otherCompany
+  }) => {
+    const { input, read } = await refill("foreign");
+    const otherId = otherCompany.prefix + "-other";
+    await seedBatch(otherCompany, (trx) =>
+      trx
+        .insertInto("stockTransfer")
+        .values({
+          id: otherId,
+          stockTransferId: otherId,
+          locationId: otherCompany.locationId,
+          status: "Completed",
+          completedAt: "2026-01-03T09:00:00Z",
+          companyId: otherCompany.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    expect(
+      await consumePreviousBatch(refillOwner(), {
+        ...input,
+        stockTransferId: otherId
+      })
+    ).toBeRefused({ category: "notFound" });
+    expect(await read()).toEqual({
+      rate: null,
+      prior: 2,
+      incoming: 12,
+      issued: 0
+    });
+  });
+
+  test("a refill leaves the entire quantity untouched on quality hold", async () => {
+    const { input, read, oldId } = await refill("hold");
+    await f.db
+      .updateTable("trackedEntity")
+      .set({ status: "On Hold" })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", oldId)
+      .execute();
+    expect((await consumePreviousBatch(refillOwner(), input)).isErr()).toBe(
+      true
+    );
+    expect(await read()).toEqual({
+      rate: null,
+      prior: 2,
+      incoming: 12,
+      issued: 0
+    });
+  });
+  test("a real transfer closes only the split remainder of the preceding load", async () => {
+    const s = await scenario("picked", { tracking: "Batch" });
+    const { companyId, locationId } = f;
+    const destination = await createBin(f, "refill");
+    await f.db
+      .updateTable("jobMaterial")
+      .set({ storageUnitId: destination })
+      .where("companyId", "=", companyId)
+      .where("id", "=", s.line.id)
+      .execute();
+    const fill = async (name: string, amount: number) => {
+      const transferId = s.itemId + "-" + name;
+      const lineId = transferId + "-line";
+      await s.addLot(name, amount, later);
+      await seedBatch(f, async (trx) => {
+        await trx
+          .insertInto("stockTransfer")
+          .values({
+            id: transferId,
+            stockTransferId: transferId,
+            locationId,
+            status: "Released",
+            companyId,
+            createdBy: USER
+          })
+          .execute();
+        await trx
+          .insertInto("stockTransferLine")
+          .values({
+            id: lineId,
+            stockTransferId: transferId,
+            fromStorageUnitId: shelfId,
+            toStorageUnitId: destination,
+            quantity: amount,
+            itemId: s.itemId,
+            requiresBatchTracking: true,
+            companyId,
+            createdBy: USER
+          })
+          .execute();
+      });
+      const trackedEntityId = f.prefix + "-picked-" + name;
+      expect(
+        await pickStockTransferLineEntity(as.system(), {
+          lineId,
+          trackedEntityId,
+          quantity: amount,
+          locationId
+        })
+      ).toBeOk();
+      return transferId;
+    };
+    const args = { itemId: s.itemId, jobId: s.jobId };
+    const first = await fill("first", 5);
+    expect(
+      await consumePreviousBatch(refillOwner(), {
+        ...args,
+        stockTransferId: first
+      })
+    ).toBeOk();
+    expect(await s.quantityIssued()).toBe(0);
+    expect(await issueItemToJob(planner(), { ...args, quantity: 3 })).toBeOk();
+    const second = await fill("second", 12);
+    expect(
+      await consumePreviousBatch(refillOwner(), {
+        ...args,
+        stockTransferId: second
+      })
+    ).toBeOk();
+    expect(await s.quantityIssued()).toBe(5);
+    expect(await s.consumed()).toEqual({ first: -5 });
   });
 });

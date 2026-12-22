@@ -21,6 +21,7 @@ cd tests && pnpm exec vitest list integration/workflows/update integration/workf
 
 ## Where to start reading
 
+- `job.consumePreviousBatch` and `job.recalculateConsumptionRate` use the create dispatcher and return the job. Both need a completed transfer into the material’s bin. The rate action requires a numeric Job field name. The consume action accepts one to save the rate in the same transaction.
 - Routing an action: `createWorkflowServices` (`actions/services.ts`). It routes off the catalog through `getActionRoute`, never off the shape of the id.
 - Updating a record: `runUpdateAction` (`actions/update.ts`). Its order is the contract: entity, record, record in this company, values, every foreign key in this company, then the write.
 - Creating a record: `runCreateAction`, through `getWorkflowDispatch`. The step's summary is the `summary` the operation returns, else "Created {id}.". `job.issueMaterial` uses this route: it calls `issueItemToJob` (production) and reports what it issued.

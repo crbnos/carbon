@@ -76,6 +76,53 @@ export interface IntegrationDeclarationLike extends Omit<
 /** Identity helper, so each entry's shape is checked where it is written. */
 const action = (entry: ActionDeclarationLike) => entry;
 
+function refillAction(
+  label: string,
+  call: string,
+  rateRequired: boolean
+): ActionDeclarationLike {
+  return action({
+    label,
+    permission: Permissions.all(
+      Permissions.Production.Jobs.Edit,
+      Permissions.Inventory.StockTransfers.View
+    ),
+    inputs: {
+      stockTransferId: {
+        type: t.entity("stockTransfer"),
+        required: true,
+        label: "stock transfer",
+        description:
+          "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+      },
+      jobId: { type: t.entity("job"), required: true, label: "job" },
+      itemId: {
+        type: t.entity("item"),
+        required: true,
+        label: "item",
+        help: "item"
+      },
+      jobOperationId: {
+        type: t.entity("jobOperation"),
+        required: false,
+        label: "operation",
+        description:
+          "Use an operation from an earlier step if the item appears on multiple lines."
+      },
+      rateField: {
+        type: t.string,
+        required: rateRequired,
+        label: "daily rate field",
+        description:
+          "Enter the exact name of a Numeric custom field on the job. Use a separate field for each material."
+      }
+    },
+    outputs: { record: t.entity("job") },
+    batchable: false,
+    call
+  });
+}
+
 /**
  * Hand-written actions. The `<entity>.update` family is generated from the
  * registry's `write` allowlist instead — see build.ts.
@@ -131,6 +178,16 @@ export const WORKFLOW_ACTIONS = {
     batchable: true,
     call: "production_issueItemToJob"
   }),
+  "job.consumePreviousBatch": refillAction(
+    "Consume previous batch",
+    "production_consumePreviousBatch",
+    false
+  ),
+  "job.recalculateConsumptionRate": refillAction(
+    "Recalculate consumption rate",
+    "production_recalculateConsumptionRate",
+    true
+  ),
   "nonConformance.create": action({
     label: "Create an issue",
     permission: Permissions.Quality.Issues.Create,

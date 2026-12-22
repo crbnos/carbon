@@ -21,6 +21,7 @@ cd tests && pnpm exec vitest list integration/workflows/run
 
 ## Where to start reading
 
+- After an action, `invalidateActionRecord` drops its output records from the cache so later steps can read saved fields. Trigger snapshots stay unchanged.
 - The orchestration: `executeWorkflowRun` (`engine/execute.ts`). Its durable steps are `"load"`, `"custom-fields"`, `"permissions"`, `node:<nodeId>`, `node:<nodeId>:<itemKey>` and `"finish"`.
 - Should this run start at all: `startDecision`.
 - One step's context and services: `contextFor`, then `createWorkflowServices`.

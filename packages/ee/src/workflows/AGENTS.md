@@ -22,6 +22,7 @@ cd tests && pnpm exec vitest list integration/workflows
 
 ## Where to start reading
 
+- `columnValue` in `runtime/resolve.ts` reads a single `customFields.<id>` path segment from the row’s custom fields.
 - The definition schema: `packages/ee/src/workflows/definition/schema.ts`.
 - A stored row to a typed definition: `readWorkflowVersion` (`packages/ee/src/workflows/definition/normalize.ts`).
 - May this workflow be activated: `validateDefinition`. An empty list means yes (`packages/ee/src/workflows/definition/validate.ts`).

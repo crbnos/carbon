@@ -33182,6 +33182,7 @@ async function consumeTrackedEntitiesIntoOperation(
     postingStatus,
     accountDefaults: accountDefaultsTracked,
     dimensionMap: dimensionMapTracked,
+    refill,
     correction
   }: {
     materialId?: string;
@@ -33211,6 +33212,8 @@ async function consumeTrackedEntitiesIntoOperation(
     postingStatus: AutomaticJournalStatus;
     accountDefaults: ConsumeAccountDefaults;
     dimensionMap: Map<string, string>;
+    /** The transfer that closed out this load, for replay under its lock. */
+    refill?: { stockTransferId: string; incomingId: string };
     /** An administrator records this after the fact (`linkPartToUnit`). */
     correction?: {
       reason: string;
@@ -33248,6 +33251,7 @@ async function consumeTrackedEntitiesIntoOperation(
 
   const itemLedgers = await trx
     .selectFrom("itemLedger")
+    .where("companyId", "=", companyId)
     .where("trackedEntityId", "in", [
       ...children.map((child) => child.trackedEntityId)
     ])
@@ -33472,6 +33476,7 @@ async function consumeTrackedEntitiesIntoOperation(
   const item = await trx
     .selectFrom("item")
     .where("id", "=", jobMaterial?.itemId!)
+    .where("companyId", "=", companyId)
     .select(["readableIdWithRevision"])
     .executeTakeFirst();
 
@@ -33480,6 +33485,7 @@ async function consumeTrackedEntitiesIntoOperation(
     .selectFrom("job")
     .select(["id", "locationId", "projectId"])
     .where("id", "=", jobMaterial?.jobId!)
+    .where("companyId", "=", companyId)
     .executeTakeFirst();
 
   // Each consumed entity stays in the stripe that holds it, and only the
@@ -33572,6 +33578,13 @@ async function consumeTrackedEntitiesIntoOperation(
         ...(unitNumber !== undefined ? { Unit: unitNumber } : {}),
         ...(expiredOverride
           ? { "Expired Override Reason": overrideReason!.trim() }
+          : {}),
+        ...(refill && firstTrackedEntity
+          ? {
+              "Refill Transfer": refill.stockTransferId,
+              "Incoming Batch": refill.incomingId,
+              "Previous Batch": firstTrackedEntity.id
+            }
           : {}),
         ...(correction ? { "Correction Reason": correction.reason } : {}),
         ...(correction?.idempotencyKey
@@ -35724,6 +35737,222 @@ async function deliverMaterialRequestLots(
     storageUnitId: binIds.length === 1 ? binIds[0]! : null,
     warning: consumed.warning
   };
+}
+
+/**
+ * The caller locks the completed transfer and job before reconstructing the
+ * two loads. The pre-refill ledger balance measures usage, but only the
+ * balance still in this bin under the batch locks can be issued.
+ */
+export async function consumeRefillRemainder(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    db: Kysely<KyselyDatabase>;
+    jobId: string;
+    materialId: string;
+    jobOperationId: string;
+    companyId: string;
+    userId: string;
+    itemId: string;
+    parentTrackedEntityId: string;
+    locationId: string;
+    storageUnitId: string;
+    stockTransferId: string;
+    trackedEntityId: string;
+    incomingId: string;
+    projectId: string | null;
+    remaining: number;
+  }
+): Promise<{ issued: number }> {
+  const {
+    companyId,
+    materialId,
+    itemId,
+    locationId,
+    storageUnitId,
+    stockTransferId,
+    trackedEntityId,
+    incomingId,
+    projectId,
+    parentTrackedEntityId
+  } = args;
+  const quantity = round(args.remaining);
+  if (
+    !Number.isFinite(quantity) ||
+    quantity <= 0 ||
+    new Set([trackedEntityId, incomingId, parentTrackedEntityId]).size !== 3
+  ) {
+    throw new ValidationError({
+      message: "A refill needs two distinct batches and a positive remainder."
+    });
+  }
+
+  // Recognize retries before rejecting the already consumed lot.
+  const replay = await trx
+    .selectFrom("trackedActivity")
+    .select([
+      sql<string>`attributes ->> 'Previous Batch'`.as("previous"),
+      sql<string>`attributes ->> 'Incoming Batch'`.as("incoming")
+    ])
+    .where("companyId", "=", companyId)
+    .where("type", "=", "Consume")
+    .where("sourceDocument", "=", "Job Material")
+    .where("sourceDocumentId", "=", materialId)
+    .where(sql<string>`attributes ->> 'Refill Transfer'`, "=", stockTransferId)
+    .executeTakeFirst();
+  if (replay) {
+    if (replay.previous !== trackedEntityId || replay.incoming !== incomingId) {
+      throw new ValidationError({
+        message: "This transfer already closed a different batch."
+      });
+    }
+    return { issued: 0 };
+  }
+
+  const ids = [trackedEntityId, incomingId];
+  const lots = await trx
+    .selectFrom("trackedEntity")
+    .select([
+      "id",
+      "itemId",
+      "sourceDocumentId",
+      "quantity",
+      "status",
+      "expirationDate"
+    ])
+    .where("companyId", "=", companyId)
+    .where("id", "in", ids)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const old = lots.find((lot) => lot.id === trackedEntityId);
+  // A mismatched source would make the shared posting add a substitute line.
+  if (
+    lots.length !== 2 ||
+    !old ||
+    old.sourceDocumentId !== itemId ||
+    lots.some(
+      (lot) =>
+        (lot.itemId ?? lot.sourceDocumentId) !== itemId ||
+        lot.status !== "Available"
+    )
+  ) {
+    throw new ValidationError({
+      message: "Both batches must be available for the job item."
+    });
+  }
+  const companyToday = datetime.today(await getCompanyTimeZone(trx, companyId));
+  if (expiredEntities(lots, companyToday).length) {
+    throw new ValidationError({
+      message: "A refill cannot use expired batches."
+    });
+  }
+  await assertSerialsOffQualityHold(trx, companyId, ids);
+
+  const line = await trx
+    .selectFrom("jobMaterial as m")
+    .innerJoin("job as j", (join) =>
+      join
+        .onRef("j.id", "=", "m.jobId")
+        .onRef("j.companyId", "=", "m.companyId")
+    )
+    .innerJoin("storageUnit as b", (join) =>
+      join
+        .onRef("b.id", "=", "m.storageUnitId")
+        .onRef("b.companyId", "=", "m.companyId")
+    )
+    .select(["m.jobMakeMethodId", "j.projectId"])
+    .where("m.companyId", "=", companyId)
+    .where("m.id", "=", materialId)
+    .where("m.jobId", "=", args.jobId)
+    .where("m.jobOperationId", "=", args.jobOperationId)
+    .where("m.itemId", "=", itemId)
+    .where("m.methodType", "!=", "Make to Order")
+    .where("m.storageUnitId", "=", storageUnitId)
+    .where("j.locationId", "=", locationId)
+    .where("j.status", "in", jobStatus.sets.issuable)
+    .where("b.locationId", "=", locationId)
+    .where("b.active", "=", true)
+    .where("b.effectiveNettable", "=", true)
+    .forUpdate("m")
+    .forShare("b")
+    .executeTakeFirst();
+  if (
+    !line ||
+    !(await loadDemandStripes(trx, companyId, line.projectId)).includes(
+      projectId
+    )
+  ) {
+    throw new ValidationError({
+      message:
+        "The refill no longer matches the job, material, stock owner or bin."
+    });
+  }
+
+  // The explicitly assigned bin may be lineside. Limit the ordinary stock
+  // read to this bin and owner, still excluding allocations and quarantine.
+  const { rows } = await sql<{
+    trackedEntityId: string;
+    availableQuantity: number | string;
+  }>`
+    SELECT "trackedEntityId", "availableQuantity"
+    FROM get_available_tracked_entities(
+      p_item_id => ${itemId}, p_company_id => ${companyId},
+      p_location_id => ${locationId}, p_exclude_allocated => true,
+      p_project_ids => ARRAY[${projectId}::text],
+      p_filter_storage_unit => true, p_storage_unit_id => ${storageUnitId},
+      p_exclude_non_nettable => true
+    )
+  `.execute(trx);
+  const prior = rows.find((lot) => lot.trackedEntityId === trackedEntityId);
+  if (
+    rows.length !== 2 ||
+    !prior ||
+    !rows.some((lot) => lot.trackedEntityId === incomingId) ||
+    !isFullDraw(Number(prior.availableQuantity), quantity) ||
+    !isFullDraw(Number(old.quantity), quantity)
+  ) {
+    throw new ValidationError({
+      message:
+        "The previous batch is no longer fully available in the refill bin."
+    });
+  }
+  const unit = await trx
+    .selectFrom("trackedEntity")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "=", parentTrackedEntityId)
+    .where(
+      sql<string>`attributes ->> 'Job Make Method'`,
+      "=",
+      line.jobMakeMethodId
+    )
+    .where("status", "not in", trackedEntityStatus.sets.spent)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!unit) {
+    throw new ValidationError({
+      message: "The job no longer has this output unit."
+    });
+  }
+
+  await consumeTrackedEntitiesIntoOperation(trx, {
+    db: args.db,
+    companyId,
+    userId: args.userId,
+    materialId,
+    jobOperationId: args.jobOperationId,
+    itemId,
+    parentTrackedEntityId,
+    children: [{ trackedEntityId, quantity }],
+    refuseOverIssue: true,
+    refuseOvershoot: true,
+    refill: { stockTransferId, incomingId },
+    companyToday,
+    postingStatus: await journalPostingStatus(trx, companyId),
+    ...(await loadConsumeAccountingContext(trx, companyId))
+  });
+  return { issued: quantity };
 }
 
 /** Whether a retried resolve asks for what the request already recorded. */

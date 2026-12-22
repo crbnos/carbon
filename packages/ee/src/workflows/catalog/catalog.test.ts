@@ -11,6 +11,7 @@ import {
 } from "../definition/schema";
 import { t } from "../definition/types";
 import { validateDefinition } from "../definition/validate";
+import { WORKFLOW_ACTIONS } from "./actions";
 import { createWorkflowCatalog, getActionRoute } from "./catalog";
 import { buildCatalogOverlay } from "./custom-fields";
 
@@ -178,6 +179,85 @@ describe("validateDefinition against the real catalog", () => {
     );
     expect(validateDefinition(definition, catalog)).toEqual([]);
   });
+
+  function refill(action: string, rateField?: string) {
+    return define(
+      [
+        trigger(["stockTransfer.status.changed"]),
+        condition("check", [
+          {
+            left: ref("trigger", "after", ["status"]),
+            operator: "eq",
+            right: literal("string", "Completed")
+          }
+        ]),
+        {
+          id: "refill",
+          type: "action",
+          name: "refill",
+          position: { x: 0, y: 0 },
+          data: {
+            action,
+            inputs: {
+              stockTransferId: ref("trigger", "record"),
+              jobId: { kind: "literal", type: t.entity("job"), value: "job-1" },
+              itemId: {
+                kind: "literal",
+                type: t.entity("item"),
+                value: "item-1"
+              },
+              ...(rateField ? { rateField: literal("string", rateField) } : {})
+            }
+          }
+        }
+      ],
+      [
+        edge("e1", "trigger", "out", "check"),
+        edge("e2", "check", "if", "refill")
+      ]
+    );
+  }
+
+  it.each([
+    ["job.consumePreviousBatch", "production_consumePreviousBatch", false],
+    [
+      "job.recalculateConsumptionRate",
+      "production_recalculateConsumptionRate",
+      true
+    ]
+  ] as const)(
+    "%s checks both permissions and validates the daily rate field on refill",
+    (id, call, rateRequired) => {
+      expect(WORKFLOW_ACTIONS[id]).toMatchObject({
+        call,
+        batchable: false,
+        inputs: {
+          stockTransferId: { type: t.entity("stockTransfer"), required: true },
+          rateField: { required: rateRequired }
+        }
+      });
+      const action = need(catalog.getAction(id), id);
+      expect(action.permission).toEqual(
+        Permissions.all(
+          Permissions.Production.Jobs.Edit,
+          Permissions.Inventory.StockTransfers.View
+        )
+      );
+      expect(action.outputs.record).toEqual(t.entity("job"));
+      expect(getActionRoute(id)).toEqual({ call });
+      expect(validateDefinition(refill(id, "Daily usage"), catalog)).toEqual(
+        []
+      );
+      const issues = validateDefinition(refill(id), catalog);
+      expect(
+        issues.map(({ code, nodeId, field }) => ({ code, nodeId, field }))
+      ).toEqual(
+        rateRequired
+          ? [{ code: "MISSING_INPUT", nodeId: "refill", field: "rateField" }]
+          : []
+      );
+    }
+  );
 });
 
 describe("the per-company overlay", () => {

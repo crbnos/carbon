@@ -52,7 +52,7 @@ Seven kinds, in palette order:
 | **Find** | Looks a record up so later steps can use it. |
 | **Filter** | Keeps only the items in a list that match your rules. |
 
-**Actions** come in four families. Four create records (a job, an issue, a purchase order, or a sales order), each through the same service Carbon's own screens use, so sequences, defaults, and required fields behave identically. **"Issue material to job"** takes stock from the job's location and issues it to the job's line for the item. Ten update an existing record, one per watched record type. The last two are **"Notify someone"** and **"Call an outside URL"**.
+**Actions** can create and update records, issue materials, calculate daily usage, notify someone or call an outside URL. Create actions use the same services as Carbon's screens, including their defaults and required fields.
 
 ### Issuing material to a job
 
@@ -64,6 +64,22 @@ Seven kinds, in palette order:
 - The location holds less than the quantity. For a batch item, only batches that are not expired, allocated, lineside or non-nettable count.
 
 A Make to Order line is never issued to. The workflow's owner needs Edit on Jobs.
+
+### Refilling a batch
+
+When a new batch arrives, you can finish issuing the old one to a job, measure how much the job used per day, or do both. Carbon uses the stock recorded in the bin. A stock adjustment during the cycle can prevent Carbon from measuring usage.
+
+1. Assign a dedicated storage unit to the job material. Use a batch-tracked item in its stock unit. Load one batch per transfer into that bin.
+2. Start the workflow with **"A stock transfer's status changes"**. Add a condition that **Trigger → Record → Status** equals **Completed**.
+3. Add one of the actions below. Tab to **"Stock transfer"** and type `{` to open the variable menu. Choose **Record** under the trigger. Select the job and item. If several lines use the item, pass an operation from an earlier step to identify one line.
+4. Under **Settings → Custom Fields → Job**, add a **Numeric** field. Enter its exact name in **"Daily rate field"**. Use a separate field for each material. Skip this step if you only want to issue stock.
+
+- **"Consume previous batch"** issues the entire remainder of the previous batch to the job and leaves the new one untouched. Enter a daily rate field to save the rate in the same step. If the old batch is held, expired, unavailable or larger than the remaining job requirement, the step fails without issuing stock or changing the rate.
+- **"Recalculate consumption rate"** updates the daily rate field and leaves stock unchanged. This action requires the field.
+
+For example, the previous transfer brought in 10 liters. Two days later, 2 liters remain just before the refill. The rate is (10 − 2) ÷ 2, or **4 liters per day**. Issuing the last 2 liters at refill does not increase that rate. A daily workflow can use the job field as the quantity for **"Issue material to job"** when the rate is positive. That step still follows the item's pick order.
+
+The first load and transfers to other bins do nothing. Carbon needs two distinct batches and a clear record of which job material used the stock. The workflow owner needs Edit on Jobs and View on Stock Transfers.
 
 <Callout type="note" title="Updates are deliberately narrow">
 An update step can only set the fields Carbon lists for that record: an assignee, a due date, a reference, a priority. Statuses are not writable from a workflow, and there is no delete action of any kind. What a workflow can *watch* and what it can *write* are two different lists.

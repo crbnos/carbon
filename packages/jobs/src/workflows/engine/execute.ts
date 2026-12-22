@@ -39,7 +39,12 @@ import {
   type RunLedger,
   settleStep
 } from "./ledger";
-import { createEntityLoader, type EntityCache, triggerOutputs } from "./loader";
+import {
+  createEntityLoader,
+  type EntityCache,
+  invalidateActionRecord,
+  triggerOutputs
+} from "./loader";
 import { claimRun, finishRun, loadRunContext, type RunContext } from "./log";
 import { getOwnerClient, ownerRefusal, readOwnerPermissions } from "./owner";
 import {
@@ -711,7 +716,11 @@ export async function walkWorkflow(params: {
       failed = true;
       if (firstError === null && outcome.error) firstError = outcome.error;
     }
-    if (outcome.outputs !== null) outputs[nodeId] = outcome.outputs;
+    if (outcome.outputs !== null) {
+      if (node.type === "action")
+        invalidateActionRecord(cache, outcome.outputs.record);
+      outputs[nodeId] = outcome.outputs;
+    }
     advance(state, definition, nodeId, outcome.handle);
   }
 

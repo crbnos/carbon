@@ -43,6 +43,37 @@ export const WORKFLOW_ACTION_CATALOG: Record<string, BuiltAction> = {
     ],
     update: { entity: "item" }
   },
+  "job.consumePreviousBatch": {
+    inputs: {
+      stockTransferId: {
+        type: { kind: "entity", of: "stockTransfer" },
+        required: true,
+        description:
+          "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+      },
+      jobId: { type: { kind: "entity", of: "job" }, required: true },
+      itemId: { type: { kind: "entity", of: "item" }, required: true },
+      jobOperationId: {
+        type: { kind: "entity", of: "jobOperation" },
+        required: false,
+        description:
+          "Use an operation from an earlier step if the item appears on multiple lines."
+      },
+      rateField: {
+        type: { kind: "primitive", of: "string" },
+        required: false,
+        description:
+          "Enter the exact name of a Numeric custom field on the job. Use a separate field for each material."
+      }
+    },
+    outputs: { record: { kind: "entity", of: "job" } },
+    batchable: false,
+    permission: {
+      "production.jobs": "Edit",
+      "inventory.stockTransfers": "View"
+    },
+    call: "production_consumePreviousBatch"
+  },
   "job.create": {
     inputs: {
       itemId: { type: { kind: "entity", of: "item" }, required: true },
@@ -72,6 +103,37 @@ export const WORKFLOW_ACTION_CATALOG: Record<string, BuiltAction> = {
     batchable: true,
     permission: { "production.jobs": "Edit" },
     call: "production_issueItemToJob"
+  },
+  "job.recalculateConsumptionRate": {
+    inputs: {
+      stockTransferId: {
+        type: { kind: "entity", of: "stockTransfer" },
+        required: true,
+        description:
+          "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+      },
+      jobId: { type: { kind: "entity", of: "job" }, required: true },
+      itemId: { type: { kind: "entity", of: "item" }, required: true },
+      jobOperationId: {
+        type: { kind: "entity", of: "jobOperation" },
+        required: false,
+        description:
+          "Use an operation from an earlier step if the item appears on multiple lines."
+      },
+      rateField: {
+        type: { kind: "primitive", of: "string" },
+        required: true,
+        description:
+          "Enter the exact name of a Numeric custom field on the job. Use a separate field for each material."
+      }
+    },
+    outputs: { record: { kind: "entity", of: "job" } },
+    batchable: false,
+    permission: {
+      "production.jobs": "Edit",
+      "inventory.stockTransfers": "View"
+    },
+    call: "production_recalculateConsumptionRate"
   },
   "job.update": {
     inputs: {

@@ -28,6 +28,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 
 ## Where to start reading
 
+- Refill locks and replay check: `consumeRefillRemainder` in `inventory.service.ts`.
 - Any manual quantity change: `adjustInventory` (`inventory.server.ts`), then the posting `postInventoryAdjustment` (`inventory.service.ts`).
 - Receiving and its void: `postReceipt`, `voidReceipt` (`inventory.server.ts`). A line whose item has an active default storage unit there needs one: `refuseReceiptLinesWithoutDefaultBin`.
 - Shipping: `postShipment` (`inventory.server.ts`).
