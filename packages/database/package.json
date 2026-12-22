@@ -99,6 +99,7 @@
     "./accounting-posting": "./src/accounting-posting.ts",
     "./journal-posting-status": "./src/journal-posting-status.ts",
     "./accounting-cutover": "./src/accounting-cutover.ts",
+    "./cash-flow": "./src/cash-flow.ts",
     "./cost-relief": "./src/cost-relief.ts",
     "./accounting-cutover-dates": "./src/accounting-cutover-dates.ts",
     "./accounting-cutover-reads": "./src/accounting-cutover-reads.ts",
