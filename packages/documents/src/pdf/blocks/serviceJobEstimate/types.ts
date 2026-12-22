@@ -13,7 +13,7 @@ import type { Company } from "../../../types";
 /** One priced line of the estimate, already formatted by the route. */
 export interface ServiceJobEstimateLine {
   /** The estimate line's id, so one document can change the row's values. */
-  id?: string;
+  id: string;
   description: string;
   quantity: string;
   unitPrice: string;

@@ -59,7 +59,7 @@ export function LineItemsBlock({
         </TextCell>
       </View>
 
-      {data.estimate.lines.map((line, index) => {
+      {data.estimate.lines.map((line) => {
         const row = data.values.row(
           "line",
           line.id,
@@ -67,7 +67,7 @@ export function LineItemsBlock({
         );
         return (
           <View
-            key={line.id ?? index}
+            key={line.id}
             style={tw("flex flex-row py-2 px-[6px] border-b border-gray-200")}
             wrap={false}
           >
