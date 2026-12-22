@@ -216,7 +216,7 @@ describe("RampClient bill attachments", () => {
 });
 
 describe("findPurchaseOrderRequestId", () => {
-  /** Ramp with one order created at noon, and its requests in pages. */
+  /** Ramp with one order, and its requests in pages. */
   function stubRequests(pages: unknown[]) {
     const searches: URLSearchParams[] = [];
     vi.stubGlobal(
@@ -227,7 +227,7 @@ describe("findPurchaseOrderRequestId", () => {
         }
         const url = new URL(String(input));
         if (url.pathname.includes("/purchase-orders/")) {
-          return mockResponse({ created_at: "2026-12-14T12:00:00+00:00" });
+          return mockResponse({ id: "order-x" });
         }
         searches.push(url.searchParams);
         return mockResponse(pages[searches.length - 1]);
@@ -241,16 +241,23 @@ describe("findPurchaseOrderRequestId", () => {
   }));
   const wanted = { id: "request-x", purchase_order: { id: "order-x" } };
 
-  it("searches a day around the order, past the first page", async () => {
+  // Ramp's creation-time filter leaves out requests made through the API,
+  // which is how Carbon's orders reach Ramp.
+  it("searches every order request, without a creation window, past the first page", async () => {
     const searches = stubRequests([others, [wanted]]);
     expect(
       await new RampClient(credentials).findPurchaseOrderRequestId("order-x")
     ).toBe("request-x");
-    expect(searches[0]!.get("from_created_at")).toBe(
-      "2026-12-13T12:00:00.000Z"
-    );
-    expect(searches[0]!.get("to_created_at")).toBe("2026-12-15T12:00:00.000Z");
-    expect(searches[1]!.get("start")).toBe("request-99");
+    expect(
+      searches.map((search) => Object.fromEntries(search.entries()))
+    ).toEqual([
+      { unified_spend_request_types: "PURCHASE_ORDER", page_size: "100" },
+      {
+        unified_spend_request_types: "PURCHASE_ORDER",
+        page_size: "100",
+        start: "request-99"
+      }
+    ]);
   });
 
   it("reads the list bare or under data", async () => {

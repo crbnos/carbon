@@ -59,7 +59,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 - Ramp rewrites `purchase_order_number` (`PO000004` becomes `4`), so `external_id` is the identity and `toRampPurchaseOrderNumber` appends `-1`. `vendor_id` is create-only. Archiving deletes the order from every read and frees its number.
 - Carbon pushes a draft bill and never submits it: submit needs Ramp bill-pay setup (400 `BILL_PAY_7145`). `remote_id` is the invoice id; adding `enable_accounting_sync: false` beside it is a 422. A second create with that `remote_id` is a 409 (`DEVELOPER_7153`). A draft has no delete endpoint, so Ramp owns the bill after handoff.
 - The confirm (`POST /accounting/syncs`) refuses an empty list: omit it. A failure item is `{ id, error: { message } }`.
-- An order's files go on its request (`/unified-requests`), found only by creation time. No attachment can be removed.
+- An order's files go on its request (`/unified-requests`), found by full search: Ramp's date filter skips API-made ones. No attachment can be removed.
 - The webhook signing encoding is undocumented; the verifier takes base64 or hex. A challenge is answered only from a signed body.
 
 ### Sync Activity
