@@ -171,17 +171,27 @@ export function CorrectionFields() {
           disabled={isDisabled}
           onValueChange={(next) => next && pick(next as ReturnTo)}
           aria-label={t`When it is done`}
-          className="w-full justify-start"
+          // Wraps in a narrow pane rather than pushing "Continue" out of it.
+          className="w-full flex-wrap justify-start"
         >
-          <ToggleGroupItem value="Re-inspect" className="gap-1.5">
+          <ToggleGroupItem
+            value="Re-inspect"
+            className="gap-1.5 whitespace-nowrap"
+          >
             {RETURN_ICON["Re-inspect"]}
             <Trans>Re-inspect</Trans>
           </ToggleGroupItem>
-          <ToggleGroupItem value="Earlier Operation" className="gap-1.5">
+          <ToggleGroupItem
+            value="Earlier Operation"
+            className="gap-1.5 whitespace-nowrap"
+          >
             {RETURN_ICON["Earlier Operation"]}
             <Trans>Earlier operation</Trans>
           </ToggleGroupItem>
-          <ToggleGroupItem value="Continue" className="gap-1.5">
+          <ToggleGroupItem
+            value="Continue"
+            className="gap-1.5 whitespace-nowrap"
+          >
             {RETURN_ICON.Continue}
             <Trans>Continue</Trans>
           </ToggleGroupItem>
@@ -351,10 +361,13 @@ function TriggeredBy({
               <button
                 type="button"
                 onClick={() => select([step])}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                // Wraps the result under the step in a narrow pane, so the name is never squeezed out.
+                className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <StepPlace step={step} />
-                <span className="truncate">{text(values.name)}</span>
+                <span className="min-w-0 max-w-full truncate">
+                  {text(values.name)}
+                </span>
                 <span aria-hidden className="text-muted-foreground">
                   →
                 </span>
@@ -373,6 +386,7 @@ function TriggeredBy({
                 </span>
               )}
               <IconButton
+                className="shrink-0"
                 aria-label={t`Stop this result starting the correction`}
                 icon={<LuX />}
                 variant="ghost"
