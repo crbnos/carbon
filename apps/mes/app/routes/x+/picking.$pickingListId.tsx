@@ -934,11 +934,11 @@ function PickLineItem({
             : liveStorageUnits.length > 0
               ? liveStorageUnits.map((unit, index) => (
                   <span key={unit.id ?? `unassigned-${index}`}>
-                    {unit.name ?? t`Location not known`}
+                    {unit.name ?? t`No storage unit`}
                     {liveStorageUnits.length > 1 ? ` (${unit.quantity})` : ""}
                   </span>
                 ))
-              : (pickedFrom ?? <Trans>Location not known</Trans>)}
+              : (pickedFrom ?? <Trans>No stock at this location</Trans>)}
         </div>
         {isShortStock && !isFullyPicked ? (
           <Tooltip>

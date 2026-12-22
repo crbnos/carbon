@@ -18842,9 +18842,6 @@ msgstr "Standard des Standorts: kein Planungszeitzaun"
 msgid "Location Name"
 msgstr "Standortname"
 
-msgid "Location not known"
-msgstr "Lagerplatz unbekannt"
-
 msgid "Location ownership updated"
 msgstr "Standorteigentum aktualisiert"
 

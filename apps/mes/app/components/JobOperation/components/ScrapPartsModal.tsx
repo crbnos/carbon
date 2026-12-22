@@ -759,7 +759,7 @@ function TakenBatch({
       value: lot.id,
       label: lot.readableId ?? lot.id,
       helper: [
-        lot.storageUnitName ?? t`Location not known`,
+        lot.storageUnitName ?? t`No storage unit`,
         t`${lot.quantity} available`
       ].join(" · ")
     }));

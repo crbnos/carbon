@@ -18842,9 +18842,6 @@ msgstr "Domyślnie z lokalizacji: brak horyzontu zamrożenia planowania"
 msgid "Location Name"
 msgstr "Nazwa lokalizacji"
 
-msgid "Location not known"
-msgstr "Nieznana lokalizacja"
-
 msgid "Location ownership updated"
 msgstr "Własność lokalizacji zaktualizowana"
 

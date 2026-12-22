@@ -3055,6 +3055,10 @@ export function buildStockItemMap(
 export const storageUnitKey = (locationId: string, name: string) =>
   `${locationId}::${name.trim().toLowerCase()}`;
 
+/** An item's pick method is per location, so its default unit is too. */
+export const defaultStorageUnitKey = (itemId: string, locationId: string) =>
+  `${itemId}::${locationId}`;
+
 /**
  * A batch / serial number is unique per item, not per company: the same serial
  * on two different items is allowed.
@@ -3097,6 +3101,8 @@ export function classifyStockRow(params: {
   itemMap: Map<string, StockItemInfo>;
   locationIds: Set<string>;
   storageUnitMap: Map<string, string>;
+  /** By `defaultStorageUnitKey`: the unit a blank Storage Unit cell takes. */
+  defaultStorageUnitMap: Map<string, string>;
   existingTrackedKeys: Set<string>;
   seenTrackedKeys: Set<string>;
 }): StockRowDecision {
@@ -3106,6 +3112,7 @@ export function classifyStockRow(params: {
     itemMap,
     locationIds,
     storageUnitMap,
+    defaultStorageUnitMap,
     existingTrackedKeys,
     seenTrackedKeys
   } = params;
@@ -3144,7 +3151,11 @@ export function classifyStockRow(params: {
   if (!locationIds.has(locationId)) return error("Location not found");
 
   const storageUnitName = text(record.storageUnitName);
-  let storageUnitId: string | null = null;
+  // A blank cell takes the item's default unit at the location, as a receipt
+  // does; with none, the stock is booked to no unit.
+  let storageUnitId: string | null =
+    defaultStorageUnitMap.get(defaultStorageUnitKey(item.id, locationId)) ??
+    null;
   if (storageUnitName) {
     storageUnitId =
       storageUnitMap.get(storageUnitKey(locationId, storageUnitName)) ?? null;
@@ -5974,6 +5985,40 @@ export async function importStockQuantities(
     storageUnitMap.set(storageUnitKey(u.locationId, u.name), u.id);
   }
 
+  // Each item's default unit per location, for rows with a blank Storage
+  // Unit: getNettableDefaultStorageUnitId's rule, for the whole file at once,
+  // and active, as a named unit must be.
+  const defaultStorageUnits =
+    referencedLocationIds.length > 0 && itemIds.length > 0
+      ? await db
+          .selectFrom("pickMethod")
+          .innerJoin("storageUnit", (join) =>
+            join
+              .onRef("storageUnit.id", "=", "pickMethod.defaultStorageUnitId")
+              .onRef("storageUnit.companyId", "=", "pickMethod.companyId")
+          )
+          .select([
+            "pickMethod.itemId",
+            "pickMethod.locationId",
+            "pickMethod.defaultStorageUnitId"
+          ])
+          .where("pickMethod.companyId", "=", companyId)
+          .where("pickMethod.itemId", "in", itemIds)
+          .where("pickMethod.locationId", "in", referencedLocationIds)
+          .where("storageUnit.effectiveNettable", "=", true)
+          .where("storageUnit.active", "=", true)
+          .execute()
+      : [];
+  const defaultStorageUnitMap = new Map<string, string>();
+  for (const d of defaultStorageUnits) {
+    if (d.defaultStorageUnitId) {
+      defaultStorageUnitMap.set(
+        defaultStorageUnitKey(d.itemId, d.locationId),
+        d.defaultStorageUnitId
+      );
+    }
+  }
+
   // Existing batch / serial numbers on the referenced items, any status.
   const existingTrackedKeys = new Set<string>();
   if (isTracked && itemIds.length > 0) {
@@ -6008,6 +6053,7 @@ export async function importStockQuantities(
       itemMap,
       locationIds,
       storageUnitMap,
+      defaultStorageUnitMap,
       existingTrackedKeys,
       seenTrackedKeys
     });

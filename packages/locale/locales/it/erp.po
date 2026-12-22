@@ -18842,9 +18842,6 @@ msgstr "Valore dell'ubicazione: nessun orizzonte di blocco"
 msgid "Location Name"
 msgstr "Nome Ubicazione"
 
-msgid "Location not known"
-msgstr "Ubicazione sconosciuta"
-
 msgid "Location ownership updated"
 msgstr "Proprietà ubicazione aggiornata"
 

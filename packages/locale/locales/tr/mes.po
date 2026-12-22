@@ -2454,6 +2454,9 @@ msgstr "Stok yok"
 msgid "No stock at this location"
 msgstr "Bu lokasyonda stok yok"
 
+msgid "No storage unit"
+msgstr "Depolama birimi yok"
+
 msgid "No time can be logged on it until it's resumed."
 msgstr "Devam ettirilene kadar bu iş emrine süre kaydedilemez."
 

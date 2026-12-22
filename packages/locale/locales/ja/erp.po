@@ -18842,9 +18842,6 @@ msgstr "拠点の既定値: 計画タイムフェンスなし"
 msgid "Location Name"
 msgstr "ロケーション名"
 
-msgid "Location not known"
-msgstr "保管場所が不明です"
-
 msgid "Location ownership updated"
 msgstr "拠点の所有者が更新されました"
 

@@ -2454,6 +2454,9 @@ msgstr "कोई स्टॉक नहीं"
 msgid "No stock at this location"
 msgstr "इस स्थान पर कोई स्टॉक नहीं"
 
+msgid "No storage unit"
+msgstr "कोई भंडारण इकाई नहीं"
+
 msgid "No time can be logged on it until it's resumed."
 msgstr "जब तक इसे फिर से शुरू नहीं किया जाता, तब तक इस जॉब पर समय दर्ज नहीं किया जा सकता।"
 

@@ -18842,9 +18842,6 @@ msgstr "Valor de la ubicación: sin horizonte de congelación"
 msgid "Location Name"
 msgstr "Nombre de Ubicación"
 
-msgid "Location not known"
-msgstr "Ubicación desconocida"
-
 msgid "Location ownership updated"
 msgstr "Propiedad de ubicación actualizada"
 

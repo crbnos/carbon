@@ -2454,6 +2454,9 @@ msgstr "在庫なし"
 msgid "No stock at this location"
 msgstr "この拠点に在庫はありません"
 
+msgid "No storage unit"
+msgstr "保管ユニットがありません"
+
 msgid "No time can be logged on it until it's resumed."
 msgstr "再開するまで、この製造指図に作業時間を記録することはできません。"
 

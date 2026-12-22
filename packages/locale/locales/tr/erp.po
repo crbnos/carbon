@@ -18842,9 +18842,6 @@ msgstr "Lokasyon varsayılanı: zaman sınırı yok"
 msgid "Location Name"
 msgstr "Konum Adı"
 
-msgid "Location not known"
-msgstr "Bilinmeyen konum"
-
 msgid "Location ownership updated"
 msgstr "Lokasyon sahipliği güncellendi"
 

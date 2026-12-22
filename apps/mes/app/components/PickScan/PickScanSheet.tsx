@@ -155,8 +155,8 @@ function usePickCount(result: PickResult, bins: LiveStorageUnit[]) {
     shelves: shelves
       .map((bin) =>
         shelves.length > 1
-          ? `${bin.name ?? t`Location not known`} (${format(bin.quantity)})`
-          : (bin.name ?? t`Location not known`)
+          ? `${bin.name ?? t`No storage unit`} (${format(bin.quantity)})`
+          : (bin.name ?? t`No storage unit`)
       )
       .join(" · ")
   };

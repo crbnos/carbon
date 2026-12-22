@@ -444,8 +444,13 @@ export function MaterialSource({
     ? [t`WIP`]
     : liveStorageUnits
       ? liveStorageUnits.length
-        ? liveStorageUnits.map((unit) => unit.name ?? t`Location not known`)
-        : [t`Location not known`]
+        ? liveStorageUnits.map((unit) => unit.name ?? t`No storage unit`)
+        : // The bins are read for parts pulled from inventory only.
+          [
+            material.methodType === "Pull from Inventory"
+              ? t`No stock at this location`
+              : t`Location not known`
+          ]
       : [material.storageUnitName ?? t`Location not known`];
 
   return (
