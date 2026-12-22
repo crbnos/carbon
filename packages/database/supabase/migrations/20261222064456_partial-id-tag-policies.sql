@@ -2,6 +2,8 @@
 
 -- Ships these rules to databases where `authz sync` does not run after migrations yet.
 
+SET lock_timeout = '5s';
+
 CREATE OR REPLACE FUNCTION public.sync_advance_document_sequence(p_table text, p_operation text, p_new jsonb, p_old jsonb)
  RETURNS void
  LANGUAGE plpgsql
@@ -112,6 +114,6 @@ ALTER TABLE public."partialIdTagPrint" ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "SELECT" ON "public"."partialIdTagPrint" FOR SELECT USING ("companyId" = ANY ((SELECT get_companies_with_employee_role())::text[]));
 
 -- event triggers (packages/database/src/event-system/attachments.ts)
-SET lock_timeout = '5s';
 SELECT set_event_triggers('partialIdTag', ARRAY[]::text[], ARRAY['sync_advance_document_sequence']::text[], false, ARRAY[]::text[]);
+
 RESET lock_timeout;
