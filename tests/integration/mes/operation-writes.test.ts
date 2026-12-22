@@ -21,6 +21,7 @@ import {
 import {
   endOperationByScan,
   scannedCompletion,
+  scannedOperationConfirmation,
   startOperationByScan
 } from "@mes/services/kanban-scan.server";
 import { finishJobOperation } from "@mes/services/operations.service";
@@ -230,6 +231,52 @@ const end = ({ deps, caller, op }: Scene, query = "") =>
     request: get(`/x/end/${op}${query}`),
     operationId: op
   });
+
+// The ERP's kanban Start and Complete cards pass their kanban ID with the
+// link; anyone can write one into a link, so the confirm names only a card
+// linked to the operation's job.
+async function confirmStartFromCard(scene: Scene, linkedToJob: boolean) {
+  const { deps, f, op, jobId } = scene;
+  const kanbanId = "KB000901";
+  await seed(f, (trx) =>
+    trx
+      .insertInto("kanban")
+      .values({
+        id: `${f.prefix}-kanban`,
+        kanbanId,
+        itemId: f.assemblyId,
+        locationId: f.locationId,
+        quantity: 1,
+        replenishmentSystem: "Make",
+        jobId: linkedToJob ? jobId : null,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  const confirm = await scannedOperationConfirmation(deps.serviceRole, {
+    request: get(`/x/start/${op}?type=Labor&kanban=${kanbanId}&confirm=1`),
+    companyId: f.companyId,
+    operationId: op
+  });
+  return confirm.kanbanId;
+}
+
+test("a scanned Start's confirm names the kanban card linked to the operation's job", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  expect(await confirmStartFromCard(scene, true)).toBe("KB000901");
+});
+
+test("a scanned Start's confirm names no kanban card the job is not linked to", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, FIRST);
+  expect(await confirmStartFromCard(scene, false)).toBeNull();
+});
 
 // What the confirm of a Complete link opened from outside Carbon says the
 // scan records: it must match what `end` then writes.

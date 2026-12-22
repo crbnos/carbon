@@ -13,18 +13,17 @@ import { path } from "#/utils/path";
  */
 export function ScannedOperationConfirmation({
   operation,
-  kanbanId,
   note,
   confirmLabel
 }: {
   operation: {
+    /** The kanban card the link came from, when it is the job's. */
+    kanbanId: string | null;
     description: string | null;
     jobReadableId: string | null;
     itemReadableId: string | null;
     itemName: string | null;
   };
-  /** The card's kanban ID, as the ERP passed it (`scannedKanbanId`). */
-  kanbanId?: string | null;
   note?: string | null;
   confirmLabel: string;
 }) {
@@ -34,7 +33,7 @@ export function ScannedOperationConfirmation({
     <ScanConfirmation
       title={operation.description || t`Operation`}
       details={[
-        kanbanId ? t`Kanban ${kanbanId}` : null,
+        operation.kanbanId ? t`Kanban ${operation.kanbanId}` : null,
         operation.jobReadableId,
         operation.itemReadableId,
         operation.itemName

@@ -37,7 +37,7 @@ Each kanban has scan targets for `order`, `start`, and `complete`. A scan opens 
 Only a scanner that types into a Carbon page runs the action at once. A link opened any other way runs nothing yet: a code read with a phone's or tablet's camera app, a bookmark, a typed address, or a link in a message. The page names the card or the operation, and the action runs when you tap the button that names it, such as **Replenish**, **Start Labor** or **Complete**. Back, a reload, or signing in first shows that page again without running the action. On an installation served over plain `http`, browsers do not say where a link came from, so a scan from a Carbon page asks too.
 
 - **Replenish** shows the card's kanban ID, item, quantity, location and storage unit to anyone who may scan it, and says what it makes: a line on a purchase order for the supplier, a job (released, and with a timer started, when the card says so), or a stock transfer from the From storage unit. A Make card whose job is still open makes nothing.
-- The **Start** and **Complete** cards open a page in MES that names the card by its kanban ID.
+- The **Start** and **Complete** cards open a page in MES that names the card by its kanban ID, when the card is linked to the operation's job.
 - **Complete** says how much it records and whether that finishes the operation. A serial part records one unit.
 - **Start Machine** says it ends any Machine timer running on the work center.
 

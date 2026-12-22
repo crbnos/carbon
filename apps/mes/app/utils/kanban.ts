@@ -168,9 +168,10 @@ export function completeScanConfirmation(
 const SCANNED_KANBAN_PARAM = "kanban";
 
 /**
- * The kanban ID a card passed with the link it forwarded, for the confirm to
- * name the card. Display only: anyone can write it into a link, so it is
- * shown only when it reads as a kanban ID, and nothing is looked up by it.
+ * The kanban ID a card passed with the link it forwarded, when it reads as
+ * one. Anyone can write it into a link: the confirm names the card only when
+ * a kanban of the company with this ID is linked to the operation's job
+ * (`getJobKanban`).
  */
 export function scannedKanbanId(url: URL): string | null {
   const passed = url.searchParams.get(SCANNED_KANBAN_PARAM);

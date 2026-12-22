@@ -22,7 +22,6 @@ import {
   scanStartType,
   startOperationByScan
 } from "#/services/kanban-scan.server";
-import { scannedKanbanId } from "#/utils/kanban";
 import { recordMeta } from "#/utils/meta";
 
 // Starts a timer past RLS, as `x+/event.tsx` does.
@@ -61,12 +60,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getCarbonServiceRole(),
       { request, companyId, operationId }
     );
-    const url = new URL(request.url);
-    return {
-      operation,
-      type: scanStartType(url),
-      kanbanId: scannedKanbanId(url)
-    };
+    return { operation, type: scanStartType(new URL(request.url)) };
   }
 
   return start(request, operationId);
@@ -86,7 +80,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function ConfirmStartRoute() {
-  const { operation, type, kanbanId } = useLoaderData<typeof loader>();
+  const { operation, type } = useLoaderData<typeof loader>();
   const { t } = useLingui();
   const confirmLabel = {
     Setup: t`Start Setup`,
@@ -103,7 +97,6 @@ export default function ConfirmStartRoute() {
   return (
     <ScannedOperationConfirmation
       operation={operation}
-      kanbanId={kanbanId}
       note={note}
       confirmLabel={confirmLabel}
     />

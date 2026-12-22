@@ -39,6 +39,7 @@ import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall,
+  getJobKanban,
   getScannedCompletion,
   getScannedOperation,
   getUnitSpawnFacts,
@@ -52,7 +53,8 @@ import { resolveWorkUnit } from "#/services/work-unit.server";
 import {
   type CompleteScanUnit,
   completeScanConfirmation,
-  completeScanQuantity
+  completeScanQuantity,
+  scannedKanbanId
 } from "#/utils/kanban";
 import { OUTSIDE_PROCESSING_REFUSAL } from "#/utils/operationView";
 import { path } from "#/utils/path";
@@ -105,12 +107,40 @@ export async function scannedOperationConfirmation(
   }
   const item = operation.data.jobMakeMethod?.item;
   return {
+    kanbanId: await scannedKanban(client, {
+      url: new URL(request.url),
+      jobId: operation.data.jobId,
+      companyId
+    }),
     description: operation.data.description,
     jobReadableId: operation.data.job?.jobId ?? null,
     itemReadableId: item?.readableIdWithRevision ?? null,
     itemName: item?.name ?? null,
     workCenterName: operation.data.workCenter?.name ?? null
   };
+}
+
+/**
+ * The kanban ID the link names, when a card of the company with that ID is
+ * linked to the operation's job: anyone can write an ID into a link, so one
+ * that names no such card is not shown.
+ */
+async function scannedKanban(
+  client: SupabaseClient<Database>,
+  { url, jobId, companyId }: { url: URL; jobId: string; companyId: string }
+): Promise<string | null> {
+  const kanbanId = scannedKanbanId(url);
+  if (!kanbanId) return null;
+  const kanban = await getJobKanban(client, { kanbanId, jobId, companyId });
+  if (kanban.error) {
+    logger.warning("Could not read the kanban a scanned link names", {
+      companyId,
+      jobId,
+      error: kanban.error
+    });
+    return null;
+  }
+  return kanban.data?.kanbanId ?? null;
 }
 
 /**

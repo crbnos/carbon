@@ -826,10 +826,32 @@ export async function getScannedOperation(
   return client
     .from("jobOperation")
     .select(
-      "id, description, job(jobId), workCenter(name), jobMakeMethod(item(readableIdWithRevision, name))"
+      "id, jobId, description, job(jobId), workCenter(name), jobMakeMethod(item(readableIdWithRevision, name))"
     )
     .eq("id", operationId)
     .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+/**
+ * The readable ID of a kanban of the company that is `kanbanId` and is linked
+ * to `jobId`: the card a scanned Start or Complete came from, or nothing.
+ */
+export async function getJobKanban(
+  client: SupabaseClient<Database>,
+  {
+    kanbanId,
+    jobId,
+    companyId
+  }: { kanbanId: string; jobId: string; companyId: string }
+) {
+  return client
+    .from("kanban")
+    .select("kanbanId")
+    .eq("kanbanId", kanbanId)
+    .eq("jobId", jobId)
+    .eq("companyId", companyId)
+    .limit(1)
     .maybeSingle();
 }
 
