@@ -27,8 +27,8 @@ export function materialUnitCost(cost: {
   return cost.standardCost ?? 0;
 }
 
-/** The item types a job draws into what it makes. */
-const DRAWN_ITEM_TYPES = ["Material", "Part", "Consumable"];
+/** The item types an operation's backflush issues. */
+const BACKFLUSHED_ITEM_TYPES = ["Material", "Part", "Consumable"];
 
 export type ScrapValuationMaterial = {
   itemId: string;
@@ -42,26 +42,66 @@ export type ScrapValuationMaterial = {
   madeByMethodId: string | null;
 };
 
-/** A material drawn into the unit: a stocked type, still planned. */
-function isDrawn(material: ScrapValuationMaterial): boolean {
+/**
+ * A line of the operation that its backflush draws: a stocked type, still
+ * planned. Tracked parts too: scanned in, they are in the unit.
+ */
+function isBackflushed(material: ScrapValuationMaterial): boolean {
   return (
-    DRAWN_ITEM_TYPES.includes(material.itemType ?? "") &&
+    BACKFLUSHED_ITEM_TYPES.includes(material.itemType ?? "") &&
     (material.estimatedQuantity ?? 0) > 0
   );
 }
 
 /**
+ * Values lines of a job: a line at its item's cost, a Make to Order line at
+ * the lines of its own make method, recursively. Not at the item's cost: a
+ * part made only to order is never received, so its cost is often 0.
+ */
+function lineValuer(
+  materials: ScrapValuationMaterial[],
+  costs: Map<string, number>
+) {
+  const byMethod = new Map<string, ScrapValuationMaterial[]>();
+  for (const material of materials) {
+    const listed = byMethod.get(material.jobMakeMethodId) ?? [];
+    listed.push(material);
+    byMethod.set(material.jobMakeMethodId, listed);
+  }
+  // `within`: the make methods on the way down, so a method that lists itself
+  // ends instead of recursing for ever.
+  const valueOf = (
+    lines: ScrapValuationMaterial[],
+    within: Set<string>
+  ): number =>
+    lines.reduce((sum, line) => {
+      const made = line.madeByMethodId;
+      const unitValue = !made
+        ? (costs.get(line.itemId) ?? 0)
+        : within.has(made)
+          ? 0
+          : valueOf(byMethod.get(made) ?? [], new Set(within).add(made));
+      return sum + (Number(line.quantity) || 0) * unitValue;
+    }, 0);
+  return {
+    linesOf: (methodId: string) => byMethod.get(methodId) ?? [],
+    valueOf
+  };
+}
+
+/**
  * The material cost of one unit scrapped at an operation (labor and overhead
- * stay in WIP), from every material of the job (`materials`):
- * - what this operation and the earlier operations of its make method draw,
- *   serial- and batch-tracked parts included, and every material with no
- *   operation, which is consumed at the method's first open operation;
- * - a Make to Order row, kit or made subassembly, at the materials of its own
- *   make method, recursively. Not at the item's cost: a part made only to
- *   order is never received, so its cost is often 0.
+ * stay in WIP), from every material of the job (`materials`), each line as
+ * `lineValuer` values it:
+ * - this operation's lines its backflush draws, tracked parts included;
+ * - every line of the earlier operations of its make method, and every line
+ *   with no operation (consumed at the method's first open operation).
  *
- * The WIP scrap journal relieves less: it leaves out tracked parts at this
- * operation and every Make to Order row.
+ * It counts every line the WIP scrap journal relieves, and more: the journal
+ * leaves out this operation's tracked parts, lines with no operation, and
+ * Make to Order lines other than a kit at this operation. The journal costs
+ * this operation's lines at what the backflush issued, so its amount can
+ * still come out higher.
  */
 export function operationScrapUnitValue(args: {
   operation: { id: string; jobMakeMethodId: string | null; order: number };
@@ -69,7 +109,7 @@ export function operationScrapUnitValue(args: {
   materials: ScrapValuationMaterial[];
   costs: Map<string, number>;
 }): number {
-  const { operation, costs } = args;
+  const { operation } = args;
   if (!operation.jobMakeMethodId) return 0;
   const earlier = new Set(
     args.routing
@@ -80,36 +120,31 @@ export function operationScrapUnitValue(args: {
       )
       .map((step) => step.id)
   );
-  const byMethod = new Map<string, ScrapValuationMaterial[]>();
-  for (const material of args.materials) {
-    const listed = byMethod.get(material.jobMakeMethodId) ?? [];
-    listed.push(material);
-    byMethod.set(material.jobMakeMethodId, listed);
-  }
-  // `within`: the make methods on the way down, so a method that lists itself
-  // ends instead of recursing for ever.
-  const valueOf = (
-    materials: ScrapValuationMaterial[],
-    within: Set<string>
-  ): number =>
-    materials.reduce((sum, material) => {
-      // A line planned at 0 is not drawn, and a tool is not used up.
-      if (!isDrawn(material)) return sum;
-      const made = material.madeByMethodId;
-      const unitValue = !made
-        ? (costs.get(material.itemId) ?? 0)
-        : within.has(made)
-          ? 0
-          : valueOf(byMethod.get(made) ?? [], new Set(within).add(made));
-      return sum + (Number(material.quantity) || 0) * unitValue;
-    }, 0);
-  const inUnit = (byMethod.get(operation.jobMakeMethodId) ?? []).filter(
-    (material) =>
-      material.jobOperationId === null ||
-      earlier.has(material.jobOperationId) ||
-      material.jobOperationId === operation.id
+  const { linesOf, valueOf } = lineValuer(args.materials, args.costs);
+  const inUnit = linesOf(operation.jobMakeMethodId).filter(
+    (line) =>
+      line.jobOperationId === null ||
+      earlier.has(line.jobOperationId) ||
+      (line.jobOperationId === operation.id && isBackflushed(line))
   );
   return valueOf(inUnit, new Set([operation.jobMakeMethodId]));
+}
+
+/**
+ * The material cost of one unit a job make method makes, a made subassembly
+ * or kit scrapped as a component: every line of the method, as `lineValuer`
+ * values it.
+ */
+export function madeUnitValue(args: {
+  jobMakeMethodId: string;
+  materials: ScrapValuationMaterial[];
+  costs: Map<string, number>;
+}): number {
+  const { linesOf, valueOf } = lineValuer(args.materials, args.costs);
+  return valueOf(
+    linesOf(args.jobMakeMethodId),
+    new Set([args.jobMakeMethodId])
+  );
 }
 
 /**

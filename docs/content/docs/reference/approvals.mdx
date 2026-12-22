@@ -76,17 +76,20 @@ operator logs scrap whose estimated value meets a rule, the scrap dialog shows t
 approve it. One of them picks their name and enters their console PIN on the same tablet; the scrap then posts
 as usual and the approval is recorded with it.
 
-- **Value**: the material in the scrapped units, times the quantity scrapped: the materials the operation
-  consumes, those of the operations before it, and those with no operation, serial- and batch-tracked parts
-  included. A make-to-order material, a kit or a made sub-assembly, counts the materials of its own method
-  (its own sub-assemblies included), once per sub-assembly in the unit. Tools and lines planned at 0 are not
-  counted. For a scrapped component it is
-  that component's cost, for parts scrapped and replaced each part's cost times its count, added
-  together, and for stock scrapped by an inventory adjustment the item's cost times the quantity. A
-  standard-cost item counts at its standard cost, any other at its unit cost (its standard cost when the unit
-  cost is 0). Labor and overhead are not counted. The scrap journal can write off less: it leaves out
-  tracked parts at the operation and make-to-order materials, stops at the job's planned material, and a
-  batch completion posts no scrap journal.
+- **Value**: the material in the scrapped units, times the quantity scrapped. At an operation it counts the
+  materials, parts and consumables the operation draws (not lines planned at 0), serial- and batch-tracked
+  parts included, every line of the operations before it, whatever its type, and every line with no operation.
+  A make-to-order material, a kit or a made sub-assembly, counts every line of its own method (its own
+  sub-assemblies included), once per sub-assembly in the unit. A scrapped component counts its cost, or for a
+  made sub-assembly or kit the lines of its method; parts scrapped and replaced count each part's cost times
+  its count, added together; stock scrapped by an inventory adjustment counts the item's cost times the
+  quantity. A standard-cost item counts at its standard cost, any other at its unit cost (its standard cost
+  when the unit cost is 0). Labor and overhead are not counted.
+- **Value and the scrap journal**: the journal can write off less than the value. It leaves out tracked parts
+  at the operation, lines with no operation, and make-to-order materials other than a kit at the operation;
+  it stops at the job's planned material; and a batch completion posts no scrap journal. It can also write
+  off more: it costs the operation's own materials at what the backflush issued, and an earlier operation's
+  standard-cost item at its unit cost.
 - **What the approver signs**: the value on the screen. Changing the quantity after the approver enters their
   PIN clears the PIN, and the new value is shown again.
 - **Who may approve**: the active approvers of the matched tier and every higher tier who have a console PIN. The

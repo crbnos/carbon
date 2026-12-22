@@ -15,10 +15,12 @@ import { employeesWithPin } from "../console.server";
 import { companyHasFeature, companyHasFeatureOrThrow } from "../plan.server";
 import {
   batchScrapApprovalToConfirm,
+  madeUnitValue,
   materialUnitCost,
   offeredScrapApprovers,
   operationScrapUnitValue,
   resolveScrapPartLines,
+  type ScrapValuationMaterial,
   scrapApproverRefusal,
   sumBatchScrap
 } from "./scrap";
@@ -137,6 +139,72 @@ function costMap(
 }
 
 /**
+ * Every material line of the jobs, each Make to Order line with its own make
+ * method (`madeBy`, by line id), and the costs of their items: what the value
+ * of a unit is read from (`operationScrapUnitValue`, `madeUnitValue`).
+ */
+async function jobValuation(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobIds: string[]
+): Promise<{
+  materials: ScrapValuationMaterial[];
+  madeBy: Map<string, string>;
+  costs: Map<string, number>;
+}> {
+  const jobMaterials = db
+    .selectFrom("jobMaterial")
+    .where("companyId", "=", companyId)
+    .where("jobId", "in", jobIds);
+  const [rows, methods, costRows] = await Promise.all([
+    jobMaterials
+      .select([
+        "id",
+        "itemId",
+        "quantity",
+        "jobMakeMethodId",
+        "jobOperationId",
+        "itemType",
+        "estimatedQuantity",
+        "methodType"
+      ])
+      .execute(),
+    db
+      .selectFrom("jobMakeMethod")
+      .select(["id", "parentMaterialId"])
+      .where("companyId", "=", companyId)
+      .where("jobId", "in", jobIds)
+      .where("parentMaterialId", "is not", null)
+      .execute(),
+    db
+      .selectFrom("itemCost")
+      .select(["itemId", "costingMethod", "unitCost", "standardCost"])
+      .where("companyId", "=", companyId)
+      .where("itemId", "in", jobMaterials.select("itemId"))
+      .execute()
+  ]);
+  const methodOfLine = new Map(
+    methods.map((method) => [method.parentMaterialId, method.id])
+  );
+  const madeBy = new Map<string, string>();
+  const materials = rows.map((row) => {
+    const made =
+      row.methodType === "Make to Order" ? methodOfLine.get(row.id) : undefined;
+    if (made) madeBy.set(row.id, made);
+    return {
+      itemId: row.itemId,
+      quantity: Number(row.quantity),
+      jobMakeMethodId: row.jobMakeMethodId,
+      jobOperationId: row.jobOperationId,
+      itemType: row.itemType,
+      estimatedQuantity: Number(row.estimatedQuantity),
+      madeByMethodId: made ?? null
+    };
+  });
+  return { materials, madeBy, costs: costMap(costRows) };
+}
+
+/**
  * The material cost of one unit scrapped at each operation
  * (`operationScrapUnitValue`), read in five queries for any number of
  * operations.
@@ -170,61 +238,17 @@ async function operationUnitValues(
   const makeMethodIds = [
     ...new Set(operations.map((operation) => operation.jobMakeMethodId))
   ];
-  const jobIds = [...new Set(operations.map((operation) => operation.jobId))];
-  const jobMaterials = db
-    .selectFrom("jobMaterial")
-    .where("companyId", "=", companyId)
-    .where("jobId", "in", jobIds);
-  const [routing, materials, madeBy, costRows] = await Promise.all([
+  const [routing, { materials, costs }] = await Promise.all([
     db
       .selectFrom("jobOperation")
       .select(["id", "jobMakeMethodId", "order"])
       .where("companyId", "=", companyId)
       .where("jobMakeMethodId", "in", makeMethodIds)
       .execute(),
-    // Every material of the jobs: a subassembly's own, at any depth, too.
-    jobMaterials
-      .select([
-        "id",
-        "itemId",
-        "quantity",
-        "jobMakeMethodId",
-        "jobOperationId",
-        "itemType",
-        "estimatedQuantity",
-        "methodType"
-      ])
-      .execute(),
-    db
-      .selectFrom("jobMakeMethod")
-      .select(["id", "parentMaterialId"])
-      .where("companyId", "=", companyId)
-      .where("jobId", "in", jobIds)
-      .where("parentMaterialId", "is not", null)
-      .execute(),
-    db
-      .selectFrom("itemCost")
-      .select(["itemId", "costingMethod", "unitCost", "standardCost"])
-      .where("companyId", "=", companyId)
-      .where("itemId", "in", jobMaterials.select("itemId"))
-      .execute()
+    jobValuation(db, companyId, [
+      ...new Set(operations.map((operation) => operation.jobId))
+    ])
   ]);
-  const methodOfMaterial = new Map(
-    madeBy.map((method) => [method.parentMaterialId, method.id])
-  );
-  const costs = costMap(costRows);
-  const valuation = materials.map((material) => ({
-    itemId: material.itemId,
-    quantity: Number(material.quantity),
-    jobMakeMethodId: material.jobMakeMethodId,
-    jobOperationId: material.jobOperationId,
-    itemType: material.itemType,
-    estimatedQuantity: Number(material.estimatedQuantity),
-    madeByMethodId:
-      material.methodType === "Make to Order"
-        ? (methodOfMaterial.get(material.id) ?? null)
-        : null
-  }));
   const routingSteps = routing.map((step) => ({
     ...step,
     order: Number(step.order)
@@ -235,7 +259,7 @@ async function operationUnitValues(
       const unitValue = operationScrapUnitValue({
         operation: { ...operation, order: Number(operation.order) },
         routing: routingSteps,
-        materials: valuation,
+        materials,
         costs
       });
       return [
@@ -244,6 +268,31 @@ async function operationUnitValues(
       ];
     })
   );
+}
+
+/**
+ * The cost of one unit of a component: a made subassembly or kit at the lines
+ * of its own make method (`madeUnitValue`), anything else at its item's cost.
+ */
+async function componentUnitValue(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  material: { id: string; jobId: string; itemId: string; methodType: string },
+  itemId: string
+): Promise<number> {
+  // A unit of another item than the line's is not what the line's method makes.
+  if (material.methodType === "Make to Order" && itemId === material.itemId) {
+    const valuation = await jobValuation(db, companyId, [material.jobId]);
+    const method = valuation.madeBy.get(material.id);
+    if (method) {
+      return madeUnitValue({
+        jobMakeMethodId: method,
+        materials: valuation.materials,
+        costs: valuation.costs
+      });
+    }
+  }
+  return (await unitCosts(db, companyId, [itemId])).get(itemId) ?? 0;
 }
 
 /** Throws when a named tracked entity is not this company's. */
@@ -302,7 +351,7 @@ export async function describeScrap(
     const [material, entity] = await Promise.all([
       db
         .selectFrom("jobMaterial")
-        .select(["id", "jobId", "itemId", "jobOperationId"])
+        .select(["id", "jobId", "itemId", "jobOperationId", "methodType"])
         .where("id", "=", subject.jobMaterialId)
         .where("companyId", "=", companyId)
         .executeTakeFirst(),
@@ -320,7 +369,7 @@ export async function describeScrap(
 
     const itemId = entity.itemId ?? material.itemId;
     const quantity = Number(entity.quantity) || 0;
-    const costs = await unitCosts(db, companyId, [itemId]);
+    const unitValue = await componentUnitValue(db, companyId, material, itemId);
     return {
       jobId: material.jobId,
       jobOperationId: material.jobOperationId,
@@ -331,7 +380,7 @@ export async function describeScrap(
       scrapReasonId: subject.scrapReasonId ?? null,
       notes: subject.notes ?? null,
       quantity,
-      estimatedValue: round((costs.get(itemId) ?? 0) * quantity)
+      estimatedValue: round(unitValue * quantity)
     };
   }
 

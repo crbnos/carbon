@@ -7,6 +7,7 @@ import {
   batchScrapApprovalToConfirm,
   batchScrapPostedDespiteError,
   failedScrapPostingSettlement,
+  madeUnitValue,
   materialUnitCost,
   offeredScrapApprovers,
   operationScrapUnitValue,
@@ -45,34 +46,35 @@ describe("materialUnitCost", () => {
   });
 });
 
+const material = (
+  overrides: Partial<ScrapValuationMaterial>
+): ScrapValuationMaterial => ({
+  itemId: "steel",
+  quantity: 1,
+  jobMakeMethodId: "mm",
+  jobOperationId: "op-20",
+  itemType: "Material",
+  estimatedQuantity: 1,
+  madeByMethodId: null,
+  ...overrides
+});
+const costs = new Map([
+  ["steel", 10],
+  ["bolt", 1],
+  ["board", 100],
+  ["kit-part", 50],
+  ["housing", 500],
+  ["motor", 5000],
+  ["sub", 0]
+]);
+
 describe("operationScrapUnitValue", () => {
-  const material = (
-    overrides: Partial<ScrapValuationMaterial>
-  ): ScrapValuationMaterial => ({
-    itemId: "steel",
-    quantity: 1,
-    jobMakeMethodId: "mm",
-    jobOperationId: "op-20",
-    itemType: "Material",
-    estimatedQuantity: 1,
-    madeByMethodId: null,
-    ...overrides
-  });
   const routing = [
     { id: "op-10", jobMakeMethodId: "mm", order: 1 },
     { id: "op-20", jobMakeMethodId: "mm", order: 2 },
     { id: "op-20b", jobMakeMethodId: "mm", order: 2 },
     { id: "op-30", jobMakeMethodId: "mm", order: 3 }
   ];
-  const costs = new Map([
-    ["steel", 10],
-    ["bolt", 1],
-    ["board", 100],
-    ["kit-part", 50],
-    ["housing", 500],
-    ["motor", 5000],
-    ["sub", 0]
-  ]);
   const value = (materials: ScrapValuationMaterial[]) =>
     operationScrapUnitValue({
       operation: { id: "op-20", jobMakeMethodId: "mm", order: 2 },
@@ -99,21 +101,30 @@ describe("operationScrapUnitValue", () => {
     ).toBe(0);
   });
 
-  // A line planned at 0 is not drawn, and a tool is not used up: neither is
-  // in the unit, wherever it is listed.
+  // The backflush skips a line planned at 0 and a tool.
+  it("leaves out this operation's lines its backflush skips", () => {
+    expect(
+      value([
+        material({ itemId: "board", estimatedQuantity: 0 }),
+        material({ itemId: "board", itemType: "Tool" })
+      ])
+    ).toBe(0);
+  });
+
+  // The scrap journal writes off every earlier line whatever its type; the
+  // value never counts less.
   it.each([
-    ["this operation", {}],
     ["an earlier operation", { jobOperationId: "op-10" }],
     ["no operation", { jobOperationId: null }],
     ["a subassembly", { jobMakeMethodId: "mm-sub" }]
-  ])("leaves out what is not drawn, listed at %s", (_, where) => {
+  ])("counts a tool and a line planned at 0 listed at %s", (_, where) => {
     expect(
       value([
         material({ itemId: "sub", madeByMethodId: "mm-sub" }),
         material({ itemId: "board", estimatedQuantity: 0, ...where }),
         material({ itemId: "board", itemType: "Tool", ...where })
       ])
-    ).toBe(0);
+    ).toBe(200);
   });
 
   // The platform consumes a material with no operation at its make method's
@@ -195,6 +206,40 @@ describe("operationScrapUnitValue", () => {
     expect(
       value([material({ itemId: "board", jobMakeMethodId: "mm-other" })])
     ).toBe(0);
+  });
+});
+
+describe("madeUnitValue", () => {
+  // A subassembly scrapped as a component holds what its method put in it; its
+  // item cost is often 0, as a part made only to order is never received.
+  it("values a unit at every line of its method, its own subassemblies included", () => {
+    expect(
+      madeUnitValue({
+        jobMakeMethodId: "mm-sub",
+        materials: [
+          material({ itemId: "motor", jobMakeMethodId: "mm-sub" }),
+          material({
+            itemId: "housing",
+            jobMakeMethodId: "mm-sub",
+            jobOperationId: null
+          }),
+          material({
+            itemId: "sub",
+            quantity: 2,
+            jobMakeMethodId: "mm-sub",
+            madeByMethodId: "mm-inner"
+          }),
+          material({
+            itemId: "board",
+            jobMakeMethodId: "mm-inner",
+            itemType: "Tool"
+          }),
+          material({ itemId: "steel" })
+        ],
+        costs
+      })
+      // 5000 motor + 500 housing + 2 inner subassemblies × 100.
+    ).toBe(5700);
   });
 });
 
