@@ -14,6 +14,7 @@ import {
   refusalReason,
   userActor
 } from "@carbon/database/access";
+import { describeCause } from "@carbon/database/error-reason";
 import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
 import { hasEnabledScrapRule } from "@carbon/ee/approvals/scrap.server";
@@ -324,10 +325,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return fail(null, "You do not have permission to record scrap");
   }
   // A 4xx means no scrap row exists and removes the approval record; any other
-  // status may have committed, so the record stays unconfirmed.
+  // status may have committed, so the record stays unconfirmed. The cause's
+  // reason rides along, so the toast's second line still says why.
   const refused = (cause: unknown, message: string, status = 422) => ({
     data: null,
-    error: { message, status, cause }
+    error: { message, status, cause, reason: describeCause(cause) ?? undefined }
   });
 
   // The close and every posting up to the scrap row, which an approval rule
