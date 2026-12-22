@@ -98,16 +98,41 @@ describe("the order of a provider account picker", () => {
     ]);
   });
 
-  it("puts the provider account whose code is the account number first", () => {
+  // A chart numbered apart from Carbon's shares numbers by chance: the
+  // number must not lift an unrelated account above the matching name.
+  it("puts the matching name above an unrelated account with the same number", () => {
     expect(
       order(
         [
-          provider("Sales", "Income", "4010"),
-          provider("Revenue", "Income", "4000")
+          provider("Additional Paid-In Capital", "Equity", "3100"),
+          provider("Retained Earnings", "Equity", "3200")
         ],
-        { name: "Sales", number: "4000", accountType: "Income" }
+        { name: "Retained Earnings", number: "3100", accountType: "Equity" }
       )
-    ).toEqual(["Revenue", "Sales"]);
+    ).toEqual(["Retained Earnings", "Additional Paid-In Capital"]);
+  });
+
+  it("puts the account with the same number first among equally close names", () => {
+    expect(
+      order(
+        [
+          provider("Cost of Goods Sold", "Cost of Goods Sold", "5000"),
+          provider(
+            "Cost of Goods Sold:Product Cost of Sales",
+            "Cost of Goods Sold",
+            "5010"
+          )
+        ],
+        {
+          name: "Cost of Goods Sold - Direct",
+          number: "5010",
+          accountType: "Cost of Goods Sold"
+        }
+      )
+    ).toEqual([
+      "Cost of Goods Sold:Product Cost of Sales",
+      "Cost of Goods Sold"
+    ]);
   });
 
   it("puts an account of the same type first when no name is closer", () => {
