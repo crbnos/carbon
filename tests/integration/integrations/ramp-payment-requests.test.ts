@@ -727,6 +727,33 @@ describe("a push-only install's bill coding", () => {
     ]);
   });
 
+  test("sends a deposit's bill to prepayments, as before, with the setting on", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    await f.request({ purchaseOrderId: f.orderId }, 100);
+
+    expect(
+      await pushRampPaymentRequests(
+        pushOnly(f, { codeBillsFromInvoice: "true" }),
+        f.ramp
+      )
+    ).toEqual({ sent: 1, failed: 0 });
+
+    expect(sentLines()).toEqual([
+      {
+        amount: 100,
+        coding: [
+          {
+            field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
+            field_option_external_id: f.prepaymentAccount
+          }
+        ]
+      }
+    ]);
+  });
+
   // A draft is never updated, so a line Ramp would leave uncoded could not be
   // put right after it is sent.
   test("sends nothing for a request whose invoice books to an account the seat holder lacks, and names it", async ({

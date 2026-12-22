@@ -395,7 +395,10 @@ export async function pushReadyPaymentRequests(args: {
     // Before the vendor, so a request its invoice cannot code changes nothing in Ramp.
     // Ramp's options are the seat holder's, and only Carbon's integration with
     // that system knows their ids: without it every line would arrive uncoded.
-    if (billCoding.fromInvoice && !delegatedTo) {
+    // A deposit's bill is not coded from an invoice, so it is sent as before.
+    const fromInvoice =
+      billCoding.fromInvoice && Boolean(request.purchaseInvoiceId);
+    if (fromInvoice && !delegatedTo) {
       throw new Error(
         `Cannot code ${request.readableId} request ${request.requestNumber}: "Code bills from the invoice" needs Carbon connected to the accounting system that holds Ramp's connection. Connect it, or turn the setting off.`
       );
@@ -412,7 +415,7 @@ export async function pushReadyPaymentRequests(args: {
     });
     // The other system books the payable from this bill alone, and a draft is
     // never updated: an uncoded line could not be put right later.
-    if (billCoding.fromInvoice && uncodedAccountIds.length) {
+    if (fromInvoice && uncodedAccountIds.length) {
       throw new Error(
         `Cannot code ${request.readableId} request ${request.requestNumber}: Carbon has no mapping to the accounting system that holds Ramp's connection for ${await describeAccounts(db, companyId, uncodedAccountIds)}. Map ${uncodedAccountIds.length === 1 ? "it" : "them"} on the Account Mapping tab of that system's integration in Carbon, then retry.`
       );
