@@ -2,6 +2,8 @@
 
 -- Ships these rules to databases where `authz sync` does not run after migrations yet.
 
+SET lock_timeout = '5s';
+
 -- jobMaterialUse
 DO $authz$
 DECLARE p record;
@@ -16,6 +18,17 @@ CREATE POLICY "SELECT" ON "public"."jobMaterialUse" FOR SELECT USING (EXISTS (SE
 CREATE POLICY "INSERT" ON "public"."jobMaterialUse" FOR INSERT WITH CHECK (EXISTS (SELECT 1 FROM "public"."jobMaterial" p WHERE "p"."id" = "jobMaterialUse"."kitMaterialId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_permission('production.jobs_create'))::text[])));
 CREATE POLICY "UPDATE" ON "public"."jobMaterialUse" FOR UPDATE USING (EXISTS (SELECT 1 FROM "public"."jobMaterial" p WHERE "p"."id" = "jobMaterialUse"."kitMaterialId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_permission('production.jobs_update'))::text[])));
 CREATE POLICY "DELETE" ON "public"."jobMaterialUse" FOR DELETE USING (EXISTS (SELECT 1 FROM "public"."jobMaterial" p WHERE "p"."id" = "jobMaterialUse"."kitMaterialId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_permission('production.jobs_delete'))::text[])));
+
+-- methodChangeRequest
+DO $authz$
+DECLARE p record;
+BEGIN
+  FOR p IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'methodChangeRequest' LOOP
+    EXECUTE format('DROP POLICY %I ON public.%I', p.policyname, 'methodChangeRequest');
+  END LOOP;
+END
+$authz$;
+ALTER TABLE public."methodChangeRequest" ENABLE ROW LEVEL SECURITY;
 
 -- methodDraft
 DO $authz$
@@ -87,3 +100,5 @@ CREATE POLICY "SELECT" ON "public"."quoteMaterialUse" FOR SELECT USING (EXISTS (
 CREATE POLICY "INSERT" ON "public"."quoteMaterialUse" FOR INSERT WITH CHECK (EXISTS (SELECT 1 FROM "public"."quoteMaterial" p WHERE "p"."id" = "quoteMaterialUse"."kitMaterialId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_permission('sales.quotes_create'))::text[])));
 CREATE POLICY "UPDATE" ON "public"."quoteMaterialUse" FOR UPDATE USING (EXISTS (SELECT 1 FROM "public"."quoteMaterial" p WHERE "p"."id" = "quoteMaterialUse"."kitMaterialId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_permission('sales.quotes_update'))::text[])));
 CREATE POLICY "DELETE" ON "public"."quoteMaterialUse" FOR DELETE USING (EXISTS (SELECT 1 FROM "public"."quoteMaterial" p WHERE "p"."id" = "quoteMaterialUse"."kitMaterialId" AND "p"."companyId" = ANY ((SELECT get_companies_with_employee_permission('sales.quotes_delete'))::text[])));
+
+RESET lock_timeout;
