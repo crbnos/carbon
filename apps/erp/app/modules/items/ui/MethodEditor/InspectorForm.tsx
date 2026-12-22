@@ -5,6 +5,7 @@
 import { ValidatedForm } from "@carbon/form";
 import { cn, type JSONContent, RichTextView } from "@carbon/react";
 import { Editor, type MentionSuggestion } from "@carbon/react/Editor";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   createContext,
@@ -181,28 +182,31 @@ export function TitleField({
   const typing = useReportTyping(row.key);
   return (
     <Field name={name} label={label} rule={rule} ruleInline>
-      <input
-        name={name}
-        aria-label={label}
-        defaultValue={text(row.values[name])}
-        placeholder={placeholder}
-        disabled={isDisabled}
-        autoComplete="off"
-        className="-mx-2 h-9 w-[calc(100%+1rem)] min-w-0 rounded-md border border-transparent bg-transparent px-2 text-lg font-semibold tracking-tight text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:hover:border-transparent"
-        onChange={(e) => typing.type(name, e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-          if (e.key === "Escape") {
-            e.currentTarget.value = text(row.values[name]);
-            e.currentTarget.blur();
-          }
-        }}
-        onBlur={(e) => {
-          if (e.currentTarget.value !== text(row.values[name]))
-            set({ [name]: e.currentTarget.value });
-          typing.done();
-        }}
-      />
+      {/* The test id @carbon/form's fields carry, around the control a test reads. */}
+      <div data-testid={getTestId("field", name)}>
+        <input
+          name={name}
+          aria-label={label}
+          defaultValue={text(row.values[name])}
+          placeholder={placeholder}
+          disabled={isDisabled}
+          autoComplete="off"
+          className="-mx-2 h-9 w-[calc(100%+1rem)] min-w-0 rounded-md border border-transparent bg-transparent px-2 text-lg font-semibold tracking-tight text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:hover:border-transparent"
+          onChange={(e) => typing.type(name, e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              e.currentTarget.value = text(row.values[name]);
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={(e) => {
+            if (e.currentTarget.value !== text(row.values[name]))
+              set({ [name]: e.currentTarget.value });
+            typing.done();
+          }}
+        />
+      </div>
     </Field>
   );
 }

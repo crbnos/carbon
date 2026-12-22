@@ -967,7 +967,8 @@ export function MethodTree({
                 selected={selected}
                 tabStop={tabStop}
                 isDisabled={isDisabled}
-                onAdd={() => onAddMaterial(null)}
+                // No parent: the part goes on the operation selected (`materialParent`), else the whole method.
+                onAdd={() => onAddMaterial()}
                 onSelect={handlers.onSelect}
               />
               <Corrections
