@@ -32322,6 +32322,22 @@ type ConsumeAccountDefaults = Awaited<
   ReturnType<typeof loadConsumeAccountingContext>
 >["accountDefaults"];
 
+/**
+ * The account a job's material cost goes to, and comes back from. Closing a
+ * job wrote its WIP off to production variance, so there on a closed job; one
+ * that charges a project never held WIP to write off.
+ */
+function materialCostAccount(
+  accountDefaults: ConsumeAccountDefaults,
+  projectCharge: Awaited<ReturnType<typeof loadJobProjectCharge>>,
+  jobClosed: boolean
+) {
+  if (jobClosed && (!projectCharge || projectCharge.keepsWip)) {
+    return accountDefaults.materialVarianceAccount;
+  }
+  return projectCharge?.accountId ?? accountDefaults.workInProgressAccount;
+}
+
 // Spare parts issued to a maintenance dispatch are an expense the moment they
 // leave stock. The caller writes the item ledger rows; this values them: each
 // movement relieves (or, on a return, restores) the item's cost layers and
@@ -33165,7 +33181,8 @@ async function consumeTrackedEntitiesIntoOperation(
     db,
     postingStatus,
     accountDefaults: accountDefaultsTracked,
-    dimensionMap: dimensionMapTracked
+    dimensionMap: dimensionMapTracked,
+    correction
   }: {
     materialId?: string;
     jobOperationId?: string;
@@ -33194,6 +33211,12 @@ async function consumeTrackedEntitiesIntoOperation(
     postingStatus: AutomaticJournalStatus;
     accountDefaults: ConsumeAccountDefaults;
     dimensionMap: Map<string, string>;
+    /** An administrator records this after the fact (`linkPartToUnit`). */
+    correction?: {
+      reason: string;
+      idempotencyKey?: string;
+      jobClosed: boolean;
+    };
   }
 ): Promise<{
   splitEntities: Array<{
@@ -33507,6 +33530,12 @@ async function consumeTrackedEntitiesIntoOperation(
     parentTrackedEntityId,
     jobMaterial.jobMakeMethodId
   );
+  // Checked on the locked row: a scrap can commit up to here.
+  if (correction && parentTrackedEntity.status === "Scrapped") {
+    throw new RuleError({
+      message: `${parentTrackedEntity.readableId ?? parentTrackedEntity.id} is scrapped`
+    });
+  }
   // A held serial cannot go in as a part either: consumed, its open issue
   // would leave inside the assembly. Each part is judged by its own make
   // method or item, never the parent's, and locked after the parent, the
@@ -33543,6 +33572,10 @@ async function consumeTrackedEntitiesIntoOperation(
         ...(unitNumber !== undefined ? { Unit: unitNumber } : {}),
         ...(expiredOverride
           ? { "Expired Override Reason": overrideReason!.trim() }
+          : {}),
+        ...(correction ? { "Correction Reason": correction.reason } : {}),
+        ...(correction?.idempotencyKey
+          ? { "Idempotency Key": correction.idempotencyKey }
           : {})
       },
       companyId,
@@ -33773,9 +33806,11 @@ async function consumeTrackedEntitiesIntoOperation(
         jobId: job?.id!,
         operationId: jobMaterial?.jobOperationId ?? actualMaterialId!,
         description: "Tracked Entity Material Issue",
-        wipAccount:
-          projectCharge?.accountId ??
-          accountDefaultsTracked.workInProgressAccount,
+        wipAccount: materialCostAccount(
+          accountDefaultsTracked,
+          projectCharge,
+          correction?.jobClosed ?? false
+        ),
         projectCharge,
         rawMaterialsAccount: accountDefaultsTracked.rawMaterialsAccount,
         finishedGoodsAccount: accountDefaultsTracked.finishedGoodsAccount,
@@ -33814,6 +33849,739 @@ async function consumeTrackedEntitiesIntoOperation(
   }
 
   return { splitEntities, warning: expiredWarning };
+}
+
+/**
+ * Refuses a give-back of a part whose newest Consume did not put it into this
+ * unit on this job material. The same item can be on several lines of a job,
+ * so the line the caller names is checked against the lineage: booked against
+ * the wrong one, the two lines' `quantityIssued` drift apart. A Consume that
+ * names no line (an old record) passes.
+ */
+async function assertConsumedOnMaterial(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    materialId: string;
+    parentTrackedEntityId: string;
+    trackedEntities: { id: string; readableId: string | null }[];
+  }
+) {
+  const { companyId, materialId, parentTrackedEntityId, trackedEntities } =
+    args;
+  const consumes = await trx
+    .selectFrom("trackedActivityInput as input")
+    .innerJoin("trackedActivity as a", (join) =>
+      join
+        .onRef("a.id", "=", "input.trackedActivityId")
+        .onRef("a.companyId", "=", "input.companyId")
+    )
+    .distinctOn("input.trackedEntityId")
+    .select((eb) => [
+      "input.trackedEntityId",
+      sql<string | null>`a.attributes->>'Job Material'`.as("materialId"),
+      eb
+        .exists(
+          eb
+            .selectFrom("trackedActivityOutput as output")
+            .select("output.trackedActivityId")
+            .whereRef("output.trackedActivityId", "=", "a.id")
+            .where("output.trackedEntityId", "=", parentTrackedEntityId)
+            .where("output.companyId", "=", companyId)
+        )
+        .as("intoParent")
+    ])
+    .where(
+      "input.trackedEntityId",
+      "in",
+      trackedEntities.map((entity) => entity.id)
+    )
+    .where("input.companyId", "=", companyId)
+    .where("a.type", "=", "Consume")
+    .orderBy("input.trackedEntityId")
+    .orderBy("a.createdAt", "desc")
+    .execute();
+  const consumeOf = new Map(consumes.map((row) => [row.trackedEntityId, row]));
+
+  for (const entity of trackedEntities) {
+    const name = entity.readableId ?? entity.id;
+    const consume = consumeOf.get(entity.id);
+    if (!consume?.intoParent) {
+      throw new ValidationError({
+        message: `${name} was not consumed into this unit`
+      });
+    }
+    if (consume.materialId && consume.materialId !== materialId) {
+      throw new ValidationError({
+        message: `${name} was consumed on another line of this job. Unconsume it from that line.`
+      });
+    }
+  }
+}
+
+/** The serial unit a correction names, with its make method and job. */
+async function readCorrectionUnit(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  trackedEntityId: string
+) {
+  const unit = await db
+    .selectFrom("trackedEntity as unit")
+    .innerJoin("jobMakeMethod as method", (join) =>
+      join
+        .on("method.id", "=", sql<string>`unit.attributes->>'Job Make Method'`)
+        .onRef("method.companyId", "=", "unit.companyId")
+    )
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "method.jobId")
+        .onRef("job.companyId", "=", "method.companyId")
+    )
+    .select([
+      "unit.id",
+      "unit.readableId",
+      "method.id as jobMakeMethodId",
+      "method.requiresSerialTracking",
+      "job.id as jobId",
+      "job.jobId as jobReadableId"
+    ])
+    .where("unit.id", "=", trackedEntityId)
+    .where("unit.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!unit?.requiresSerialTracking) {
+    throw new NotFoundError({ message: "Serial unit of a job not found" });
+  }
+  return unit;
+}
+
+/**
+ * How much of a Consume its line still counts: what the part's next give-back
+ * returned, else what the part holds in the unit now. The rest was scrapped
+ * out of the unit, and the scrap took it off the line.
+ */
+const countedOfConsume = (
+  part: { status: string; quantity: number | string },
+  givenBack: number | string | undefined
+) =>
+  round(Number(givenBack ?? (part.status === "Consumed" ? part.quantity : 0)));
+
+export const getUnitTraceabilityInput = z.object({
+  trackedEntityId: z.string().min(1)
+});
+
+/**
+ * What a traceability correction chooses from: the tracked lines a serial
+ * unit takes parts on, and its Consume and Unconsume records, newest first.
+ * `correctable` is false for a record a correction already replaced, for the
+ * half of a correction that takes it back, and for a part since scrapped.
+ */
+export async function getUnitTraceability(
+  ctx: ServiceContext,
+  raw: z.input<typeof getUnitTraceabilityInput>
+) {
+  const { trackedEntityId } = getUnitTraceabilityInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const unit = await readCorrectionUnit(db, companyId, trackedEntityId);
+
+  const records = (type: "Consume" | "Unconsume") => {
+    const [unitSide, partSide] =
+      type === "Consume"
+        ? (["trackedActivityOutput", "trackedActivityInput"] as const)
+        : (["trackedActivityInput", "trackedActivityOutput"] as const);
+    return db
+      .selectFrom(`${unitSide} as unit`)
+      .innerJoin("trackedActivity as a", (join) =>
+        join
+          .onRef("a.id", "=", "unit.trackedActivityId")
+          .onRef("a.companyId", "=", "unit.companyId")
+      )
+      .innerJoin(`${partSide} as link`, (join) =>
+        join
+          .onRef("link.trackedActivityId", "=", "a.id")
+          .onRef("link.companyId", "=", "a.companyId")
+      )
+      .innerJoin("trackedEntity as part", (join) =>
+        join
+          .onRef("part.id", "=", "link.trackedEntityId")
+          .onRef("part.companyId", "=", "link.companyId")
+      )
+      .select([
+        "a.id as trackedActivityId",
+        "a.type",
+        "a.createdAt",
+        "a.createdBy",
+        "part.id as trackedEntityId",
+        "part.readableId",
+        "part.sourceDocumentId as itemId",
+        "part.status as partStatus",
+        "part.quantity as partQuantity",
+        "link.quantity",
+        sql<string | null>`a.attributes->>'Job Material'`.as("materialId"),
+        sql<string | null>`a.attributes->>'Correction Reason'`.as("reason"),
+        sql<string | null>`a.attributes->>'Corrects Activity'`.as("corrects"),
+        sql<string | null>`a.attributes->>'Correction'`.as("correction"),
+        sql<string | null>`a.attributes->>'Corrected At'`.as("correctedAt")
+      ])
+      .where("unit.trackedEntityId", "=", trackedEntityId)
+      .where("unit.companyId", "=", companyId)
+      .where("a.type", "=", type)
+      .where("a.sourceDocument", "=", "Job Material");
+  };
+
+  const [lines, events] = await Promise.all([
+    db
+      .selectFrom("jobMaterial as line")
+      .innerJoin("item", (join) =>
+        join
+          .onRef("item.id", "=", "line.itemId")
+          .onRef("item.companyId", "=", "line.companyId")
+      )
+      .leftJoin("jobOperation as operation", (join) =>
+        join
+          .onRef("operation.id", "=", "line.jobOperationId")
+          .onRef("operation.companyId", "=", "line.companyId")
+      )
+      .select([
+        "line.id",
+        "line.itemId",
+        "item.readableIdWithRevision as itemReadableId",
+        "operation.description as operation",
+        "operation.order as operationOrder",
+        "line.methodType",
+        "line.quantity",
+        "line.quantityIssued"
+      ])
+      .where("line.jobMakeMethodId", "=", unit.jobMakeMethodId)
+      .where("line.companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("line.requiresBatchTracking", "=", true),
+          eb("line.requiresSerialTracking", "=", true)
+        ])
+      )
+      .orderBy("operation.order")
+      .orderBy("item.readableIdWithRevision")
+      .orderBy("line.id")
+      .execute(),
+    records("Consume")
+      .unionAll(records("Unconsume"))
+      .orderBy("createdAt", "desc")
+      .orderBy("trackedActivityId")
+      .execute()
+  ]);
+
+  const settled = new Set<string>();
+  // Newest first, so a part's entry is the give-back that followed a Consume.
+  const givenBack = new Map<string, number | string>();
+  for (const event of events) {
+    const { trackedEntityId: partId, quantity } = event;
+    if (event.corrects) settled.add(`${event.corrects}:${partId}`);
+    if (event.type === "Unconsume") {
+      givenBack.set(partId, quantity);
+      continue;
+    }
+    const part = { status: event.partStatus, quantity: event.partQuantity };
+    if (countedOfConsume(part, givenBack.get(partId)) < round(Number(quantity)))
+      settled.add(`${event.trackedActivityId}:${partId}`);
+  }
+  return {
+    unit: {
+      id: unit.id,
+      readableId: unit.readableId,
+      jobId: unit.jobId,
+      jobReadableId: unit.jobReadableId
+    },
+    lines: lines.map((line) => ({
+      ...line,
+      quantity: Number(line.quantity ?? 0),
+      quantityIssued: Number(line.quantityIssued ?? 0)
+    })),
+    events: events.map((event) => ({
+      trackedActivityId: event.trackedActivityId,
+      type: event.type,
+      trackedEntityId: event.trackedEntityId,
+      readableId: event.readableId,
+      itemId: event.itemId,
+      materialId: event.materialId,
+      quantity: Number(event.quantity),
+      reason: event.reason,
+      createdBy: event.createdBy,
+      // A correction is dated at the record it corrects.
+      recordedAt: event.correctedAt ?? event.createdAt,
+      correctable:
+        event.correction !== "Reversal" &&
+        !settled.has(`${event.trackedActivityId}:${event.trackedEntityId}`)
+    }))
+  };
+}
+
+const correctionReason = z
+  .string()
+  .trim()
+  .min(1, { message: "Reason is required" })
+  .max(500);
+
+export const linkPartToUnitInput = z.object({
+  trackedEntityId: z.string().min(1),
+  materialId: z.string().min(1),
+  part: z.string().trim().min(1),
+  quantity: z.number().positive(),
+  reason: correctionReason,
+  idempotencyKey: z.string().trim().min(1).max(200).optional()
+});
+
+/** The part a link sent before with this key put into the unit. */
+async function readLinkedPart(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string,
+  unitId: string,
+  {
+    idempotencyKey,
+    materialId,
+    part,
+    quantity
+  }: z.infer<typeof linkPartToUnitInput>
+) {
+  if (!idempotencyKey) return undefined;
+  const linked = await trx
+    .selectFrom("trackedActivityOutput as output")
+    .innerJoin("trackedActivity as a", (join) =>
+      join
+        .onRef("a.id", "=", "output.trackedActivityId")
+        .onRef("a.companyId", "=", "output.companyId")
+    )
+    .innerJoin("trackedActivityInput as input", (join) =>
+      join
+        .onRef("input.trackedActivityId", "=", "a.id")
+        .onRef("input.companyId", "=", "a.companyId")
+    )
+    .innerJoin("trackedEntity as part", (join) =>
+      join
+        .onRef("part.id", "=", "input.trackedEntityId")
+        .onRef("part.companyId", "=", "input.companyId")
+    )
+    .select([
+      "part.id",
+      "part.readableId",
+      "input.quantity",
+      sql<string | null>`part.attributes->>'Split From Entity ID'`.as("lotId"),
+      sql<string | null>`a.attributes->>'Job Material'`.as("materialId")
+    ])
+    .where("output.trackedEntityId", "=", unitId)
+    .where("output.companyId", "=", companyId)
+    .where(sql<string>`a.attributes->>'Idempotency Key'`, "=", idempotencyKey)
+    .executeTakeFirst();
+  if (!linked) return undefined;
+  if (
+    linked.materialId !== materialId ||
+    round(Number(linked.quantity)) !== round(quantity) ||
+    ![linked.id, linked.readableId, linked.lotId].includes(part)
+  ) {
+    throw new ConflictError({
+      message: "This idempotency key was already used for another link"
+    });
+  }
+  return linked.id;
+}
+
+/**
+ * Consumes a tracked part into a job's serial unit after the fact. The part
+ * leaves stock as an issue takes it, with an issue's checks (quality hold,
+ * expiry, location, stock stripe); only the unit being done or received does
+ * not refuse it. On a Closed job the cost goes to production variance, where
+ * the close wrote its WIP. A repeated `idempotencyKey` returns the first link.
+ */
+export async function linkPartToUnit(
+  ctx: ServiceContext,
+  raw: z.input<typeof linkPartToUnitInput>
+) {
+  const input = linkPartToUnitInput.parse(raw);
+  const { trackedEntityId, materialId, part, reason, idempotencyKey } = input;
+  const quantity = round(input.quantity);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const [unit, timeZone, accounting] = await Promise.all([
+    readCorrectionUnit(db, companyId, trackedEntityId),
+    getCompanyTimeZone(db, companyId),
+    loadConsumeAccountingContext(db, companyId)
+  ]);
+
+  return db.transaction().execute(async (trx) => {
+    // Held to the end: a close must not write WIP off under this issue.
+    const job = await lockProductionJob(trx, unit.jobId, companyId);
+    const linkedId = await readLinkedPart(trx, companyId, unit.id, input);
+    if (linkedId) {
+      return { jobId: unit.jobId, trackedEntityId: linkedId, replayed: true };
+    }
+    if (job.status === "Cancelled") {
+      throw new RuleError({
+        message: `Job ${unit.jobReadableId} is cancelled`
+      });
+    }
+    const line = await trx
+      .selectFrom("jobMaterial")
+      .select(["itemId", "requiresSerialTracking"])
+      .where("id", "=", materialId)
+      .where("jobMakeMethodId", "=", unit.jobMakeMethodId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!line) {
+      throw new ValidationError({
+        message: "That material is not a line of this unit's job"
+      });
+    }
+
+    // An id wins over a number, which a split lot shares with what it left.
+    const [found, another] = await trx
+      .selectFrom("trackedEntity")
+      .select(["id", "readableId", "quantity"])
+      .where("companyId", "=", companyId)
+      .where("sourceDocumentId", "=", line.itemId)
+      .where("status", "=", "Available")
+      .where((eb) => eb.or([eb("id", "=", part), eb("readableId", "=", part)]))
+      .orderBy((eb) => eb("id", "=", part), "desc")
+      .limit(2)
+      .forUpdate()
+      .execute();
+    if (!found) {
+      throw new ValidationError({
+        message: `No available lot or serial ${part} of this material`
+      });
+    }
+    if (another && found.id !== part) {
+      throw new ValidationError({
+        message: `More than one lot is numbered ${part}. Give its tracking ID.`
+      });
+    }
+    const held = round(Number(found.quantity));
+    if (
+      quantity <= 0 ||
+      quantity > held ||
+      (line.requiresSerialTracking && !isFullDraw(held, quantity))
+    ) {
+      throw new ValidationError({
+        message: `${found.readableId ?? found.id} holds ${held}`
+      });
+    }
+
+    const { splitEntities } = await consumeTrackedEntitiesIntoOperation(trx, {
+      db,
+      materialId,
+      parentTrackedEntityId: unit.id,
+      children: [{ trackedEntityId: found.id, quantity }],
+      correction: {
+        reason,
+        idempotencyKey,
+        jobClosed: job.status === "Closed"
+      },
+      companyId,
+      userId,
+      companyToday: datetime.today(timeZone),
+      postingStatus: await journalPostingStatus(trx, companyId),
+      ...accounting
+    });
+    return {
+      jobId: unit.jobId,
+      // Part of a lot goes in as a record split off it.
+      trackedEntityId: splitEntities[0]?.newId ?? found.id,
+      replayed: false
+    };
+  });
+}
+
+export const reassignTrackedPartInput = z.object({
+  trackedActivityId: z.string().min(1),
+  trackedEntityId: z.string().min(1),
+  materialId: z.string().min(1),
+  reason: correctionReason
+});
+
+/**
+ * Moves one part of a Consume or an Unconsume to another line of the same
+ * item. The record stays: two more reverse it on its line and book it again
+ * on the right one, so every reader that sums or pairs the lineage needs no
+ * new case. They are dated just after the record they correct, not now:
+ * readers take a part's newest record as where it is, and it may have moved
+ * since. Stock and cost do not change. The line it leaves can be deleted by
+ * now: the move is then the only way to give the part back.
+ */
+export async function reassignTrackedPart(
+  ctx: ServiceContext,
+  raw: z.input<typeof reassignTrackedPartInput>
+) {
+  const { trackedActivityId, trackedEntityId, materialId, reason } =
+    reassignTrackedPartInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  return db.transaction().execute(async (trx) => {
+    const record = await trx
+      .selectFrom("trackedActivity as a")
+      .leftJoin("trackedActivityInput as input", (join) =>
+        join
+          .onRef("input.trackedActivityId", "=", "a.id")
+          .onRef("input.companyId", "=", "a.companyId")
+      )
+      .leftJoin("trackedActivityOutput as output", (join) =>
+        join
+          .onRef("output.trackedActivityId", "=", "a.id")
+          .onRef("output.companyId", "=", "a.companyId")
+      )
+      .select([
+        "a.type",
+        "a.sourceDocumentReadableId",
+        sql<string | null>`a.attributes->>'Job Material'`.as("lineId"),
+        sql<string | null>`a.attributes->>'Correction'`.as("correction"),
+        "input.trackedEntityId as inputId",
+        "input.quantity as inputQuantity",
+        "output.trackedEntityId as outputId",
+        "output.quantity as outputQuantity"
+      ])
+      .where("a.id", "=", trackedActivityId)
+      .where("a.companyId", "=", companyId)
+      .where("a.type", "in", ["Consume", "Unconsume"])
+      .where("a.sourceDocument", "=", "Job Material")
+      .where((eb) =>
+        eb.or([
+          eb.and([
+            eb("a.type", "=", "Consume"),
+            eb("input.trackedEntityId", "=", trackedEntityId)
+          ]),
+          eb.and([
+            eb("a.type", "=", "Unconsume"),
+            eb("output.trackedEntityId", "=", trackedEntityId)
+          ])
+        ])
+      )
+      .executeTakeFirst();
+    const consumed = record?.type === "Consume";
+    const unitId = consumed ? record?.outputId : record?.inputId;
+    if (!record?.lineId || !unitId) {
+      throw new NotFoundError({
+        message: "No record of this part on a job material"
+      });
+    }
+    if (record.correction === "Reversal") {
+      throw new ValidationError({
+        message: "This record only takes a correction back"
+      });
+    }
+    const quantity = round(
+      Number(consumed ? record.inputQuantity : record.outputQuantity)
+    );
+    const unit = await readCorrectionUnit(trx, companyId, unitId);
+    await lockProductionJob(trx, unit.jobId, companyId);
+
+    // One correction of a part at a time, so the checks below hold.
+    const part = await trx
+      .selectFrom("trackedEntity")
+      .select(["readableId", "status", "quantity", "sourceDocumentId"])
+      .where("id", "=", trackedEntityId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    // Each correction holds a Consume of the part.
+    const corrected = await trx
+      .selectFrom("trackedActivityInput as input")
+      .innerJoin("trackedActivity as a", (join) =>
+        join
+          .onRef("a.id", "=", "input.trackedActivityId")
+          .onRef("a.companyId", "=", "input.companyId")
+      )
+      .select("a.id")
+      .where("input.trackedEntityId", "=", trackedEntityId)
+      .where("input.companyId", "=", companyId)
+      .where(
+        sql<string>`a.attributes->>'Corrects Activity'`,
+        "=",
+        trackedActivityId
+      )
+      .executeTakeFirst();
+    if (corrected) {
+      throw new ConflictError({
+        message: "This record is already corrected. Refresh to see it."
+      });
+    }
+    const recordedAt = sql<string>`(SELECT "createdAt" FROM "trackedActivity" WHERE "id" = ${trackedActivityId})`;
+    if (consumed) {
+      const next = await trx
+        .selectFrom("trackedActivityOutput as output")
+        .innerJoin("trackedActivity as a", (join) =>
+          join
+            .onRef("a.id", "=", "output.trackedActivityId")
+            .onRef("a.companyId", "=", "output.companyId")
+        )
+        .select("output.quantity")
+        .where("output.trackedEntityId", "=", trackedEntityId)
+        .where("output.companyId", "=", companyId)
+        .where("a.type", "=", "Unconsume")
+        .where("a.createdAt", ">", recordedAt)
+        .orderBy("a.createdAt")
+        .limit(1)
+        .executeTakeFirst();
+      if (countedOfConsume(part, next?.quantity) < quantity) {
+        throw new ValidationError({
+          message: `${part.readableId ?? trackedEntityId} was scrapped out of this unit, so its record stays on its line`
+        });
+      }
+    }
+
+    const fromId = record.lineId;
+    const lines = await trx
+      .selectFrom("jobMaterial")
+      .select([
+        "id",
+        "itemId",
+        "jobMakeMethodId",
+        "methodType",
+        "quantityIssued"
+      ])
+      .where("id", "in", [fromId, materialId])
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    const from = lines.find((line) => line.id === fromId);
+    const to = lines.find((line) => line.id === materialId);
+    if (!to) {
+      throw new NotFoundError({ message: "Job material not found" });
+    }
+    if (fromId === to.id) {
+      throw new ValidationError({
+        message: "The part is already on that line"
+      });
+    }
+    if (
+      to.itemId !== (from?.itemId ?? part.sourceDocumentId) ||
+      to.jobMakeMethodId !== unit.jobMakeMethodId
+    ) {
+      throw new ValidationError({
+        message: "Choose a line of the same item on this unit's job"
+      });
+    }
+    // A Make to Order line draws no stock and books no cost, so a part moved
+    // across would later be returned for a draw that never was. Of a deleted
+    // line, the draw tells which it was.
+    const drewStock = from
+      ? from.methodType !== "Make to Order"
+      : Boolean(
+          await trx
+            .selectFrom("itemLedger")
+            .select("id")
+            .where("trackedEntityId", "=", trackedEntityId)
+            .where("companyId", "=", companyId)
+            .where("entryType", "=", "Consumption")
+            .where("documentId", "=", unit.jobId)
+            .limit(1)
+            .executeTakeFirst()
+        );
+    if (drewStock !== (to.methodType !== "Make to Order")) {
+      throw new ValidationError({
+        message:
+          "A part cannot move between a Make to Order line and a line drawn from stock"
+      });
+    }
+    // The line that gives the quantity up: a Consume leaves the line it was
+    // on, an Unconsume takes from the line it moves to.
+    const giving = consumed ? from : to;
+    const receivingId = consumed ? to.id : fromId;
+    if (giving && round(Number(giving.quantityIssued ?? 0) - quantity) < 0) {
+      throw new ValidationError({
+        message: "That would leave a line with less than 0 issued"
+      });
+    }
+
+    const reversal = {
+      id: nanoid(),
+      type: consumed ? "Unconsume" : "Consume",
+      lineId: fromId,
+      correction: "Reversal"
+    };
+    const rebooking = {
+      id: nanoid(),
+      type: record.type!,
+      lineId: to.id,
+      correction: "Rebooking"
+    };
+    const correctedAt = datetime.timestamp();
+    const activities = [reversal, rebooking];
+    await trx
+      .insertInto("trackedActivity")
+      .values(
+        activities.map(({ id, type, lineId, correction }, index) => ({
+          id,
+          type,
+          sourceDocument: "Job Material",
+          sourceDocumentId: lineId,
+          sourceDocumentReadableId: record.sourceDocumentReadableId,
+          attributes: {
+            Job: unit.jobId,
+            "Job Make Method": unit.jobMakeMethodId,
+            "Job Material": lineId,
+            Employee: userId,
+            Correction: correction,
+            "Corrects Activity": trackedActivityId,
+            "Correction Reason": reason,
+            "Corrected At": correctedAt
+          },
+          createdAt: sql<string>`${recordedAt} + ${index + 1} * interval '1 microsecond'`,
+          companyId,
+          createdBy: userId
+        }))
+      )
+      .execute();
+    const link = (
+      { id }: { id: string },
+      linkedId: string,
+      linkedQuantity: number
+    ) => ({
+      trackedActivityId: id,
+      trackedEntityId: linkedId,
+      quantity: linkedQuantity,
+      companyId,
+      createdBy: userId
+    });
+    await trx
+      .insertInto("trackedActivityInput")
+      .values(
+        activities.map((activity) =>
+          activity.type === "Consume"
+            ? link(activity, trackedEntityId, quantity)
+            : link(activity, unit.id, 1)
+        )
+      )
+      .execute();
+    await trx
+      .insertInto("trackedActivityOutput")
+      .values(
+        activities.map((activity) =>
+          activity.type === "Consume"
+            ? link(activity, unit.id, 1)
+            : link(activity, trackedEntityId, quantity)
+        )
+      )
+      .execute();
+    await trx
+      .updateTable("jobMaterial")
+      .set((eb) => ({
+        quantityIssued: sql<number>`coalesce(${eb.ref("quantityIssued")}, 0) + CASE "id" WHEN ${receivingId} THEN ${quantity}::numeric ELSE ${-quantity}::numeric END`,
+        updatedBy: userId,
+        updatedAt: correctedAt
+      }))
+      .where("id", "in", [fromId, to.id])
+      .where("companyId", "=", companyId)
+      .execute();
+    return {
+      jobId: unit.jobId,
+      unitId: unit.id,
+      fromMaterialId: fromId,
+      trackedActivityId: rebooking.id
+    };
+  });
 }
 
 /**
@@ -38666,23 +39434,40 @@ export async function issueMaterial(
       await db.transaction().execute(async (trx) => {
         // Provisional before the company's accounting cutover, Posted after it.
         const postingStatus = await journalPostingStatus(trx, companyId);
-        const trackedEntities = await trx
-          .selectFrom("trackedEntity")
-          .where(
-            "id",
-            "in",
-            children.map((child) => child.trackedEntityId)
-          )
+        const childIds = children.map((child) => child.trackedEntityId);
+        const jobMaterial = await trx
+          .selectFrom("jobMaterial")
+          .where("id", "=", materialId)
           .where("companyId", "=", companyId)
           .selectAll()
+          .executeTakeFirst();
+        if (!jobMaterial)
+          throw new NotFoundError({ message: "Job material not found" });
+        // Before the parts, as a correction takes them, and held to the end:
+        // a close must not write WIP off under this return.
+        const job = await trx
+          .selectFrom("job")
+          .select(["id", "locationId", "status"])
+          .where("id", "=", jobMaterial.jobId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+
+        // Locked before the status is read (id order, as an issue takes
+        // them): two give-backs of one part must not both return it.
+        const trackedEntities = await trx
+          .selectFrom("trackedEntity")
+          .where("id", "in", childIds)
+          .where("companyId", "=", companyId)
+          .selectAll()
+          .orderBy("id")
+          .forUpdate()
           .execute();
 
         // Newest first: a unit returns to the bin of its latest consumption.
         const itemLedgers = await trx
           .selectFrom("itemLedger")
-          .where("trackedEntityId", "in", [
-            ...children.map((child) => child.trackedEntityId)
-          ])
+          .where("trackedEntityId", "in", childIds)
           .where("companyId", "=", companyId)
           .orderBy("createdAt", "desc")
           .selectAll()
@@ -38693,32 +39478,23 @@ export async function issueMaterial(
         }
 
         if (trackedEntities.some((entity) => entity.status !== "Consumed")) {
-          throw new Error(
-            "Tracked entities must be in Consumed status to unconsume"
-          );
+          throw new ConflictError({
+            message: "Tracked entities must be in Consumed status to unconsume"
+          });
         }
 
-        const jobMaterial = await trx
-          .selectFrom("jobMaterial")
-          .where("id", "=", materialId)
-          .where("companyId", "=", companyId)
-          .selectAll()
-          .executeTakeFirst();
-        if (!jobMaterial)
-          throw new NotFoundError({ message: "Job material not found" });
+        await assertConsumedOnMaterial(trx, {
+          companyId,
+          materialId,
+          parentTrackedEntityId,
+          trackedEntities
+        });
 
         // Get item details
         const item = await trx
           .selectFrom("item")
           .where("id", "=", jobMaterial?.itemId!)
           .select(["readableIdWithRevision"])
-          .executeTakeFirst();
-
-        // Get job location
-        const job = await trx
-          .selectFrom("job")
-          .select(["id", "locationId"])
-          .where("id", "=", jobMaterial?.jobId!)
           .executeTakeFirst();
 
         // Get parent tracked entity details
@@ -38870,9 +39646,11 @@ export async function issueMaterial(
             jobId: job?.id!,
             operationId: jobMaterial?.jobOperationId ?? materialId,
             description: "Unconsume Material Return",
-            wipAccount:
-              projectCharge?.accountId ??
-              accountDefaultsUnconsume.workInProgressAccount,
+            wipAccount: materialCostAccount(
+              accountDefaultsUnconsume,
+              projectCharge,
+              job?.status === "Closed"
+            ),
             projectCharge,
             rawMaterialsAccount: accountDefaultsUnconsume.rawMaterialsAccount,
             finishedGoodsAccount: accountDefaultsUnconsume.finishedGoodsAccount,
@@ -38888,18 +39666,11 @@ export async function issueMaterial(
 
         const totalChildQuantity = roundedChildTotal(children);
 
-        const currentQuantityIssued = round(
-          Number(jobMaterial?.quantityIssued) || 0
-        );
-        const newQuantityIssued = round(
-          currentQuantityIssued - totalChildQuantity
-        );
-
         await trx
           .updateTable("jobMaterial")
-          .set({
-            quantityIssued: newQuantityIssued
-          })
+          .set((eb) => ({
+            quantityIssued: sql<number>`greatest(0, coalesce(${eb.ref("quantityIssued")}, 0) - ${totalChildQuantity})`
+          }))
           .where("id", "=", materialId)
           .where("companyId", "=", companyId)
           .execute();

@@ -1789,6 +1789,8 @@ export const path = {
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
     jobProductionQuantities: (id: string) =>
       generatePath(`${x}/job/${id}/quantities`),
+    jobUnitTraceability: (jobId: string, trackedEntityId: string) =>
+      generatePath(`${x}/job/${jobId}/unit/${trackedEntityId}`),
     jobProductionRecord: (id: string) => generatePath(`${x}/job/${id}/record`),
     jobRecalculate: (id: string) => generatePath(`${x}/job/${id}/recalculate`),
     jobRelease: (id: string) => generatePath(`${x}/job/${id}/release`),

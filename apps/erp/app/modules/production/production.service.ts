@@ -133,6 +133,7 @@ import {
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
 import { rewriteValueEditRowKeys } from "@carbon/documents/template";
+import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import {
   deleteDemandProjections,
   upsertDemandProjections
@@ -35342,6 +35343,38 @@ export async function queueStepRecordBackflush(
   } catch (error) {
     logger.error("Queueing the step record backflush failed", {
       jobOperationStepId,
+      error
+    });
+  }
+}
+
+/**
+ * Writes a traceability correction to the job's audit log. Best-effort: the
+ * correction has committed, and its lineage record holds who and why too.
+ */
+export async function auditTraceabilityCorrection(
+  ctx: ServiceContext,
+  entry: {
+    jobId: string;
+    materialId: string;
+    diff: Record<string, { old: unknown; new: unknown }>;
+  }
+) {
+  try {
+    await insertAuditLogEntries(ctx.asSystem.supabase, ctx.company.id, [
+      {
+        tableName: "jobMaterial",
+        entityType: "productionJob",
+        entityId: entry.jobId,
+        recordId: entry.materialId,
+        operation: "UPDATE",
+        actorId: ctx.auditUserId,
+        diff: entry.diff
+      }
+    ]);
+  } catch (error) {
+    logger.error("Audit write skipped for a traceability correction", {
+      jobId: entry.jobId,
       error
     });
   }

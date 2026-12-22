@@ -78,8 +78,14 @@ import { zfd } from "zod-form-data";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
 import {
   cancelOpenPickingListsForJob,
+  getUnitTraceability as readUnitTraceability,
+  getUnitTraceabilityInput,
   issueMaterial,
-  mergeTrackedEntities
+  linkPartToUnit as postPartLink,
+  linkPartToUnitInput,
+  mergeTrackedEntities,
+  reassignTrackedPart as postPartReassignment,
+  reassignTrackedPartInput
 } from "~/modules/inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
 import {
@@ -4343,6 +4349,116 @@ export const issueTrackedJobMaterial = defineServiceFn({
       splitEntities: issued.splitEntities,
       warning: issued.warning ?? null
     };
+  }
+});
+
+/**
+ * Get the parts recorded into a job's serial unit, to correct them.
+ *
+ * @remarks
+ * The unit's tracked materials (`lines`) and every Consume and Unconsume
+ * recorded on them (`events`), newest first. Only an event that is
+ * `correctable` can be sent to `production_reassignTrackedPart`.
+ *
+ * @param trackedEntityId - The serial unit, by tracked entity id.
+ *
+ * @mcp
+ */
+export const getUnitTraceability = defineServiceFn({
+  input: getUnitTraceabilityInput,
+  permission: Permissions.Production.TraceabilityCorrections.View,
+
+  async run(ctx, input) {
+    return run(ctx, "get-unit-traceability", () =>
+      readUnitTraceability(ctx, input)
+    );
+  }
+});
+
+/**
+ * Link a tracked part into a job's serial unit after the fact.
+ *
+ * @remarks
+ * For a part that is in the unit but was never scanned. Works on a unit that
+ * is complete or received and on a Closed job, never on a Cancelled one or a
+ * scrapped unit. The part leaves stock as an issue takes it, so a quality
+ * hold, an expired lot or stock at another location refuses it. Its cost goes
+ * to WIP, or on a Closed job to production variance. The reason is kept on
+ * the lineage record and in the job's audit log. Returns the part's tracked
+ * entity id, a new one when only some of a lot is linked. To retry safely,
+ * send the same `idempotencyKey`: the first link is returned.
+ *
+ * @param trackedEntityId - The serial unit, by tracked entity id.
+ * @param materialId - The job material the part fills, a line of the unit's own make method.
+ * @param part - The part's lot or serial number, or its tracked entity id.
+ * @param reason - Why the history is corrected.
+ * @param idempotencyKey - Unique per link into the unit, up to 200 characters.
+ *
+ * @mcp
+ */
+export const linkPartToUnit = defineServiceFn({
+  input: linkPartToUnitInput,
+  permission: Permissions.Production.TraceabilityCorrections.Edit,
+
+  async run(ctx, input) {
+    const linked = await run(ctx, "link-part-to-unit", () =>
+      postPartLink(ctx, input)
+    );
+    if (linked instanceof Error) return linked;
+    const { replayed, ...link } = linked;
+    if (replayed) return link;
+    await service.auditTraceabilityCorrection(ctx, {
+      jobId: link.jobId,
+      materialId: input.materialId,
+      diff: {
+        linkedPart: { old: null, new: link.trackedEntityId },
+        unit: { old: null, new: input.trackedEntityId },
+        quantity: { old: null, new: input.quantity },
+        reason: { old: null, new: input.reason }
+      }
+    });
+    return link;
+  }
+});
+
+/**
+ * Move a recorded part to another material line of the same job.
+ *
+ * @remarks
+ * For a Consume or Unconsume that names the wrong line, or one deleted since.
+ * Both lines must be for the same item, and neither or both Make to Order.
+ * The record itself stays: two more take it back and book it on `materialId`,
+ * and both lines' issued quantities follow. Stock and cost do not change.
+ * Refused when a line would end below 0 issued, when the record is already
+ * corrected, and when the part was scrapped out of the unit.
+ *
+ * @param trackedActivityId - The record, from `production_getUnitTraceability`.
+ * @param trackedEntityId - The part on that record, by tracked entity id.
+ * @param materialId - The job material it belongs to.
+ * @param reason - Why the history is corrected.
+ *
+ * @mcp
+ */
+export const reassignTrackedPart = defineServiceFn({
+  input: reassignTrackedPartInput,
+  permission: Permissions.Production.TraceabilityCorrections.Edit,
+
+  async run(ctx, input) {
+    const moved = await run(ctx, "reassign-tracked-part", () =>
+      postPartReassignment(ctx, input)
+    );
+    if (moved instanceof Error) return moved;
+    await service.auditTraceabilityCorrection(ctx, {
+      jobId: moved.jobId,
+      materialId: input.materialId,
+      diff: {
+        jobMaterialId: { old: moved.fromMaterialId, new: input.materialId },
+        part: { old: null, new: input.trackedEntityId },
+        unit: { old: null, new: moved.unitId },
+        reason: { old: null, new: input.reason }
+      }
+    });
+    return moved;
   }
 });
 
