@@ -8,6 +8,7 @@
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
 import {
   createMappingService,
+  getAccountMappings,
   upsertAccountMappings
 } from "@carbon/ee/accounting";
 import {
@@ -414,4 +415,140 @@ describe("turning sync on", () => {
       }
     }
   );
+});
+
+describe("clearing an account mapping", () => {
+  /** Each mapped account and its provider account, in one integration. */
+  const mapped = async (company: Company, integration: string) => {
+    const { data, error } = await getAccountMappings(company.db, {
+      companyId: company.companyId,
+      integration
+    });
+    if (error) throw new Error(error);
+    return (data ?? [])
+      .map(({ accountId, externalId }) => ({ accountId, externalId }))
+      .sort((a, b) => a.accountId.localeCompare(b.accountId));
+  };
+
+  /** Supplies and sales mapped in QuickBooks; supplies also in Ramp's own
+   *  account rows, which share the entity type. */
+  const withMappings = async (company: Company) => {
+    unwrap(
+      await upsertAccountMappings(company.db, {
+        companyId: company.companyId,
+        integration: "quickbooks",
+        userId: USER,
+        mappings: [
+          { accountId: company.account("supplies"), externalId: "qb-supplies" },
+          { accountId: company.account("sales"), externalId: "qb-sales" }
+        ]
+      }).then(({ data, error }) => ({
+        data,
+        error: error ? new Error(error) : null
+      }))
+    );
+    await createMappingService(company.db, company.companyId).link(
+      "account",
+      company.account("supplies"),
+      "ramp",
+      "ramp-supplies"
+    );
+  };
+
+  test("leaves the account unmapped in that integration only, beside the accounts mapped in the same save", async ({
+    as,
+    company
+  }) => {
+    await withMappings(company);
+
+    const result = await settings.saveAccountMappings(
+      as.employee(INTEGRATIONS),
+      {
+        integrationId: "quickbooks",
+        mappings: [{ accountId: company.account("sales"), externalId: "qb-9" }],
+        clearAccountIds: [company.account("supplies")]
+      }
+    );
+
+    expect(result).toBeOk({ count: 2 });
+    expect(await mapped(company, "quickbooks")).toEqual([
+      { accountId: company.account("sales"), externalId: "qb-9" }
+    ]);
+    expect(await mapped(company, "ramp")).toEqual([
+      { accountId: company.account("supplies"), externalId: "ramp-supplies" }
+    ]);
+  });
+
+  test("clears nothing of another company's mappings", async ({
+    as,
+    company,
+    otherCompany
+  }) => {
+    await withMappings(otherCompany);
+
+    const result = await settings.saveAccountMappings(
+      as.employee(INTEGRATIONS),
+      {
+        integrationId: "quickbooks",
+        clearAccountIds: [otherCompany.account("supplies")]
+      }
+    );
+
+    expect(result).toBeOk({ count: 0 });
+    expect(await mapped(otherCompany, "quickbooks")).toEqual(
+      [
+        {
+          accountId: otherCompany.account("supplies"),
+          externalId: "qb-supplies"
+        },
+        { accountId: otherCompany.account("sales"), externalId: "qb-sales" }
+      ].sort((a, b) => a.accountId.localeCompare(b.accountId))
+    );
+  });
+
+  test("is refused for an integration that does not map accounts", async ({
+    as,
+    company
+  }) => {
+    await withMappings(company);
+
+    const result = await settings.saveAccountMappings(
+      as.employee(INTEGRATIONS),
+      { integrationId: "ramp", clearAccountIds: [company.account("supplies")] }
+    );
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: "This integration does not map accounts"
+    });
+    expect(await mapped(company, "ramp")).toEqual([
+      { accountId: company.account("supplies"), externalId: "ramp-supplies" }
+    ]);
+  });
+
+  test("is refused when the same save also maps the account", async ({
+    as,
+    company
+  }) => {
+    await withMappings(company);
+
+    const result = await settings.saveAccountMappings(
+      as.employee(INTEGRATIONS),
+      {
+        integrationId: "quickbooks",
+        mappings: [
+          { accountId: company.account("supplies"), externalId: "qb-9" }
+        ],
+        clearAccountIds: [company.account("supplies")]
+      }
+    );
+
+    expect(result).toBeRefused({ category: "validation" });
+    expect(await mapped(company, "quickbooks")).toEqual(
+      [
+        { accountId: company.account("supplies"), externalId: "qb-supplies" },
+        { accountId: company.account("sales"), externalId: "qb-sales" }
+      ].sort((a, b) => a.accountId.localeCompare(b.accountId))
+    );
+  });
 });

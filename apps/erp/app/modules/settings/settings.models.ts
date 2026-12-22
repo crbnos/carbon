@@ -793,16 +793,42 @@ export const accountMappingEntrySchema = z.object({
 });
 
 /**
+ * A save from the Account Mapping tab changes at least one account, and never
+ * both maps and clears the same one.
+ */
+export function accountMappingChangesRefinement(
+  value: { mappings: { accountId: string }[]; clearAccountIds: string[] },
+  ctx: z.RefinementCtx
+) {
+  if (value.mappings.length === 0 && value.clearAccountIds.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "No account mappings to save",
+      path: ["mappings"]
+    });
+    return;
+  }
+  const cleared = new Set(value.clearAccountIds);
+  if (value.mappings.some((mapping) => cleared.has(mapping.accountId))) {
+    ctx.addIssue({
+      code: "custom",
+      message: "An account cannot be mapped and cleared in the same save",
+      path: ["clearAccountIds"]
+    });
+  }
+}
+
+/**
  * Save from the Account Mapping tab, and confirm-all from match-by-code and
  * AI suggest. `mappings` is a repeated form field (per the sync-operation
  * `ids` precedent) — each entry a JSON-encoded account → provider account
- * pair.
+ * pair. `clearAccountIds` names the accounts whose mapping the tab cleared.
  */
-export const accountMappingBulkUpsertValidator = z.object({
-  intent: z.literal("bulk-upsert-account-mappings"),
-  mappings: zfd.repeatable(
-    z
-      .array(
+export const accountMappingBulkUpsertValidator = z
+  .object({
+    intent: z.literal("bulk-upsert-account-mappings"),
+    mappings: zfd.repeatable(
+      z.array(
         z
           .string()
           .transform((value, ctx) => {
@@ -818,9 +844,10 @@ export const accountMappingBulkUpsertValidator = z.object({
           })
           .pipe(accountMappingEntrySchema)
       )
-      .min(1, { message: "No account mappings to save" })
-  )
-});
+    ),
+    clearAccountIds: zfd.repeatableOfType(z.string().min(1))
+  })
+  .superRefine(accountMappingChangesRefinement);
 
 /**
  * "Suggest with AI" from the Account Mapping tab. The unmapped Carbon
