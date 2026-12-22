@@ -238,11 +238,12 @@ describe("keepsPageForPartialIdTags", () => {
     const release = holdPageForPartialIdTags();
     const answers = [
       keeps(undefined, undefined, here),
-      keeps(undefined, undefined, there)
+      keeps(undefined, undefined, there),
+      keeps(undefined, undefined, new URL("?unit=2", here))
     ];
     release();
 
-    expect(answers).toEqual([true, false]);
+    expect(answers).toEqual([true, false, false]);
   });
 });
 

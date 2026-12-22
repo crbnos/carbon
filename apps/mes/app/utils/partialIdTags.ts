@@ -233,7 +233,12 @@ export function keepsPageForPartialIdTags({
   ShouldRevalidateFunctionArgs,
   "formAction" | "actionResult" | "currentUrl" | "nextUrl"
 >): boolean {
-  if (currentUrl.pathname !== nextUrl.pathname) return false;
+  if (
+    currentUrl.pathname !== nextUrl.pathname ||
+    currentUrl.search !== nextUrl.search
+  ) {
+    return false;
+  }
   if (formAction === undefined) return pageHolds > 0;
   if (formAction === path.to.partialIdTagsNew) return true;
   if (formAction !== path.to.complete) return false;

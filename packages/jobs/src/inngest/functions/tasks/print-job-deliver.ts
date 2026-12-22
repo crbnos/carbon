@@ -86,6 +86,12 @@ export async function deliverPrintJob(
   if (partialIdTagId) {
     const refusal = await refusePartialIdTag(client, partialIdTagId, companyId);
     if (refusal) {
+      log.warning("Partial ID tag print refused: {refusal}", {
+        refusal,
+        companyId,
+        printJobId,
+        partialIdTagId
+      });
       await updatePrintJobStatus(client, printJobId, companyId, "failed", {
         error: refusal
       });

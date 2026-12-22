@@ -68,12 +68,6 @@ function breakAnywhere(word: string): string[] {
 }
 
 /**
- * The box a line prints in, in inches: the width `partialIdTagTexts` fitted
- * it to. Every line is one line: the fit estimates the ZPL font, and a PDF
- * font a little wider (a run of "W") would otherwise wrap onto the line
- * under it.
- */
-/**
  * Room kept at a cut line's end for the ellipsis, which react-pdf appends
  * after a full line rather than in place of its last letters: Helvetica's "…"
  * is one em. Not for a line in a fixed box (a caption that always fits), nor
@@ -83,6 +77,12 @@ function partialIdTagEllipsisRoom(line: PartialIdTagLine): number {
   return line.box || line.key === "quantity" ? 0 : line.size;
 }
 
+/**
+ * The box a line prints in, in inches: the width `partialIdTagTexts` fitted
+ * it to. Every line is one line: the fit estimates the ZPL font, and a PDF
+ * font a little wider (a run of "W") would otherwise wrap onto the line
+ * under it.
+ */
 export function partialIdTagLineWidth(line: PartialIdTagLine): number {
   const layout = PARTIAL_ID_TAG_LAYOUT;
   return (

@@ -69,7 +69,14 @@ const PartialIdTagsTable = memo(
             row.original.unitOfMeasureCode
               ? `${formatQuantity(row.original.quantity)} ${row.original.unitOfMeasureCode}`
               : formatQuantity(row.original.quantity),
-          meta: { mobile: "P2" }
+          meta: {
+            mobile: "P2",
+            // The CSV says the unit, as the column does.
+            exportValue: (row) =>
+              row.unitOfMeasureCode
+                ? `${row.quantity} ${row.unitOfMeasureCode}`
+                : row.quantity
+          }
         },
         {
           accessorKey: "containerNumber",

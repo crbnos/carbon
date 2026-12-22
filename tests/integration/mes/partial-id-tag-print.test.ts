@@ -198,7 +198,15 @@ test("a tag's print is recorded once its printer takes the job, with who asked, 
   } = await printTag(client, company, tag.id, PRINTER_URL);
   const proxyBox = printer();
 
-  await deliver(client, company, printJobId, proxyBox.send);
+  const { tagPrint } = await deliverPrintJob(
+    client,
+    { printJobId, companyId: company.companyId },
+    proxyBox.send
+  );
+  if (!tagPrint) throw new Error("The delivery named no tag print");
+  // The record step runs twice when its deliver event arrives twice.
+  await recordDeliveredTagPrint(client, tagPrint);
+  await recordDeliveredTagPrint(client, tagPrint);
 
   expect(proxyBox.sent).toEqual([PRINTER_URL]);
   expect(await jobOf(company, printJobId)).toEqual({

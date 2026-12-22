@@ -18,10 +18,6 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * One statement, as the service role: no API caller writes a tag. Pass only
- * rows `savePartialIdTags` built from the operation it checked.
- */
-/**
  * The tags one save made, in container order: those carrying its `saveKey`.
  * Empty when that save never committed.
  */
@@ -37,6 +33,10 @@ export async function getPartialIdTagsBySaveKey(
     .order("containerNumber");
 }
 
+/**
+ * One statement, as the service role: no API caller writes a tag. Pass only
+ * rows `savePartialIdTags` built from the operation it checked.
+ */
 export async function insertPartialIdTags(
   serviceRole: SupabaseClient<Database>,
   rows: Database["public"]["Tables"]["partialIdTag"]["Insert"][]

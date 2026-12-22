@@ -26,7 +26,9 @@ export async function recordPartialIdTagPrints(
   }
 ): Promise<{ error: Error | null }> {
   if (args.partialIdTagIds.length === 0) return { error: null };
-  const { error } = await serviceRole.from("partialIdTagPrint").insert(
+  // A print job's record is written once: a deliver event that arrives twice
+  // skips the row its first run wrote. A download (no print job) always adds one.
+  const { error } = await serviceRole.from("partialIdTagPrint").upsert(
     args.partialIdTagIds.map((partialIdTagId) => ({
       companyId: args.companyId,
       partialIdTagId,
@@ -35,7 +37,11 @@ export async function recordPartialIdTagPrints(
         args.output === "Printer" ? (args.printerName ?? null) : null,
       printJobId: args.printJobId ?? null,
       createdBy: args.userId
-    }))
+    })),
+    {
+      onConflict: "companyId,partialIdTagId,printJobId",
+      ignoreDuplicates: true
+    }
   );
   return { error };
 }
