@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { jobCompletePermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -14,15 +15,15 @@ import { voidPartialIdTag } from "#/services/partial-id-tags.service";
 const logger = getLogger("mes", "partial-id-tag-void");
 
 /**
- * Voids an Active partial ID tag, from the tag list. Any operator may: they
- * tag what they log. A void tag stays, with who voided it
- * and when, and is never printed again.
+ * Voids an Active partial ID tag, from the tag list. A void tag stays, with
+ * who voided it and when, and is never printed again.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  // Any employee: any operator voids a wrong tag. The void is scoped to the
-  // company and names the status it moves from.
-  const { companyId, userId } = await authorize(request, {});
+  // The gate the save has (Log Completed's): a void retires the evidence a
+  // save creates, so only who may log a quantity may void its tag. The void is
+  // scoped to the company and names the status it moves from.
+  const { companyId, userId } = await authorize(request, jobCompletePermission);
   const { id } = params;
   if (!id) {
     logger.warning("Partial ID tag void refused: no id", { companyId });
