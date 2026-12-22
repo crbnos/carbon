@@ -54,7 +54,9 @@ test.describe("production.operation", () => {
     await scanWithCamera(carbon.page, await operation.startLink("Machine"));
     await reopenFromThisSite(carbon.page);
     // A machine has one machine time: the start ends what runs there.
-    await carbon.ui.sees(`Ends any Machine timer running on ${workCenter}`);
+    await carbon.ui.sees(
+      `Ends any Machine timer running on ${workCenter.name}`
+    );
     await carbon.ui.press("Start Machine", { saves: true });
 
     await operation.assert.hasProgressInMes({

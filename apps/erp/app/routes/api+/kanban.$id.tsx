@@ -77,7 +77,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         await flash(request, error(card.error, "Kanban not found"))
       );
     }
-    if (card.error) {
+    // A key without View reads nothing and still gets the confirm.
+    if (card.error && card.error.category !== "forbidden") {
       logger.warning("Kanban scan confirmation could not read the card", {
         kanbanId: id,
         error: card.error
