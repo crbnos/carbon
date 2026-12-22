@@ -3677,14 +3677,13 @@ export async function updateSupplierLocation(
     .updateTable("supplierLocation")
     .set({
       name,
-      ...(customFields ? { customFields } : {}),
-      ...(held !== addressId ? { addressId: held } : {})
+      ...(customFields ? { customFields } : {})
     })
     .where("id", "=", location.id)
     .where("companyId", "=", companyId)
     .returning("id")
     .executeTakeFirst();
-  // Gone since it was read: throwing rolls back a copy made for it.
+  // Gone since it was read: throwing rolls back the address edit.
   if (!saved) {
     throw new ConflictError({
       message: "The location changed while this was saved. Save again."

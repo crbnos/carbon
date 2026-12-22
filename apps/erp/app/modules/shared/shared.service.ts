@@ -697,11 +697,14 @@ export async function writePartyTax(
 
 /**
  * Writes a supplier or customer location's address fields and returns the
- * address id the location should now hold. When another location shares the
- * row (an import can link one address to two parties), the location gets its
- * own copy, so the other keeps its address. The address row is locked first,
- * so edits of the sharers take turns and no location joins the row
- * meanwhile. Run it in a transaction.
+ * address id the location holds after. When another location shares the row
+ * (an import can link one address to two parties), the location first moves
+ * to its own copy, so the other keeps its address. The address row is locked
+ * first, so edits of the sharers take turns and no location joins the row
+ * meanwhile. Run it in a transaction, followed by a write of the location
+ * that refuses when the location is gone.
+ *
+ * @throws ConflictError when the location no longer holds the address.
  */
 export async function writeLocationAddress(
   db: Kysely<KyselyDatabase>,
@@ -743,22 +746,34 @@ export async function writeLocationAddress(
       message: "The location changed while this was saved. Save again."
     });
   }
-  if (holders.length === 1) {
+  let target = addressId;
+  if (holders.length > 1) {
+    const { id: _shared, ...copy } = address;
+    const created = await db
+      .insertInto("address")
+      .values({ ...copy, companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    // A location deleted since the read moves nothing; the caller's own
+    // write of it finds no row and refuses.
     await db
-      .updateTable("address")
-      .set(fields)
-      .where("id", "=", addressId)
+      .updateTable(table as "supplierLocation")
+      .set({ addressId: created.id })
+      .where("id", "=", id)
       .where("companyId", "=", companyId)
       .execute();
-    return addressId;
+    target = created.id;
   }
-  const { id: _shared, ...copy } = address;
-  const created = await db
-    .insertInto("address")
-    .values({ ...copy, ...fields, companyId })
-    .returning("id")
-    .executeTakeFirstOrThrow();
-  return created.id;
+  // The edit is an update of the row the location alone holds, as for an
+  // address never shared: its interceptor stamps the party's updatedAt, which
+  // is how an accounting sync learns of the change.
+  await db
+    .updateTable("address")
+    .set(fields)
+    .where("id", "=", target)
+    .where("companyId", "=", companyId)
+    .execute();
+  return target;
 }
 
 export async function deleteNote(

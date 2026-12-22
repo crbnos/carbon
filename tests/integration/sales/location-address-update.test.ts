@@ -114,6 +114,40 @@ async function locations(company: Company) {
   return Object.fromEntries(rows.map(({ id, ...row }) => [id, row]));
 }
 
+const LONG_AGO = "2000-01-01T00:00:00+00:00";
+
+/** Dates every supplier and customer of the company long ago. */
+async function unstamp(company: Company) {
+  await seed(company, async (trx) => {
+    for (const table of ["supplier", "customer"] as const) {
+      await trx
+        .updateTable(table)
+        .set({ updatedAt: LONG_AGO })
+        .where("companyId", "=", company.companyId)
+        .execute();
+    }
+  });
+}
+
+/** The suppliers and customers whose updatedAt moved since `unstamp`: an
+ *  accounting sync picks up an address edit from that stamp. */
+async function stamped(company: Company) {
+  const rows = await company.db
+    .selectFrom("supplier")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("updatedAt", ">", LONG_AGO)
+    .unionAll(
+      company.db
+        .selectFrom("customer")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .where("updatedAt", ">", LONG_AGO)
+    )
+    .execute();
+  return rows.map((row) => row.id).sort();
+}
+
 const UPDATES = {
   supplier: (
     ctx: Ctx,
@@ -220,6 +254,44 @@ describe.each(["supplier", "customer"] as const)("a %s location", (side) => {
       [at[other(side)]]: { name: "Dock", addressId, ...pick(LEEDS) }
     });
   });
+
+  test.for([
+    { sharer: `a ${other(side)}'s location`, twin: undefined },
+    { sharer: `another ${side}'s location`, twin: side }
+  ])(
+    "stamps only its own party when it edits an address shared with $sharer, and the copy it then holds alone",
+    async ({ twin }, { as, company }) => {
+      const { addressId, at, twinId } = await sharedAddress(company, twin);
+      const party = {
+        supplier: company.supplierId,
+        customer: company.customerId
+      };
+      const location = twin ? at.twin : at[side];
+      const edited = twin ? twinId : party[side];
+
+      // Shared: the location moves to its own copy before the edit.
+      await unstamp(company);
+      const shared = await update(as.system(), {
+        addressId,
+        locationId: location,
+        name: "Dock",
+        address: { city: "York" }
+      });
+      expect(shared).toBeOk();
+      expect(await stamped(company)).toEqual([edited]);
+
+      // Unshared: the copy it now holds alone is edited in place.
+      await unstamp(company);
+      const copy = shared.isOk() ? (shared.value as { id: string }).id : "";
+      const alone = await update(as.system(), {
+        addressId: copy,
+        name: "Dock",
+        address: { city: "Hull" }
+      });
+      expect(alone).toBeOk({ id: copy });
+      expect(await stamped(company)).toEqual([edited]);
+    }
+  );
 
   test(`refuses an address two ${side}s' locations share unless the location is named`, async ({
     as,
