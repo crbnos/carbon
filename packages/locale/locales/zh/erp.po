@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {# 份请购单已处理} other {# 份请购单已
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {# 人} other {# 人}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} 已在未结的返工工单中"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {还有 # 条记录。} other {还有 # 条记录。}}"
 

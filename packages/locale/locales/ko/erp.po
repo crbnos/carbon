@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {구매요청 #건은 이미 처리되었습니다
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, other {#명}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames}은(는) 이미 미결 재작업 작업 지시에 있습니다"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {그리고 # 개 이상의 기록.} other {그리고 # 개 이상의 기록.}}"
 

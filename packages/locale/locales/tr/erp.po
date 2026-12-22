@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {# satın alma talebi zaten işlenmiş} other {# s
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {# kişi} other {# personel}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} zaten açık bir yeniden işleme iş emrinde"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Ve # daha fazla kayıt.} other {Ve # daha fazla kayıt.}}"
 

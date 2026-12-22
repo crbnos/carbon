@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {# requisición ya fue gestionada} other {# requis
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {# persona} other {# personas}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} ya está en una orden de trabajo de retrabajo abierta"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Y # registro más.} other {Y # registros más.}}"
 

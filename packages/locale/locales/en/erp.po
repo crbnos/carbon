@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {# requisition was already handled} other {# requi
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {# person} other {# people}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} is already on an open rework job"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {And # more record.} other {And # more records.}}"
 

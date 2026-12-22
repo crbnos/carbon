@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {購買依頼 # 件は処理済みです} other {�
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {#名} other {#名}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} は既にオープン状態の手直し製造指図に登録されています"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {他に # 件のレコード} other {他に # 件のレコード}}"
 

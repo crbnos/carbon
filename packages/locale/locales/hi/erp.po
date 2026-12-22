@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {# खरीद अनुरोध पहले �
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {# व्यक्ति} other {# लोग}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} पहले से एक खुले पुनः कार्य जॉब में है"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {और # अधिक रिकॉर्ड।} other {और # अधिक रिकॉर्ड।}}"
 

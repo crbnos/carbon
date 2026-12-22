@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {# заявка на закупку уже обр�
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {# сотрудник} few {# сотрудника} many {# сотрудников} other {# сотрудника}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} уже находится в открытом производственном заказе на доработку"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Еще # запись.} other {Еще # записей.}}"
 

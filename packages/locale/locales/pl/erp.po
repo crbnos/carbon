@@ -1355,6 +1355,9 @@ msgstr "{handled, plural, one {# zapotrzebowanie zostało już obsłużone} few 
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr "{headcount, plural, one {# osoba} few {# osoby} many {# osób} other {# osób}}"
 
+msgid "{heldNames} is already on an open rework job"
+msgstr "{heldNames} jest już w otwartym zleceniu produkcyjnym poprawki"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {I jeszcze # rekord.} other {I jeszcze # rekordy.}}"
 

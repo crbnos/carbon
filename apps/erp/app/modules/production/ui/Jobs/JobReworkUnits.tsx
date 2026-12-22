@@ -30,7 +30,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuPencil, LuTrash2 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { Number, Submit } from "~/components/Form";
+import { Hidden, Number, Submit } from "~/components/Form";
 import { useQuantityFormatter } from "~/hooks";
 import {
   jobReworkUnitsValidator,
@@ -251,6 +251,7 @@ function EditReworkUnitsModal({
           </ModalHeader>
           <ModalBody>
             <ReworkUnitsInput
+              jobId={jobId}
               itemId={itemId}
               locationId={locationId}
               trackingType={trackingType}
@@ -320,13 +321,17 @@ function ScrapReworkUnitModal({
             </ModalDescription>
           </ModalHeader>
           <ModalBody>
-            <Number
-              name="quantity"
-              label={t`Quantity`}
-              minValue={0}
-              maxValue={holds}
-              isReadOnly={isSerial}
-            />
+            {/* A serial is one unit: there is no quantity to choose. */}
+            {isSerial ? (
+              <Hidden name="quantity" value={holds} />
+            ) : (
+              <Number
+                name="quantity"
+                label={t`Quantity`}
+                minValue={0}
+                maxValue={holds}
+              />
+            )}
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={onClose}>

@@ -60,6 +60,8 @@ type Row = {
 
 // A unit on an open NCR is On Hold; the rework job is how it leaves the hold.
 const REWORKABLE = new Set(["Available", "On Hold"]);
+// As the jobReworkUnit trigger: a serial is on one open rework job at a time.
+const CLOSED_JOB = new Set(["Completed", "Closed", "Cancelled"]);
 
 const stockKey = (
   trackedEntityId: string | null,
@@ -67,6 +69,8 @@ const stockKey = (
 ) => `${trackedEntityId ?? ""}|${storageUnitId ?? ""}`;
 
 type ReworkUnitsInputProps = {
+  /** The job being edited: its own serials stay pickable. */
+  jobId?: string;
   itemId: string;
   locationId: string;
   trackingType: ItemTrackingType | null;
@@ -80,6 +84,7 @@ type ReworkUnitsInputProps = {
  * what the shelf holds.
  */
 const ReworkUnitsInput = ({
+  jobId,
   itemId,
   locationId,
   trackingType,
@@ -107,6 +112,13 @@ const ReworkUnitsInput = ({
     }))
   );
   const [nextId, setNextId] = useState(prefilled.length);
+  // Prefilled serials another open rework job already holds.
+  const [heldElsewhere, setHeldElsewhere] = useState<string[]>([]);
+  const [prefilledIds] = useState(() =>
+    prefilled.flatMap((unit) =>
+      unit.trackedEntityId ? [unit.trackedEntityId] : []
+    )
+  );
 
   useEffect(() => {
     if (!carbon || !itemId || !locationId || !trackingType) {
@@ -167,6 +179,27 @@ const ReworkUnitsInput = ({
           statuses.set(entity.id, entity.status);
         }
       }
+      const taken = new Set<string>();
+      if (isSerial && entityIds.length > 0) {
+        let held = carbon
+          .from("jobReworkUnit")
+          .select("trackedEntityId, job!jobReworkUnit_jobId_fkey(status)")
+          .in("trackedEntityId", entityIds)
+          .eq("companyId", company.id);
+        if (jobId) held = held.neq("jobId", jobId);
+        const heldUnits = await held;
+        if (cancelled) return;
+        if (heldUnits.error) {
+          setIsLoading(false);
+          toastError(t`Failed to load the item's stock`, heldUnits.error);
+          return;
+        }
+        for (const unit of heldUnits.data ?? []) {
+          if (unit.trackedEntityId && !CLOSED_JOB.has(unit.job?.status ?? "")) {
+            taken.add(unit.trackedEntityId);
+          }
+        }
+      }
       const next = [...byKey.values()]
         .map((s) => ({
           ...s,
@@ -177,7 +210,10 @@ const ReworkUnitsInput = ({
         .filter(
           (s) =>
             s.onHand > 0 &&
-            (!s.trackedEntityId || (s.status && REWORKABLE.has(s.status)))
+            (!s.trackedEntityId ||
+              (s.status &&
+                REWORKABLE.has(s.status) &&
+                !taken.has(s.trackedEntityId)))
         )
         .sort((a, b) =>
           (a.readableId ?? a.storageUnitName ?? "").localeCompare(
@@ -187,6 +223,15 @@ const ReworkUnitsInput = ({
           )
         );
       setStock(next);
+      setHeldElsewhere(
+        prefilledIds
+          .filter((id) => taken.has(id))
+          .map(
+            (id) =>
+              [...byKey.values()].find((s) => s.trackedEntityId === id)
+                ?.readableId ?? id
+          )
+      );
       setIsLoading(false);
       // A prefilled serial or lot takes the shelf that holds it.
       setRows((current) =>
@@ -220,7 +265,18 @@ const ReworkUnitsInput = ({
     return () => {
       cancelled = true;
     };
-  }, [carbon, company.id, itemId, locationId, trackingType, isTracked, t]);
+  }, [
+    carbon,
+    company.id,
+    jobId,
+    isSerial,
+    prefilledIds,
+    itemId,
+    locationId,
+    trackingType,
+    isTracked,
+    t
+  ]);
 
   const stockByKey = useMemo(
     () => new Map(stock.map((s) => [s.key, s])),
@@ -285,6 +341,8 @@ const ReworkUnitsInput = ({
 
   const canAdd =
     !!itemId && !!locationId && rows.length < stock.length && !isLoading;
+
+  const heldNames = heldElsewhere.join(", ");
 
   const emptyText = !itemId
     ? t`Pick an item to see its stock`
@@ -400,6 +458,11 @@ const ReworkUnitsInput = ({
           </ul>
         )}
       </div>
+      {heldElsewhere.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          <Trans>{heldNames} is already on an open rework job</Trans>
+        </p>
+      )}
       {/* The hidden field shows the units' refusal under the list. */}
       <Hidden name="units" value={JSON.stringify(units)} />
     </div>
