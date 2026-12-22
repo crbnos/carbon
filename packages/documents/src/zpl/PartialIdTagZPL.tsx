@@ -166,16 +166,92 @@ export type PartialIdTagTexts = {
   footer: string;
 };
 
+// Helvetica-Bold's advance widths, in thousandths of the font's height (its
+// AFM): the PDF's quantity font, and wider than the ZPL's ^A0, so a quantity
+// that fits the PDF fits both. An average glyph would let "200000 MM" past
+// its column, and the PDF would cut its unit.
+const HELVETICA_BOLD_WIDTHS: Record<string, number> = {
+  " ": 278,
+  ".": 278,
+  ",": 278,
+  "-": 333,
+  "/": 278,
+  ...Object.fromEntries([..."0123456789"].map((digit) => [digit, 556])),
+  A: 722,
+  B: 722,
+  C: 722,
+  D: 722,
+  E: 667,
+  F: 611,
+  G: 778,
+  H: 722,
+  I: 278,
+  J: 556,
+  K: 722,
+  L: 611,
+  M: 833,
+  N: 722,
+  O: 778,
+  P: 667,
+  Q: 778,
+  R: 722,
+  S: 667,
+  T: 611,
+  U: 722,
+  V: 667,
+  W: 944,
+  X: 667,
+  Y: 667,
+  Z: 611,
+  a: 556,
+  b: 611,
+  c: 556,
+  d: 611,
+  e: 556,
+  f: 333,
+  g: 611,
+  h: 611,
+  i: 278,
+  j: 278,
+  k: 556,
+  l: 278,
+  m: 889,
+  n: 611,
+  o: 611,
+  p: 611,
+  q: 611,
+  r: 389,
+  s: 556,
+  t: 333,
+  u: 611,
+  v: 556,
+  w: 778,
+  x: 556,
+  y: 556,
+  z: 500
+};
+// A glyph not in the table counts as wide as a capital.
+const HELVETICA_BOLD_OTHER = 722;
+
+/** `text`'s width in Helvetica-Bold, in multiples of the font's height. */
+function helveticaBoldWidth(text: string): number {
+  let thousandths = 0;
+  for (const char of text) {
+    thousandths += HELVETICA_BOLD_WIDTHS[char] ?? HELVETICA_BOLD_OTHER;
+  }
+  return thousandths / 1000;
+}
+
 /**
- * The largest font up to `max`, by 0.01", at which `text` fits `width` uncut.
- * It has no floor: a quantity is never cut, and past its column it would print
- * over the QR code.
+ * The largest font up to `max`, by 0.01", at which `text` fits `width` uncut,
+ * measured in Helvetica-Bold. It has no floor: a quantity is never cut, and
+ * past its column it would print over the QR code.
  */
 function fittedFontSize(text: string, width: number, max: number): number {
+  const em = helveticaBoldWidth(text);
   // Whole hundredths, so no step carries float noise into the size.
   for (let hundredths = Math.round(max * 100); hundredths > 1; hundredths--) {
-    const size = hundredths / 100;
-    if (fitKanbanLabelText(text, width, size) === text) return size;
+    if ((em * hundredths) / 100 <= width) return hundredths / 100;
   }
   return 0.01;
 }

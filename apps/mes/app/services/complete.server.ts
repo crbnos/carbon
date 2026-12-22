@@ -95,11 +95,32 @@ export async function completeOperationQuantity(
   // The quantity is recorded, but a step after it failed (the material issue,
   // the finish): the dialog says so and saves its tags, and never offers to
   // log the quantity again.
+  // The record itself can finish the operation (the quantity reaches its
+  // target, and the database sets it Done), so the dialog names the next page
+  // when it did: the reload's floor rule would otherwise leave the page before
+  // the operator reads the warning.
   const failedAfterRecord = async (result: ReturnType<typeof error>) => {
     const init = await flash(request, { ...result, flash: "error" });
-    return returnResult
-      ? logged(null, result.message ?? null, init)
-      : data({}, init);
+    if (!returnResult) return data({}, init);
+    const operation = await serviceRole
+      .from("jobOperation")
+      .select("status")
+      .eq("id", validation.data.jobOperationId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (operation.error) {
+      log.error("Failed to read whether the operation finished", {
+        companyId,
+        jobOperationId: validation.data.jobOperationId,
+        error: operation.error
+      });
+    }
+    const done = operation.data?.status === "Done";
+    return logged(
+      done ? (origin ?? path.to.authenticatedRoot) : null,
+      result.message ?? null,
+      init
+    );
   };
   const finished = async () => {
     const to = origin ?? path.to.authenticatedRoot;

@@ -85,14 +85,15 @@ describe("generatePartialIdTagZPL", () => {
 });
 
 describe("the tag's quantity and logo", () => {
-  // The column left of the QR code is 2.14" wide, and a character is 0.55 of
-  // the font's height: "200000 EA" (9 characters) fits at 0.43", not 0.44",
-  // and "12345678.5 EA" (13) at 0.29". Wider, it would print over the code.
+  // The column left of the QR code is 2.14" wide, and the quantity is
+  // measured in Helvetica-Bold: "200000 EA" is 5.003 of the font's height, so
+  // it fits at 0.42" (2.10"), not 0.43" (2.15", the PDF would cut "EA"); and
+  // "12345678.5 EA" (6.949) at 0.30". Wider, it would print over the code.
   // The loader formats a quantity without thousands separators.
   it.each([
     ["500", 0.5, 102],
-    ["200000", 0.43, 87],
-    ["12345678.5", 0.29, 59]
+    ["200000", 0.42, 85],
+    ["12345678.5", 0.3, 61]
   ])(
     "prints the quantity whole, at the largest font that fits the column (%s EA)",
     (quantity, inches, dotsAt203) => {

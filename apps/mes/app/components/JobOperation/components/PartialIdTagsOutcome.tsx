@@ -75,7 +75,7 @@ export function PartialIdTagsOutcome({
           <Plural value={count} one="Saved # tag" other="Saved # tags" />
         </AlertTitle>
         <AlertDescription>
-          <TagDownloadLinks ids={save.ids} />
+          <TagDownloadLinks ids={save.ids} className="mt-2" />
         </AlertDescription>
       </Alert>
     );
@@ -95,7 +95,7 @@ export function PartialIdTagsOutcome({
             Download them now, or reprint them later from Partial ID Tags under
             More actions in the operation view.
           </Trans>
-          <TagDownloadLinks ids={save.ids} />
+          <TagDownloadLinks ids={save.ids} className="mt-2" />
         </AlertDescription>
       </Alert>
     );
@@ -114,7 +114,7 @@ export function PartialIdTagsOutcome({
             reprint them later from Partial ID Tags under More actions in the
             operation view.
           </Trans>
-          <TagDownloadLinks ids={save.ids} />
+          <TagDownloadLinks ids={save.ids} className="mt-2" />
         </AlertDescription>
       </Alert>
     );
@@ -138,15 +138,12 @@ export function PartialIdTagsOutcome({
 export function TagDownloadLinks({
   ids,
   name,
-  className = "mt-2",
-  onDownload
+  className
 }: {
   ids: string[];
   /** Names the links among several rows' (a tag's number), for screen readers. */
   name?: string;
   className?: string;
-  /** A download records a print row: the caller refreshes what lists them. */
-  onDownload?: () => void;
 }) {
   const { t } = useLingui();
   const files = [
@@ -163,12 +160,7 @@ export function TagDownloadLinks({
           size="lg"
           leftIcon={<LuDownload />}
         >
-          <a
-            href={file.href}
-            target="_blank"
-            rel="noreferrer"
-            onClick={onDownload}
-          >
+          <a href={file.href} target="_blank" rel="noreferrer">
             {file.label}
             {name && <span className="sr-only"> {name}</span>}
           </a>

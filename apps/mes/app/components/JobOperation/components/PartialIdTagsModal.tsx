@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { partialIdTagStatus } from "@carbon/database/lifecycle";
-import { useAction, useLoaderQuery } from "@carbon/query";
+import { useAction, useLoaderQuery, useTableChanges } from "@carbon/query";
 import {
   Badge,
   Button,
@@ -20,11 +20,11 @@ import {
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { LuBan, LuDownload, LuPrinter } from "react-icons/lu";
 import { DateTime, PrintButton } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
-import { usePrinting } from "#/hooks";
+import { usePrinting, useUser } from "#/hooks";
 import type { loader as partialIdTagsLoader } from "#/routes/api+/partial-id-tags";
 import type { action as voidPartialIdTagAction } from "#/routes/x+/partial-id-tag.$id.void";
 import type { PartialIdTag } from "#/services/types";
@@ -87,7 +87,19 @@ function PartialIdTagsBody({
     // A tag saved or voided at another station marks nothing stale here.
     { refetchOnMount: "always" }
   );
-  const onDownload = useRefetchOnReturn(query.refetch);
+  // A print recorded once the printer took it, a download, or a void at
+  // another station: each changes this list without an action here.
+  const { company } = useUser();
+  useTableChanges({
+    companyId: company.id,
+    table: "partialIdTagPrint",
+    onChange: () => void query.refetch()
+  });
+  useTableChanges({
+    companyId: company.id,
+    table: "partialIdTag",
+    onChange: () => void query.refetch()
+  });
   // The tag whose Void waits for its confirmation; one at a time.
   const [confirming, setConfirming] = useState<string | null>(null);
   const voidTag = useAction<typeof voidPartialIdTagAction>({
@@ -125,7 +137,6 @@ function PartialIdTagsBody({
           key={tag.id}
           tag={tag}
           place={place}
-          onDownload={onDownload}
           isConfirming={confirming === tag.id}
           isVoiding={
             voidTag.isPending &&
@@ -147,36 +158,9 @@ function PartialIdTagsBody({
   );
 }
 
-/**
- * A download opens in a new window and records its print row as it is served,
- * after the click: read the list at the click, and again when the operator
- * comes back to this window, so the download shows in the tag's prints.
- */
-function useRefetchOnReturn(refetch: () => unknown) {
-  const armed = useRef(false);
-  useEffect(() => {
-    const onReturn = () => {
-      if (!armed.current || document.visibilityState === "hidden") return;
-      armed.current = false;
-      refetch();
-    };
-    window.addEventListener("focus", onReturn);
-    document.addEventListener("visibilitychange", onReturn);
-    return () => {
-      window.removeEventListener("focus", onReturn);
-      document.removeEventListener("visibilitychange", onReturn);
-    };
-  }, [refetch]);
-  return () => {
-    armed.current = true;
-    refetch();
-  };
-}
-
 function PartialIdTagItem({
   tag,
   place,
-  onDownload,
   isConfirming,
   isVoiding,
   isBusy,
@@ -186,7 +170,6 @@ function PartialIdTagItem({
 }: {
   tag: PartialIdTag;
   place: PrinterPlace;
-  onDownload: () => void;
   isConfirming: boolean;
   isVoiding: boolean;
   isBusy: boolean;
@@ -276,12 +259,7 @@ function PartialIdTagItem({
                   ) : (
                     // No printer: the tag's own 4x6 files, not PrintButton's
                     // label sizes, which would all download the same 4x6.
-                    <TagDownloadLinks
-                      ids={[tag.id]}
-                      name={tagNumber}
-                      className=""
-                      onDownload={onDownload}
-                    />
+                    <TagDownloadLinks ids={[tag.id]} name={tagNumber} />
                   ))}
                 {canVoid && (
                   <Button

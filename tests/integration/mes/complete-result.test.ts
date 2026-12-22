@@ -361,29 +361,40 @@ test("with the flag, a log that finishes keeps the operation and assembly pages 
 
 // The quantity is recorded before the material issue runs. Read as a refused
 // log, the dialog would offer to log it again and count the parts twice.
-test("with the flag, a log whose material issue fails answers logged, with the failure as its warning", async ({
-  client,
-  company
-}) => {
-  const { operationId, complete } = await setUp(client, company, "untracked", {
-    issueError: "No stock to issue"
-  });
+// The record reaches the target, and the database sets the operation Done
+// before the material issue runs: the dialog names the next page, or a reload
+// would leave before the operator reads the warning.
+test.for([
+  { quantity: "1", redirectTo: null },
+  { quantity: "5", redirectTo: "/x/active" }
+])(
+  "with the flag, a log whose material issue fails answers logged, with the failure as its warning (quantity $quantity)",
+  async ({ quantity, redirectTo }, { client, company }) => {
+    const { operationId, complete } = await setUp(
+      client,
+      company,
+      "untracked",
+      { issueError: "No stock to issue" }
+    );
 
-  const answer = await complete({ ...ON, quantity: "1" });
+    const answer = await complete({ ...ON, quantity, from: "/x/active" });
 
-  expect(body(answer)).toEqual({
-    completed: true,
-    redirectTo: null,
-    warning: "Units completed, but No stock to issue"
-  });
-  const recorded = await company.db
-    .selectFrom("productionQuantity")
-    .select("quantity")
-    .where("jobOperationId", "=", operationId)
-    .where("companyId", "=", company.companyId)
-    .execute();
-  expect(recorded.map((row) => Number(row.quantity))).toEqual([1]);
-});
+    expect(body(answer)).toEqual({
+      completed: true,
+      redirectTo,
+      warning: "Units completed, but No stock to issue"
+    });
+    const recorded = await company.db
+      .selectFrom("productionQuantity")
+      .select("quantity")
+      .where("jobOperationId", "=", operationId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    expect(recorded.map((row) => Number(row.quantity))).toEqual([
+      Number(quantity)
+    ]);
+  }
+);
 
 // Nothing is recorded when the ERP refuses the posting: read as logged, the
 // dialog would save and print tags for a quantity never logged.
