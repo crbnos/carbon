@@ -19,6 +19,7 @@ import {
 import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import { seedLot } from "@tests/helpers/lot-stock";
 import { race } from "@tests/helpers/race";
+import { pausingAfterSelect } from "@tests/helpers/row-lock-race";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -52,8 +53,20 @@ describe("traceability correction", () => {
   const service = (db = f.db) =>
     systemServiceOf({ ...f.ctx, db }, f.ctx.companyGroupId);
 
-  /** A serial unit already received, its two lines, and lots `a` and `b` in stock. */
-  async function scene(key: string) {
+  /** A serial unit already received, its two lines, and lots (or serials) `a`
+   *  and `b` in stock, each holding `held`. */
+  async function scene(
+    key: string,
+    {
+      held = 1,
+      tracking = "Batch",
+      secondMethod = "Pull from Inventory"
+    }: {
+      held?: number;
+      tracking?: "Batch" | "Serial";
+      secondMethod?: "Pull from Inventory" | "Make to Order";
+    } = {}
+  ) {
     const itemId = `${f.prefix}-item-${key}`;
     const unitId = `${f.prefix}-unit-${key}`;
     const [a, b] = [`${f.prefix}-a-${key}`, `${f.prefix}-b-${key}`];
@@ -78,7 +91,7 @@ describe("traceability correction", () => {
           readableId: itemId.toUpperCase(),
           name: key,
           type: "Part",
-          itemTrackingType: "Batch",
+          itemTrackingType: tracking,
           unitOfMeasureCode: "EA",
           replenishmentSystem: "Buy",
           companyId: f.companyId,
@@ -95,11 +108,12 @@ describe("traceability correction", () => {
             jobOperationId: job.operationId,
             itemId,
             itemType: "Part" as const,
-            methodType: "Pull from Inventory" as const,
+            methodType: id === second ? secondMethod : "Pull from Inventory",
             description: key,
             quantity: 0,
             estimatedQuantity: 0,
-            requiresBatchTracking: true,
+            requiresBatchTracking: tracking === "Batch",
+            requiresSerialTracking: tracking === "Serial",
             unitOfMeasureCode: "EA",
             companyId: f.companyId,
             createdBy: USER
@@ -133,10 +147,12 @@ describe("traceability correction", () => {
         itemId,
         companyId: f.companyId,
         createdBy: USER,
-        stock: [{ locationId: f.locationId, storageUnitId: null, quantity: 1 }]
+        stock: [
+          { locationId: f.locationId, storageUnitId: null, quantity: held }
+        ]
       });
     }
-    return { jobId: job.jobId, itemId, unitId, a, b, first, second };
+    return { ...job, itemId, unitId, a, b, first, second };
   }
   type Scene = Awaited<ReturnType<typeof scene>>;
 
@@ -152,7 +168,8 @@ describe("traceability correction", () => {
     type: "trackedEntitiesToOperation" | "unconsumeTrackedEntities",
     s: Scene,
     materialId: string,
-    lot: string
+    lot: string,
+    quantity = 1
   ) => {
     const posted = await invokePosting(
       handlesOf(f.ctx),
@@ -161,7 +178,7 @@ describe("traceability correction", () => {
         type,
         materialId,
         parentTrackedEntityId: s.unitId,
-        children: [{ trackedEntityId: lot, quantity: 1 }],
+        children: [{ trackedEntityId: lot, quantity }],
         ...(type === "trackedEntitiesToOperation"
           ? { allowOverIssue: true }
           : {})
@@ -170,6 +187,59 @@ describe("traceability correction", () => {
     );
     expect(posted.error).toBeNull();
   };
+
+  /** Scraps `quantity` of a part out of the unit, as Scrap parts does in the MES. */
+  const scrap = async (
+    s: Scene,
+    materialId: string,
+    trackedEntityId: string,
+    quantity: number
+  ) => {
+    const reason = await f.db
+      .insertInto("scrapReason")
+      .values({
+        name: `Damaged ${trackedEntityId}`,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const posted = await invokePosting(
+      handlesOf(f.ctx),
+      "issue",
+      {
+        type: "scrapJobPart",
+        jobOperationId: s.operationId,
+        scrapReasonId: reason.id,
+        idempotencyKey: trackedEntityId,
+        replacement: "Water Spider",
+        lines: [{ materialId, trackedEntityId, quantity }]
+      },
+      issue
+    );
+    expect(posted.error).toBeNull();
+  };
+
+  const link = (
+    s: Scene,
+    values: Partial<Parameters<typeof linkPartToUnit>[1]>
+  ) =>
+    linkPartToUnit(service(), {
+      trackedEntityId: s.unitId,
+      materialId: s.first,
+      part: s.a,
+      quantity: 1,
+      reason: REASON,
+      ...values
+    });
+
+  const move = async (s: Scene, lot: string, materialId: string) =>
+    reassignTrackedPart(service(), {
+      trackedActivityId: await recordOf(s, lot),
+      trackedEntityId: lot,
+      materialId,
+      reason: REASON
+    });
 
   /** `quantityIssued` of each line, and what its lineage adds up to. */
   const issued = async (s: Scene) => {
@@ -243,7 +313,7 @@ describe("traceability correction", () => {
     ]);
   });
 
-  test("a part linked on a closed job costs production variance, never WIP", async () => {
+  test("a part linked on a closed job costs production variance, never WIP, and so does its return", async () => {
     const s = await scene("closed");
     await seedBatch(f, async (trx) => {
       await trx
@@ -266,18 +336,101 @@ describe("traceability correction", () => {
       .select(["materialVarianceAccount", "workInProgressAccount"])
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
-    const lines = await f.db
-      .selectFrom("journalLine")
-      .select(["accountId", "amount"])
-      .where("documentId", "=", s.jobId)
-      .where("companyId", "=", f.companyId)
-      .execute();
-    const booked = (account: string | null) =>
-      lines
-        .filter((line) => line.accountId === account)
-        .reduce((sum, line) => sum + Number(line.amount), 0);
-    expect(booked(accounts.materialVarianceAccount)).toBe(40);
-    expect(booked(accounts.workInProgressAccount)).toBe(0);
+    const booked = async () => {
+      const lines = await f.db
+        .selectFrom("journalLine")
+        .select(["accountId", "amount"])
+        .where("documentId", "=", s.jobId)
+        .where("companyId", "=", f.companyId)
+        .execute();
+      const on = (account: string | null) =>
+        lines
+          .filter((line) => line.accountId === account)
+          .reduce((sum, line) => sum + Number(line.amount), 0);
+      return {
+        variance: on(accounts.materialVarianceAccount),
+        wip: on(accounts.workInProgressAccount)
+      };
+    };
+    expect(await booked()).toEqual({ variance: 40, wip: 0 });
+    await post("unconsumeTrackedEntities", s, s.first, s.a);
+    expect(await booked()).toEqual({ variance: 0, wip: 0 });
+  });
+
+  test("part of a lot links as its own record, which can then be moved", async () => {
+    const s = await scene("partial", { held: 10 });
+    const { trackedEntityId } = await link(s, { quantity: 3 });
+    expect(trackedEntityId).not.toBe(s.a);
+    expect(await stockOf(s.a)).toBe(7);
+    await reassignTrackedPart(service(), {
+      trackedActivityId: await recordOf(s, trackedEntityId),
+      trackedEntityId,
+      materialId: s.second,
+      reason: REASON
+    });
+    expect(await issued(s)).toEqual({ counted: [0, 3], lineage: [0, 3] });
+  });
+
+  test("a link sent again with its key takes the stock once", async () => {
+    const s = await scene("retry", { held: 10 });
+    const sent = { quantity: 3, idempotencyKey: "retry" };
+    const first = await link(s, sent);
+    expect(await link(s, sent)).toMatchObject({
+      trackedEntityId: first.trackedEntityId
+    });
+    expect(await stockOf(s.a)).toBe(7);
+    // The key answers for one link, not for another sent under it.
+    for (const other of [
+      { quantity: 4 },
+      { part: s.b },
+      { materialId: s.second }
+    ]) {
+      await expect(link(s, { ...sent, ...other })).rejects.toMatchObject({
+        category: "conflict"
+      });
+    }
+    expect(await issued(s)).toEqual({ counted: [3, 0], lineage: [3, 0] });
+  });
+
+  test.for([
+    ["more than a lot holds", { tracking: "Batch", quantity: 5 }],
+    ["half of a serial", { tracking: "Serial", quantity: 0.5 }],
+    ["a quantity that rounds to 0", { tracking: "Batch", quantity: 1e-9 }]
+  ] as const)(
+    "linking %s is refused with what it holds",
+    async ([name, { tracking, quantity }]) => {
+      const s = await scene(name.replaceAll(" ", "-"), { tracking });
+      await expect(link(s, { quantity })).rejects.toMatchObject({
+        category: "validation",
+        message: `${s.a.toUpperCase()} holds 1`
+      });
+      expect(await issued(s)).toEqual({ counted: [0, 0], lineage: [0, 0] });
+      expect(await stockOf(s.a)).toBe(1);
+    }
+  );
+
+  test("a unit scrapped while the link is sent takes no part", async ({
+    connect
+  }) => {
+    const s = await scene("scrapped-meanwhile");
+    const quality = await connect();
+    const db = pausingAfterSelect(f.db, "trackedEntity", async () => {
+      await quality
+        .updateTable("trackedEntity")
+        .set({ status: "Scrapped" })
+        .where("id", "=", s.unitId)
+        .execute();
+    });
+    await expect(
+      linkPartToUnit(service(db), {
+        trackedEntityId: s.unitId,
+        materialId: s.first,
+        part: s.a,
+        quantity: 1,
+        reason: REASON
+      })
+    ).rejects.toMatchObject({ category: "rule" });
+    expect(await stockOf(s.a)).toBe(1);
   });
 
   test.for([
@@ -415,6 +568,85 @@ describe("traceability correction", () => {
     expect(await issued(s)).toEqual({ counted: [0, 0], lineage: [0, 0] });
   });
 
+  // The scrap took the quantity off the line, so a move would take it again
+  // from the other lot.
+  test.for([
+    ["all", 3, 0],
+    ["some", 1, 2]
+  ] as const)(
+    "a lot of which %s was scrapped stays on its line",
+    async ([name, quantity, left]) => {
+      const s = await scene(`scrapped-${name}`, { held: 3 });
+      await post("trackedEntitiesToOperation", s, s.first, s.a, 3);
+      await post("trackedEntitiesToOperation", s, s.first, s.b, 3);
+      const record = await recordOf(s, s.a);
+      const refused = async () => {
+        await expect(recordOf(s, s.a)).rejects.toThrow("No record");
+        await expect(
+          reassignTrackedPart(service(), {
+            trackedActivityId: record,
+            trackedEntityId: s.a,
+            materialId: s.second,
+            reason: REASON
+          })
+        ).rejects.toMatchObject({ category: "validation" });
+      };
+      await scrap(s, s.first, s.a, quantity);
+      await refused();
+      expect((await issued(s)).counted).toEqual([3 + left, 0]);
+      if (left === 0) return;
+      // Nor once the rest is back in stock.
+      await post("unconsumeTrackedEntities", s, s.first, s.a, left);
+      await expect(
+        reassignTrackedPart(service(), {
+          trackedActivityId: record,
+          trackedEntityId: s.a,
+          materialId: s.second,
+          reason: REASON
+        })
+      ).rejects.toMatchObject({ category: "validation" });
+    }
+  );
+
+  // One draws no stock and books no cost, so its part has nothing to return.
+  test.for(["first", "second"] as const)(
+    "a part on the %s of a stocked and a made line does not move to the other",
+    async (from) => {
+      const s = await scene(`made-${from}`, { secondMethod: "Make to Order" });
+      await post("trackedEntitiesToOperation", s, s[from], s.a);
+      const before = await issued(s);
+      await expect(
+        move(s, s.a, from === "first" ? s.second : s.first)
+      ).rejects.toMatchObject({ category: "validation" });
+      expect(await issued(s)).toEqual(before);
+    }
+  );
+
+  test.for(["Pull from Inventory", "Make to Order"] as const)(
+    "a part whose stocked line is deleted moves to a %s line only if that is stocked",
+    async (secondMethod) => {
+      const stocked = secondMethod === "Pull from Inventory";
+      const s = await scene(`deleted-${stocked}`, { secondMethod });
+      await post("trackedEntitiesToOperation", s, s.first, s.a);
+      await f.db
+        .deleteFrom("jobMaterial")
+        .where("id", "=", s.first)
+        .where("companyId", "=", f.companyId)
+        .execute();
+      if (!stocked) {
+        await expect(move(s, s.a, s.second)).rejects.toMatchObject({
+          category: "validation"
+        });
+        return;
+      }
+      await move(s, s.a, s.second);
+      expect((await issued(s)).counted[1]).toBe(1);
+      await post("unconsumeTrackedEntities", s, s.second, s.a);
+      expect((await issued(s)).counted[1]).toBe(0);
+      expect(await stockOf(s.a)).toBe(1);
+    }
+  );
+
   test("two corrections of one record at once move it once", async () => {
     let round = 0;
     const move = (
@@ -482,11 +714,16 @@ describe("traceability correction", () => {
       trackedEntityId: s.unitId,
       materialId: s.first,
       part: s.a,
-      quantity: 1
+      quantity: 1,
+      idempotencyKey: "audit"
     };
     expect(
       await production.linkPartToUnit(editor, { ...link, reason: "  " })
     ).toBeRefused({ category: "validation" });
+    expect(
+      await production.linkPartToUnit(editor, { ...link, reason: REASON })
+    ).toBeOk({ jobId: s.jobId, trackedEntityId: s.a });
+    // Sent again, it is answered as before and logged once.
     expect(
       await production.linkPartToUnit(editor, { ...link, reason: REASON })
     ).toBeOk({ jobId: s.jobId, trackedEntityId: s.a });

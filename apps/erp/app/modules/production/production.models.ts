@@ -2413,7 +2413,8 @@ export const traceabilityCorrectionValidator = z.discriminatedUnion("intent", [
     materialId: z.string().min(1, { message: "Material is required" }),
     part: z.string().min(1, { message: "Lot or serial number is required" }),
     quantity: zfd.numeric(z.number().positive()),
-    reason: correctionReason
+    reason: correctionReason,
+    idempotencyKey: z.string().min(1).max(200)
   }),
   z.object({
     intent: z.literal("reassign"),

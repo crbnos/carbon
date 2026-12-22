@@ -34,6 +34,8 @@ import { formatDateTime } from "@carbon/utils/date";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale, useNumberFormatter } from "@react-aria/i18n";
+import { nanoid } from "nanoid";
+import { useState } from "react";
 import { EmployeeAvatar } from "~/components";
 import {
   Hidden,
@@ -68,12 +70,18 @@ export default function UnitTraceability({
   const lineById = new Map(lines.map((line) => [line.id, line]));
   const linesByItem = Map.groupBy(lines, (line) => line.itemId);
 
-  /** The lines a record can move to: the same item, not its own. */
+  /** The lines a record can move to: the same item, drawn from stock or made
+   *  as its own is. Its own can be deleted, and is then any line of the part. */
   const targets = (event: TraceEvent) => {
-    const line = event.materialId ? lineById.get(event.materialId) : undefined;
-    return line
-      ? (linesByItem.get(line.itemId) ?? []).filter(({ id }) => id !== line.id)
-      : [];
+    if (!event.materialId) return [];
+    const line = lineById.get(event.materialId);
+    return (linesByItem.get(line?.itemId ?? event.itemId) ?? []).filter(
+      ({ id, methodType }) =>
+        id !== event.materialId &&
+        (!line ||
+          (methodType === "Make to Order") ===
+            (line.methodType === "Make to Order"))
+    );
   };
 
   return (
@@ -296,6 +304,8 @@ function LinkPartForm({
   onClose: () => void;
 }) {
   const { t } = useLingui();
+  // One per opened form: a second submit of it links the part once.
+  const [idempotencyKey] = useState(() => nanoid());
   const link = useAction({
     onSuccess: () => {
       toast.success(t`Part linked`);
@@ -321,6 +331,7 @@ function LinkPartForm({
       </ModalHeader>
       <ModalBody>
         <Hidden name="intent" />
+        <Hidden name="idempotencyKey" value={idempotencyKey} />
         <VStack spacing={4}>
           <Input name="part" label={t`Lot or serial number`} autoFocus />
           <Select

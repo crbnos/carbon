@@ -50,7 +50,8 @@ export async function action(args: ActionFunctionArgs) {
         materialId: data.materialId,
         part: data.part,
         quantity: data.quantity,
-        reason: data.reason
+        reason: data.reason,
+        idempotencyKey: data.idempotencyKey
       })
     : api.production.reassignTrackedPart({
         trackedActivityId: data.trackedActivityId,

@@ -40,11 +40,11 @@ There are no separate serial-number or batch-number tables — one tracked-entit
 
 A serial unit's history can be wrong after the unit is finished: a part was installed but never scanned, or a scan was recorded against the wrong material line of the job. A person with Edit on [Traceability Corrections](/docs/reference/permissions#traceability-corrections) corrects it, even after the unit is received or its job is closed.
 
-Open the job and click the button beside the unit's serial number. The page lists the unit's tracked materials with their issued quantities, and each part consumed or returned.
+Open the job and click the button beside the unit's serial number. The job lists its first 10 units. For any other unit, a sub-assembly's included, open it in **Traceability** and click **Correct this unit's parts**. The page lists the unit's tracked materials with their issued quantities, and each part consumed or returned.
 
 <FieldTable>
-  <Field name="Link part">Records a part that is in the unit but was never scanned. Carbon takes it from stock, as an issue does, so a quality hold, an expired lot or stock at another location refuses it. The cost goes to work in process, or to production variance when the job is closed.</Field>
-  <Field name="Change line">Moves a consumed or returned part to another line of the same item. Both lines' issued quantities change. Stock and cost do not. Carbon refuses a move that would leave a line below 0 issued.</Field>
+  <Field name="Link part">Records a part that is in the unit but was never scanned. Carbon takes it from stock, as an issue does, so a quality hold, an expired lot or stock at another location refuses it. The cost goes to work in process, or to production variance when the job is closed. A serial is linked whole.</Field>
+  <Field name="Change line">Moves a consumed or returned part to another line of the same item. Both lines' issued quantities change. Stock and cost do not. Carbon refuses a move that would leave a line below 0 issued, a move between a Make to Order line and a line drawn from stock, and a part that was scrapped out of the unit. A part whose line was deleted can move to a line that is still on the job.</Field>
 </FieldTable>
 
 Each correction needs a reason. Carbon adds it to the unit's history with the person's name and never erases the original record. It is also in the job's [audit log](/docs/reference/audit-log) when the company has audit logging on.
