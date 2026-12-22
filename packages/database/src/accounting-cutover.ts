@@ -69,7 +69,8 @@ export type OpenItemType =
   | "Lease Net Investment"
   | "Lease Liability"
   | "Right-of-Use Asset"
-  | "Accumulated ROU Amortization";
+  | "Accumulated ROU Amortization"
+  | "Bank Opening";
 
 /**
  * One item open at the cutover, in base currency, positive on the natural
@@ -142,41 +143,21 @@ export type OpeningJournalLine = {
 export const SETTLED_BEFORE_CUTOVER_SUFFIX = " (settled before cutover)";
 export const MIGRATION_CLEARING_DESCRIPTION = "Migration Clearing";
 export const OPENING_BALANCE_DESCRIPTION = "Opening Balance";
+export const HISTORICAL_RECLASS_DESCRIPTION = "Historical GL Reclassification";
+export const OPENING_STATEMENT_BALANCE_DESCRIPTION =
+  "Opening Statement Balance";
 
 function netDebit(line: TrialBalanceLine) {
   return line.debit - line.credit;
 }
 
-/**
- * The opening journal's lines:
- * - per open item, its original amount with its own description, document
- *   keys and accrual flag, and, when part was settled before the cutover,
- *   that part with the opposite sign under a description the readers ignore;
- * - one Migration Clearing line per control account offsetting its items;
- * - per trial balance row on a non-control account, a line on that account
- *   and a Migration Clearing line offsetting it.
- * A trial balance row on a control account is an assertion only (it feeds
- * `migrationClearingByAccount`), never a line.
- *
- * Migration Clearing must be an Equity account; the lines are signed by its
- * class, and the function refuses lines that do not balance.
- */
-export function buildOpeningJournalLines(
-  items: OpenItem[],
-  trialBalance: TrialBalanceLine[],
+function appendOpenItemLines(
+  items: readonly OpenItem[],
   controlAccountIds: ReadonlySet<string>,
-  clearing: MigrationClearingAccount
-): OpeningJournalLine[] {
-  if (clearing.accountClass !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
-    throw new Error(
-      `Migration Clearing must be an ${MIGRATION_CLEARING_ACCOUNT_CLASS} account, not ${clearing.accountClass}`
-    );
-  }
-
-  const lines: OpeningJournalLine[] = [];
-  const classByAccount = new Map<string, AccountClass>([
-    [clearing.accountId, clearing.accountClass]
-  ]);
+  clearing: MigrationClearingAccount,
+  lines: OpeningJournalLine[],
+  classByAccount: Map<string, AccountClass>
+): void {
   const debitByControlAccount = new Map<string, number>();
 
   for (const item of items) {
@@ -236,6 +217,65 @@ export function buildOpeningJournalLines(
       quantity: null
     });
   }
+}
+
+function assertOpeningLinesBalanced(
+  lines: readonly OpeningJournalLine[],
+  classByAccount: ReadonlyMap<string, AccountClass>,
+  label: string
+): void {
+  let debits = 0;
+  let credits = 0;
+  for (const line of lines) {
+    const accountClass = classByAccount.get(line.accountId);
+    if (!accountClass) {
+      throw new Error(`Opening journal line on ${line.accountId} has no class`);
+    }
+    const debitValue = debitSigned(accountClass, line.amount);
+    if (debitValue > 0) debits += debitValue;
+    else credits -= debitValue;
+  }
+  assertBalanced(debits, credits, EPSILON, label);
+}
+
+/**
+ * The opening journal's lines:
+ * - per open item, its original amount with its own description, document
+ *   keys and accrual flag, and, when part was settled before the cutover,
+ *   that part with the opposite sign under a description the readers ignore;
+ * - one Migration Clearing line per control account offsetting its items;
+ * - per trial balance row on a non-control account, a line on that account
+ *   and a Migration Clearing line offsetting it.
+ * A trial balance row on a control account is an assertion only (it feeds
+ * `migrationClearingByAccount`), never a line.
+ *
+ * Migration Clearing must be an Equity account; the lines are signed by its
+ * class, and the function refuses lines that do not balance.
+ */
+export function buildOpeningJournalLines(
+  items: OpenItem[],
+  trialBalance: TrialBalanceLine[],
+  controlAccountIds: ReadonlySet<string>,
+  clearing: MigrationClearingAccount
+): OpeningJournalLine[] {
+  if (clearing.accountClass !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
+    throw new Error(
+      `Migration Clearing must be an ${MIGRATION_CLEARING_ACCOUNT_CLASS} account, not ${clearing.accountClass}`
+    );
+  }
+
+  const lines: OpeningJournalLine[] = [];
+  const classByAccount = new Map<string, AccountClass>([
+    [clearing.accountId, clearing.accountClass]
+  ]);
+
+  appendOpenItemLines(
+    items,
+    controlAccountIds,
+    clearing,
+    lines,
+    classByAccount
+  );
 
   for (const row of trialBalance) {
     if (controlAccountIds.has(row.accountId)) continue;
@@ -262,20 +302,330 @@ export function buildOpeningJournalLines(
     });
   }
 
-  let debits = 0;
-  let credits = 0;
-  for (const line of lines) {
-    const accountClass = classByAccount.get(line.accountId);
-    if (!accountClass) {
-      throw new Error(`Opening journal line on ${line.accountId} has no class`);
-    }
-    const debitValue = debitSigned(accountClass, line.amount);
-    if (debitValue > 0) debits += debitValue;
-    else credits -= debitValue;
-  }
-  assertBalanced(debits, credits, EPSILON, "Opening journal");
-
+  assertOpeningLinesBalanced(lines, classByAccount, "Opening journal");
   return lines;
+}
+
+/** One account's cumulative natural-signed balance from staged Historical journals <= D - 1. */
+export type HistoricalAccountBalance = {
+  accountId: string;
+  accountClass: AccountClass;
+  /** Natural-balance-signed cumulative sum of staged Historical lines through D - 1. */
+  balance: number;
+};
+
+/**
+ * Builds the `D - 1` Opening Balance handover journal when comparative
+ * `'Historical'` journals already bring every account to its exact `D - 1`
+ * balance:
+ * - Non-control accounts emit zero lines (no double-counting).
+ * - Each control account emits a `"Historical GL Reclassification"` line
+ *   (`-historicalBalance`) paired against `Migration Clearing`, followed by
+ *   every document-keyed `OpenItem` paired against `Migration Clearing`.
+ * When Historical GL control balances equal Carbon's open sub-ledgers, the
+ * handover nets to zero on every control account and `Migration Clearing === 0`.
+ */
+export function buildHistoricalHandoverLines(args: {
+  items: readonly OpenItem[];
+  historicalEnding: readonly HistoricalAccountBalance[];
+  controlAccountIds: ReadonlySet<string>;
+  clearing: MigrationClearingAccount;
+}): OpeningJournalLine[] {
+  const { items, historicalEnding, controlAccountIds, clearing } = args;
+  if (clearing.accountClass !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
+    throw new Error(
+      `Migration Clearing must be an ${MIGRATION_CLEARING_ACCOUNT_CLASS} account, not ${clearing.accountClass}`
+    );
+  }
+
+  const lines: OpeningJournalLine[] = [];
+  const classByAccount = new Map<string, AccountClass>([
+    [clearing.accountId, clearing.accountClass]
+  ]);
+
+  // 1. Reclassify staged Historical GL balances out of control accounts via Migration Clearing
+  const historicalDebitByControl = new Map<
+    string,
+    { accountClass: AccountClass; debit: number }
+  >();
+  for (const row of historicalEnding) {
+    if (!controlAccountIds.has(row.accountId)) continue;
+    const debitValue = debitSigned(row.accountClass, row.balance);
+    const existing = historicalDebitByControl.get(row.accountId);
+    historicalDebitByControl.set(row.accountId, {
+      accountClass: row.accountClass,
+      debit: (existing?.debit ?? 0) + debitValue
+    });
+  }
+
+  for (const [accountId, entry] of historicalDebitByControl) {
+    if (Math.abs(entry.debit) <= EPSILON) continue;
+    classByAccount.set(accountId, entry.accountClass);
+    lines.push({
+      accountId,
+      amount: round(debitSigned(entry.accountClass, -entry.debit)),
+      description: HISTORICAL_RECLASS_DESCRIPTION,
+      documentType: null,
+      documentId: null,
+      documentLineReference: null,
+      quantity: null
+    });
+    lines.push({
+      accountId: clearing.accountId,
+      amount: round(debitSigned(clearing.accountClass, entry.debit)),
+      description: MIGRATION_CLEARING_DESCRIPTION,
+      documentType: null,
+      documentId: null,
+      documentLineReference: accountId,
+      quantity: null
+    });
+  }
+
+  // 2. Re-establish document-keyed open sub-ledger items against Migration Clearing
+  appendOpenItemLines(
+    items,
+    controlAccountIds,
+    clearing,
+    lines,
+    classByAccount
+  );
+
+  assertOpeningLinesBalanced(
+    lines,
+    classByAccount,
+    "Historical handover opening journal"
+  );
+  return lines;
+}
+
+/**
+ * Migration Clearing per control account when staged `'Historical'` journals
+ * drive the cutover balances at `D - 1`.
+ */
+export function historicalMigrationClearingByAccount(
+  items: readonly OpenItem[],
+  historicalEnding: readonly HistoricalAccountBalance[],
+  controlAccountIds: ReadonlySet<string>
+): {
+  rows: MigrationClearingRow[];
+  total: number;
+  historicalTrialBalanceImbalance: number;
+} {
+  const carbon = new Map<string, number>();
+  for (const item of items) {
+    carbon.set(
+      item.accountId,
+      (carbon.get(item.accountId) ?? 0) +
+        debitSigned(item.accountClass, item.amount)
+    );
+  }
+
+  const historicalControl = new Map<string, number>();
+  let allAccountsDebit = 0;
+  for (const row of historicalEnding) {
+    const debitValue = debitSigned(row.accountClass, row.balance);
+    allAccountsDebit += debitValue;
+    if (controlAccountIds.has(row.accountId)) {
+      historicalControl.set(
+        row.accountId,
+        (historicalControl.get(row.accountId) ?? 0) + debitValue
+      );
+    }
+  }
+
+  const rows = [...controlAccountIds].map((accountId) => {
+    const historicalAmount = round(historicalControl.get(accountId) ?? 0);
+    const carbonAmount = round(carbon.get(accountId) ?? 0);
+    return {
+      accountId,
+      trialBalance: historicalAmount,
+      carbon: carbonAmount,
+      difference: round(historicalAmount - carbonAmount)
+    };
+  });
+
+  const totalRaw = round(rows.reduce((sum, row) => sum + row.difference, 0));
+  const imbalanceRaw = round(allAccountsDebit);
+  return {
+    rows,
+    total: Math.abs(totalRaw) <= EPSILON ? 0 : totalRaw,
+    historicalTrialBalanceImbalance:
+      Math.abs(imbalanceRaw) <= EPSILON ? 0 : imbalanceRaw
+  };
+}
+
+export type HistoricalTrialBalanceMismatch = {
+  accountId: string;
+  historicalDebit: number;
+  expectedDebit: number;
+  difference: number;
+};
+
+/**
+ * Compares staged `'Historical'` ending balances at `D - 1` against an
+ * optional caller-supplied `expectedTrialBalance` assertion.
+ */
+export function validateHistoricalTrialBalanceAssertion(
+  historicalEnding: readonly HistoricalAccountBalance[],
+  expectedTrialBalance: readonly TrialBalanceLine[],
+  tolerance: number = MIGRATION_CLEARING_TOLERANCE
+): HistoricalTrialBalanceMismatch[] {
+  const historicalByAccount = new Map<string, number>();
+  for (const row of historicalEnding) {
+    historicalByAccount.set(
+      row.accountId,
+      (historicalByAccount.get(row.accountId) ?? 0) +
+        debitSigned(row.accountClass, row.balance)
+    );
+  }
+  const expectedByAccount = new Map<string, number>();
+  for (const row of expectedTrialBalance) {
+    expectedByAccount.set(
+      row.accountId,
+      (expectedByAccount.get(row.accountId) ?? 0) + netDebit(row)
+    );
+  }
+
+  const allIds = new Set([
+    ...historicalByAccount.keys(),
+    ...expectedByAccount.keys()
+  ]);
+  const mismatches: HistoricalTrialBalanceMismatch[] = [];
+  for (const accountId of [...allIds].sort()) {
+    const historicalDebit = round(historicalByAccount.get(accountId) ?? 0);
+    const expectedDebit = round(expectedByAccount.get(accountId) ?? 0);
+    const difference = round(historicalDebit - expectedDebit);
+    if (!equals(difference, 0, tolerance)) {
+      mismatches.push({
+        accountId,
+        historicalDebit,
+        expectedDebit,
+        difference
+      });
+    }
+  }
+  return mismatches;
+}
+
+/** One staged pre-cutover uncleared check or deposit in transit. */
+export type OpeningUnclearedBankItem = {
+  id: string;
+  bankAccountId: string;
+  glAccountId: string;
+  glAccountClass: AccountClass;
+  transactionDate: string;
+  /** Signed in bank-statement convention (+ debit/inflow to GL, - credit/outflow to GL). */
+  amount: number;
+  checkNumber?: string | null;
+  reference?: string | null;
+  description: string;
+};
+
+export type BankOpeningTieOutResult = {
+  bankAccountId: string;
+  glAccountId: string;
+  openingStatementBalance: number;
+  unclearedTotal: number;
+  impliedBookBalance: number;
+  glBookBalance: number;
+  variance: number;
+  balanced: boolean;
+};
+
+/**
+ * Verifies `openingStatementBalance + SUM(unclearedItems.amount) === glBookBalance`
+ * (all in debit-signed bank convention) within `MIGRATION_CLEARING_TOLERANCE`.
+ */
+export function validateBankOpeningTieOut(args: {
+  bankAccountId: string;
+  glAccountId: string;
+  openingStatementBalance: number;
+  /** Debit-signed GL book balance on `D - 1`. */
+  glBookBalance: number;
+  unclearedItems: readonly Pick<OpeningUnclearedBankItem, "amount">[];
+  tolerance?: number;
+}): BankOpeningTieOutResult {
+  const tolerance = args.tolerance ?? MIGRATION_CLEARING_TOLERANCE;
+  const openingStatementBalance = round(args.openingStatementBalance);
+  const unclearedTotal = round(
+    args.unclearedItems.reduce((sum, item) => sum + item.amount, 0)
+  );
+  const impliedBookBalance = round(openingStatementBalance + unclearedTotal);
+  const glBookBalance = round(args.glBookBalance);
+  const varianceRaw = round(impliedBookBalance - glBookBalance);
+  const variance = Math.abs(varianceRaw) <= EPSILON ? 0 : varianceRaw;
+
+  return {
+    bankAccountId: args.bankAccountId,
+    glAccountId: args.glAccountId,
+    openingStatementBalance,
+    unclearedTotal,
+    impliedBookBalance,
+    glBookBalance,
+    variance,
+    balanced: equals(variance, 0, tolerance)
+  };
+}
+
+/**
+ * Converts a bank account's opening statement balance and staged uncleared
+ * items into `OpenItem` rows for the `D - 1` `Opening Balance` journal:
+ * - One `"Opening Statement Balance"` line (marked `PreCleared` during enable),
+ * - One individual uncleared line per staged check or deposit in transit so
+ *   post-cutover bank statements match them directly via `bankReconciliationMatchJournalLine`.
+ */
+export function buildBankOpeningOpenItems(args: {
+  bankAccountId: string;
+  glAccountId: string;
+  glAccountClass: AccountClass;
+  openingStatementBalance: number;
+  unclearedItems: readonly OpeningUnclearedBankItem[];
+}): OpenItem[] {
+  const items: OpenItem[] = [];
+  const statementNatural = round(
+    debitSigned(args.glAccountClass, args.openingStatementBalance)
+  );
+  if (Math.abs(statementNatural) > EPSILON) {
+    items.push({
+      openItemType: "Bank Opening",
+      accountId: args.glAccountId,
+      accountClass: args.glAccountClass,
+      amount: statementNatural,
+      originalAmount: statementNatural,
+      settledBeforeCutover: 0,
+      documentType: null,
+      documentId: null,
+      documentLineReference: `bank-opening-statement:${args.bankAccountId}`,
+      description: OPENING_STATEMENT_BALANCE_DESCRIPTION
+    });
+  }
+
+  for (const item of args.unclearedItems) {
+    const natural = round(debitSigned(args.glAccountClass, item.amount));
+    if (Math.abs(natural) <= EPSILON) continue;
+    const labelParts = [item.description.trim()];
+    if (item.checkNumber?.trim()) {
+      labelParts.push(`Check #${item.checkNumber.trim()}`);
+    }
+    if (item.reference?.trim()) {
+      labelParts.push(`Ref ${item.reference.trim()}`);
+    }
+    items.push({
+      openItemType: "Bank Opening",
+      accountId: args.glAccountId,
+      accountClass: args.glAccountClass,
+      amount: natural,
+      originalAmount: natural,
+      settledBeforeCutover: 0,
+      documentType: null,
+      documentId: null,
+      documentLineReference: `bank-opening-item:${item.id}`,
+      description: labelParts.join(" — "),
+      reference: item.reference ?? item.checkNumber ?? null
+    });
+  }
+
+  return items;
 }
 
 export type MigrationClearingRow = {
@@ -507,6 +857,118 @@ export function planInventoryReset(
       { itemId, quantity: round(quantity), cost: round(quantity * unitCost) }
     ];
   });
+}
+
+/** An existing open `< D` cost layer preserved intact across cutover. */
+export type PreservedCostLayer = {
+  id: string;
+  itemId: string;
+  projectId: string | null;
+  trackedEntityId: string | null;
+  postingDate: string;
+  quantity: number;
+  cost: number;
+};
+
+export type PreservedInventoryMismatch = {
+  itemId: string;
+  preservedQuantity: number;
+  onHandQuantity: number;
+  quantityDifference: number;
+};
+
+export type PreservedInventoryCutoverPlan = {
+  /** Historical `< D` layers kept intact (FIFO/LIFO dates, project stripes, and serials). */
+  preservedLayers: PreservedCostLayer[];
+  /** Items with an explicit override (or no pre-cutover layers) that collapse via `planInventoryReset`. */
+  resetLayers: OpeningLayer[];
+  /** Exact opening inventory valuation per item. */
+  valuationByItem: Map<string, number>;
+  /** Items where preserved layer quantities disagree with on-hand stock at cutover. */
+  mismatches: PreservedInventoryMismatch[];
+};
+
+/**
+ * Plans an inventory cutover with `preservePreCutoverLayers = true`:
+ * - Items with an explicit `accountingCutoverItemCost` override collapse into a
+ *   single reset layer at the override unit cost (standard `planInventoryReset`).
+ * - Items without an override that carry open `< D` layers keep every FIFO/LIFO,
+ *   project-striped, and serialized layer intact so post-cutover `recostOutbound`
+ *   relieves exact historical cost tiers.
+ * - Any item whose preserved layer quantities do not tie to `onHandAtCutover`
+ *   is surfaced in `mismatches` so activation refuses instead of silently drifting.
+ */
+export function planPreservedInventoryCutover(args: {
+  onHandAtCutover: readonly { itemId: string; quantity: number }[];
+  existingLayersBeforeCutover: readonly PreservedCostLayer[];
+  overrideUnitCostByItem: ReadonlyMap<string, number>;
+  fallbackUnitCostByItem: ReadonlyMap<string, number>;
+}): PreservedInventoryCutoverPlan {
+  const layersByItem = new Map<string, PreservedCostLayer[]>();
+  for (const layer of args.existingLayersBeforeCutover) {
+    if (layer.quantity <= EPSILON) continue;
+    const list = layersByItem.get(layer.itemId) ?? [];
+    list.push(layer);
+    layersByItem.set(layer.itemId, list);
+  }
+
+  const preservedLayers: PreservedCostLayer[] = [];
+  const toReset: { itemId: string; quantity: number }[] = [];
+  const resetCosts = new Map<string, number>();
+  const valuationByItem = new Map<string, number>();
+  const mismatches: PreservedInventoryMismatch[] = [];
+
+  for (const { itemId, quantity } of args.onHandAtCutover) {
+    if (quantity <= EPSILON) continue;
+    const overrideCost = args.overrideUnitCostByItem.get(itemId);
+    const existing = layersByItem.get(itemId);
+
+    if (overrideCost !== undefined || !existing || existing.length === 0) {
+      toReset.push({ itemId, quantity });
+      const unitCost = overrideCost ?? args.fallbackUnitCostByItem.get(itemId);
+      if (unitCost !== undefined) {
+        resetCosts.set(itemId, unitCost);
+      }
+      continue;
+    }
+
+    const ordered = [...existing].sort(
+      (a, b) =>
+        a.postingDate.localeCompare(b.postingDate) || a.id.localeCompare(b.id)
+    );
+    let preservedQuantity = 0;
+    let preservedCost = 0;
+    for (const layer of ordered) {
+      preservedQuantity += layer.quantity;
+      preservedCost += layer.cost;
+      preservedLayers.push(layer);
+    }
+    const roundedQty = round(preservedQuantity);
+    const roundedOnHand = round(quantity);
+    const roundedCost = round(preservedCost);
+    valuationByItem.set(itemId, roundedCost);
+
+    if (!equals(roundedQty, roundedOnHand)) {
+      mismatches.push({
+        itemId,
+        preservedQuantity: roundedQty,
+        onHandQuantity: roundedOnHand,
+        quantityDifference: round(roundedQty - roundedOnHand)
+      });
+    }
+  }
+
+  const resetLayers = planInventoryReset(toReset, resetCosts);
+  for (const layer of resetLayers) {
+    valuationByItem.set(layer.itemId, layer.cost);
+  }
+
+  return {
+    preservedLayers,
+    resetLayers,
+    valuationByItem,
+    mismatches
+  };
 }
 
 /** A cost layer dated before the cutover, with its cost adjustments included. */

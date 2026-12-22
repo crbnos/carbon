@@ -49,6 +49,12 @@ const GR_IR_CLEARING_DESCRIPTION = "GR/IR Clearing";
 /** The opening WIP line of project and service cost that no job holds. */
 const PROJECT_AND_SERVICE_WIP_DESCRIPTION =
   "WIP Account (projects and service)";
+/**
+ * Comparative pre-cutover Historical journals carry summary GL history and
+ * must never leak into operational open-item sub-ledger readers. Cast to text
+ * so this guard works cleanly regardless of enum generation order.
+ */
+const EXCLUDE_HISTORICAL_JOURNALS = sql<boolean>`"journal"."sourceType"::text <> 'Historical'`;
 
 /**
  * An open item before its account class is known. `basis` says how its
@@ -721,6 +727,7 @@ async function getReceivedNotInvoicedItems(
       .where("line.documentId", "in", receiptIds)
       .where("line.documentLineReference", "like", `${receiptPrefix}%`)
       .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+      .where(EXCLUDE_HISTORICAL_JOURNALS)
       .groupBy(["line.documentId", "line.documentLineReference"])
       .execute(),
     db
@@ -788,6 +795,7 @@ async function getReceivedNotInvoicedItems(
           .where("line.companyId", "=", companyId)
           .where("line.documentId", "in", invoiceIds)
           .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+          .where(EXCLUDE_HISTORICAL_JOURNALS)
           .groupBy(["line.documentId", "line.documentLineReference"])
           .execute()
       : [];
@@ -1041,6 +1049,7 @@ async function getInvoicedNotReceivedItems(
         ...DOCUMENT_JOURNAL_STATUSES,
         "Superseded"
       ])
+      .where(EXCLUDE_HISTORICAL_JOURNALS)
       .groupBy("line.documentLineReference")
       .execute()
   ]);
@@ -1135,6 +1144,7 @@ async function getWorkInProgressItems(
     .where("line.companyId", "=", companyId)
     .where("line.accountId", "=", defaults.workInProgressAccount)
     .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+    .where(EXCLUDE_HISTORICAL_JOURNALS)
     .where("journal.postingDate", "<", cutoverDate)
     .where(lineJobId, "is not", null)
     .groupBy(lineJobId)
@@ -1181,6 +1191,7 @@ async function getWorkInProgressItems(
       .where("line.companyId", "=", companyId)
       .where("line.accountId", "=", defaults.workInProgressAccount)
       .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+      .where(EXCLUDE_HISTORICAL_JOURNALS)
       .where("journal.postingDate", "<", cutoverDate)
       .where("job.id", "is", null)
       .where("receiptJob.jobId", "is", null)
