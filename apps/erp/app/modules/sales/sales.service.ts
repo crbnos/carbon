@@ -292,7 +292,7 @@ import {
   getModelByItemId,
   invokePosting,
   invokePostingOrThrow,
-  taxExemptionGuard,
+  writePartyTax,
   upsertExternalLink,
   updateSortOrder,
   withItemDescription,
@@ -309,8 +309,7 @@ import {
   CONTACT_NAME_OR_EMAIL_REQUIRED,
   contactNameOrEmailMessage,
   hasContactEmail,
-  hasContactNameOrEmail,
-  TAX_EXEMPTION_REASON_REQUIRED
+  hasContactNameOrEmail
 } from "~/types/validators";
 import { path } from "~/utils/path";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
@@ -3982,7 +3981,7 @@ export async function updateCustomerLocation(
           fields
         )
       : addressId;
-  await db
+  const saved = await db
     .updateTable("customerLocation")
     .set({
       name,
@@ -3992,7 +3991,14 @@ export async function updateCustomerLocation(
     })
     .where("id", "=", location.id)
     .where("companyId", "=", companyId)
-    .execute();
+    .returning("id")
+    .executeTakeFirst();
+  // Gone since it was read: throwing rolls back a copy made for it.
+  if (!saved) {
+    throw new ConflictError({
+      message: "The location changed while this was saved. Save again."
+    });
+  }
   return { id: held };
 }
 
@@ -4009,34 +4015,7 @@ export async function updateCustomerTax(
     taxExemptionCertificatePath?: string | null;
   }
 ) {
-  const guard = taxExemptionGuard(customerTax);
-  if (guard === "refused") {
-    return { data: null, error: ruleError(TAX_EXEMPTION_REASON_REQUIRED) };
-  }
-  let update = client
-    .from("customerTax")
-    .update(sanitize({ ...customerTax, updatedAt: new Date().toISOString() }))
-    .eq("customerId", customerTax.customerId)
-    .eq("companyId", customerTax.companyId);
-  if (guard === "reasonStored") {
-    update = update.not("taxExemptionReason", "is", null);
-  }
-  if (guard === "notExempt") update = update.eq("taxExempt", false);
-  const written = await update.select("customerId");
-  if (written.error || written.data.length > 0) return written;
-  const stored = await client
-    .from("customerTax")
-    .select("customerId")
-    .eq("customerId", customerTax.customerId)
-    .eq("companyId", customerTax.companyId)
-    .maybeSingle();
-  if (stored.error) return stored;
-  return {
-    data: null,
-    error: stored.data
-      ? ruleError(TAX_EXEMPTION_REASON_REQUIRED)
-      : new NotFoundError({ message: "Customer not found" })
-  };
+  return writePartyTax(client, "customer", customerTax);
 }
 
 /**

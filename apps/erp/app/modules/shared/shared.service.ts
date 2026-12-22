@@ -321,6 +321,7 @@ import {
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
 import type { CustomFieldsTableType } from "~/modules/settings/types";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
+import { TAX_EXEMPTION_REASON_REQUIRED } from "~/types/validators";
 import { path } from "~/utils/path";
 import {
   type GenericQueryFilters,
@@ -586,7 +587,7 @@ export async function partyUpdateRefusal(
     return typeof value === "string" && value !== stored[column] ? value : null;
   };
 
-  if (update.readableId !== undefined && changed("readableId")) {
+  if (changed("readableId")) {
     return new RuleError({
       message: `${name} ID cannot be changed after creation`
     });
@@ -632,26 +633,66 @@ export async function partyUpdateRefusal(
 }
 
 /**
- * What an update of tax settings must be written over, so a supplier or
- * customer is never left tax exempt without a reason: "refused" when the
- * update alone does that, a stored reason when it sets the exemption alone,
- * no exemption when it clears the reason alone. As one condition of the
- * write, two updates at once cannot each pass half of it.
+ * Writes a supplier's or customer's tax settings: `update` holds its id and
+ * the company's, and a field left out keeps its value. Refused when it would
+ * be tax exempt without a reason, or is not the company's. The reason rule is
+ * a condition of the write, so two updates at once cannot each pass half of
+ * it.
  */
-export function taxExemptionGuard(update: {
-  taxExempt?: boolean;
-  taxExemptionReason?: string | null;
-}): "refused" | "reasonStored" | "notExempt" | null {
+export async function writePartyTax(
+  client: SupabaseClient<Database>,
+  side: "supplier" | "customer",
+  update: {
+    companyId: string;
+    taxExempt?: boolean;
+    taxExemptionReason?: string | null;
+  } & Record<string, unknown>
+) {
+  const table = `${side}Tax` as "supplierTax";
+  const owner = `${side}Id` as "supplierId";
+  const ownerId = String(update[owner]);
   const reasonSent = "taxExemptionReason" in update;
-  const reason = update.taxExemptionReason ?? null;
-  if (update.taxExempt === true) {
-    if (!reasonSent) return "reasonStored";
-    return reason === null ? "refused" : null;
+  const reasonCleared =
+    reasonSent && (update.taxExemptionReason ?? null) === null;
+  if (update.taxExempt === true && reasonCleared) {
+    return {
+      data: null,
+      error: new RuleError({ message: TAX_EXEMPTION_REASON_REQUIRED })
+    };
   }
-  if (update.taxExempt === undefined && reasonSent && reason === null) {
-    return "notExempt";
+  let write = client
+    .from(table)
+    .update(
+      sanitize({
+        ...update,
+        updatedAt: datetime.timestamp()
+      }) as Database["public"]["Tables"]["supplierTax"]["Update"]
+    )
+    .eq(owner, ownerId)
+    .eq("companyId", update.companyId);
+  if (update.taxExempt === true && !reasonSent) {
+    write = write.not("taxExemptionReason", "is", null);
   }
-  return null;
+  if (update.taxExempt === undefined && reasonCleared) {
+    write = write.eq("taxExempt", false);
+  }
+  const written = await write.select(owner);
+  if (written.error || written.data.length > 0) return written;
+  const stored = await client
+    .from(table)
+    .select(owner)
+    .eq(owner, ownerId)
+    .eq("companyId", update.companyId)
+    .maybeSingle();
+  if (stored.error) return stored;
+  return {
+    data: null,
+    error: stored.data
+      ? new RuleError({ message: TAX_EXEMPTION_REASON_REQUIRED })
+      : new NotFoundError({
+          message: `${side === "supplier" ? "Supplier" : "Customer"} not found`
+        })
+  };
 }
 
 /**
@@ -659,7 +700,8 @@ export function taxExemptionGuard(update: {
  * address id the location should now hold. When another location shares the
  * row (an import can link one address to two parties), the location gets its
  * own copy, so the other keeps its address. The address row is locked first,
- * so edits of the sharers take turns. Run it in a transaction.
+ * so edits of the sharers take turns and no location joins the row
+ * meanwhile. Run it in a transaction.
  */
 export async function writeLocationAddress(
   db: Kysely<KyselyDatabase>,

@@ -240,7 +240,7 @@ import {
   contactEmailRequiredMessage,
   designatedApproverId,
   resolveAccountingPeriod,
-  taxExemptionGuard,
+  writePartyTax,
   writeLocationAddress,
   upsertExternalLink,
   updateSortOrder,
@@ -252,8 +252,7 @@ import {
   CONTACT_NAME_OR_EMAIL_REQUIRED,
   contactNameOrEmailMessage,
   hasContactEmail,
-  hasContactNameOrEmail,
-  TAX_EXEMPTION_REASON_REQUIRED
+  hasContactNameOrEmail
 } from "~/types/validators";
 import { path } from "~/utils/path";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
@@ -3674,7 +3673,7 @@ export async function updateSupplierLocation(
           fields
         )
       : addressId;
-  await db
+  const saved = await db
     .updateTable("supplierLocation")
     .set({
       name,
@@ -3683,7 +3682,14 @@ export async function updateSupplierLocation(
     })
     .where("id", "=", location.id)
     .where("companyId", "=", companyId)
-    .execute();
+    .returning("id")
+    .executeTakeFirst();
+  // Gone since it was read: throwing rolls back a copy made for it.
+  if (!saved) {
+    throw new ConflictError({
+      message: "The location changed while this was saved. Save again."
+    });
+  }
   return { id: held };
 }
 
@@ -3765,34 +3771,7 @@ export async function updateSupplierTax(
     taxExemptionCertificatePath?: string | null;
   }
 ) {
-  const guard = taxExemptionGuard(supplierTax);
-  if (guard === "refused") {
-    return { data: null, error: ruleError(TAX_EXEMPTION_REASON_REQUIRED) };
-  }
-  let update = client
-    .from("supplierTax")
-    .update(sanitize({ ...supplierTax, updatedAt: new Date().toISOString() }))
-    .eq("supplierId", supplierTax.supplierId)
-    .eq("companyId", supplierTax.companyId);
-  if (guard === "reasonStored") {
-    update = update.not("taxExemptionReason", "is", null);
-  }
-  if (guard === "notExempt") update = update.eq("taxExempt", false);
-  const written = await update.select("supplierId");
-  if (written.error || written.data.length > 0) return written;
-  const stored = await client
-    .from("supplierTax")
-    .select("supplierId")
-    .eq("supplierId", supplierTax.supplierId)
-    .eq("companyId", supplierTax.companyId)
-    .maybeSingle();
-  if (stored.error) return stored;
-  return {
-    data: null,
-    error: stored.data
-      ? ruleError(TAX_EXEMPTION_REASON_REQUIRED)
-      : new NotFoundError({ message: "Supplier not found" })
-  };
+  return writePartyTax(client, "supplier", supplierTax);
 }
 
 /**

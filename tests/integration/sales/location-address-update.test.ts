@@ -8,7 +8,10 @@
 
 import "~/modules/carbon.server";
 import { type Company, seed } from "@tests/helpers/company";
-import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
+import {
+  pausingAfterSelect,
+  raceBehindRowLock
+} from "@tests/helpers/row-lock-race";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -302,6 +305,50 @@ describe.each(["supplier", "customer"] as const)("a %s location", (side) => {
       addressId,
       ...pick(LEEDS)
     });
+  });
+
+  // The copy is made before the location takes it: a location deleted in
+  // between must not leave the copy behind, nor be reported saved.
+  test("deleted while its edit copies the address is refused, and no copy is left", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const { addressId, at } = await sharedAddress(company);
+    const elsewhere = await connect();
+    const table = side === "supplier" ? "supplierLocation" : "customerLocation";
+    // The second select of supplier locations, or the first for a customer
+    // location: the one that counts the address's locations.
+    const pg = pausingAfterSelect(
+      company.db,
+      "supplierLocation",
+      async () => {
+        await elsewhere
+          .deleteFrom(table)
+          .where("id", "=", at[side])
+          .where("companyId", "=", company.companyId)
+          .execute();
+      },
+      side === "supplier" ? 2 : 1
+    );
+
+    const result = await update(as.system({ pg }), {
+      addressId,
+      name: "Dock",
+      address: { city: "York" }
+    });
+
+    expect(result).toBeRefused({
+      category: "conflict",
+      message: "The location changed while this was saved. Save again."
+    });
+    expect(
+      await company.db
+        .selectFrom("address")
+        .select("city")
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).toEqual([{ city: "Leeds" }]);
   });
 
   // Both read the address the location held before either wrote: the one

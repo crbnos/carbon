@@ -234,7 +234,7 @@ describe.each(Object.entries(DEFAULTS))("%s", (table, config) => {
     }
   );
 
-  test(`saves a ${label.toLowerCase()} ${side} with its location and contact`, async ({
+  test(`saves the ${label.toLowerCase()} ${side} with its location and contact`, async ({
     as,
     company
   }) => {
