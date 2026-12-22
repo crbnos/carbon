@@ -76,3 +76,32 @@ describe("Ramp settings by install mode", () => {
     expect(parsed.success).toBe(true);
   });
 });
+
+describe("the Default coding setting", () => {
+  const saves = (billDefaultCoding: string) =>
+    Ramp.schema.safeParse({ billDefaultCoding }).success;
+
+  // A short list renders as cards, which cannot be deselected: None is how a
+  // default is removed, and saving it blank removes the stored value.
+  it("offers None, which saves blank", () => {
+    const setting = (Ramp.settings as IntegrationSetting[]).find(
+      (s) => s.name === "billDefaultCoding"
+    );
+    expect(setting?.noneLabel).toBe("None");
+    expect(saves("")).toBe(true);
+  });
+
+  it("saves a value naming a field and its option", () => {
+    expect(saves(JSON.stringify(["dept", "mfg"]))).toBe(true);
+  });
+
+  // The sync reads an unreadable value as no default at all, so it is refused
+  // when saved rather than dropped silently later.
+  it.each([
+    ["not JSON", "dept:mfg"],
+    ["one part", JSON.stringify(["dept"])],
+    ["an empty option", JSON.stringify(["dept", ""])]
+  ])("refuses a value that is %s", (_, value) => {
+    expect(saves(value)).toBe(false);
+  });
+});

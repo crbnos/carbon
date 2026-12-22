@@ -230,6 +230,52 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
       });
       return paymentId;
     },
+    /** Applies `amount` of a posted deposit to the invoice, posted. */
+    async applyDeposit(invoiceId: string, depositId: string, amount: number) {
+      const paymentId = await seedBatch(f, async (trx) => {
+        const payment = await trx
+          .insertInto("payment")
+          .values({
+            paymentId: `PAY-${f.prefix}-apply`,
+            paymentType: "Disbursement",
+            status: "Draft",
+            supplierId,
+            paymentDate: f.today,
+            postingDate: f.today,
+            currencyCode: "USD",
+            exchangeRate: 1,
+            totalAmount: 0,
+            bankAccount: f.account("bank"),
+            companyId,
+            createdBy: USER
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("invoiceSettlement")
+          .values({
+            paymentId: payment.id,
+            targetPurchaseInvoiceId: invoiceId,
+            sourcePaymentId: depositId,
+            sourceAmount: amount,
+            appliedAmount: amount,
+            sourceExchangeRate: 1,
+            targetExchangeRate: 1,
+            appliedDate: f.today,
+            companyId,
+            createdBy: USER
+          })
+          .execute();
+        return payment.id;
+      });
+      await postPaymentTransaction(f.db, {
+        type: "post",
+        paymentId,
+        companyId,
+        userId: USER,
+        today: f.today
+      });
+    },
     /** The Sync Activity rows of the company's payment requests. */
     requestWarnings: () =>
       f.db
@@ -466,9 +512,13 @@ describe("a push-only install's bill coding", () => {
 
   /**
    * An invoice of 1,000 posted through the real posting: 900 against the
-   * received-not-invoiced account and 100 of supplies.
+   * received-not-invoiced account and 100 of supplies. `orderId`: the order
+   * the 900 was bought on.
    */
-  async function postedInvoice(f: Payable) {
+  async function postedInvoice(
+    f: Payable,
+    { orderId }: { orderId?: string } = {}
+  ) {
     await stampCutover(f);
     const invoiceId = `${f.prefix}-posted-invoice`;
     await seedBatch(f, async (trx) => {
@@ -507,9 +557,10 @@ describe("a push-only install's bill coding", () => {
           [
             [f.account("grni"), 900],
             [f.account("supplies"), 100]
-          ].map(([accountId, price]) => ({
+          ].map(([accountId, price], index) => ({
             invoiceId,
             invoiceLineType: "G/L Account" as const,
+            purchaseOrderId: index === 0 ? orderId : undefined,
             accountId: accountId as string,
             quantity: 1,
             supplierUnitPrice: price as number,
@@ -537,6 +588,29 @@ describe("a push-only install's bill coding", () => {
     }
     return invoiceId;
   }
+
+  /** The Ready request posting made for the invoice, now asking for `amount`. */
+  async function askFor(f: Payable, invoiceId: string, amount: number) {
+    const request = await f.db
+      .selectFrom("paymentRequest")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("purchaseInvoiceId", "=", invoiceId)
+      .executeTakeFirstOrThrow();
+    await updatePaymentRequest(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      requestId: request.id,
+      amount,
+      status: "Ready"
+    });
+    return request.id;
+  }
+
+  const glAccount = (id: string) => ({
+    field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
+    field_option_external_id: id
+  });
 
   test("an install that stored no setting still codes the bill to payables", async ({
     db,
@@ -622,6 +696,109 @@ describe("a push-only install's bill coding", () => {
     expect(await f.requestWarnings()).toEqual([
       expect.objectContaining({ entityId: request.id, status: "Warning" })
     ]);
+  });
+
+  // In push-only the options Ramp shows are the seat holder's, so a line
+  // carries that system's id for the account, read from its mappings.
+  test("codes the lines with the ids of the system that holds Ramp's seat", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const invoiceId = await postedInvoice(f);
+    for (const account of [f.account("grni"), f.account("supplies")]) {
+      await f.mapping.link("account", account, "rillet", `rillet-${account}`);
+    }
+    await askFor(f, invoiceId, 400);
+
+    expect(
+      await pushRampPaymentRequests(
+        pushOnly(f, { codeBillsFromInvoice: "true" }),
+        f.ramp,
+        "rillet"
+      )
+    ).toEqual({ sent: 1, failed: 0 });
+
+    expect(sentLines().toSorted((a, b) => b.amount - a.amount)).toEqual([
+      { amount: 360, coding: [glAccount(`rillet-${f.account("grni")}`)] },
+      { amount: 40, coding: [glAccount(`rillet-${f.account("supplies")}`)] }
+    ]);
+  });
+
+  // A draft is never updated, so a line Ramp would leave uncoded could not be
+  // put right after it is sent.
+  test("sends nothing for a request whose invoice books to an account the seat holder lacks, and names it", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const invoiceId = await postedInvoice(f);
+    await f.mapping.link(
+      "account",
+      f.account("grni"),
+      "rillet",
+      `rillet-${f.account("grni")}`
+    );
+    const requestId = await askFor(f, invoiceId, 400);
+
+    expect(
+      await pushRampPaymentRequests(
+        pushOnly(f, { codeBillsFromInvoice: "true" }),
+        f.ramp,
+        "rillet"
+      )
+    ).toEqual({ sent: 0, failed: 1 });
+
+    expect(draftsCreated()).toEqual([]);
+    expect((await f.status(requestId)).status).toBe("Ready");
+    const [warning] = await f.requestWarnings();
+    expect(warning?.errorMessage).toContain("Ramp has no match for supplies.");
+  });
+
+  // The other system booked the deposit as a prepayment from its own Ramp
+  // bill. The invoice's bills clear everything the invoice booked and release
+  // the deposit, so neither account is left holding it.
+  test("bills that pay an invoice after a deposit clear its lines and release the deposit", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    // A deposit of 100 on the order, paid in Ramp.
+    const depositRequest = await f.request({ purchaseOrderId: f.orderId }, 100);
+    api.bills = [f.paidBill(depositRequest.id, 10000)];
+    await syncRampBillPayments(f.ctx, f.ramp, undefined);
+    const { paymentId: depositId } = await f.status(depositRequest.id);
+    api.bills = [];
+
+    const invoiceId = await postedInvoice(f, { orderId: f.orderId });
+    await f.applyDeposit(invoiceId, depositId!, 100);
+    // The 900 left, in two requests.
+    await askFor(f, invoiceId, 450);
+    await f.request({ purchaseInvoiceId: invoiceId }, 450);
+
+    expect(
+      await pushRampPaymentRequests(
+        pushOnly(f, { codeBillsFromInvoice: "true" }),
+        f.ramp
+      )
+    ).toEqual({ sent: 2, failed: 0 });
+
+    const bills = draftsCreated().map(
+      (r) => (r.body as { line_items: { amount: number }[] }).line_items
+    );
+    expect(
+      bills.map((lines) => lines.reduce((sum, l) => sum + l.amount, 0))
+    ).toEqual([450, 450]);
+    const booked = new Map<string, number>();
+    for (const { amount, coding } of sentLines()) {
+      const id = coding[0]!.field_option_external_id;
+      booked.set(id, Math.round(((booked.get(id) ?? 0) + amount) * 100) / 100);
+    }
+    expect(Object.fromEntries(booked)).toEqual({
+      [f.account("grni")]: 900,
+      [f.account("supplies")]: 100,
+      [f.prepaymentAccount]: -100
+    });
   });
 });
 

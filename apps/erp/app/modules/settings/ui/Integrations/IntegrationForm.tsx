@@ -418,7 +418,10 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
  */
 function CardSelector({ setting }: { setting: IntegrationSetting }) {
   const [value, setValue] = useControlField<string>(setting.name);
-  const options = (setting.listOptions ?? []).map(normalizeOption);
+  const options = [
+    ...(setting.noneLabel ? [{ value: "", label: setting.noneLabel }] : []),
+    ...(setting.listOptions ?? [])
+  ].map(normalizeOption);
   const current = value == null ? "" : String(value);
 
   return (

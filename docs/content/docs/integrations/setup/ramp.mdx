@@ -28,8 +28,11 @@ asks which system that is.
   Carbon codes each draft bill to accounts payable. If your accounting system books
   payables from Ramp's bills, turn on **Code bills from the invoice** under **Bill
   coding**: each bill then carries the accounts the invoice posted to in Carbon,
-  such as inventory clearing. **Default coding** puts one value of your accounting
-  system's fields in Ramp, such as a department, on every line.
+  such as inventory clearing. A bill for an invoice a deposit was applied to also
+  takes that deposit back off supplier prepayments. Carbon holds back a bill with an
+  account your accounting system has no match for in Ramp, and names the account in
+  Sync Activity. **Default coding** puts one value of your accounting system's fields
+  in Ramp, such as a department, on every line; choose **None** to remove it.
 
 In both modes, Carbon sends purchase orders and draft bills to Ramp, and creates
 their vendors there. Two things to know:

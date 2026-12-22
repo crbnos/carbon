@@ -265,7 +265,8 @@ import {
   listRampDefaultCodingOptions,
   patchRampSettings,
   RAMP_BILL_CODING_SETTINGS,
-  rampOwnsCodingSurface
+  rampOwnsCodingSurface,
+  readRampSyncGate
 } from "@carbon/ee/ramp.server";
 import { resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
@@ -2719,14 +2720,15 @@ export async function clearCompanyIntegrationCache(
   const cacheKey = `integrations:${companyId}`;
 
   try {
-    // Clear both old and new key formats, and the OEE device lists: a new API
-    // key or environment can name different stations.
+    // Clear both old and new key formats, the OEE device lists and Ramp's
+    // field values: a new API key or environment can name different ones.
     await redis.del(
       cacheKey,
       `json:${cacheKey}`,
       ...getIntegrationIdsByRole("oee").map((integrationId) =>
         oeeDevicesCacheKey(companyId, integrationId)
-      )
+      ),
+      rampDefaultCodingCacheKey(companyId)
     );
   } catch (error) {
     logger.error("Redis cache invalidation error", { error });
@@ -10069,12 +10071,18 @@ export async function getProviderTaxRateOptions(
   }
 }
 
+// The settings page reloads on every Sync Activity filter, and the fields'
+// values change in the other system, not in Carbon: a short TTL keeps those
+// reloads off Ramp. A connection change clears it
+// (`clearCompanyIntegrationCache`). A failed read is never cached.
+const RAMP_DEFAULT_CODING_TTL_SECONDS = 60;
+
 /**
  * The choices of a push-only Ramp install's "Default coding" setting: the
- * values of the fields Ramp's accounting connection published, read from Ramp.
- * The saved value is always among them, so a failed read cannot clear it on
- * save. Empty for a provider-mode install or none, and on a failed read
- * (logged).
+ * values of the fields Ramp's accounting connection published, read from Ramp
+ * and cached for 60 seconds. The saved value is always among them, so a failed
+ * read cannot clear it on save. Empty for a provider-mode install or none, and
+ * on a failed read (logged).
  */
 export async function getRampDefaultCodingOptions(
   serviceRole: SupabaseClient<Database>,
@@ -10084,11 +10092,25 @@ export async function getRampDefaultCodingOptions(
   let saved: unknown;
   try {
     const ramp = await getRampIntegration(serviceRole, companyId);
-    if (!ramp || rampOwnsCodingSurface(ramp.metadata)) return [];
+    if (!ramp || rampOwnsCodingSurface(readRampSyncGate(ramp.metadata))) {
+      return [];
+    }
     saved = (ramp.metadata as Record<string, unknown>)[
       RAMP_BILL_CODING_SETTINGS.defaultCoding
     ];
-    options = await listRampDefaultCodingOptions(ramp.client);
+    const key = rampDefaultCodingCacheKey(companyId);
+    const cached = await redis.get(key);
+    if (cached) {
+      options = JSON.parse(cached) as typeof options;
+    } else {
+      options = await listRampDefaultCodingOptions(ramp.client);
+      await redis.set(
+        key,
+        JSON.stringify(options),
+        "EX",
+        RAMP_DEFAULT_CODING_TTL_SECONDS
+      );
+    }
   } catch (err) {
     getLogger("erp", "settings", "ramp").error(
       "Failed to load the Ramp field options for bill coding",
@@ -11562,3 +11584,7 @@ export function pickXeroConnection(
  */
 export const oeeDevicesCacheKey = (companyId: string, integrationId: string) =>
   `oee-devices:${companyId}:${integrationId}`;
+
+/** The Redis key of a company's cached Ramp "Default coding" choices. */
+const rampDefaultCodingCacheKey = (companyId: string) =>
+  `ramp-default-coding:${companyId}`;

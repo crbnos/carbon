@@ -15,7 +15,8 @@
  * company turns them on:
  *
  * - `codeBillsFromInvoice`: the bill carries the invoice's posted journal,
- *   less its payables line, scaled to the request.
+ *   less its payables line, and a negative line for the deposits applied to
+ *   it, so a request's bills together clear what the invoice booked.
  * - `billDefaultCoding`: one option of the holder's own fields in Ramp (a
  *   department, say) put on every line that does not already select that field.
  */
@@ -28,7 +29,17 @@ import {
   buildLineCodingSelections,
   type RampCodingWriteSelection
 } from "./coding";
-import { resolveRampMode } from "./modes";
+import {
+  decodeRampDefaultCoding,
+  encodeRampDefaultCoding
+} from "./default-coding";
+import { readRampSyncGate } from "./models";
+import { rampOwnsCodingSurface } from "./modes";
+
+export {
+  decodeRampDefaultCoding,
+  encodeRampDefaultCoding
+} from "./default-coding";
 
 /** What the two push-only settings ask of a request's bill. */
 export type RampBillCoding = {
@@ -47,40 +58,6 @@ export const RAMP_BILL_CODING_SETTINGS = {
   defaultCoding: "billDefaultCoding"
 } as const;
 
-/** The setting value naming one option of one Ramp field. */
-export function encodeRampDefaultCoding(
-  selection: RampCodingWriteSelection
-): string {
-  return JSON.stringify([
-    selection.field_external_id,
-    selection.field_option_external_id
-  ]);
-}
-
-/** The option a stored setting value names, or null for a blank or unreadable one. */
-export function decodeRampDefaultCoding(
-  value: unknown
-): RampCodingWriteSelection | null {
-  if (typeof value !== "string" || value.trim() === "") return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    return null;
-  }
-  if (
-    !Array.isArray(parsed) ||
-    parsed.length !== 2 ||
-    parsed.some((part) => typeof part !== "string" || part === "")
-  ) {
-    return null;
-  }
-  return {
-    field_external_id: parsed[0] as string,
-    field_option_external_id: parsed[1] as string
-  };
-}
-
 /**
  * The bill coding a stored Ramp install asks for.
  *
@@ -89,18 +66,8 @@ export function decodeRampDefaultCoding(
  * value is off, so an install that predates the settings sends what it sent.
  */
 export function readRampBillCoding(raw: unknown): RampBillCoding {
+  if (rampOwnsCodingSurface(readRampSyncGate(raw))) return RAMP_BILL_CODING_OFF;
   const stored = (raw ?? {}) as Record<string, unknown>;
-  const syncMode = stored.syncMode;
-  if (
-    resolveRampMode({
-      syncMode:
-        syncMode === "provider" || syncMode === "push-only"
-          ? syncMode
-          : undefined
-    }) !== "push-only"
-  ) {
-    return RAMP_BILL_CODING_OFF;
-  }
   const fromInvoice = stored[RAMP_BILL_CODING_SETTINGS.fromInvoice];
   const selection = decodeRampDefaultCoding(
     stored[RAMP_BILL_CODING_SETTINGS.defaultCoding]
@@ -129,14 +96,87 @@ type RampDraftBillLine = {
   accounting_field_selections: RampCodingWriteSelection[];
 };
 
+/** What an invoice request's bill is coded from when the install codes bills from the invoice. */
+export type RampInvoiceCoding = {
+  /** The invoice's posted journal less its payables line, in document currency. */
+  lines: SpendBillLine[];
+  decimalPlaces: number;
+  /**
+   * The deposits applied to the invoice. The other system booked each as a
+   * supplier prepayment from its own Ramp bill, so the invoice's bills release
+   * them there.
+   */
+  prepayment: { amount: number; accountId: string | null };
+  /** What the invoice's requests numbered before this one ask for, cancelled ones aside. */
+  requestedBefore: number;
+};
+
+export type RampRequestBill = {
+  lineItems: RampDraftBillLine[];
+  /**
+   * The account of each line Ramp would receive uncoded: none in the system
+   * holding Ramp's seat matches it. Null for a line with no account.
+   */
+  uncodedAccountIds: Array<string | null>;
+};
+
+export const RAMP_DEPOSITS_APPLIED_MEMO = "Deposits applied";
+
+/**
+ * The share of an invoice's coded lines one request pays.
+ *
+ * Allocated cumulatively: the share of everything requested through this
+ * request, less the share of what the earlier requests asked for. Requests
+ * that together pay the invoice book its lines exactly, where rounding each
+ * request on its own would drift by a cent per line per request.
+ */
+function invoiceRequestLines(
+  invoice: RampInvoiceCoding,
+  amount: number
+): SpendBillLine[] {
+  const { lines, decimalPlaces, prepayment, requestedBefore } = invoice;
+  if (lines.length === 0) {
+    throw new Error(
+      "The invoice's posted journal has no lines to code the bill with"
+    );
+  }
+  const coded: SpendBillLine[] =
+    round(prepayment.amount, decimalPlaces) > 0
+      ? [
+          ...lines,
+          {
+            memo: RAMP_DEPOSITS_APPLIED_MEMO,
+            amount: -prepayment.amount,
+            accountId: prepayment.accountId,
+            costCenterId: null,
+            projectId: null
+          }
+        ]
+      : lines;
+  const before = scaleLinesToTotal(coded, requestedBefore, decimalPlaces);
+  const through = scaleLinesToTotal(
+    coded,
+    requestedBefore + amount,
+    decimalPlaces
+  );
+  return coded
+    .map((line, index) => ({
+      ...line,
+      amount: round(
+        through[index]!.amount - before[index]!.amount,
+        decimalPlaces
+      )
+    }))
+    .filter((line) => line.amount !== 0);
+}
+
 /**
  * The lines of one request's draft bill.
  *
- * With `invoiceLines`, the invoice's costed lines scaled to the request: a
- * request for part of an invoice books that share of each line, and the lines
- * add up to the request exactly. A line the scaling leaves at zero is dropped.
- * Without them, one line for the request coded to `accountId` (payables or
- * prepayment).
+ * With `invoice`, the request's share of the invoice's costed lines and of its
+ * applied deposits (see `invoiceRequestLines`). A line the share leaves at
+ * zero is dropped. Without it, one line for the request coded to `accountId`
+ * (payables or prepayment).
  */
 export function buildRequestBillLines(args: {
   request: {
@@ -144,46 +184,39 @@ export function buildRequestBillLines(args: {
     description: string | null;
     accountId: string | null;
   };
-  invoiceLines: { lines: SpendBillLine[]; decimalPlaces: number } | null;
+  invoice: RampInvoiceCoding | null;
   pushed: SpendPushedCoding;
   defaults: readonly RampCodingWriteSelection[];
-}): RampDraftBillLine[] {
-  const { request, invoiceLines, pushed, defaults } = args;
-  if (!invoiceLines) {
-    return [
-      {
-        memo: request.description ?? undefined,
-        amount: request.amount,
-        accounting_field_selections: withDefaultCoding(
-          buildLineCodingSelections(
-            {
-              accountId: request.accountId,
-              costCenterId: null,
-              projectId: null
-            },
-            pushed
-          ),
-          defaults
-        )
-      }
-    ];
+}): RampRequestBill {
+  const { request, invoice, pushed, defaults } = args;
+  const lines: SpendBillLine[] = invoice
+    ? invoiceRequestLines(invoice, request.amount)
+    : [
+        {
+          memo: request.description ?? undefined,
+          amount: request.amount,
+          accountId: request.accountId,
+          costCenterId: null,
+          projectId: null
+        }
+      ];
+  const uncoded = new Set<string | null>();
+  for (const line of lines) {
+    if (!line.accountId || !pushed.pushedAccountIds.has(line.accountId)) {
+      uncoded.add(line.accountId);
+    }
   }
-  const { lines, decimalPlaces } = invoiceLines;
-  if (lines.length === 0) {
-    throw new Error(
-      "The invoice's posted journal has no lines to code the bill with"
-    );
-  }
-  return scaleLinesToTotal(lines, request.amount, decimalPlaces)
-    .filter((line) => round(line.amount, decimalPlaces) !== 0)
-    .map((line) => ({
+  return {
+    lineItems: lines.map((line) => ({
       memo: line.memo,
       amount: line.amount,
       accounting_field_selections: withDefaultCoding(
         buildLineCodingSelections(line, pushed),
         defaults
       )
-    }));
+    })),
+    uncodedAccountIds: [...uncoded]
+  };
 }
 
 const RAMP_DEFAULT_CODING_MAX_OPTIONS = 200;
@@ -196,7 +229,9 @@ type FieldLister = Pick<
 /**
  * Every option the `billDefaultCoding` setting can name: each visible option
  * of each active single-choice field the holder of Ramp's connection published,
- * labelled `Field: option`. Ramp's own account field is not among them.
+ * labelled `Field: option`. Ramp's own account field is not among them, nor a
+ * field set on the bill only (`is_splittable: false`), which a line cannot
+ * carry.
  *
  * A field with more than {@link RAMP_DEFAULT_CODING_MAX_OPTIONS} options is
  * left out: a list cut short would offer some of its values and not others.
@@ -207,12 +242,16 @@ export async function listRampDefaultCodingOptions(
   const fields: Array<{ id: string; rampId: string; name: string }> = [];
   for await (const page of client.listAccountingFields()) {
     for (const field of page) {
-      const inputType = (field as { input_type?: unknown }).input_type;
+      const { input_type: inputType, is_splittable: isSplittable } = field as {
+        input_type?: unknown;
+        is_splittable?: unknown;
+      };
       if (
         !field.id ||
         !field.ramp_id ||
         field.is_active === false ||
-        inputType !== "SINGLE_CHOICE"
+        inputType !== "SINGLE_CHOICE" ||
+        isSplittable === false
       ) {
         continue;
       }

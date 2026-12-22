@@ -2,14 +2,17 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { round } from "@carbon/database/precision";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildRequestBillLines,
   encodeRampDefaultCoding,
   listRampDefaultCodingOptions,
   RAMP_BILL_CODING_OFF,
+  RAMP_DEPOSITS_APPLIED_MEMO,
   RAMP_GL_ACCOUNT_FIELD_ID,
   RampClient,
+  type RampInvoiceCoding,
   readRampBillCoding
 } from "../index";
 
@@ -18,6 +21,7 @@ const pushed = {
   pushedAccountIds: new Map([
     ["payables", "ext-2000"],
     ["clearing", "ext-2100"],
+    ["prepayments", "ext-1400"],
     ["freight", "ext-5100"]
   ]),
   pushedCostCenterIds: new Map<string, string>(),
@@ -86,6 +90,18 @@ describe("readRampBillCoding", () => {
 });
 
 describe("buildRequestBillLines", () => {
+  /** An invoice to code from: no deposit, no earlier request. */
+  const invoice = (
+    lines: ReturnType<typeof line>[],
+    overrides: Partial<RampInvoiceCoding> = {}
+  ): RampInvoiceCoding => ({
+    lines,
+    decimalPlaces: 2,
+    prepayment: { amount: 0, accountId: "prepayments" },
+    requestedBefore: 0,
+    ...overrides
+  });
+
   it("codes a request without its invoice's lines to the account it names", () => {
     expect(
       buildRequestBillLines({
@@ -94,17 +110,20 @@ describe("buildRequestBillLines", () => {
           description: "first half",
           accountId: "payables"
         },
-        invoiceLines: null,
+        invoice: null,
         pushed,
         defaults: [manufacturing]
       })
-    ).toEqual([
-      {
-        memo: "first half",
-        amount: 400,
-        accounting_field_selections: [account("ext-2000"), manufacturing]
-      }
-    ]);
+    ).toEqual({
+      lineItems: [
+        {
+          memo: "first half",
+          amount: 400,
+          accounting_field_selections: [account("ext-2000"), manufacturing]
+        }
+      ],
+      uncodedAccountIds: []
+    });
   });
 
   it("books a request's share of each invoice line, coded to that line's account", () => {
@@ -113,13 +132,13 @@ describe("buildRequestBillLines", () => {
     expect(
       buildRequestBillLines({
         request: { amount: 400, description: null, accountId: "payables" },
-        invoiceLines: {
-          decimalPlaces: 2,
-          lines: [line("clearing", 900, "Bracket"), line("freight", 100)]
-        },
+        invoice: invoice([
+          line("clearing", 900, "Bracket"),
+          line("freight", 100)
+        ]),
         pushed,
         defaults: [manufacturing]
-      })
+      }).lineItems
     ).toEqual([
       {
         memo: "Bracket",
@@ -134,36 +153,107 @@ describe("buildRequestBillLines", () => {
     ]);
   });
 
+  it("releases the deposits applied to the invoice from the prepayment account", () => {
+    // Invoice of 1,000 with a 100 deposit applied: the request is for the 900
+    // left. The other system booked the deposit as a prepayment, so the bill
+    // clears the whole 900 + 100 and takes the 100 back off prepayments.
+    expect(
+      buildRequestBillLines({
+        request: { amount: 900, description: null, accountId: "payables" },
+        invoice: invoice([line("clearing", 900), line("freight", 100)], {
+          prepayment: { amount: 100, accountId: "prepayments" }
+        }),
+        pushed,
+        defaults: []
+      }).lineItems
+    ).toEqual([
+      {
+        memo: undefined,
+        amount: 900,
+        accounting_field_selections: [account("ext-2100")]
+      },
+      {
+        memo: undefined,
+        amount: 100,
+        accounting_field_selections: [account("ext-5100")]
+      },
+      {
+        memo: RAMP_DEPOSITS_APPLIED_MEMO,
+        amount: -100,
+        accounting_field_selections: [account("ext-1400")]
+      }
+    ]);
+  });
+
+  it("books exactly the invoice's lines across the requests that pay it", () => {
+    // Invoice of 100 as 33.33 + 33.33 + 33.34, paid in four requests of 25.
+    // Each request rounded alone books 8.33 + 8.33 + 8.34, which over four
+    // requests is 33.32 + 33.32 + 33.36.
+    const lines = [
+      line("clearing", 33.33),
+      line("freight", 33.33),
+      line("payables", 33.34)
+    ];
+    const bills = [0, 25, 50, 75].map(
+      (requestedBefore) =>
+        buildRequestBillLines({
+          request: { amount: 25, description: null, accountId: "payables" },
+          invoice: invoice(lines, { requestedBefore }),
+          pushed,
+          defaults: []
+        }).lineItems
+    );
+    for (const bill of bills) {
+      expect(
+        round(
+          bill.reduce((sum, l) => sum + l.amount, 0),
+          2
+        )
+      ).toBe(25);
+    }
+    const booked = (optionId: string) =>
+      round(
+        bills
+          .flat()
+          .filter(
+            (l) =>
+              l.accounting_field_selections[0]?.field_option_external_id ===
+              optionId
+          )
+          .reduce((sum, l) => sum + l.amount, 0),
+        2
+      );
+    expect([
+      booked("ext-2100"),
+      booked("ext-5100"),
+      booked("ext-2000")
+    ]).toEqual([33.33, 33.33, 33.34]);
+  });
+
   it("adds up to the request to the cent", () => {
     // 100 of 1,000 is 33.333 + 33.333 + 33.334: the cent left over goes to
     // the line with the largest remainder.
-    const lines = buildRequestBillLines({
+    const { lineItems } = buildRequestBillLines({
       request: { amount: 100, description: null, accountId: "payables" },
-      invoiceLines: {
-        decimalPlaces: 2,
-        lines: [
-          line("clearing", 333.33),
-          line("clearing", 333.33),
-          line("clearing", 333.34)
-        ]
-      },
+      invoice: invoice([
+        line("clearing", 333.33),
+        line("clearing", 333.33),
+        line("clearing", 333.34)
+      ]),
       pushed,
       defaults: []
     });
-    expect(lines.map((l) => l.amount)).toEqual([33.33, 33.33, 33.34]);
+    expect(lineItems.map((l) => l.amount)).toEqual([33.33, 33.33, 33.34]);
   });
 
   it("drops a line whose share rounds to nothing", () => {
-    const lines = buildRequestBillLines({
+    const { lineItems } = buildRequestBillLines({
       request: { amount: 1, description: null, accountId: "payables" },
-      invoiceLines: {
-        decimalPlaces: 2,
-        lines: [line("clearing", 1000), line("freight", 0.01)]
-      },
+      invoice: invoice([line("clearing", 1000), line("freight", 0.01)]),
       pushed,
       defaults: []
     });
-    expect(lines).toEqual([
+    expect(lineItems).toEqual([
       {
         memo: undefined,
         amount: 1,
@@ -172,14 +262,37 @@ describe("buildRequestBillLines", () => {
     ]);
   });
 
+  it("names each account Ramp would receive uncoded", () => {
+    // Ramp leaves a line uncoded when the other system has no such account,
+    // and a deposit with no prepayment account set has no account at all.
+    const bill = buildRequestBillLines({
+      request: { amount: 900, description: null, accountId: "payables" },
+      invoice: invoice(
+        [line("clearing", 600), line("tooling", 300), line("tooling", 100)],
+        { prepayment: { amount: 100, accountId: null } }
+      ),
+      pushed,
+      defaults: []
+    });
+    expect(bill.uncodedAccountIds).toEqual(["tooling", null]);
+    expect(bill.lineItems.map((l) => l.accounting_field_selections)).toEqual([
+      [account("ext-2100")],
+      [],
+      [],
+      []
+    ]);
+  });
+
   it("leaves a field a line already selects to the line", () => {
     const sameField = {
       field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
       field_option_external_id: "ext-9999"
     };
-    const [only] = buildRequestBillLines({
+    const {
+      lineItems: [only]
+    } = buildRequestBillLines({
       request: { amount: 10, description: null, accountId: "payables" },
-      invoiceLines: null,
+      invoice: null,
       pushed,
       defaults: [sameField]
     });
@@ -190,7 +303,7 @@ describe("buildRequestBillLines", () => {
     expect(() =>
       buildRequestBillLines({
         request: { amount: 10, description: null, accountId: "payables" },
-        invoiceLines: { decimalPlaces: 2, lines: [] },
+        invoice: invoice([]),
         pushed,
         defaults: []
       })
@@ -228,7 +341,7 @@ describe("listRampDefaultCodingOptions", () => {
     });
   }
 
-  it("offers each visible value of the other system's single-choice fields", async () => {
+  it("offers each visible value of the other system's single-choice line fields", async () => {
     const ramp = stubRamp(
       [
         {
@@ -249,6 +362,14 @@ describe("listRampDefaultCodingOptions", () => {
           name: "Old",
           input_type: "SINGLE_CHOICE",
           is_active: false
+        },
+        // Set on the bill only: a line cannot carry it.
+        {
+          id: "terms",
+          ramp_id: "r-terms",
+          name: "Payment Term",
+          input_type: "SINGLE_CHOICE",
+          is_splittable: false
         }
       ],
       {
@@ -257,7 +378,8 @@ describe("listRampDefaultCodingOptions", () => {
           { id: "ga", value: "G&A" },
           { id: "gone", value: "Retired", visibility: "HIDDEN" }
         ],
-        "r-old": [{ id: "x", value: "X" }]
+        "r-old": [{ id: "x", value: "X" }],
+        "r-terms": [{ id: "net30", value: "Net 30" }]
       }
     );
     expect(await listRampDefaultCodingOptions(ramp)).toEqual([
