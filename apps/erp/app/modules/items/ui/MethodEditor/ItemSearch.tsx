@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useLoaderQuery } from "@carbon/query";
 import {
   Command,
@@ -16,7 +18,8 @@ import {
   FormLabel,
   Modal,
   ModalContent,
-  ModalTitle
+  ModalTitle,
+  toast
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -26,6 +29,9 @@ import {
   useDeferredValue,
   useState
 } from "react";
+import { LuCirclePlus } from "react-icons/lu";
+import { useDrawerItem, usePermissions, useUser } from "~/hooks";
+import PartForm from "~/modules/items/ui/Parts/PartForm";
 import type { loader as itemSearchLoader } from "~/routes/api+/items.search";
 import { path } from "~/utils/path";
 import { useLabels, useMethodEditorStore } from "./state/hooks";
@@ -38,7 +44,13 @@ export type SearchedItem = {
   unitOfMeasureCode: string | null;
   itemTrackingType: string | null;
   looseKit: boolean;
+  /** The item's default source: what a new line's Source starts as. */
+  defaultMethodType?: string | null;
 };
+
+/** The columns a picked item carries, as the search returns them. */
+const SEARCHED_ITEM_COLUMNS =
+  "id, readableIdWithRevision, name, type, unitOfMeasureCode, itemTrackingType, looseKit, defaultMethodType";
 
 export const PART_TYPES = ["Part", "Material", "Consumable"] as const;
 export const TOOL_TYPES = ["Tool"] as const;
@@ -72,12 +84,15 @@ export function ItemSearchDialog({
   open,
   title,
   types,
+  excludeIds,
   onPick,
   onClose
 }: {
   open: boolean;
   title: string;
   types: readonly string[];
+  /** Items never listed: the item the method makes. */
+  excludeIds?: readonly string[];
   onPick: (item: SearchedItem) => void;
   onClose: () => void;
 }) {
@@ -88,32 +103,57 @@ export function ItemSearchDialog({
         className="overflow-hidden p-0"
       >
         <ModalTitle className="sr-only">{title}</ModalTitle>
-        {open && <ItemResults title={title} types={types} onPick={onPick} />}
+        {open && (
+          <ItemResults
+            title={title}
+            types={types}
+            excludeIds={excludeIds}
+            onPick={onPick}
+          />
+        )}
       </ModalContent>
     </Modal>
   );
 }
 
-/** The search list alone, for a palette that owns its own dialog. */
+/**
+ * The search list alone, for a palette that owns its own dialog. With text
+ * typed and leave to create parts, it offers a new part named by the text: once
+ * saved, it is picked as any other.
+ */
 export function ItemResults({
   title,
   types,
+  excludeIds,
   onPick
 }: {
   title: string;
   types: readonly string[];
+  /** Items never listed: the item the method makes. */
+  excludeIds?: readonly string[];
   onPick: (item: SearchedItem) => void;
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
   const changeNoticeId = useContext(ChangeNoticeContext);
+  const { carbon } = useCarbon();
+  const companyId = useUser().company.id;
+  const permissions = usePermissions();
+  const newPart = useDrawerItem<string>();
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query.trim());
   const result = useLoaderQuery<typeof itemSearchLoader>(
     path.to.api.itemSearch({ q, types: [...types], limit: 20, changeNoticeId }),
     { keepPreviousData: true }
   );
-  const items = result.data?.data ?? [];
+  const items = (result.data?.data ?? []).filter(
+    (item) => !excludeIds?.includes(item.id)
+  );
+  const name = query.trim();
+  const canCreate =
+    !!name &&
+    types.includes("Part") &&
+    permissions.has(Permissions.Parts.Parts.Create);
 
   const pick = (item: SearchedItem) => {
     store.getState().addLabels({
@@ -130,47 +170,107 @@ export function ItemResults({
     onPick(item);
   };
 
+  /** The part just saved, read back and picked as a search result would be. */
+  const pickCreated = async (id: string) => {
+    if (!carbon) return;
+    const created = await carbon
+      .from("item")
+      .select(SEARCHED_ITEM_COLUMNS)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (created.error || !created.data) {
+      toast.error(
+        t`The new part was saved, but could not be added. Search for it.`
+      );
+      return;
+    }
+    pick(created.data);
+  };
+
   return (
-    // The server ranks and filters; cmdk's own filter would hide its matches.
-    <Command shouldFilter={false}>
-      <CommandInput
-        aria-label={title}
-        placeholder={t`Search by id or name`}
-        value={query}
-        onValueChange={setQuery}
-      />
-      <CommandList>
-        {result.isPending ? (
-          <CommandLoading>{t`Searching…`}</CommandLoading>
-        ) : result.error ? (
-          <CommandEmpty>{t`The search failed. Try again.`}</CommandEmpty>
-        ) : (
-          <CommandEmpty>{t`No item matches`}</CommandEmpty>
-        )}
-        <CommandGroup>
-          {items.map((item) => (
-            <CommandItem
-              key={item.id}
-              value={item.id}
-              aria-label={[item.readableIdWithRevision, item.name]
-                .filter(Boolean)
-                .join(" ")}
-              onSelect={() => pick(item)}
-            >
-              <span className="w-40 shrink-0 truncate font-medium whitespace-nowrap">
-                {item.readableIdWithRevision}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                {item.name}
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {item.type}
-              </span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
+    <>
+      {/* The server ranks and filters; cmdk's own filter would hide its matches. */}
+      <Command shouldFilter={false}>
+        <CommandInput
+          aria-label={title}
+          placeholder={t`Search by id or name`}
+          value={query}
+          onValueChange={setQuery}
+        />
+        <CommandList>
+          {result.isPending ? (
+            <CommandLoading>{t`Searching…`}</CommandLoading>
+          ) : result.error ? (
+            <CommandEmpty>{t`The search failed. Try again.`}</CommandEmpty>
+          ) : (
+            <CommandEmpty>{t`No item matches`}</CommandEmpty>
+          )}
+          <CommandGroup>
+            {items.map((item) => (
+              <CommandItem
+                key={item.id}
+                value={item.id}
+                aria-label={[item.readableIdWithRevision, item.name]
+                  .filter(Boolean)
+                  .join(" ")}
+                onSelect={() => pick(item)}
+              >
+                <span className="w-40 shrink-0 truncate font-medium whitespace-nowrap">
+                  {item.readableIdWithRevision}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {item.name}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {item.type}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          {canCreate && (
+            <CommandGroup>
+              <CommandItem
+                value="__create-part"
+                onSelect={() => newPart.open(name)}
+              >
+                <LuCirclePlus className="size-4" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">
+                  {t`Create part "${name}"…`}
+                </span>
+              </CommandItem>
+            </CommandGroup>
+          )}
+        </CommandList>
+      </Command>
+      {/* Outside the list, so the form's keys never reach it. */}
+      {newPart.item !== null && (
+        <PartForm
+          key={newPart.key}
+          open={newPart.isOpen}
+          type="modal"
+          onCreated={(id) => void pickCreated(id)}
+          onClose={() => {
+            newPart.close();
+            newPart.afterClose();
+          }}
+          initialValues={{
+            id: "",
+            revision: "0",
+            name: newPart.item,
+            description: "",
+            itemTrackingType: "Inventory",
+            replenishmentSystem: "Make",
+            unitOfMeasureCode: "EA",
+            defaultMethodType: "Make to Order",
+            unitCost: 0,
+            lotSize: 0,
+            shelfLifeCalculateFromBom: false,
+            tags: []
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -179,12 +279,15 @@ export function ItemSearchButton({
   value,
   label,
   types,
+  excludeIds,
   isDisabled,
   onPick
 }: {
   value: string | null;
   label: string;
   types: readonly string[];
+  /** Items never listed: the item the method makes. */
+  excludeIds?: readonly string[];
   isDisabled: boolean;
   onPick: (item: SearchedItem) => void;
 }) {
@@ -217,6 +320,7 @@ export function ItemSearchButton({
         open={open}
         title={label}
         types={types}
+        excludeIds={excludeIds}
         onClose={() => setOpen(false)}
         onPick={(picked) => {
           setOpen(false);

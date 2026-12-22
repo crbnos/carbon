@@ -245,17 +245,17 @@ const HANDLES: Partial<Record<FlowEdge["kind"], Handles>> = {
   use: { sourceHandle: "up", targetHandle: "above" }
 };
 
-/** The warnings a box shows: its operation's, its step's or its correction's. */
-function warningTarget(node: FlowNode): string | null {
+/** The warnings a box shows: its operation's, its steps' or its correction's. */
+function warningTargets(node: FlowNode): string[] {
   switch (node.kind) {
     case "operation":
-      return node.operation.key;
+      return [node.operation.key];
     case "decision":
-      return node.stepKey;
+      return node.steps.map(({ step }) => step.key);
     case "correction":
-      return `correction:${node.correction.id}`;
+      return [`correction:${node.correction.id}`];
     default:
-      return null;
+      return [];
   }
 }
 
@@ -270,6 +270,12 @@ function toReactFlow(
     if (list) list.push(warning.code);
     else codesOf.set(warning.target, [warning.code]);
   }
+  const codesOfNode = (node: FlowNode) => {
+    const targets = warningTargets(node);
+    if (targets.length === 1) return codesOf.get(targets[0]!) ?? NO_WARNINGS;
+    const codes = targets.flatMap((target) => codesOf.get(target) ?? []);
+    return codes.length > 0 ? [...new Set(codes)] : NO_WARNINGS;
+  };
   const tops = laneTops(layout.nodes);
   const shift = joinShift(layout.nodes);
   const position = new Map<string, { x: number; y: number }>();
@@ -284,7 +290,7 @@ function toReactFlow(
     position: position.get(node.id)!,
     data: {
       node,
-      warnings: codesOf.get(warningTarget(node) ?? "") ?? NO_WARNINGS,
+      warnings: codesOfNode(node),
       ...callbacks
     } satisfies FlowNodeData,
     selectable: false,

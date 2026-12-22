@@ -183,6 +183,28 @@ describe("layoutMethodFlow", () => {
     expect(result.nodes.some((n) => n.kind === "join")).toBe(false);
   });
 
+  // An item method's trigger names its step by key, not by the row's id.
+  it("labels a result arrow from triggers that name their step by key", () => {
+    const { operations, step } = torque();
+    const result = layout({
+      operations,
+      corrections: [
+        correction("retorque", {
+          triggers: [
+            { stepId: step.key, listValue: "Loose", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(edgesOf(result, "result")).toEqual([
+      {
+        source: "decision:step:torque",
+        target: "correction:retorque",
+        label: { result: "list", value: "Loose" }
+      }
+    ]);
+  });
+
   it("draws a decision point with one result edge per correction and an other edge", () => {
     const { operations, step } = torque();
     const result = layout({
@@ -572,6 +594,75 @@ describe("layoutMethodFlow", () => {
     });
     expect(edgesOf(result, "use")).toEqual([
       { source: "op:operation:op10", target: "op:operation:op30", label: null }
+    ]);
+  });
+
+  // Op 4 measures the blade speed and listens for noise: either sends the fan
+  // to the same correction.
+  it("gives an operation whose steps both lead to a correction one decision point, one Other results arrow and one result arrow", () => {
+    const speed = {
+      key: "step:speed" as RowKey,
+      id: "speed",
+      name: "Measure blade speed at full power",
+      type: "Measurement" as const,
+      listValues: [],
+      minValue: 1100,
+      maxValue: 1300,
+      unitOfMeasureCode: "rpm"
+    };
+    const noise = { ...listStep("noise"), listValues: ["Quiet", "Noisy"] };
+    const result = layout({
+      operations: [op("op30"), op("op40", { steps: [speed, noise] })],
+      corrections: [
+        correction("balance", {
+          maxAttempts: 2,
+          triggers: [
+            {
+              stepId: "speed",
+              listValue: null,
+              measurementCondition: "Above Maximum"
+            },
+            { stepId: "noise", listValue: "Noisy", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+
+    const decisions = result.nodes.filter((n) => n.kind === "decision");
+    expect(decisions.map((n) => n.id)).toEqual(["decision:step:speed"]);
+    expect(
+      decisions.flatMap((n) =>
+        n.kind === "decision" ? n.steps.map(({ step }) => step.name) : []
+      )
+    ).toEqual(["Measure blade speed at full power", "noise"]);
+    expect(edgesOf(result, "other")).toEqual([
+      {
+        source: "decision:step:speed",
+        target: "end:done",
+        label: { other: true }
+      }
+    ]);
+    expect(edgesOf(result, "result")).toEqual([
+      {
+        source: "decision:step:speed",
+        target: "correction:balance",
+        label: {
+          results: [{ result: "list", value: "Noisy" }, { result: "above" }]
+        }
+      }
+    ]);
+    expect(edgesOf(result, "exit")).toHaveLength(1);
+    // No two boxes, and so none of their labels, share a place.
+    const places = result.nodes.map((n) => `${n.column}:${n.lane}:${n.slot}`);
+    expect(new Set(places).size).toBe(places.length);
+    // The correction's card still names each step that leads to it.
+    const card = result.nodes.find((n) => n.id === "correction:balance");
+    expect(card?.kind === "correction" && card.triggers).toEqual([
+      {
+        stepName: "Measure blade speed at full power",
+        label: { result: "above" }
+      },
+      { stepName: "noise", label: { result: "list", value: "Noisy" } }
     ]);
   });
 

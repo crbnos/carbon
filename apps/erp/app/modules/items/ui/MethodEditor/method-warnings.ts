@@ -94,6 +94,10 @@ export function methodWarnings(
       for (const trigger of liveTriggers(model, step))
         reached.add(trigger.correction);
 
+  const operations = (
+    model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS
+  ).filter((op) => !isGone(model, op));
+
   for (const w of methodFlowWarnings(flow)) {
     // The model says which of its corrections are reached, edits included.
     if (
@@ -101,6 +105,9 @@ export function methodWarnings(
       model.rows.has(w.target as RowKey)
     )
       continue;
+    // A method with no operations issues its parts as a whole, as a kit's
+    // own method does: no part is missing an operation.
+    if (w.code === "part-no-operation" && operations.length === 0) continue;
     push(w.code, w.target);
   }
   for (const correction of corrections)
@@ -111,9 +118,6 @@ export function methodWarnings(
 
   // Parts on the method, kit contents and tools: what a step's text may name.
   const onMethod = new Set<string>();
-  const operations = (
-    model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS
-  ).filter((op) => !isGone(model, op));
 
   for (const group of buildMaterialsList(model, head))
     for (const row of group.rows) {

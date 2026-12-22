@@ -149,6 +149,14 @@ export function changeStory(groups: readonly ReviewGroup[]): ChangeStory {
   return { order, groups: story, counts };
 }
 
+/**
+ * PURE. How many changes a story tells: the sum of its counts by kind, so a
+ * total beside the counts always agrees with them.
+ */
+export function storyChangeCount(story: Pick<ChangeStory, "counts">): number {
+  return Object.values(story.counts).reduce((sum, n) => sum + n, 0);
+}
+
 function orderChanges(numbers: OperationNumber[]): OrderChange[] {
   if (numbers.length === 0) return [];
   if (numbers.length === 2 && traded(numbers[0]!, numbers[1]!)) {

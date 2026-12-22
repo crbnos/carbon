@@ -45,11 +45,15 @@ export type FlowNode =
   | ({
       kind: "decision";
       id: string;
-      stepKey: RowKey;
-      stepName: string;
-      /** The step it decides on, and where each result leads, for its hover card. */
-      step: FlowStep;
-      results: { label: FlowEdgeLabel; correction: string }[];
+      /**
+       * The operation's steps whose results lead to a correction, in step
+       * order: one point per operation, so its arrows and labels never stack
+       * on another's. Each with where its results lead, for the hover card.
+       */
+      steps: {
+        step: FlowStep;
+        results: { label: FlowEdgeLabel; correction: string }[];
+      }[];
     } & FlowPlace)
   | ({ kind: "join"; id: string } & FlowPlace)
   | ({
@@ -74,7 +78,9 @@ export type FlowEdgeLabel =
   | { back: { label: string; attempts: number | null } }
   | { attempts: number }
   | { reject: true }
-  | { quantity: number };
+  | { quantity: number }
+  /** Results of different kinds on one arrow (a list value and a limit). */
+  | { results: FlowEdgeLabel[] };
 
 export type FlowEdge = {
   id: string;
@@ -114,18 +120,39 @@ function triggerLabel(
     : { result: "above" };
 }
 
-/** One arrow per result and path: several values share it, joined. */
+/**
+ * One arrow per result and path: several list values share it, joined, and a
+ * measurement below and above its limits reads as outside them. Results of
+ * both kinds (from two steps of one operation) list both.
+ */
 function mergeLabels(labels: FlowEdgeLabel[]): FlowEdgeLabel {
-  const values = labels.flatMap((label) =>
-    "result" in label && label.result === "list" ? [label.value] : []
+  const flat = labels.flatMap((label) =>
+    "results" in label ? label.results : [label]
   );
-  if (values.length > 1) return { result: "list", value: values.join(", ") };
+  const values = [
+    ...new Set(
+      flat.flatMap((label) =>
+        "result" in label && label.result === "list" ? [label.value] : []
+      )
+    )
+  ];
   const measured = new Set(
-    labels.flatMap((label) => ("result" in label ? [label.result] : []))
+    flat.flatMap((label) =>
+      "result" in label && label.result !== "list" ? [label.result] : []
+    )
   );
-  if (measured.has("below") && measured.has("above"))
-    return { result: "outside" };
-  return labels[0] ?? { result: "outside" };
+  const parts: FlowEdgeLabel[] = [];
+  if (values.length > 0)
+    parts.push({ result: "list", value: values.join(", ") });
+  if (
+    measured.has("outside") ||
+    (measured.has("below") && measured.has("above"))
+  )
+    parts.push({ result: "outside" });
+  else if (measured.has("below")) parts.push({ result: "below" });
+  else if (measured.has("above")) parts.push({ result: "above" });
+  if (parts.length > 1) return { results: parts };
+  return parts[0] ?? { result: "outside" };
 }
 
 /**
@@ -199,52 +226,59 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
       else triggersOf.set(trigger.stepId, [entry]);
     }
 
-  // Decision points, chained after their operation. `exitOf` is what the
-  // operation's outgoing arrows leave from.
+  // One decision point after each operation with a step whose results lead to
+  // a correction: two such steps share it, so their arrows and labels never
+  // land on each other. `exitOf` is what the operation's outgoing arrows
+  // leave from.
   const exitOf = new Map<string, { id: string; decision: boolean }>();
   const stepsOfCorrection = new Map<
     string,
-    { stepKey: RowKey; operationKey: string }[]
+    { stepKey: RowKey; operationKey: string; decisionKey: RowKey }[]
   >();
   for (const op of main) {
-    let exit = { id: opId(op.key), decision: false };
-    for (const step of op.steps) {
-      // An item method's triggers name a step by key; a job's, by id.
+    // An item method's triggers name a step by key; a job's, by id.
+    const deciding = op.steps.flatMap((step) => {
       const triggers =
         triggersOf.get(step.key) ??
         (step.id ? triggersOf.get(step.id) : undefined);
-      if (!triggers) continue;
-      const id = `decision:${step.key}`;
-      nodes.push({
-        kind: "decision",
-        id,
-        stepKey: step.key,
-        stepName: step.name,
+      return triggers ? [{ step, triggers }] : [];
+    });
+    const first = deciding[0];
+    if (!first) {
+      exitOf.set(op.key, { id: opId(op.key), decision: false });
+      continue;
+    }
+    const decisionKey = first.step.key;
+    const id = `decision:${decisionKey}`;
+    nodes.push({
+      kind: "decision",
+      id,
+      steps: deciding.map(({ step, triggers }) => ({
         step,
         results: triggers.map(({ correction, trigger }) => ({
           label: triggerLabel(trigger),
           correction: correction.name
-        })),
-        column: columnOf.get(op.key)! + 0.5,
-        lane: 0,
-        slot: slotOf.get(op.key)!
-      });
-      edge({
-        id: `${exit.decision ? "other" : "main"}:${exit.id}:${id}`,
-        source: exit.id,
-        target: id,
-        kind: exit.decision ? "other" : "main",
-        label: exit.decision ? { other: true } : null
-      });
-      exit = { id, decision: true };
+        }))
+      })),
+      column: columnOf.get(op.key)! + 0.5,
+      lane: 0,
+      slot: slotOf.get(op.key)!
+    });
+    edge({
+      id: `main:${opId(op.key)}:${id}`,
+      source: opId(op.key),
+      target: id,
+      kind: "main",
+      label: null
+    });
+    exitOf.set(op.key, { id, decision: true });
+    for (const { step, triggers } of deciding)
       for (const { correction } of triggers) {
         const list = stepsOfCorrection.get(correction.id) ?? [];
         if (!list.some((s) => s.stepKey === step.key))
-          list.push({ stepKey: step.key, operationKey: op.key });
+          list.push({ stepKey: step.key, operationKey: op.key, decisionKey });
         stepsOfCorrection.set(correction.id, list);
       }
-    }
-    exitOf.set(op.key, exit);
   }
 
   // Joins one column's exits to the next column's entries, through a join
@@ -348,14 +382,19 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
   for (const { correction, steps, column } of placed) {
     lane += 1;
     const id = `correction:${correction.id}`;
-    const results = steps.map(({ stepKey, operationKey }) => {
+    const results = steps.map(({ stepKey, operationKey, decisionKey }) => {
       const step = stepOf.get(stepKey)!;
+      // An item method's triggers name a step by key; a job's, by id.
       const label = mergeLabels(
-        (triggersOf.get(step.id!) ?? [])
+        (
+          triggersOf.get(step.key) ??
+          (step.id ? triggersOf.get(step.id) : undefined) ??
+          []
+        )
           .filter((t) => t.correction.id === correction.id)
           .map((t) => triggerLabel(t.trigger))
       );
-      return { stepKey, operationKey, stepName: step.name, label };
+      return { operationKey, decisionKey, stepName: step.name, label };
     });
     // Back to an earlier operation: the unit runs it and every operation
     // after it again, through the last that leads here.
@@ -385,17 +424,27 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
       slot: 0
     });
 
-    for (const { stepKey, operationKey, label } of results) {
+    // One arrow per decision point, its steps' results that lead here on it.
+    const byDecision = new Map<
+      RowKey,
+      { operationKey: string; labels: FlowEdgeLabel[] }
+    >();
+    for (const { decisionKey, operationKey, label } of results) {
+      const entry = byDecision.get(decisionKey);
+      if (entry) entry.labels.push(label);
+      else byDecision.set(decisionKey, { operationKey, labels: [label] });
+    }
+    for (const [decisionKey, { operationKey, labels }] of byDecision) {
       edge({
-        id: `result:${stepKey}:${correction.id}`,
-        source: `decision:${stepKey}`,
+        id: `result:${decisionKey}:${correction.id}`,
+        source: `decision:${decisionKey}`,
         target: id,
         kind: "result",
-        label
+        label: labels.length === 1 ? labels[0]! : mergeLabels(labels)
       });
       // Past the limit the unit leaves the loop: up, away from the rework below.
       if (correction.maxAttempts !== null) {
-        const endId = `end:scrap:${stepKey}`;
+        const endId = `end:scrap:${decisionKey}`;
         if (!nodes.some((n) => n.id === endId))
           nodes.push({
             kind: "end",
@@ -406,8 +455,8 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
             slot: 0
           });
         edge({
-          id: `exit:${stepKey}`,
-          source: `decision:${stepKey}`,
+          id: `exit:${decisionKey}`,
+          source: `decision:${decisionKey}`,
           target: endId,
           kind: "exit",
           label: { attempts: correction.maxAttempts }

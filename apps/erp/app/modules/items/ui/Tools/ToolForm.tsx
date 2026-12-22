@@ -217,7 +217,7 @@ const ToolForm = ({
     initialValues.replenishmentSystem ?? "Buy"
   );
   const [defaultMethodType, setDefaultMethodType] = useState<string>(
-    initialValues.defaultMethodType ?? "Purchase to Order"
+    initialValues.defaultMethodType ?? "Pull from Inventory"
   );
   const itemReplenishmentSystemOptions =
     itemReplenishmentSystems.map((itemReplenishmentSystem) => ({
@@ -312,11 +312,12 @@ const ToolForm = ({
                   options={itemReplenishmentSystemOptions}
                   onChange={(newValue) => {
                     setReplenishmentSystem(newValue?.value ?? "Buy");
-                    if (newValue?.value === "Buy") {
-                      setDefaultMethodType("Purchase to Order");
-                    } else {
-                      setDefaultMethodType("Make to Order");
-                    }
+                    // A bought tool is kept in stock and checked out.
+                    setDefaultMethodType(
+                      newValue?.value === "Make"
+                        ? "Make to Order"
+                        : "Pull from Inventory"
+                    );
                   }}
                 />
                 <Select
@@ -332,7 +333,9 @@ const ToolForm = ({
                   replenishmentSystem={replenishmentSystem}
                   value={defaultMethodType}
                   onChange={(newValue) =>
-                    setDefaultMethodType(newValue?.value ?? "Purchase to Order")
+                    setDefaultMethodType(
+                      newValue?.value ?? "Pull from Inventory"
+                    )
                   }
                 />
 

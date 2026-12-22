@@ -10,6 +10,9 @@ import {
   DropdownMenuContent,
   DropdownMenuIcon,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   IconButton,
   Kbd,
@@ -29,7 +32,6 @@ import {
   DragOverlay,
   type DragStartEvent,
   PointerSensor,
-  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
@@ -51,6 +53,7 @@ import {
 import { createPortal } from "react-dom";
 import {
   LuArrowDown,
+  LuArrowRightLeft,
   LuChevronRight,
   LuCornerDownRight,
   LuCopy,
@@ -68,6 +71,7 @@ import {
 } from "react-icons/lu";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useShallow } from "zustand/react/shallow";
+import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { useQuantityFormatter } from "~/hooks";
 import { canWriteField } from "~/modules/items/items.utils";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
@@ -98,6 +102,7 @@ import {
   useOperationNumber,
   useOperationSequence,
   useOperationSequenceActions,
+  useParent,
   useRow,
   useRowChange,
   useRowIssues
@@ -120,6 +125,7 @@ import {
   rowValues,
   savedOperationLabel
 } from "./state/model";
+import { innermostHit } from "./tree-drop";
 import { treeRowKeyAction } from "./tree-keys";
 import { WhereUsed } from "./WhereUsed";
 
@@ -136,9 +142,9 @@ const ROW = "col-span-full grid grid-cols-subgrid items-center";
 const NAME = "col-span-2 min-w-0";
 /** The unsaved change keeps its column whatever the row shows before it. */
 const CHANGE = "col-start-3 pl-3";
-/** A part's or tool's place and quantity: dropped on a narrow pane. It steps left from the row's Copy and Delete while they show, so they never cover it. */
+/** A part's or tool's place and quantity: dropped on a narrow pane. It steps left from the row's Copy, Delete and ⋯ while they show, so they never cover it. */
 const META =
-  "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-16 group-focus-within/row:pr-16";
+  "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-24 group-focus-within/row:pr-24";
 /** Each row's left: the drag grip's own space, clear of the selection bar and the rails. */
 const GUTTER = "pl-5 pr-3";
 /** An operation's rail, through its chevron, its steps and its add row. */
@@ -287,6 +293,8 @@ type DropState = {
   id: string;
   side: DropSide;
   line: InsertionLine | null;
+  /** The operation a dragged part or tool lands in: its block is marked. */
+  operation?: RowKey | null;
 } | null;
 
 const OPERATION_TAKES = ["operation"] as const;
@@ -299,22 +307,43 @@ const accepts = (target: DropTarget, entity: MovableEntity) =>
     ? target.takes.includes(entity)
     : target.at[entity] !== undefined;
 
-/** Only places on the dragged row's level that take its kind, and only under the pointer: a gap is no drop. */
-const collide: CollisionDetection = (args) => {
-  const entity = (args.active.data.current as DragData | undefined)?.entity;
-  if (!entity) return [];
-  const level = levelTag(args.active.id as RowKey);
-  return pointerWithin({
-    ...args,
-    droppableContainers: args.droppableContainers.filter((container) => {
-      const target = container.data.current as DropTarget | undefined;
-      return (
-        target !== undefined &&
-        accepts(target, entity) &&
-        targetLevel(target) === level
-      );
-    })
+/**
+ * Only places on the dragged row's level that take its kind, and only under
+ * the pointer: the smallest one, so a row wins over its operation's block. A
+ * part or tool over an operation's block but off any row that takes it goes
+ * into that operation; any other gap is no drop. Boxes are read now, not at
+ * drag start: the list scrolls while a row is dragged.
+ */
+const collide: CollisionDetection = ({
+  active,
+  droppableContainers,
+  droppableRects,
+  pointerCoordinates
+}) => {
+  const entity = (active.data.current as DragData | undefined)?.entity;
+  if (!entity || !pointerCoordinates) return [];
+  const level = levelTag(active.id as RowKey);
+  const listed = entity === "material" || entity === "tool";
+  const places = droppableContainers.flatMap((container) => {
+    const target = container.data.current as DropTarget | undefined;
+    if (!target || targetLevel(target) !== level) return [];
+    const box =
+      container.node.current?.getBoundingClientRect() ??
+      droppableRects.get(container.id);
+    if (!box) return [];
+    if (accepts(target, entity)) return [{ id: container.id, box }];
+    // An operation's block: the drop goes to its row, which takes parts.
+    if (
+      listed &&
+      target.kind === "between" &&
+      entityOf(target.key) === "operation" &&
+      String(container.id).startsWith("drop:group:")
+    )
+      return [{ id: `drop:row:${target.key}`, box }];
+    return [];
   });
+  const hit = innermostHit(pointerCoordinates, places);
+  return hit ? [{ id: hit.id }] : [];
 };
 
 function sideOf(event: DragMoveEvent | DragEndEvent): DropState {
@@ -549,21 +578,22 @@ function TreeDnd({
 
   const track = (event: DragMoveEvent) => {
     const at = sideOf(event);
+    const { model } = store.getState();
+    const key = event.active.id as RowKey;
+    const target = event.over?.data.current as DropTarget | undefined;
+    const to = target && isListed(key) ? destinationOf(model, target).to : null;
     const next =
-      at && event.over
+      at && target
         ? {
             ...at,
-            line: lineOf(
-              store.getState().model,
-              event.active.id as RowKey,
-              event.over.data.current as DropTarget,
-              at.side
-            )
+            line: lineOf(model, key, target, at.side),
+            operation: to && entityOf(to) === "operation" ? to : null
           }
         : null;
     setDrop((current) =>
       current?.id === next?.id &&
       current?.side === next?.side &&
+      current?.operation === next?.operation &&
       current?.line?.anchor === next?.line?.anchor &&
       current?.line?.side === next?.line?.side
         ? current
@@ -1059,17 +1089,25 @@ const Operation = memo(function Operation({
       [opKey]
     )
   );
+  const dropInto = useContext(DropContext)?.operation === opKey;
+  // A work center picked since the method was read has no label yet.
+  const workCenters = useWorkCenters({});
   if (!row) return null;
   const v = row.values;
   const outside = v.operationType === "Outside Processing";
+  const workCenterId = text(v.workCenterId);
   const where = outside
     ? (labels.supplierProcesses[text(v.operationSupplierProcessId)] ??
       t`Outside supplier`)
-    : (labels.workCenters[text(v.workCenterId)] ?? "");
-  const labor =
+    : (labels.workCenters[workCenterId] ??
+      workCenters.options.find((option) => option.value === workCenterId)
+        ?.label ??
+      "");
+  const laborTime =
     !outside && v.laborTime != null && Number(v.laborTime) > 0
-      ? `${v.laborTime} ${text(v.laborUnit)}`
+      ? String(v.laborTime)
       : null;
+  const laborUnit = text(v.laborUnit);
   const name = text(v.description);
   // Off: left off jobs and quotes, but kept in the list with its number.
   const off = v.active === false;
@@ -1077,6 +1115,13 @@ const Operation = memo(function Operation({
   return (
     <div role="group" ref={group.ref} className={cn(ROW, "relative")}>
       <DropLine anchor={`group:${opKey}`} />
+      {dropInto && (
+        // The operation a dragged part or tool lands in.
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-10 bg-primary/5 ring-2 ring-primary/50 ring-inset animate-in fade-in duration-100 motion-reduce:animate-none"
+        />
+      )}
       <TreeRow
         rowKey={opKey}
         label={text(v.description)}
@@ -1164,9 +1209,23 @@ const Operation = memo(function Operation({
                   <span aria-hidden>·</span>
                 </>
               )}
-              {labor && (
+              {laborTime && (
                 <>
-                  <span className="shrink-0 tabular-nums">{labor}</span>
+                  {laborUnit ? (
+                    <span className="shrink-0 tabular-nums">
+                      {laborTime} {laborUnit}
+                    </span>
+                  ) : (
+                    // A time with no unit says so, rather than a bare number.
+                    <span className="shrink-0 tabular-nums">
+                      <Trans>
+                        {laborTime}{" "}
+                        <span className="text-muted-foreground/70 italic">
+                          no unit
+                        </span>
+                      </Trans>
+                    </span>
+                  )}
                   <span aria-hidden>·</span>
                 </>
               )}
@@ -2435,7 +2494,87 @@ function RowActions({
         </TooltipContent>
       </Tooltip>
       {row?.entity === "operation" && <SequenceMenu opKey={rowKey} />}
+      {(row?.entity === "material" || row?.entity === "tool") && (
+        <LineMenu rowKey={rowKey} entity={row.entity} />
+      )}
     </span>
+  );
+}
+
+/** A part's or tool's ⋯ menu: Move to operation, as in the inspector's menu. */
+function LineMenu({
+  rowKey,
+  entity
+}: {
+  rowKey: RowKey;
+  entity: "material" | "tool";
+}) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  // A row moves on its own level: the routing's operations or its correction's.
+  const level = useLevel(rowKey);
+  const operations = useChildren(level, "operation");
+  const parent = useParent(rowKey);
+  const move = (to: RowKey | null) => store.getState().move([rowKey], { to });
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          aria-label={t`More actions`}
+          icon={<LuEllipsis />}
+          variant="ghost"
+          size="sm"
+        />
+      </DropdownMenuTrigger>
+      {/* The menu is portalled, but its clicks still bubble to the row. */}
+      <DropdownMenuContent
+        align="end"
+        className="min-w-[200px]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <DropdownMenuIcon icon={<LuArrowRightLeft />} />
+            <Trans>Move to operation…</Trans>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            {operations.map((operation) => (
+              <DropdownMenuItem
+                key={operation}
+                disabled={operation === parent}
+                onClick={() => move(operation)}
+              >
+                <OperationName opKey={operation} />
+              </DropdownMenuItem>
+            ))}
+            {entity === "material" && (
+              <DropdownMenuItem
+                disabled={parent === null || parent === level}
+                onClick={() => move(null)}
+              >
+                {level ? (
+                  <Trans>No operation</Trans>
+                ) : (
+                  <Trans>Whole method</Trans>
+                )}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** "Op 2 · Assemble", as a move menu names an operation. */
+function OperationName({ opKey }: { opKey: RowKey }) {
+  const row = useRow(opKey);
+  const number = useOperationNumber(opKey);
+  const description = text(row?.values.description);
+  return (
+    <Trans>
+      Op {number} · {description}
+    </Trans>
   );
 }
 

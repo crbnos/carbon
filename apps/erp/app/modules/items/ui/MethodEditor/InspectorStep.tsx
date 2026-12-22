@@ -5,11 +5,17 @@
 import { useCarbon } from "@carbon/auth";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { convertHeicToJpeg, isHeic } from "@carbon/files/media";
-import { toast } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Button, toast } from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { type ChangeEvent, useMemo, useRef, useState } from "react";
-import { LuHammer } from "react-icons/lu";
+import {
+  type ChangeEvent,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState
+} from "react";
+import { LuHammer, LuPlus } from "react-icons/lu";
 import { useShallow } from "zustand/react/shallow";
 import {
   Boolean,
@@ -35,6 +41,7 @@ import {
   procedureStepType,
   type SlideAnnotation
 } from "~/modules/shared/shared.models";
+import { useAddRow } from "./AddRowPicker";
 import { StepResultMap } from "./InspectorCorrection";
 import {
   Field,
@@ -50,6 +57,7 @@ import {
   useLabels,
   useMethodEditor,
   useMethodEditorStore,
+  useOperationNumber,
   useStepLinks
 } from "./state/hooks";
 import { groupKey, type RowKey, rowValues } from "./state/model";
@@ -383,6 +391,12 @@ function StepLinks({ operation }: { operation: RowKey }) {
   }, [links, values, labels, parts, tools]);
 
   const { link, unlink } = store.getState();
+  const addRow = useAddRow();
+  const op = useOperationNumber(operation);
+  // With nothing of the operation's left to link, a new one is made on the
+  // operation and linked here, in one go.
+  const newPart = !isDisabled && view.parts.length === view.linkedParts.length;
+  const newTool = !isDisabled && view.tools.length === view.linkedTools.length;
   return (
     <div className="flex flex-col gap-4">
       <StepLinkEditor
@@ -412,6 +426,16 @@ function StepLinks({ operation }: { operation: RowKey }) {
           })
         }
       />
+      {newPart && (
+        <NewLinked
+          hint={t`A new part goes on Op ${op} and is used at this step.`}
+          onClick={() =>
+            addRow({ entity: "material", parent: operation, linkTo: row.key })
+          }
+        >
+          <Trans>Add a new part</Trans>
+        </NewLinked>
+      )}
       <StepLinkEditor
         label={t`Tools`}
         addLabel={t`Add tools`}
@@ -434,6 +458,41 @@ function StepLinks({ operation }: { operation: RowKey }) {
         }
         note={everyStep > 0 && <EveryStepToolsNote count={everyStep} />}
       />
+      {newTool && (
+        <NewLinked
+          hint={t`A new tool goes on Op ${op} and is used at this step.`}
+          onClick={() =>
+            addRow({ entity: "tool", parent: operation, linkTo: row.key })
+          }
+        >
+          <Trans>Add a new tool</Trans>
+        </NewLinked>
+      )}
+    </div>
+  );
+}
+
+/** Makes a tool or part on the step's operation and links it to the step. */
+function NewLinked({
+  hint,
+  onClick,
+  children
+}: {
+  hint: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <p className="text-xs text-muted-foreground text-pretty">{hint}</p>
+      <Button
+        variant="secondary"
+        size="sm"
+        leftIcon={<LuPlus />}
+        onClick={onClick}
+      >
+        {children}
+      </Button>
     </div>
   );
 }

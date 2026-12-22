@@ -3,11 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useLoaderQuery } from "@carbon/query";
-import { Button } from "@carbon/react";
+import {
+  Button,
+  FormControl,
+  FormLabel,
+  Select as Picker,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useListFormatter } from "@react-aria/i18n";
 import { type ReactNode, useMemo, useState } from "react";
-import { LuPlus } from "react-icons/lu";
+import { LuExternalLink, LuHammer, LuPlus } from "react-icons/lu";
+import { Link } from "react-router";
 import {
   AssemblyInstruction,
   Boolean,
@@ -25,7 +35,9 @@ import {
   UnitOfMeasure,
   WorkCenter
 } from "~/components/Form";
+import { useProcesses } from "~/components/Form/Process";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
+import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { useUser } from "~/hooks";
 import {
   canWriteField,
@@ -33,12 +45,14 @@ import {
   partFieldsOf,
   workCenterRunsProcess
 } from "~/modules/items/items.utils";
+import type { getProceduresList } from "~/modules/production/production.service";
 import {
   methodType,
   operationTypes,
   standardFactorType
 } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
+import { useAddRow } from "./AddRowPicker";
 import {
   Field,
   options,
@@ -57,13 +71,19 @@ import { useSelection } from "./selection";
 import {
   useChildren,
   useLabels,
+  useLevel,
   useMethodEditor,
   useMethodEditorStore,
   useOperationNumber,
+  useParent,
   useRow
 } from "./state/hooks";
-import type { RowKey } from "./state/model";
-import { useConsumptionLabel, useSourceLabel } from "./useConsumptionLabel";
+import { onlyWorkCenterFor, type RowKey } from "./state/model";
+import {
+  isKitSource,
+  useConsumptionLabel,
+  useSourceLabel
+} from "./useConsumptionLabel";
 
 type Picked = { value: string; label: string | ReactNode } | null;
 const id = (picked: Picked) => picked?.value ?? null;
@@ -87,6 +107,28 @@ export function OperationFields() {
   const addLabel = useAddLabel();
   const itemId = useMethodEditor((s) => s.head.root.itemId);
   const workCenters = useWorkCenterProcesses();
+  // The pickers' options label with a ReactNode: the names come from their lists.
+  const { options: workCenterNames } = useWorkCenters({});
+  const processNames = useProcesses(text(row.values.processId) || null);
+  const procedures = useLoaderQuery<
+    Awaited<ReturnType<typeof getProceduresList>>
+  >(path.to.api.procedures);
+  const procedureNames = useMemo(
+    () =>
+      (procedures.data?.data ?? []).map((p) => ({
+        value: p.id!,
+        // The name alone, as the saved method's labels give it.
+        label: p.name ?? ""
+      })),
+    [procedures.data]
+  );
+  const named = (
+    list: readonly { value: string; label: string }[],
+    picked: Picked
+  ): Picked => {
+    const value = id(picked);
+    return (value && list.find((option) => option.value === value)) || null;
+  };
   const tags = useLoaderQuery<{ data: { name: string }[] | null }>(
     path.to.api.tags("operation")
   );
@@ -119,26 +161,39 @@ export function OperationFields() {
             name="processId"
             label={t`Process`}
             onChange={(picked) => {
-              addLabel("processes", picked);
+              const process = named(processNames, picked);
+              addLabel("processes", process);
               // A new operation takes the process's name until it has its own.
               const name =
-                !v.description && typeof picked?.label === "string"
-                  ? picked.label
+                !v.description && typeof process?.label === "string"
+                  ? process.label
                   : null;
               const processId = id(picked);
+              const workCenterId = text(v.workCenterId) || null;
               // A work center that does not run the new process goes in the
               // same change: the picker would show it empty, yet it would save.
               const clearWorkCenter = !workCenterRunsProcess(
-                text(v.workCenterId) || null,
+                workCenterId,
                 processId,
                 (wc) => workCenters.get(wc)
               );
+              // With none left, the one work center that runs it is the choice.
+              const suggested =
+                !outside && (!workCenterId || clearWorkCenter)
+                  ? onlyWorkCenterFor(processId, workCenters)
+                  : null;
+              if (suggested)
+                addLabel(
+                  "workCenters",
+                  named(workCenterNames, { value: suggested, label: "" })
+                );
+              const changeWorkCenter = clearWorkCenter || suggested !== null;
               set({
                 processId,
                 ...(name !== null && { description: name }),
-                ...(clearWorkCenter && { workCenterId: null })
+                ...(changeWorkCenter && { workCenterId: suggested })
               });
-              if (name !== null || clearWorkCenter) reload();
+              if (name !== null || changeWorkCenter) reload();
             }}
           />
         </Field>
@@ -156,7 +211,7 @@ export function OperationFields() {
               label={t`Work center`}
               processId={processId}
               onChange={(picked) => {
-                addLabel("workCenters", picked);
+                addLabel("workCenters", named(workCenterNames, picked));
                 set({ workCenterId: id(picked) });
               }}
             />
@@ -188,7 +243,7 @@ export function OperationFields() {
               label={t`Procedure`}
               processId={processId}
               onChange={(picked) => {
-                addLabel("procedures", picked);
+                addLabel("procedures", named(procedureNames, picked));
                 set({ procedureId: id(picked) });
               }}
             />
@@ -281,8 +336,31 @@ export function OperationFields() {
       )}
 
       <OperationSteps operation={row.key} />
+      <OperationParts operation={row.key} />
+      <OperationTools operation={row.key} />
     </>
   );
+}
+
+const TOTAL_UNITS: readonly string[] = ["Total Hours", "Total Minutes"];
+
+/**
+ * The units a time row offers: setup only totals (once per job), labor and
+ * machine only rates per unit. A unit the row already holds outside its
+ * list keeps the whole list, so the value still shows.
+ */
+function unitHint(
+  unit: "setupUnit" | "laborUnit" | "machineUnit",
+  value: unknown
+): "Fixed" | "Per Unit" | undefined {
+  const fixed = unit === "setupUnit";
+  if (
+    typeof value === "string" &&
+    value &&
+    TOTAL_UNITS.includes(value) !== fixed
+  )
+    return undefined;
+  return fixed ? "Fixed" : "Per Unit";
 }
 
 /**
@@ -291,7 +369,7 @@ export function OperationFields() {
  */
 function TimeFields() {
   const { t } = useLingui();
-  const { set } = useRowForm();
+  const { row, set } = useRowForm();
   const rows = [
     ["setupTime", "setupUnit", t`Setup`, t`Setup unit`],
     ["laborTime", "laborUnit", t`Labor`, t`Labor unit`],
@@ -336,6 +414,7 @@ function TimeFields() {
               <StandardFactor
                 name={unit}
                 label={unitLabel}
+                hint={unitHint(unit, row.values[unit])}
                 onChange={(picked) => set({ [unit]: id(picked) })}
               />
             </Field>
@@ -435,10 +514,148 @@ function StepItem({
   );
 }
 
+/** The operation's parts as a compact list; a click selects one. */
+function OperationParts({ operation }: { operation: RowKey }) {
+  const { t } = useLingui();
+  const { isDisabled } = useRowForm();
+  const parts = useChildren(operation, "material");
+  const addRow = useAddRow();
+  return (
+    <ChildList
+      title={t`Parts`}
+      rows={parts}
+      itemField="itemId"
+      empty={t`No parts yet. A part here is consumed at this operation.`}
+      action={
+        <Button
+          variant="ghost"
+          size="sm"
+          leftIcon={<LuPlus />}
+          isDisabled={isDisabled}
+          onClick={() => addRow({ entity: "material", parent: operation })}
+        >
+          <Trans>Add part</Trans>
+        </Button>
+      }
+    />
+  );
+}
+
+/** The operation's tools as a compact list; a click selects one. */
+function OperationTools({ operation }: { operation: RowKey }) {
+  const { t } = useLingui();
+  const { isDisabled } = useRowForm();
+  const tools = useChildren(operation, "tool");
+  const addRow = useAddRow();
+  return (
+    <ChildList
+      title={t`Tools`}
+      rows={tools}
+      itemField="toolId"
+      empty={t`No tools yet. A tool linked to no step shows on every step.`}
+      action={
+        <Button
+          variant="ghost"
+          size="sm"
+          leftIcon={<LuHammer />}
+          isDisabled={isDisabled}
+          onClick={() => addRow({ entity: "tool", parent: operation })}
+        >
+          <Trans>Add tool</Trans>
+        </Button>
+      }
+    />
+  );
+}
+
+function ChildList({
+  title,
+  rows,
+  itemField,
+  empty,
+  action
+}: {
+  title: string;
+  rows: readonly RowKey[];
+  itemField: "itemId" | "toolId";
+  empty: string;
+  action: ReactNode;
+}) {
+  const { select } = useSelection();
+  return (
+    <Section
+      title={
+        <>
+          {title}
+          {rows.length > 0 && (
+            <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+              {rows.length}
+            </span>
+          )}
+        </>
+      }
+      action={action}
+      grid={false}
+    >
+      {rows.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+          {rows.map((key) => (
+            <ChildItem
+              key={key}
+              rowKey={key}
+              itemField={itemField}
+              onSelect={() => select([key])}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      )}
+    </Section>
+  );
+}
+
+function ChildItem({
+  rowKey,
+  itemField,
+  onSelect
+}: {
+  rowKey: RowKey;
+  itemField: "itemId" | "toolId";
+  onSelect: () => void;
+}) {
+  const row = useRow(rowKey);
+  const item = useLabels().items[text(row?.values[itemField])];
+  if (!row) return null;
+  const description = text(row.values.description);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-accent"
+      >
+        <span className="min-w-0 flex-1 truncate">
+          {item?.readableIdWithRevision ?? (description || "…")}
+          <span className="ml-2 text-muted-foreground">
+            {description || item?.name}
+          </span>
+        </span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          ×{text(row.values.quantity ?? 1)}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 export function PartFields() {
   const { t } = useLingui();
   const { row, set, reload, isDisabled } = useRowForm();
   const rootType = useMethodEditor((s) => s.root.type);
+  // A method never uses the item it makes.
+  const rootItemId = useMethodEditor((s) => s.head.root.itemId);
+  const rootItemIds = useMemo(() => [rootItemId], [rootItemId]);
   const { defaults } = useUser();
   // Pull From and the Source fact show the bin of the same location.
   const [locationId, setLocationId] = useState(
@@ -449,9 +666,13 @@ export function PartFields() {
     () => unitOfMeasures.map((unit) => unit.value),
     [unitOfMeasures]
   );
+  const material = useMaterialRow(row.key);
+  const made = row.values.methodType === "Make to Order";
   return (
     <>
-      <ConsumptionFacts locationId={locationId} />
+      {material && (
+        <ConsumptionFacts material={material} locationId={locationId} />
+      )}
       <Section>
         <Field
           name="itemId"
@@ -465,6 +686,7 @@ export function PartFields() {
             value={(row.values.itemId as string | null) ?? null}
             label={t`Item`}
             types={PART_TYPES}
+            excludeIds={rootItemIds}
             isDisabled={isDisabled}
             onPick={(item) => {
               // A new item brings its type, name and unit, in one undoable change.
@@ -508,15 +730,23 @@ export function PartFields() {
             onChange={(picked) => set({ methodType: id(picked) })}
           />
         </Field>
-        {row.values.methodType === "Make to Order" && (
-          <Field name="kit" label={t`Issue its parts into this job`}>
+        {made && (
+          <Field name="kit" label={t`Kit`}>
             <Boolean
               name="kit"
-              label={t`Issue its parts into this job`}
+              label={t`Kit`}
+              helperText={t`Issue its parts into this job and use them at this method's steps, instead of building it as a sub-assembly.`}
               onChange={(value) => set({ kit: value })}
             />
           </Field>
         )}
+        {made && (
+          <OwnMethod
+            childMethodId={material?.childMethodId ?? null}
+            kit={!!row.values.kit}
+          />
+        )}
+        <PartOperation />
         {canWriteField(rootType, "material", "storageUnitIds") && (
           <PullFrom locationId={locationId} onLocationChange={setLocationId} />
         )}
@@ -527,11 +757,125 @@ export function PartFields() {
 }
 
 /**
+ * A made part's or kit's own method, opened in the editor in a new tab, so
+ * what it holds is defined without leaving this one. A new line links its
+ * method when it is saved.
+ */
+function OwnMethod({
+  childMethodId,
+  kit
+}: {
+  childMethodId: string | null;
+  kit: boolean;
+}) {
+  const rootType = useMethodEditor((s) => s.root.type);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <FormControl>
+        <FormLabel>
+          <Trans>Method</Trans>
+        </FormLabel>
+        {childMethodId ? (
+          <div>
+            <Button
+              asChild
+              variant="secondary"
+              size="sm"
+              rightIcon={<LuExternalLink />}
+            >
+              <Link
+                to={path.to.method(rootType, childMethodId)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {kit ? (
+                  <Trans>Open the kit's method</Trans>
+                ) : (
+                  <Trans>Open its method</Trans>
+                )}
+              </Link>
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            <Trans>Its method can be opened once this line is saved.</Trans>
+          </p>
+        )}
+      </FormControl>
+    </div>
+  );
+}
+
+const NO_OPERATION = "none";
+
+/** The operation that consumes the part: a change moves the line there. */
+function PartOperation() {
+  const { t } = useLingui();
+  const { row, isDisabled } = useRowForm();
+  const store = useMethodEditorStore();
+  const parent = useParent(row.key);
+  // A part moves on its own level: the routing's operations or its correction's.
+  const level = useLevel(row.key);
+  const operations = useChildren(level, "operation");
+  const value =
+    parent === null || parent === level ? NO_OPERATION : (parent as string);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <FormControl isDisabled={isDisabled}>
+        <FormLabel>
+          <Trans>Operation</Trans>
+        </FormLabel>
+        <Picker
+          value={value}
+          disabled={isDisabled}
+          onValueChange={(to) =>
+            store.getState().move([row.key], {
+              to: to === NO_OPERATION ? null : (to as RowKey)
+            })
+          }
+        >
+          <SelectTrigger aria-label={t`Operation`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {operations.map((operation) => (
+              <SelectItem key={operation} value={operation}>
+                <OperationOption operation={operation} />
+              </SelectItem>
+            ))}
+            <SelectItem value={NO_OPERATION}>
+              {level ? (
+                <Trans>No operation</Trans>
+              ) : (
+                <Trans>Whole method</Trans>
+              )}
+            </SelectItem>
+          </SelectContent>
+        </Picker>
+      </FormControl>
+    </div>
+  );
+}
+
+function OperationOption({ operation }: { operation: RowKey }) {
+  const row = useRow(operation);
+  const number = useOperationNumber(operation);
+  const description = text(row?.values.description);
+  return (
+    <Trans>
+      Op {number} · {description}
+    </Trans>
+  );
+}
+
+/**
  * The selected part line as the Matrix tab lists it: the same derivation,
  * so the panel and the tab agree. Null until the line is in the list.
  */
 function useMaterialRow(key: RowKey): MaterialRow | null {
   const model = useMethodEditor((s) => s.model);
+  // The model changes in place: `version` reads it again when it does.
+  const version = useMethodEditor((s) => s.version);
   const kitContents = useMethodEditor((s) => s.head.kitContents);
   const childMethods = useMethodEditor((s) => s.head.childMethods);
   // The store's labels, not the head's: they hold items picked since the load.
@@ -545,7 +889,8 @@ function useMaterialRow(key: RowKey): MaterialRow | null {
       for (const material of group.rows)
         if (material.key === key) return material;
     return null;
-  }, [model, kitContents, labels, childMethods, key]);
+    // oxlint-disable-next-line react/exhaustive-deps -- version marks an in-place change of model
+  }, [model, version, kitContents, labels, childMethods, key]);
 }
 
 /**
@@ -567,16 +912,20 @@ function usePullFromBins(locationId: string | undefined): string[] | undefined {
  * How the line is supplied, tracked and consumed, derived by
  * `materialConsumption`: read-only, as the floor will do it.
  */
-function ConsumptionFacts({ locationId }: { locationId: string | undefined }) {
+function ConsumptionFacts({
+  material,
+  locationId
+}: {
+  material: MaterialRow;
+  locationId: string | undefined;
+}) {
   const { t } = useLingui();
   const consumptionLabel = useConsumptionLabel();
   const { row } = useRowForm();
   const labels = useLabels();
-  const material = useMaterialRow(row.key);
-  const op = useOperationNumber(material?.consumption.at?.operationId ?? null);
+  const op = useOperationNumber(material.consumption.at?.operationId ?? null);
   const bins = usePullFromBins(locationId);
   const sourceLabel = useSourceLabel();
-  if (!material) return null;
   const { source, tracking, consumption, at } = material.consumption;
   const looseKit = labels.items[material.itemId]?.looseKit ?? false;
 
@@ -589,7 +938,11 @@ function ConsumptionFacts({ locationId }: { locationId: string | undefined }) {
     Inventory: t`None`
   }[tracking];
 
-  const consumedText = consumptionLabel(consumption.type, op);
+  const consumedText = consumptionLabel(
+    consumption.type,
+    op,
+    isKitSource(source)
+  );
 
   return (
     <Section grid={false}>

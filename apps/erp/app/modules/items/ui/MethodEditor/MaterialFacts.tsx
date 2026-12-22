@@ -25,6 +25,7 @@ import { buildMaterialsList, type MaterialRow } from "./materials-list";
 import { useLabels, useMethodEditor } from "./state/hooks";
 import { operationLabels, partsOffOperation, type RowKey } from "./state/model";
 import {
+  isKitSource,
   useBinNames,
   useConsumptionLabel,
   useSourceLabel
@@ -123,9 +124,12 @@ export function ConsumptionMark({
   operation,
   note,
   showWords = false,
+  kit = false,
   className
 }: {
   type: ConsumptionType;
+  /** A kit line, whose parts are issued into the job, not made in it. */
+  kit?: boolean;
   /** The label of the operation that consumes the part. */
   operation: string | null;
   /** Said after the words, as "(first operation, none set)". */
@@ -135,7 +139,7 @@ export function ConsumptionMark({
   className?: string;
 }) {
   const consumptionLabel = useConsumptionLabel();
-  const words = consumptionLabel(type, operation);
+  const words = consumptionLabel(type, operation, kit);
   const label = note ? `${words} ${note}` : words;
   const Icon = CONSUMPTION_ICONS[type];
   return (
@@ -152,7 +156,7 @@ export function ConsumptionMark({
           <Icon className="size-3.5 shrink-0" />
           {showWords && (
             <span aria-hidden className="text-xs @max-[44rem]:hidden">
-              {consumptionLabel(type, null)}
+              {consumptionLabel(type, null, kit)}
             </span>
           )}
         </span>
@@ -179,6 +183,7 @@ export function MaterialMarks({ row }: { row: MaterialRow }) {
   const bins =
     source.type === "pick" ? binNames(source.storageUnitIds).join(", ") : "";
   const flow = source.type === "make" && !!row.childMethodId;
+  const kit = isKitSource(source);
   return (
     <>
       {flow ? (
@@ -186,13 +191,13 @@ export function MaterialMarks({ row }: { row: MaterialRow }) {
         <button
           type="button"
           onClick={() => facts?.onOpenChild(row.childMethodId!)}
-          aria-label={`${consumptionLabel(consumption.type, operation)} · ${t`Open flow`}`}
+          aria-label={`${consumptionLabel(consumption.type, operation, kit)} · ${t`Open flow`}`}
           title={`${sourceText} · ${t`Open flow`}`}
           className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <LuNetwork className="size-3.5 shrink-0" />
           <span aria-hidden className="text-xs @max-[44rem]:hidden">
-            {consumptionLabel(consumption.type, null)}
+            {consumptionLabel(consumption.type, null, kit)}
           </span>
         </button>
       ) : source.type === "buy" ? (
@@ -215,6 +220,7 @@ export function MaterialMarks({ row }: { row: MaterialRow }) {
           operation={operation}
           note={at?.byDefault ? t`(first operation, none set)` : undefined}
           showWords
+          kit={kit}
           className={cn(at?.byDefault && "text-amber-600")}
         />
       )}

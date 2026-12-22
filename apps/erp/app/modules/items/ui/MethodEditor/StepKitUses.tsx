@@ -124,6 +124,32 @@ export function StepKitUses({ operation }: { operation: RowKey }) {
     })
   );
 
+  // How much of each kit part steps use, as "kit|item=quantity" lines: a
+  // string, so the same totals are no new render.
+  const placedText = useMethodEditor((s) => {
+    const totals = new Map<string, number>();
+    for (const [at, list] of s.model.uses)
+      if (!isGone(s.model, at))
+        for (const u of list) {
+          const key = kitUseKey(u.kit, u.itemId);
+          totals.set(key, (totals.get(key) ?? 0) + u.quantity);
+        }
+    return [...totals].map(([key, qty]) => `${key}=${qty}`).join("\n");
+  });
+  const placed = useMemo(
+    () =>
+      new Map(
+        placedText
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => {
+            const at = line.lastIndexOf("=");
+            return [line.slice(0, at), Number(line.slice(at + 1))] as const;
+          })
+      ),
+    [placedText]
+  );
+
   const view = useMemo(() => {
     const itemName = (itemId: string) =>
       labels.items[itemId]?.readableIdWithRevision ?? itemId;
@@ -154,13 +180,19 @@ export function StepKitUses({ operation }: { operation: RowKey }) {
           .map(([itemId, perKit]) => ({
             itemId,
             perKit,
+            left: Math.max(
+              0,
+              perKit - (placed.get(kitUseKey(kit.key, itemId)) ?? 0)
+            ),
             name: itemName(itemId),
             secondary: labels.items[itemId]?.name
           }))
+          // What is all placed goes last.
+          .sort((a, b) => Number(a.left === 0) - Number(b.left === 0))
       }))
       .filter((kit) => kit.parts.length > 0);
     return { kits, choosable, itemName };
-  }, [kitKeys, kitValues, kitContents, labels, supplied, uses]);
+  }, [kitKeys, kitValues, kitContents, labels, placed, supplied, uses]);
 
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<RowKey | null>(null);
@@ -244,7 +276,12 @@ export function StepKitUses({ operation }: { operation: RowKey }) {
                       value={`${part.name} ${part.secondary ?? ""} ${part.itemId}`}
                       name={part.name}
                       secondary={part.secondary}
-                      end={`×${part.perKit}`}
+                      end={
+                        part.left === 0
+                          ? t`All placed`
+                          : t`${part.left} left of ${part.perKit}`
+                      }
+                      isDisabled={part.left === 0}
                       onSelect={() => add(kit.key, part.itemId, part.perKit)}
                     />
                   ))}
@@ -365,18 +402,21 @@ function PickerOption({
   name,
   secondary,
   end,
+  isDisabled = false,
   onSelect
 }: {
   value: string;
   name: string;
   secondary?: string;
   end: string;
+  isDisabled?: boolean;
   onSelect: () => void;
 }) {
   return (
     <CommandItem
       aria-label={[name, secondary].filter(Boolean).join(" ")}
       value={value}
+      disabled={isDisabled}
       onSelect={onSelect}
       className="flex items-center justify-between gap-4"
     >
@@ -388,7 +428,9 @@ function PickerOption({
           </span>
         )}
       </div>
-      <span className="shrink-0 text-xs text-muted-foreground">{end}</span>
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        {end}
+      </span>
     </CommandItem>
   );
 }

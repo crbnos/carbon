@@ -21,8 +21,8 @@ import type { MethodSummary as Summary } from "~/modules/items/items.service";
 import { path } from "~/utils/path";
 
 /**
- * A method level at a glance, with a link to its editor. `operationSummary`
- * renders under each operation (a job's live progress).
+ * A method level at a glance, with the page's one link to its editor.
+ * `operationSummary` renders under each operation (a job's live progress).
  */
 export function MethodSummary({
   root,
@@ -86,9 +86,8 @@ export function MethodSummary({
       </HStack>
       <CardContent className="p-0 max-md:p-0">
         {operationCount === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-8 text-sm text-muted-foreground">
+          <div className="flex flex-col items-center py-8 text-sm text-muted-foreground">
             <Trans>No operations yet</Trans>
-            {editLink}
           </div>
         ) : (
           <ol className="divide-y divide-border">

@@ -17,7 +17,7 @@ import {
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { Fragment } from "react";
-import { LuCheck, LuChevronDown, LuGitFork, LuPencil } from "react-icons/lu";
+import { LuCheck, LuChevronDown, LuGitFork } from "react-icons/lu";
 import { Link, useParams } from "react-router";
 import { createPortalSlot } from "~/components/Layout/Mobile/slots";
 import { RecordAction } from "~/components/Layout/RecordHeader";
@@ -26,10 +26,13 @@ import type { MakeMethod as MakeMethodRow } from "~/modules/items/types";
 import { ChangeSizeBadge } from "~/modules/items/ui/MethodEditor/ChangeSizeBadge";
 import { getPathToItemMethodVersion } from "~/modules/items/ui/Methods/utils";
 import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
 import { getLinkToItemDetails } from "./ItemForm";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
-import { useMethodVersions, VersionName } from "./MethodVersionActions";
+import {
+  releasesFirstVersion,
+  useMethodVersions,
+  VersionName
+} from "./MethodVersionActions";
 
 /** A version, and for a Draft what making it Active would release (`getMakeMethods`). */
 type MakeMethod = MakeMethodRow & {
@@ -53,9 +56,9 @@ type MakeMethodToolsProps = {
 export const methodVersionSlot = createPortalSlot();
 
 /**
- * The item page's method row: which version the page shows, and a link to
- * the method editor, where the version actions (new, duplicate, release,
- * roll out, change notice) live.
+ * The item page's method row: which version the page shows. The Method
+ * card's Edit method is the page's one way into the method editor, where the
+ * version actions (new, duplicate, release, roll out, change notice) live.
  */
 const MakeMethodTools = ({
   itemId,
@@ -74,6 +77,7 @@ const MakeMethodTools = ({
     currentMethodId: activeMethodId
   });
   if (!current) return null;
+  const firstVersion = releasesFirstVersion(makeMethods);
 
   const versionMenu = (
     <DropdownMenu>
@@ -98,7 +102,10 @@ const MakeMethodTools = ({
                 />
                 <span>{nameOf(makeMethod)}</span>
                 {makeMethod.nextRelease && (
-                  <ChangeSizeBadge size={makeMethod.nextRelease.changeSize} />
+                  <ChangeSizeBadge
+                    size={makeMethod.nextRelease.changeSize}
+                    firstVersion={firstVersion}
+                  />
                 )}
                 {releasePending.has(makeMethod.id) && (
                   <Badge variant="yellow">
@@ -127,11 +134,6 @@ const MakeMethodTools = ({
       <Menubar className={cn(versionInSlot && "max-md:hidden")}>
         <HStack className="w-full justify-between">
           <HStack spacing={0} className="md:min-w-0 md:flex-wrap">
-            <MenubarItem className="rounded-md" leftIcon={<LuPencil />} asChild>
-              <Link to={path.to.method("make", current.id)}>
-                <Trans>Open method</Trans>
-              </Link>
-            </MenubarItem>
             {itemLink && (
               <RecordAction slot="overflow">
                 <MenubarItem

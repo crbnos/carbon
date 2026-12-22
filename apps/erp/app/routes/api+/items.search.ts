@@ -16,7 +16,7 @@ const logger = getLogger("erp", "item-search");
  * GET `?q=&types=Part,Tool&limit=20&after=` — a picker's page of the
  * company's active items whose ID or name holds `q`, ordered by ID:
  * `{ data: [{ id, readableIdWithRevision, name, type, unitOfMeasureCode,
- *   itemTrackingType, looseKit }], next }`. With `changeNoticeId`, that
+ *   itemTrackingType, looseKit, defaultMethodType }], next }`. With `changeNoticeId`, that
  * notice's affected items are listed even while inactive.
  * Read as the caller, so only the item types they may view are listed.
  */

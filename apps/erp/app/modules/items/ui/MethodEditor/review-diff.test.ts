@@ -188,6 +188,48 @@ describe("reviewGroups", () => {
     });
   });
 
+  it("shows a unit once, with its number, and an operation's type as its Type", () => {
+    const { model, labels } = setup();
+    const diff: RevisionChange[] = [
+      {
+        entity: "operation",
+        lineageId: "o10",
+        op: "update",
+        fields: {
+          operationType: { before: "Process", after: "Inspection" },
+          laborTime: { before: 2, after: 30 },
+          laborUnit: { before: "Hours/Piece", after: "Minutes/Piece" }
+        }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    const fields = group!.rows[0]!.fields;
+    expect(fields.map((f) => f.label.message)).toEqual(["Type", "Labor time"]);
+    expect(fields[0]!.after).toEqual({ type: "text", text: "Inspection" });
+    expect([fields[1]!.before, fields[1]!.after]).toEqual([
+      { type: "number", value: 2, unit: "Hours/Piece" },
+      { type: "number", value: 30, unit: "Minutes/Piece" }
+    ]);
+  });
+
+  it("shows a unit on its own when only the unit changed", () => {
+    const { model, labels } = setup();
+    const diff: RevisionChange[] = [
+      {
+        entity: "operation",
+        lineageId: "o10",
+        op: "update",
+        fields: {
+          laborUnit: { before: "Hours/Piece", after: "Minutes/Piece" }
+        }
+      }
+    ];
+    const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
+    expect(group!.rows[0]!.fields.map((f) => f.label.message)).toEqual([
+      "Labor time unit"
+    ]);
+  });
+
   it("names the editor's operations by the labels it shows, and leaves out a renumbering no label shows", () => {
     const { model, labels } = setup();
     createRow(

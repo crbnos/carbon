@@ -75,6 +75,8 @@ type PartFormProps = {
   type?: "card" | "modal";
   open?: boolean;
   onClose?: () => void;
+  /** A modal's new part, once saved: its item id. */
+  onCreated?: (id: string) => void;
 };
 
 const SIZE_LIMIT = getFileSizeLimit("CAD_MODEL_UPLOAD");
@@ -87,7 +89,8 @@ const PartForm = ({
   initialValues,
   type = "card",
   open = true,
-  onClose
+  onClose,
+  onCreated
 }: PartFormProps) => {
   const { t } = useLingui();
   const { company } = useUser();
@@ -97,8 +100,10 @@ const PartForm = ({
   // Only a modal reacts here: the page form's route handles its own result.
   // A modal closed by hand mid-save already ran onClose: skip it and the toast.
   const fetcher = useAction<PostgrestResponse<{ id: string }>>({
-    onSuccess: () => {
+    onSuccess: (result) => {
       if (type !== "modal" || !open) return;
+      const created = (result as { data?: { id?: unknown } | null }).data;
+      if (created && typeof created.id === "string") onCreated?.(created.id);
       onClose?.();
       toast.success(t`Created part`);
     },

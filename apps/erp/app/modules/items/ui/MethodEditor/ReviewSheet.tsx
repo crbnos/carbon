@@ -42,11 +42,13 @@ import {
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 import { postMethodJson } from "./change-requests";
+import { changeStory, storyChangeCount } from "./change-story";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import {
   ChangeStoryView,
   type StoryMode,
   usePlaceText,
+  useReviewLabels,
   useValueText
 } from "./ChangeStory";
 import { ChangesAndFlow } from "./MethodFlow";
@@ -356,11 +358,12 @@ function ReviewBody({
   const { t } = useLingui();
   const store = useMethodEditorStore();
   const root = useMethodEditor((s) => s.root);
-  const labels = useMethodEditor((s) => s.labels);
+  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
   const model = useMethodEditor((s) => s.model);
   // The model changes in place: `version` renders the rows again when it does.
   useMethodEditor((s) => s.version);
   const counts = useChangeCounts();
+  // Whether there is anything to save; the number shown is the dry run's.
   const count = counts.edited + counts.created + counts.moved + counts.deleted;
 
   const unapplied = model.extra.length;
@@ -419,6 +422,10 @@ function ReviewBody({
   const groups = data
     ? reviewGroups(ctx, data.diff, data.refusals, valueText)
     : [];
+  // The changes the counts by kind show, so the title and button agree with
+  // them; null until the dry run answers, or when it tells none.
+  const told = data ? storyChangeCount(changeStory(groups)) : 0;
+  const shownCount = told > 0 ? told : null;
   const refused = data?.refusals.length ?? 0;
   const conflicts = data?.conflicts ?? [];
   // The size the commit records: the dry run's rows, as the server sizes them.
@@ -430,10 +437,14 @@ function ReviewBody({
     <>
       <DrawerHeader>
         <DrawerTitle>
-          <Trans>
-            Review and save{" "}
-            <Plural value={count} one="# change" other="# changes" />
-          </Trans>
+          {shownCount === null ? (
+            <Trans>Review and save changes</Trans>
+          ) : (
+            <Trans>
+              Review and save{" "}
+              <Plural value={shownCount} one="# change" other="# changes" />
+            </Trans>
+          )}
         </DrawerTitle>
         <DrawerDescription>
           {root.type === "make" ? (
@@ -584,9 +595,12 @@ function ReviewBody({
                 <Trans>Resubmit {approval.resubmit.readableId}</Trans>
               ) : after === "submit" ? (
                 <Trans>Submit for approval</Trans>
+              ) : shownCount === null ? (
+                <Trans>Save changes</Trans>
               ) : (
                 <Trans>
-                  Save <Plural value={count} one="# change" other="# changes" />
+                  Save{" "}
+                  <Plural value={shownCount} one="# change" other="# changes" />
                 </Trans>
               )}
             </Submit>

@@ -167,6 +167,16 @@ export function useMethodVersions<T extends MethodVersionRow>({
 }
 
 /**
+ * No version is Active, so a release would be the method's first: it is
+ * labelled 1.0.0 and has nothing to be compared with (`previewVersionRelease`).
+ */
+export function releasesFirstVersion(
+  versions: readonly { status: string | null }[]
+): boolean {
+  return !versions.some((version) => version.status === "Active");
+}
+
+/**
  * Whether the version may be made Active, or its release requested, by this
  * user: the menu's Set as Active and the editor's notice ask the same.
  */
@@ -197,7 +207,8 @@ export function MethodVersionActions({
   currentMethodId,
   changeNoticeLock,
   beforeAction,
-  copyFromItem
+  copyFromItem,
+  releaseBlockedReason = null
 }: {
   itemId: string;
   type: ItemType;
@@ -208,6 +219,8 @@ export function MethodVersionActions({
   beforeAction?: () => Promise<void>;
   /** The editor's Copy from another item: what opens it, and why it is off (null: on). */
   copyFromItem?: { onSelect: () => void; disabledReason: string | null };
+  /** Why the version shown may not be released yet (an empty method), or null. */
+  releaseBlockedReason?: string | null;
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -241,8 +254,10 @@ export function MethodVersionActions({
     (type === "Part" || type === "Tool") &&
     permissions.has(Permissions.Parts.ChangeNotices.Create);
   const action = activeAction(current);
-  // The item's only version is released as its successor is drafted.
-  const activatesSource = makeMethods.length === 1;
+  // The item's only version is released as its successor is drafted, unless
+  // it is Active already: then there is nothing to release or warn about.
+  const activatesSource =
+    makeMethods.length === 1 && makeMethods[0]?.status !== "Active";
   // An item has one draft at a time.
   const openDraft = openMethodDraft(
     makeMethods.map((m) => ({
@@ -360,7 +375,10 @@ export function MethodVersionActions({
             reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
           >
             <DropdownMenuItem
-              disabled={!canRelease(current, action, isLocked, canEdit)}
+              disabled={
+                !canRelease(current, action, isLocked, canEdit) ||
+                releaseBlockedReason !== null
+              }
               onClick={() => openWith(activeMethodModal.onOpen)}
             >
               <DropdownMenuIcon icon={<LuStar />} />
@@ -370,11 +388,15 @@ export function MethodVersionActions({
                 ) : (
                   <Trans>Set as Active Version</Trans>
                 )}
-                <ActiveVersionNote
-                  notApprover={notApprover}
-                  isDraft={current.status === "Draft"}
-                  isPending={releasePending.has(current.id)}
-                />
+                {releaseBlockedReason ? (
+                  <MenuNote>{releaseBlockedReason}</MenuNote>
+                ) : (
+                  <ActiveVersionNote
+                    notApprover={notApprover}
+                    isDraft={current.status === "Draft"}
+                    isPending={releasePending.has(current.id)}
+                  />
+                )}
               </span>
             </DropdownMenuItem>
           </ItemChangeNoticeLock>
@@ -447,6 +469,7 @@ export function MethodVersionActions({
         methodToReplace={current.id}
         name={nameOf(current)}
         nextRelease={current.nextRelease}
+        firstVersion={releasesFirstVersion(makeMethods)}
         onClose={activeMethodModal.onClose}
       />
 

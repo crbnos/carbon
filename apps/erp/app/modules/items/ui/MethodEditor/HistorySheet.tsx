@@ -33,7 +33,7 @@ import type {
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
-import { ChangeStoryView, useValueText } from "./ChangeStory";
+import { ChangeStoryView, useValueText, useReviewLabels } from "./ChangeStory";
 import {
   type ReleaseRequestStatus,
   useMethodRelease
@@ -434,7 +434,7 @@ function ApprovalLine({ commit }: { commit: MethodCommitEntry }) {
 function CommitChanges({ revision }: { revision: number }) {
   const root = useMethodEditor((s) => s.root);
   const model = useMethodEditor((s) => s.model);
-  const labels = useMethodEditor((s) => s.labels);
+  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
   // A commit never changes: the default lifetime is right.
   const query = useLoaderQuery<CommitDetail>(
     path.to.api.methodCommit(root.type, root.id, revision)

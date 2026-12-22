@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useAction } from "@carbon/query";
+import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
   Label,
@@ -19,19 +19,24 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { LuShieldCheck } from "react-icons/lu";
-import type { MethodChangeSize } from "~/modules/items/items.utils";
+import type {
+  MethodChangeSize,
+  MethodCommitEntry
+} from "~/modules/items/items.utils";
 import {
   useMethodRelease,
   useReleaseAction
 } from "~/modules/items/ui/MethodEditor/release-requests";
 import { JobImpactNote } from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
 import { path } from "~/utils/path";
+import { draftReleaseNote } from "./release-note";
 
 /**
- * Make Active for an item's method version, asking what changed and why. Under
- * an approval rule, someone who does not approve the item requests the release
- * instead: one request for the whole release, and the Draft locks until an
- * approver decides.
+ * Make Active for an item's method version, asking what changed and why: the
+ * note starts as the notes the Draft was saved with. Under an approval rule,
+ * someone who does not approve the item requests the release instead: one
+ * request for the whole release, and the Draft locks until an approver
+ * decides.
  */
 export function ReleaseDialog({
   open,
@@ -40,6 +45,7 @@ export function ReleaseDialog({
   methodToReplace,
   name,
   nextRelease,
+  firstVersion = false,
   onClose
 }: {
   open: boolean;
@@ -52,12 +58,14 @@ export function ReleaseDialog({
   name: string | null;
   /** A Draft's label and size if made Active now. */
   nextRelease?: { versionLabel: string; changeSize: MethodChangeSize } | null;
+  /** No version is Active: this release is the method's first. */
+  firstVersion?: boolean;
   onClose: () => void;
 }) {
   return (
     <Modal open={open} onOpenChange={(next) => !next && onClose()}>
       <ModalContent>
-        {/* Mounts on each open: the note starts empty. */}
+        {/* Mounts on each open: the note starts from the Draft's saves. */}
         {open && (
           <ReleaseForm
             mode={mode}
@@ -65,6 +73,7 @@ export function ReleaseDialog({
             methodToReplace={methodToReplace}
             name={name}
             nextRelease={nextRelease}
+            firstVersion={firstVersion}
             onClose={onClose}
           />
         )}
@@ -79,11 +88,19 @@ function ReleaseForm({
   methodToReplace,
   name,
   nextRelease,
+  firstVersion,
   onClose
 }: Omit<Parameters<typeof ReleaseDialog>[0], "open">) {
   const { t } = useLingui();
   const noteId = useId();
-  const [note, setNote] = useState("");
+  // The Draft's commits, newest first: its saves since the last release.
+  const commits = useLoaderQuery<{ commits: MethodCommitEntry[] }>(
+    `${path.to.api.methodCommits("make", makeMethodId)}?limit=100`,
+    { refetchOnMount: "always" }
+  );
+  // null until the user types: until then the note is the saves' notes.
+  const [typed, setNote] = useState<string | null>(null);
+  const note = typed ?? draftReleaseNote(commits.data?.commits ?? []);
   const activate = useAction<{ success: boolean; message?: string }>({
     onSettled: onClose,
     onError: (data) =>
@@ -96,11 +113,19 @@ function ReleaseForm({
   // Whole sentences per size, so each translates as one.
   const sentence = !nextRelease
     ? null
-    : nextRelease.changeSize === "Major"
-      ? t`Releases v${nextRelease.versionLabel}, a Major change.`
-      : nextRelease.changeSize === "Minor"
-        ? t`Releases v${nextRelease.versionLabel}, a Minor change.`
-        : t`Releases v${nextRelease.versionLabel}, a Patch.`;
+    : firstVersion
+      ? t`Releases v${nextRelease.versionLabel}, the first version.`
+      : nextRelease.changeSize === "Major"
+        ? t`Releases v${nextRelease.versionLabel}, a Major change.`
+        : nextRelease.changeSize === "Minor"
+          ? t`Releases v${nextRelease.versionLabel}, a Minor change.`
+          : t`Releases v${nextRelease.versionLabel}, a Patch.`;
+
+  // What `releaseLockedMakeMethod` does: the Active version it replaces is
+  // archived, and the methods that use this item take this one.
+  const effect = name
+    ? t`Jobs and quotes made from now on use ${name}. It becomes read-only, and the methods that use this item switch to it.`
+    : t`Jobs and quotes made from now on use this version. It becomes read-only, and the methods that use this item switch to it.`;
 
   const submit = () => {
     const trimmed = note.trim();
@@ -137,7 +162,7 @@ function ReleaseForm({
             sentence,
             mode === "request"
               ? t`An approver of this item decides. The Draft is read only until then.`
-              : t`This will make this version read-only and replace any material make methods with this version.`
+              : effect
           ]
             .filter(Boolean)
             .join(" ")}
@@ -167,7 +192,11 @@ function ReleaseForm({
           <Textarea
             id={noteId}
             value={note}
-            placeholder={t`For example: inspect edges before welding`}
+            placeholder={
+              commits.isPending
+                ? t`Reading the notes this Draft was saved with…`
+                : t`For example: inspect edges before welding`
+            }
             onChange={(event) => setNote(event.target.value)}
           />
         </div>
@@ -176,7 +205,12 @@ function ReleaseForm({
         <Button variant="secondary" onClick={onClose}>
           <Trans>Cancel</Trans>
         </Button>
-        <Button isDisabled={isPending} isLoading={isPending} onClick={submit}>
+        <Button
+          // Not before the note is read: it would go without the saves' notes.
+          isDisabled={isPending || commits.isPending}
+          isLoading={isPending}
+          onClick={submit}
+        >
           {mode === "request" ? (
             <Trans>Request release</Trans>
           ) : (

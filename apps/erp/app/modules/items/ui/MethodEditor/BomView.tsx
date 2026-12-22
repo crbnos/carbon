@@ -24,7 +24,11 @@ import {
   type RowKey,
   rowValues
 } from "./state/model";
-import { useConsumptionLabel, useSourceLabel } from "./useConsumptionLabel";
+import {
+  isKitSource,
+  useConsumptionLabel,
+  useSourceLabel
+} from "./useConsumptionLabel";
 
 // One grid for the whole list, so every row's columns line up: two columns
 // on a narrow pane, where the cells wrap in pairs, and a column each when wide.
@@ -277,7 +281,11 @@ function Row({
   const kitParts = row.kitParts?.length ? row.kitParts : null;
   const source = sourceLabel(row.consumption.source);
   const byDefault = row.consumption.at?.byDefault ?? false;
-  const consumed = consumptionLabel(row.consumption.consumption.type, opLabel);
+  const consumed = consumptionLabel(
+    row.consumption.consumption.type,
+    opLabel,
+    isKitSource(row.consumption.source)
+  );
 
   return (
     <>

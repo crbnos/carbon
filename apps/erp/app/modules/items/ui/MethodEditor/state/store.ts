@@ -113,8 +113,12 @@ export type MethodEditorState = {
 
   /** One undo step: one or more fields of one row. A value equal to the saved one drops the edit. */
   setFields: (key: RowKey, fields: Record<string, unknown>) => void;
-  /** Adds a row with a new lineage; returns its key, or null when its parent cannot hold it. */
-  create: (input: CreateInput) => RowKey | null;
+  /**
+   * Adds a row with a new lineage; returns its key, or null when its parent
+   * cannot hold it. A tool or part made for a step (`linkTo`) is linked to
+   * it in the same undo step.
+   */
+  create: (input: CreateInput, linkTo?: RowKey) => RowKey | null;
   /**
    * One undo step for all `keys`. `to`: an operation, null for none, undefined
    * to keep the parent. A step takes its tools and parts with it (`moveRows`).
@@ -384,15 +388,22 @@ export function createMethodEditorStore({
       setFields: (key, fields) => {
         run(setFields(get().model, key, fields));
       },
-      create: (input) => {
+      create: (input, linkTo) => {
+        const m = get().model;
         const lineageId = newLineageId();
-        const key = newRowKey(
-          get().model,
-          input.entity,
-          input.parent,
-          lineageId
-        );
-        if (!run(createRow(get().model, input, lineageId))) return null;
+        const key = newRowKey(m, input.entity, input.parent, lineageId);
+        const created = createRow(m, input, lineageId);
+        if (!created) return null;
+        // The command has written the row, so the link can name it.
+        const linked =
+          linkTo && (input.entity === "tool" || input.entity === "material")
+            ? linkStep(m, linkTo, {
+                entity: input.entity === "tool" ? "toolStep" : "materialStep",
+                target: key,
+                quantity: null
+              })
+            : null;
+        run([...created, ...(linked ?? [])]);
         land([key]);
         return key;
       },

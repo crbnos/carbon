@@ -2516,7 +2516,7 @@ export async function searchItems(
   let query = client
     .from("item")
     .select(
-      "id, readableIdWithRevision, name, type, unitOfMeasureCode, itemTrackingType, looseKit"
+      "id, readableIdWithRevision, name, type, unitOfMeasureCode, itemTrackingType, looseKit, defaultMethodType"
     )
     .eq("companyId", companyId);
   query =

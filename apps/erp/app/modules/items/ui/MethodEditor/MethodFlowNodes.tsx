@@ -722,38 +722,49 @@ function CorrectionNodeImpl(props: NodeProps) {
 function DecisionNodeImpl(props: NodeProps) {
   const { node, warnings, onSelect } = nodeData<"decision">(props);
   const labelOf = useFlowEdgeLabel();
-  const step = node.step;
-  const unit = step.unitOfMeasureCode ?? "";
+  const first = node.steps[0]!.step;
   const details = (
     <>
-      <div>
-        <div className="text-muted-foreground">
+      <div className="text-muted-foreground">
+        {node.steps.length === 1 ? (
           <Trans>A step result decides the path</Trans>
-        </div>
-        <div className="text-sm font-medium">{node.stepName}</div>
-      </div>
-      <Fact label={<Trans>Step type</Trans>}>{step.type}</Fact>
-      {step.type === "Measurement" &&
-        (step.minValue !== null || step.maxValue !== null) && (
-          <Fact label={<Trans>Limits</Trans>}>
-            {step.minValue ?? "–"} – {step.maxValue ?? "–"} {unit}
-          </Fact>
+        ) : (
+          <Trans>Step results decide the path</Trans>
         )}
-      {step.type === "List" && step.listValues.length > 0 && (
-        <Fact label={<Trans>Results</Trans>}>{step.listValues.join(", ")}</Fact>
-      )}
-      <Fact label={<Trans>Paths</Trans>}>
-        <ul className="space-y-0.5">
-          {node.results.map(({ label, correction }) => (
-            <li key={`${correction}:${JSON.stringify(label)}`}>
-              {labelOf(label)} → {correction}
-            </li>
-          ))}
-          <li className="text-muted-foreground">
-            <Trans>Other results → the next operation</Trans>
-          </li>
-        </ul>
-      </Fact>
+      </div>
+      {node.steps.map(({ step, results }) => (
+        <div
+          key={step.key}
+          className="space-y-1.5 border-t pt-2 first:border-t-0 first:pt-0"
+        >
+          <div className="text-sm font-medium">{step.name}</div>
+          <Fact label={<Trans>Step type</Trans>}>{step.type}</Fact>
+          {step.type === "Measurement" &&
+            (step.minValue !== null || step.maxValue !== null) && (
+              <Fact label={<Trans>Limits</Trans>}>
+                {step.minValue ?? "–"} – {step.maxValue ?? "–"}{" "}
+                {step.unitOfMeasureCode ?? ""}
+              </Fact>
+            )}
+          {step.type === "List" && step.listValues.length > 0 && (
+            <Fact label={<Trans>Results</Trans>}>
+              {step.listValues.join(", ")}
+            </Fact>
+          )}
+          <Fact label={<Trans>Paths</Trans>}>
+            <ul className="space-y-0.5">
+              {results.map(({ label, correction }) => (
+                <li key={`${correction}:${JSON.stringify(label)}`}>
+                  {labelOf(label)} → {correction}
+                </li>
+              ))}
+            </ul>
+          </Fact>
+        </div>
+      ))}
+      <div className="text-muted-foreground">
+        <Trans>Other results → the next operation</Trans>
+      </div>
       <div className="text-muted-foreground">
         <Trans>Click to edit the step.</Trans>
       </div>
@@ -791,16 +802,28 @@ function DecisionNodeImpl(props: NodeProps) {
       <Hover content={details}>
         <button
           type="button"
-          onClick={() => onSelect(node.stepKey)}
-          aria-label={node.stepName}
+          onClick={() => onSelect(first.key)}
+          aria-label={first.name}
           className="nodrag grid size-9 rotate-45 place-items-center rounded-sm border-2 border-foreground/70 bg-card hover:bg-accent"
         >
           <span className="-rotate-45 text-xs font-semibold">?</span>
         </button>
       </Hover>
-      {/* Right of the arrow that drops to the corrections, never across it. */}
+      {/* Right of the arrow that drops to the corrections, never across it:
+          one label, a line per step that decides here. */}
       <span className="absolute left-[calc(50%+12px)] top-full mt-1 flex w-24 items-start gap-1 text-left text-[0.6875rem] leading-tight text-muted-foreground">
-        <span className="line-clamp-2">{node.stepName}</span>
+        <span className="flex min-w-0 flex-col gap-1">
+          {node.steps.map(({ step }) => (
+            <button
+              key={step.key}
+              type="button"
+              onClick={() => onSelect(step.key)}
+              className="nodrag line-clamp-2 text-left hover:text-foreground hover:underline"
+            >
+              {step.name}
+            </button>
+          ))}
+        </span>
         <WarningMark codes={warnings} />
       </span>
     </>

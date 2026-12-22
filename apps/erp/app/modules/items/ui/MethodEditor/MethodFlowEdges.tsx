@@ -11,7 +11,7 @@ import {
   type EdgeTypes,
   getSmoothStepPath
 } from "@xyflow/react";
-import { memo, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 import { inspectionFailedResult } from "~/modules/items/items.models";
 import type { FlowEdge, FlowEdgeLabel } from "./flow-layout";
 
@@ -228,7 +228,15 @@ function routed(
 /** The words on an arrow, in the user's language. */
 export function useFlowEdgeLabel(): (label: FlowEdgeLabel) => ReactNode {
   const { t } = useLingui();
-  return (label) => {
+  const labelOf = (label: FlowEdgeLabel): ReactNode => {
+    // Results of two kinds on one arrow, one after the other.
+    if ("results" in label)
+      return label.results.map((part, i) => (
+        <Fragment key={JSON.stringify(part)}>
+          {i > 0 && ", "}
+          {labelOf(part)}
+        </Fragment>
+      ));
     if ("result" in label) {
       // An Inspection step maps its fail, stored as a fixed English value.
       if (label.result === "list")
@@ -264,6 +272,7 @@ export function useFlowEdgeLabel(): (label: FlowEdgeLabel) => ReactNode {
     if ("reject" in label) return t`Reject or Partial`;
     return label.quantity;
   };
+  return labelOf;
 }
 
 // The line style carries the meaning, so it reads in light and dark themes.
@@ -349,7 +358,7 @@ function FlowArrowImpl({
 function useFlowEdgeExplanation(): (label: FlowEdgeLabel) => string {
   const { t } = useLingui();
   return (label) => {
-    if ("result" in label)
+    if ("result" in label || "results" in label)
       return t`Units with this result go to the correction it points to.`;
     if ("other" in label)
       return t`Every other result goes on to the next operation.`;

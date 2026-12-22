@@ -102,6 +102,30 @@ describe("createMethodEditorStore", () => {
     expect(s.getState().canRedo).toBe(false);
   });
 
+  it("a tool made for a step is linked to it, and one undo takes back both", () => {
+    const s = store();
+    const step = s.getState().create({
+      entity: "step",
+      parent: "operation:o10",
+      fields: { name: "Drill", type: "Task" }
+    });
+    const tool = s.getState().create(
+      {
+        entity: "tool",
+        parent: "operation:o10",
+        fields: { toolId: "drill" }
+      },
+      step!
+    );
+    expect(s.getState().model.links.get(step!)).toEqual([
+      { entity: "toolStep", target: tool, quantity: null }
+    ]);
+    s.getState().undo();
+    expect(s.getState().model.links.get(step!)).toBeUndefined();
+    expect(s.getState().model.rows.has(tool!)).toBe(false);
+    expect(s.getState().model.rows.has(step!)).toBe(true);
+  });
+
   it("a field edit leaves another row's selected state as it was", () => {
     const s = store();
     const other = vi.fn();

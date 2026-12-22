@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { useLoaderQuery } from "@carbon/query";
 import { Badge, Checkbox, cn } from "@carbon/react";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { plural } from "@lingui/core/macro";
@@ -20,6 +21,12 @@ import {
   LuUnlink
 } from "react-icons/lu";
 import type { MethodRoot } from "~/modules/items/items.models";
+import type { MethodLabels } from "~/modules/items/items.utils";
+import type {
+  getProcessesList,
+  getWorkCentersList
+} from "~/modules/resources/resources.service";
+import { path } from "~/utils/path";
 import {
   type ChangeStory,
   changeStory,
@@ -47,6 +54,40 @@ export type RowSelection = {
 
 /** When the "after" side lands: on save, on approval, if approved, or already (History). */
 export type StoryMode = "save" | "approve" | "submit" | "history";
+
+const namesOf = (
+  rows: readonly { id: string | null; name: string | null }[] | null | undefined
+): Record<string, string> =>
+  Object.fromEntries(
+    (rows ?? []).flatMap((r) => (r.id && r.name ? [[r.id, r.name]] : []))
+  );
+
+/**
+ * `labels` with the company's work centers and processes behind them: a
+ * value picked in the editor is not always named in the method's labels, and
+ * a review shows a name, never "Attached", for one it can read.
+ */
+export function useReviewLabels(labels: MethodLabels): MethodLabels {
+  const workCenters = useLoaderQuery<
+    Awaited<ReturnType<typeof getWorkCentersList>>
+  >(path.to.api.workCenters);
+  const processes = useLoaderQuery<
+    Awaited<ReturnType<typeof getProcessesList>>
+  >(path.to.api.processes);
+  const workCenterRows = workCenters.data?.data;
+  const processRows = processes.data?.data;
+  return useMemo(
+    () =>
+      !workCenterRows && !processRows
+        ? labels
+        : {
+            ...labels,
+            workCenters: { ...namesOf(workCenterRows), ...labels.workCenters },
+            processes: { ...namesOf(processRows), ...labels.processes }
+          },
+    [labels, workCenterRows, processRows]
+  );
+}
 
 /** Formats one review value (names, numbers with their unit, Yes/No) for the review and the history. */
 export function useValueText() {

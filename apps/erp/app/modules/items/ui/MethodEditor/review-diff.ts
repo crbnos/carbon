@@ -145,7 +145,7 @@ const FIELDS: Record<string, FieldSpec> = {
   description: { label: msg`Description`, show: "text" },
   processId: { label: msg`Process`, show: "process" },
   workCenterId: { label: msg`Work center`, show: "workCenter" },
-  operationType: { label: msg`Done by`, show: "text" },
+  operationType: { label: msg`Type`, show: "text" },
   operationOrder: { label: msg`Runs`, show: "sequence" },
   setupTime: { label: msg`Setup time`, show: "number", unit: "setupUnit" },
   setupUnit: { label: msg`Setup time unit`, show: "text" },
@@ -917,14 +917,24 @@ export function reviewGroups(
     fields: RevisionChange["fields"],
     creating: boolean
   ) => {
-    for (const [field, { before, after }] of Object.entries(fields ?? {})) {
+    const entries = Object.entries(fields ?? {});
+    // A new row's parent and place are its group and number.
+    const shown = (field: string, after: unknown) => {
       const spec = fieldSpec(row.entity, field);
-      // A new row's parent and place are its group and number.
-      if (
-        !spec ||
-        (creating && (spec.show === "operation" || text(after) === null))
-      )
-        continue;
+      return (
+        !!spec &&
+        !(creating && (spec.show === "operation" || text(after) === null))
+      );
+    };
+    // A unit shows with its number ("2 → 1.75 Hours/Piece"), not again on its own.
+    const units = new Set(
+      entries
+        .filter(([field, { after }]) => shown(field, after))
+        .map(([field]) => fieldSpec(row.entity, field)?.unit)
+    );
+    for (const [field, { before, after }] of entries) {
+      const spec = fieldSpec(row.entity, field);
+      if (!spec || !shown(field, after) || units.has(field)) continue;
       // A trigger's result past a limit says the limit.
       const step =
         row.entity === "correctionTrigger" && field === "measurementCondition"

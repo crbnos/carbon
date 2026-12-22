@@ -5,6 +5,7 @@
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
+import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef } from "react";
 import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem } from "~/hooks";
@@ -39,6 +40,7 @@ const Process = ({
   options: optionsOverride,
   ...props
 }: ProcessSelectProps) => {
+  const { t } = useLingui();
   const create = useDrawerItem<string>();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -62,7 +64,7 @@ const Process = ({
         emptyMessage={emptyMessage}
         {...props}
         inline={props.inline ? ProcessPreview : undefined}
-        label={props?.label ?? "Work Center"}
+        label={props?.label ?? t`Process`}
         onCreateOption={(option) => {
           create.open(option);
         }}
@@ -76,17 +78,7 @@ const Process = ({
             create.close();
             create.afterClose(() => triggerRef.current?.click());
           }}
-          initialValues={{
-            name: create.item,
-            processType: "Process",
-            defaultStandardFactor: "Minutes/Piece",
-            completeAllOnScan: false,
-            batchable: false,
-            batchType: "Sequential" as const,
-            requiresAbility: false,
-            workCenters: [],
-            ...batchRuleInitialValues(null)
-          }}
+          initialValues={newProcessValues(create.item)}
         />
       )}
     </>
@@ -94,6 +86,19 @@ const Process = ({
 };
 
 Process.displayName = "Process";
+
+/** A new process named `name`, as the create modal starts it. */
+export const newProcessValues = (name: string) => ({
+  name,
+  processType: "Process" as const,
+  defaultStandardFactor: "Minutes/Piece" as const,
+  completeAllOnScan: false,
+  batchable: false,
+  batchType: "Sequential" as const,
+  requiresAbility: false,
+  workCenters: [],
+  ...batchRuleInitialValues(null)
+});
 
 export default Process;
 

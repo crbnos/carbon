@@ -15,6 +15,7 @@ import {
   useRef,
   useState
 } from "react";
+import { LuPencil } from "react-icons/lu";
 import type { ReturnType as RuleReturnType } from "~/components/Configurator/types";
 import { Boolean } from "~/components/Form";
 import { useImageUpload } from "~/hooks/useImageUpload";
@@ -183,7 +184,11 @@ export function TitleField({
   return (
     <Field name={name} label={label} rule={rule} ruleInline>
       {/* The test id @carbon/form's fields carry, around the control a test reads. */}
-      <div data-testid={getTestId("field", name)}>
+      <div
+        data-testid={getTestId("field", name)}
+        // The pencil shows it can be edited; it sits in the input's right padding, so nothing moves.
+        className="group/title relative -mx-2 w-[calc(100%+1rem)]"
+      >
         <input
           name={name}
           aria-label={label}
@@ -191,7 +196,7 @@ export function TitleField({
           placeholder={placeholder}
           disabled={isDisabled}
           autoComplete="off"
-          className="-mx-2 h-9 w-[calc(100%+1rem)] min-w-0 rounded-md border border-transparent bg-transparent px-2 text-lg font-semibold tracking-tight text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:hover:border-transparent"
+          className="h-9 w-full min-w-0 rounded-md border border-transparent bg-transparent pr-8 pl-2 text-lg font-semibold tracking-tight text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border hover:bg-muted/40 focus-visible:border-ring focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:hover:border-transparent disabled:hover:bg-transparent"
           onChange={(e) => typing.type(name, e.currentTarget.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
@@ -206,6 +211,12 @@ export function TitleField({
             typing.done();
           }}
         />
+        {!isDisabled && (
+          <LuPencil
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out group-hover/title:opacity-100 group-focus-within/title:opacity-0"
+          />
+        )}
       </div>
     </Field>
   );

@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { changeStory, type OperationNumber, shiftRange } from "./change-story";
+import {
+  changeStory,
+  type OperationNumber,
+  shiftRange,
+  storyChangeCount
+} from "./change-story";
 import type { ReviewGroup, ReviewRow } from "./review-diff";
 
 const row = (over: Partial<ReviewRow> & Pick<ReviewRow, "key">): ReviewRow => ({
@@ -222,6 +227,46 @@ describe("changeStory", () => {
       "unlinked",
       "reordered"
     ]);
+  });
+});
+
+describe("storyChangeCount", () => {
+  it("is the sum of the counts by kind, so the total agrees with them", () => {
+    const story = changeStory([
+      group("operation:a", "1", [
+        row({ key: "step:s1", op: "create" }),
+        row({ key: "step:s2", op: "create" }),
+        row({
+          key: "materialStep:m1:s1",
+          entity: "materialStep",
+          op: "create"
+        }),
+        row({ key: "step:s3", fields: [] })
+      ])
+    ]);
+    expect(story.counts).toMatchObject({ added: 2, linked: 1, edited: 1 });
+    expect(storyChangeCount(story)).toBe(4);
+  });
+
+  it("counts a swap of two operations once", () => {
+    const story = changeStory([
+      group("operation:a", "2", [
+        row({
+          key: "operation:a",
+          entity: "operation",
+          move: { from: op("1"), to: op("2") },
+          auto: true
+        })
+      ]),
+      group("operation:b", "1", [
+        row({
+          key: "operation:b",
+          entity: "operation",
+          move: { from: op("2"), to: op("1") }
+        })
+      ])
+    ]);
+    expect(storyChangeCount(story)).toBe(1);
   });
 });
 

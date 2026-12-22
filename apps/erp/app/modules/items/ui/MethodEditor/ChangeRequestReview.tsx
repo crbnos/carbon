@@ -61,7 +61,8 @@ import {
   ChangeStoryView,
   type RowSelection,
   usePlaceText,
-  useValueText
+  useValueText,
+  useReviewLabels
 } from "./ChangeStory";
 import { ChangesAndFlow } from "./MethodFlow";
 import {
@@ -260,7 +261,7 @@ function RequestBody({
   onClose: () => void;
 }) {
   const root = useMethodEditor((s) => s.root);
-  const labels = useMethodEditor((s) => s.labels);
+  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
   const model = useMethodEditor((s) => s.model);
 
   // A decided request's changes are history: a dry run on today's method says nothing.
@@ -532,7 +533,7 @@ function RequestConflicts({
 }) {
   const { t, i18n } = useLingui();
   const model = useMethodEditor((s) => s.model);
-  const labels = useMethodEditor((s) => s.labels);
+  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
   const head = useMethodEditor((s) => s.head);
   const valueText = useValueText();
   const placeText = usePlaceText();

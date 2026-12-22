@@ -2584,3 +2584,72 @@ export function savedOperationLabel(
     ).get(key)?.label ?? null
   );
 }
+
+/** The time units a new operation starts with when no operation comes before it. */
+export const NEW_OPERATION_UNITS = {
+  setupUnit: "Total Minutes",
+  laborUnit: "Minutes/Piece",
+  machineUnit: "Minutes/Piece"
+} as const;
+
+/** What a new operation takes from the one it follows: never its times. */
+const FOLLOWED_OPERATION_FIELDS = [
+  "processId",
+  "workCenterId",
+  "setupUnit",
+  "laborUnit",
+  "machineUnit"
+] as const;
+
+/**
+ * PURE. The fields a new operation on `level` placed at `after` starts with:
+ * the process, work center and time units of the operation it follows, so a
+ * routing is not entered again for each operation. A unit the operation before
+ * it leaves empty, or the first operation's, is the default
+ * (`NEW_OPERATION_UNITS`). Only the columns the root's table holds.
+ */
+export function newOperationFields(
+  m: MethodModel,
+  level: RowKey | null,
+  after: After
+): Record<string, unknown> {
+  const list = (
+    m.children.get(groupKey(level, "operation")) ?? EMPTY_KEYS
+  ).filter((key) => !isGone(m, key));
+  // `place` puts a row whose `after` is not on the list last.
+  const previous =
+    after === null
+      ? undefined
+      : after !== undefined && list.includes(after)
+        ? after
+        : list.at(-1);
+  const fields: Record<string, unknown> = { ...NEW_OPERATION_UNITS };
+  if (previous) {
+    const v = rowValues(m.rows.get(previous)!, m.edits.get(previous));
+    for (const field of FOLLOWED_OPERATION_FIELDS)
+      if (v[field] !== null && v[field] !== undefined && v[field] !== "")
+        fields[field] = v[field];
+  }
+  for (const field of Object.keys(fields))
+    if (!canWriteField(m.root.type, "operation", field)) delete fields[field];
+  return fields;
+}
+
+/**
+ * PURE. The one work center that runs `processId`, to suggest for an
+ * operation that has none; null when none or several do, or before the work
+ * centers have loaded.
+ */
+export function onlyWorkCenterFor(
+  processId: string | null | undefined,
+  workCenters: ReadonlyMap<string, readonly string[]>
+): string | null {
+  if (!processId) return null;
+  let found: string | null = null;
+  for (const [workCenterId, processes] of workCenters) {
+    if (!processes.includes(processId)) continue;
+    if (found) return null;
+    found = workCenterId;
+  }
+  return found;
+}

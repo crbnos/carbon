@@ -610,7 +610,7 @@ function OwnRows({
 
 /**
  * A List, Inspection or Measurement step's results, each sent to a
- * correction or to none. "New correction…" makes one named for the result
+ * correction or to none. "New correction…" makes one named for the step
  * and sends the result to it.
  */
 export function StepResultMap({ step }: { step: RowKey }) {
@@ -630,11 +630,11 @@ export function StepResultMap({ step }: { step: RowKey }) {
   const onPick = (result: StepResult, value: string) => {
     const state = store.getState();
     if (value === NEW) {
-      const label = resultText(result, row.values);
+      // Named for the step, not the result: other results may send to it too.
       const step = text(row.values.name);
       const name = uniqueCorrectionName(
         state.model,
-        step ? t`${step}: ${label}` : label
+        step ? t`${step} rework` : t`Rework`
       );
       const key = state.create({
         entity: "correction",

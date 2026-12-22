@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Command,
   CommandEmpty,
@@ -11,21 +12,41 @@ import {
   CommandList,
   Modal,
   ModalContent,
-  ModalTitle
+  ModalTitle,
+  toast
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
-import { useProcesses } from "~/components/Form/Process";
-import { partFieldsOf } from "~/modules/items/items.utils";
+import { createContext, useContext, useState } from "react";
+import { LuCirclePlus } from "react-icons/lu";
+import { newProcessValues, useProcesses } from "~/components/Form/Process";
+import { useWorkCenters } from "~/components/Form/WorkCenter";
+import { useDrawerItem, usePermissions } from "~/hooks";
+import {
+  canWriteField,
+  partFieldsOf,
+  workCenterRunsProcess
+} from "~/modules/items/items.utils";
+import ProcessForm from "~/modules/resources/ui/Processes/ProcessForm";
 import {
   ItemResults,
   PART_TYPES,
   type SearchedItem,
   TOOL_TYPES
 } from "./ItemSearch";
-import { useMethodEditorStore } from "./state/hooks";
-import type { OperationOrder, RowKey } from "./state/model";
+import { useWorkCenterProcesses } from "./MethodWarnings";
+import { useMethodEditor, useMethodEditorStore } from "./state/hooks";
+import {
+  newOperationFields,
+  onlyWorkCenterFor,
+  type OperationOrder,
+  type RowKey
+} from "./state/model";
 
-/** What the picker adds, and where. A material or tool under `parent` (an operation), or the whole method when null. */
+/**
+ * What the picker adds, and where. A material or tool under `parent` (an
+ * operation), or the whole method when null. `linkTo`: a step of that
+ * operation the new tool or part is linked to, in the same undo step.
+ */
 export type AddRowTarget =
   | {
       entity: "operation";
@@ -35,8 +56,20 @@ export type AddRowTarget =
       /** "With Previous" adds one that runs with the operation before it. */
       operationOrder?: OperationOrder;
     }
-  | { entity: "material"; parent: RowKey | null }
-  | { entity: "tool"; parent: RowKey };
+  | { entity: "material"; parent: RowKey | null; linkTo?: RowKey }
+  | { entity: "tool"; parent: RowKey; linkTo?: RowKey };
+
+/** Opens the add picker; the workspace provides it, so any panel can add a part or tool. */
+export type OpenAddRow = (target: AddRowTarget) => void;
+
+const AddRowContext = createContext<OpenAddRow | null>(null);
+export const AddRowProvider = AddRowContext.Provider;
+
+export function useAddRow(): OpenAddRow {
+  const open = useContext(AddRowContext);
+  if (!open) throw new Error("useAddRow needs an AddRowProvider");
+  return open;
+}
 
 /**
  * A search palette that adds one row from the one choice it cannot be made
@@ -85,8 +118,14 @@ function ProcessResults({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
+  const permissions = usePermissions();
+  const canCreate = permissions.has(Permissions.Resources.Processes.Create);
+  const create = useDrawerItem<string>();
+  const [query, setQuery] = useState("");
   // The company's process list is a cached reference list every process picker shares.
   const processes = useProcesses();
+  const workCenterProcesses = useWorkCenterProcesses();
+  const { options: workCenters } = useWorkCenters({});
   const add = (processId: string, name: string) => {
     const state = store.getState();
     state.addLabels({ processes: { [processId]: name } });
@@ -94,12 +133,34 @@ function ProcessResults({
     const parent =
       target.parent ??
       (target.after ? (state.model.parent.get(target.after) ?? null) : null);
+    // It starts as the operation before it: its work center and time units.
+    const followed = newOperationFields(state.model, parent, target.after);
+    const before =
+      typeof followed.workCenterId === "string" ? followed.workCenterId : null;
+    // Its work center stays only if it runs the process picked.
+    const kept =
+      before &&
+      workCenterRunsProcess(before, processId, (wc) =>
+        workCenterProcesses.get(wc)
+      )
+        ? before
+        : null;
+    const workCenterId =
+      kept ?? onlyWorkCenterFor(processId, workCenterProcesses);
+    const workCenter = workCenters.find((wc) => wc.value === workCenterId);
+    if (workCenter)
+      state.addLabels({
+        workCenters: { [workCenter.value]: workCenter.label }
+      });
+    const { workCenterId: _followedWorkCenter, ...units } = followed;
     const key = state.create({
       entity: "operation",
       parent,
       after: target.after,
       fields: {
+        ...units,
         processId,
+        ...(workCenterId && { workCenterId }),
         description: name,
         operationType: "Process",
         ...(target.operationOrder && { operationOrder: target.operationOrder })
@@ -107,27 +168,56 @@ function ProcessResults({
     });
     if (key) onAdded(key);
   };
+  const name = query.trim();
   return (
-    <Command>
-      <CommandInput
-        aria-label={t`Process`}
-        placeholder={t`Which process does this operation do?`}
-      />
-      <CommandList>
-        <CommandEmpty>{t`No process matches`}</CommandEmpty>
-        <CommandGroup>
-          {processes.map((p) => (
-            <CommandItem
-              key={p.value}
-              value={`${p.label} ${p.value}`}
-              onSelect={() => add(p.value, p.label)}
-            >
-              {p.label}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
+    <>
+      <Command>
+        <CommandInput
+          aria-label={t`Process`}
+          placeholder={t`Which process does this operation do?`}
+          value={query}
+          onValueChange={setQuery}
+        />
+        <CommandList>
+          <CommandEmpty>{t`No process matches`}</CommandEmpty>
+          <CommandGroup>
+            {processes.map((p) => (
+              <CommandItem
+                key={p.value}
+                value={`${p.label} ${p.value}`}
+                onSelect={() => add(p.value, p.label)}
+              >
+                {p.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          {canCreate && (
+            <CommandGroup>
+              {/* Its value holds the search, so the list's filter always keeps it. */}
+              <CommandItem
+                value={`+ ${name}`}
+                onSelect={() => create.open(name)}
+              >
+                <LuCirclePlus className="size-4" aria-hidden />
+                {name ? t`Create process "${name}"` : t`Create process`}
+              </CommandItem>
+            </CommandGroup>
+          )}
+        </CommandList>
+      </Command>
+      {create.item !== null && (
+        <ProcessForm
+          key={create.key}
+          open={create.isOpen}
+          type="modal"
+          onClose={() => {
+            create.close();
+            create.afterClose();
+          }}
+          initialValues={newProcessValues(create.item)}
+        />
+      )}
+    </>
   );
 }
 
@@ -140,30 +230,49 @@ function ItemPick({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
+  const rootItemId = useMethodEditor((s) => s.head.root.itemId);
   const add = (item: SearchedItem) => {
-    const state = store.getState();
-    const key =
-      target.entity === "tool"
-        ? state.create({
-            entity: "tool",
-            parent: target.parent,
-            fields: { toolId: item.id, quantity: 1 }
-          })
-        : state.create({
-            entity: "material",
-            parent: target.parent,
-            fields: {
-              unitOfMeasureCode: "EA",
-              ...partFieldsOf(item, state.root.type),
-              quantity: 1
-            }
-          });
+    const { root, head } = store.getState();
+    if (item.id === head.root.itemId) {
+      toast.error(t`A method cannot use the item it makes.`);
+      return;
+    }
+    if (target.entity === "tool") {
+      const key = store.getState().create(
+        {
+          entity: "tool",
+          parent: target.parent,
+          fields: { toolId: item.id, quantity: 1 }
+        },
+        target.linkTo
+      );
+      if (key) onAdded(key);
+      return;
+    }
+    // The item's default source, so the line shows the Source it saves with.
+    const methodType = canWriteField(root.type, "material", "methodType")
+      ? item.defaultMethodType
+      : null;
+    const key = store.getState().create(
+      {
+        entity: "material",
+        parent: target.parent,
+        fields: {
+          unitOfMeasureCode: "EA",
+          ...partFieldsOf(item, root.type),
+          ...(methodType && { methodType }),
+          quantity: 1
+        }
+      },
+      target.linkTo
+    );
     if (key) onAdded(key);
   };
   return (
     <ItemResults
       title={target.entity === "tool" ? t`Tool` : t`Item`}
       types={target.entity === "tool" ? TOOL_TYPES : PART_TYPES}
+      excludeIds={[rootItemId]}
       onPick={add}
     />
   );

@@ -15,7 +15,11 @@ import {
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
+import { Link } from "react-router";
+import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type { getWorkCentersList } from "~/modules/resources/resources.service";
+import { itemType } from "~/modules/shared/shared.models";
+import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 import { flowInputOf } from "./flow-input";
 import {
@@ -189,6 +193,8 @@ export function MethodWarningsButton({
   const textOf = useWarningText();
   const labels = useLabels();
   const model = useMethodEditor((s) => s.model);
+  const head = useMethodEditor((s) => s.head);
+  const root = useMethodEditor((s) => s.root);
   const place = useMethodEditor((s) => s.place);
   const { select } = useSelection();
   const [open, setOpen] = useState(false);
@@ -254,6 +260,31 @@ export function MethodWarningsButton({
     }
   };
 
+  /**
+   * A made part's or a kit's own records, opened in a new tab so the method
+   * stays as it is: its item, and its method when it has one.
+   */
+  const linksOf = (target: string) => {
+    const key = target as RowKey;
+    const row = model.rows.get(key);
+    if (row?.entity !== "material") return null;
+    const v = rowValues(row, model.edits.get(key));
+    const itemId = typeof v.itemId === "string" ? v.itemId : "";
+    const type = (itemType as readonly string[]).includes(String(v.itemType))
+      ? (v.itemType as ItemType)
+      : null;
+    const methodId =
+      (typeof v.materialMakeMethodId === "string" && v.materialMakeMethodId) ||
+      (row.id ? head.childMethods[row.id] : undefined) ||
+      null;
+    return {
+      part: itemId && type ? getLinkToItemDetails(type, itemId) : null,
+      method: methodId ? path.to.method(root.type, methodId) : null
+    };
+  };
+  const LINK =
+    "shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-muted";
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -292,6 +323,10 @@ export function MethodWarningsButton({
               {list.map((w) => {
                 const move = off.get(w.target as RowKey);
                 const canSelect = model.rows.has(w.target as RowKey);
+                const links =
+                  w.code === "made-part-no-method" || w.code === "kit-empty"
+                    ? linksOf(w.target)
+                    : null;
                 return (
                   <li
                     key={`${w.code}:${w.target}`}
@@ -333,6 +368,26 @@ export function MethodWarningsButton({
                       >
                         <Trans>Clear work center</Trans>
                       </button>
+                    )}
+                    {links?.part && (
+                      <Link
+                        to={links.part}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={LINK}
+                      >
+                        <Trans>Open part</Trans>
+                      </Link>
+                    )}
+                    {links?.method && (
+                      <Link
+                        to={links.method}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={LINK}
+                      >
+                        <Trans>Open method</Trans>
+                      </Link>
                     )}
                     {move && (
                       <button

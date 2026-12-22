@@ -12,10 +12,13 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMemo } from "react";
+import { type ReactElement, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { usePermissions } from "~/hooks";
 import type { MethodChangeSize } from "~/modules/items/items.utils";
@@ -27,6 +30,7 @@ import {
   type ChangeNoticeLockState,
   MethodVersionActions,
   type MethodVersionRow,
+  releasesFirstVersion,
   useMethodVersions
 } from "~/modules/items/ui/Item/MethodVersionActions";
 import { ReleaseDialog } from "~/modules/items/ui/Item/ReleaseDialog";
@@ -35,7 +39,8 @@ import type { loader as editabilityLoader } from "~/routes/api+/methods+/make.$i
 import { path } from "~/utils/path";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { CopyFromItemDialog } from "./CopyFromItemDialog";
-import { useMethodEditorStore } from "./state/hooks";
+import { useMethodEditor, useMethodEditorStore } from "./state/hooks";
+import { EMPTY_KEYS, groupKey } from "./state/model";
 import { methodVersionName } from "./version-name";
 
 type MakeMethodStatus = Database["public"]["Enums"]["makeMethodStatus"];
@@ -72,6 +77,7 @@ export function VersionPicker({
     [versions]
   );
   const shown = versions.find((v) => v.id === current);
+  const firstVersion = releasesFirstVersion(versions);
   return (
     <Select
       value={current}
@@ -84,12 +90,16 @@ export function VersionPicker({
       <SelectTrigger size="sm" aria-label={t`Version`} className="w-auto gap-2">
         {/* Its own label: Radix fills an empty value only once the items
             mount on the client, so the server would render it blank. */}
-        <SelectValue>{shown && <VersionLabel version={shown} />}</SelectValue>
+        <SelectValue>
+          {shown && (
+            <VersionLabel version={shown} firstVersion={firstVersion} />
+          )}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {newestFirst.map((v) => (
           <SelectItem key={v.id} value={v.id}>
-            <VersionLabel version={v} />
+            <VersionLabel version={v} firstVersion={firstVersion} />
           </SelectItem>
         ))}
       </SelectContent>
@@ -98,16 +108,41 @@ export function VersionPicker({
 }
 
 /** A version as the picker names it: its label, status and change size. */
-function VersionLabel({ version }: { version: MethodVersion }) {
+function VersionLabel({
+  version,
+  firstVersion
+}: {
+  version: MethodVersion;
+  /** No version is Active: a Draft's release would be the first. */
+  firstVersion: boolean;
+}) {
   return (
     <span className="flex items-center gap-2">
       {methodVersionName(version)}
       <MakeMethodVersionStatus status={version.status as MakeMethodStatus} />
       {version.nextRelease && (
-        <ChangeSizeBadge size={version.nextRelease.changeSize} />
+        <ChangeSizeBadge
+          size={version.nextRelease.changeSize}
+          firstVersion={firstVersion}
+        />
       )}
     </span>
   );
+}
+
+/**
+ * Why the method shown may not be released yet, or null: one with no
+ * operation and no part would give new jobs nothing to make.
+ */
+function useEmptyMethodReason(): string | null {
+  const { t } = useLingui();
+  // Runs on each change of the store, so it sees the model's in-place edits.
+  const empty = useMethodEditor((s) => {
+    const top = (entity: "operation" | "material") =>
+      (s.model.children.get(groupKey(null, entity)) ?? EMPTY_KEYS).length;
+    return top("operation") === 0 && top("material") === 0;
+  });
+  return empty ? t`Add an operation or part first` : null;
 }
 
 /**
@@ -125,6 +160,7 @@ export function VersionActions(props: {
   const store = useMethodEditorStore();
   const copyDialog = useDisclosure();
   const copyLock = useCopyLock(props);
+  const emptyReason = useEmptyMethodReason();
   return (
     <>
       <MethodVersionActions
@@ -138,6 +174,7 @@ export function VersionActions(props: {
           onSelect: copyDialog.onOpen,
           disabledReason: copyLock
         }}
+        releaseBlockedReason={emptyReason}
       />
       <CopyFromItemDialog
         open={copyDialog.isOpen}
@@ -204,6 +241,7 @@ export function NewJobsNotice({
   const permissions = usePermissions();
   const store = useMethodEditorStore();
   const dialog = useDisclosure();
+  const emptyReason = useEmptyMethodReason();
   const {
     current: draft,
     nameOf,
@@ -252,22 +290,27 @@ export function NewJobsNotice({
             className="w-fit"
             reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
           >
-            <Button
-              size="sm"
-              variant="secondary"
-              isDisabled={!canRelease(draft, action, isLocked, canEdit)}
-              onClick={async () => {
-                // The release takes what the page shows.
-                await store.getState().flush();
-                dialog.onOpen();
-              }}
-            >
-              {action === "request" ? (
-                <Trans>Request Release</Trans>
-              ) : (
-                <Trans>Set as Active</Trans>
-              )}
-            </Button>
+            <ReleaseBlockedTooltip reason={emptyReason}>
+              <Button
+                size="sm"
+                variant="secondary"
+                isDisabled={
+                  !canRelease(draft, action, isLocked, canEdit) ||
+                  emptyReason !== null
+                }
+                onClick={async () => {
+                  // The release takes what the page shows.
+                  await store.getState().flush();
+                  dialog.onOpen();
+                }}
+              >
+                {action === "request" ? (
+                  <Trans>Request Release</Trans>
+                ) : (
+                  <Trans>Set as Active</Trans>
+                )}
+              </Button>
+            </ReleaseBlockedTooltip>
           </ItemChangeNoticeLock>
           <ReleaseDialog
             open={dialog.isOpen}
@@ -276,10 +319,32 @@ export function NewJobsNotice({
             methodToReplace={draft.id}
             name={nameOf(draft)}
             nextRelease={draft.nextRelease}
+            firstVersion={releasesFirstVersion(versions)}
             onClose={dialog.onClose}
           />
         </>
       )}
     </span>
+  );
+}
+
+/** A disabled button takes no hover: the tooltip sits on a span around it. */
+function ReleaseBlockedTooltip({
+  reason,
+  children
+}: {
+  reason: string | null;
+  children: ReactElement;
+}) {
+  if (!reason) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="w-fit">
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
+    </Tooltip>
   );
 }

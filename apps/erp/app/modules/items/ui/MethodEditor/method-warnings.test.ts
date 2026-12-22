@@ -148,6 +148,24 @@ describe("methodWarnings", () => {
     ]);
   });
 
+  it("names a part on no operation while the method has operations", () => {
+    const d = withRows({ material: [line("a", null, "A")] });
+    expect(codes(d)).toContainEqual([
+      "part-no-operation",
+      "material:L-a",
+      null
+    ]);
+  });
+
+  it("names no part on no operation when the method has no operations, as a kit's own method", () => {
+    const d = withRows({
+      operation: [],
+      step: [],
+      material: [line("a", null, "A"), line("b", null, "B")]
+    });
+    expect(codes(d).map(([code]) => code)).not.toContain("part-no-operation");
+  });
+
   it("says nothing about steps when no step on the operation names a part", () => {
     const d = withRows({ material: [line("a", "op1", "A")] });
     expect(codes(d).map(([code]) => code)).not.toContain("part-at-no-step");

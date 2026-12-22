@@ -20,6 +20,9 @@ import {
   loadModel,
   type MethodModel,
   moveRows,
+  NEW_OPERATION_UNITS,
+  newOperationFields,
+  onlyWorkCenterFor,
   operationLabels,
   operationNumbers,
   operationSequences,
@@ -1431,5 +1434,83 @@ describe("parts and tools in one list", () => {
         of: "material:ma"
       })
     ).toBe(2);
+  });
+});
+
+describe("a new operation", () => {
+  const routed = () => {
+    const m = fresh();
+    run(
+      setFields(m, "operation:o10", {
+        processId: "cut",
+        workCenterId: "saw",
+        setupUnit: "Total Hours",
+        laborUnit: "Seconds/Piece",
+        machineUnit: "Pieces/Hour",
+        setupTime: 30,
+        laborTime: 2
+      })
+    );
+    run(
+      setFields(m, "operation:o20", {
+        processId: "weld",
+        workCenterId: "cell",
+        setupUnit: null,
+        laborUnit: "Hours/Piece",
+        machineUnit: "Minutes/Piece"
+      })
+    );
+    return m;
+  };
+
+  it("takes the process, work center and units of the operation it follows, never its times", () => {
+    const fields = newOperationFields(routed(), null, "operation:o10");
+    expect(fields).toEqual({
+      processId: "cut",
+      workCenterId: "saw",
+      setupUnit: "Total Hours",
+      laborUnit: "Seconds/Piece",
+      machineUnit: "Pieces/Hour"
+    });
+  });
+
+  it("added last follows the last operation, and a unit it leaves empty is the default", () => {
+    expect(newOperationFields(routed(), null, undefined)).toEqual({
+      processId: "weld",
+      workCenterId: "cell",
+      setupUnit: NEW_OPERATION_UNITS.setupUnit,
+      laborUnit: "Hours/Piece",
+      machineUnit: "Minutes/Piece"
+    });
+  });
+
+  it("the first operation starts with the default units", () => {
+    expect(newOperationFields(routed(), null, null)).toEqual({
+      setupUnit: "Total Minutes",
+      laborUnit: "Minutes/Piece",
+      machineUnit: "Minutes/Piece"
+    });
+    const empty = fresh();
+    run(deleteRows(empty, ["operation:o10", "operation:o20"]));
+    expect(newOperationFields(empty, null, undefined)).toEqual(
+      NEW_OPERATION_UNITS
+    );
+  });
+});
+
+describe("onlyWorkCenterFor", () => {
+  const workCenters = new Map<string, readonly string[]>([
+    ["saw", ["cut"]],
+    ["cell", ["weld", "grind"]],
+    ["bench", ["grind"]]
+  ]);
+  it("suggests the one work center that runs the process", () => {
+    expect(onlyWorkCenterFor("weld", workCenters)).toBe("cell");
+  });
+  it("suggests none when several or none run it, or no process is set", () => {
+    expect(onlyWorkCenterFor("grind", workCenters)).toBeNull();
+    expect(onlyWorkCenterFor("paint", workCenters)).toBeNull();
+    expect(onlyWorkCenterFor(null, workCenters)).toBeNull();
+    expect(onlyWorkCenterFor("weld", new Map())).toBeNull();
   });
 });
