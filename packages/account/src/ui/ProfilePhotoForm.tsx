@@ -56,18 +56,14 @@ const ProfilePhotoForm = ({
   const uploadImage = async (e: ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (selected && carbon) {
-      let avatarFile = selected;
-      toast.info(t`Uploading ${avatarFile.name}`);
+      let photo: File;
+      toast.info(t`Uploading ${selected.name}`);
 
       try {
-        const processed = await prepareImageUpload(carbon, {
+        photo = await prepareImageUpload(carbon, {
           bucket: getCompanyPrivateBucket(companyId),
           directory: `${companyId}/tmp`,
-          file: avatarFile
-        });
-        const outputExtension = processed.name.split(".").pop();
-        avatarFile = new File([processed], `${user.id}.${outputExtension}`, {
-          type: processed.type
+          file: selected
         });
       } catch (error) {
         logger.error("Error", { error: error });
@@ -79,7 +75,7 @@ const ProfilePhotoForm = ({
 
       const imageUpload = await carbon.storage
         .from("avatars")
-        .upload(avatarFile.name, avatarFile, {
+        .upload(`${user.id}.${photo.name.split(".").pop()}`, photo, {
           cacheControl: "0",
           upsert: true
         });

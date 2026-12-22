@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -27,10 +28,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { warehouseTransferStatusType } from "~/modules/inventory/inventory.models";
+import type { WarehouseTransfer } from "~/modules/inventory/types";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { warehouseTransferStatusType } from "../../inventory.models";
-import type { WarehouseTransfer } from "../../types";
 import WarehouseTransferStatus from "./WarehouseTransferStatus";
 
 type WarehouseTransfersTableProps = {
@@ -217,7 +218,7 @@ const WarehouseTransfersTable = memo(
                   : MENU_ITEM_SHORTCUTS.edit
               }
               disabled={
-                !permissions.has({ "inventory.warehouseTransfers": "Edit" })
+                !permissions.has(Permissions.Inventory.WarehouseTransfers.Edit)
               }
               onClick={() => {
                 navigate(
@@ -233,8 +234,9 @@ const WarehouseTransfersTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "inventory.warehouseTransfers": "Full" }) ||
-                row.status === "Draft"
+                !permissions.has(
+                  Permissions.Inventory.WarehouseTransfers.Full
+                ) || row.status === "Draft"
               }
               destructive
               onClick={() => {
@@ -268,7 +270,9 @@ const WarehouseTransfersTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.has({ "inventory.warehouseTransfers": "Create" }) && (
+            permissions.has(
+              Permissions.Inventory.WarehouseTransfers.Create
+            ) && (
               <New
                 label={t`Warehouse Transfer`}
                 to={path.to.newWarehouseTransfer}

@@ -25,8 +25,10 @@ import {
   PAGES,
   type PageId,
   pageById,
+  pageGate,
   pagesOf,
-  readPages
+  readPages,
+  readsOnItsOwnPage
 } from "./registry";
 
 /** The subjects a grant belongs to: a role, a person's override, an API key. */
@@ -317,22 +319,30 @@ export type PageGate = Partial<Record<PageId, GateLevel>>;
 /** One gate, or a list of gates of which any one passes (`anyOf`). */
 export type Gate = PageGate | readonly PageGate[];
 
-/** A list of gates of which any one passes, as service functions write it. */
-export type AnyOfGate = { readonly anyOf: readonly PageGate[] };
+/**
+ * A list of gates of which any one passes, as service functions write it.
+ * `exact`: `widenReads` leaves it as written, for a gate that already names
+ * every page RLS admits (`tableReadGate`).
+ */
+export type AnyOfGate = {
+  readonly anyOf: readonly PageGate[];
+  readonly exact?: true;
+};
 
 /** Every form `holdsGate` reads. */
 export type AnyGate = Gate | AnyOfGate;
 
 /** A gate that any one of the pages passes at the level. */
 export function anyOf(pages: readonly PageId[], level: GateLevel): PageGate[] {
-  return pages.map((page) => ({ [page]: level }) as PageGate);
+  return pages.map((page) => pageGate(page, level));
 }
 
-const isAnyOf = (gate: AnyGate): gate is AnyOfGate =>
+/** Whether the gate is `{ anyOf }`. */
+export const isAnyOf = (gate: AnyGate): gate is AnyOfGate =>
   typeof gate === "object" && gate !== null && "anyOf" in gate;
 
-/** The gates of which any one passes. */
-function alternatives(gate: AnyGate): readonly PageGate[] {
+/** The gates of which any one passes: a list's, an `{ anyOf }`'s, or the one gate. */
+export function alternatives(gate: AnyGate): readonly PageGate[] {
   if (Array.isArray(gate)) return gate;
   return isAnyOf(gate) ? gate.anyOf : [gate as PageGate];
 }
@@ -346,6 +356,9 @@ function onePageRead(gate: unknown): PageId | null {
   return level === "View" && pageById(page) ? (page as PageId) : null;
 }
 
+const namesExactPage = (gate: PageGate) =>
+  Object.keys(gate).some(readsOnItsOwnPage);
+
 /** View on one page as View on any page that reads what it owns; anything else unchanged. */
 function widenOne(gate: PageGate): readonly PageGate[] {
   const page = onePageRead(gate);
@@ -358,10 +371,15 @@ function widenOne(gate: PageGate): readonly PageGate[] {
  * that reads what the page owns (`readPages`: its module, and the pages of
  * other modules that list its tables in `readers`), the reads RLS renders.
  * Each entry of a list widens the same way. Any other entry, a write or a
- * gate of two pages, stays as written. A widened gate comes back as
- * `{ anyOf }`, each gate in it once.
+ * gate of two pages, stays as written. An `exact` gate, or one that names a
+ * page that `readsOnItsOwnPage` anywhere, is not widened at all. A widened
+ * gate comes back as `{ anyOf }`, each gate in it once.
  */
 export function widenReads(gate: AnyGate): AnyGate {
+  if (isAnyOf(gate) && gate.exact) return gate;
+  // A gate that names an exact page stays exact whole: a sibling entry widened
+  // to its module would open the records that page's None hides.
+  if (alternatives(gate).some(namesExactPage)) return gate;
   const widened = alternatives(gate).flatMap(widenOne);
   if (!Array.isArray(gate) && !isAnyOf(gate) && widened.length === 1)
     return gate;

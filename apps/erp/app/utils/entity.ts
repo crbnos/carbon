@@ -31,6 +31,8 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
   nonConformance: path.to.issue,
   purchaseInvoice: path.to.purchaseInvoice,
   purchaseOrder: path.to.purchaseOrder,
+  // No page of its own: a link goes to whoever asked for it, so their list.
+  purchaseRequisition: () => path.to.myPurchaseRequisitions,
   quote: path.to.quote,
   receipt: path.to.receipt,
   salesInvoice: path.to.salesInvoice,
@@ -56,6 +58,7 @@ const ENTITY_BY_ID_PREFIX: Record<string, string> = {
   nc: "nonConformance",
   pi: "purchaseInvoice",
   po: "purchaseOrder",
+  preq: "purchaseRequisition",
   quote: "quote",
   rec: "receipt",
   sh: "shipment",

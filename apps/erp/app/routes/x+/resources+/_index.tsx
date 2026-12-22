@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import {
+  anyOf,
+  holdsGate,
+  pagesOf,
+  Permissions
+} from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { useLoaderQuery } from "@carbon/query";
 import {
@@ -92,7 +97,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const can = {
     dispatches: holdsGate(
       permissions,
-      { "resources.dispatches": "View" },
+      Permissions.Resources.Dispatches.View,
       companyId
     )
   };

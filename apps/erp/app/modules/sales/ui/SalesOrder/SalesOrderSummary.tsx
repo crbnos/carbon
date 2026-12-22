@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   getSalesOrderLinePartNumber,
   getSalesOrderLineTotal
@@ -69,15 +70,15 @@ import {
   useUser
 } from "~/hooks";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
-import { getPrivateUrl, path } from "~/utils/path";
-import { isSalesOrderLocked } from "../../sales.models";
+import { isSalesOrderLocked } from "~/modules/sales/sales.models";
 import type {
   Customer,
   Quotation,
   SalesOrder,
   SalesOrderJob,
   SalesOrderLine
-} from "../../types";
+} from "~/modules/sales/types";
+import { getPrivateUrl, path } from "~/utils/path";
 import { SalesOrderJobItem } from "./SalesOrderLineJobs";
 
 const SalesOrderSummary = ({
@@ -169,7 +170,7 @@ const SalesOrderSummary = ({
   return (
     <>
       {jobsCardStatusMatches &&
-        permissions.has({ "production.jobs": "Create" }) &&
+        permissions.has(Permissions.Production.Jobs.Create) &&
         permissions.is("employee") &&
         linesRequireJobs && (
           <Card>

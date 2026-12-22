@@ -6,11 +6,12 @@
 // and types, so MES can type its calls without importing the ERP; the ERP
 // validates with the same schemas.
 
-import type { PageGate } from "@carbon/database/access";
+import { type PageGate, Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import type { RdActivityRole } from "@carbon/utils/rd-tax";
 import type { TimesheetEntryStatus } from "@carbon/utils/timekeeping";
 import { z } from "zod";
+import { type PermissionRule, resolvePermissions } from "./permissions";
 
 /** Each `type` adds its own fields (`newTrackedEntityId`, `readableId`, …). */
 export type IssueResult = { success: boolean; message?: string } & Record<
@@ -104,6 +105,10 @@ export const issueInput = z.discriminatedUnion("type", [
     // An item scan: refuse an issue that takes the material above what the
     // job requires. The check runs under the material's lock.
     refuseOverIssue: z.boolean().optional(),
+    // A workflow issue: refuse an issue the job's stock at its location does
+    // not cover. Checked under the draw lock, so concurrent issues cannot all
+    // take the same stock.
+    refuseShort: z.boolean().optional(),
     // A step backflush: the material's quantityIssued once this unit is
     // issued. A consuming issue takes only what still reaches it, read under
     // the material's lock, so an issue that committed since the caller
@@ -137,7 +142,11 @@ export const issueInput = z.discriminatedUnion("type", [
     materialId: z.string(),
     parentTrackedEntityId: z.string(),
     scrapReasonId: z.string(),
-    makeReplacement: z.boolean().optional()
+    makeReplacement: z.boolean().optional(),
+    // The quantity a scrap approval valued: the posting refuses (409) an
+    // entity whose quantity is no longer this. Left out, it scraps whatever
+    // the entity holds.
+    expectedQuantity: z.number().optional()
   }),
   // Scrap parts at an operation (a material's own part, parts inside a kit,
   // or the serials and batches used) and have them replaced. Retried with the
@@ -222,7 +231,10 @@ export const issueInput = z.discriminatedUnion("type", [
     // Sent by the Issue dialog after the operator confirms an issue past the
     // requirement. Without it the posting refuses that issue with
     // `overIssue: true` in the error body.
-    allowOverIssue: z.boolean().optional()
+    allowOverIssue: z.boolean().optional(),
+    // A workflow issue: refuse an issue that takes the material above what
+    // the job still needs. The check runs under the material's lock.
+    refuseOvershoot: z.boolean().optional()
   }),
   // Starts a unit of the job for a free serial unit, and issues the unit into it, in one posting.
   z.object({
@@ -575,14 +587,6 @@ export const triggerReworkInput = z.object({
 });
 
 /**
- * Who may trigger rework. Here beside the input, so MES checks the same rule
- * the ERP posting declares.
- */
-export const triggerReworkPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
-
-/**
  * Sends units through one of the job's corrections: the correction's
  * operations (and materials) are added after the triggering operation, scoped
  * to the units, then the unit re-inspects there or continues.
@@ -596,14 +600,6 @@ export const triggerCorrectionInput = z.object({
   trackedEntityIds: z.array(z.string()).optional(),
   inspectionId: z.string().optional()
 });
-
-/**
- * Who may trigger a correction. Here beside the input, so MES checks the same
- * rule the ERP posting declares.
- */
-export const triggerCorrectionPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
 
 /**
  * Reject a receipt or manual inspection lot as the ERP's Reject Lot does: the
@@ -873,6 +869,17 @@ export type SubmitTimesheetWeekResult = {
   warnings: string[];
 };
 
+export type PostingCaller = { userId: string; apiKey: boolean };
+
+/** A person's own time needs membership; another person's time, or any API key, needs `other`. */
+export function ownTimeRule(other: PageGate) {
+  return (
+    input: { employeeId: string },
+    caller: PostingCaller
+  ): PageGate | "employee" =>
+    !caller.apiKey && input.employeeId === caller.userId ? "employee" : other;
+}
+
 export const postTimesheetInput = z.object({
   timesheetEntryIds: z.array(z.string()).min(1)
 });
@@ -977,4 +984,127 @@ export function isMesPosting(
   if (types === null) return true;
   const type = (input as { type?: unknown } | null)?.type;
   return typeof type === "string" && types.includes(type);
+}
+
+// --- Posting permissions -----------------------------------------------------
+// Every MES action's gate, here, not in the ERP, so an MES route names the same
+// rule the ERP posting checks: the ERP's `postingPermissions` spreads
+// `MES_POSTING_PERMISSIONS`.
+
+const productionJobsEdit = Permissions.Production.Jobs.Edit;
+
+/** Who may issue, consume, complete or convert stock, per `type`. */
+export const issueMaterialPermission = {
+  by: "type",
+  rules: {
+    convertEntity: Permissions.Inventory.TrackedEntities.Edit,
+    jobCompleteMakeToOrder: {},
+    jobOperation: Permissions.Production.Jobs.Edit,
+    jobOperationBatchComplete: Permissions.Production.Batches.Edit,
+    jobOperationDryRun: Permissions.Production.Jobs.Edit,
+    jobOperationBatchOutput: Permissions.Production.Batches.Edit,
+    jobOperationSerialComplete: Permissions.Production.Jobs.Edit,
+    jobOperationScrap: Permissions.Production.Jobs.Edit,
+    partToOperation: Permissions.Production.Jobs.Edit,
+    resolveMaterialRequest: Permissions.Inventory.PickingLists.Edit,
+    scrapJobPart: Permissions.Production.Jobs.Edit,
+    scrapTrackedEntity: Permissions.Production.Jobs.Edit,
+    mergeTrackedEntities: Permissions.Inventory.TrackedEntities.Edit,
+    trackedEntitiesToBatch: Permissions.Production.Batches.Edit,
+    trackedEntitiesToOperation: Permissions.Production.Jobs.Edit,
+    trackedEntityToNewUnit: Permissions.Production.Jobs.Edit,
+    unconsumeTrackedEntities: Permissions.Production.Jobs.Edit,
+    maintenanceDispatchInventory: Permissions.Resources.Dispatches.Edit,
+    maintenanceDispatchTrackedEntities: Permissions.Resources.Dispatches.Edit,
+    maintenanceDispatchUnconsume: Permissions.Resources.Dispatches.Edit,
+    maintenanceDispatchUnissue: Permissions.Resources.Dispatches.Edit,
+    serviceJobInventory: Permissions.Service.Jobs.Edit,
+    serviceJobTrackedEntities: Permissions.Service.Jobs.Edit,
+    serviceJobUnconsume: Permissions.Service.Jobs.Edit
+  }
+} as const satisfies PermissionRule<z.output<typeof issueInput>>;
+
+export const postProductionEventPermission = productionJobsEdit;
+export const recalculateRequirementsPermission = productionJobsEdit;
+/** Who may finish an operation or record a rework quantity. */
+export const jobFinishPermission = productionJobsEdit;
+export const jobStepRecordPermission = productionJobsEdit;
+
+/** Who may record a completed quantity at an operation. */
+export const jobCompletePermission = Permissions.Production.Jobs.Create;
+
+export const batchOperationPermission = Permissions.Production.Batches.Edit;
+
+export const batchRecordPermission = Permissions.Production.Batches.Edit;
+
+/** Who may adjust stock from MES (the `post-inventory-adjustment` gate). */
+export const inventoryAdjustmentPermission =
+  Permissions.Inventory.Quantities.Edit;
+
+/** The `post-picking` posting itself asks for no page; the MES route checks this. */
+export const pickingPermission = Permissions.Inventory.PickingLists.Edit;
+
+/** Who may work a maintenance dispatch: time, parts and new dispatches. */
+export const maintenancePermission = Permissions.Resources.Dispatches.Edit;
+
+export const serviceJobCreatePermission = Permissions.Service.Jobs.Create;
+
+/** Who may work a service job: time, parts and findings. */
+export const serviceJobEditPermission = Permissions.Service.Jobs.Edit;
+
+export const rejectInspectionPermission = Permissions.Quality.Inspections.Edit;
+
+/** An operation's timer, which MES runs itself (`@carbon/lib/production/timer`) and the ERP's API runs too. */
+export const timerStartPermission = Permissions.Production.Jobs.Create;
+
+export const timerEndPermission = productionJobsEdit;
+
+/** The permission of each posting MES calls. */
+export const MES_POSTING_PERMISSIONS = {
+  issue: issueMaterialPermission,
+  "post-production-event": postProductionEventPermission,
+  "post-maintenance-event": maintenancePermission,
+  "post-service-job": serviceJobEditPermission,
+  "post-inventory-adjustment": inventoryAdjustmentPermission,
+  "batch-operations": batchOperationPermission,
+  recalculate: recalculateRequirementsPermission,
+  "trigger-rework": productionJobsEdit,
+  "trigger-correction": productionJobsEdit,
+  "reject-inspection": rejectInspectionPermission
+} as const;
+
+/** An MES route that writes past RLS takes its gate from here (`postingGate`). */
+const MES_GATES = {
+  ...MES_POSTING_PERMISSIONS,
+  "operation-timer": {
+    by: "action",
+    rules: { Start: timerStartPermission, End: timerEndPermission }
+  }
+} as const;
+
+type PostingRule = (typeof MES_GATES)[keyof typeof MES_GATES];
+
+/** A keyed rule needs the value it is keyed by (an issue's `type`); a page gate needs nothing. */
+type PostingGateArgs<R> = R extends { rules: infer M }
+  ? [value: keyof M & string]
+  : [];
+
+/**
+ * The gate of one posting (or the timer) for the value its rule is keyed by,
+ * from the same rule the ERP checks: `postingGate("issue", "convertEntity")`.
+ * Pass it to `authorize`, or several in `Permissions.all`.
+ */
+export function postingGate<K extends keyof typeof MES_GATES>(
+  name: K,
+  ...[value]: PostingGateArgs<(typeof MES_GATES)[K]>
+): PageGate {
+  const rule: PostingRule = MES_GATES[name];
+  const input: Record<string, string> =
+    "by" in rule && value !== undefined ? { [rule.by]: value } : {};
+  const required = resolvePermissions(rule, input);
+  if (required === "employee") return {};
+  if (typeof required === "string") {
+    throw new Error(`The ${name} posting has no page gate`);
+  }
+  return required;
 }

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
@@ -18,9 +19,10 @@ import type { TrainingAssignmentStatusItem } from "~/modules/resources/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "people.employees": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.People.Employees.View
+  );
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
 

@@ -8,8 +8,6 @@ import { z } from "zod";
 import { zfd } from "zod-form-data";
 
 // Government Contracting Phase 5b: indirect pools, rates and burden.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Phase 5b)
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md
 
 export type IndirectPoolType = Database["public"]["Enums"]["indirectPoolType"];
 export type IndirectBaseType = Database["public"]["Enums"]["indirectBaseType"];
@@ -23,14 +21,14 @@ export const indirectRateTypes = Constants.public.Enums.indirectRateType;
 export const indirectPoolAccountRoles =
   Constants.public.Enums.indirectPoolAccountRole;
 
-/** The rate types a user enters. Only the rate run writes Actual rates (B12). */
+/** The rate types a user enters. Only the rate run writes Actual rates. */
 export const enteredIndirectRateTypes = [
   "Provisional",
   "Target",
   "Final"
 ] as const satisfies readonly IndirectRateType[];
 
-/** The rate types a company can burden projects with (B9). */
+/** The rate types a company can burden projects with. */
 export const burdenRateTypes = [
   "Provisional",
   "Actual"
@@ -70,7 +68,7 @@ export const BASE_TYPE_BUCKETS: Record<IndirectBaseType, BaseBucket[]> = {
   "Value Added": ["Labor", "Other"]
 };
 
-/** Cost objectives whose project cost is in a pool base (B2). */
+/** Cost objectives whose project cost is in a pool base. */
 export const BURDENED_COST_OBJECTIVES = [
   "Direct",
   "Commercial",

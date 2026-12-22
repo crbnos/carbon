@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import {
   convertKbToString,
   downloadUrl,
@@ -103,7 +104,8 @@ export function MaintenanceDispatchNotes({
       </CardHeader>
 
       <CardContent>
-        {permissions.has({ "resources.dispatches": "Edit" }) && !isDisabled ? (
+        {permissions.has(Permissions.Resources.Dispatches.Edit) &&
+        !isDisabled ? (
           <Editor
             label={t`Notes`}
             initialValue={(content ?? {}) as JSONContent}
@@ -169,7 +171,7 @@ export function MaintenanceDispatchFiles({
                 dispatchId={dispatchId}
                 files={resolvedFiles ?? []}
                 isReadOnly={
-                  !permissions.has({ "resources.dispatches": "Edit" }) ||
+                  !permissions.has(Permissions.Resources.Dispatches.Edit) ||
                   isDisabled
                 }
               />

@@ -14,8 +14,8 @@ import { lazy, Suspense } from "react";
 import { LuDownload, LuX } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import DocumentIcon from "~/components/DocumentIcon";
+import type { Document as DocumentType } from "~/modules/documents/types";
 import { path } from "~/utils/path";
-import type { Document as DocumentType } from "../../types";
 import { useDocument } from "./useDocument";
 
 const PdfViewer = lazy(() => import("./PdfViewer"));

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 
 /**
@@ -13,9 +14,10 @@ import type { LoaderFunctionArgs } from "react-router";
  * client-side gives a cleaner UX than a round-trip rejection.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "inventory.storageUnits": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Inventory.StorageUnits.View
+  );
 
   const url = new URL(request.url);
   const id = url.searchParams.get("id");

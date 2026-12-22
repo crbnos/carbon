@@ -8,6 +8,7 @@
 import { createCompany, type Company, USER } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
+import { callRoute } from "@tests/helpers/route";
 import { expect, test } from "@tests/helpers/test";
 
 const { action } = await import("~/routes/api+/webhook.onshape.$companyId");
@@ -40,14 +41,14 @@ async function connected(
 }
 
 const deliver = (companyId: string, body: unknown) =>
-  action({
-    request: new Request(`http://localhost/api/webhook/onshape/${companyId}`, {
+  callRoute(
+    action,
+    new Request(`http://localhost/api/webhook/onshape/${companyId}`, {
       method: "POST",
       body: JSON.stringify(body)
     }),
-    params: { companyId },
-    context: {}
-  } as unknown as Parameters<typeof action>[0]);
+    { params: { companyId } }
+  );
 
 /** What Onshape sends when a part is released. */
 const released = {

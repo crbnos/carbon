@@ -8,8 +8,7 @@ import {
   type ReceiptLayerLike
 } from "./purchase-cost-adjustment";
 
-// Golden-master tests for the invoice-vs-receipt variance split. Scenarios
-// mirror .ai/plans/2026-07-10-purchase-cost-layer-gl-consistency.md (S1–S3):
+// Golden-master tests for the invoice-vs-receipt variance split. Scenarios:
 // on-hand units absorb their share of the variance into inventory via
 // per-layer adjustments; consumed units send their share to PPV.
 

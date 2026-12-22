@@ -26,7 +26,7 @@ import { getPurchaseOrderStatus } from "@carbon/utils/status";
 import { sanitize } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "../entitlements.server";
-import { companyHasFeature } from "../plan.server";
+import { companyHasFeature, companyHasFeatureOrThrow } from "../plan.server";
 import {
   adminApprovalApproverIds,
   adminApprovedDocumentTypes,
@@ -71,9 +71,7 @@ async function readCompanyAdminIds(
 ) {
   let query = client
     .from("employee")
-    .select(
-      "id, employeeType!employee_employeeTypeId_fkey(systemType, companyId)"
-    )
+    .select("id, employeeType(systemType, companyId)")
     .eq("companyId", companyId)
     .eq("active", true);
   if (userId) query = query.eq("id", userId);
@@ -398,10 +396,16 @@ export async function approveRequest(
   }
 }
 
+/**
+ * Whether the user may approve the request at its amount's tier or a higher
+ * one. `failClosed` is for enforcement that must not treat a failed plan read
+ * as "no tier": the lookup throws instead (`getApprovalRuleByAmount`).
+ */
 export async function canApproveRequest(
   client: SupabaseClient<Database>,
   approvalRequest: ApprovalRequestForApproveCheck,
-  userId: string
+  userId: string,
+  options: { failClosed?: boolean } = {}
 ): Promise<boolean> {
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
     return canApproveAdminRequest(
@@ -431,11 +435,16 @@ export async function canApproveRequest(
     client,
     approvalRequest.documentType,
     approvalRequest.companyId,
-    approvalRequest.amount ?? undefined
+    approvalRequest.amount ?? undefined,
+    options
   );
+  // Fail closed: an unknown tier would read as the lowest, so a low-tier
+  // approver could approve any amount.
+  if (matched.error) return false;
   const tierFloor = matched.data?.lowerBoundAmount ?? 0;
 
   const userGroups = await client.rpc("groups_for_user", { uid: userId });
+  if (userGroups.error) return false;
   const userGroupIds = userGroups.data || [];
 
   return rules.data
@@ -617,7 +626,7 @@ export async function deleteApprovalRule(
   id: string,
   companyId: string
 ) {
-  await requireEntitlement(client, companyId, "APPROVAL_RULES");
+  await requireEntitlement(companyId, "APPROVAL_RULES");
   return client
     .from("approvalRule")
     .delete()
@@ -668,15 +677,22 @@ export async function getApprovalRequestsByDocument(
     .order("requestedAt", { ascending: false });
 }
 
+/**
+ * The enabled rule whose tier covers the amount: the highest floor at or
+ * below it. No rule without `APPROVAL_RULES`. The plan check degrades (a
+ * failed plan read reads as no rule) unless `failClosed`, where it throws.
+ */
 export async function getApprovalRuleByAmount(
   client: SupabaseClient<Database>,
   documentType: (typeof approvalDocumentType)[number],
   companyId: string,
-  amount?: number
+  amount?: number,
+  options: { failClosed?: boolean } = {}
 ) {
-  if (
-    !(await companyHasFeature(client, companyId, { feature: "APPROVAL_RULES" }))
-  ) {
+  const entitled = options.failClosed
+    ? await companyHasFeatureOrThrow(companyId, { feature: "APPROVAL_RULES" })
+    : await companyHasFeature(companyId, { feature: "APPROVAL_RULES" });
+  if (!entitled) {
     return { data: null, error: null };
   }
 
@@ -704,7 +720,8 @@ export async function getApprovalRuleByAmount(
 
 export async function getApproverUserIdsForRule(
   client: SupabaseClient<Database>,
-  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">
+  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">,
+  options: { failClosed?: boolean } = {}
 ): Promise<string[]> {
   const groupIds = rule.approverGroupIds?.filter(Boolean) ?? [];
   const defaultId = rule.defaultApproverId ?? null;
@@ -718,6 +735,7 @@ export async function getApproverUserIdsForRule(
     logger.error("getApproverUserIdsForRule: users_for_groups failed", {
       error: fromGroups.error
     });
+    if (options.failClosed) throw new Error("Failed to read approver groups");
     return defaultId ? [defaultId] : [];
   }
 
@@ -1063,7 +1081,7 @@ export async function getPendingApprovalsForApprover(
   // route (canApproveRequest, which does not degrade) can still approve them.
   // Fall back to canApproveRequest when the feature is unavailable so existing
   // approvals stay discoverable; entitled companies keep the exact window check.
-  const approvalRulesEnabled = await companyHasFeature(client, companyId, {
+  const approvalRulesEnabled = await companyHasFeature(companyId, {
     feature: "APPROVAL_RULES"
   });
   const canApprovePromises = pendingWithReadableFields.map(async (approval) => {
@@ -1433,7 +1451,7 @@ export async function upsertApprovalRule(
       };
     }
 
-    await requireEntitlement(client, existing.data.companyId, "APPROVAL_RULES");
+    await requireEntitlement(existing.data.companyId, "APPROVAL_RULES");
 
     const refusal = await refuseRuleApprovers(
       client,
@@ -1451,7 +1469,7 @@ export async function upsertApprovalRule(
       .single();
   }
 
-  await requireEntitlement(client, rule.companyId, "APPROVAL_RULES");
+  await requireEntitlement(rule.companyId, "APPROVAL_RULES");
 
   const refusal = await refuseRuleApprovers(client, rule.companyId, rule);
   if (refusal) return { data: null, error: refusal };

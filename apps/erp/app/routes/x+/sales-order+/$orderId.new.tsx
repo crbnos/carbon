@@ -35,7 +35,7 @@ export async function action(args: ActionFunctionArgs) {
       : undefined,
     // The URL order, not the form's copy.
     salesOrderId: orderId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     acknowledged: formData.get("acknowledged") === "true"
   });
   // An error is toasted; the violation modal reads `violations`.

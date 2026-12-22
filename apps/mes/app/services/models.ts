@@ -310,6 +310,18 @@ export const scrapQuantityValidator = baseQuantityValidator.extend({
 });
 
 /**
+ * The approver who signs a scrap at the tablet, sent with the scrap form when
+ * a scrap approval rule applies. Both are absent on the first submit;
+ * `approvedValue` is the estimated value the approver was shown, so they sign
+ * that value.
+ */
+export const scrapApproverValidator = z.object({
+  approverId: zfd.text(z.string().optional()),
+  approverPin: zfd.text(z.string().optional()),
+  approvedValue: zfd.numeric(z.number().optional())
+});
+
+/**
  * Scrapping an already-made/staged BOM entity from the Materials section.
  * makeReplacement (Make-to-Order materials only) reopens the subassembly's
  * routing and spawns a replacement unit.
@@ -326,8 +338,7 @@ export const scrapTrackedEntityValidator = z.object({
  * Complete a job operation batch: per-member produced quantity (pre-filled with
  * the operation quantity) + optional per-member scrap. Quantities are decimal —
  * productionQuantity.quantity is NUMERIC (widened for weight/length UoMs) — and
- * are rounded to internal precision at parse. See
- * .ai/specs/implemented/2026-08-21-job-operation-batching.md.
+ * are rounded to internal precision at parse.
  */
 export const completeJobOperationBatchValidator = z.object({
   batchId: z.string().min(1, { message: "Batch is required" }),

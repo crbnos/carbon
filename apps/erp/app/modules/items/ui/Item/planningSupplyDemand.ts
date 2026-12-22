@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PlannedOrder } from "../../../purchasing/purchasing.models";
+import type { PlannedOrder } from "~/modules/purchasing/purchasing.models";
 
 /**
  * An order the planning chart draws: purchasing's `PlannedOrder` or

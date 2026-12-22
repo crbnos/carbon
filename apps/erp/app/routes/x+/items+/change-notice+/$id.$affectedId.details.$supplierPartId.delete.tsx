@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteSupplierPart } from "~/modules/items/items.service";
@@ -18,9 +19,10 @@ import { path } from "~/utils/path";
  * the flash — mirroring the part purchasing delete route's shape.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "parts.changeNotices": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.ChangeNotices.Full
+  );
 
   const { id, affectedId, supplierPartId } = params;
   if (!id) throw notFound("Could not find id");

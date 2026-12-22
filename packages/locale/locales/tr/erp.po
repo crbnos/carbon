@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {Aşağıdaki sorunu düzeltip dosyanın tamam�
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# değişiklik} other {# değişiklikler}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# stok kartı bu depolama tipini kullanıyor. Bunu silmek, stok kartının depolama tipini temizler.} other {# stok kartı bu depolama tipini kullanıyor. Bunu silmek, bu stok kartlarının depolama tipini temizler.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: satırın özelliklerini kaydetmek için bir seri numarası girin ya da bunları temizleyin."
 
@@ -2426,6 +2429,12 @@ msgstr "Bir satın alma siparişinin etiketleri değiştirildi"
 
 msgid "A purchase order's type changes"
 msgstr "Bir satın alma siparişinin türü değiştirildi"
+
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Bir kalite sorunu — kaydedilen bir sapma izni veya kusur, yapılandırılabilir araştırma ve eylem görevleri iş akışı ile."
@@ -4170,6 +4179,9 @@ msgstr "Maliyet öğesine göre tahsis temelleri"
 msgid "Allow lowercase item IDs"
 msgstr "Küçük harfli stok kartı ID'lerine izin ver"
 
+msgid "Allow with a reason"
+msgstr "Gerekçeyle izin ver"
+
 msgid "Allowability"
 msgstr "İzin verilebilirlik"
 
@@ -4665,6 +4677,9 @@ msgstr "Uygulandı"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Uygulanan, İskonto ve Kayıttan düşme tutarları şirketin ana Para birimindedir ({baseCurrency})."
+
+msgid "Applies at every location."
+msgstr "Tüm lokasyonlarda geçerlidir."
 
 msgid "Applies to"
 msgstr "Uygulama"
@@ -5215,6 +5230,10 @@ msgstr "Vardığınız vardiyayı silmek istediğinizden emin misiniz: {name} ad
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "{0} sevkiyat yöntemini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "{0} depolama tipini silmek istediğinizden emin misiniz? {itemsNote} Bu işlem geri alınamaz."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6434,9 +6453,6 @@ msgstr "Engelle"
 msgid "Block with an error"
 msgstr "Hata ile engelle"
 
-msgid "Block, allow override"
-msgstr "Engelle, geçersiz kılmaya izin ver"
-
 msgid "Blocked"
 msgstr "Engellendi"
 
@@ -7571,6 +7587,9 @@ msgstr "Toplu işi oluşturmak için sol tarafta operasyonları kontrol edin."
 msgid "Check Quantity"
 msgstr "Miktarı kontrol et"
 
+msgid "Check that the month is still open in your books."
+msgstr "Ayın defterlerinizde hâlâ açık olduğunu kontrol edin."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Aşağıdaki ayrıntıları kontrol edin. Muhasebeleştirilmiş bir fatura düzenlenemez."
 
@@ -8272,6 +8291,9 @@ msgstr "Tedarikçi Tekliflerini Karşılaştır"
 
 msgid "Compare with current"
 msgstr "Güncel ile karşılaştır"
+
+msgid "Compare with field"
+msgstr "Alanla karşılaştır"
 
 msgid "Compare with…"
 msgstr "Karşılaştır…"
@@ -14104,6 +14126,9 @@ msgstr "Son kullanma tarihi seçilen işlem tamamlandığında başlar."
 msgid "Expiry begins when the selected process starts."
 msgstr "Son kullanma tarihi seçilen işlem başladığında başlar."
 
+msgid "Expiry Date"
+msgstr "Son kullanma tarihi"
+
 msgid "Expiry trace"
 msgstr "Son kullanma tarihi izi"
 
@@ -17326,6 +17351,9 @@ msgstr "Açıklama"
 msgid "Issue Details"
 msgstr "Uygunsuzluk ayrıntıları"
 
+msgid "Issue ID"
+msgstr "Malzeme çıkışı ID"
+
 msgid "Issue material"
 msgstr "Malzeme çıkışı"
 
@@ -17334,6 +17362,9 @@ msgstr "Malzeme Çıkışı"
 
 msgid "Issue material (the open element)"
 msgstr "Malzeme çıkışı (açık öğe)"
+
+msgid "Issue material to job"
+msgstr "İş emrine malzeme çıkışı yap"
 
 msgid "Issue Name"
 msgstr "Sorun Adı"
@@ -17481,6 +17512,9 @@ msgstr "Ürün"
 
 msgid "Item / Location"
 msgstr "Ürün / Konum"
+
+msgid "Item custom fields"
+msgstr "Stok kartı özel alanları"
 
 msgid "Item filters"
 msgstr "Ürün filtreleri"
@@ -17687,9 +17721,6 @@ msgstr "İş emri duraklatıldı"
 msgid "Job Priority"
 msgstr "İş Önceliği"
 
-msgid "Job readable"
-msgstr "İş okunabilir"
-
 msgid "Job released"
 msgstr "İş emri serbest bırakıldı"
 
@@ -17777,6 +17808,9 @@ msgstr "Kanban kartı"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Kanban için {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "Kanban ID"
 
 msgid "Kanban IDs"
 msgstr "Kanban Kimlikleri"
@@ -19221,6 +19255,9 @@ msgstr "Sahipliği Yönet"
 msgid "Manage shared sections"
 msgstr "Paylaşılan bölümleri yönet"
 
+msgid "Manage storage types"
+msgstr "Depolama türlerini yönet"
+
 msgid "Manage Subscription"
 msgstr "Aboneliği Yönet"
 
@@ -20331,6 +20368,9 @@ msgstr "Gerek duyulan hedef"
 msgid "Needed {0}"
 msgstr "Gerekli {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "İhtiyaç tarihi"
 
@@ -21020,6 +21060,9 @@ msgstr "Henüz {0} yok"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Bu lokasyonda {departmentName} departmanı için planlanan iş yok."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Henüz {title} yok"
@@ -21913,9 +21956,6 @@ msgstr "Alacak yok"
 msgid "No received quantity remains creditable"
 msgstr "Alınan miktardan kredilendirilecek bir miktar kalmadı"
 
-msgid "No records found"
-msgstr "Kayıt bulunamadı"
-
 msgid "No reference image"
 msgstr "Referans resim yok"
 
@@ -22234,9 +22274,6 @@ msgstr "Nom"
 
 msgid "Nominal Cost"
 msgstr "Nominal Maliyet"
-
-msgid "Non conformance"
-msgstr "Uygunsuzluk"
 
 msgid "Non Conformance Type"
 msgstr "Uygunsuzluk Türü"
@@ -23481,6 +23518,9 @@ msgstr "Operatörler herhangi bir adımı başlatabilir."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Operatörler bir zamanlayıcıyı duraklattıklarında Üretim → Duraklatma Nedenleri bölümünden bir neden seçer."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Operatörler bir neden girmelidir. Neden, partinin geçmişine kaydedilir."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Operatörler adımı kaydedebilmek için her zorunlu fotoğrafı çekmelidir."
 
@@ -23766,9 +23806,6 @@ msgstr "{0} Sınıflandırmasını Geçersiz Kıl"
 
 msgid "Override line {line}"
 msgstr "Satır {line}'i Geçersiz Kıl"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "Geçersiz kılma işlemi inventory:update İzni ve bir neden gerektirir"
 
 msgid "Override Peg"
 msgstr "Geçersiz Kılma Sabitleme"
@@ -25849,8 +25886,14 @@ msgstr "{supplierName} için satın alma siparişi"
 msgid "Purchase Order Force Delete"
 msgstr "Satın alma siparişini zorla sil"
 
+msgid "Purchase order ID"
+msgstr "Satın alma siparişi ID"
+
 msgid "Purchase Order ID"
 msgstr "Satın Alma Siparişi Numarası"
+
+msgid "Purchase order line"
+msgstr ""
 
 msgid "Purchase Order Line"
 msgstr "Satın Alma Siparişi Kalemi"
@@ -25902,6 +25945,9 @@ msgstr "Satın Alma Miktarı"
 
 msgid "Purchase receipts"
 msgstr "Satın alma mal kabulü"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Satın alma iadesi"
@@ -26481,9 +26527,6 @@ msgstr "Bunu okuyun — Carbon'un kurulumunuz için neler yapacağını ve yapma
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Bunu baştan sona oku. Doğru olduğunda, altta imzala. Bu, ticari anlaşmanın işaret ettiği beyan olup, burada fiyat veya yasal şart yoktur."
-
-msgid "Readable"
-msgstr "Okunabilir"
 
 msgid "Readable ID"
 msgstr "Okunabilir kimlik"
@@ -27668,6 +27711,9 @@ msgstr "İncelenen anlık görüntüyü, İş emrinin mevcut verileriyle değiş
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF'yi değiştirmek bu belgede tüm balon yerleştirmelerini kaldırır. Özellik satırları ve değerleri kalır; yeni çizimde tekrar balon yerleştirebilirsiniz."
+
+msgid "Replenish"
+msgstr "İkmal et"
 
 msgid "Replenishment"
 msgstr "Yenileştirme"
@@ -28918,6 +28964,9 @@ msgstr "Satış siparişi"
 
 msgid "Sales Order"
 msgstr "Satış Siparişi"
+
+msgid "Sales order ID"
+msgstr "Satış siparişi ID"
 
 msgid "Sales Order ID"
 msgstr "Satış Siparişi Numarası"
@@ -30604,6 +30653,9 @@ msgstr "Raf ömrü ve son kullanma ayarları güncellendi"
 msgid "Shelf Life Start Process"
 msgstr "Raf Ömrü Başlangıç Süreci"
 
+msgid "Shelf Life Type"
+msgstr "Raf ömrü türü"
+
 msgid "Shelf-Life"
 msgstr "Raf Ömrü"
 
@@ -30732,6 +30784,9 @@ msgstr "Sevk tarihi"
 
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Bu müşteriye gönderilen ve iade edilecek miktar kalan satırlar"
+
+msgid "Shipped on"
+msgstr "Sevk Tarihi"
 
 msgid "Shipped Qty"
 msgstr "Sevk Edilen Miktar"
@@ -31381,14 +31436,14 @@ msgstr "Kaynak belge"
 msgid "Source Document"
 msgstr "Kaynak Belge"
 
+msgid "Source document ID"
+msgstr "Kaynak belge ID"
+
 msgid "Source Document ID"
 msgstr "Kaynak Belge Kimliği"
 
 msgid "Source Document Number"
 msgstr "Kaynak Belge Numarası"
-
-msgid "Source document readable"
-msgstr "Okunabilir kaynak belge"
 
 msgid "Source Document Type"
 msgstr "Kaynak Belge Türü"
@@ -31794,6 +31849,9 @@ msgstr "Stok transferi"
 
 msgid "Stock Transfer"
 msgstr "Stok Transfer"
+
+msgid "Stock transfer ID"
+msgstr "Stok transfer ID"
 
 msgid "Stock Transfer ID"
 msgstr "Stok Transfer Kimliği"
@@ -33859,6 +33917,9 @@ msgstr "İş emrinin devam eden işlerin bakiyesi şimdi bu varlığa aktarılı
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "Bu Kuralın uygulandığı Düzeltmenin türü — İskonto, ek ücret veya sabit Geçersiz kılma; her Satırda gerçek değişimi hesaplamak için Miktar Türüyle birleştirilir."
 
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "Bu stok kartının ihtiyaç duyduğu depolama türü; örneğin soğuk veya tehlikeli. Depolama kuralları, hangi depolama birimlerinin bu stok kartını tutabileceğine karar vermek için bunu kullanır."
+
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Bu özniteliğin kabul ettiği değer türü (metin, sayı, tarih, boole, liste); öznitelik kaydedilmiş değerlere sahip olduktan sonra kilitlenir."
 
@@ -35242,6 +35303,9 @@ msgstr "Bu seri numarası"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Bu ortak bölüm artık mevcut değil. Bloğu kaldırın veya bölümü yeniden oluşturun."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "Bu sevkiyat {postingMonth} dönemine kaydedilecek"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Bu istasyon yetkinlik kapısı geçmeli işleri çalıştırır — yalnızca nitelikli operatör vardiyada olduğu sürece çalışır; kadro tarafından atanan operatörler kullanılabilir işçiliği şekillendirir."
@@ -36833,9 +36897,9 @@ msgstr "Yüklenildi: {0}"
 msgid "Uploading"
 msgstr "Yükleniyor"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Yükleniyor {0}"
 
@@ -38720,7 +38784,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Henüz hiç ilgili kişi oluşturmadınız."
 
 msgid "You haven't requested anything yet"
-msgstr "Henüz hiçbir şey talep etmediniz"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Birimi defterlerinizde tutarsınız ve amorti edersiniz. Kira, kazanıldığı için hasılatdır."

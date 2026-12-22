@@ -125,7 +125,7 @@ export default function ChallengeRoute() {
     if (actionData) {
       setIsSubmitted(true);
       if (actionData.passed && audioRef.current) {
-        audioRef.current.play();
+        void audioRef.current.play();
       }
     }
   }, [actionData]);

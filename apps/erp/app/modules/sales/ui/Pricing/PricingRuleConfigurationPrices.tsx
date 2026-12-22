@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Hidden } from "~/components/Form";
 import { useCurrencyDecimals, useUser } from "~/hooks";
 import type { ConfigurationParameter } from "~/modules/items/types";
-import type { PricingRuleConfigurationPrice } from "../../types";
+import type { PricingRuleConfigurationPrice } from "~/modules/sales/types";
 
 // Parameter types a price can be attached to: a list option, a boolean when
 // true, or a numeric value per unit.

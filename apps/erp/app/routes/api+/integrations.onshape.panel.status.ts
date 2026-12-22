@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import type {
   PanelAssemblyLineInput,
   PanelItemRow,
@@ -50,9 +51,10 @@ const logger = getLogger("erp", "integrations-onshape-panel-status");
 
 /** Carbon status for the current Onshape element: its parts or its BOM. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorizePanel(request, {
-    "parts.parts": "View"
-  });
+  const { client, companyId, userId } = await authorizePanel(
+    request,
+    Permissions.Parts.Parts.View
+  );
 
   const url = new URL(request.url);
   const documentId = url.searchParams.get("documentId");

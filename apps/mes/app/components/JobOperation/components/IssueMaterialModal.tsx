@@ -41,6 +41,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  Textarea,
   toast
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
@@ -48,8 +49,8 @@ import { formatDate } from "@carbon/utils/date";
 import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
 import { getItemReadableId } from "@carbon/utils/items";
 import type { Violation } from "@carbon/utils/rules";
-import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
-import { useLingui } from "@lingui/react/macro";
+import { parseDate, today } from "@internationalized/date";
+import { Plural, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -65,6 +66,7 @@ import {
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import ItemThumbnail from "#/components/ItemThumbnail";
+import { useCompanyTimeZone } from "#/hooks";
 import type {
   getIssueLotsForItem,
   SuggestedAllocationLot
@@ -72,11 +74,13 @@ import type {
 import { issueValidator } from "#/services/models";
 import type { JobMaterial, TrackedInput } from "#/services/types";
 import { useItems } from "#/stores";
+import { issueConfirmations, issueRowsKey } from "#/utils/issueConfirmations";
 import { path } from "#/utils/path";
 import {
   addRow,
   type BatchRow,
   editRow,
+  inputsOfMaterial,
   removeRow,
   type RowEdits,
   type SerialRow,
@@ -149,6 +153,7 @@ type IssueMaterialModalProps = {
   // parent (where all units share one lot entity). Omitted by the operation view.
   jobOperationStepId?: string;
   unitNumber?: number;
+  // Every part inside the parent unit, whichever line consumed it.
   trackedInputs?: TrackedInput[];
   open?: boolean;
   onClose: () => void;
@@ -191,13 +196,17 @@ function IssueMaterialBody({
   parentOnHold = false,
   jobOperationStepId,
   unitNumber,
-  trackedInputs = [],
+  trackedInputs: unitInputs,
   onClose
 }: Omit<IssueMaterialModalProps, "open">) {
   const { carbon } = useCarbon();
   const { t } = useLingui();
   const [items] = useItems();
   const numberFormatter = useNumberFormatter(SCALE_FORMAT);
+  const trackedInputs = useMemo(
+    () => inputsOfMaterial(unitInputs ?? [], material?.id),
+    [unitInputs, material?.id]
+  );
 
   // Item selection state
   const [selectedItemId, setSelectedItemId] = useState<string>(
@@ -245,21 +254,19 @@ function IssueMaterialBody({
     trackingType === "Serial" ? selectedItemId : undefined,
     operationId
   );
-  // Today in the local timezone — used for "is this entity expired"
-  // comparisons throughout the modal. Memoized so we re-derive option
-  // lists once a day rather than every render.
-  const todayLocal = useMemo(() => today(getLocalTimeZone()), []);
+  // The posting checks expiry against the company's calendar, even on a remote tablet.
+  const companyToday = today(useCompanyTimeZone()).toString();
 
   const isExpiryPast = useCallback(
     (date: string | null | undefined) => {
       if (!date) return false;
       try {
-        return parseDate(date).compare(todayLocal) < 0;
+        return parseDate(date).compare(parseDate(companyToday)) < 0;
       } catch {
         return false;
       }
     },
-    [todayLocal]
+    [companyToday]
   );
 
   // Format an expiration date as `MMM d, yyyy` for the option helper text.
@@ -337,17 +344,21 @@ function IssueMaterialBody({
         .map((bn) => {
           const expired = isExpiryPast(bn.expirationDate);
           const label = (
-            <span key={bn.id} className="flex items-center gap-2">
+            <span key={bn.id} className="flex min-w-0 items-center gap-2">
               {bn.readableId && (
-                <span className="font-medium">{bn.readableId}</span>
+                <span className="font-medium shrink-0">{bn.readableId}</span>
               )}
-              <span className="text-xs text-muted-foreground font-mono truncate">
+              <span className="text-xs text-muted-foreground font-mono truncate shrink-[100]">
                 {bn.id.slice(0, 10)}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground truncate">
                 {bn.quantity} available
               </span>
-              {expired && <Badge variant="red">Expired</Badge>}
+              {expired && (
+                <Badge variant="red" className="shrink-0">
+                  Expired
+                </Badge>
+              )}
             </span>
           );
           const helper = bn.expirationDate
@@ -738,6 +749,10 @@ function IssueMaterialBody({
   // this UI lets the operator type a reason that the server records when the
   // policy is BlockWithOverride and ignores otherwise.
   const [expiryOverrideReason, setExpiryOverrideReason] = useState("");
+  const [lastIssue, setLastIssue] = useState<{
+    rowsKey: string;
+    allowOverIssue: boolean;
+  } | null>(null);
   const expiredSerialIds = useMemo(() => {
     const byId = new Map(
       (serialNumbers?.data ?? []).map((s) => [s.id, s.expirationDate])
@@ -770,11 +785,22 @@ function IssueMaterialBody({
     }>;
     overIssue?: boolean;
   }>();
-  // The server refused the last issue because the requirement is filled. The
-  // Issue button then confirms; the scanner's Enter key does nothing.
-  const overIssueRefusal = fetcher.data?.overIssue
-    ? fetcher.data.message
-    : null;
+  const rowsKey = issueRowsKey(
+    trackingType === "Serial"
+      ? issueSerialNumbers.map(({ id }) => ({ id, quantity: 1 }))
+      : issueBatchNumbers
+  );
+  const { showRefusal, allowOverIssue, overrideFields } = issueConfirmations({
+    rowsKey,
+    lastIssue,
+    overIssueRefused: fetcher.state === "idle" && !!fetcher.data?.overIssue,
+    reason: expiryOverrideReason,
+    hasExpiredSelection
+  });
+  const overIssueRefusal = showRefusal ? fetcher.data?.message : null;
+
+  const expiryNeedsReason =
+    hasExpiredSelection && expiredEntityPolicy === "BlockWithOverride";
   const unconsumeFetcher = useFetcher<{ success: boolean; message: string }>();
   const inventoryFetcher = useFetcher<{
     success?: boolean;
@@ -1037,7 +1063,7 @@ function IssueMaterialBody({
 
   // Submit handlers
   const handleSubmitSerial = useCallback(() => {
-    if (issueBlocked || lotsLoading) return;
+    if (issueBlocked || lotsLoading || fetcher.state !== "idle") return;
     if (!parentId) {
       toast.error("Parent tracking ID is required for serial tracked items.");
       return;
@@ -1063,13 +1089,6 @@ function IssueMaterialBody({
     setSerialErrors(newErrors);
 
     if (!hasErrors) {
-      const overrideFields =
-        hasExpiredSelection && expiryOverrideReason.trim().length > 0
-          ? {
-              overrideExpired: true,
-              overrideReason: expiryOverrideReason.trim()
-            }
-          : {};
       // Per-unit/per-step attribution context (assembly view only).
       const contextFields = {
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
@@ -1088,7 +1107,7 @@ function IssueMaterialBody({
             })),
             ...contextFields,
             ...overrideFields,
-            ...(overIssueRefusal ? { allowOverIssue: true } : {})
+            ...(allowOverIssue ? { allowOverIssue: true } : {})
           }
         : {
             jobOperationId: operationId,
@@ -1102,6 +1121,7 @@ function IssueMaterialBody({
             ...overrideFields
           };
 
+      setLastIssue({ rowsKey, allowOverIssue });
       fetcher.submit(JSON.stringify(payload), {
         method: "post",
         action: path.to.issueTrackedEntity,
@@ -1118,15 +1138,15 @@ function IssueMaterialBody({
     operationId,
     selectedItemId,
     fetcher,
-    hasExpiredSelection,
-    expiryOverrideReason,
+    overrideFields,
+    allowOverIssue,
     jobOperationStepId,
     unitNumber,
-    overIssueRefusal
+    rowsKey
   ]);
 
   const handleSubmitBatch = useCallback(() => {
-    if (issueBlocked || lotsLoading) return;
+    if (issueBlocked || lotsLoading || fetcher.state !== "idle") return;
     if (!batchId && !parentId) {
       toast.error("Parent tracking ID is required for batch tracked items.");
       return;
@@ -1152,13 +1172,6 @@ function IssueMaterialBody({
     setBatchErrors(newErrors);
 
     if (!hasErrors) {
-      const overrideFields =
-        hasExpiredSelection && expiryOverrideReason.trim().length > 0
-          ? {
-              overrideExpired: true,
-              overrideReason: expiryOverrideReason.trim()
-            }
-          : {};
       // Per-unit/per-step attribution context (assembly view only).
       const contextFields = {
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
@@ -1185,7 +1198,7 @@ function IssueMaterialBody({
               })),
               ...contextFields,
               ...overrideFields,
-              ...(overIssueRefusal ? { allowOverIssue: true } : {})
+              ...(allowOverIssue ? { allowOverIssue: true } : {})
             }
           : {
               jobOperationId: operationId,
@@ -1199,6 +1212,7 @@ function IssueMaterialBody({
               ...overrideFields
             };
 
+      setLastIssue({ rowsKey, allowOverIssue });
       fetcher.submit(JSON.stringify(payload), {
         method: "post",
         action: path.to.issueTrackedEntity,
@@ -1217,11 +1231,11 @@ function IssueMaterialBody({
     operationId,
     selectedItemId,
     fetcher,
-    hasExpiredSelection,
-    expiryOverrideReason,
+    overrideFields,
+    allowOverIssue,
     jobOperationStepId,
     unitNumber,
-    overIssueRefusal
+    rowsKey
   ]);
 
   const handleUnconsumeSerial = useCallback(() => {
@@ -1809,7 +1823,7 @@ function IssueMaterialBody({
                           className="flex flex-col gap-1"
                         >
                           <div className="flex items-center gap-2">
-                            <div className="flex-1">
+                            <div className="min-w-0 flex-1">
                               <ComboboxBase
                                 placeholder={`Select Serial Number ${index + 1}`}
                                 aria-label={t`Serial number ${index + 1}`}
@@ -2084,7 +2098,7 @@ function IssueMaterialBody({
                       {issueBatchNumbers.map((batch, index) => (
                         <div key={index} className="flex flex-col gap-2">
                           <div className="flex items-center gap-2">
-                            <div className="flex-1">
+                            <div className="min-w-0 flex-1">
                               <ComboboxBase
                                 value={batch.id}
                                 onChange={(value) => {
@@ -2166,7 +2180,7 @@ function IssueMaterialBody({
                       <div className="flex flex-col gap-4">
                         {unconsumedBatches.map((batch, index) => (
                           <div key={index} className="flex gap-2">
-                            <div className="flex-1">
+                            <div className="min-w-0 flex-1">
                               <ComboboxBase
                                 value={batch.id}
                                 onChange={(value) =>
@@ -2236,25 +2250,36 @@ function IssueMaterialBody({
                   }
                 >
                   <AlertTitle>
-                    {expiredEntityPolicy === "Warn"
-                      ? "Expired stock selected"
-                      : "Override required"}
+                    {expiryNeedsReason
+                      ? t`Override required`
+                      : t`Expired stock selected`}
                   </AlertTitle>
                   <AlertDescription>
                     <div className="flex flex-col gap-2">
                       <p>
-                        {expiredSerialIds.length + expiredBatchIds.length} of
-                        the selected{" "}
-                        {trackingType === "Serial" ? "serials" : "batches"} are
-                        past their expiration date.
+                        {trackingType === "Serial" ? (
+                          <Plural
+                            value={expiredSerialIds.length}
+                            one="# selected serial is past its expiration date."
+                            other="# selected serials are past their expiration date."
+                          />
+                        ) : (
+                          <Plural
+                            value={expiredBatchIds.length}
+                            one="# selected batch is past its expiration date."
+                            other="# selected batches are past their expiration date."
+                          />
+                        )}{" "}
                         {expiredEntityPolicy === "Warn"
-                          ? " The issue will go through with a warning."
-                          : " Enter a reason below to record the override."}
+                          ? t`The issue will go through with a warning.`
+                          : expiryNeedsReason
+                            ? t`Enter a reason below to record the override.`
+                            : t`Choose stock that has not expired.`}
                       </p>
-                      {expiredEntityPolicy === "BlockWithOverride" && (
-                        <textarea
-                          className="border rounded-md p-2 text-sm bg-background"
-                          placeholder="Reason for issuing expired stock"
+                      {expiryNeedsReason && (
+                        <Textarea
+                          size="sm"
+                          placeholder={t`Reason for issuing expired stock`}
                           aria-label={t`Reason for issuing expired stock`}
                           value={expiryOverrideReason}
                           onChange={(e) =>
@@ -2283,7 +2308,7 @@ function IssueMaterialBody({
                 <Alert variant="warning">
                   <AlertTitle>{overIssueRefusal}</AlertTitle>
                   <AlertDescription>
-                    Nothing was issued. Issue more only to replace a part.
+                    {t`Nothing was issued. Issue more only to replace a part.`}
                   </AlertDescription>
                 </Alert>
               )}
@@ -2324,13 +2349,14 @@ function IssueMaterialBody({
                 isLoading={fetcher.state !== "idle" || lotsLoading}
                 isDisabled={
                   issueBlocked ||
+                  (expiryNeedsReason && !expiryOverrideReason.trim()) ||
                   fetcher.state !== "idle" ||
                   lotsLoading ||
                   !selectedItemId ||
                   isLoadingItem
                 }
               >
-                {overIssueRefusal ? "Issue anyway" : "Issue"}
+                {overIssueRefusal ? t`Issue anyway` : t`Issue`}
               </Button>
             )}
           </ModalFooter>
@@ -2378,7 +2404,10 @@ function useSuggestedAllocation(args?: {
   quantity: number;
   operationId?: string;
 }) {
-  const fetcher = useFetcher<{ data: SuggestedAllocationLot[]; error: null }>();
+  const fetcher = useFetcher<{
+    data: SuggestedAllocationLot[];
+    error: string | null;
+  }>();
   const key =
     args && args.itemId && args.locationId && args.quantity > 0
       ? `${args.itemId}:${args.locationId}:${args.quantity}:${args.operationId ?? ""}`

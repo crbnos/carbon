@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -14,8 +15,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { SupplierStage } from "~/modules/purchasing/types";
 import { path } from "~/utils/path";
-import type { SupplierStage } from "../../types";
 
 type SupplierStagesTableProps = {
   data: SupplierStage[];
@@ -81,7 +82,7 @@ const SupplierStagesTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
               disabled={
-                !permissions.has({ "purchasing.supplierStages": "Full" })
+                !permissions.has(Permissions.Purchasing.SupplierStages.Full)
               }
               onClick={() => {
                 navigate(
@@ -105,7 +106,7 @@ const SupplierStagesTable = memo(
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "purchasing.supplierStages": "Create" }) && (
+          permissions.has(Permissions.Purchasing.SupplierStages.Create) && (
             <New
               label={t`Supplier Stage`}
               to={`${path.to.newSupplierStage}?${params.toString()}`}

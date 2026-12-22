@@ -11,7 +11,7 @@ import { DetailsTopbar } from "~/components/Layout";
 import type {
   CloseReportKey,
   closeReportTabs
-} from "../../../accounting.models";
+} from "~/modules/accounting/accounting.models";
 import type { CloseReportLink, CloseReportTarget } from "./closeReportLinks";
 
 type Tab<K extends CloseReportKey> = (typeof closeReportTabs)[K][number];

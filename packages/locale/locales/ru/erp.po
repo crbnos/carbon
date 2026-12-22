@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {Исправьте # ошибку из спи�
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# изменение} few {# изменения} other {# изменений}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {Этот тип хранения использует номенклатура: #. При удалении у неё очистится тип хранения.} other {Этот тип хранения используют номенклатуры: #. При удалении у них очистится тип хранения.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: введите серийный номер, чтобы сохранить свойства строки, или очистите их."
 
@@ -2426,6 +2429,12 @@ msgstr "Теги заказа поставщику изменяются"
 
 msgid "A purchase order's type changes"
 msgstr "Тип заказа поставщику изменяется"
+
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Несоответствие качества — зафиксированное разрешение на отклонение или дефект с настраиваемым рабочим процессом расследования и действенных задач."
@@ -4170,6 +4179,9 @@ msgstr "Базы распределения по элементам стоимо
 msgid "Allow lowercase item IDs"
 msgstr "Разрешить ID номенклатуры в нижнем регистре"
 
+msgid "Allow with a reason"
+msgstr "Разрешить с указанием причины"
+
 msgid "Allowability"
 msgstr "Допустимость"
 
@@ -4665,6 +4677,9 @@ msgstr "Применено к"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Примененные суммы, скидки и списания указаны в базовой валюте организации ({baseCurrency})."
+
+msgid "Applies at every location."
+msgstr "Действует на всех площадках."
 
 msgid "Applies to"
 msgstr "Применяется к"
@@ -5215,6 +5230,10 @@ msgstr "Вы уверены, что хотите удалить смену: {nam
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Вы уверены, что хотите удалить способ доставки: {0}? Это действие невозможно отменить."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Вы уверены, что хотите удалить тип хранения: {0}? {itemsNote} Это действие нельзя отменить."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6434,9 +6453,6 @@ msgstr "Блок"
 msgid "Block with an error"
 msgstr "Заблокировать с ошибкой"
 
-msgid "Block, allow override"
-msgstr "Блокировать, разрешить переопределение"
-
 msgid "Blocked"
 msgstr "Заблокировано"
 
@@ -7571,6 +7587,9 @@ msgstr "Отметьте операции слева, чтобы создать 
 msgid "Check Quantity"
 msgstr "Проверить количество"
 
+msgid "Check that the month is still open in your books."
+msgstr "Убедитесь, что этот месяц ещё открыт в ваших книгах."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Проверьте данные ниже. Проведенную счет-фактуру нельзя редактировать."
 
@@ -8272,6 +8291,9 @@ msgstr "Сравнить предложения поставщиков"
 
 msgid "Compare with current"
 msgstr "Сравнить с текущим"
+
+msgid "Compare with field"
+msgstr "Сравнить с полем"
 
 msgid "Compare with…"
 msgstr "Сравнить с…"
@@ -14104,6 +14126,9 @@ msgstr "Срок годности начинается по завершении
 msgid "Expiry begins when the selected process starts."
 msgstr "Срок годности начинается при запуске выбранного процесса."
 
+msgid "Expiry Date"
+msgstr "Дата окончания срока годности"
+
 msgid "Expiry trace"
 msgstr "Трассировка срока годности"
 
@@ -17326,6 +17351,9 @@ msgstr "Описание проблемы"
 msgid "Issue Details"
 msgstr "Детали несоответствия"
 
+msgid "Issue ID"
+msgstr "ID списания в производство"
+
 msgid "Issue material"
 msgstr "Списание в производство материала"
 
@@ -17334,6 +17362,9 @@ msgstr "Списание в производство материала"
 
 msgid "Issue material (the open element)"
 msgstr "Списание в производство материала (открытый элемент)"
+
+msgid "Issue material to job"
+msgstr "Списание материала в производственный заказ"
 
 msgid "Issue Name"
 msgstr "Название проблемы"
@@ -17481,6 +17512,9 @@ msgstr "Товар"
 
 msgid "Item / Location"
 msgstr "Товар / Местоположение"
+
+msgid "Item custom fields"
+msgstr "Пользовательские поля номенклатуры"
 
 msgid "Item filters"
 msgstr "Фильтры номенклатуры"
@@ -17687,9 +17721,6 @@ msgstr "Производственный заказ приостановлен"
 msgid "Job Priority"
 msgstr "Приоритет работы"
 
-msgid "Job readable"
-msgstr "Читаемая работа"
-
 msgid "Job released"
 msgstr "Производственный заказ запущен"
 
@@ -17777,6 +17808,9 @@ msgstr "Карточка канбан"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Канбан для {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "ID Канбан"
 
 msgid "Kanban IDs"
 msgstr "ID канбанов"
@@ -19221,6 +19255,9 @@ msgstr "Управление правами собственности"
 msgid "Manage shared sections"
 msgstr "Управление общими разделами"
 
+msgid "Manage storage types"
+msgstr "Управление типами хранения"
+
 msgid "Manage Subscription"
 msgstr "Управление подпиской"
 
@@ -20331,6 +20368,9 @@ msgstr "Целевая дата потребности"
 msgid "Needed {0}"
 msgstr "Требуется {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Нужно к"
 
@@ -21020,6 +21060,9 @@ msgstr "Пока нет {0}"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Работа отдела {departmentName} не запланирована на этой площадке."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Нет {title} ещё"
@@ -21913,9 +21956,6 @@ msgstr "Нет дебиторской задолженности"
 msgid "No received quantity remains creditable"
 msgstr "Нет полученного количества, оставшегося для кредитования"
 
-msgid "No records found"
-msgstr "Записи не найдены"
-
 msgid "No reference image"
 msgstr "Нет эталонного изображения"
 
@@ -22234,9 +22274,6 @@ msgstr "Номин"
 
 msgid "Nominal Cost"
 msgstr "Номинальная себестоимость"
-
-msgid "Non conformance"
-msgstr "Несоответствие"
 
 msgid "Non Conformance Type"
 msgstr "Тип несоответствия"
@@ -23481,6 +23518,9 @@ msgstr "Операторы могут запускать любой шаг."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Операторы выбирают причину из раздела «Производство → Причины приостановки», когда приостанавливают таймер."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Операторы должны указать причину. Причина сохраняется в истории серии."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Операторы должны сделать каждое обязательное фото, прежде чем смогут зафиксировать шаг."
 
@@ -23766,9 +23806,6 @@ msgstr "Переопределение классификации {0}"
 
 msgid "Override line {line}"
 msgstr "Переопределение строки {line}"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "Для переопределения требуется право доступа inventory:update и причина."
 
 msgid "Override Peg"
 msgstr "Переопределение привязки"
@@ -25849,8 +25886,14 @@ msgstr "Заказ поставщику для {supplierName}"
 msgid "Purchase Order Force Delete"
 msgstr "Принудительное удаление заказа поставщику"
 
+msgid "Purchase order ID"
+msgstr "ID заказа поставщику"
+
 msgid "Purchase Order ID"
 msgstr "ID Заказа поставщику"
+
+msgid "Purchase order line"
+msgstr ""
 
 msgid "Purchase Order Line"
 msgstr "Строка Заказа поставщику"
@@ -25902,6 +25945,9 @@ msgstr "Кол-во покупки"
 
 msgid "Purchase receipts"
 msgstr "Поступления"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Возврат товара"
@@ -26481,9 +26527,6 @@ msgstr "Прочитайте это внимательно — что Carbon б�
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Прочитайте это внимательно. Когда всё будет правильно, подпишитесь внизу. Это заявление, на которое указывает ваше коммерческое соглашение, без цен и юридических условий."
-
-msgid "Readable"
-msgstr "Читаемо"
 
 msgid "Readable ID"
 msgstr "Читаемый идентификатор"
@@ -27668,6 +27711,9 @@ msgstr "Заменяет проверенный снимок текущими д
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Замена PDF удаляет все размещения выносок на этом документе. Строки характеристик и их значения остаются; вы можете разместить выноски снова на новом чертеже."
+
+msgid "Replenish"
+msgstr "Пополнить"
 
 msgid "Replenishment"
 msgstr "Пополнение"
@@ -28918,6 +28964,9 @@ msgstr "заказ покупателя"
 
 msgid "Sales Order"
 msgstr "Заказ покупателя"
+
+msgid "Sales order ID"
+msgstr "ID заказа покупателя"
 
 msgid "Sales Order ID"
 msgstr "ID заказа покупателя"
@@ -30604,6 +30653,9 @@ msgstr "Параметры срока хранения и срока годно�
 msgid "Shelf Life Start Process"
 msgstr "Процесс запуска срока хранения"
 
+msgid "Shelf Life Type"
+msgstr "Тип срока хранения"
+
 msgid "Shelf-Life"
 msgstr "Срок годности"
 
@@ -30732,6 +30784,9 @@ msgstr "Дата отгрузки"
 
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Отгруженные строки для этого покупателя с количеством, оставшимся для возврата"
+
+msgid "Shipped on"
+msgstr "Отгружено"
 
 msgid "Shipped Qty"
 msgstr "Отправленное кол-во"
@@ -31381,14 +31436,14 @@ msgstr "Документ-основание"
 msgid "Source Document"
 msgstr "Документ-основание"
 
+msgid "Source document ID"
+msgstr "ID документа-основания"
+
 msgid "Source Document ID"
 msgstr "ID документа-основания"
 
 msgid "Source Document Number"
 msgstr "Номер документа-основания"
-
-msgid "Source document readable"
-msgstr "Читаемый документ-основание"
 
 msgid "Source Document Type"
 msgstr "Тип документа-основания"
@@ -31794,6 +31849,9 @@ msgstr "Перемещение запаса"
 
 msgid "Stock Transfer"
 msgstr "Перемещение запасов"
+
+msgid "Stock transfer ID"
+msgstr "ID перемещения запаса"
 
 msgid "Stock Transfer ID"
 msgstr "ID передачи запасов"
@@ -33859,6 +33917,9 @@ msgstr "Остаток работ в процессе выполнения пр�
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "Тип корректировки, которую применяет это правило — скидка, доплата или фиксированное переопределение; в сочетании с типом суммы для расчета фактической дельты в каждой строке."
 
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "Тип хранения, который нужен номенклатуре, например холодное или опасное. По нему правила хранения определяют, какие единицы хранения могут вмещать номенклатуру."
+
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Тип значения, который принимает этот атрибут (текст, число, дата, логическое значение, список); заблокировано после того, как атрибут имеет какие-либо записанные значения."
 
@@ -35242,6 +35303,9 @@ msgstr "Этот серийный номер"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Этот общий раздел больше не существует. Уберите блок или создайте раздел заново."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "Отгрузка будет проведена за период: {postingMonth}"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Эта станция выполняет работу, требующую определенных навыков — она работает только когда квалифицированный оператор находится на смене; операторы, назначенные на доску укомплектования, уточняют доступный труд."
@@ -36833,9 +36897,9 @@ msgstr "Загружено: {0}"
 msgid "Uploading"
 msgstr "Загрузка"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Загрузка {0}"
 
@@ -38719,7 +38783,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Вы еще не создали контактных лиц."
 
 msgid "You haven't requested anything yet"
-msgstr "Вы пока не создали ни одной заявки"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Вы ведете единицу в своих книгах и амортизируете ее. Аренда - это выручка по мере её получения."

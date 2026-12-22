@@ -169,7 +169,8 @@ export const createCarbonWithAuthGetter = (
     async accessToken() {
       if (!store.current) return null;
       const state = store.current.getState();
-      return state.accessToken;
+      // No token: the anon key, which RLS gives nothing.
+      return state.accessToken || null;
     }
   });
 };

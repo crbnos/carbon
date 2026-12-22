@@ -9,11 +9,15 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { defaultReportRange } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
-import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
+import {
+  financialReportParamsValidator,
+  journalLinesReadGate
+} from "~/modules/accounting/accounting.models";
 import { getFiscalYearSettings } from "~/modules/accounting/accounting.service";
 import { months } from "~/modules/shared/shared.models";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
@@ -23,9 +27,10 @@ import { getGenericQueryFilters } from "~/utils/query";
 const logger = getLogger("erp", "reports-general-ledger");
 
 export async function resolveGeneralLedgerRequest(request: Request) {
-  const { api, client, companyId, companyGroupId } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { api, client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.all(Permissions.Accounting.Reporting.View, journalLinesReadGate)
+  );
 
   const url = new URL(request.url);
   const searchParams = url.searchParams;

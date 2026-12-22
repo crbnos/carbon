@@ -21,7 +21,10 @@ export function useItemMentions(
   const { t } = useLingui();
   const [items] = useItems();
   // A new Set each render would rebuild the list each render: key on the ids.
-  const ids = [...materialItemIds].filter(Boolean).sort().join(",");
+  const ids = [...materialItemIds]
+    .filter((id): id is string => !!id)
+    .sort()
+    .join(",");
   return useMemo(() => {
     const onMethod = new Set(ids ? ids.split(",") : []);
     const materials: MentionSuggestion[] = [];

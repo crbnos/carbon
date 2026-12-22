@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 
@@ -13,7 +14,7 @@ export async function getProductionRecordDownload(
   { request, params }: LoaderFunctionArgs,
   format: "PDF" | "CSV" | "JSON"
 ) {
-  const auth = await authorize(request, { "production.jobs": "View" });
+  const auth = await authorize(request, Permissions.Production.Jobs.View);
   const { jobId } = params;
   const version = new URL(request.url).searchParams.get("version") ?? "live";
   const result = jobId

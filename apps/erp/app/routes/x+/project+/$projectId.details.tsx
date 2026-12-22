@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
@@ -27,7 +28,7 @@ const logger = getLogger("erp", "project-details");
  * Overview.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  await authorize(request, { "projects.projects": "View" });
+  await authorize(request, Permissions.Projects.Projects.View);
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");
   throw redirect(path.to.project(projectId));

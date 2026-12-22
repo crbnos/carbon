@@ -180,9 +180,9 @@ const GroupPicker = ({ value, onChange, isDisabled }: RecordPickerProps) => (
 
 /**
  * Maps a registry entity name to a controlled Carbon selector.
- * Unmapped entities (purchaseOrder, salesOrder, job, receipt, shipment, quote,
- * nonConformance, jobOperation, salesInvoice, purchaseInvoice) fall back to a
- * plain text Input in LiteralControl — no store is available for those.
+ * An unmapped entity named by a number a person reads (a job, an order, a
+ * quote) gets `SearchRecordPicker`; a job operation comes only from an earlier
+ * step (`hasSearchPicker`).
  */
 const PICKERS: Record<RecordPickerEntity, ComponentType<RecordPickerProps>> = {
   customer: CustomerPicker,

@@ -49,6 +49,9 @@ catalogs:
     '@lingui/core':
       specifier: 6.9.0
       version: 6.9.0
+    '@lingui/message-utils':
+      specifier: 6.9.0
+      version: 6.9.0
     '@lingui/react':
       specifier: 6.9.0
       version: 6.9.0
@@ -274,6 +277,9 @@ catalogs:
     non.geist:
       specifier: 1.0.4
       version: 1.0.4
+    oxlint:
+      specifier: 1.94.0
+      version: 1.94.0
     posthog-js:
       specifier: 1.438.9
       version: 1.438.9
@@ -490,7 +496,7 @@ importers:
         specifier: 0.79.0
         version: 0.79.0
       oxlint:
-        specifier: 1.94.0
+        specifier: 'catalog:'
         version: 1.94.0
       react-pdf:
         specifier: 'catalog:'
@@ -513,6 +519,9 @@ importers:
       tinyglobby:
         specifier: 'catalog:'
         version: 0.2.17
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0-beta.tsrs9
       turbo:
         specifier: 2.11.13
         version: 2.11.13
@@ -735,6 +744,9 @@ importers:
       '@carbon/env':
         specifier: workspace:*
         version: link:../../packages/env
+      '@carbon/errors':
+        specifier: workspace:*
+        version: link:../../packages/errors
       '@carbon/files':
         specifier: workspace:*
         version: link:../../packages/files
@@ -1180,6 +1192,9 @@ importers:
       '@carbon/env':
         specifier: workspace:*
         version: link:../../packages/env
+      '@carbon/errors':
+        specifier: workspace:*
+        version: link:../../packages/errors
       '@carbon/files':
         specifier: workspace:*
         version: link:../../packages/files
@@ -1677,6 +1692,9 @@ importers:
       oxc-parser:
         specifier: 0.159.0
         version: 0.159.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.94.0
       pg:
         specifier: 8.20.0
         version: 8.20.0
@@ -2045,6 +2063,9 @@ importers:
       '@carbon/auth':
         specifier: workspace:*
         version: link:../auth
+      '@carbon/errors':
+        specifier: workspace:*
+        version: link:../errors
       '@carbon/logger':
         specifier: workspace:*
         version: link:../logger
@@ -2097,6 +2118,9 @@ importers:
       '@carbon/env':
         specifier: workspace:*
         version: link:../env
+      '@carbon/errors':
+        specifier: workspace:*
+        version: link:../errors
       '@carbon/kv':
         specifier: workspace:*
         version: link:../kv
@@ -2467,6 +2491,9 @@ importers:
       '@carbon/env':
         specifier: workspace:*
         version: link:../env
+      '@carbon/errors':
+        specifier: workspace:*
+        version: link:../errors
       '@carbon/files':
         specifier: workspace:*
         version: link:../files
@@ -2613,6 +2640,28 @@ importers:
       '@types/node':
         specifier: '26'
         version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.0-beta
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(jsdom@26.1.0)(vite@8.3.7)
+
+  packages/errors:
+    dependencies:
+      '@carbon/database':
+        specifier: workspace:*
+        version: link:../database
+    devDependencies:
+      '@carbon/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: '26'
+        version: 26.6.11
+      rimraf:
+        specifier: 'catalog:'
+        version: 6.1.4
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
@@ -3077,6 +3126,9 @@ importers:
       '@lingui/core':
         specifier: 'catalog:'
         version: 6.9.0(@babel/core@7.29.6)(babel-plugin-macros@3.1.0)
+      '@lingui/message-utils':
+        specifier: 'catalog:'
+        version: 6.9.0
       '@lingui/react':
         specifier: 'catalog:'
         version: 6.9.0(@babel/core@7.29.6)(babel-plugin-macros@3.1.0)(react@18.3.1)
@@ -4110,6 +4162,9 @@ importers:
       '@carbon/env':
         specifier: workspace:*
         version: link:../packages/env
+      '@carbon/errors':
+        specifier: workspace:*
+        version: link:../packages/errors
       '@carbon/files':
         specifier: workspace:*
         version: link:../packages/files

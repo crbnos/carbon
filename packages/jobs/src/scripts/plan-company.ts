@@ -81,7 +81,7 @@ async function main() {
   return 0;
 }
 
-main()
+void main()
   .catch((err) => {
     console.error(`  Planning ✗ ${err instanceof Error ? err.message : err}`);
     return 0;

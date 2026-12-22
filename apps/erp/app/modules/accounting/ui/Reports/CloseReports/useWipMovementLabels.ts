@@ -4,7 +4,7 @@
 
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import type { WipMovement } from "../../../accounting.utils";
+import type { WipMovement } from "~/modules/accounting/accounting.utils";
 
 /** What each WIP movement is called on screen. */
 export function useWipMovementLabels(): Record<WipMovement, string> {

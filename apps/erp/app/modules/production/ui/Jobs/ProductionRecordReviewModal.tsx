@@ -18,8 +18,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "react-router";
 import { Hidden, Submit, TextArea } from "~/components/Form";
+import { productionRecordActionValidator } from "~/modules/production/production.models";
 import { path } from "~/utils/path";
-import { productionRecordActionValidator } from "../../production.models";
 
 /** A correction of a Confirmed version needs a reason; the server checks it too. */
 export default function ProductionRecordReviewModal({

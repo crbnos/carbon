@@ -8,11 +8,11 @@ import { memo, useMemo } from "react";
 import { LuCircleDollarSign, LuFileText, LuUser } from "react-icons/lu";
 import { Hyperlink, Table } from "~/components";
 import { useBaseCurrency } from "~/hooks";
-import { path } from "~/utils/path";
 import type {
   SalesDetailAmount,
   SalesDetailCustomer
-} from "../../../accounting.utils";
+} from "~/modules/accounting/accounting.utils";
+import { path } from "~/utils/path";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
 import { salesDetailExport } from "./closeReportLinks";

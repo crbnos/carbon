@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -36,9 +37,9 @@ const ShippingMethodsTable = memo(
     const { t } = useLingui();
     const navigate = useNavigate();
     const permissions = usePermissions();
-    const hasAccounting = permissions.has({
-      "accounting.chartOfAccounts": "View"
-    });
+    const hasAccounting = permissions.has(
+      Permissions.Accounting.ChartOfAccounts.View
+    );
 
     const rows = useMemo(() => data, [data]);
 
@@ -113,7 +114,7 @@ const ShippingMethodsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "inventory.shippingMethods": "Edit" })
+                !permissions.has(Permissions.Inventory.ShippingMethods.Edit)
               }
               onClick={() => {
                 navigate(
@@ -127,7 +128,7 @@ const ShippingMethodsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "inventory.shippingMethods": "Full" })
+                !permissions.has(Permissions.Inventory.ShippingMethods.Full)
               }
               destructive
               onClick={() => {
@@ -152,7 +153,7 @@ const ShippingMethodsTable = memo(
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "inventory.shippingMethods": "Create" }) && (
+          permissions.has(Permissions.Inventory.ShippingMethods.Create) && (
             <New
               label={t`Shipping Method`}
               to={`${path.to.newShippingMethod}?${params.toString()}`}

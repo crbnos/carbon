@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getOpenSalesOrderLinesForItem } from "~/modules/sales/sales.service";
@@ -18,9 +19,10 @@ import { getOpenSalesOrderLinesForItem } from "~/modules/sales/sales.service";
  * never leaks the raw PostgREST error.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
   const { jobId } = params;
   if (!jobId) {
     return { data: [], error: null };

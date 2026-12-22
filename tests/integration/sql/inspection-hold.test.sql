@@ -1,8 +1,8 @@
--- Goods-in inspection hold (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md):
--- the check_inspection_hold guard on itemLedger, inspection_held_quantity, and
--- the receipt."inspectionStatus" roll-up (sync_receipt_inspection_status).
--- Run from the repository root against an existing local database that has at
--- least one company with a user, a location and an untracked (Inventory) item:
+-- Goods-in inspection hold: the check_inspection_hold guard on itemLedger,
+-- inspection_held_quantity, and the receipt."inspectionStatus" roll-up
+-- (sync_receipt_inspection_status). Run from the repository root against an
+-- existing local database that has at least one company with a user, a location
+-- and an untracked (Inventory) item:
 -- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f tests/integration/sql/inspection-hold.test.sql
 -- Every fixture row is confined to the rolled-back transaction.
 \set ON_ERROR_STOP on

@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
@@ -17,7 +18,7 @@ import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path, requestReferrer } from "~/utils/path";
 
-/** Edits a Draft contract's revenue plan (plan D11) — one cell, a month added
+/** Edits a Draft contract's revenue plan — one cell, a month added
  *  or deleted — or resets it to the live plan. The first edit stores the
  *  plan; the server function owns every guard (Draft only) and Confirm
  *  refuses a line whose revenue no longer totals what it bills.
@@ -26,9 +27,10 @@ import { path, requestReferrer } from "~/utils/path";
  *  and a flash. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

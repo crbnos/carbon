@@ -70,11 +70,11 @@ The following paths point to the implementation as of December 2026.
 
 **1. The button.** It is a link, not a submit button.
 
-`apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrdersTable.tsx:625`
+`apps/erp/app/modules/purchasing/ui/PurchaseOrder/PurchaseOrdersTable.tsx:670`
 
 ```tsx
 primaryAction={
-  permissions.has({ "purchasing.purchaseOrders": "Create" }) && (
+  permissions.has(Permissions.Purchasing.PurchaseOrders.Create) && (
     <New label={t`Purchase Order`} to={path.to.newPurchaseOrder} />
   )
 }
@@ -117,14 +117,14 @@ normalizes HTML form values; for example, `zfd.text()` converts an empty field f
 
 The browser and the route validate against the same schema. The service function in step 5 then parses its own input schema, so a caller that skips the form is checked too.
 
-**4. The route.** `apps/erp/app/routes/x+/purchase-order+/new.tsx:36`
+**4. The route.** `apps/erp/app/routes/x+/purchase-order+/new.tsx:37`
 
 ```ts
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, companyGroupId, userId } = await authorize(
     request,
-    { "purchasing.purchaseOrders": "Create" },
+    Permissions.Purchasing.PurchaseOrders.Create,
     { bypassRls: true }
   );
 
@@ -200,7 +200,7 @@ A file under `apps/erp/app/routes/` can export up to three things that matter he
 
 `loader` and `action` are excluded from browser JavaScript, so they can use secrets and server-only database clients.
 
-**5. The service function.** `apps/erp/app/modules/purchasing/purchasing.server.ts:6820`
+**5. The service function.** `apps/erp/app/modules/purchasing/purchasing.server.ts:7310`
 
 Every operation is one service function [[13]](#g13): a `defineServiceFn` const in its module's
 `<module>.server.ts`, with an input schema, a permission and a body.
@@ -217,7 +217,7 @@ export const insertPurchaseOrder = defineServiceFn({
     purchaseOrderId: z.string().optional(),
     /* ... */
   }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -339,7 +339,8 @@ such as reordering, inline edits, or deletion. Fetcher submissions still trigger
 reference lists (items, customers, suppliers, people) are its live lists: read from IndexedDB first, then kept current
 through Supabase Realtime by `RealtimeDataProvider`. Ephemeral UI state uses zustand [[29]](#g29). User and permission data comes from route loaders.
 
-**Translations** use Lingui [[7]](#g7). Mark strings with `` t`...` `` or `<Trans>`, then run `pnpm lingui:extract`.
+**Translations** use Lingui [[7]](#g7). Mark strings with `` t`...` `` or `<Trans>`. A new string shows in English until a
+translation pull request adds it to the catalogs with `pnpm translate`.
 
 **MES uses the same stack with a flatter structure.** It has no `modules/` folder: services are in
 `apps/mes/app/services/`, all validators in one `models.ts`, routes are one flat level,
@@ -347,15 +348,18 @@ and the UI is built for gloved hands on a tablet.
 
 ### 3.2 The gate: who is allowed to do what
 
-Server-side entry points use `authorize` from `@carbon/auth/auth.server` for authentication and authorization.
+Server-side entry points use `authorize` from `@carbon/auth/auth.server` for authentication and authorization. Its gate names
+each page it needs and the lowest level there, through `Permissions` from `@carbon/database/access`
+(`Permissions.Purchasing.PurchaseOrders.Create`); a gate over several pages spreads their entries.
 
 ```ts
-const { api, client, companyId, userId } = await authorize(request, {
-  "purchasing.purchaseOrders": "Create",
-});
+const { api, client, companyId, userId } = await authorize(
+  request,
+  Permissions.Purchasing.PurchaseOrders.Create
+);
 ```
 
-Defined at `packages/auth/src/services/auth.server.ts:500`, it performs five operations:
+`authorize` is in `packages/auth/src/services/auth.server.ts`. It performs five operations:
 
 1. **Identifies the caller** from a browser session cookie or the public API's rate-limited, scope-checked `carbon-key` header.
 2. **Loads their permissions.** Permissions are set per page, at one of four levels: View, Create,
@@ -363,12 +367,15 @@ Defined at `packages/auth/src/services/auth.server.ts:500`, it performs five ope
    (`packages/database/src/access/pages/`). Grants are rows of the `permission` table, for a role,
    a person or an API key. They are fetched by a Postgres function called `get_claims` and cached
    in Redis for an hour. They are _not_ in the JWT.
-3. **Rejects unauthorized requests.** Unauthenticated users are redirected to login; unauthorized users receive an **Access Denied** message.
+3. **Rejects unauthorized requests.** Unauthenticated users are redirected to login. In the ERP a
+   refused page link answers 403 in place, and the message names the page and level the user
+   needs. A refused save goes back to the page it was sent from, with that message as a toast.
+   The MES sends a refused page home with the same toast.
 4. **Returns a user-scoped database client**, `companyId`, and `userId`.
 5. **Binds the operations** to that caller as `api`, so `api.purchasing.updatePurchaseOrder(...)` runs with the caller's permissions.
 
 A gate names pages, never modules: the `no-module-permission-key` check fails a module-wide key. The browser asks
-the same question with `permissions.has({ "sales.quotes": "Edit" })`.
+the same question with `permissions.has(Permissions.Sales.Quotes.Edit)`.
 
 Carbon uses **multi-tenancy** [[12]](#g12): one database serves multiple companies. Nearly every table has a
 `companyId` and composite primary key `("id", "companyId")`. The active company comes from the session, not the URL.
@@ -755,7 +762,7 @@ Pushing to `main` triggers each Vercel project's Git-integrated build. AWS deplo
 
 | Workflow       | Fires when                                                    | What it does                                                                                                                                               |
 | -------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check.yml`    | every pull request                                            | oxlint, oxfmt, typecheck, tests, translation and workflow-catalog checks; an edge-functions job fails any `../` import out of a function's directory, then runs `deno check` |
+| `check.yml`    | every pull request, and each night on `main`                  | oxlint, oxfmt, typecheck, tests, translation and workflow-catalog checks; an edge-functions job fails any `../` import out of a function's directory, then runs `deno check` |
 | `build-images.yml` | every merge to `main`, or to a branch in the `RELEASE_BRANCHES` variable | builds every image, tagged with the commit, or re-tags one already built from the same files; on `main`, when the merge touched `apps/erp`, `apps/mes`, `packages` or `docs/content` and both app images succeeded, it calls `deploy.yml` |
 | `deploy.yml`   | called by `build-images.yml`, or run by hand | fans out `sst deploy` per workspace, then calls `post-deploy.yml` |
 | `supabase.yml` | merge touching `packages/database/supabase`                   | applies migrations and deploys edge functions, per workspace                                                                                               |
@@ -813,7 +820,7 @@ The root `AGENTS.md` contains the complete rules. Key constraints:
 - **Never chain `supabase-js` writes and call it a transaction.** Use a Kysely one (`ctx.transaction`), or an RPC.
 - **Never query inside a loop.** Collect the ids and make one `.in()` call.
 - **One `{module}.server.ts`, one `{module}.service.ts` and one `{module}.models.ts` per module.** No barrel files; don't scatter them.
-- **A route writes through a service function**, called through `authorize(request)`, never with a `.from(...)` or Kysely write of its own. The `route-action-shape` check enforces this.
+- **A route writes through a service function**, called through `authorize(request)`, never with a `.from(...)` or Kysely write of its own. The `carbon/route-action-shape` lint rule enforces this.
 - **Run `pnpm run generate:types` after any migration, before typechecking.**
 
 Useful commands:

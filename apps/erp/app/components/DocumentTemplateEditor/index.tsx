@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type {
   DocumentBlock,
   DocumentSettings,
@@ -78,6 +79,7 @@ export function DocumentTemplateEditor({
   initialFooterSectionId,
   sections,
   customFields,
+  itemCustomFields,
   previewEntities,
   termsSeed,
   hasWatermark,
@@ -94,6 +96,7 @@ export function DocumentTemplateEditor({
   initialFooterSectionId: string | null;
   sections: SectionRef[];
   customFields: CustomFieldRef[];
+  itemCustomFields: CustomFieldRef[];
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
@@ -114,6 +117,7 @@ export function DocumentTemplateEditor({
       initialFooterSectionId={initialFooterSectionId}
       sections={sections}
       customFields={customFields}
+      itemCustomFields={itemCustomFields}
       previewEntities={previewEntities}
       termsSeed={termsSeed}
       hasWatermark={hasWatermark}
@@ -385,9 +389,9 @@ function EditorToolbar({
   canEdit: boolean;
 }) {
   // A draft printed on a real record needs update rights (`$type.preview`).
-  const canPreviewRecords = usePermissions().has({
-    "settings.documentTemplates": "Edit"
-  });
+  const canPreviewRecords = usePermissions().has(
+    Permissions.Settings.DocumentTemplates.Edit
+  );
   const { t } = useLingui();
   const isDirty = useIsDirty();
   const reset = useEditorStore((s) => s.reset);

@@ -38,8 +38,10 @@ export function localEnv(): Record<string, string> {
  * `crbn up` writes. The unit-test config stubs SUPABASE_URL and the key, so a
  * service function's Supabase reads need the real values from that file.
  */
-export function getTestServiceRoleClient(): SupabaseClient<Database> {
-  return createTestClient("SUPABASE_SERVICE_ROLE_KEY");
+export function getTestServiceRoleClient(
+  fetch?: typeof globalThis.fetch
+): SupabaseClient<Database> {
+  return createTestClient("SUPABASE_SERVICE_ROLE_KEY", {}, fetch);
 }
 
 /** The same PostgREST with the anonymous key: a caller with no permissions. */
@@ -63,7 +65,8 @@ export function getTestUserClient(
 
 function createTestClient(
   keyName: "SUPABASE_SERVICE_ROLE_KEY" | "SUPABASE_ANON_KEY",
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  fetch?: typeof globalThis.fetch
 ): SupabaseClient<Database> {
   const env = localEnv();
   const port = env.PORT_API;
@@ -73,7 +76,7 @@ function createTestClient(
   }
   return createClient<Database>(`http://127.0.0.1:${port}`, key, {
     auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers }
+    global: { headers, fetch }
   });
 }
 

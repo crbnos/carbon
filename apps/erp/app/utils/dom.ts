@@ -39,7 +39,7 @@ export function startModeTransition(
   html.classList.add("mode-transitioning");
 
   const transition = start.call(document, apply);
-  transition.ready.then(() => {
+  void transition.ready.then(() => {
     html.animate(
       { clipPath: ["inset(0 0 100% 0)", "inset(0)"] },
       {
@@ -49,7 +49,7 @@ export function startModeTransition(
       }
     );
   });
-  transition.finished.finally(() => {
+  void transition.finished.finally(() => {
     html.classList.remove("mode-transitioning");
   });
 }

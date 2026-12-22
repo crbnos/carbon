@@ -28,16 +28,16 @@ import {
   useQuantityFormatter,
   useBaseCurrency
 } from "~/hooks";
-import { useItems, usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import type {
   ProjectCostType,
   TimesheetEntryStatus as TimesheetEntryStatusType
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import type {
   ElementLedgerRow,
   ElementOpenTimeRow
-} from "../../projects.service";
+} from "~/modules/projects/projects.service";
+import { useItems, usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import {
   type ActualSort,
   type CostTypeFilter,

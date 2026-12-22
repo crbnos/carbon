@@ -17,6 +17,7 @@ import {
   USER,
   seedBatch
 } from "@tests/helpers/company";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 
@@ -160,11 +161,13 @@ async function open(company: Company, operationId: string) {
   let url = new URL(`http://mes.test${page}`);
   for (let hop = 0; hop < 2; hop++) {
     try {
-      const data = await operationPage({
-        request: new Request(url, { headers }),
-        params: { operationId },
-        context: {}
-      } as unknown as Parameters<typeof operationPage>[0]);
+      const data = await callRoute(
+        operationPage,
+        new Request(url, { headers }),
+        {
+          params: { operationId }
+        }
+      );
       return { path: url.pathname, nextJobBlock: data.gates.nextJob };
     } catch (thrown) {
       if (!(thrown instanceof Response)) throw thrown;
@@ -235,7 +238,8 @@ test("Start on an operation that is not next is refused and writes no timer", as
     {
       companyId: company.companyId,
       userId: USER,
-      request: new Request("http://mes.test/x", { method: "POST", body })
+      request: new Request("http://mes.test/x", { method: "POST", body }),
+      formData: body
     }
   );
   expect(await toast(response)).toBe(`J-1 is next on ${company.prefix} bench`);

@@ -16,8 +16,8 @@ import { useState } from "react";
 import { LuArrowUp, LuTrash } from "react-icons/lu";
 import { DateTime, EmployeeAvatar } from "~/components";
 import { useUser } from "~/hooks";
-import type { ProjectElementPage } from "../../projects.service";
-import { useElementRoutes } from "../Elements/ElementRoutes";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
 
 type Comment = ProjectElementPage["comments"][number];
 

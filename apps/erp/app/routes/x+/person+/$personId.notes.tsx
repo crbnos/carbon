@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { Card, CardContent, CardHeader, CardTitle } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
@@ -14,7 +15,7 @@ import RichText from "~/components/RichText";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "people.employees": "View" });
+  const { api } = await authorize(request, Permissions.People.Employees.View);
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");

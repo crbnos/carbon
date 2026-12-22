@@ -2,14 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { erpPosting } from "#/services/erp";
 import { materialRequestDeliveryValidator } from "#/services/models";
+import { queueWriteGate } from "#/utils/queues";
 
 const logger = getLogger("mes", "line-feed-resolve");
 
@@ -23,9 +24,11 @@ const refuse = (message: string) => ({ success: false as const, message });
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId, permissions } = await authorize(request, {
-    "mes.lineFeed": "View"
-  });
+  // A requester who no longer needs the material cancels it instead (`…cancel.tsx`).
+  const { client, companyId, userId } = await authorize(
+    request,
+    queueWriteGate("lineFeed", postingGate("issue", "resolveMaterialRequest"))
+  );
   const { materialRequestId } = params;
   if (!materialRequestId) return refuse("Missing materialRequestId");
 
@@ -37,17 +40,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
   const { storageUnitId, quantity, lots } = validation.data;
 
-  // The posting runs as the system, so the gate is here. A requester who no
-  // longer needs the material cancels it instead (`…cancel.tsx`).
-  if (
-    !holdsGate(permissions, { "inventory.pickingLists": "Edit" }, companyId)
-  ) {
-    return refuse("Only an inventory editor can resolve a material request");
-  }
-
   const resolved = await erpPosting(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       type: "resolveMaterialRequest",
       materialRequestId,

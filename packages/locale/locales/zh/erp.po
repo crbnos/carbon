@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {请修正以下问题，然后重新上传完�
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 更改} other {# 更改}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# 个物料使用此存储类型。删除后将清除该物料的存储类型。} other {# 个物料使用此存储类型。删除后将清除这些物料的存储类型。}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}：请输入序列号以保存该行的属性，或将其清空。"
 
@@ -2426,6 +2429,12 @@ msgstr "采购订单的标签已变更"
 
 msgid "A purchase order's type changes"
 msgstr "采购订单的类型已变更"
+
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "一个质量问题——一条记录的偏差许可或缺陷，具有可配置的调查和行动任务工作流。"
@@ -4170,6 +4179,9 @@ msgstr "按成本要素划分的分配基础"
 msgid "Allow lowercase item IDs"
 msgstr "允许小写物料 ID"
 
+msgid "Allow with a reason"
+msgstr "附原因允许"
+
 msgid "Allowability"
 msgstr "允许性"
 
@@ -4665,6 +4677,9 @@ msgstr "应用于"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "已应用金额、折扣和核销金额均以公司基本货币（{baseCurrency}）表示。"
+
+msgid "Applies at every location."
+msgstr "适用于所有地点。"
 
 msgid "Applies to"
 msgstr "适用于"
@@ -5215,6 +5230,10 @@ msgstr "您确定要删除班次：{name} 从 {locationName}？此操作无法�
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "确定要删除发货方式：{0}吗？此操作无法撤消。"
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "确定要删除存储类型：{0}？{itemsNote} 此操作无法撤销。"
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6434,9 +6453,6 @@ msgstr "阻止"
 msgid "Block with an error"
 msgstr "用错误阻止"
 
-msgid "Block, allow override"
-msgstr "阻止，允许覆盖"
-
 msgid "Blocked"
 msgstr "已阻止"
 
@@ -7571,6 +7587,9 @@ msgstr "勾选左侧的操作以构建批次。"
 msgid "Check Quantity"
 msgstr "检查数量"
 
+msgid "Check that the month is still open in your books."
+msgstr "请确认该月份在您的账册中仍未结账。"
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "请检查以下详细信息。已过账的发票无法编辑。"
 
@@ -8272,6 +8291,9 @@ msgstr "比较供应商报价"
 
 msgid "Compare with current"
 msgstr "与当前比较"
+
+msgid "Compare with field"
+msgstr "与字段比较"
 
 msgid "Compare with…"
 msgstr "与…比较"
@@ -14104,6 +14126,9 @@ msgstr "有效期在选定的工艺完成时开始。"
 msgid "Expiry begins when the selected process starts."
 msgstr "有效期从选定的流程开始时开始。"
 
+msgid "Expiry Date"
+msgstr "有效期日期"
+
 msgid "Expiry trace"
 msgstr "有效期追踪"
 
@@ -17326,6 +17351,9 @@ msgstr "问题描述"
 msgid "Issue Details"
 msgstr "不合格详情"
 
+msgid "Issue ID"
+msgstr "领料 ID"
+
 msgid "Issue material"
 msgstr "领料"
 
@@ -17334,6 +17362,9 @@ msgstr "领料"
 
 msgid "Issue material (the open element)"
 msgstr "领料（未结元素）"
+
+msgid "Issue material to job"
+msgstr "向工单领料"
 
 msgid "Issue Name"
 msgstr "问题名称"
@@ -17481,6 +17512,9 @@ msgstr "物品"
 
 msgid "Item / Location"
 msgstr "物品 / 位置"
+
+msgid "Item custom fields"
+msgstr "物料自定义字段"
 
 msgid "Item filters"
 msgstr "项目筛选器"
@@ -17687,9 +17721,6 @@ msgstr "工单已暂停"
 msgid "Job Priority"
 msgstr "工作优先级"
 
-msgid "Job readable"
-msgstr "工作可读性"
-
 msgid "Job released"
 msgstr "工单已下达"
 
@@ -17777,6 +17808,9 @@ msgstr "看板卡"
 
 msgid "Kanban for {kanbanName}"
 msgstr "看板 {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "看板 ID"
 
 msgid "Kanban IDs"
 msgstr "看板ID"
@@ -19221,6 +19255,9 @@ msgstr "管理所有权"
 msgid "Manage shared sections"
 msgstr "管理共享部分"
 
+msgid "Manage storage types"
+msgstr "管理存储类型"
+
 msgid "Manage Subscription"
 msgstr "管理订阅"
 
@@ -20331,6 +20368,9 @@ msgstr "需要日期"
 msgid "Needed {0}"
 msgstr "需要{0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "需求日期"
 
@@ -21020,6 +21060,9 @@ msgstr "还没有{0}"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "此地点没有安排{departmentName}工作。"
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "暂无 {title}"
@@ -21913,9 +21956,6 @@ msgstr "没有应收款项"
 msgid "No received quantity remains creditable"
 msgstr "未收到的数量已不可计入信用"
 
-msgid "No records found"
-msgstr "未找到记录"
-
 msgid "No reference image"
 msgstr "没有参考图像"
 
@@ -22234,9 +22274,6 @@ msgstr "标称值"
 
 msgid "Nominal Cost"
 msgstr "名义成本"
-
-msgid "Non conformance"
-msgstr "不合格"
 
 msgid "Non Conformance Type"
 msgstr "不合格类型"
@@ -23481,6 +23518,9 @@ msgstr "操作员可以开始任意步骤。"
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "操作员暂停计时器时，需从“生产 → 暂停原因”中选择原因。"
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "操作员必须填写原因。该原因将保存在生产批次的历史记录中。"
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "操作员必须拍摄每张必需的照片后才能记录该步骤。"
 
@@ -23766,9 +23806,6 @@ msgstr "覆盖 {0} 的分类"
 
 msgid "Override line {line}"
 msgstr "覆盖行{line}"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "覆盖需要库存管理:更新权限和原因。"
 
 msgid "Override Peg"
 msgstr "覆盖关联"
@@ -25849,8 +25886,14 @@ msgstr "{supplierName} 的采购订单"
 msgid "Purchase Order Force Delete"
 msgstr "采购订单强制删除"
 
+msgid "Purchase order ID"
+msgstr "采购订单 ID"
+
 msgid "Purchase Order ID"
 msgstr "采购订单ID"
+
+msgid "Purchase order line"
+msgstr ""
 
 msgid "Purchase Order Line"
 msgstr "采购订单行"
@@ -25902,6 +25945,9 @@ msgstr "采购数量"
 
 msgid "Purchase receipts"
 msgstr "采购收货"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "采购退货"
@@ -26481,9 +26527,6 @@ msgstr "仔细阅读此内容——Carbon将为您的设置做什么和不做什
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "通读此内容。确认无误后，在底部签署。这是您商业协议所指向的声明，不包含价格或法律条款。"
-
-msgid "Readable"
-msgstr "可读"
 
 msgid "Readable ID"
 msgstr "可读ID"
@@ -27668,6 +27711,9 @@ msgstr "用工单的当前数据替换已评审的快照。"
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "替换PDF将移除此文件上的所有气泡位置。特性行及其值保持不变；您可以在新绘图上重新放置气泡。"
+
+msgid "Replenish"
+msgstr "补货"
 
 msgid "Replenishment"
 msgstr "补货"
@@ -28918,6 +28964,9 @@ msgstr "销售订单"
 
 msgid "Sales Order"
 msgstr "销售订单"
+
+msgid "Sales order ID"
+msgstr "销售订单 ID"
 
 msgid "Sales Order ID"
 msgstr "销售订单ID"
@@ -30604,6 +30653,9 @@ msgstr "保质期和有效期设置已更新"
 msgid "Shelf Life Start Process"
 msgstr "保质期开始流程"
 
+msgid "Shelf Life Type"
+msgstr "保质期类型"
+
 msgid "Shelf-Life"
 msgstr "保质期"
 
@@ -30732,6 +30784,9 @@ msgstr "发运日期"
 
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "该客户已发货行项中剩余待退货的数量"
+
+msgid "Shipped on"
+msgstr "发运于"
 
 msgid "Shipped Qty"
 msgstr "已发货数量"
@@ -31381,14 +31436,14 @@ msgstr "源单据"
 msgid "Source Document"
 msgstr "源单据"
 
+msgid "Source document ID"
+msgstr "源单据 ID"
+
 msgid "Source Document ID"
 msgstr "源单据ID"
 
 msgid "Source Document Number"
 msgstr "源单据编号"
-
-msgid "Source document readable"
-msgstr "源单据可读"
 
 msgid "Source Document Type"
 msgstr "源单据类型"
@@ -31794,6 +31849,9 @@ msgstr "库存调拨"
 
 msgid "Stock Transfer"
 msgstr "库存调拨"
+
+msgid "Stock transfer ID"
+msgstr "库存调拨 ID"
 
 msgid "Stock Transfer ID"
 msgstr "库存转移ID"
@@ -33859,6 +33917,9 @@ msgstr "工单的在制品余额现已转移至此资产，完成工单将扫入
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "该规则应用的调整类型 - 折扣、附加费或固定覆盖；与金额类型结合以计算每行的实际增量。"
 
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "物料所需的存储类型，例如冷藏或危险品。存储规则据此判断哪些存储单元可以存放该物料。"
+
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "此属性接受的值类型（文本、数字、日期、布尔值、列表）；属性有任何记录值后已锁定。"
 
@@ -35242,6 +35303,9 @@ msgstr "此序列号"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "此共享章节已不存在。请移除该区块或重新创建该章节。"
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "此发货将过账到 {postingMonth}"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "此工作中心运行需要特定技能的工作 — 仅当具有资格的操作员值班时才运行；人员配置委员会上指定的操作员进一步形成可用的人工。"
@@ -36833,9 +36897,9 @@ msgstr "已上传：{0}"
 msgid "Uploading"
 msgstr "上传中"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "正在上传 {0}"
 
@@ -38720,7 +38784,7 @@ msgid "You haven't created any contacts yet."
 msgstr "你还没有创建任何联系人。"
 
 msgid "You haven't requested anything yet"
-msgstr "您还没有提交任何申请。"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"

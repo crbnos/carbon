@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import {
   Badge,
@@ -39,8 +40,8 @@ import {
   useDrawerItem,
   usePermissions
 } from "~/hooks";
+import { contractScheduleRevenueMethods } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { contractScheduleRevenueMethods } from "../../sales.models";
 import ContractAmountsModal from "./ContractAmountsModal";
 import { contractLineName, lineColumnKey } from "./contractGrid";
 import { Remaining } from "./ContractInvoiceGrid";
@@ -73,7 +74,7 @@ type RecognitionRow = {
 };
 
 /**
- * How each line's revenue falls, month by month (plan D11): each line's
+ * How each line's revenue falls, month by month: each line's
  * method and dates, then the plan itself — a row per month, a column per
  * line. Editing only moves revenue between months; the footer shows what
  * each line has left to recognize against what it bills.
@@ -102,7 +103,7 @@ const ContractRevenueGrid = ({
   const contractId = contract.id!;
   const { currencyCode } = contract;
   const decimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canEdit = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const action = path.to.contractRevenue(contractId);
   const monthLabel = useCallback(
     (date: string) => formatDate(date, { month: "short", year: "numeric" }),
@@ -394,7 +395,7 @@ export const ContractRecognitionGrid = ({
   const { formatDate } = useDateFormatter();
 
   const contractId = contract.id!;
-  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canEdit = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const methodLabels = useMemo<Record<ContractLine["revenueMethod"], string>>(
     () => ({
       Daily: t`Daily`,

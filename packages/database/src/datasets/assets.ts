@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Demo-template part artwork and CAD assemblies, bundled rather than uploaded.
-// See .ai/plans/2026-08-14-demo-template-part-images.md and assets/ATTRIBUTION.md.
+// See assets/ATTRIBUTION.md.
 //
 // The cast stands in for `vite/client` types: declaring `ImportMeta.glob` here
 // collides with the real vite types in the apps, and a `vite` devDependency

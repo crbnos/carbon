@@ -5,11 +5,11 @@
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox } from "@carbon/form";
 import { useMemo, useRef } from "react";
+import { ItemLifecycleBadge } from "~/components/ItemLifecycleBadge";
 import { useDrawerItem } from "~/hooks";
 import type { ItemReplenishmentSystem } from "~/modules/items/types";
 import PartForm from "~/modules/items/ui/Parts/PartForm";
 import { useParts } from "~/stores";
-import { ItemLifecycleBadge } from "../ItemLifecycleBadge";
 import { useEmptyState } from "./emptyStates";
 
 type PartSelectProps = Omit<ComboboxProps, "options"> & {

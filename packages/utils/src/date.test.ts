@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   expandTwoDigitYear,
+  isDateInYearRange,
   formatDateTimeInZone,
   formatPreciseDuration,
   formatRelativeCalendarDays,
@@ -212,5 +213,25 @@ describe("expandTwoDigitYear", () => {
     expect(expandTwoDigitYear(100, 2026)).toBe(100);
     expect(expandTwoDigitYear(202, 2026)).toBe(202);
     expect(expandTwoDigitYear(2025, 2026)).toBe(2025);
+  });
+});
+
+describe("isDateInYearRange", () => {
+  it("refuses a year cut short or typed a century out", () => {
+    expect(isDateInYearRange("0202-01-01")).toBe(false);
+    expect(isDateInYearRange("1899-12-31")).toBe(false);
+    expect(isDateInYearRange("2205-01-01")).toBe(false);
+  });
+
+  it("accepts the range's first and last days, and a timestamp's date part", () => {
+    expect(isDateInYearRange("1900-01-01")).toBe(true);
+    expect(isDateInYearRange("2199-12-31")).toBe(true);
+    expect(isDateInYearRange("2026-12-18T00:00:00.000Z")).toBe(true);
+  });
+
+  it("leaves an empty value and a non-date to the field's own checks", () => {
+    expect(isDateInYearRange(undefined)).toBe(true);
+    expect(isDateInYearRange("")).toBe(true);
+    expect(isDateInYearRange("next week")).toBe(true);
   });
 });

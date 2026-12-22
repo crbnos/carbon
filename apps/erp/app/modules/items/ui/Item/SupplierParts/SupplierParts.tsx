@@ -16,8 +16,8 @@ import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import type { SupplierPart } from "~/modules/items/types";
 import { useSuppliers } from "~/stores/suppliers";
-import type { SupplierPart } from "../../../types";
 import SupplierPartPrice from "./SupplierPartPrice";
 
 type Part = Pick<

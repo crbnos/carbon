@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { msg } from "@lingui/core/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -25,7 +26,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.changeNotices": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Parts.ChangeNotices.View
+  );
 
   const types = await api.items.getChangeNoticeTypesList({});
 
@@ -53,7 +57,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.items.createChangeNotice({
     ...input.data,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   if (result.error) {
     return respond(args.request, result).redirect(path.to.changeNotices);

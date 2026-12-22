@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -19,9 +20,10 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "sales.customers": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Sales.Customers.Create
+  );
 
   const formData = await request.formData();
   const modal = formData.get("type") === "modal";
@@ -45,7 +47,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     name,
     address,
     taxCodeId: taxCodeId ?? null,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (createCustomerLocation.error) {
     return modal

@@ -69,6 +69,9 @@ export type SalesInvoiceSendRequest = {
     }
 );
 
+/** Drops every cached permission claim. `deploy.sh` and `ci/src/inngest.ts` spell it out. */
+export const PERMISSION_CACHE_FLUSH_EVENT = "carbon/permission-cache.flush";
+
 export type Events = {
   // Notification events
   "carbon/notify": {
@@ -362,31 +365,6 @@ export type Events = {
     data: {
       companyId: string;
       restoreRunId: string;
-    };
-  };
-
-  // Permission updates
-  "carbon/update-permissions": {
-    data: {
-      id: string;
-      addOnly: boolean;
-      /** The overrides to apply, one level per module or page. */
-      grants?: {
-        module: string;
-        page: string | null;
-        level: "None" | "View" | "Create" | "Edit" | "Full";
-      }[];
-      /** The checkbox shape sent before grants; still read for a replay. */
-      permissions?: Record<
-        string,
-        { view: boolean; create: boolean; update: boolean; delete: boolean }
-      >;
-      companyId: string;
-      // The acting admin's userId — recorded as the actor on the audit event
-      // (NIST 800-171 3.3.1/3.3.2). Optional for backward-compatible replays.
-      actorId?: string;
-      // Source IP of the request that triggered the change (AU-3 source-of-event).
-      ip?: string;
     };
   };
 
@@ -705,6 +683,14 @@ export type Events = {
 
   // Cleanup tasks
   "carbon/cleanup": {
+    data: Record<string, never>;
+  };
+
+  // Sent by the deploy after migrations apply (`ci/src/migrations.ts`, the
+  // self-host `deploy.sh migrate`), and by a booted ERP once its Inngest
+  // self-sync succeeds (`inngest-self-sync.server.ts`; Vercel: `ci/src/post-deploy.ts`):
+  // a migration can change anyone's claims and cannot reach Redis.
+  [PERMISSION_CACHE_FLUSH_EVENT]: {
     data: Record<string, never>;
   };
 
@@ -1255,13 +1241,14 @@ export type Events = {
   };
 
   // Invoice automation: post (and email) one drafted recurring invoice.
-  // Spec: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part II
   "carbon/invoice.automate": {
     data: {
       companyId: string;
       invoiceId: string;
       /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
+      /** Set for a contract's invoices, so they post one at a time. */
+      contractId?: string;
     };
   };
 

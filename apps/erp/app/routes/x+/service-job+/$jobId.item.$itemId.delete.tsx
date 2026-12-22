@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -19,7 +20,7 @@ export async function action(args: ActionFunctionArgs) {
   ).request(args, { params: ["jobId", "itemId"] });
   if ("invalid" in input) return input.invalid;
   const { jobId, itemId } = input.params;
-  const { api } = await authorize(args.request, { "service.jobs": "Full" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Full);
   const isPart = input.data.lineType === "Part";
   const result = isPart
     ? await api.service.unissueServiceJobPart({

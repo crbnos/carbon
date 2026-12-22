@@ -12,7 +12,7 @@ import { XeroProvider } from "../providers/xero";
 
 /**
  * Provider-agnostic read of one Carbon-pushed provider journal, for the
- * tie-out's external-fidelity check (v3 spec §5): net DEBIT-SIGNED totals
+ * tie-out's external-fidelity check: net DEBIT-SIGNED totals
  * per remote account ref (debits positive, credits negative).
  *
  * `found: false` means the entry is missing, voided, or deleted remotely —

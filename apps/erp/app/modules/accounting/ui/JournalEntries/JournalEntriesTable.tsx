@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   HStack,
   MENU_ITEM_SHORTCUTS,
@@ -32,13 +33,13 @@ import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
-import { usePeople } from "~/stores/people";
-import { path } from "~/utils/path";
 import {
   journalEntrySourceTypes,
   journalEntryStatuses
-} from "../../accounting.models";
-import type { JournalEntryListItem } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type { JournalEntryListItem } from "~/modules/accounting/types";
+import { usePeople } from "~/stores/people";
+import { path } from "~/utils/path";
 import JournalEntryStatus from "./JournalEntryStatus";
 
 type JournalEntriesTableProps = {
@@ -258,7 +259,7 @@ const JournalEntriesTable = memo(
                 isDraft ? MENU_ITEM_SHORTCUTS.edit : MENU_ITEM_SHORTCUTS.view
               }
               disabled={
-                !permissions.has({ "accounting.journalEntries": "View" })
+                !permissions.has(Permissions.Accounting.JournalEntries.View)
               }
               onClick={() => {
                 navigate(path.to.journalEntryDetails(row.id?.toString()!));
@@ -271,7 +272,7 @@ const JournalEntriesTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
                 !isDraft ||
-                !permissions.has({ "accounting.journalEntries": "Full" })
+                !permissions.has(Permissions.Accounting.JournalEntries.Full)
               }
               destructive
               onClick={() => {
@@ -298,7 +299,7 @@ const JournalEntriesTable = memo(
           defaultColumnVisibility={defaultColumnVisibility}
           importCSV={
             // The import creates and updates entries.
-            permissions.has({ "accounting.journalEntries": "Edit" })
+            permissions.has(Permissions.Accounting.JournalEntries.Edit)
               ? [{ table: "journalEntry" as const, label: t`Journal Entries` }]
               : undefined
           }

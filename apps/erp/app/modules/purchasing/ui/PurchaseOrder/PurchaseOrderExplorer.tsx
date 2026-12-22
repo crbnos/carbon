@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { getLineSupplierPartId } from "@carbon/documents/utils";
@@ -59,14 +60,18 @@ import {
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { isPurchaseOrderEditLocked } from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchaseOrder,
+  PurchaseOrderLine,
+  Supplier
+} from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores";
 import { getCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
-import { isPurchaseOrderEditLocked } from "../../purchasing.models";
-import type { PurchaseOrder, PurchaseOrderLine, Supplier } from "../../types";
 import DeletePurchaseOrderLine from "./DeletePurchaseOrderLine";
 import MovePurchaseOrderLinesModal from "./MovePurchaseOrderLinesModal";
 import PurchaseOrderLineForm from "./PurchaseOrderLineForm";
@@ -116,7 +121,7 @@ export default function PurchaseOrderExplorer() {
     purchaseOrderStatus.is(
       "staging",
       purchaseOrderData?.purchaseOrder?.status
-    ) && permissions.has({ "purchasing.purchaseOrders": "Edit" });
+    ) && permissions.has(Permissions.Purchasing.PurchaseOrders.Edit);
   const duplicateLine = useDrawerItem<PurchaseOrderLine>();
 
   // A released order keeps its lines editable while it is not complete; an
@@ -137,7 +142,7 @@ export default function PurchaseOrderExplorer() {
 
   const canReorder =
     !isDisabled &&
-    permissions.has({ "purchasing.purchaseOrders": "Edit" }) &&
+    permissions.has(Permissions.Purchasing.PurchaseOrders.Edit) &&
     lines.length > 1;
 
   const editMode = useLineOrderEditMode<PurchaseOrderLine>({
@@ -190,7 +195,7 @@ export default function PurchaseOrderExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.has({ "purchasing.purchaseOrders": "Edit" }) && (
+              {permissions.has(Permissions.Purchasing.PurchaseOrders.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -219,7 +224,7 @@ export default function PurchaseOrderExplorer() {
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
                   isDisabled ||
-                  !permissions.has({ "purchasing.purchaseOrders": "Edit" })
+                  !permissions.has(Permissions.Purchasing.PurchaseOrders.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -399,7 +404,7 @@ function PurchaseOrderLineItem({
     line.purchaseOrderLineType !== "G/L Account";
   const hasOutstandingQuantity = (line.quantityToReceive ?? 0) > 0;
   const orderStatus = orderData?.purchaseOrder?.status ?? "";
-  const canUpdate = permissions.has({ "purchasing.purchaseOrders": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.PurchaseOrders.Edit);
   const canStopReceiving =
     canUpdate &&
     isReceivableLineType &&
@@ -506,7 +511,7 @@ function PurchaseOrderLineItem({
                 shortcut={MENU_ITEM_SHORTCUTS.duplicate}
                 disabled={
                   isDuplicateDisabled ||
-                  !permissions.has({ "purchasing.purchaseOrders": "Create" })
+                  !permissions.has(Permissions.Purchasing.PurchaseOrders.Create)
                 }
                 onClick={(e) => {
                   e.stopPropagation();
@@ -522,7 +527,7 @@ function PurchaseOrderLineItem({
                 destructive
                 disabled={
                   isDeleteDisabled ||
-                  !permissions.has({ "purchasing.purchaseOrders": "Full" })
+                  !permissions.has(Permissions.Purchasing.PurchaseOrders.Full)
                 }
                 onClick={(e) => {
                   e.stopPropagation();

@@ -39,15 +39,15 @@ import {
   TextArea,
   useChargeNumbers
 } from "~/components/Form";
-import { timesheetServiceRowValidator } from "~/modules/service/service.models";
-import { path } from "~/utils/path";
-import type { RdActivityRole } from "../../projects.models";
+import type { RdActivityRole } from "~/modules/projects/projects.models";
 import {
   rdActivityRoles,
   timesheetCorrectionValidator,
   timesheetRowValidator
-} from "../../projects.models";
-import { useRdActivityRoleLabels } from "../RdTax/useRdTaxLabels";
+} from "~/modules/projects/projects.models";
+import { useRdActivityRoleLabels } from "~/modules/projects/ui/RdTax/useRdTaxLabels";
+import { timesheetServiceRowValidator } from "~/modules/service/service.models";
+import { path } from "~/utils/path";
 
 /** A row added to the week, empty until hours are entered. */
 export type AddedRow = {

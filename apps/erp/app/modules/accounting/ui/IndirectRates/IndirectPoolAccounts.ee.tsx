@@ -38,7 +38,7 @@ import {
   Submit
 } from "~/components/Form";
 import Confirm from "~/components/Modals/Confirm/Confirm";
-import type { DimensionWithValues } from "../JournalEntries/types";
+import type { DimensionWithValues } from "~/modules/accounting/ui/JournalEntries/types";
 
 export type IndirectPoolAccountRow = {
   id: string;

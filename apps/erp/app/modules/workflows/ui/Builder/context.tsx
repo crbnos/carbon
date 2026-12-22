@@ -7,7 +7,7 @@ import { createContext, useContext, useRef } from "react";
 import type { StoreApi } from "zustand";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import type { BuilderEdge, BuilderNode } from "../../types";
+import type { BuilderEdge, BuilderNode } from "~/modules/workflows/types";
 import type { BuilderState } from "./store";
 import { createBuilderStore } from "./store";
 
