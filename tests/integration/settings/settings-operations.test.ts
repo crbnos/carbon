@@ -25,6 +25,7 @@ import {
 } from "@tests/helpers/callers";
 import {
   type Company,
+  createJob,
   seed,
   TIME_ZONE,
   USER,
@@ -535,7 +536,14 @@ describe("a printer route", () => {
 
 describe("a print job", () => {
   const PRINTING = { "settings.printing": "all" } as const;
-  const job = async (company: Company, content: string | null) => {
+  const job = async (
+    company: Company,
+    content: string | null,
+    source = {
+      sourceDocument: "Receipt",
+      sourceDocumentId: `${company.prefix}-receipt`
+    }
+  ) => {
     const id = `${company.prefix}-job`;
     await seedBatch(company, (trx) =>
       trx
@@ -547,8 +555,7 @@ describe("a print job", () => {
           contentType: content ? "zpl" : null,
           content,
           printerUrl: "https://pbx.example/print",
-          sourceDocument: "Receipt",
-          sourceDocumentId: `${company.prefix}-receipt`,
+          ...source,
           description: "Receipt labels",
           createdBy: USER
         })
@@ -588,6 +595,78 @@ describe("a print job", () => {
         status: "queued",
         content: "^XA^FDBracket^FS^XZ",
         printerUrl: "https://pbx.example/print"
+      }
+    ]);
+  });
+
+  /** A partial ID tag of a job of the company: Active unless `voided`. */
+  const tag = async (company: Company, { voided = false } = {}) => {
+    const { jobId } = await createJob(company, "tags", 1000);
+    const row = await company.db
+      .insertInto("partialIdTag")
+      .values({
+        jobId,
+        quantity: 500,
+        containerNumber: 1,
+        containerCount: 2,
+        companyId: company.companyId,
+        createdBy: USER,
+        ...(voided
+          ? {
+              status: "Void" as const,
+              voidedBy: USER,
+              voidedAt: "2026-12-18T20:00:00Z"
+            }
+          : {})
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return { sourceDocument: "PartialIdTag", sourceDocumentId: row.id };
+  };
+
+  // Its stored content would print a tag that no longer counts.
+  test("a void partial ID tag is not reprinted", async ({ as, company }) => {
+    const printJobId = await job(
+      company,
+      "^XA^FDPT000001^FS^XZ",
+      await tag(company, { voided: true })
+    );
+
+    const result = await settings.reprintPrintJob(as.employee(PRINTING), {
+      printJobId
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: "A void partial ID tag is never printed again"
+    });
+    expect(await jobsOf(company)).toHaveLength(1);
+  });
+
+  // A tag keeps its own record of who printed it, a reprint included.
+  test("a partial ID tag's reprint records who printed it", async ({
+    as,
+    company
+  }) => {
+    const source = await tag(company);
+    const printJobId = await job(company, "^XA^FDPT000001^FS^XZ", source);
+
+    const result = await refusingEvents({ companyId: company.companyId }, () =>
+      settings.reprintPrintJob(as.employee(PRINTING), { printJobId })
+    );
+
+    expect(
+      await company.db
+        .selectFrom("partialIdTagPrint")
+        .select(["output", "printJobId", "createdBy"])
+        .where("partialIdTagId", "=", source.sourceDocumentId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).toEqual([
+      {
+        output: "Printer",
+        printJobId: result.unwrap().printJobId,
+        createdBy: USER
       }
     ]);
   });

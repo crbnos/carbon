@@ -106,6 +106,7 @@ import {
   getCompanyTemplate,
   getDocumentEdit
 } from "@carbon/lib/document-edit.server";
+import { recordPartialIdTagPrints } from "@carbon/lib/partial-id-tag-print.server";
 import { getLogger } from "@carbon/logger";
 import {
   createPrintJob,
@@ -2207,13 +2208,38 @@ export const reprintPrintJob = defineServiceFn({
         message: "Cannot reprint a job that is still generating"
       });
     }
+    // A partial ID tag keeps its own print record, and a void one never
+    // prints again: its stored content would print a tag that no longer counts.
+    const partialIdTagId =
+      originalMeta.data.sourceDocument === "PartialIdTag"
+        ? originalMeta.data.sourceDocumentId
+        : null;
+    if (partialIdTagId) {
+      const tag = await client
+        .from("partialIdTag")
+        .select("status")
+        .eq("id", partialIdTagId)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (tag.error) {
+        return new InternalError({
+          message: "Failed to load the partial ID tag",
+          cause: tag.error
+        });
+      }
+      if (tag.data?.status !== "Active") {
+        return new RuleError({
+          message: "A void partial ID tag is never printed again"
+        });
+      }
+    }
 
     // The job keeps only its finished content, not what it was drawn from, so
     // a label for another dpi cannot be redrawn here.
     const targetUrl = printerUrl || originalMeta.data.printerUrl;
     const { data: target } = await client
       .from("printerRoute")
-      .select("dpi")
+      .select("dpi, name")
       .eq("printerUrl", targetUrl)
       .eq("companyId", ctx.company.id)
       // The route delivery reads, when several share the URL.
@@ -2254,6 +2280,26 @@ export const reprintPrintJob = defineServiceFn({
         message: "Failed to create reprint",
         cause: job.error
       });
+    }
+    if (partialIdTagId) {
+      // As the system: no API caller writes a tag's print record. A failure is
+      // logged and the reprint goes on: its print job names who asked for it.
+      const recorded = await recordPartialIdTagPrints(ctx.asSystem.supabase, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        partialIdTagIds: [partialIdTagId],
+        output: "Printer",
+        printerName: target?.name ?? null,
+        printJobId: job.data.id
+      });
+      if (recorded.error) {
+        logger.error("Failed to record the partial ID tag reprint", {
+          companyId: ctx.company.id,
+          partialIdTagId,
+          printJobId: job.data.id,
+          error: recorded.error
+        });
+      }
     }
 
     const delivering = await Result.tryPromise({
