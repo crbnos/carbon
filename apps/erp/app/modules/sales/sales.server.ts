@@ -9040,7 +9040,7 @@ export const updateCustomerLocation = defineServiceFn({
  * A field left out keeps its value; null clears it. No invoice customer means
  * the customer itself. The location and contact must be the invoice
  * customer's: a new one that is not is refused, and one kept is cleared when
- * the invoice customer changes.
+ * the invoice customer changes. A deleted payment term is refused.
  *
  * @param invoiceCustomerId - The customer that is invoiced.
  * @param invoiceCustomerLocationId - The invoiced customer's location.
@@ -9074,7 +9074,7 @@ export const updateCustomerPayment = defineServiceFn({
  * A field left out keeps its value; null clears it. No shipping customer
  * means the customer itself. The location and contact must be the shipping
  * customer's: a new one that is not is refused, and one kept is cleared when
- * the shipping customer changes.
+ * the shipping customer changes. A deleted shipping method is refused.
  *
  * @param shippingCustomerId - The customer that is shipped to.
  * @param shippingCustomerLocationId - The shipped-to customer's location.

@@ -461,7 +461,8 @@ const PARTY_DEFAULTS = {
  * a new order reads it.
  *
  * - A location or contact chosen anew must be the party's; another one, or
- *   another company's, is refused.
+ *   another company's, is refused. So is a payment term or shipping method
+ *   chosen anew that is another company's or deleted.
  * - One kept from before is cleared when the party changes to one it is not
  *   of. The edit forms send the old values back with a changed party.
  * - The write holds only while the party is the one read, so a location is
@@ -503,7 +504,11 @@ export async function updatePartyDefaults(
   const [lookupColumn, lookupTable] = lookup;
   const term = next(lookupColumn);
   if (term !== null && term !== stored[lookupColumn]) {
-    const refused = await refuseUnlessOwned(ctx, lookupTable, { id: term });
+    // A deleted term or method is inactive; the forms offer only active ones.
+    const refused = await refuseUnlessOwned(ctx, lookupTable, {
+      id: term,
+      active: "true"
+    });
     if (refused) return refused;
   }
 

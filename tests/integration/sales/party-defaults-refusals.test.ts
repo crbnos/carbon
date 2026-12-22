@@ -29,7 +29,9 @@ import {
   updateCustomerTax
 } from "~/modules/sales/sales.server";
 import { action as saveCustomerPaymentForm } from "~/routes/x+/customer+/$customerId.payments";
+import { action as saveCustomerShippingForm } from "~/routes/x+/customer+/$customerId.shipping";
 import { action as saveSupplierPaymentForm } from "~/routes/x+/supplier+/$supplierId.payments";
+import { action as saveSupplierShippingForm } from "~/routes/x+/supplier+/$supplierId.shipping";
 
 type Side = "supplier" | "customer";
 type Ctx = Parameters<typeof updateCustomer>[0];
@@ -328,6 +330,40 @@ describe.each(Object.entries(DEFAULTS))("%s", (table, config) => {
     expect(await read(company, p)).toMatchObject({ [lookupColumn]: null });
   });
 
+  // Deleting a payment term or shipping method marks it inactive; the form
+  // offers only active ones but shows one already stored.
+  test(`refuses a deleted ${lookupName} and keeps one stored`, async ({
+    as,
+    company
+  }) => {
+    const p = await partners(company, side);
+    const deleted = lookupOf(p);
+    await company.db
+      .updateTable(
+        lookupColumn === "paymentTermId" ? "paymentTerm" : "shippingMethod"
+      )
+      .set({ active: false })
+      .where("id", "=", deleted)
+      .execute();
+
+    expect(await save(as.system(), p, { [lookupColumn]: deleted })).toBeRefused(
+      {
+        category: "notFound",
+        message: `The ${lookupName} could not be found. It may have been deleted, or it belongs to another company.`
+      }
+    );
+    expect(await read(company, p)).toMatchObject({ [lookupColumn]: null });
+
+    await saveTo(company, p, { [lookupColumn]: deleted });
+    expect(
+      await save(as.system(), p, { [lookupColumn]: deleted, [party]: p.payee })
+    ).toBeOk();
+    expect(await read(company, p)).toMatchObject({
+      [lookupColumn]: deleted,
+      [party]: p.payee
+    });
+  });
+
   test(`refuses a ${side} of another company`, async ({
     as,
     company,
@@ -379,72 +415,80 @@ describe.each(Object.entries(DEFAULTS))("%s", (table, config) => {
   });
 });
 
-const PAYMENT_FORMS = {
+const PARTY_FORMS = {
   supplier: {
-    route: saveSupplierPaymentForm,
     page: { module: "Purchasing", page: "purchasing.suppliers", level: "Edit" },
-    table: "supplierPayment"
+    payments: { route: saveSupplierPaymentForm, table: "supplierPayment" },
+    shipping: { route: saveSupplierShippingForm, table: "supplierShipping" }
   },
   customer: {
-    route: saveCustomerPaymentForm,
     page: { module: "Sales", page: "sales.customers", level: "Edit" },
-    table: "customerPayment"
+    payments: { route: saveCustomerPaymentForm, table: "customerPayment" },
+    shipping: { route: saveCustomerShippingForm, table: "customerShipping" }
   }
 } as const;
 
-describe.each(["supplier", "customer"] as const)(
-  "the %s payment form",
-  (side) => {
-    const Side = side === "supplier" ? "Supplier" : "Customer";
-    const { route, page, table } = PAYMENT_FORMS[side];
+describe.each([
+  ["supplier", "payments"],
+  ["supplier", "shipping"],
+  ["customer", "payments"],
+  ["customer", "shipping"]
+] as const)("the %s %s form", (side, form) => {
+  const Side = side === "supplier" ? "Supplier" : "Customer";
+  const { page } = PARTY_FORMS[side];
+  const { route, table } = PARTY_FORMS[side][form];
+  const role = form === "payments" ? `invoice${Side}` : `shipping${Side}`;
+  const lookup = (p: Partners): Record<string, string> =>
+    form === "payments"
+      ? { paymentTermId: p.term }
+      : { shippingMethodId: p.method };
 
-    // The form keeps showing the location and contact of the invoice party
-    // it had, and posts them with the party it now names.
-    test("clears the location and contact of an invoice party it blanks", async ({
-      company
-    }) => {
-      const p = await partners(company, side);
-      await company.db
-        .updateTable(table)
-        .set({
-          [`invoice${Side}Id`]: p.payee,
-          [`invoice${Side}LocationId`]: p.payeeAt.location,
-          [`invoice${Side}ContactId`]: p.payeeAt.contact
-        } as never)
-        .where(`${side}Id` as "supplierId", "=", p.owner)
-        .where("companyId", "=", company.companyId)
-        .execute();
-      const { headers } = await employeeSession(company, [page]);
-      const body = new URLSearchParams({
-        [`${side}Id`]: p.owner,
-        [`invoice${Side}Id`]: "",
-        [`invoice${Side}LocationId`]: p.payeeAt.location,
-        [`invoice${Side}ContactId`]: p.payeeAt.contact,
-        paymentTermId: p.term
-      });
-
-      const saved = route({
-        request: new Request(`http://localhost/x/${side}/${p.owner}/payments`, {
-          method: "POST",
-          headers,
-          body
-        }),
-        params: { [`${side}Id`]: p.owner },
-        context: {}
-      } as never);
-
-      await expect(saved).rejects.toMatchObject({ status: 302 });
-      expect(
-        await readRow(company, table, [`${side}Id`, p.owner])
-      ).toMatchObject({
-        [`invoice${Side}Id`]: null,
-        [`invoice${Side}LocationId`]: null,
-        [`invoice${Side}ContactId`]: null,
-        paymentTermId: p.term
-      });
+  // The form keeps showing the location and contact of the party it had, and
+  // posts them with the party it now names.
+  test("clears the location and contact of a party it blanks", async ({
+    company
+  }) => {
+    const p = await partners(company, side);
+    await company.db
+      .updateTable(table)
+      .set({
+        [`${role}Id`]: p.payee,
+        [`${role}LocationId`]: p.payeeAt.location,
+        [`${role}ContactId`]: p.payeeAt.contact
+      } as never)
+      .where(`${side}Id` as "supplierId", "=", p.owner)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    const { headers } = await employeeSession(company, [page]);
+    const body = new URLSearchParams({
+      [`${side}Id`]: p.owner,
+      [`${role}Id`]: "",
+      [`${role}LocationId`]: p.payeeAt.location,
+      [`${role}ContactId`]: p.payeeAt.contact,
+      ...lookup(p)
     });
-  }
-);
+
+    const saved = route({
+      request: new Request(`http://localhost/x/${side}/${p.owner}/${form}`, {
+        method: "POST",
+        headers,
+        body
+      }),
+      params: { [`${side}Id`]: p.owner },
+      context: {}
+    } as never);
+
+    await expect(saved).rejects.toMatchObject({ status: 302 });
+    expect(await readRow(company, table, [`${side}Id`, p.owner])).toMatchObject(
+      {
+        [`${role}Id`]: null,
+        [`${role}LocationId`]: null,
+        [`${role}ContactId`]: null,
+        ...lookup(p)
+      }
+    );
+  });
+});
 
 const TAX = {
   supplier: (ctx: Ctx, fields: Row) => updateSupplierTax(ctx, fields as never),

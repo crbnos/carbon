@@ -7085,7 +7085,8 @@ export const updateSupplierLocation = defineServiceFn({
  * `supplierId`. A field left out keeps its value; null clears it. No invoice
  * supplier means the supplier itself. The location and contact must be the
  * invoice supplier's: a new one that is not is refused, and one kept is
- * cleared when the invoice supplier changes.
+ * cleared when the invoice supplier changes. A deleted payment term is
+ * refused.
  *
  * @mcp
  */
@@ -7168,6 +7169,7 @@ export const updateSupplierQuoteStatus = defineServiceFn({
  * null clears it. No shipping supplier means the supplier itself. The
  * location and contact must be the shipping supplier's: a new one that is
  * not is refused, and one kept is cleared when the shipping supplier changes.
+ * A deleted shipping method is refused.
  *
  * @mcp
  */
