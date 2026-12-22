@@ -84,6 +84,7 @@ import {
   getQuoteLinePricesByQuoteId,
   getQuoteLines
 } from "~/modules/sales/sales.utils";
+import { renderServiceJobEstimatePdf } from "~/modules/service/service.pdf";
 import { getDatabaseClient } from "~/services/database.server";
 import {
   getAccountsPayableBillingAddress,
@@ -687,6 +688,23 @@ const DOCUMENT_EDIT_PRINTERS: Record<DocumentEditType, DocumentEditPrinter> = {
         edit,
         valueCollector
       })
+  },
+  serviceJobEstimate: {
+    // `documentId` is the service job's row id.
+    render: async (
+      client,
+      { documentId: id, companyId, companyGroupId, edit, valueCollector }
+    ) => {
+      const rendered = await renderServiceJobEstimatePdf(client, {
+        id,
+        companyId,
+        companyGroupId,
+        edit,
+        valueCollector
+      });
+      if (!rendered) throw new Response("Document not found", { status: 404 });
+      return pdfResponse({ body: rendered.pdf, fileName: rendered.fileName });
+    }
   }
 };
 
