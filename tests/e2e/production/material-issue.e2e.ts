@@ -70,7 +70,7 @@ test.describe("production.material-issue", () => {
     // Brought to the operation first: 2 of the lot.
     await (await carbon.pickingList.create({ job })).pickLot(batch);
 
-    await operation.issueLot(material, 0.5);
+    await operation.issueLot(material, batch, 0.5);
 
     await ui.sees(`Issued 0.5 of ${batch} — 1.5 remains`);
     await material.assert.holds(shelf, batch, "3.5");
