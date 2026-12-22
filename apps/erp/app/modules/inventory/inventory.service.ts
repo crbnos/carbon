@@ -33714,6 +33714,46 @@ async function startTrackedEntityUnit(
   });
 }
 
+/**
+ * A rework job's units in unit-axis order: the serials and lots it took from
+ * stock, as `jobReworkUnit` lists them. Null when the make method is not a
+ * rework job's own.
+ */
+async function getReworkUnitAxis(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; jobMakeMethodId: string | null }
+) {
+  if (!args.jobMakeMethodId) return null;
+  const method = await db
+    .selectFrom("jobMakeMethod")
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "jobMakeMethod.jobId")
+        .onRef("job.companyId", "=", "jobMakeMethod.companyId")
+    )
+    .select([
+      "job.id as jobId",
+      "job.reworkFromStock",
+      "jobMakeMethod.parentMaterialId"
+    ])
+    .where("jobMakeMethod.id", "=", args.jobMakeMethodId)
+    .where("jobMakeMethod.companyId", "=", args.companyId)
+    .executeTakeFirst();
+  if (!method?.reworkFromStock || method.parentMaterialId) return null;
+  return db
+    .selectFrom("jobReworkUnit")
+    .innerJoin("trackedEntity", (join) =>
+      join
+        .onRef("trackedEntity.id", "=", "jobReworkUnit.trackedEntityId")
+        .onRef("trackedEntity.companyId", "=", "jobReworkUnit.companyId")
+    )
+    .selectAll("trackedEntity")
+    .where("jobReworkUnit.jobId", "=", method.jobId)
+    .where("jobReworkUnit.companyId", "=", args.companyId)
+    .orderBy("jobReworkUnit.id")
+    .execute();
+}
+
 // The per-operation tracked-consumption write sequence, extracted verbatim from
 // the trackedEntitiesToOperation case so trackedEntitiesToBatch can run it once
 // per member inside ONE transaction. Reads run against `trx`, so sequential
@@ -37285,17 +37325,25 @@ export async function issueMaterial(
       // position here is the `index` step records are stored under, so the
       // tiebreakers are not optional — `createdAt` ties for bulk-minted serials
       // and Postgres breaks a tie by physical row order, which any UPDATE moves.
-      const trackedEntities = await many(
-        db,
-        "trackedEntity",
-        {
-          attributes: contains({
-            "Job Make Method": jobOperation.jobMakeMethodId
-          }),
-          companyId
-        },
-        { orderBy: ["createdAt", "readableId", "id"] }
-      );
+      // A rework job's units are the ones it took from stock, in the order
+      // they were added, as `readOperationUnits` lists them for the MES.
+      const reworkUnits = await getReworkUnitAxis(db, {
+        companyId,
+        jobMakeMethodId: jobOperation.jobMakeMethodId
+      });
+      const trackedEntities = reworkUnits
+        ? { data: reworkUnits }
+        : await many(
+            db,
+            "trackedEntity",
+            {
+              attributes: contains({
+                "Job Make Method": jobOperation.jobMakeMethodId
+              }),
+              companyId
+            },
+            { orderBy: ["createdAt", "readableId", "id"] }
+          );
 
       if (!trackedEntities.data || trackedEntities.data.length === 0) {
         throw new NotFoundError({ message: "Tracked entities not found" });

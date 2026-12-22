@@ -22,6 +22,7 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   isSerialEntityIncompleteForOperation,
+  isSpentUnit,
   operationUnits,
   type SerialEntityForSelection
 } from "./shop-floor";
@@ -165,8 +166,6 @@ export async function isFirstOperationOfMakeMethod(
   return facts?.get(args.operationId)?.isFirstOperation ?? false;
 }
 
-const TERMINAL = new Set(["Consumed", "Scrapped"]);
-
 const refuse = (pickUnit: boolean, message: string): WorkUnit => ({
   kind: "refuse",
   pickUnit,
@@ -216,8 +215,7 @@ export function decideWorkUnit({
     }
     // The lot: the first live one still open here, else the last one.
     const live = units.filter(
-      (unit) =>
-        unit.inOperationScope !== false && !TERMINAL.has(unit.status ?? "")
+      (unit) => unit.inOperationScope !== false && !isSpentUnit(unit)
     );
     const lotId =
       requestedUnitId ??
@@ -454,6 +452,8 @@ async function readOperationUnits<T extends { id: string }>(
   args: OperationUnitRead,
   columns: string
 ) {
+  const rework = await readReworkUnits<T>(client, args, columns);
+  if (rework) return rework;
   const [entities, scope, outputs, receipts] = await Promise.all([
     fetchAll<T>(() =>
       client
@@ -514,11 +514,90 @@ async function readOperationUnits<T extends { id: string }>(
   return {
     data: (entities.data ?? []).map((entity) => ({
       ...entity,
+      heldByJob: false,
       inOperationScope: scopedIds.size === 0 || scopedIds.has(entity.id),
       completedOperationId: completedIds.has(entity.id)
         ? args.operationId
         : undefined
     })),
+    error: null
+  };
+}
+
+/**
+ * A rework job's units: the serials and lots it took from stock, in the order
+ * they were added. They carry no "Job Make Method" attribute. A unit the job
+ * still holds is Consumed and worked (`heldByJob`); a received one is done at
+ * every operation. Null when the make method is not a rework job's own.
+ */
+async function readReworkUnits<T extends { id: string }>(
+  client: SupabaseClient<Database>,
+  args: OperationUnitRead,
+  columns: string
+) {
+  const method = await client
+    .from("jobMakeMethod")
+    .select("parentMaterialId, job!inner(reworkFromStock)")
+    .eq("id", args.jobMakeMethodId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+  if (method.error) return { data: null, error: method.error };
+  if (!method.data?.job?.reworkFromStock || method.data.parentMaterialId) {
+    return null;
+  }
+
+  const rows = await client
+    .from("jobReworkUnit")
+    .select(
+      "trackedEntityId, quantityIssued, quantityReceived, quantityScrapped"
+    )
+    .eq("jobId", args.jobId)
+    .eq("companyId", args.companyId)
+    .not("trackedEntityId", "is", null)
+    .order("id", { ascending: true });
+  if (rows.error) return { data: null, error: rows.error };
+  const ids = rows.data.flatMap((row) =>
+    row.trackedEntityId ? [row.trackedEntityId] : []
+  );
+  const [entities, scope] = await Promise.all([
+    fetchAll<T>(() =>
+      client
+        .from("trackedEntity")
+        .select(columns)
+        .in("id", ids)
+        .eq("companyId", args.companyId)
+        .order("id", { ascending: true })
+    ),
+    fetchAll<{ trackedEntityId: string }>(() =>
+      client
+        .from("jobOperationTrackedEntity")
+        .select("trackedEntityId")
+        .eq("jobOperationId", args.operationId)
+        .eq("companyId", args.companyId)
+        .order("trackedEntityId", { ascending: true })
+    )
+  ]);
+  if (entities.error) return { data: null, error: entities.error };
+  if (scope.error) return { data: null, error: scope.error };
+
+  const byId = new Map((entities.data ?? []).map((e) => [e.id, e]));
+  const scopedIds = new Set(scope.data?.map((row) => row.trackedEntityId));
+  return {
+    data: rows.data.flatMap((row) => {
+      const entity = row.trackedEntityId && byId.get(row.trackedEntityId);
+      if (!entity) return [];
+      const held =
+        row.quantityIssued - row.quantityReceived - row.quantityScrapped > 0;
+      return [
+        {
+          ...entity,
+          heldByJob: held,
+          inOperationScope: scopedIds.size === 0 || scopedIds.has(entity.id),
+          completedOperationId:
+            row.quantityReceived > 0 ? args.operationId : undefined
+        }
+      ];
+    }),
     error: null
   };
 }

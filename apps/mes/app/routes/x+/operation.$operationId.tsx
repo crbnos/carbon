@@ -8,6 +8,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
 import { floorRule } from "@carbon/lib/production/floor";
+import { isSpentUnit } from "@carbon/lib/production/shop-floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
@@ -563,10 +564,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         trackedEntityId ??
         (jobMakeMethod?.data?.requiresSerialTracking
           ? undefined
-          : trackedEntities?.data?.find(
-              (entity) =>
-                entity.status !== "Consumed" && entity.status !== "Scrapped"
-            )?.id),
+          : trackedEntities?.data?.find((entity) => !isSpentUnit(entity))?.id),
       requiresSerialTracking:
         jobMakeMethod?.data?.requiresSerialTracking ?? false
     }),

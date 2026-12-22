@@ -7,7 +7,8 @@
 
 import {
   getTrackedEntitiesByJobMakeMethodIds,
-  getTrackedEntitiesByMakeMethodId
+  getTrackedEntitiesByMakeMethodId,
+  getTrackedEntitiesForOperation
 } from "@mes/services/operations.service";
 import { releasedReworkJob, reworkStock } from "@tests/helpers/rework";
 import { expect, test } from "@tests/helpers/test";
@@ -73,4 +74,42 @@ test("the shop floor lists a rework job's serials as its units", async ({
   expect(readable).toEqual({
     [method.id]: order.map((id) => names.get(id)).join(", ")
   });
+});
+
+test("an operation of a rework job works the Consumed units the job holds", async ({
+  as,
+  client,
+  company: f
+}) => {
+  const stock = await reworkStock(f);
+  const { jobId } = await releasedReworkJob(
+    as,
+    f,
+    stock,
+    stock.serialItemId,
+    "mes-open",
+    [{ trackedEntityId: stock.serial1, quantity: 1 }]
+  );
+  const method = await f.db
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", jobId)
+    .where("parentMaterialId", "is", null)
+    .executeTakeFirstOrThrow();
+  // The job has no operations; the read needs an operation id for its scope.
+  const operationId = `${f.prefix}-no-operation`;
+
+  const units = await getTrackedEntitiesForOperation(client, {
+    jobId,
+    operationId,
+    jobMakeMethodId: method.id,
+    companyId: f.companyId,
+    includeSerialOutputs: true
+  });
+  expect(units.error).toBeNull();
+  expect(units.data?.map((unit) => unit.id)).toEqual([stock.serial1]);
+  const [unit] = units.data!;
+  expect(unit.status).toBe("Consumed");
+  expect(unit.heldByJob).toBe(true);
+  expect(unit.completedOperationId).toBeUndefined();
 });
