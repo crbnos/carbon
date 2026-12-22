@@ -15,12 +15,14 @@ export function ConsolePill({
   user,
   companyId,
   locationEmployeeIds,
-  sessionUserId
+  sessionUserId,
+  canExitWithPin
 }: {
   user: PinnedInUser;
   companyId: string;
   locationEmployeeIds: string[];
   sessionUserId: string;
+  canExitWithPin: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const revalidator = useRevalidator();
@@ -50,6 +52,7 @@ export function ConsolePill({
           companyId={companyId}
           locationEmployeeIds={locationEmployeeIds}
           sessionUserId={sessionUserId}
+          canExitWithPin={canExitWithPin}
           hasPinnedUser={!!user}
           dismissable
           onDismiss={handleDismiss}
