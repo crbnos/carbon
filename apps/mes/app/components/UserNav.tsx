@@ -391,6 +391,7 @@ export function UserNav({
         onClose={consoleConfirm.onClose}
         onConfirm={confirmConsoleMode}
         isPending={consoleTogglePending}
+        stationName={stationName}
       />
     </>
   );

@@ -25,7 +25,6 @@ const enter = (
   enterConsoleRefusal({
     companyId: "c1",
     terminalOf: null,
-    stationHasPin: true,
     ...overrides
   });
 
@@ -51,13 +50,9 @@ describe("leaving console mode", () => {
 });
 
 describe("entering console mode", () => {
-  it("lets a station account with a PIN enter", () => {
+  // A station with no PIN still has a way out: "Sign out of this terminal" ends its session.
+  it("lets a browser that is no terminal enter", () => {
     expect(enter()).toBeNull();
-  });
-
-  // The station's own PIN is the only way back out: entering without one would lock the terminal.
-  it("refuses a station account with no console PIN", () => {
-    expect(enter({ stationHasPin: false })).toBe("noPin");
   });
 
   // One browser is one company's terminal: entering for another would unbind it.

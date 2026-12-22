@@ -18,8 +18,11 @@ export function ConsoleModeConfirm({
   open,
   onClose,
   onConfirm,
-  isPending
+  isPending,
+  stationName
 }: {
+  /** The account signed in on this browser: the one whose PIN leaves console mode. */
+  stationName: string;
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
@@ -34,8 +37,9 @@ export function ConsoleModeConfirm({
           </ModalTitle>
           <ModalDescription>
             <Trans>
-              This browser becomes a shared terminal. To leave it, you need your
-              console PIN.
+              This browser becomes a shared terminal signed in as {stationName}.
+              Operators pin in with their own PIN. To leave console mode, enter
+              the console PIN of {stationName}, or sign out of the terminal.
             </Trans>
           </ModalDescription>
         </ModalHeader>

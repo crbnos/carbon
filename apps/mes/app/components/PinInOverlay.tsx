@@ -94,6 +94,7 @@ export function PinInOverlay({
   companyId,
   locationEmployeeIds,
   sessionUserId,
+  stationHasPin,
   hasPinnedUser = false,
   dismissable = false,
   onDismiss
@@ -101,6 +102,8 @@ export function PinInOverlay({
   companyId: string;
   locationEmployeeIds: string[];
   sessionUserId?: string;
+  /** Whether the station account has a console PIN to leave console mode by. */
+  stationHasPin: boolean;
   hasPinnedUser?: boolean;
   dismissable?: boolean;
   onDismiss?: () => void;
@@ -338,7 +341,7 @@ export function PinInOverlay({
           </div>
 
           {/* Station user option — for exiting console mode */}
-          {stationUser && !search && (
+          {stationUser && stationHasPin && !search && (
             <div className="border-t">
               <p className="px-4 pt-1.5 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
                 <Trans>Station User</Trans>
@@ -443,18 +446,20 @@ export function PinInOverlay({
               <Trans>Pin Out</Trans>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="md"
-            className="w-full text-muted-foreground"
-            disabled={changingPin || !sessionUserId}
-            onClick={exitConsoleMode}
-          >
-            <LuMonitorOff className="mr-2 h-4 w-4" aria-hidden />
-            <Trans>Exit console mode</Trans>
-          </Button>
+          {stationHasPin && (
+            <Button
+              variant="ghost"
+              size="md"
+              className="w-full text-muted-foreground"
+              disabled={changingPin || !sessionUserId}
+              onClick={exitConsoleMode}
+            >
+              <LuMonitorOff className="mr-2 h-4 w-4" aria-hidden />
+              <Trans>Exit console mode</Trans>
+            </Button>
+          )}
           {/* Ends the station's session and forgets the terminal: the way out
-              for a station with no PIN to exit by. */}
+              for a station with no PIN to exit by, safe for anyone to press. */}
           <Form method="post" action={path.to.logout} className="w-full">
             <input
               type="hidden"

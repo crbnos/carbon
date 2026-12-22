@@ -28,7 +28,10 @@ import {
   requireAuthSession
 } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
-import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
+import {
+  isConsoleModeEnabledForCompany,
+  verifyEmployeePin
+} from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
 import { getPrinterChoices } from "@carbon/printing";
@@ -107,6 +110,7 @@ import {
   enterConsoleRefusal,
   leaveConsoleRefusal
 } from "#/services/console-toggle";
+import { getDatabaseClient } from "#/services/database.server";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -203,7 +207,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationEmployees,
     printerRoutes,
     openServiceJobCount,
-    openMaterialRequestCount
+    openMaterialRequestCount,
+    stationHasPin
   ] = await Promise.all([
     getCompanies(client, userId),
     getUser(client, userId),
@@ -236,7 +241,25 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     getOpenServiceJobsCount(client, companyId, locationId),
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
-      : Promise.resolve({ count: 0 })
+      : Promise.resolve({ count: 0 }),
+    // The picker offers "Exit console mode" only when the station account has a
+    // PIN to leave by. A hint: console.toggle checks the PIN itself, so a failed
+    // read shows the button rather than leave the sign-out as the only way out.
+    consoleMode
+      ? verifyEmployeePin(getDatabaseClient(), {
+          employeeId: userId,
+          companyId
+        }).then(
+          (check) => check.hasPin,
+          (error: unknown) => {
+            log.warning("Failed to read the station's console PIN", {
+              companyId,
+              error
+            });
+            return true;
+          }
+        )
+      : Promise.resolve(false)
   ]);
 
   // A failed read is the database or the API being briefly away — a deploy
@@ -287,8 +310,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     : (await isConsoleModeEnabledForCompany(client, companyId, {
         consoleEnabled: companySettings.data?.consoleEnabled ?? false
       })) === true;
-  // The switch shows only when console.toggle could allow it, from the checks
-  // that cost no read: the station's PIN lookup is left to the action.
+  // The switch shows only when console.toggle could allow it.
   const canToggleConsoleMode =
     consoleEnabled &&
     !!ctx &&
@@ -301,8 +323,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         })
       : enterConsoleRefusal({
           companyId: ctx.companyId,
-          terminalOf: await consoleDeviceCompany(request),
-          stationHasPin: true
+          terminalOf: await consoleDeviceCompany(request)
         })) === null;
   // The menu follows the acting person: on a console, the pinned operator,
   // whose claims `authorize` already read into the context.
@@ -365,6 +386,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     companies: companies.data ?? [],
     canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
+    stationHasPin,
     // A hint for `useAutoStartTimer`; the auto-start route decides. Without
     // the Start gate the route refuses, so the screen never asks.
     autoStartOperationTimer:
@@ -467,6 +489,7 @@ function AppShell({
     companies,
     canToggleConsoleMode,
     consoleMode,
+    stationHasPin,
     location,
     locationEmployeeIds,
     locations,
@@ -799,6 +822,7 @@ function AppShell({
                         companyId={company.companyId!}
                         locationEmployeeIds={locationEmployeeIds}
                         sessionUserId={user?.id ?? ""}
+                        stationHasPin={stationHasPin}
                         hasPinnedUser={false}
                       />
                     )}
@@ -808,6 +832,7 @@ function AppShell({
                         companyId={company.companyId!}
                         locationEmployeeIds={locationEmployeeIds}
                         sessionUserId={user?.id ?? ""}
+                        stationHasPin={stationHasPin}
                       />
                     )}
                   </TooltipProvider>

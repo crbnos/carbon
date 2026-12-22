@@ -5,8 +5,8 @@
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
 // Leaving hands the browser to the station account, so only it may leave:
-// pinned in itself, or by its own PIN. Entering needs that PIN, or the
-// terminal locks itself. Real tokens via `AS_A_USER`.
+// pinned in itself, or by its own PIN. A station with no PIN may enter, and
+// gets out by signing out of the terminal. Real tokens via `AS_A_USER`.
 import { authorize } from "@carbon/auth/auth.server";
 import { setConsolePinIn } from "@carbon/auth/console-pin.server";
 import {
@@ -232,7 +232,8 @@ describe("leaving console mode from the operator picker", () => {
 });
 
 describe("entering console mode", () => {
-  test("refuses a station account with no console PIN", async ({
+  // It leaves by "Sign out of this terminal", which ends its session.
+  test("marks the browser a terminal for a station account with no console PIN", async ({
     db,
     company
   }) => {
@@ -244,8 +245,8 @@ describe("entering console mode", () => {
     const result = await toggle(terminal.headers.Cookie, true);
     expect(outcome(result)).toEqual({
       ...UNCHANGED,
-      status: 403,
-      error: CONSOLE_TOGGLE_REFUSALS.noPin
+      status: 200,
+      deviceCookie: "set"
     });
   });
 
