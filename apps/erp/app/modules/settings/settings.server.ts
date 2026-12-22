@@ -2180,6 +2180,9 @@ export const assignPrinter = defineServiceFn({
  * generating has no content and cannot be reprinted, and a ZPL label is
  * refused for another printer at another dpi, which would print it the wrong
  * size. The printer it was printed on always takes it again.
+ * A partial ID tag's job is reprinted only while the tag is Active: a void
+ * tag no longer counts, and a deleted job took its tags with it. Each tag
+ * reprinted gets a print record, written as the system.
  * Not published: the server POSTs to `printerUrl`, so an API caller could aim
  * it at any address.
  */
@@ -2227,7 +2230,13 @@ export const reprintPrintJob = defineServiceFn({
           cause: tag.error
         });
       }
-      if (tag.data?.status !== "Active") {
+      // Deleting a job deletes its tags; their print jobs stay.
+      if (!tag.data) {
+        return new NotFoundError({
+          message: "The partial ID tag no longer exists"
+        });
+      }
+      if (tag.data.status !== "Active") {
         return new RuleError({
           message: "A void partial ID tag is never printed again"
         });

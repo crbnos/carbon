@@ -643,6 +643,27 @@ describe("a print job", () => {
     expect(await jobsOf(company)).toHaveLength(1);
   });
 
+  // Deleting a job deletes its tags; their print jobs stay.
+  test("a partial ID tag that no longer exists is not reprinted", async ({
+    as,
+    company
+  }) => {
+    const printJobId = await job(company, "^XA^FDPT000001^FS^XZ", {
+      sourceDocument: "PartialIdTag",
+      sourceDocumentId: "pt_deleted"
+    });
+
+    const result = await settings.reprintPrintJob(as.employee(PRINTING), {
+      printJobId
+    });
+
+    expect(result).toBeRefused({
+      category: "notFound",
+      message: "The partial ID tag no longer exists"
+    });
+    expect(await jobsOf(company)).toHaveLength(1);
+  });
+
   // A tag keeps its own record of who printed it, a reprint included.
   test("a partial ID tag's reprint records who printed it", async ({
     as,
