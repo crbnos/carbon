@@ -178,8 +178,14 @@ test("a receipt returned after a partial completion stays in WIP when the job co
 
   await completeJob(company, order.jobId);
 
-  // The last 5 are not charged 20 more; the close settles the 20.
-  expect(await finishedGoods(company, order.jobId)).toEqual(thirty);
+  // The last five still enter stock. They carry zero cost so a shipment
+  // cannot charge them at the first receipt's rate. Close settles the 20.
+  const posted = await finishedGoods(company, order.jobId);
+  expect(posted.journal).toEqual(thirty.journal);
+  expect(posted.layers.toSorted((a, b) => b.cost - a.cost)).toEqual([
+    ...thirty.layers,
+    { quantity: 5, cost: 0 }
+  ]);
   expect(await wipAccount(company)).toBe(-20);
 });
 

@@ -51,6 +51,7 @@ import type {
   KyselyTx
 } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
+import { isCostRelief } from "@carbon/database/cost-relief";
 import {
   classify,
   DatabaseError,
@@ -69,7 +70,6 @@ import {
   inspectionStatus,
   inventoryCountStatus,
   jobOperationStatus,
-  jobStatus,
   MoveRefusedError,
   pickingListLineStatus,
   pickingListStatus,
@@ -389,6 +389,7 @@ import {
   serialExpiryArgument,
   serialLineShortfalls,
   serialShortfallMessage,
+  shippableEntityStatuses,
   spreadBatchCount,
   trackedEntityItemFilter,
   writeOffRestoreQuantity
@@ -22003,6 +22004,93 @@ export async function trackedShipmentSourceBins(
   return sourceBin;
 }
 
+// Shipment changes fulfillment, never what the shop floor produced or
+// whether the job has been completed. A void cannot reopen a finished job.
+async function applyJobShipment(
+  trx: KyselyTx,
+  companyId: string,
+  quantities: Map<string, number>,
+  type: "post" | "void"
+) {
+  if (!quantities.size) return;
+  const jobs = await trx
+    .selectFrom("job")
+    .select(["id", "quantityShipped"])
+    .where("companyId", "=", companyId)
+    .where("id", "in", [...quantities.keys()])
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  if (jobs.length !== quantities.size)
+    throw new NotFoundError({ message: "Shipment job not found" });
+  await updateRowsById(
+    trx,
+    "job",
+    companyId,
+    jobs.map((job) => {
+      const delta = quantities.get(job.id)!;
+      return {
+        id: job.id,
+        data: {
+          quantityShipped: Math.max(
+            0,
+            round(
+              (job.quantityShipped ?? 0) + (type === "post" ? delta : -delta)
+            )
+          )
+        }
+      };
+    })
+  );
+}
+
+// All make-to-order sales draw common inventory. Include any other lines
+// drawing the same stock. Output reported but not yet received has no cost
+// layer, so a bin warning must never authorize a negative location balance.
+async function requireJobShipmentStock(
+  trx: KyselyTx,
+  companyId: string,
+  jobItems: Set<string>,
+  movements: ItemLedgerInsert[]
+) {
+  const need = new Map<string, Map<string, number>>();
+  for (const row of movements) {
+    if (!jobItems.has(row.itemId) || row.trackedEntityId || row.quantity >= 0)
+      continue;
+    if (!row.locationId)
+      throw new ValidationError({ message: "Choose a shipment location." });
+    const items = need.get(row.locationId) ?? new Map<string, number>();
+    items.set(row.itemId, (items.get(row.itemId) ?? 0) - row.quantity);
+    need.set(row.locationId, items);
+  }
+  if (!need.size) return;
+  const balances = await trx
+    .selectFrom("itemStockQuantities")
+    .select(["itemId", "locationId", "quantityOnHand", "quantityNonNettable"])
+    .where("companyId", "=", companyId)
+    .where("projectId", "=", "")
+    .where("locationId", "in", [...need.keys()])
+    .where("itemId", "in", [...jobItems])
+    .orderBy("locationId")
+    .orderBy("itemId")
+    .forUpdate()
+    .execute();
+  for (const row of balances) {
+    const items = need.get(row.locationId)!;
+    if (
+      round(row.quantityOnHand - row.quantityNonNettable) >=
+      round(items.get(row.itemId) ?? 0)
+    )
+      items.delete(row.itemId);
+  }
+  if ([...need.values()].some((items) => items.size > 0)) {
+    throw new RuleError({
+      message:
+        "Not enough available stock for this job shipment. Receive the finished units or reduce the shipment quantity."
+    });
+  }
+}
+
 /** Posts or voids a shipment: stock, tracked entities, COGS and journal rows. */
 export async function postShipment(
   ctx: ServiceContext,
@@ -22087,17 +22175,19 @@ export async function postShipment(
       return acc;
     }, []);
 
-    const jobIds = shipmentLines.data.reduce<string[]>((acc, shipmentLine) => {
-      if (
-        shipmentLine.fulfillment?.jobId &&
-        !acc.includes(shipmentLine.fulfillment?.jobId)
-      ) {
-        acc.push(shipmentLine.fulfillment?.jobId);
-      }
-      return acc;
-    }, []);
+    const jobQuantities = new Map<string, number>();
+    const jobItems = new Set<string>();
+    for (const line of shipmentLines.data) {
+      if (line.fulfillment?.type !== "Job" || !line.fulfillment.jobId) continue;
+      const id = line.fulfillment.jobId;
+      jobQuantities.set(
+        id,
+        (jobQuantities.get(id) ?? 0) + (line.shippedQuantity ?? 0)
+      );
+      if (line.itemId) jobItems.add(line.itemId);
+    }
 
-    const [items, itemCosts, jobs] = await inOrder([
+    const [items, itemCosts] = await inOrder([
       () =>
         many(
           db,
@@ -22118,21 +22208,6 @@ export async function postShipment(
           "itemCost",
           { itemId: itemIds },
           { columns: ["itemId", "itemPostingGroupId"] }
-        ),
-      () =>
-        many(
-          db,
-          "job",
-          { companyId, id: jobIds },
-          {
-            columns: [
-              "id",
-              "quantity",
-              "quantityComplete",
-              "quantityShipped",
-              "status"
-            ]
-          }
         )
     ]);
     if (items.error) {
@@ -22140,9 +22215,6 @@ export async function postShipment(
     }
     if (itemCosts.error) {
       throw new Error("Failed to fetch item costs");
-    }
-    if (jobs.error) {
-      throw new Error("Failed to fetch jobs");
     }
 
     // The postShipment operation refuses this before any write; checked again
@@ -22290,12 +22362,6 @@ export async function postShipment(
                 : {};
             };
 
-            const jobUpdates: Record<
-              string,
-              Database["public"]["Tables"]["job"]["Update"]
-            > = {};
-            const completedJobIds = new Set<string>();
-
             const serialNumbersConsumed: string[] = [];
 
             const locationId = shipmentHeader.locationId;
@@ -22311,117 +22377,6 @@ export async function postShipment(
             });
 
             for await (const shipmentLine of shipmentLines.data) {
-              if (
-                shipmentLine.fulfillment?.type === "Job" &&
-                shipmentLine.fulfillment?.jobId
-              ) {
-                // Update quantity shipped on job, accumulating totals from multiple shipments
-                const jobId = shipmentLine.fulfillment.jobId;
-                const currentJob = jobs.data.find((j) => j.id === jobId);
-
-                // Log job and shipment line data to debug NaN issues
-                logger.info("Processing job update:", {
-                  jobId,
-                  currentJob: currentJob
-                    ? {
-                        id: currentJob.id,
-                        quantity: currentJob.quantity,
-                        quantityShipped: currentJob.quantityShipped,
-                        quantityComplete: currentJob.quantityComplete,
-                        status: currentJob.status
-                      }
-                    : null,
-                  shipmentLine: {
-                    id: shipmentLine.id,
-                    shippedQuantity: shipmentLine.shippedQuantity,
-                    shippedQuantityType: typeof shipmentLine.shippedQuantity
-                  }
-                });
-
-                const currentQuantityShipped = currentJob?.quantityShipped ?? 0;
-
-                // Ensure shippedQuantity is a valid number to prevent "100NaN" errors
-                const shippedQuantity =
-                  typeof shipmentLine.shippedQuantity === "number" &&
-                  !isNaN(shipmentLine.shippedQuantity)
-                    ? shipmentLine.shippedQuantity
-                    : 0;
-
-                logger.info("Calculated values:", {
-                  currentQuantityShipped,
-                  shippedQuantity,
-                  newTotal: currentQuantityShipped + shippedQuantity,
-                  jobQuantity: currentJob?.quantity
-                });
-
-                // If we've already updated this job in this transaction, use that as the base
-                // instead of the current DB value to avoid double counting
-                if (jobUpdates[jobId]) {
-                  const newQuantityShipped =
-                    (jobUpdates[jobId]?.quantityShipped ?? 0) + shippedQuantity;
-                  const newQuantityComplete =
-                    currentJob?.status === "Completed"
-                      ? currentJob?.quantityComplete
-                      : Math.max(
-                          currentJob?.quantityComplete ?? 0,
-                          shippedQuantity
-                        );
-                  const newStatus =
-                    currentQuantityShipped + shippedQuantity >=
-                    (currentJob?.quantity ?? 0)
-                      ? "Completed"
-                      : currentJob?.status;
-
-                  logger.info("Updating existing job update:", {
-                    jobId,
-                    previousUpdate: jobUpdates[jobId],
-                    newUpdate: {
-                      status: newStatus,
-                      quantityComplete: newQuantityComplete,
-                      quantityShipped: newQuantityShipped
-                    }
-                  });
-
-                  jobUpdates[jobId] = {
-                    quantityComplete: newQuantityComplete,
-                    quantityShipped: newQuantityShipped
-                  };
-                  if (newStatus === "Completed") completedJobIds.add(jobId);
-                  else completedJobIds.delete(jobId);
-                } else {
-                  const newQuantityShipped =
-                    currentQuantityShipped + shippedQuantity;
-                  const newQuantityComplete =
-                    currentJob?.status === "Completed"
-                      ? currentJob?.quantityComplete
-                      : Math.max(
-                          currentJob?.quantityComplete ?? 0,
-                          shippedQuantity
-                        );
-                  const newStatus =
-                    currentQuantityShipped + shippedQuantity >=
-                    (currentJob?.quantity ?? 0)
-                      ? "Completed"
-                      : currentJob?.status;
-
-                  logger.info("Creating new job update:", {
-                    jobId,
-                    update: {
-                      status: newStatus,
-                      quantityComplete: newQuantityComplete,
-                      quantityShipped: newQuantityShipped
-                    }
-                  });
-
-                  jobUpdates[jobId] = {
-                    quantityComplete: newQuantityComplete,
-                    quantityShipped: newQuantityShipped
-                  };
-                  if (newStatus === "Completed") completedJobIds.add(jobId);
-                  else completedJobIds.delete(jobId);
-                }
-              }
-
               const shipmentLineItem = items.data.find(
                 (item) => item.id === shipmentLine.itemId
               );
@@ -22837,7 +22792,45 @@ export async function postShipment(
                 shippedLinesRead,
                 "A sales order line changed while this shipment was posting. Post the shipment again."
               );
+              await applyJobShipment(trx, companyId, jobQuantities, "post");
               await sourceBin.confirm(trx);
+              // confirm locked the selected units in id order. Take a fresh
+              // snapshot of their holds after waiting for Quality to finish.
+              if (serialNumbersConsumed.length > 0) {
+                const unavailable = await trx
+                  .selectFrom("trackedEntity as te")
+                  .select("te.readableId")
+                  .where("te.companyId", "=", companyId)
+                  .where("te.id", "in", serialNumbersConsumed)
+                  .where((eb) =>
+                    eb.or([
+                      eb(
+                        "te.status",
+                        "not in",
+                        shippableEntityStatuses("Sales Order")
+                      ),
+                      sql<boolean>`EXISTS (
+                      SELECT 1 FROM util.job_receipt_holds held
+                      WHERE held."companyId" = te."companyId" AND held."trackedEntityId" = te.id
+                    )`
+                    ])
+                  )
+                  .executeTakeFirst();
+                if (unavailable) {
+                  throw new ValidationError({
+                    message: `${unavailable.readableId ?? "This serial"} is unavailable for shipment. Review its quality holds.`
+                  });
+                }
+              }
+              // Recheck the whole draw for each job item under the stock
+              // lock, even if the operator accepted a bin warning.
+              if (jobItems.size)
+                await requireJobShipmentStock(
+                  trx,
+                  companyId,
+                  jobItems,
+                  itemLedgerInserts
+                );
               await fixedAssetWrites.apply(trx, companyId);
               await updateRowsById(
                 trx,
@@ -23134,26 +23127,6 @@ export async function postShipment(
                 shippedDate: shippedOn
               });
 
-              if (Object.keys(jobUpdates).length > 0) {
-                logger.info("Applying the final job updates", { jobUpdates });
-                await updateRowsById(
-                  trx,
-                  "job",
-                  companyId,
-                  Object.entries(jobUpdates).map(([id, data]) => ({ id, data }))
-                );
-                // A Closed or Cancelled job keeps its status.
-                if (completedJobIds.size > 0) {
-                  await trx
-                    .updateTable("job")
-                    .set({ status: "Completed" })
-                    .where("id", "in", [...completedJobIds])
-                    .where("companyId", "=", companyId)
-                    .where("status", "in", jobStatus.from("Completed"))
-                    .execute();
-                }
-              }
-
               // Relieve each item's cost, then write the journal.
               const relievedCostByItem = new Map<string, number>();
               for (const [itemId, quantity] of shippedQuantityByItem(
@@ -23171,23 +23144,46 @@ export async function postShipment(
                 });
                 relievedCostByItem.set(itemId, cogsResult.totalCost);
 
-                await trx
-                  .insertInto("costLedger")
-                  .values({
-                    itemLedgerType: "Sale",
-                    costLedgerType: "Direct Cost",
-                    adjustment: false,
-                    documentType: "Sales Shipment",
-                    documentId: shipmentHeader.id ?? "",
-                    itemId,
-                    quantity: round(-quantity),
-                    cost: round(-cogsResult.totalCost),
-                    remainingQuantity: 0,
-                    projectId: null,
-                    companyId,
-                    postingDate: shippedOn
-                  })
-                  .execute();
+                // Persist specific identification on the relief itself. A void
+                // can then restore each serial's original carrying value, even
+                // after intervening receipts or cost changes. Unstamped stock
+                // still leaves as a single row at the residual amount.
+                const relief = (
+                  trackedEntityId: string | null,
+                  units: number,
+                  cost: number
+                ) => ({
+                  itemLedgerType: "Sale" as const,
+                  costLedgerType: "Direct Cost" as const,
+                  adjustment: false,
+                  documentType: "Sales Shipment" as const,
+                  documentId: shipmentHeader.id,
+                  itemId,
+                  trackedEntityId,
+                  quantity: round(-units),
+                  cost: round(-cost),
+                  remainingQuantity: 0,
+                  projectId: null,
+                  companyId,
+                  postingDate: shippedOn
+                });
+                const rows = (cogsResult.identified ?? []).map(
+                  ({ trackedEntityId, cost }) =>
+                    relief(trackedEntityId, 1, cost)
+                );
+                const rest = round(quantity - rows.length);
+                const balance = round(
+                  round(cogsResult.totalCost) +
+                    rows.reduce((sum, row) => sum + row.cost, 0)
+                );
+                if (rest > 0) rows.push(relief(null, rest, balance));
+                else if (rows.length)
+                  rows[rows.length - 1]!.cost = round(
+                    rows[rows.length - 1]!.cost - balance
+                  );
+                for (const batch of chunked(rows)) {
+                  await trx.insertInto("costLedger").values(batch).execute();
+                }
               }
 
               const journal = buildSalesShipmentJournal({
@@ -25055,12 +25051,6 @@ export async function postShipment(
 
             const itemLedgerInserts: ItemLedgerInsert[] = [];
 
-            const jobUpdates: Record<
-              string,
-              Database["public"]["Tables"]["job"]["Update"]
-            > = {};
-            const reopenedJobIds = new Set<string>();
-
             // Put each serial or batch back in the bin its posting took it
             // from, which is not always the line's bin.
             const postedTrackedRows = await db
@@ -25088,75 +25078,6 @@ export async function postShipment(
 
             const locationId = shipmentHeader.locationId;
             for await (const shipmentLine of shipmentLines.data) {
-              if (
-                shipmentLine.fulfillment?.type === "Job" &&
-                shipmentLine.fulfillment?.jobId
-              ) {
-                // Reverse job quantities for void shipment
-                const jobId = shipmentLine.fulfillment.jobId;
-                const currentJob = jobs.data.find((j) => j.id === jobId);
-
-                logger.info("Processing job void:", {
-                  jobId,
-                  currentJob: currentJob
-                    ? {
-                        id: currentJob.id,
-                        quantity: currentJob.quantity,
-                        quantityShipped: currentJob.quantityShipped,
-                        quantityComplete: currentJob.quantityComplete,
-                        status: currentJob.status
-                      }
-                    : null,
-                  shipmentLine: {
-                    id: shipmentLine.id,
-                    shippedQuantity: shipmentLine.shippedQuantity,
-                    shippedQuantityType: typeof shipmentLine.shippedQuantity
-                  }
-                });
-
-                const currentQuantityShipped = currentJob?.quantityShipped ?? 0;
-
-                // Ensure shippedQuantity is a valid number
-                const shippedQuantity =
-                  typeof shipmentLine.shippedQuantity === "number" &&
-                  !isNaN(shipmentLine.shippedQuantity)
-                    ? shipmentLine.shippedQuantity
-                    : 0;
-
-                logger.info("Calculated values for void:", {
-                  currentQuantityShipped,
-                  shippedQuantity,
-                  newTotal: currentQuantityShipped - shippedQuantity,
-                  jobQuantity: currentJob?.quantity
-                });
-
-                // Reduce shipped quantity (reverse of posting)
-                const newQuantityShipped = Math.max(
-                  0,
-                  currentQuantityShipped - shippedQuantity
-                );
-                const newQuantityComplete = Math.max(
-                  currentJob?.quantityComplete ?? 0,
-                  shippedQuantity
-                );
-
-                // Update status based on new quantities
-                let newStatus = currentJob?.status;
-                if (
-                  currentJob?.status === "Completed" &&
-                  newQuantityShipped < (currentJob?.quantity ?? 0)
-                ) {
-                  newStatus = "In Progress";
-                }
-
-                jobUpdates[jobId] = {
-                  quantityComplete: newQuantityComplete,
-                  quantityShipped: newQuantityShipped
-                };
-                if (newStatus === "In Progress") reopenedJobIds.add(jobId);
-                else reopenedJobIds.delete(jobId);
-              }
-
               const itemTrackingType =
                 items.data.find((item) => item.id === shipmentLine.itemId)
                   ?.itemTrackingType ?? "Inventory";
@@ -25389,6 +25310,7 @@ export async function postShipment(
                 shippedLinesRead,
                 "A sales order line changed while this shipment was voiding. Void the shipment again."
               );
+              await applyJobShipment(trx, companyId, jobQuantities, "void");
               await fixedAssetWrites.apply(trx, companyId);
               // Update sales order lines to reverse shipped quantities
               await updateRowsById(
@@ -25534,37 +25456,66 @@ export async function postShipment(
 
               // Reversing rows: a sales shipment drew common stock.
               if (itemLedgerInserts.length > 0) {
+                // Return exactly the value the shipment relieved, even if a
+                // later receipt changed the unit cost. Keep the original
+                // relief intact and open a new layer for the returned stock.
+                const relief = await trx
+                  .selectFrom("costLedger")
+                  .select([
+                    "itemId",
+                    "quantity",
+                    "cost",
+                    "trackedEntityId",
+                    "nominalCost",
+                    "itemLedgerType",
+                    "projectId"
+                  ])
+                  .where("companyId", "=", companyId)
+                  .where("documentType", "=", "Sales Shipment")
+                  .where("documentId", "=", shipmentId)
+                  // Stock corrections share this document ID. Their adjustment
+                  // entries stand on their own when the sale is reversed.
+                  .where("itemLedgerType", "=", "Sale")
+                  .where("itemId", "in", [
+                    ...new Set(itemLedgerInserts.map((row) => row.itemId))
+                  ])
+                  .where(isCostRelief)
+                  .$narrowType<{ itemId: string }>()
+                  .execute();
+                await applyAverageCostChanges(trx, {
+                  companyId,
+                  restorePostedValue: true,
+                  changes: relief.map(({ itemId, quantity, cost }) => ({
+                    itemId,
+                    quantity: -quantity,
+                    value: -cost
+                  }))
+                });
+                for (const rows of chunked(relief)) {
+                  await trx
+                    .insertInto("costLedger")
+                    .values(
+                      rows.map((row) => ({
+                        ...row,
+                        costLedgerType: "Direct Cost" as const,
+                        adjustment: false,
+                        documentType: "Sales Shipment" as const,
+                        documentId: shipmentId,
+                        quantity: -row.quantity,
+                        cost: -row.cost,
+                        nominalCost: -row.nominalCost,
+                        remainingQuantity: -row.quantity,
+                        postingDate: today,
+                        companyId
+                      }))
+                    )
+                    .execute();
+                }
                 await trx
                   .insertInto("itemLedger")
                   .values(withStripe(itemLedgerInserts, null))
                   .returning(["id"])
                   .execute();
-              }
-
-              // Update jobs to reverse shipped quantities
-              if (Object.keys(jobUpdates).length > 0) {
-                logger.info("Applying the final job void updates", {
-                  jobUpdates
-                });
-                await updateRowsById(
-                  trx,
-                  "job",
-                  companyId,
-                  Object.entries(jobUpdates).map(([id, data]) => ({ id, data }))
-                );
-                if (reopenedJobIds.size > 0) {
-                  await trx
-                    .updateTable("job")
-                    .set({ status: "In Progress" })
-                    .where("id", "in", [...reopenedJobIds])
-                    .where("companyId", "=", companyId)
-                    .where(
-                      "status",
-                      "in",
-                      jobStatus.from("In Progress", ["Completed"])
-                    )
-                    .execute();
-                }
               }
 
               // Create reversing journal entries

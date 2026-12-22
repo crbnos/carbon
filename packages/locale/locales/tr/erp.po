@@ -4167,6 +4167,9 @@ msgstr "Tüm kullanıcılar"
 msgid "All Work Centers"
 msgstr "Tüm İş Merkezleri"
 
+msgid "Allocate job costs proportionally"
+msgstr "İş emri maliyetlerini orantılı dağıt"
+
 msgid "Allocated"
 msgstr "Tahsis edildi"
 
@@ -4330,6 +4333,9 @@ msgstr "Şirket muhasebebi kurmadan önce yazılan otomatik muhasebe fişi: belg
 
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "Bir kanvas üzerinde oluşturduğunuz bir otomasyon: bir tetikleyici, ardından koşulları kontrol eden, kayıtları arayan ve hareket eden adımlar — birini bilgilendiren, bir kaydı oluşturan veya güncelleyen veya dış bir URL çağırma."
+
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "Önceki bir mal kabul, adetlerin seri numaraları olmadan kaydedildi; bu yüzden tamamlanmış adetler onunla eşleştirilemiyor. Kalanları mal kabul etmek için iş emrini Tamamlayın."
 
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "R&D vergi raporları için İşletme bileşeni (R&D) olarak işaretlenen bir öğe. Kendi maliyetini ve altındaki öğelerin maliyetini, bir sonraki işletme bileşenine kadar tutar."
@@ -9296,6 +9302,9 @@ msgstr "Miktarı Düzelt"
 msgid "Correct Stock Movement"
 msgstr "Stok Hareketi Düzelt"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "Son operasyonlardaki tamamlanmış miktarları veya seri numaralarını düzeltin, ardından bu iletişim kutusunu yeniden açın."
+
 msgid "Corrected Quantity"
 msgstr "Düzeltilen Miktar"
 
@@ -9503,6 +9512,9 @@ msgstr "MRP dışı depolama birimleri yüklenemedi. Bazı işaretler eksik olab
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Mal kabul önizlemesi yüklenemedi. Yeniden denemek için Tamamla iletişim kutusunu yeniden açın."
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "Mal kabul önizlemesi yüklenemedi. Tekrar denemek için bitmiş adetleri mal kabul et iletişim kutusunu yeniden açın."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "{workCenterName} üzerinde çalışan operasyonlar yüklenemedi."
@@ -14826,6 +14838,9 @@ msgstr "Mamul"
 
 msgid "Finished Goods (default)"
 msgstr "Mamul (varsayılan)"
+
+msgid "Finished units received"
+msgstr "Bitmiş adetler mal kabul edildi"
 
 msgid "finishes"
 msgstr "Normal MACRS programı başlamadan önce alınan ilk yıl ek indirimi."
@@ -21511,6 +21526,9 @@ msgstr "Bulgu yok"
 msgid "No finished operations with clocked time in this range"
 msgstr "Bu aralıkta zaman kaydı olan tamamlanmış operasyon yok"
 
+msgid "No finished units ready to receive"
+msgstr "Mal kabul edilmeye hazır bitmiş adet yok"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "Cutover tarihinden ön hiçbir sabit kıymet satın alınmamıştır."
 
@@ -22775,6 +22793,9 @@ msgstr "Bir kontrol hesabında, Carbon kendi açık stok kartlarından, envanter
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "Transfer kanban'ında To depolama birimi için minimum miktar. Eldeki + açık gelen transferler bunun altına düştüğünde, Carbon kanban miktarı için Serbest bırakıldı stok transferi oluşturur."
 
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "Açık bir iş emrinde “Bitmiş adetleri mal kabul et” işlemi mevcut yarı mamul maliyetinin bir kısmını stoka aktarır. Örneğin kalan 4 adetten 3’ü kabul edildiğinde maliyetin %75’i aktarılır. Bu ayar kapalıyken her mal kabulünde mevcut yarı mamul maliyetinin tamamı aktarılır."
+
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "Geçiş gününde, aşağıdaki kontrol listesini sırayla çalışın. Kabul testleri kapsam içi gerekliliklerinizden gelir. Destek ayrıntıları altta yer alır."
 
@@ -23024,6 +23045,9 @@ msgstr "Yalnızca {processName} yetkinliğine sahip çalışanlar bu proses içi
 
 msgid "Only empty, open periods can be deleted."
 msgstr "Yalnızca boş, açık dönemler silinebilir."
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "İş emri açık kalırken yalnızca son operasyonda bildirilen iyi çıktı mal kabul edilebilir. Önce bunu bildirin ya da iş emrini bitirmek için Tamamla'yı kullanın."
 
 msgid "Only if it differs from the customer name"
 msgstr "Yalnızca müşteri adından farklıysa"
@@ -26256,6 +26280,9 @@ msgstr "{lineNumber} satırı için alacaklandırılacak miktar"
 msgid "Quantity to pick of {0}"
 msgstr "{0} için toplanacak miktar"
 
+msgid "Quantity to Receive"
+msgstr "Mal kabul bekleyen miktar"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "{itemReadableId} için iade edilecek miktar"
 
@@ -26576,6 +26603,9 @@ msgstr "Bitirmeye Hazır"
 msgid "ready to keep or revert"
 msgstr "tutmak veya geri almak için hazır"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "Mal kabulüne hazır: {readyQuantity}. Daha önce kabul edilen: {receivedQuantity} / {jobQuantity}."
+
 msgid "Ready: due to pay"
 msgstr "Hazır: ödenmesi gereken"
 
@@ -26723,6 +26753,12 @@ msgstr "{0}'yi Envantere Al"
 
 msgid "Receive against a PO and update inventory"
 msgstr "PO'ya karşı teslim alın ve envanteri güncelleyin"
+
+msgid "Receive finished units"
+msgstr "Bitmiş adetleri mal kabul et"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "Bitmiş adetleri stoğa mal kabul et. İş emri ve operasyonları açık kalır."
 
 msgid "Receive Payment"
 msgstr "Ödeme Al"
@@ -30284,6 +30320,9 @@ msgstr "Seri Takibi"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Seri numarasıyla izlenen iş emirleri tam birimler halinde tamamlanmalıdır."
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "Seri numarası ile izlenen iş emirlerinin adetleri tam olarak mal kabul edilmelidir."
 
 msgid "Serial/Batch #"
 msgstr "Seri/Parti No"
@@ -34181,6 +34220,9 @@ msgstr "Orijinal model dosyası artık kullanılamıyor"
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "Stoktan malları bir Müşteriye çıkartırken Satılan malların maliyetini muhasebeleştiren giden muhasebeleştirme belgesi."
 
+msgid "The output of this job is received when the job is completed."
+msgstr "Bu iş emrinin çıktısı, iş emri tamamlandığında mal kabul edilir."
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "Bu Prosesi yapan dış Tedarikçiler; her biri Tedarikçi prosesi formunda bir Satırda Fiyatlandırma ve Tedarik süresi girdileri alır."
 
@@ -34491,6 +34533,9 @@ msgstr "seçilen sınıf"
 
 msgid "The serial numbers were applied"
 msgstr "Seri numaraları uygulandı"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "Son operasyonların seri numarası kayıtları miktarlarıyla eşleşmiyor"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "Hizmet iş emri, makbuz kaydedildiğinde açılır."
@@ -35246,6 +35291,9 @@ msgstr "Bu projenin yapı aşamasında varlığı yok."
 
 msgid "this purchase order"
 msgstr "bu satın alma siparişi"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "Bu miktar zaten kabul edildi. İş emrini tamamlamak artık ek mal kabulü yapmaz."
 
 msgid "This Quarter"
 msgstr "Bu Çeyrek"
@@ -36986,6 +37034,9 @@ msgstr "Bu Adımda Bitmiş Alt Montajı Kullan"
 
 msgid "Use As Is on every part"
 msgstr "Her parçada Olduğu Gibi Kullan"
+
+msgid "Use Complete for this job"
+msgstr "Bu iş emri için Tamamla'yı kullanın"
 
 msgid "Use console mode"
 msgstr "Konsol modunu kullan"

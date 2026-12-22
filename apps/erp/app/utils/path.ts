@@ -1793,6 +1793,7 @@ export const path = {
       generatePath(`${x}/job/${jobId}/unit/${trackedEntityId}`),
     jobProductionRecord: (id: string) => generatePath(`${x}/job/${id}/record`),
     jobRecalculate: (id: string) => generatePath(`${x}/job/${id}/recalculate`),
+    jobReceive: (id: string) => generatePath(`${x}/job/${id}/receive`),
     jobRelease: (id: string) => generatePath(`${x}/job/${id}/release`),
     jobStatus: (id: string) => generatePath(`${x}/job/${id}/status`),
     jobs: `${x}/production/jobs`,

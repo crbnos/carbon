@@ -49,6 +49,86 @@ test.describe("production.job", () => {
     await part.assert.hasStock(5);
   });
 
+  test("receives finished units while keeping the job open, then completes the rest", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 10 });
+    const operation = await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.release();
+    await operation.start();
+    await operation.logCompleted(6);
+
+    // More than the 6 that are finished.
+    await job.assert.cannotReceive(7);
+    await part.assert.hasStock(0);
+
+    // Fewer than the 6.
+    await job.receiveFinishedUnits(4);
+    await job.assert.hasStatus("In Progress");
+    await part.assert.hasStock(4);
+
+    // The 2 that are left of the 6.
+    await job.receiveFinishedUnits();
+    await job.assert.hasStatus("In Progress");
+    await part.assert.hasStock(6);
+
+    // Completing receives the other 4 and nothing a second time.
+    await job.complete(10);
+    await job.assert.hasStatus("Completed");
+    await part.assert.hasStock(10);
+  });
+
+  test("a serial unit is received whole: zero or a part of one stays as typed, and is not received", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({
+      replenishmentSystem: "Make",
+      itemTrackingType: "Serial"
+    });
+    const job = await carbon.job.create({ part, quantity: 2 });
+    const operation = await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.release();
+    await operation.start();
+    await operation.logCompletedUnit();
+
+    // One unit is finished: none of it and half of it are no receipt.
+    await job.assert.cannotReceive(0);
+    await job.assert.cannotReceive(0.5);
+    await part.assert.hasStock(0);
+
+    await job.receiveFinishedUnits(1);
+    await job.assert.hasStatus("In Progress");
+    await part.assert.hasStock(1);
+  });
+
+  test("completing at a quantity already received, to its fifth decimal, receives nothing more", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 5 });
+    const operation = await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.release();
+    await operation.start();
+    await operation.logCompleted(3);
+    await job.receiveFinishedUnits(1.23456);
+    await part.assert.hasStock(1.23456);
+
+    // Rounded to 1.235, it would receive 0.00044 more.
+    await job.complete(1.23456);
+    await job.assert.hasStatus("Completed");
+    await part.assert.hasStock(1.23456);
+  });
+
   test("completing a job takes what it was made of out of stock", async ({
     carbon
   }) => {

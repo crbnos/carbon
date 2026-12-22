@@ -4167,6 +4167,9 @@ msgstr "All users"
 msgid "All Work Centers"
 msgstr "All Work Centers"
 
+msgid "Allocate job costs proportionally"
+msgstr "Allocate job costs proportionally"
+
 msgid "Allocated"
 msgstr "Allocated"
 
@@ -4330,6 +4333,9 @@ msgstr "An automatic journal written before the company sets up accounting: it r
 
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
+
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
 
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
@@ -9296,6 +9302,9 @@ msgstr "Correct Quantity"
 msgid "Correct Stock Movement"
 msgstr "Correct Stock Movement"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+
 msgid "Corrected Quantity"
 msgstr "Corrected Quantity"
 
@@ -9503,6 +9512,9 @@ msgstr "Could not load the non-nettable storage units. Non-nettable markers may 
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Could not load the receipt preview. Reopen the Complete dialog to try again."
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "Could not load what ran on {workCenterName}."
@@ -14826,6 +14838,9 @@ msgstr "Finished Goods"
 
 msgid "Finished Goods (default)"
 msgstr "Finished Goods (default)"
+
+msgid "Finished units received"
+msgstr "Finished units received"
 
 msgid "finishes"
 msgstr "finishes"
@@ -21511,6 +21526,9 @@ msgstr "No findings"
 msgid "No finished operations with clocked time in this range"
 msgstr "No finished operations with clocked time in this range"
 
+msgid "No finished units ready to receive"
+msgstr "No finished units ready to receive"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "No fixed asset was acquired before the cutover date."
 
@@ -22775,6 +22793,9 @@ msgstr "On a control account, Carbon opens the balance from its own open items, 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 
@@ -23024,6 +23045,9 @@ msgstr "Only employees with the {processName} ability can be scheduled for and r
 
 msgid "Only empty, open periods can be deleted."
 msgstr "Only empty, open periods can be deleted."
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
 
 msgid "Only if it differs from the customer name"
 msgstr "Only if it differs from the customer name"
@@ -26256,6 +26280,9 @@ msgstr "Quantity to credit for line {lineNumber}"
 msgid "Quantity to pick of {0}"
 msgstr "Quantity to pick of {0}"
 
+msgid "Quantity to Receive"
+msgstr "Quantity to Receive"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "Quantity to return for {itemReadableId}"
 
@@ -26576,6 +26603,9 @@ msgstr "Ready to Finish"
 msgid "ready to keep or revert"
 msgstr "ready to keep or revert"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+
 msgid "Ready: due to pay"
 msgstr "Ready: due to pay"
 
@@ -26723,6 +26753,12 @@ msgstr "Receive {0} to Inventory"
 
 msgid "Receive against a PO and update inventory"
 msgstr "Receive against a PO and update inventory"
+
+msgid "Receive finished units"
+msgstr "Receive finished units"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "Receive finished units into inventory. The job and its operations stay open."
 
 msgid "Receive Payment"
 msgstr "Receive Payment"
@@ -30284,6 +30320,9 @@ msgstr "Serial Tracking"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Serial-tracked jobs must be completed in whole units."
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "Serial-tracked jobs must be received in whole units."
 
 msgid "Serial/Batch #"
 msgstr "Serial/Batch #"
@@ -34181,6 +34220,9 @@ msgstr "The original model file is no longer available"
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 
+msgid "The output of this job is received when the job is completed."
+msgstr "The output of this job is received when the job is completed."
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 
@@ -34491,6 +34533,9 @@ msgstr "the selected class"
 
 msgid "The serial numbers were applied"
 msgstr "The serial numbers were applied"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "The serial records of the final operations do not match their quantities"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "The service job opens when the receipt is posted."
@@ -35246,6 +35291,9 @@ msgstr "This project has no asset under construction."
 
 msgid "this purchase order"
 msgstr "this purchase order"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "This quantity is already received. Completing the job receives nothing more."
 
 msgid "This Quarter"
 msgstr "This Quarter"
@@ -36986,6 +37034,9 @@ msgstr "Use a finished sub-assembly in this step"
 
 msgid "Use As Is on every part"
 msgstr "Use As Is on every part"
+
+msgid "Use Complete for this job"
+msgstr "Use Complete for this job"
 
 msgid "Use console mode"
 msgstr "Use console mode"

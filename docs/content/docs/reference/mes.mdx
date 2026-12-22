@@ -137,7 +137,7 @@ Pick a unit that is already complete at this operation to look back at its recor
 
 ### Units on hold for a quality issue
 
-**Issues: Hold Units** applies only to **serial-tracked items**. Turn it on in **Settings → Quality** (off by default). Batch-tracked lots and untracked items follow their usual production and inspection rules.
+**"Hold units with an open issue"** applies only to **serial-tracked items**. Turn it on under **Settings → Quality → Issues** (off by default). Batch-tracked lots and untracked items follow their usual production and inspection rules.
 
 When you raise a quality issue on a serial at the station, Carbon links the issue to that unit. While the issue is **Registered** or **In Progress**, the hold follows the unit through its operations. You can keep working on the other eligible serials. If the job assigns serial numbers later, an issue linked to an unnumbered group of serial-tracked units keeps that group together on hold.
 
@@ -148,7 +148,13 @@ When you raise a quality issue on a serial at the station, Carbon links the issu
 
 Follow a four-unit job from the [MES serial picker to finished stock (PDF)](/screens/serial-quality-hold/serial-quality-hold.pdf).
 
-When the final operation records work on specific serials, Carbon receives those serials into stock. The ERP Complete dialog lists the outstanding held serials and their open issue numbers. After a partial receipt, the job shows the quantity received and which serials remain on hold. Once Quality clears a unit for use, choose **Reopen** on the completed job, then **Complete** to receive the additional unit. A replacement serial can fill the outstanding quantity. If the serials would change after the ERP shows its receipt preview, reopen the dialog to review the current selection. On an accepted serial inspection, choose **Complete** after Quality releases a held serial covered by the lot decision. This also applies to an unsampled serial or a serial identified without a verdict. On a partially accepted lot, only passed samples can complete.
+On the final operation, **"Log Completed"** records the serial you finished. To put eligible serials into stock while work continues, choose [**"Receive finished units"**](/docs/reference/jobs#receiving-finished-units-before-the-job-completes) in the ERP. An open manual inspection keeps a serial out of the receipt even when issue holds are off.
+
+**"Mark as Done"** on the last operation counts prior receipts toward the completed quantity. If you received all the good units early, finishing the job adds no stock. In that case, wait for Quality to resolve any open holds on the remaining serials, even if another serial has yet to start.
+
+The ERP **"Complete"** dialog lists held serials with their issue or inspection numbers. If the selection changes, reopen the dialog to review it. After Quality releases an already finished serial, receive it without logging production again. On a completed job, choose **"Reopen"**, then **"Complete"** to receive the additional unit. A replacement serial can fill the outstanding quantity.
+
+An accepted lot can release an unsampled serial or a serial identified without a verdict. On a partially accepted lot, only passed samples can complete.
 
 Closing the issue releases a unit accepted for use once its other blocking issues are resolved. A serial marked **Scrap** or **Return to Supplier** stays excluded from production and job receipt. The operator sees the issue number and disposition. Other serials on the same issue follow their own dispositions. Reopening the issue holds its linked serials again. The station shows the change on its next load.
 
@@ -265,7 +271,7 @@ The scanned or typed unit is not one of this operation's units (another job, or 
 The unit on screen is already done at this operation and is open only to look back at. Issuing parts is disabled; unconsuming parts and raising a quality issue still work. Pick an open unit to issue parts.
 
 ### "This unit is on hold for issue …"
-The unit has an open quality issue linked to it, and the company holds such units (**Settings → Quality → "Issues: Hold Units"**). Work that needs the unit open is refused (`resolveWorkUnit` in `apps/mes/app/services/work-unit.server.ts`). Quality closes the issue in the ERP to release the unit; until then, pick another unit. **"Every unit left at this operation is on hold"** means no other unit is open.
+The company has enabled **"Hold units with an open issue"** under **Settings → Quality → Issues**. Work that needs the unit open is refused (`resolveWorkUnit` in `apps/mes/app/services/work-unit.server.ts`). Pick another unit until Quality releases this one in the ERP. **"Every unit left at this operation is on hold"** means no other unit is open.
 
 ### "You can't work on this operation"
 The operation's process requires an ability you don't hold, or your qualification expired, and the process is set to **Block**. Complete the training the banner names, or ask a supervisor to add the ability on your Abilities page. A planner can also switch the process to **Warn** under **Resources → Processes**.

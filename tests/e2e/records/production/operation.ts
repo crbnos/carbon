@@ -112,9 +112,11 @@ export class Operation extends TestRecord<Made<typeof create>> {
 
   /** Issues `quantity` of a batch material from the lot brought to it,
    *  which its dialog offers first. */
-  async issueLot(part: { readableId: string }, quantity: number) {
+  async issueLot(part: { readableId: string }, lot: string, quantity: number) {
     await this.openInMes();
     await this.ui.press(`Issue ${part.readableId}`);
+    // Picking the lot fills the quantity. Wait for it before typing a part.
+    await this.ui.in("dialog").sees(lot);
     await this.ui.in("dialog").type("Quantity 1", quantity);
     // What it says of the lot shows for a moment only: the test reads it
     // as soon as the press lands.
@@ -137,6 +139,14 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await this.openInMes();
     await this.ui.action("operation.logCompleted").tap();
     await this.ui.save(completed, { quantity });
+  }
+
+  /** Logs the unit in hand as a good part: a serial part is logged one
+   *  unit at a time, and its dialog takes no quantity. */
+  async logCompletedUnit() {
+    await this.openInMes();
+    await this.ui.action("operation.logCompleted").tap();
+    await this.ui.form("operation.quantity").submit();
   }
 
   /** Logs `quantity` scrapped, for any of the company's scrap reasons. Under a
@@ -173,11 +183,15 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await ui.sees(name);
   }
 
-  /** Marks the current step of the current unit done, in the MES's
-   *  assembly view. */
+  /** Marks the last step of a unit done in a multi-unit assembly. */
   async markStepDone() {
     await this.openInMes();
     await this.ui.press("Mark done", { saves: true });
+    // Saving the step starts a second save for the unit. Leaving the MES
+    // before that save finishes can cancel the material issue.
+    await this.ui.sees(
+      /^(Successfully completed part|Operation finished successfully)$/
+    );
   }
 
   /** Marks it done in the MES, whatever is still to make. */

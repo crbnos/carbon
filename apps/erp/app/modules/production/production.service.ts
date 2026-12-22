@@ -1100,11 +1100,9 @@ export async function deleteProductionQuantity(
   if (isJobLocked(job.status))
     return new RuleError({ message: JOB_LOCKED_MESSAGE });
 
-  // The serial completion posting writes the quantity and the unit's
-  // "Complete" activity in one transaction, so both rows carry the same
-  // NOW(): that, the operation and the author name the unit it completed.
-  // The timestamps are compared in SQL: read into JS they lose their
-  // microseconds and no longer match.
+  // The completion posting writes both rows with the same transaction
+  // timestamp on the same operation. Compare it at database precision, as
+  // sync_update_job_operation_quantities does. The employee is editable.
   const completions =
     quantity.type === "Production" && quantity.requiresSerialTracking
       ? await db
@@ -1117,7 +1115,6 @@ export async function deleteProductionQuantity(
           .innerJoin("productionQuantity as pq", (join) =>
             join
               .onRef("pq.jobOperationId", "=", "activity.sourceDocumentId")
-              .onRef("pq.createdBy", "=", "activity.createdBy")
               .onRef("pq.createdAt", "=", "activity.createdAt")
           )
           .select(["activity.id", "output.trackedEntityId"])
@@ -1125,7 +1122,7 @@ export async function deleteProductionQuantity(
           .where("pq.companyId", "=", companyId)
           .where("activity.companyId", "=", companyId)
           .where("output.companyId", "=", companyId)
-          .where("activity.type", "=", "Complete")
+          .where("activity.type", "in", ["Complete", "Produce"])
           .where("activity.sourceDocument", "=", "Job Operation")
           .execute()
       : [];
@@ -1138,14 +1135,14 @@ export async function deleteProductionQuantity(
   const completion = completions[0];
 
   if (completion) {
-    const received = await db
-      .selectFrom("jobReceivedSerial")
-      .select("trackedEntityId")
-      .where("jobId", "=", quantity.jobId)
-      .where("companyId", "=", companyId)
-      .where("trackedEntityId", "=", completion.trackedEntityId)
-      .executeTakeFirst();
-    if (received) {
+    // The job's receipt record, not the jobReceivedSerial view: the view
+    // drops a received unit once stock control takes it out of stock.
+    const received = await sql<{ id: string }>`
+      SELECT received.id
+      FROM util.job_received_single_serials(${quantity.jobId}, ${companyId}) AS received(id)
+      WHERE received.id = ${completion.trackedEntityId}
+    `.execute(db);
+    if (received.rows.length > 0) {
       return new RuleError({
         message:
           "The unit this quantity completed is already received to inventory."
@@ -3903,7 +3900,12 @@ export async function getJobTrackedEntitiesPreview(
 
 /** Materialize the state once so the candidate rows and confirmation identify
  * the same receipt. The route reads the ledger and hold explanations alongside
- * it in a repeatable-read transaction. */
+ * it in a repeatable-read transaction.
+ *
+ * Each action confirms its own hash. `receiptPreview` is the Complete dialog's
+ * (`completeJob`): it does not follow what the final operations report.
+ * `earlyReceiptPreview` is the Receive dialog's (`receiveJobOutput`): it does.
+ * `tracking` is the state the second covers, which holds the first's. */
 export async function getJobReceiptPreview(
   db: Kysely<KyselyDatabase>,
   jobId: string,
@@ -3912,12 +3914,15 @@ export async function getJobReceiptPreview(
   const result = await sql<{
     tracking: JobReceiptTracking;
     receiptPreview: string;
+    earlyReceiptPreview: string;
   }>`
     WITH preview AS MATERIALIZED (
-      SELECT util.job_receipt_preview_state(${jobId}, ${companyId}) AS state
+      SELECT util.job_receipt_preview_state(${jobId}, ${companyId}) AS complete,
+             util.job_early_receipt_preview_state(${jobId}, ${companyId}) AS early
     )
-    SELECT state AS tracking, md5(state::text) AS "receiptPreview"
-    FROM preview WHERE state IS NOT NULL
+    SELECT early AS tracking, md5(complete::text) AS "receiptPreview",
+           md5(early::text) AS "earlyReceiptPreview"
+    FROM preview WHERE complete IS NOT NULL AND early IS NOT NULL
   `.execute(db);
   const preview = result.rows[0];
   if (!preview) return undefined;
@@ -3953,10 +3958,17 @@ export async function getJobReceiptHolds(
           )
         )
     )
-    .innerJoin("unitQualityHold as hold", (join) =>
-      join
-        .onRef("hold.trackedEntityId", "=", "unit.id")
-        .onRef("hold.companyId", "=", "unit.companyId")
+    .innerJoin(
+      sql<
+        Pick<
+          KyselyDatabase["unitQualityHold"],
+          "companyId" | "trackedEntityId" | "issueNumber" | "disposition"
+        >
+      >`util.job_receipt_holds`.as("hold"),
+      (join) =>
+        join
+          .onRef("hold.trackedEntityId", "=", "unit.id")
+          .onRef("hold.companyId", "=", "unit.companyId")
     )
     .select(["unit.id", "unit.readableId as serial"])
     .select([
@@ -6460,29 +6472,22 @@ export async function createReleasePickingList(
   return { created: true, error: null };
 }
 
-/** The row write only; `updateJobDetails` also checks the job and recalculates it. */
+/** Job details and both pickers share the same locked view of the output.
+ * The caller has already read these job ids with their own permissions. */
 export async function updateJob(
-  client: SupabaseClient<Database>,
-  input: {
-    id: string;
-    companyId: string;
-    updatedBy: string;
+  ctx: ServiceContext,
+  ids: string[],
+  updates: {
+    jobId?: string;
     quantity?: number;
     dueDate?: string | null;
     startDate?: string | null;
-    status?: (typeof jobStatuses)[number];
-    priority?: number;
     deadlineType?: (typeof deadlineTypes)[number];
     locationId?: string;
-    storageUnitId?: string;
+    storageUnitId?: string | null;
     unitOfMeasureCode?: string;
     customerId?: string | null;
-    salesOrderId?: string | null;
-    salesOrderLineId?: string | null;
-    quoteId?: string | null;
-    quoteLineId?: string | null;
     modelUploadId?: string | null;
-    notes?: string | null;
     customFields?: NonNullable<Json>;
     scrapQuantity?: number;
     itemId?: string;
@@ -6492,24 +6497,106 @@ export async function updateJob(
     projectElementId?: string | null;
     consumeToProject?: boolean;
     receiveToProjectStock?: boolean;
-  }
-): Promise<{ data: { id: string } | null; error: PostgrestError | null }> {
-  const { id, companyId, updatedBy, ...updates } = input;
+  },
+  { replaceMethod = false } = {}
+) {
+  const companyId = ctx.company.id;
+  const jobIds = [...new Set(ids)];
+  if (!jobIds.length) return new NotFoundError({ message: "Job not found" });
+  const priority = await priorityForDateChange(
+    ctx.asCaller.supabase,
+    jobIds[0]!,
+    companyId,
+    updates
+  );
+  const result = await ctx.transaction(async (tx) => {
+    const db = tx.asSystem.pg;
+    const jobs = await db
+      .selectFrom("job")
+      .select([
+        "id",
+        "itemId",
+        "status",
+        "quantityReceivedToInventory",
+        "locationId"
+      ])
+      .where("id", "in", jobIds)
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    if (jobs.length !== jobIds.length)
+      return new NotFoundError({ message: "Job not found" });
+    if (jobs.some((job) => isJobLocked(job.status)))
+      return new RuleError({ message: JOB_LOCKED_MESSAGE });
 
-  const priority = await priorityForDateChange(client, id, companyId, updates);
+    if (updates.itemId) {
+      const changing = jobs.filter((job) => job.itemId !== updates.itemId);
+      const guarded = replaceMethod ? jobs : changing;
+      if (guarded.length) {
+        const refused = await jobItemChangeRefusal(tx, guarded);
+        if (refused) return refused;
+      }
+      if (changing.length) {
+        const refused = await changeJobOutput(
+          tx,
+          changing.map((job) => job.id),
+          updates.itemId
+        );
+        if (refused) return refused;
+      }
+    }
 
-  return client
-    .from("job")
-    .update({
-      ...sanitize(updates),
-      ...(priority !== undefined && { priority }),
-      updatedBy,
-      updatedAt: new Date().toISOString()
-    })
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
+    const { locationId, storageUnitId } = updates;
+    if (locationId) {
+      const location = await db
+        .selectFrom("location")
+        .select("id")
+        .where("id", "=", locationId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      if (!location)
+        return new NotFoundError({ message: "Location not found" });
+    }
+    if (storageUnitId) {
+      const bin = await db
+        .selectFrom("storageUnit")
+        .select("locationId")
+        .where("id", "=", storageUnitId)
+        .where("companyId", "=", companyId)
+        .forShare()
+        .executeTakeFirst();
+      if (
+        !bin ||
+        jobs.some((job) => (locationId ?? job.locationId) !== bin.locationId)
+      )
+        return new RuleError({
+          message: "The storage unit must be at the job's location."
+        });
+    }
+    // A bulk move may include jobs already there. Preserve their valid bins.
+    const written = await db
+      .updateTable("job")
+      .set({
+        ...updates,
+        priority,
+        storageUnitId:
+          locationId && storageUnitId === undefined
+            ? sql<
+                string | null
+              >`CASE WHEN "locationId" = ${locationId} THEN "storageUnitId" ELSE NULL END`
+            : storageUnitId,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "in", jobIds)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .execute();
+    if (written.length !== jobs.length)
+      return new ConflictError({ message: "Job unavailable" });
+  });
+  return result.isErr() ? result.error : null;
 }
 
 /**
@@ -17405,7 +17492,7 @@ export async function readUnlockedJobs(ctx: ServiceContext, ids: string[]) {
   const jobs = await ctx.asCaller.supabase
     .from("job")
     .select(
-      "id, status, quantity, fixedAssetClassId, fixedAssetId, dueDate, deadlineType, locationId, consumeToProject, receiveToProjectStock"
+      "id, itemId, status, quantity, quantityReceivedToInventory, fixedAssetClassId, fixedAssetId, dueDate, deadlineType, locationId, consumeToProject, receiveToProjectStock"
     )
     .in("id", ids)
     .eq("companyId", ctx.company.id);
@@ -17758,6 +17845,104 @@ async function methodReplacementBlocker(
     return "Material has been issued to this job, so its bill of material cannot be replaced";
   }
   return null;
+}
+
+/** A newly inserted job has a reserved output seed even for an untracked
+ * item. Its item must change with the root method before release numbers it. */
+async function changeJobOutput(
+  tx: ServiceContext,
+  jobIds: string[],
+  itemId: string
+): Promise<ServiceError | null> {
+  const db = tx.asSystem.pg;
+  const companyId = tx.company.id;
+  const target = await db
+    .selectFrom("item")
+    .select(["itemTrackingType", "readableIdWithRevision"])
+    .where("companyId", "=", companyId)
+    .where("id", "=", itemId)
+    .forShare()
+    .executeTakeFirst();
+  if (!target) return new NotFoundError({ message: "Item not found" });
+
+  const methods = await db
+    .updateTable("jobMakeMethod")
+    .set({
+      itemId,
+      requiresSerialTracking: target.itemTrackingType === "Serial",
+      requiresBatchTracking: target.itemTrackingType === "Batch",
+      updatedBy: tx.auditUserId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("jobId", "in", jobIds)
+    .where("parentMaterialId", "is", null)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .execute();
+  if (methods.length !== jobIds.length)
+    return new ConflictError({ message: "Job method unavailable" });
+
+  const seeds = await db
+    .selectFrom("trackedEntity")
+    .select(["id", "status"])
+    .where("companyId", "=", companyId)
+    .where(
+      sql<string>`attributes->>'Job Make Method'`,
+      "in",
+      methods.map((m) => m.id)
+    )
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  if (seeds.some((seed) => seed.status !== "Reserved"))
+    return new RuleError({
+      message:
+        "This job already has tracked output. Its finished item cannot change."
+    });
+  if (seeds.length) {
+    await db
+      .updateTable("trackedEntity")
+      .set({
+        itemId,
+        sourceDocumentId: itemId,
+        sourceDocumentReadableId: target.readableIdWithRevision,
+        readableId: null,
+        updatedBy: tx.auditUserId
+      })
+      .where(
+        "id",
+        "in",
+        seeds.map((seed) => seed.id)
+      )
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Reserved")
+      .execute();
+  }
+  return null;
+}
+
+/** Both the details form and the item picker must preserve the history of
+ *  the job's original output, including receipts without a floor report. */
+async function jobItemChangeRefusal(
+  ctx: ServiceContext,
+  jobs: { id: string; quantityReceivedToInventory: number }[]
+): Promise<ServiceError | null> {
+  if (jobs.some((job) => job.quantityReceivedToInventory > 0)) {
+    return new RuleError({
+      message:
+        "This job has already received units into inventory. Its finished item cannot change."
+    });
+  }
+  // Reports on intermediate operations and scrap do not increase the job's
+  // good quantity. Lock the operation rows, then check the full history.
+  const message = await methodReplacementBlocker(
+    ctx.asSystem.pg,
+    ctx.company.id,
+    { jobIds: jobs.map((job) => job.id) },
+    { billOfMaterial: true, billOfProcess: true },
+    { lock: true }
+  );
+  return message ? new RuleError({ message }) : null;
 }
 
 /** The check before Get Method runs, as a refusal the caller can show. */
@@ -30963,7 +31148,8 @@ export async function triggerRework(
 /**
  * Refuses a unit that is not a unit of the operation's make method. A rework or
  * correction scopes its new operations to the units it names, so a unit of
- * another job would leave an operation no unit of this job can complete.
+ * another job would leave an operation no unit of this job can complete. A
+ * serial the job has already received is refused for the same reason.
  */
 async function assertUnitsOfMakeMethod(
   db: Transaction<KyselyDatabase>,
@@ -31018,6 +31204,28 @@ async function assertUnitsOfMakeMethod(
   if (units.length !== ids.length) {
     throw new ValidationError({
       message: "A unit is not a unit of this operation's part on this job"
+    });
+  }
+  // A serial the job has received is not on the floor, and the floor refuses
+  // to complete it again. The receipt says so, not the unit's stock: stock
+  // control can take a received unit out of stock, which leaves it holding
+  // nothing. Read after the job and unit locks a receipt takes, so a receipt
+  // that is still posting is seen.
+  const received = await sql<{ id: string }>`
+    SELECT received.id
+    FROM util.job_received_single_serials(${args.jobId}, ${args.companyId}) AS received(id)
+    WHERE received.id = ANY(${ids}::text[])
+      AND EXISTS (
+        SELECT 1 FROM "jobMakeMethod" method
+        WHERE method."jobId" = ${args.jobId}
+          AND method."companyId" = ${args.companyId}
+          AND method."parentMaterialId" IS NULL
+          AND method."requiresSerialTracking"
+      )
+  `.execute(db);
+  if (received.rows.length > 0) {
+    throw new ValidationError({
+      message: "A unit has already been received to inventory for this job"
     });
   }
   // Dispatch credits the source operation immediately, including a correction

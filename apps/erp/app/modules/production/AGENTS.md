@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 ## Where to start reading
 
 - Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
-- Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory` (`production.server.ts`).
+- Receipts — `completeJob` or `receiveJobOutput` on open jobs (`proportionalJobReceiptCost`).
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
@@ -46,7 +46,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Operation batch — several job operations in one run on a batchable process (`jobOperationBatchStatus`; Active is shown as "Released"). Each member stays its own job's operation, and time is split by `operationQuantity`. It is not a batch (lot) number.
 - Floor rule — a batched operation is on the floor when its batch is released, whatever its job's status; an unbatched one follows its job (`floorRule`).
 - Need-by and projection — `jobOperation.dueDate` is when the operation is needed. `startDate` and `projectedCompletionAt` are where the scheduler placed it. A person pins only the need-by (`setJobOperationDueDate`).
-- Completed quantity is cumulative. `complete_job_to_inventory` takes the job's total completed so far, not this completion's part.
+- `complete_job_to_inventory` and `receive_finished_job_output` take cumulative good counts and exclude serials in `util.job_receipt_holds`.
 - WIP of a job — SQL `job_wip_balance`: the job's own WIP lines plus the receipts of its outside processing purchase order lines.
 - Serial number timing — when a produced unit draws its number: `jobCreation`, `jobRelease` or `production` (`serialNumberTimings`). An item's serial sequence overrides the company's setting. A Batch item with none takes the company's `batchNumber` sequence at job creation.
 - Strict backflush — with `requireBackflushStorageUnit` on, a stocked material is consumed only from its own Pull From bin.

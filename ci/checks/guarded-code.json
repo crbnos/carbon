@@ -275,6 +275,32 @@
       "file": "packages/lib/src/production/event-writes.ts",
       "functions": ["startMachineProductionEvent", "readMachineOccupancy"],
       "tests": ["tests/integration/production/machine-occupancy.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/production/production.server.ts",
+      "functions": [
+        "receiveJobOutput",
+        "setJobItem",
+        "updateJobDetails",
+        "setJobFields",
+        "updateProductionQuantity",
+        "deleteProductionQuantity"
+      ],
+      "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/production/production.service.ts",
+      "functions": ["assertUnitsOfMakeMethod", "updateJob", "changeJobOutput"],
+      "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/inventory/inventory.service.ts",
+      "functions": [
+        "postShipment",
+        "applyJobShipment",
+        "requireJobShipmentStock"
+      ],
+      "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
     }
   ]
 }

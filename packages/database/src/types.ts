@@ -8807,6 +8807,7 @@ export type Database = {
           preventNegativeBackflush: boolean;
           printing: Json | null;
           productLabelSize: string | null;
+          proportionalJobReceiptCost: boolean;
           purchasePriceUpdateTiming: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup: string[] | null;
           qualityIssueTarget: number;
@@ -8925,6 +8926,7 @@ export type Database = {
           preventNegativeBackflush?: boolean;
           printing?: Json | null;
           productLabelSize?: string | null;
+          proportionalJobReceiptCost?: boolean;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup?: string[] | null;
           qualityIssueTarget?: number;
@@ -9042,6 +9044,7 @@ export type Database = {
           preventNegativeBackflush?: boolean;
           printing?: Json | null;
           productLabelSize?: string | null;
+          proportionalJobReceiptCost?: boolean;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup?: string[] | null;
           qualityIssueTarget?: number;
@@ -114563,6 +114566,15 @@ export type Database = {
         };
         Returns: undefined;
       };
+      check_received_job_item: {
+        Args: {
+          p_new: Json;
+          p_old: Json;
+          p_operation: string;
+          p_table: string;
+        };
+        Returns: undefined;
+      };
       check_row_identity_change: {
         Args: {
           p_new: Json;
@@ -117697,6 +117709,19 @@ export type Database = {
           quantity: number;
           supplierName: string;
         }[];
+      };
+      receive_finished_job_output: {
+        Args: {
+          p_company_id: string;
+          p_expected_preview?: string;
+          p_expected_unit_ids?: string[];
+          p_job_id: string;
+          p_location_id?: string;
+          p_quantity_complete: number;
+          p_storage_unit_id?: string;
+          p_user_id: string;
+        };
+        Returns: undefined;
       };
       recompute_service_line_fulfillment: {
         Args: {

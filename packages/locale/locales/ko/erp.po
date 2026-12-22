@@ -4167,6 +4167,9 @@ msgstr "모든 사용자"
 msgid "All Work Centers"
 msgstr "모든 작업장"
 
+msgid "Allocate job costs proportionally"
+msgstr "작업 지시 원가를 비례 배분"
+
 msgid "Allocated"
 msgstr "할당됨"
 
@@ -4330,6 +4333,9 @@ msgstr "회사가 회계를 설정하기 전에 자동으로 작성된 전표입
 
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "캔버스에서 빌드하는 자동화: 하나의 트리거와 조건을 확인하고 레코드를 조회한 후 누군가에게 알림을 보내거나 레코드를 생성 또는 업데이트하거나 외부 URL을 호출하는 단계들."
+
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "이전 입고는 시리얼 번호가 부여되기 전에 기록되어, 완성품을 해당 입고와 대조할 수 없습니다. 나머지를 입고하려면 작업 지시를 완료 처리하세요."
 
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "R&D 세금 보고서에 대해 사업 요소(R&D)로 표시된 요소입니다. 자신의 비용과 다음 사업 요소까지의 아래 요소들의 비용을 보유합니다."
@@ -9296,6 +9302,9 @@ msgstr "수량 수정"
 msgid "Correct Stock Movement"
 msgstr "재고 이동 수정"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "마지막 공정의 완료 수량이나 시리얼 번호를 수정한 후 이 대화상자를 다시 여세요."
+
 msgid "Corrected Quantity"
 msgstr "수정된 수량"
 
@@ -9503,6 +9512,9 @@ msgstr "MRP 제외 보관 단위를 불러오지 못했습니다. 일부 표시�
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "입고 미리보기를 불러올 수 없습니다. 다시 시도하려면 완료 처리 대화 상자를 다시 여세요."
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "입고 미리보기를 불러올 수 없습니다. 다시 시도하려면 '완성품 입고' 대화상자를 다시 여세요."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "{workCenterName}에서 실행된 항목을 로드할 수 없습니다."
@@ -14826,6 +14838,9 @@ msgstr "완제품"
 
 msgid "Finished Goods (default)"
 msgstr "완제품 (기본)"
+
+msgid "Finished units received"
+msgstr "완성품 입고됨"
 
 msgid "finishes"
 msgstr "마감"
@@ -21511,6 +21526,9 @@ msgstr "발견 사항 없음"
 msgid "No finished operations with clocked time in this range"
 msgstr "이 기간에 시간이 기록된 완료 공정이 없습니다"
 
+msgid "No finished units ready to receive"
+msgstr "입고할 준비가 된 완성품이 없습니다"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "정산일 이전에 취득한 고정자산이 없습니다."
 
@@ -22775,6 +22793,9 @@ msgstr "제어 계정에서 Carbon은 자신의 미결 품목, 재고 관리 및
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "이송 칸반에서 도착 보관 단위의 최소 수량입니다. 현재 재고와 미결 인바운드 이송의 합이 이 수준 아래로 내려가면, Carbon은 칸반 수량만큼의 릴리스됨 재고 이송을 생성합니다."
 
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "미결 작업 지시에서 ‘완성품 입고’를 실행하면 현재 재공품 원가의 일부가 재고로 이전됩니다. 예를 들어 남은 4개 중 3개를 입고하면 75%가 이전됩니다. 이 설정을 끄면 입고할 때마다 그 시점의 재공품 원가 전액이 이전됩니다."
+
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "전환일 당일에는 아래 체크리스트를 순서대로 진행하세요. 승인 테스트는 범위 내 요구사항을 기준으로 하며, 지원 관련 세부 정보는 하단에 있습니다."
 
@@ -23024,6 +23045,9 @@ msgstr "{processName} 역량을 가진 직원만 이 공법으로 일정을 잡�
 
 msgid "Only empty, open periods can be deleted."
 msgstr "비어있는 열린 기간만 삭제할 수 있습니다."
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "작업 지시가 열려 있는 동안에는 마지막 공정에서 보고된 양품만 입고할 수 있습니다. 먼저 보고하거나, 완료 처리를 사용해 작업 지시를 마치세요."
 
 msgid "Only if it differs from the customer name"
 msgstr "고객명과 다른 경우에만"
@@ -26256,6 +26280,9 @@ msgstr "{lineNumber} 라인 대변 수량"
 msgid "Quantity to pick of {0}"
 msgstr "{0}의 피킹 수량"
 
+msgid "Quantity to Receive"
+msgstr "입고 대기 수량"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "{itemReadableId} 반품 수량"
 
@@ -26576,6 +26603,9 @@ msgstr "마감 준비 완료"
 msgid "ready to keep or revert"
 msgstr "유지하거나 되돌릴 준비됨"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "입고 준비됨: {readyQuantity}. 입고 완료: {jobQuantity} 중 {receivedQuantity}."
+
 msgid "Ready: due to pay"
 msgstr "준비됨: 지급 예정"
 
@@ -26723,6 +26753,12 @@ msgstr "{0}을(를) 재고로 입고"
 
 msgid "Receive against a PO and update inventory"
 msgstr "구매주문에 대해 입고하고 재고를 업데이트"
+
+msgid "Receive finished units"
+msgstr "완성품 입고"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "완성품을 재고로 입고합니다. 작업 지시와 공정은 열린 상태로 유지됩니다."
 
 msgid "Receive Payment"
 msgstr "지불 수령"
@@ -30284,6 +30320,9 @@ msgstr "일련번호 추적"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "시리얼 번호로 추적되는 작업 지시는 정수 단위로 완료해야 합니다."
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "시리얼 관리 대상 작업 지시는 완성품을 정수 단위로만 입고할 수 있습니다."
 
 msgid "Serial/Batch #"
 msgstr "일련번호/배치 #"
@@ -34181,6 +34220,9 @@ msgstr "원본 모델 파일을 더 이상 사용할 수 없습니다."
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "재고에서 물품을 고객으로 빼내고 COGS를 전기하는 출고 전기 문서입니다."
 
+msgid "The output of this job is received when the job is completed."
+msgstr "이 작업 지시의 산출물은 작업 지시가 완료 처리될 때 입고됩니다."
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "이 공법을 수행하는 외부 공급업체로, 각각은 공급업체 공법 형식에서 가격 책정 및 리드타임 입력의 행을 받습니다."
 
@@ -34491,6 +34533,9 @@ msgstr "선택한 클래스"
 
 msgid "The serial numbers were applied"
 msgstr "시리얼 번호가 적용되었습니다"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "마지막 공정의 시리얼 기록이 해당 수량과 일치하지 않습니다"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "입고가 전기되면 서비스 작업 지시가 생성됩니다."
@@ -35246,6 +35291,9 @@ msgstr "이 프로젝트에는 건설 중인 자산이 없습니다."
 
 msgid "this purchase order"
 msgstr "이 발주서"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "이 수량은 이미 입고되었습니다. 작업 지시를 완료해도 추가로 입고되는 수량은 없습니다."
 
 msgid "This Quarter"
 msgstr "이번 분기"
@@ -36986,6 +37034,9 @@ msgstr "완성된 하위 어셈블리를 이 단계에서 사용"
 
 msgid "Use As Is on every part"
 msgstr "모든 부품 그대로 사용"
+
+msgid "Use Complete for this job"
+msgstr "이 작업 지시에는 완료 처리를 사용하세요"
 
 msgid "Use console mode"
 msgstr "콘솔 모드 사용"

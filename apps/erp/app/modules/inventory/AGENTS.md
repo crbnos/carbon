@@ -30,7 +30,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 
 - Any manual quantity change: `adjustInventory` (`inventory.server.ts`), then the posting `postInventoryAdjustment` (`inventory.service.ts`).
 - Receiving and its void: `postReceipt`, `voidReceipt` (`inventory.server.ts`). A line whose item has an active default storage unit there needs one: `refuseReceiptLinesWithoutDefaultBin`.
-- Shipping: `postShipment` (`inventory.server.ts`).
+- Shipping and its cost reversal — `postShipment` (`inventory.service.ts`).
 - Every pick of a stock transfer: `postStockTransfer` (`inventory.service.ts`).
 - Posting a count: `planInventoryCountPost` (`inventory.service.ts`), then `postInventoryCount` (`inventory.server.ts`).
 - Picking lists: `generatePickingList` (`inventory.server.ts`).

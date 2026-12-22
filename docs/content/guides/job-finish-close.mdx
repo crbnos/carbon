@@ -8,35 +8,59 @@ flowName: Manufacturing accounting
 flowIndex: 3
 ---
 
-A <Term>job</Term> accumulates cost in <Term id="wip">work-in-process</Term>. Three distinct postings settle that balance in sequence: job completion transfers WIP to inventory, shipment transfers inventory to cost of goods sold, and job close clears any residual WIP.
+A <Term>job</Term> accumulates cost in <Term id="wip">work-in-process</Term>. You can receive and ship 15 finished units while the last five are still on the floor. Each receipt moves its share of cost into inventory. Shipment moves that cost into cost of goods sold. Closing the job clears any remaining WIP.
 
-<Figure illustration="wip-to-cogs" caption="A job's WIP empties into inventory at finish, flows to COGS at the sale, and any residual sweeps to Production Variance at close." />
+<Figure illustration="wip-to-cogs" caption="Cost moves from WIP to finished goods at receipt and to cost of goods sold at shipment. Close moves the remaining WIP to Production Variance." />
 
 ## Finish into inventory
 
-After the final operation, use **"Complete Job"**. The dialog displays **"Quantity Completed"**, derived from serials and batches completed in MES and not editable here, and warns that the job will leave the shop-floor view. Carbon <Term id="backflush">backflushes</Term> outstanding untracked material, posts any outstanding labor, and receives finished goods into inventory. Serial- and batch-tracked material must be scanned and is never backflushed. The *Job Receipt* entry debits inventory and credits work-in-process, and the job moves to **"Completed"**.
+After the final operation, choose **"Complete Job"**. **"Quantity Completed"** includes the good units you received earlier. When Carbon derives this count from serials or batches completed in MES, the field is read-only.
 
-The receipt uses the job's **actual accumulated WIP cost**. Carbon does not receive finished goods at standard cost or post a completion variance.
+Carbon <Term id="backflush">backflushes</Term> outstanding untracked material and posts outstanding labor. Scan serial- and batch-tracked material before completing. The job moves to **"Completed"** and leaves the shop floor. Only new units enter inventory.
 
-<Callout tone="blue" badge="ACTUAL, NOT STANDARD" title="Finished goods are valued at what the job actually cost.">
-Completion transfers the entire WIP balance to inventory with equal debit and credit entries, so it creates no variance. The item's costing method determines how inventory carries the cost forward, not the receipt value.
+<Callout tone="blue" badge="ACTUAL COST" title="The receipt uses the job's accumulated WIP.">
+When completion receives more units, the *Job Receipt* entry debits inventory and credits WIP for the remaining positive balance. If all good units are already in stock, any remaining WIP waits for close.
 </Callout>
 
 <Screenshot src="/screens/job-completion.png" label="Job completion" caption="The Complete Job dialog: the quantity completed comes from the serials and batches finished in MES and can't be edited here." ratio="wide" />
 
+### Receive finished units while the job stays open
+
+On a **"Released"**, **"In Progress"** or **"Paused"** job, choose **"Receive finished units"**. The job keeps its status. Its operations and timers stay open, and picked material stays with the job.
+
+Enter the new units in **"Quantity to Receive"**. On a serial-tracked job, the dialog lists the serial numbers it takes and identifies units held for a quality issue or manual inspection. On an untracked job, the limit is the good quantity reported at the final operation, less what the job already received.
+
+Suppose you issue 20 components at $100 each for 20 serial-tracked units. Fifteen pass the final operation and five are on hold. Receive the 15 now. Quality then releases three units and scraps two. Finish the three and receive them. Complete the job at 18. All 18 good units have already been received, so completion adds no stock.
+
+By default, each early receipt moves the job's entire positive WIP balance to inventory. To leave a share in WIP for the units still in production, turn on **"Allocate job costs proportionally"** under **Settings → Production → Line Flow**. The setting applies to the company's next early receipts, including those on jobs already in progress. Earlier receipts keep their original costs.
+
+With the setting on, Carbon divides current WIP among the planned units still to receive. Each receipt takes the share for the units it puts in stock.
+
+| Receipt on a job for 20 | WIP before receipt | Cost moved to inventory | WIP left |
+| --- | ---: | ---: | ---: |
+| Receive 15 of 20 | $2,000 | $1,500 | $500 |
+| Receive 3 of the remaining 5 | $500 | $300 | $200 |
+| Complete at 18 after scrapping 2 | $200 | $0 | $200 |
+
+With no further costs, closing the job moves $200 to Production Variance. Shipping all 18 units debits cost of goods sold and credits finished goods for $1,800. If the job incurs new labor or material costs, the next receipt includes them in the WIP it allocates.
+
+**"Complete Job"** transfers the remaining positive WIP when it receives units. If an earlier receipt already transferred the entire balance, the next units enter stock at zero cost. They still count toward the average unit cost and have their own FIFO layer. Shipping them cannot charge the original cost a second time.
+
+Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project and jobs for non-stocked items have no early receipt. Use **"Complete Job"** for these jobs.
+
 ## Make-to-order still goes through stock
 
-A make-to-order job links to a <Term>sales order</Term> line but follows the same costing flow as a stock job. Completion receives the output into inventory, and the sales order ships it from inventory. Job completion and shipment are separate postings.
+A make-to-order job links to a <Term>sales order</Term> line and follows the same costing flow as a stock job. If you receive 15 of 20 and ship those 15, the open job still covers the remaining five. Voiding the shipment restores the 15 units and their cost to inventory. The job still has five units to receive.
+
+Suppose a customer orders 25 units. You have five in stock and start a job for 20. When you report 15 good units and receive ten, you can ship 15 from inventory. The job still covers the last ten units on the order. If you had no starting stock, you could ship only the ten you received. Acknowledging a stock warning cannot release the other five.
 
 <Callout tone="amber" badge="MTO = MTS, FOR COSTING" title="A make-to-order job receives to stock, then ships from stock.">
-Finished goods never ship directly from a job. Stock and make-to-order jobs both complete into inventory before shipment.
+Finished goods never ship directly from a job. Stock and make-to-order jobs both receive units into inventory before shipment.
 </Callout>
 
 ## Sell it
 
-When the order ships, cost leaves **inventory**, not WIP. Posting the <Term>shipment</Term> values the quantity from inventory cost layers and creates a *Sales Shipment* entry that debits <Term id="cogs">cost of goods sold</Term> and credits inventory. See the [quote-to-cash flow](/guides/order-to-cash) for the complete shipment process.
-
-Completion has already cleared the unit's WIP. COGS comes from the inventory layer, so margin uses that stock's landed cost.
+You can ship units as soon as the receipt puts them in available stock. Posting the <Term>shipment</Term> uses the item's inventory costing method. The *Sales Shipment* entry debits <Term id="cogs">cost of goods sold</Term> and credits inventory. See the [quote-to-cash flow](/guides/order-to-cash) for the complete shipment process.
 
 ## Close the job
 
@@ -50,4 +74,4 @@ Carbon does not post standard-cost variance during production or completion. Com
 
 <Divider />
 
-Job cost flows into WIP during production, into inventory at completion, into COGS at shipment, and into production variance for any residual at close. Carbon writes these journals from the first job; before the company sets up accounting they are Provisional and count in no balance.
+Carbon writes these journals from the first job. Before the company sets up accounting they are Provisional and count in no balance.

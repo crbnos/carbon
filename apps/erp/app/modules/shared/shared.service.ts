@@ -12509,6 +12509,7 @@ async function shippableJobUnits(
     companyId: string;
     jobMakeMethodId: string;
     locationId: string;
+    tracking: "Serial" | "Batch";
     limit?: number;
   }
 ) {
@@ -12518,6 +12519,12 @@ async function shippableJobUnits(
     .where("te.companyId", "=", args.companyId)
     .where(sql`te.attributes->>'Job Make Method'`, "=", args.jobMakeMethodId)
     .where("te.status", "in", shippableEntityStatuses("Sales Order"))
+    .$if(args.tracking === "Serial", (qb) =>
+      qb.where(sql<boolean>`NOT EXISTS (
+        SELECT 1 FROM util.job_receipt_holds held
+        WHERE held."companyId" = te."companyId" AND held."trackedEntityId" = te.id
+      )`)
+    )
     .where(
       sql<boolean>`(SELECT COALESCE(SUM(il.quantity), 0) FROM "itemLedger" il WHERE il."trackedEntityId" = te.id AND il."companyId" = ${args.companyId} AND il."locationId" = ${args.locationId} AND il."projectId" IS NULL) > 0`
     )
@@ -12552,9 +12559,95 @@ async function jobUnitsForShipment(
     companyId: args.companyId,
     jobMakeMethodId: jobMakeMethod.id,
     locationId: args.locationId,
+    tracking: args.tracking,
     limit: args.tracking === "Serial" ? args.quantity : 1
   });
   return units.map((unit) => unit.id);
+}
+
+// A floor report does not put units in stock. Reserve each draft's share
+// of the nettable common stock once, across all of the order's jobs. Stock
+// that predates these jobs can cover the part of the order they do not make.
+async function jobShipmentStock(
+  trx: KyselyTx,
+  companyId: string,
+  locationId: string,
+  itemIds: string[]
+) {
+  const stock = new Map(itemIds.map((id) => [id, 0]));
+  if (stock.size) {
+    const rows = await trx
+      .selectFrom("itemStockQuantities")
+      .select(["itemId", "quantityOnHand", "quantityNonNettable"])
+      .where("companyId", "=", companyId)
+      .where("locationId", "=", locationId)
+      .where("projectId", "=", "")
+      .where("itemId", "in", itemIds)
+      .execute();
+    for (const row of rows)
+      stock.set(
+        row.itemId,
+        Math.max(0, round(row.quantityOnHand - row.quantityNonNettable))
+      );
+  }
+  return stock;
+}
+
+function allocateJobStock(
+  stock: Map<string, number>,
+  itemId: string,
+  outstanding: number,
+  jobs: {
+    id: string;
+    quantity: number;
+    quantityReceivedToInventory: number;
+    quantityShipped: number | null;
+    status: string;
+  }[]
+) {
+  const quantities = new Map<string, number>();
+  if (!jobs.length || !stock.has(itemId)) return quantities;
+  const available = stock.get(itemId)!;
+  const remaining = jobs.reduce(
+    (sum, job) =>
+      sum +
+      (["Completed", "Closed"].includes(job.status)
+        ? 0
+        : Math.max(0, job.quantity - job.quantityReceivedToInventory)),
+    0
+  );
+  const received = jobs.reduce(
+    (sum, job) =>
+      sum +
+      Math.max(0, job.quantityReceivedToInventory - (job.quantityShipped ?? 0)),
+    0
+  );
+  let left = Math.max(
+    0,
+    Math.min(
+      available,
+      outstanding,
+      round(Math.max(received, outstanding - remaining))
+    )
+  );
+  stock.set(itemId, round(available - left));
+  for (const job of jobs) {
+    const qty = Math.min(
+      left,
+      Math.max(
+        0,
+        round(job.quantityReceivedToInventory - (job.quantityShipped ?? 0))
+      )
+    );
+    quantities.set(job.id, qty);
+    left = round(left - qty);
+  }
+  // The order may need more than the jobs' output. Attribute the extra
+  // draw to just one line so the same existing stock cannot ship twice.
+  const first = jobs[0];
+  if (first && left > 0)
+    quantities.set(first.id, round(quantities.get(first.id)! + left));
+  return quantities;
 }
 
 /**
@@ -12578,6 +12671,7 @@ async function addJobShipmentLine(
       quantityComplete: number | null;
       quantityShipped: number | null;
     };
+    stockQuantity?: number;
     tracking: "Serial" | "Batch" | null;
     salesOrderLine: {
       id: string;
@@ -12595,10 +12689,12 @@ async function addJobShipmentLine(
   }
 ) {
   const { companyId, userId, salesOrderLine } = args;
-  const quantityToShip = Math.max(
-    0,
-    (args.job.quantityComplete ?? 0) - (args.job.quantityShipped ?? 0)
-  );
+  const quantityToShip =
+    args.stockQuantity ??
+    Math.max(
+      0,
+      (args.job.quantityComplete ?? 0) - (args.job.quantityShipped ?? 0)
+    );
   const unitIds = args.tracking
     ? await jobUnitsForShipment(trx, {
         companyId,
@@ -16041,6 +16137,18 @@ export async function createDocument(
             }))
         });
 
+        const jobStock = await jobShipmentStock(
+          trx,
+          companyId,
+          locationId,
+          salesOrderLines.data.flatMap((line) =>
+            line.methodType === "Make to Order" &&
+            line.itemId &&
+            untrackedItemIds.has(line.itemId)
+              ? [line.itemId]
+              : []
+          )
+        );
         const skippedJobItemIds = new Set<string>();
         // Process each sales order line
         for await (const salesOrderLine of salesOrderLines.data) {
@@ -16056,13 +16164,20 @@ export async function createDocument(
           const isBatch = batchItems.has(salesOrderLine.itemId);
 
           if (salesOrderLine.methodType === "Make to Order") {
-            for await (const job of jobsBySalesOrderLine[salesOrderLine.id] ??
-              []) {
+            const jobsForLine = jobsBySalesOrderLine[salesOrderLine.id] ?? [];
+            const allocated = allocateJobStock(
+              jobStock,
+              salesOrderLine.itemId,
+              salesOrderLine.quantityToSend ?? salesOrderLine.saleQuantity,
+              jobsForLine
+            );
+            for (const job of jobsForLine) {
               const skipped = await addJobShipmentLine(trx, {
                 companyId,
                 userId,
                 locationId,
                 shipmentId,
+                stockQuantity: allocated.get(job.id),
                 job,
                 tracking: isSerial ? "Serial" : isBatch ? "Batch" : null,
                 salesOrderLine: {
@@ -16228,6 +16343,7 @@ export async function createDocument(
 
       const isSerial = item.data.itemTrackingType === "Serial";
       const isBatch = item.data.itemTrackingType === "Batch";
+      const untracked = item.data.itemTrackingType === "Inventory";
 
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
@@ -16298,12 +16414,27 @@ export async function createDocument(
           const itemId = salesOrderLine.data.itemId;
           const skippedJobItemIds = new Set<string>();
           if (itemId) {
+            const stock = await jobShipmentStock(
+              trx,
+              companyId,
+              locationId,
+              untracked ? [itemId] : []
+            );
+            const allocated = allocateJobStock(
+              stock,
+              itemId,
+              salesOrderLine.data.quantityToSend ??
+                (salesOrderLine.data.saleQuantity ?? 0) -
+                  previouslyShippedQuantity,
+              jobs.data ?? []
+            );
             for await (const job of jobs.data ?? []) {
               const skipped = await addJobShipmentLine(trx, {
                 companyId,
                 userId,
                 locationId,
                 shipmentId,
+                stockQuantity: allocated.get(job.id),
                 job,
                 tracking: isSerial ? "Serial" : isBatch ? "Batch" : null,
                 salesOrderLine: {
@@ -17193,6 +17324,7 @@ export interface COGSResult {
   unitCost: number;
   totalCost: number;
   layersConsumed: CostLayer[];
+  identified?: { trackedEntityId: string; cost: number }[];
 }
 
 export async function calculateCOGS(
@@ -17331,6 +17463,7 @@ export async function calculateCOGS(
       return {
         unitCost: quantity > 0 ? relief.totalCost / quantity : 0,
         totalCost: relief.totalCost,
+        identified: relief.identified,
         layersConsumed: relief.layersConsumed.map((layer) => ({
           costLedgerId: layer.layerId,
           quantityConsumed: layer.quantity,
@@ -18922,7 +19055,15 @@ export type AverageCostChange = {
  */
 export async function applyAverageCostChanges(
   trx: Transaction<DB>,
-  { companyId, changes }: { companyId: string; changes: AverageCostChange[] }
+  {
+    companyId,
+    changes,
+    restorePostedValue = false
+  }: {
+    companyId: string;
+    changes: AverageCostChange[];
+    restorePostedValue?: boolean;
+  }
 ): Promise<void> {
   const byItem = new Map<string, { quantity: number; value: number }>();
   for (const change of changes) {
@@ -18962,15 +19103,21 @@ export async function applyAverageCostChanges(
   const updates = averageCosts.flatMap((row) => {
     const unitCost = Number(row.unitCost ?? 0);
     const change = byItem.get(row.itemId)!;
-    const next = round(
-      movingAverageUnitCost({
-        onHand: onHandByItem.get(row.itemId) ?? 0,
-        unitCost,
-        quantity: change.quantity,
-        value: change.value
-      })
-    );
-    return equals(next, unitCost) ? [] : [{ itemId: row.itemId, next }];
+    const average = movingAverageUnitCost({
+      onHand: onHandByItem.get(row.itemId) ?? 0,
+      unitCost,
+      quantity: change.quantity,
+      value: change.value
+    });
+    // A void restores a value already posted to the ledger. As on a job
+    // receipt, keep that quotient until relief rounds the amount. Rounding
+    // 2,000 / 15 here would leave 0.00005 behind on the next shipment.
+    const next = restorePostedValue ? average : round(average);
+    // Even a sub-tolerance rate change can alter the value of a large
+    // balance. Always write a restored rate from the original posting.
+    return !restorePostedValue && equals(next, unitCost)
+      ? []
+      : [{ itemId: row.itemId, next }];
   });
   if (updates.length === 0) return;
 

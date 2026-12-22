@@ -1324,6 +1324,97 @@ export const completeJob = defineServiceFn({
 });
 
 /**
+ * Receive a job's finished units to inventory and leave the job open.
+ *
+ * @remarks
+ * `quantityComplete` is CUMULATIVE, as it is for `completeJob`: the total the
+ * job has received after this call. `receive_finished_job_output` receives the
+ * difference from what was already received, so a repeated call at the same
+ * quantity receives nothing. The job keeps its status, its operations, its
+ * running timers, its picked material and its kanban; completing it later
+ * receives only what is left.
+ *
+ * It receives finished output only. A serial job gives the serials its final
+ * operations name, in receipt order, less those a quality issue holds; an
+ * untracked job gives the good quantity its final operations report. It
+ * refuses more than that, a job that is not Ready, In Progress or Paused, and
+ * a batch-tracked, Make to Asset, consume-to-project or non-stocked job: those
+ * are received by `completeJob`. When the company requires tracked materials
+ * issued, it refuses while a serial or batch material is issued short of its
+ * share of `quantityComplete`.
+ *
+ * `expectedReceiptPreview` and `expectedUnitIds` are the dialog's snapshot:
+ * the `earlyReceiptPreview` of `getJobReceiptPreview`, not the
+ * `receiptPreview` that `completeJob` confirms, and the finished serials the
+ * dialog showed. The call is refused when the job changed after it was taken:
+ * a hold, another receipt, a floor report or a unit sent to rework.
+ *
+ * @mcp
+ */
+export const receiveJobOutput = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    expectedUnitIds: z.array(z.string()).optional(),
+    expectedReceiptPreview: z.string().optional(),
+    quantityComplete: z.number().min(0),
+    locationId: z.string().optional(),
+    storageUnitId: z.string().optional()
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(
+    ctx,
+    {
+      jobId,
+      quantityComplete,
+      locationId,
+      storageUnitId,
+      expectedUnitIds,
+      expectedReceiptPreview
+    }
+  ) {
+    const companyId = ctx.company.id;
+
+    const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
+      companyId,
+      jobId,
+      quantityComplete
+    });
+    if (scans.message) {
+      return scans.error
+        ? new InternalError({ message: scans.message, cause: scans.error })
+        : new RuleError({ message: scans.message });
+    }
+
+    const previewed =
+      expectedReceiptPreview !== undefined || expectedUnitIds !== undefined;
+    const rpc = await ctx.asCaller.supabase.rpc("receive_finished_job_output", {
+      p_job_id: jobId,
+      p_quantity_complete: quantityComplete,
+      p_company_id: companyId,
+      p_user_id: ctx.auditUserId,
+      p_expected_preview: expectedReceiptPreview,
+      p_expected_unit_ids: expectedUnitIds,
+      p_storage_unit_id: storageUnitId,
+      p_location_id: locationId
+    });
+    if (rpc.error) {
+      return new RuleError({
+        message:
+          previewed && classify(rpc.error)?.kind === "contention"
+            ? "The finished units available for this receipt changed. Reopen the Receive finished units dialog and review the units."
+            : rpc.error.message || "Failed to receive finished units",
+        cause: rpc.error
+      });
+    }
+
+    // The job is still open: its picked material stays picked and no
+    // completion is counted. completeJob does both when the job completes.
+    return { jobId };
+  }
+});
+
+/**
  * Release a batch's Draft / Planned member jobs.
  *
  * @remarks
@@ -2157,8 +2248,8 @@ export const deleteJobs = defineServiceFn({
  * Change the item that jobs make and pull their method again from it.
  *
  * @remarks
- * Refused when any job is locked or its method has production, a supplier
- * invoice or a picking list recorded against it, and for a Make to Asset job when the new
+ * Refused when any job is locked, has received output or has production, a supplier
+ * invoice or a picking list recorded against its method, and for a Make to Asset job when the new
  * item cannot complete to the asset (`makeToAssetItemError`, judged at the
  * item's lot size when it has one). Then each job takes the item's unit of
  * measure and model, its lot size as the quantity (when it has one) and the
@@ -2177,17 +2268,14 @@ export const setJobItem = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const jobs = await service.readUnlockedJobs(ctx, ids);
     if (isServiceError(jobs)) return jobs;
-    const refused = await service.jobMethodReplacementRefusal(
-      ctx,
-      { jobIds: ids },
-      { billOfMaterial: true, billOfProcess: true }
-    );
-    if (refused) return refused;
+    if (jobs.length !== new Set(ids).size)
+      return new NotFoundError({ message: "Job not found" });
+    const jobIds = jobs.map((job) => job.id);
 
     const [item, manufacturing] = await Promise.all([
       client
         .from("item")
-        .select("unitOfMeasureCode, modelUploadId, itemTrackingType")
+        .select("id, unitOfMeasureCode, modelUploadId, itemTrackingType")
         .eq("id", itemId)
         .eq("companyId", companyId)
         .maybeSingle(),
@@ -2216,36 +2304,24 @@ export const setJobItem = defineServiceFn({
       if (itemError) return new RuleError({ message: itemError });
     }
 
-    const updatedAt = datetime.timestamp();
-    const [itemUpdate, makeMethodUpdate] = await Promise.all([
-      client
-        .from("job")
-        .update({
-          itemId,
-          unitOfMeasureCode: item.data.unitOfMeasureCode ?? "EA",
-          quantity: lotSize === 0 ? undefined : lotSize,
-          modelUploadId: item.data.modelUploadId ?? null,
-          scrapQuantity: scrapAllowance(
-            lotSize,
-            manufacturing.data?.scrapPercentage ?? 0
-          ),
-          updatedBy: userId,
-          updatedAt
-        })
-        .in("id", ids)
-        .eq("companyId", companyId),
-      client
-        .from("jobMakeMethod")
-        .update({ itemId, updatedBy: userId, updatedAt })
-        .in("jobId", ids)
-        .is("parentMaterialId", null)
-        .eq("companyId", companyId)
-    ]);
-    const failed = itemUpdate.error ?? makeMethodUpdate.error;
-    if (failed)
-      return new InternalError({ message: failed.message, cause: failed });
+    const refused = await service.updateJob(
+      ctx,
+      jobIds,
+      {
+        itemId: item.data.id,
+        unitOfMeasureCode: item.data.unitOfMeasureCode ?? "EA",
+        quantity: lotSize === 0 ? undefined : lotSize,
+        modelUploadId: item.data.modelUploadId ?? null,
+        scrapQuantity: scrapAllowance(
+          lotSize,
+          manufacturing.data?.scrapPercentage ?? 0
+        )
+      },
+      { replaceMethod: true }
+    );
+    if (refused) return refused;
 
-    for (const id of ids) {
+    for (const id of jobIds) {
       const method = await service.upsertJobMethod(
         ctx.asSystem.supabase,
         ctx.asSystem.pg,
@@ -2607,7 +2683,8 @@ export const setJobChargeNumber = defineServiceFn({
  * @remarks
  * Refused when any job is locked. A field left out is unchanged; null clears
  * the customer, storage unit or start date. The job number, location and
- * unit of measure cannot be cleared. Nothing is recalculated or rescheduled.
+ * unit of measure cannot be cleared. A move clears the old storage unit unless
+ * a new one at the destination is supplied. Nothing is recalculated or rescheduled.
  *
  * @mcp
  */
@@ -2627,30 +2704,18 @@ export const setJobFields = defineServiceFn({
     const jobs = await service.readUnlockedJobs(ctx, ids);
     if (isServiceError(jobs)) return jobs;
 
-    // An empty value clears a column; a field left out stays out of the
-    // JSON body, so its column keeps its value.
+    if (jobs.length !== new Set(ids).size)
+      return new NotFoundError({ message: "Job not found" });
+    // An empty value clears a column. An omitted field stays unchanged.
     const cleared = (value: string | null | undefined) =>
       value === undefined ? undefined : value || null;
-    const update = await ctx.asCaller.supabase
-      .from("job")
-      .update({
-        customerId: cleared(fields.customerId),
-        jobId: fields.jobId,
-        locationId: fields.locationId,
-        storageUnitId: cleared(fields.storageUnitId),
-        startDate: cleared(fields.startDate),
-        unitOfMeasureCode: fields.unitOfMeasureCode,
-        updatedBy: ctx.auditUserId,
-        updatedAt: datetime.timestamp()
-      })
-      .in("id", ids)
-      .eq("companyId", ctx.company.id);
-    if (update.error) {
-      return new InternalError({
-        message: update.error.message,
-        cause: update.error
-      });
-    }
+    const refused = await service.updateJob(ctx, ids, {
+      ...fields,
+      customerId: cleared(fields.customerId),
+      storageUnitId: cleared(fields.storageUnitId),
+      startDate: cleared(fields.startDate)
+    });
+    if (refused) return refused;
     return { ids };
   }
 });
@@ -2664,8 +2729,10 @@ const customFieldsInput = z
  * Save a job's item, quantities, dates, deadline, location, unit of measure, customer, model and Make to Asset target.
  *
  * @remarks
- * Refused when the job is locked. The asset class or asset must be this
- * company's, and the item must be able to complete to it
+ * Refused when the job is locked. Changing the finished item also requires
+ * that the job has no receipts and its method can still be replaced.
+ * The asset class or asset must belong to this company, and the item
+ * must be able to complete to it
  * (`makeToAssetItemError`). The charge number is checked as in `createJob`. A
  * job that consumes to its project is checked against the project's budget:
  * its new amount is quantity × the item's unit cost less the job's cost
@@ -2692,6 +2759,7 @@ export const updateJobDetails = defineServiceFn({
       return new NotFoundError({ message: "Job not found" });
 
     const owned = await service.requireOwnRecords(ctx, [
+      ["item", job.itemId, "item"],
       ["fixedAssetClass", job.fixedAssetClassId, "fixed asset class"],
       ["fixedAsset", job.fixedAssetId, "fixed asset"]
     ]);
@@ -2721,9 +2789,7 @@ export const updateJobDetails = defineServiceFn({
     const budget = await service.jobBudgetCheck(ctx, { ...job, jobId: id });
     if (budget.refusal) return budget.refusal;
 
-    const result = await service.updateJob(ctx.asCaller.supabase, {
-      id,
-      companyId,
+    const refused = await service.updateJob(ctx, [id], {
       quantity: job.quantity,
       scrapQuantity: job.scrapQuantity,
       itemId: job.itemId,
@@ -2740,15 +2806,9 @@ export const updateJobDetails = defineServiceFn({
       projectElementId: job.projectElementId || null,
       consumeToProject: job.consumeToProject,
       receiveToProjectStock: job.receiveToProjectStock,
-      ...(customFields && { customFields }),
-      updatedBy: userId
+      ...(customFields && { customFields })
     });
-    if (result.error) {
-      return new InternalError({
-        message: "Failed to update job",
-        cause: result.error
-      });
-    }
+    if (refused) return refused;
 
     const recalculate = await service.recalculateJobRequirements(
       ctx.asSystem.supabase,

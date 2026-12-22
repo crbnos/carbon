@@ -4167,6 +4167,9 @@ msgstr "所有用户"
 msgid "All Work Centers"
 msgstr "所有工作中心"
 
+msgid "Allocate job costs proportionally"
+msgstr "按比例分摊工单成本"
+
 msgid "Allocated"
 msgstr "已分配"
 
@@ -4330,6 +4333,9 @@ msgstr "在公司设置会计之前自动生成的凭证：它记录了文件的
 
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "您在画布上构建的自动化：一个触发器，然后是检查条件、查找记录和执行操作的步骤——通知某人、创建或更新记录或调用外部URL。"
+
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "较早的收货记录是在单件具有序列号之前登记的，因此无法将已完成的成品与之匹配。请完成工单，以收取其余数量。"
 
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "标记为业务组件 (R&D) 的单位，用于 R&D 税收报告。它包含自身成本和其下的单位成本，直到下一个业务组件。"
@@ -9296,6 +9302,9 @@ msgstr "修正数量"
 msgid "Correct Stock Movement"
 msgstr "修正库存移动"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "请更正末道工序上已完成的数量或序列号，然后再次打开此对话框。"
+
 msgid "Corrected Quantity"
 msgstr "已修正数量"
 
@@ -9503,6 +9512,9 @@ msgstr "无法加载不计入MRP的存储单元。部分标记可能缺失。"
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "无法加载收货预览。请重新打开“完成”对话框后重试。"
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "无法加载收货预览。请再次打开“收取成品”对话框后重试。"
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "无法加载在 {workCenterName} 上运行的内容。"
@@ -14826,6 +14838,9 @@ msgstr "成品"
 
 msgid "Finished Goods (default)"
 msgstr "成品（默认）"
+
+msgid "Finished units received"
+msgstr "已收取成品"
 
 msgid "finishes"
 msgstr "在常规MACRS计划开始之前采取的第一年额外扣除。"
@@ -21511,6 +21526,9 @@ msgstr "无检查结果"
 msgid "No finished operations with clocked time in this range"
 msgstr "此时间范围内没有已完成且有工时记录的工序"
 
+msgid "No finished units ready to receive"
+msgstr "没有可收取的就绪成品"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "在结转日期之前没有获取固定资产"
 
@@ -22775,6 +22793,9 @@ msgstr "在控制账户上，Carbon从其自有的未结物料、库存管理和
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "在转移看板上，指目标存储单元的最小数量。当现有库存加上未完成的入库调拨降至此水位以下时，Carbon 会创建一个已下达的库存调拨，调拨数量为看板数量。"
 
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "在未结工单中，“收取成品”会将当前在制品成本的一部分转入库存。例如，剩余 4 件中收货 3 件，就会转入 75% 的成本。关闭此选项后，每次收货都会转入当时的全部在制品成本。"
+
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "在转换日，按顺序完成下列检查清单。验收测试来自您范围内的要求。支持详情见下方。"
 
@@ -23024,6 +23045,9 @@ msgstr "仅具有{processName}技能的员工可以被安排和运行此工艺"
 
 msgid "Only empty, open periods can be deleted."
 msgstr "仅可删除空的、未结会计期间。"
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "工单保持未结状态时，只能收取在末道工序报告的合格产出。请先报工，或使用“完成”来结束工单。"
 
 msgid "Only if it differs from the customer name"
 msgstr "仅当与客户名称不同时"
@@ -26256,6 +26280,9 @@ msgstr "第 {lineNumber} 行的贷记数量"
 msgid "Quantity to pick of {0}"
 msgstr "{0} 的待拣数量"
 
+msgid "Quantity to Receive"
+msgstr "待收货数量"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "{itemReadableId} 的退货数量"
 
@@ -26576,6 +26603,9 @@ msgstr "可完工"
 msgid "ready to keep or revert"
 msgstr "就绪保存或恢复"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "就绪待收货数量：{readyQuantity}。已收货数量：{receivedQuantity}，工单数量：{jobQuantity}。"
+
 msgid "Ready: due to pay"
 msgstr "就绪：已到期，待付款"
 
@@ -26723,6 +26753,12 @@ msgstr "将{0}收货至库存管理"
 
 msgid "Receive against a PO and update inventory"
 msgstr "根据采购订单收货并更新库存管理"
+
+msgid "Receive finished units"
+msgstr "收取成品"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "将成品收入库存。工单及其工序保持未结状态。"
 
 msgid "Receive Payment"
 msgstr "收取付款"
@@ -30284,6 +30320,9 @@ msgstr "序列追踪"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "按序列号跟踪的工单必须以整数单位完成。"
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "按序列号跟踪的工单必须以整件收货。"
 
 msgid "Serial/Batch #"
 msgstr "序列号/批次 #"
@@ -34181,6 +34220,9 @@ msgstr "原始模型文件不再可用"
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "将货物从库存发出给客户的出库过账凭证,在此过程中过账COGS。"
 
+msgid "The output of this job is received when the job is completed."
+msgstr "本工单的产出将在工单完成时收货。"
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "执行此工艺的外部供应商；每个供应商在供应商工艺表单上获得一行定价和交期输入。"
 
@@ -34491,6 +34533,9 @@ msgstr "选定的类别"
 
 msgid "The serial numbers were applied"
 msgstr "序列号已应用"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "末道工序的序列号记录与其数量不符"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "收据过账后将创建服务工单。"
@@ -35246,6 +35291,9 @@ msgstr "此项目没有在建资产。"
 
 msgid "this purchase order"
 msgstr "此采购订单"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "该数量已收货。完成工单不会再收货任何数量。"
 
 msgid "This Quarter"
 msgstr "本季度"
@@ -36986,6 +37034,9 @@ msgstr "在此步骤中使用完成的子装配体"
 
 msgid "Use As Is on every part"
 msgstr "每个零件均让步使用"
+
+msgid "Use Complete for this job"
+msgstr "请对此工单使用“完成”"
 
 msgid "Use console mode"
 msgstr "使用控制台模式"
