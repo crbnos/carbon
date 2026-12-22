@@ -320,6 +320,12 @@ msgstr "{serialNumber} jest wstrzymana"
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} zgłosiło zapotrzebowanie na to. Nic nie zostanie dostarczone, a żądanie zniknie z tablicy."
 
+msgid "{stationName} has no console PIN to exit with. An admin can set one in <0>Users › Accounts</0>."
+msgstr "{stationName} nie ma kodu PIN konsoli, którym można by wyjść. Administrator może go ustawić w <0>Użytkownicy › Konta</0>."
+
+msgid "{total} for {units}"
+msgstr "{total} za {units}"
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} w zapasie, bez pojemnika"
 
@@ -332,6 +338,9 @@ msgstr "+{hidden} więcej"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} więcej"
+
+msgid "×{quantity} per unit"
+msgstr "×{quantity} za sztukę"
 
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
@@ -582,8 +591,26 @@ msgstr "Wygląd"
 msgid "Apply link"
 msgstr "Zastosuj link"
 
+msgid "Approval needed"
+msgstr "Wymagane zatwierdzenie"
+
 msgid "Approvals"
 msgstr "Zatwierdzenia"
+
+msgid "Approve and Complete"
+msgstr "Zatwierdź i zakończ"
+
+msgid "Approve and Log Scrap"
+msgstr "Zatwierdź i zarejestruj braki"
+
+msgid "Approve and Record Partial"
+msgstr "Zatwierdź i zapisz częściowe wykonanie"
+
+msgid "Approve and Reject Lot"
+msgstr "Zatwierdź i odrzuć partię"
+
+msgid "Approve and Scrap"
+msgstr "Zatwierdź i oznacz jako braki"
 
 msgid "AQL"
 msgstr "AQL"
@@ -1065,6 +1092,9 @@ msgstr "Łączenie"
 msgid "Console Mode"
 msgstr "Tryb konsoli"
 
+msgid "Console mode was not changed"
+msgstr "Tryb konsoli nie został zmieniony"
+
 msgid "Consumed"
 msgstr "Zużyte"
 
@@ -1135,6 +1165,9 @@ msgstr "Kod kraju"
 
 msgid "Coverage"
 msgstr "Zasięg"
+
+msgid "Create"
+msgstr "Utwórz"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1405,23 +1438,30 @@ msgstr "Puste stanowiska robocze"
 msgid "End Operations"
 msgstr "Zakończ operacje"
 
-msgid "Enter a value"
-msgstr "Wpisz wartość"
 msgid "Enter a reason below to record the override."
 msgstr "Wpisz poniżej powód, aby zarejestrować nadpisanie."
+
+msgid "Enter a value"
+msgstr "Wpisz wartość"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Wpisz wartość każdego zlecenia produkcyjnego lub wypełnij wszystkie zlecenia jednocześnie z pierwszego wiersza. Puste wiersze są pomijane."
 
-#. placeholder {0}: selectedPerson.name
+#. placeholder {0}: approver.name
 msgid "Enter PIN for {0}"
 msgstr "Wprowadź PIN dla {0}"
+
+msgid "Enter PIN for {selectedName}"
+msgstr "Wpisz kod PIN dla: {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Wprowadź 6-cyfrowy kod z aplikacji uwierzytelniającej"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Wpisz 6-cyfrowy kod z twojej aplikacji autoryzacyjnej, aby wznowić."
+
+msgid "Enter the PIN for {selectedName} to exit console mode"
+msgstr "Wpisz kod PIN użytkownika {selectedName}, aby wyjść z trybu konsoli"
 
 msgid "Error"
 msgstr "Błąd"
@@ -1630,6 +1670,12 @@ msgstr "Wolne"
 
 msgid "From kit"
 msgstr "Z zestawu"
+
+msgid "From kit {kit}"
+msgstr "Z zestawu {kit}"
+
+msgid "From kit {kit}, issued at Op {op}"
+msgstr "Z zestawu {kit}, wydano w operacji {op}"
 
 msgid "From kit {kitReadableId}"
 msgstr "Z zestawu {kitReadableId}"
@@ -2309,6 +2355,9 @@ msgstr "Brak aktywnych operacji"
 msgid "No active work centers at this location."
 msgstr "Brak czynnych stanowisk roboczych w tej lokalizacji."
 
+msgid "No approver available"
+msgstr "Brak dostępnego zatwierdzającego"
+
 msgid "No assigned operations"
 msgstr "Brak przypisanych operacji"
 
@@ -2418,10 +2467,14 @@ msgstr "Brak przypisanych materiałów"
 msgid "No materials on this batch."
 msgstr "Brak materiałów w tej partii produkcyjnej."
 
-msgid "No notes on this operation yet."
-msgstr "Brak notatek do tej operacji."
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "Nie udostępniono Ci żadnych ekranów MES. Poproś administratora o dostęp."
+
+msgid "No notes on this operation yet."
+msgstr "Brak notatek do tej operacji."
+
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Nikt, kto może zatwierdzić te braki, nie ma kodu PIN konsoli. Poproś administratora o ustawienie kodu dla zatwierdzającego."
 
 msgid "No open inspections"
 msgstr "Brak otwartych kontroli"
@@ -2799,6 +2852,12 @@ msgstr "Operator"
 msgid "Operator Performed"
 msgstr "Wykonane przez operatora"
 
+msgid "Operators will pin in here with their own PIN."
+msgstr "Operatorzy zalogują się tutaj swoim kodem PIN."
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "Operatorzy zalogują się tutaj swoim kodem PIN. Aby później wyjść z trybu konsoli, wpisz swój kod PIN konsoli."
+
 msgid "Optional"
 msgstr "Opcjonalnie"
 
@@ -3019,6 +3078,12 @@ msgstr "kompletacja zamiast {substitutedFrom}, artykułu w zleceniu produkcyjnym
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "kompletacja zamiast {substitutedFrom}, artykułu w zleceniu produkcyjnym, dla {substitutedAssemblies} montaży"
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Pin in to continue."
+msgstr "Zaloguj się kodem PIN, aby kontynuować."
 
 msgid "Pin or unpin"
 msgstr "Przypnij lub odepnij"
@@ -3476,6 +3541,7 @@ msgstr "Zapisywanie {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "Zapisywanie odczytów…"
+
 msgid "Say who gets the replacement"
 msgstr "Wskaż, kto otrzyma zamiennik"
 
@@ -3817,6 +3883,9 @@ msgstr "Ustaw {typed}"
 msgid "Set Clock Out"
 msgstr "Ustaw zakończenie pracy"
 
+msgid "Set one in Users › Accounts"
+msgstr "Ustaw go w Użytkownicy › Konta"
+
 msgid "Set rates"
 msgstr "Ustaw stawki"
 
@@ -3917,6 +3986,9 @@ msgstr "Wyloguj się"
 msgid "Sign out instead"
 msgstr "Zamiast tego wyloguj się"
 
+msgid "Sign out of this terminal"
+msgstr "Wyloguj się z tego terminala"
+
 msgid "Sign-in code"
 msgstr "Kod logowania"
 
@@ -3996,26 +4068,17 @@ msgstr "Rozpocznij korektę"
 msgid "Start Job"
 msgstr "Rozpocznij zlecenie"
 
-msgid "Start or pause the operation"
-msgstr "Uruchom lub wstrzymaj operację"
-
 msgid "Start Labor"
 msgstr "Rozpocznij robociznę"
 
 msgid "Start Machine"
 msgstr "Rozpocznij pracę maszyny"
 
-msgid "Start maintenance"
-msgstr "Rozpocznij utrzymanie ruchu"
-
 msgid "Start or pause the operation"
 msgstr "Uruchom lub wstrzymaj operację"
 
 msgid "Start Setup"
 msgstr "Rozpocznij ustawienie"
-
-msgid "Start work"
-msgstr "Rozpocznij pracę"
 
 msgid "Starting camera"
 msgstr "Uruchamianie kamery"
@@ -4055,17 +4118,11 @@ msgstr "Krok {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "krok {stepNumber}: {0}"
 
-msgid "Step {steps}"
-msgstr "Krok {steps}"
-
 msgid "Step Records"
 msgstr "Rekordy Kroków"
 
 msgid "Steps"
 msgstr "Kroki"
-
-msgid "Steps {steps}"
-msgstr "Kroki {steps}"
 
 msgid "Steps are missing"
 msgstr "Brakuje kroków"
@@ -4279,6 +4336,12 @@ msgstr "Wynik pojawi się tutaj zaraz po zapisaniu."
 msgid "The serial lookup failed. Try again."
 msgstr "Wyszukiwanie numeru seryjnego nie powiodło się. Spróbuj ponownie."
 
+msgid "the station account"
+msgstr "konto stanowiska"
+
+msgid "The station account"
+msgstr "Konto stanowiska"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Czasomierz i zakończenie są wspólne dla wszystkich {0} zleceń produkcyjnych. Kroki, materiały i pliki tutaj należą do tego zlecenia produkcyjnego."
@@ -4410,6 +4473,9 @@ msgstr "Ta próbka została usunięta"
 msgid "This sample's part was removed."
 msgstr "Część tej próbki została usunięta."
 
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Te braki są warte około <0>{value}</0> w materiale. Zatwierdzający musi wpisać swój kod PIN, zanim zostaną zapisane."
+
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "To zatrzymuje Twój zegar i zaksięguje czas zlecenia. Zlecenie nie może się już zmienić."
 
@@ -4540,6 +4606,12 @@ msgstr "Przewodnik"
 
 msgid "Try again"
 msgstr "Spróbuj ponownie"
+
+msgid "Turn on console mode"
+msgstr "Włącz tryb konsoli"
+
+msgid "Turn on console mode?"
+msgstr "Włączyć tryb konsoli?"
 
 msgid "Two-factor authentication"
 msgstr "Uwierzytelnianie dwuskładnikowe"
@@ -4692,8 +4764,20 @@ msgstr "Użyj innego konta"
 msgid "Used {0} of {1}"
 msgstr "Użyto {0} z {1}"
 
+msgid "Used at step {steps}: {quantity}"
+msgstr "Użyto w kroku {steps}: {quantity}"
+
+msgid "Used at steps"
+msgstr "Użyto w krokach"
+
+msgid "Used at steps {steps}: {quantity}"
+msgstr "Użyto w krokach {steps}: {quantity}"
+
 msgid "Used automatically at completion"
 msgstr "Używane automatycznie przy zakończeniu"
+
+msgid "Used here: {quantity}"
+msgstr "Użyto tutaj: {quantity}"
 
 #. placeholder {0}: subAssemblyNumber(headerId)
 #. placeholder {1}: subAssemblyTitle(headerId)
@@ -4708,12 +4792,6 @@ msgstr "Weryfikacja nie powiodła się"
 
 msgid "Verify"
 msgstr "Zweryfikuj"
-
-msgid "via Kit {kit}"
-msgstr "przez zestaw {kit}"
-
-msgid "via Kit {kit} (issued at op {op})"
-msgstr "przez zestaw {kit} (wydano w operacji {op})"
 
 msgid "View"
 msgstr "Wyświetl"
@@ -4790,6 +4868,9 @@ msgstr "Zygzak"
 msgid "WIP"
 msgstr "Produkcja w toku"
 
+msgid "Without one, signing out is the only way to leave console mode."
+msgstr "Bez niego jedyną drogą wyjścia z trybu konsoli jest wylogowanie."
+
 msgid "Work"
 msgstr "Praca"
 
@@ -4831,6 +4912,18 @@ msgstr "Nie masz uprawnień do zmiany tego rekordu, lub już nie istnieje."
 
 msgid "You don't have the {processName} ability"
 msgstr "Nie masz umiejętności {processName}"
+
+msgid "You have no console PIN"
+msgstr "Nie masz kodu PIN konsoli"
+
+msgid "You need {pageList}"
+msgstr "Wymagane: {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Potrzebujesz dostępu do {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Potrzebujesz dostępu do {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Pracujesz od {hoursElapsed} godzin. Zapomniałeś o zakończeniu pracy?"

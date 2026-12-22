@@ -320,6 +320,12 @@ msgstr "{serialNumber} 已搁置"
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} 提出了此需求。不会送料，该请求将从看板中移除。"
 
+msgid "{stationName} has no console PIN to exit with. An admin can set one in <0>Users › Accounts</0>."
+msgstr "{stationName} 没有可用于退出的控制台 PIN。管理员可以在 <0>用户 › 账户</0> 中设置。"
+
+msgid "{total} for {units}"
+msgstr "{units} 的 {total}"
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
 
@@ -332,6 +338,9 @@ msgstr "另有 {hidden} 项"
 
 msgid "+{overflow} more"
 msgstr "还有 +{overflow} 个"
+
+msgid "×{quantity} per unit"
+msgstr "每件 ×{quantity}"
 
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
@@ -582,8 +591,26 @@ msgstr "外观"
 msgid "Apply link"
 msgstr "应用链接"
 
+msgid "Approval needed"
+msgstr "需要审批"
+
 msgid "Approvals"
 msgstr "审批"
+
+msgid "Approve and Complete"
+msgstr "审批并完成"
+
+msgid "Approve and Log Scrap"
+msgstr "审批并记录报废"
+
+msgid "Approve and Record Partial"
+msgstr "审批并记录部分完成"
+
+msgid "Approve and Reject Lot"
+msgstr "审批并拒绝批次"
+
+msgid "Approve and Scrap"
+msgstr "审批并报废"
 
 msgid "AQL"
 msgstr "AQL"
@@ -1065,6 +1092,9 @@ msgstr "连接中"
 msgid "Console Mode"
 msgstr "控制台模式"
 
+msgid "Console mode was not changed"
+msgstr "控制台模式未更改"
+
 msgid "Consumed"
 msgstr "已消耗"
 
@@ -1135,6 +1165,9 @@ msgstr "国家代码"
 
 msgid "Coverage"
 msgstr "覆盖范围"
+
+msgid "Create"
+msgstr "创建"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1405,23 +1438,30 @@ msgstr "空的工作中心"
 msgid "End Operations"
 msgstr "结束工序"
 
-msgid "Enter a value"
-msgstr "输入数值"
 msgid "Enter a reason below to record the override."
 msgstr "请在下方输入原因以记录覆盖。"
+
+msgid "Enter a value"
+msgstr "输入数值"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "为每个工单输入值，或从第一行同时填充所有工单。空行将被跳过。"
 
-#. placeholder {0}: selectedPerson.name
+#. placeholder {0}: approver.name
 msgid "Enter PIN for {0}"
 msgstr "输入 {0} 的 PIN 码"
+
+msgid "Enter PIN for {selectedName}"
+msgstr "输入 {selectedName} 的 PIN"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "输入您的身份验证器应用中的6位代码"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "请输入身份验证器应用中的 6 位代码以继续。"
+
+msgid "Enter the PIN for {selectedName} to exit console mode"
+msgstr "输入 {selectedName} 的 PIN 以退出控制台模式"
 
 msgid "Error"
 msgstr "错误"
@@ -1630,6 +1670,12 @@ msgstr "空闲"
 
 msgid "From kit"
 msgstr "来自套件"
+
+msgid "From kit {kit}"
+msgstr "来自套件 {kit}"
+
+msgid "From kit {kit}, issued at Op {op}"
+msgstr "来自套件 {kit}，在工序 {op} 发料"
 
 msgid "From kit {kitReadableId}"
 msgstr "来自套件 {kitReadableId}"
@@ -2309,6 +2355,9 @@ msgstr "没有启用的工序"
 msgid "No active work centers at this location."
 msgstr "此地点没有启用的工作中心。"
 
+msgid "No approver available"
+msgstr "没有可用的审批人"
+
 msgid "No assigned operations"
 msgstr "无已分配工序"
 
@@ -2418,10 +2467,14 @@ msgstr "未分配物料"
 msgid "No materials on this batch."
 msgstr "此生产批次上没有物料。"
 
-msgid "No notes on this operation yet."
-msgstr "此工序暂无备注。"
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "没有与您共享的 MES 屏幕。请向管理员申请访问权限。"
+
+msgid "No notes on this operation yet."
+msgstr "此工序暂无备注。"
+
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "能审批此报废的人员都没有控制台 PIN。请让管理员为审批人设置一个。"
 
 msgid "No open inspections"
 msgstr "没有未结的检验"
@@ -2799,6 +2852,12 @@ msgstr "操作员"
 msgid "Operator Performed"
 msgstr "操作员执行"
 
+msgid "Operators will pin in here with their own PIN."
+msgstr "操作员将在此使用各自的 PIN 登录。"
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "操作员将在此使用各自的 PIN 登录。之后要退出控制台模式，请输入你的控制台 PIN。"
+
 msgid "Optional"
 msgstr "可选"
 
@@ -3019,6 +3078,12 @@ msgstr "拣货替代{substitutedFrom}（工单上的物料）"
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "拣货替代{substitutedFrom}（工单上的物料），{substitutedAssemblies}个装配"
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Pin in to continue."
+msgstr "输入 PIN 以继续。"
 
 msgid "Pin or unpin"
 msgstr "固定或取消固定"
@@ -3476,6 +3541,7 @@ msgstr "正在保存 {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "正在保存读数…"
+
 msgid "Say who gets the replacement"
 msgstr "选择由谁领取替换件"
 
@@ -3817,6 +3883,9 @@ msgstr "设置 {typed}"
 msgid "Set Clock Out"
 msgstr "设置收工"
 
+msgid "Set one in Users › Accounts"
+msgstr "请在 用户 › 账户 中设置"
+
 msgid "Set rates"
 msgstr "设置费率"
 
@@ -3917,6 +3986,9 @@ msgstr "退出登录"
 msgid "Sign out instead"
 msgstr "改为登出"
 
+msgid "Sign out of this terminal"
+msgstr "退出此终端"
+
 msgid "Sign-in code"
 msgstr "登录代码"
 
@@ -3996,26 +4068,17 @@ msgstr "开始纠正"
 msgid "Start Job"
 msgstr "开始工单"
 
-msgid "Start or pause the operation"
-msgstr "开始或暂停工序"
-
 msgid "Start Labor"
 msgstr "开始人工"
 
 msgid "Start Machine"
 msgstr "开始机器"
 
-msgid "Start maintenance"
-msgstr "开始维护"
-
 msgid "Start or pause the operation"
 msgstr "开始或暂停工序"
 
 msgid "Start Setup"
 msgstr "开始换型"
-
-msgid "Start work"
-msgstr "开工"
 
 msgid "Starting camera"
 msgstr "正在启动摄像头"
@@ -4055,17 +4118,11 @@ msgstr "步骤 {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "步骤 {stepNumber}：{0}"
 
-msgid "Step {steps}"
-msgstr "步骤 {steps}"
-
 msgid "Step Records"
 msgstr "步骤记录"
 
 msgid "Steps"
 msgstr "步骤"
-
-msgid "Steps {steps}"
-msgstr "步骤 {steps}"
 
 msgid "Steps are missing"
 msgstr "缺少步骤"
@@ -4279,6 +4336,12 @@ msgstr "记录后结果将显示在此处。"
 msgid "The serial lookup failed. Try again."
 msgstr "序列号查询失败，请重试。"
 
+msgid "the station account"
+msgstr "工位账户"
+
+msgid "The station account"
+msgstr "工位账户"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "计时器和完成状态由所有 {0} 个工单共享。此处的步骤、物料和文件属于此工单。"
@@ -4410,6 +4473,9 @@ msgstr "此样本已被删除"
 msgid "This sample's part was removed."
 msgstr "此样本所属零件已被删除。"
 
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "此报废物料价值约为 <0>{value}</0>。记录前，审批人必须输入其 PIN。"
+
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "这将停止您的时钟并过账工单的时间。工单不再能更改。"
 
@@ -4540,6 +4606,12 @@ msgstr "流转卡"
 
 msgid "Try again"
 msgstr "重试"
+
+msgid "Turn on console mode"
+msgstr "开启控制台模式"
+
+msgid "Turn on console mode?"
+msgstr "开启控制台模式？"
 
 msgid "Two-factor authentication"
 msgstr "双因素认证"
@@ -4692,8 +4764,20 @@ msgstr "使用不同的帐户"
 msgid "Used {0} of {1}"
 msgstr "已使用 {0} / {1}"
 
+msgid "Used at step {steps}: {quantity}"
+msgstr "用于步骤 {steps}：{quantity}"
+
+msgid "Used at steps"
+msgstr "用于步骤"
+
+msgid "Used at steps {steps}: {quantity}"
+msgstr "用于步骤 {steps}：{quantity}"
+
 msgid "Used automatically at completion"
 msgstr "在完成时自动使用"
+
+msgid "Used here: {quantity}"
+msgstr "此处用量：{quantity}"
 
 #. placeholder {0}: subAssemblyNumber(headerId)
 #. placeholder {1}: subAssemblyTitle(headerId)
@@ -4708,12 +4792,6 @@ msgstr "验证失败"
 
 msgid "Verify"
 msgstr "验证"
-
-msgid "via Kit {kit}"
-msgstr "经由套件 {kit}"
-
-msgid "via Kit {kit} (issued at op {op})"
-msgstr "经由套件 {kit}（在工序 {op} 发料）"
 
 msgid "View"
 msgstr "查看"
@@ -4790,6 +4868,9 @@ msgstr "蛇形"
 msgid "WIP"
 msgstr "在制品"
 
+msgid "Without one, signing out is the only way to leave console mode."
+msgstr "没有 PIN 的话，退出登录是离开控制台模式的唯一方式。"
+
 msgid "Work"
 msgstr "工作"
 
@@ -4831,6 +4912,18 @@ msgstr "您没有权限更改此记录，或者该记录不再存在。"
 
 msgid "You don't have the {processName} ability"
 msgstr "您没有{processName}技能"
+
+msgid "You have no console PIN"
+msgstr "你没有控制台 PIN"
+
+msgid "You need {pageList}"
+msgstr "你需要 {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "你需要 {pageList}：{levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "你需要访问 {pageList} 的权限"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "您已打卡 {hoursElapsed} 小时。您是否忘记收工？"
