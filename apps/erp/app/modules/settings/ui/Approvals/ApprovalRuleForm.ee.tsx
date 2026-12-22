@@ -135,7 +135,7 @@ const ApprovalRuleForm = ({
                     }
                     helperText={
                       effectiveDocumentType === "scrap"
-                        ? t`Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers.`
+                        ? t`Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. The value counts every part in the scrapped units, tracked parts and made sub-assemblies included. 0 means every scrap; it does not let this rule's approvers sign higher tiers.`
                         : t`Approval is required at or above this amount, and below the next enabled rule's minimum`
                     }
                     formatOptions={INPUT_FORMAT.money(

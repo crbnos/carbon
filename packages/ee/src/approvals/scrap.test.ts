@@ -4,10 +4,11 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  batchScrapApprovalReuse,
+  batchScrapApprovalToConfirm,
   batchScrapPostedDespiteError,
   failedScrapPostingSettlement,
   materialUnitCost,
+  offeredScrapApprovers,
   operationScrapUnitValue,
   resolveScrapPartLines,
   type ScrapValuationMaterial,
@@ -50,11 +51,11 @@ describe("operationScrapUnitValue", () => {
   ): ScrapValuationMaterial => ({
     itemId: "steel",
     quantity: 1,
+    jobMakeMethodId: "mm",
     jobOperationId: "op-20",
     itemType: "Material",
     estimatedQuantity: 1,
-    requiresBatchTracking: false,
-    requiresSerialTracking: false,
+    madeByMethodId: null,
     ...overrides
   });
   const routing = [
@@ -67,17 +68,16 @@ describe("operationScrapUnitValue", () => {
     ["steel", 10],
     ["bolt", 1],
     ["board", 100],
-    ["kit-part", 50]
+    ["kit-part", 50],
+    ["housing", 500],
+    ["motor", 5000],
+    ["sub", 0]
   ]);
-  const value = (
-    materials: ScrapValuationMaterial[],
-    kits: { quantity: number; materials: ScrapValuationMaterial[] }[] = []
-  ) =>
+  const value = (materials: ScrapValuationMaterial[]) =>
     operationScrapUnitValue({
       operation: { id: "op-20", jobMakeMethodId: "mm", order: 2 },
       routing,
       materials,
-      kits,
       costs
     });
 
@@ -99,50 +99,95 @@ describe("operationScrapUnitValue", () => {
     ).toBe(0);
   });
 
-  it("leaves out what this operation's backflush skips", () => {
-    // Tracked parts are issued by hand, and a line planned at 0 is not drawn.
+  it("leaves out what this operation does not draw", () => {
+    // A line planned at 0 is not drawn, and a tool is not used up.
     expect(
       value([
-        material({ itemId: "board", requiresSerialTracking: true }),
         material({ itemId: "board", estimatedQuantity: 0 }),
         material({ itemId: "board", itemType: "Tool" })
       ])
     ).toBe(0);
   });
 
-  it("counts a kitted child's materials", () => {
-    expect(
-      value(
-        [],
-        [
-          {
-            quantity: 1,
-            materials: [material({ itemId: "kit-part", jobOperationId: null })]
-          }
-        ]
-      )
-    ).toBe(50);
+  // The platform consumes a material with no operation at its make method's
+  // first open operation.
+  it("counts a material with no operation at every operation", () => {
+    expect(value([material({ itemId: "motor", jobOperationId: null })])).toBe(
+      5000
+    );
   });
 
-  it("counts a kitted child's materials once per kit in the unit", () => {
-    // Two kits per unit, each holding 3 kit parts at 50: 2 × 3 × 50.
+  it("counts a made subassembly at its own method's materials", () => {
+    // $20 of the unit's own parts and one subassembly holding $500: 520, not
+    // the subassembly item's cost of 0.
     expect(
-      value(
-        [],
-        [
-          {
-            quantity: 2,
-            materials: [
-              material({
-                itemId: "kit-part",
-                quantity: 3,
-                jobOperationId: null
-              })
-            ]
-          }
-        ]
-      )
-    ).toBe(300);
+      value([
+        material({ itemId: "steel", quantity: 2 }),
+        material({ itemId: "sub", madeByMethodId: "mm-sub" }),
+        material({ itemId: "housing", jobMakeMethodId: "mm-sub" })
+      ])
+    ).toBe(520);
+  });
+
+  it("counts a subassembly's own subassemblies, once per unit each holds", () => {
+    // Two subassemblies at op 10, each holding three inner ones of 2 boards:
+    // 2 × 3 × 2 × 100.
+    expect(
+      value([
+        material({
+          itemId: "sub",
+          quantity: 2,
+          jobOperationId: "op-10",
+          madeByMethodId: "mm-sub"
+        }),
+        material({
+          itemId: "sub",
+          quantity: 3,
+          jobMakeMethodId: "mm-sub",
+          madeByMethodId: "mm-inner"
+        }),
+        material({
+          itemId: "board",
+          quantity: 2,
+          jobMakeMethodId: "mm-inner"
+        })
+      ])
+    ).toBe(1200);
+  });
+
+  it("counts a kit's materials once per kit in the unit", () => {
+    // Two kits per unit, each holding 3 kit parts at 50 and a serial motor.
+    expect(
+      value([
+        material({ itemId: "sub", quantity: 2, madeByMethodId: "mm-kit" }),
+        material({
+          itemId: "kit-part",
+          quantity: 3,
+          jobMakeMethodId: "mm-kit"
+        }),
+        material({ itemId: "motor", jobMakeMethodId: "mm-kit" })
+      ])
+    ).toBe(10300);
+  });
+
+  it("ends at a make method that lists itself", () => {
+    expect(
+      value([
+        material({ itemId: "sub", madeByMethodId: "mm-loop" }),
+        material({
+          itemId: "sub",
+          jobMakeMethodId: "mm-loop",
+          madeByMethodId: "mm-loop"
+        }),
+        material({ itemId: "bolt", jobMakeMethodId: "mm-loop" })
+      ])
+    ).toBe(1);
+  });
+
+  it("leaves out another make method's materials", () => {
+    expect(
+      value([material({ itemId: "board", jobMakeMethodId: "mm-other" })])
+    ).toBe(0);
   });
 });
 
@@ -182,6 +227,47 @@ describe("sumBatchScrap", () => {
     expect(total.itemId).toBeNull();
     expect(total.value).toBe(14);
   });
+});
+
+describe("offeredScrapApprovers", () => {
+  const offered = (activeIds: string[], withPin: string[]) =>
+    offeredScrapApprovers({
+      activeIds,
+      withPin: new Set(withPin),
+      recordedBy: "operator"
+    });
+
+  it("offers the active approvers with a PIN, never the recorder", () => {
+    expect(
+      offered(["operator", "lead", "manager"], ["operator", "lead"])
+    ).toEqual({ approverIds: ["lead"], noApproverReason: null });
+  });
+
+  // The dialog says why no one can sign, so the operator asks the right
+  // person: an admin for another approver, or for a PIN.
+  it.each([
+    [
+      "the recorder is the only approver",
+      ["operator"],
+      ["operator"],
+      "only-recorder"
+    ],
+    ["no approver is active", [], [], "no-active-approver"],
+    [
+      "no other approver has a PIN",
+      ["operator", "lead"],
+      ["operator"],
+      "no-pin"
+    ]
+  ] as const)(
+    "says why no one is offered when %s",
+    (_, activeIds, withPin, noApproverReason) => {
+      expect(offered([...activeIds], [...withPin])).toEqual({
+        approverIds: [],
+        noApproverReason
+      });
+    }
+  );
 });
 
 describe("scrapApproverRefusal", () => {
@@ -254,27 +340,24 @@ describe("scrapWriteFailure", () => {
   });
 });
 
-describe("batchScrapApprovalReuse", () => {
+describe("batchScrapApprovalToConfirm", () => {
   const approval = (id: string, quantity: number, posted = false) => ({
     id,
     quantity,
     posted
   });
 
-  it("asks again when no approval has the scrap's quantity", () => {
-    expect(batchScrapApprovalReuse([approval("a", 2)], 3)).toBeNull();
-  });
-
   // Phase 1 recorded the scrap but its approval stayed unconfirmed.
   it("names the one unconfirmed approval of the quantity to mark posted", () => {
     expect(
-      batchScrapApprovalReuse([approval("a", 2), approval("b", 3)], 2)
-    ).toEqual({ scrapRequestId: "a" });
+      batchScrapApprovalToConfirm([approval("a", 2), approval("b", 3)], 2)
+    ).toBe("a");
   });
 
   // Nothing to confirm, or no way to tell which approval of the quantity
   // phase 1 used.
   it.each([
+    ["no approval has the scrap's quantity", [approval("a", 3)]],
     ["the approval is already posted", [approval("a", 2, true)]],
     [
       "a posted approval has the same quantity",
@@ -285,9 +368,7 @@ describe("batchScrapApprovalReuse", () => {
       [approval("a", 2), approval("b", 2)]
     ]
   ])("marks nothing when %s", (_, approvals) => {
-    expect(batchScrapApprovalReuse(approvals, 2)).toEqual({
-      scrapRequestId: null
-    });
+    expect(batchScrapApprovalToConfirm(approvals, 2)).toBeNull();
   });
 });
 

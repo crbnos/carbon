@@ -4,17 +4,19 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { jobOperationBatchStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { getScrappableParts } from "@carbon/database/scrappable-parts";
+import { NotFoundError, ValidationError } from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { employeesWithPin } from "../console.server";
 import { companyHasFeature, companyHasFeatureOrThrow } from "../plan.server";
 import {
-  BACKFLUSHED_ITEM_TYPES,
-  batchScrapApprovalReuse,
+  batchScrapApprovalToConfirm,
   materialUnitCost,
+  offeredScrapApprovers,
   operationScrapUnitValue,
   resolveScrapPartLines,
   scrapApproverRefusal,
@@ -104,12 +106,24 @@ async function unitCosts(
 ): Promise<Map<string, number>> {
   const ids = [...new Set(itemIds.filter(Boolean))];
   if (ids.length === 0) return new Map();
-  const rows = await db
-    .selectFrom("itemCost")
-    .select(["itemId", "costingMethod", "unitCost", "standardCost"])
-    .where("companyId", "=", companyId)
-    .where("itemId", "in", ids)
-    .execute();
+  return costMap(
+    await db
+      .selectFrom("itemCost")
+      .select(["itemId", "costingMethod", "unitCost", "standardCost"])
+      .where("companyId", "=", companyId)
+      .where("itemId", "in", ids)
+      .execute()
+  );
+}
+
+function costMap(
+  rows: {
+    itemId: string;
+    costingMethod: string | null;
+    unitCost: unknown;
+    standardCost: unknown;
+  }[]
+): Map<string, number> {
   return new Map(
     rows.map((row) => [
       row.itemId,
@@ -121,17 +135,6 @@ async function unitCosts(
     ])
   );
 }
-
-const VALUATION_MATERIAL_COLUMNS = [
-  "itemId",
-  "quantity",
-  "jobOperationId",
-  "jobMakeMethodId",
-  "itemType",
-  "estimatedQuantity",
-  "requiresBatchTracking",
-  "requiresSerialTracking"
-] as const;
 
 /**
  * The material cost of one unit scrapped at each operation
@@ -167,64 +170,61 @@ async function operationUnitValues(
   const makeMethodIds = [
     ...new Set(operations.map((operation) => operation.jobMakeMethodId))
   ];
-  const [routing, kits] = await Promise.all([
+  const jobIds = [...new Set(operations.map((operation) => operation.jobId))];
+  const jobMaterials = db
+    .selectFrom("jobMaterial")
+    .where("companyId", "=", companyId)
+    .where("jobId", "in", jobIds);
+  const [routing, materials, madeBy, costRows] = await Promise.all([
     db
       .selectFrom("jobOperation")
       .select(["id", "jobMakeMethodId", "order"])
       .where("companyId", "=", companyId)
       .where("jobMakeMethodId", "in", makeMethodIds)
       .execute(),
-    // Kitted Make to Order children: the operation backflushes their
-    // materials too, a kit's quantity of them per unit.
+    // Every material of the jobs: a subassembly's own, at any depth, too.
+    jobMaterials
+      .select([
+        "id",
+        "itemId",
+        "quantity",
+        "jobMakeMethodId",
+        "jobOperationId",
+        "itemType",
+        "estimatedQuantity",
+        "methodType"
+      ])
+      .execute(),
     db
-      .selectFrom("jobMaterialWithMakeMethodId")
-      .select(["jobOperationId", "jobMaterialMakeMethodId", "quantity"])
+      .selectFrom("jobMakeMethod")
+      .select(["id", "parentMaterialId"])
       .where("companyId", "=", companyId)
-      .where("jobOperationId", "in", jobOperationIds)
-      .where("itemType", "in", BACKFLUSHED_ITEM_TYPES)
-      .where("methodType", "=", "Make to Order")
-      .where("kit", "=", true)
+      .where("jobId", "in", jobIds)
+      .where("parentMaterialId", "is not", null)
+      .execute(),
+    db
+      .selectFrom("itemCost")
+      .select(["itemId", "costingMethod", "unitCost", "standardCost"])
+      .where("companyId", "=", companyId)
+      .where("itemId", "in", jobMaterials.select("itemId"))
       .execute()
   ]);
-  const kitMethodIds = [
-    ...new Set(
-      kits
-        .map((kit) => kit.jobMaterialMakeMethodId)
-        .filter((id): id is string => Boolean(id))
-    )
-  ];
-  const [materials, kitMaterials] = await Promise.all([
-    db
-      .selectFrom("jobMaterial")
-      .select(VALUATION_MATERIAL_COLUMNS)
-      .where("companyId", "=", companyId)
-      .where(
-        "jobOperationId",
-        "in",
-        routing.map((operation) => operation.id)
-      )
-      .where("methodType", "!=", "Make to Order")
-      .execute(),
-    kitMethodIds.length > 0
-      ? db
-          .selectFrom("jobMaterial")
-          .select(VALUATION_MATERIAL_COLUMNS)
-          .where("companyId", "=", companyId)
-          .where("jobMakeMethodId", "in", kitMethodIds)
-          .where("methodType", "!=", "Make to Order")
-          .execute()
-      : Promise.resolve([])
-  ]);
-  const costs = await unitCosts(db, companyId, [
-    ...materials.map((material) => material.itemId),
-    ...kitMaterials.map((material) => material.itemId)
-  ]);
-
-  const toValuation = (row: (typeof materials)[number]) => ({
-    ...row,
-    quantity: Number(row.quantity),
-    estimatedQuantity: Number(row.estimatedQuantity)
-  });
+  const methodOfMaterial = new Map(
+    madeBy.map((method) => [method.parentMaterialId, method.id])
+  );
+  const costs = costMap(costRows);
+  const valuation = materials.map((material) => ({
+    itemId: material.itemId,
+    quantity: Number(material.quantity),
+    jobMakeMethodId: material.jobMakeMethodId,
+    jobOperationId: material.jobOperationId,
+    itemType: material.itemType,
+    estimatedQuantity: Number(material.estimatedQuantity),
+    madeByMethodId:
+      material.methodType === "Make to Order"
+        ? (methodOfMaterial.get(material.id) ?? null)
+        : null
+  }));
   const routingSteps = routing.map((step) => ({
     ...step,
     order: Number(step.order)
@@ -235,18 +235,7 @@ async function operationUnitValues(
       const unitValue = operationScrapUnitValue({
         operation: { ...operation, order: Number(operation.order) },
         routing: routingSteps,
-        materials: materials.map(toValuation),
-        kits: kits
-          .filter((kit) => kit.jobOperationId === operation.id)
-          .map((kit) => ({
-            quantity: Number(kit.quantity),
-            materials: kitMaterials
-              .filter(
-                (material) =>
-                  material.jobMakeMethodId === kit.jobMaterialMakeMethodId
-              )
-              .map(toValuation)
-          })),
+        materials: valuation,
         costs
       });
       return [
@@ -270,13 +259,17 @@ async function requireCompanyEntity(
     .where("id", "=", trackedEntityId)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!entity) throw new Error("Tracked entity not found");
+  if (!entity) throw new NotFoundError({ message: "Tracked entity not found" });
 }
 
 /**
  * What a scrap would write off, before it posts: the record a
  * `scrapRequest` holds, with the estimated value an approval rule is matched
- * against. Throws when the operation, material or entity is not this company's.
+ * against.
+ *
+ * @throws A `NotFoundError` or `ValidationError` when the operation, material,
+ * entity or item is not this company's, or the entity is of another item: the
+ * caller passes it on as the reason. Any other throw is a failed read.
  */
 export async function describeScrap(
   db: Kysely<KyselyDatabase>,
@@ -289,7 +282,8 @@ export async function describeScrap(
       requireCompanyEntity(db, companyId, subject.trackedEntityId)
     ]);
     const operation = values.get(subject.jobOperationId);
-    if (!operation) throw new Error("Job operation not found");
+    if (!operation)
+      throw new NotFoundError({ message: "Job operation not found" });
     return {
       jobId: operation.jobId,
       jobOperationId: subject.jobOperationId,
@@ -319,8 +313,10 @@ export async function describeScrap(
         .where("companyId", "=", companyId)
         .executeTakeFirst()
     ]);
-    if (!material) throw new Error("Job material not found");
-    if (!entity) throw new Error("Tracked entity not found");
+    if (!material)
+      throw new NotFoundError({ message: "Job material not found" });
+    if (!entity)
+      throw new NotFoundError({ message: "Tracked entity not found" });
 
     const itemId = entity.itemId ?? material.itemId;
     const quantity = Number(entity.quantity) || 0;
@@ -350,12 +346,14 @@ export async function describeScrap(
           .executeTakeFirst()
       : undefined;
     if (subject.trackedEntityId && !entity) {
-      throw new Error("Tracked entity not found");
+      throw new NotFoundError({ message: "Tracked entity not found" });
     }
     // The posting values the item it is given and never compares the two, so
     // a cheap lot named with a costly item would be priced under its tier.
     if (entity?.itemId && entity.itemId !== subject.itemId) {
-      throw new Error("Tracked entity is not of this item");
+      throw new ValidationError({
+        message: "Tracked entity is not of this item"
+      });
     }
     const quantity =
       subject.quantity > 0 ? subject.quantity : Number(entity?.quantity) || 0;
@@ -370,7 +368,7 @@ export async function describeScrap(
     scrapped.map((member) => member.jobOperationId)
   );
   if (values.size !== new Set(scrapped.map((m) => m.jobOperationId)).size) {
-    throw new Error("Job operation not found");
+    throw new NotFoundError({ message: "Job operation not found" });
   }
   const total = sumBatchScrap(scrapped, values);
   return {
@@ -391,8 +389,10 @@ export async function describeScrap(
  * `describeScrap` for any subject, as the scraps an approval records: one for
  * a single scrap, one per line for the parts scrapped at an operation (each at
  * its item's cost times its quantity, against the parts the operation lists,
- * the read the scrapJobPart posting checks its lines with). Throws when the
- * operation is not this company's or a line is not one it lists.
+ * the read the scrapJobPart posting checks its lines with).
+ *
+ * @throws A `NotFoundError` or `ValidationError` as `describeScrap` does, and
+ * for a line the operation does not list.
  */
 export async function describeScraps(
   db: Kysely<KyselyDatabase>,
@@ -406,7 +406,8 @@ export async function describeScraps(
     companyId,
     jobOperationId: subject.jobOperationId
   });
-  if (!operation) throw new Error("Job operation not found");
+  if (!operation)
+    throw new NotFoundError({ message: "Job operation not found" });
   const lines = resolveScrapPartLines(operation.materials, subject.lines);
   const costs = await unitCosts(
     db,
@@ -441,7 +442,8 @@ function stockScrap(
   scrap: StockScrap
 ): ScrapDescription {
   const unitCost = costs.get(scrap.itemId);
-  if (unitCost === undefined) throw new Error("Item not found");
+  if (unitCost === undefined)
+    throw new NotFoundError({ message: "Item not found" });
   return {
     jobId: null,
     jobOperationId: null,
@@ -482,8 +484,8 @@ export type ScrapApprovalRequirement =
 /**
  * Whether this scrap needs an approver, and who may give it. Authority flows
  * upward: the approvers of the matched tier and of every higher tier qualify,
- * as in `canApproveRequest`. Only approvers with a console PIN are offered,
- * and never the person recording the scrap.
+ * as in `canApproveRequest`. Only active approvers with a console PIN are
+ * offered, never the person recording the scrap (`offeredScrapApprovers`).
  */
 export async function getScrapApprovalRequirement(
   serviceRole: SupabaseClient<Database>,
@@ -531,7 +533,8 @@ export async function getScrapApprovalRequirement(
     )
   );
   // `approverGroupIds` mixes group ids and user ids; the employee read below
-  // keeps only this company's people.
+  // keeps only this company's people. The recorder stays in, so an empty
+  // list can say they were the only approver.
   const candidateIds = [
     ...new Set([
       ...expanded.flat(),
@@ -540,39 +543,38 @@ export async function getScrapApprovalRequirement(
         ...(rule.defaultApproverId ? [rule.defaultApproverId] : [])
       ])
     ])
-  ].filter((id) => id !== args.recordedBy);
-
-  const currency = await baseCurrency(serviceRole, args.companyId);
-  if (candidateIds.length === 0) {
-    return {
-      required: true,
-      estimatedValue: args.estimatedValue,
-      ...currency,
-      approvers: []
-    };
-  }
+  ];
 
   // Over the server's connection: a group can hold every employee, more ids
   // than a PostgREST URL carries. Active people of this company, as the
   // `employees` view lists them.
-  const [people, withPin] = await Promise.all([
-    db
-      .selectFrom("employee")
-      .innerJoin("user", "user.id", "employee.id")
-      .select(["employee.id", "user.fullName", "user.avatarUrl"])
-      .where("employee.companyId", "=", args.companyId)
-      .where("employee.active", "=", true)
-      .where("user.active", "=", true)
-      .where("employee.id", "in", candidateIds)
-      .execute(),
+  const [currency, people, withPin] = await Promise.all([
+    baseCurrency(serviceRole, args.companyId),
+    candidateIds.length > 0
+      ? db
+          .selectFrom("employee")
+          .innerJoin("user", "user.id", "employee.id")
+          .select(["employee.id", "user.fullName", "user.avatarUrl"])
+          .where("employee.companyId", "=", args.companyId)
+          .where("employee.active", "=", true)
+          .where("user.active", "=", true)
+          .where("employee.id", "in", candidateIds)
+          .execute()
+      : Promise.resolve([]),
     employeesWithPin(db, {
       companyId: args.companyId,
       employeeIds: candidateIds
     })
   ]);
 
+  const offered = offeredScrapApprovers({
+    activeIds: people.map((person) => person.id),
+    withPin,
+    recordedBy: args.recordedBy
+  });
+  const offeredIds = new Set(offered.approverIds);
   const approvers = people
-    .filter((person) => withPin.has(person.id))
+    .filter((person) => offeredIds.has(person.id))
     .map((person) => ({
       id: person.id,
       name: person.fullName ?? "",
@@ -584,7 +586,8 @@ export async function getScrapApprovalRequirement(
     required: true,
     estimatedValue: args.estimatedValue,
     ...currency,
-    approvers
+    approvers,
+    noApproverReason: offered.noApproverReason
   };
 }
 
@@ -809,41 +812,43 @@ export async function discardScrapApproval(
 }
 
 /**
- * The approval a batch completion's scrap already has: phase 1 of the
- * completion committed it, so a resumed completion posts it without asking
- * again (null: ask). Only a batch past phase 1 qualifies, and only for the
- * quantity that was approved: a record kept from a failed attempt on an
- * Active batch never lets a different scrap through. `scrapRequestId` is the
- * record to mark posted once the resume succeeds (`batchScrapApprovalReuse`).
+ * Whether a batch completion's scrap was recorded already, so the completion
+ * posts it without asking (null: ask). Only a batch past phase 1 qualifies:
+ * phase 1 recorded its scrap, and the resume records no other. That holds for
+ * scrap recorded with no rule on, or under every tier, before a rule applied.
+ * A record kept from a failed attempt on an Active batch never lets a scrap
+ * through. `scrapRequestId` is the record to mark posted once the resume
+ * succeeds (`batchScrapApprovalToConfirm`).
  */
 export async function findBatchScrapApproval(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; jobOperationBatchId: string; quantity: number }
 ): Promise<{ scrapRequestId: string | null } | null> {
-  const rows = await db
-    .selectFrom("scrapRequest")
-    .innerJoin("jobOperationBatch", (join) =>
-      join
-        .onRef("jobOperationBatch.id", "=", "scrapRequest.jobOperationBatchId")
-        .onRef("jobOperationBatch.companyId", "=", "scrapRequest.companyId")
+  const [batch, rows] = await Promise.all([
+    db
+      .selectFrom("jobOperationBatch")
+      .select("status")
+      .where("id", "=", args.jobOperationBatchId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("scrapRequest")
+      .select(["id", "quantity", "postedAt"])
+      .where("companyId", "=", args.companyId)
+      .where("jobOperationBatchId", "=", args.jobOperationBatchId)
+      .execute()
+  ]);
+  if (!jobOperationBatchStatus.is("recorded", batch?.status)) return null;
+  return {
+    scrapRequestId: batchScrapApprovalToConfirm(
+      rows.map((row) => ({
+        id: row.id,
+        quantity: Number(row.quantity),
+        posted: row.postedAt !== null
+      })),
+      args.quantity
     )
-    .select([
-      "scrapRequest.id",
-      "scrapRequest.quantity",
-      "scrapRequest.postedAt"
-    ])
-    .where("scrapRequest.companyId", "=", args.companyId)
-    .where("scrapRequest.jobOperationBatchId", "=", args.jobOperationBatchId)
-    .where("jobOperationBatch.status", "in", ["Completing", "Completed"])
-    .execute();
-  return batchScrapApprovalReuse(
-    rows.map((row) => ({
-      id: row.id,
-      quantity: Number(row.quantity),
-      posted: row.postedAt !== null
-    })),
-    args.quantity
-  );
+  };
 }
 
 /**

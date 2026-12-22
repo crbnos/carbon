@@ -442,7 +442,9 @@ export async function scrapOperationQuantity(
 
   if (outcome.status === "refused") {
     return data(
-      {},
+      // The approval step recorded nothing, so the dialog keeps what was
+      // typed for the operator to send again.
+      outcome.error ? {} : { success: false, scrapRetry: true },
       await flash(
         request,
         error(

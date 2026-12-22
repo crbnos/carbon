@@ -17,6 +17,7 @@ import {
   recordScrapApprovals
 } from "@carbon/ee/approvals/scrap.server";
 import { verifyEmployeePin } from "@carbon/ee/console.server";
+import { isServiceError } from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { getClientIp } from "@carbon/utils/headers";
 import {
@@ -39,6 +40,11 @@ export type ScrapPostingResult<T> = {
   error: { message: string; status?: number } | null;
 };
 
+/**
+ * A `refused` outcome carries `error` only when the posting refused or
+ * failed. Without it the approval step refused before anything was recorded,
+ * and the same scrap can be sent again.
+ */
 export type ScrapApprovalOutcome<T> =
   | { status: "posted"; data: T | null }
   | { status: "approval-required"; prompt: ScrapApprovalPrompt }
@@ -162,6 +168,16 @@ export async function postScrapWithApproval<T>(args: {
       )
     });
   } catch (error) {
+    // What is scrapped was refused (not this company's, not at this
+    // operation): its reason, not a failed check.
+    if (isServiceError(error) && error.status < 500) {
+      logger.warning("Scrap refused before its approval check", {
+        companyId,
+        subject: args.subject.type,
+        error
+      });
+      return { status: "refused", message: error.message };
+    }
     // Fail closed: an unknown answer must not let the scrap through.
     logger.error("Failed to check scrap approval", {
       companyId,
@@ -191,6 +207,7 @@ export async function postScrapWithApproval<T>(args: {
       currencyCode: requirement.currencyCode,
       decimalPlaces: requirement.decimalPlaces,
       approvers: requirement.approvers,
+      noApproverReason: requirement.noApproverReason,
       ...(error ? { error } : {})
     }
   });

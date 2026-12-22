@@ -149,6 +149,12 @@ export type ScrapApprover = {
   avatarUrl: string | null;
 };
 
+/** Why no one can sign a scrap that needs an approver (`offeredScrapApprovers`). */
+export type NoScrapApproverReason =
+  | "only-recorder"
+  | "no-active-approver"
+  | "no-pin";
+
 /**
  * What a scrap route answers when the scrap needs an approver: the modal shows
  * the value and the approvers, then sends the same form with an approver and
@@ -160,6 +166,8 @@ export type ScrapApprovalPrompt = {
   currencyCode: string;
   decimalPlaces: number;
   approvers: ScrapApprover[];
+  /** Set when `approvers` is empty. */
+  noApproverReason: NoScrapApproverReason | null;
   error?: string;
 };
 
