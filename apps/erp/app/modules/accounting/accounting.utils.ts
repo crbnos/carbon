@@ -42,9 +42,10 @@ import {
 import { parseCsv, parseCsvLines, type CsvLine } from "@carbon/files/csv";
 import {
   defaultReportRange,
+  fiscalYearAndPeriodFor,
+  fiscalYearStartFor,
   type PeriodPostingSource,
-  toStoredAmount,
-  fiscalYearAndPeriodFor
+  toStoredAmount
 } from "@carbon/utils/accounting";
 import {
   CalendarDate,
@@ -1982,6 +1983,232 @@ export function closeIncomeStatement<T extends TrialBalanceAccount>(
       balanceAtDate: rolledEnding,
       netChange: rolledEnding - rolledBeginning
     };
+  });
+}
+
+/**
+ * The calendar date immediately before the fiscal year containing `date`.
+ * Income-statement cumulative balances as of this date belong to prior fiscal
+ * years and virtually close into Retained Earnings on Balance Sheets.
+ */
+export function priorFiscalYearEndDate(
+  date: string,
+  fiscalStartMonth: number
+): string {
+  return fiscalYearStartFor(parseDate(date), fiscalStartMonth)
+    .subtract({ days: 1 })
+    .toString();
+}
+
+export type BalanceSheetCloseAccount = {
+  id: string;
+  parentId: string | null;
+  class: string | null;
+  incomeBalance: string | null;
+  isGroup: boolean | null;
+  isSystem?: boolean | null;
+  balanceAtDate: number;
+  netChange: number;
+};
+
+export type BalanceSheetSeriesCloseAccount = Omit<
+  BalanceSheetCloseAccount,
+  "balanceAtDate" | "netChange"
+> & {
+  periods: Record<string, { netChange: number; balanceAtDate: number }>;
+};
+
+function isStatementRoot(account: {
+  isGroup: boolean | null;
+  isSystem?: boolean | null;
+  parentId: string | null;
+}): boolean {
+  return Boolean(
+    account.isGroup && (account.isSystem ?? account.parentId === null)
+  );
+}
+
+function findValidRetainedEarnings<
+  T extends Pick<
+    BalanceSheetCloseAccount,
+    "id" | "isGroup" | "class" | "incomeBalance"
+  >
+>(
+  accounts: T[],
+  retainedEarningsAccountId: string | null | undefined
+): T | undefined {
+  if (!retainedEarningsAccountId) return undefined;
+  return accounts.find(
+    (a) =>
+      a.id === retainedEarningsAccountId &&
+      !a.isGroup &&
+      a.class === "Equity" &&
+      a.incomeBalance !== "Income Statement"
+  );
+}
+
+function addHierarchyDelta<
+  T extends {
+    id: string;
+    parentId: string | null;
+    isGroup: boolean | null;
+    isSystem?: boolean | null;
+  }
+>(
+  deltas: Map<string, number>,
+  byId: Map<string, T>,
+  accountId: string,
+  delta: number
+): void {
+  if (delta === 0) return;
+  const visited = new Set<string>();
+  let cursor: string | null = accountId;
+  while (cursor && !visited.has(cursor)) {
+    visited.add(cursor);
+    const node = byId.get(cursor);
+    if (!node || isStatementRoot(node)) break;
+    deltas.set(node.id, (deltas.get(node.id) ?? 0) + delta);
+    cursor = node.parentId;
+  }
+}
+
+function computeVirtualCloseDeltas<
+  T extends Pick<
+    BalanceSheetCloseAccount,
+    "id" | "parentId" | "class" | "incomeBalance" | "isGroup" | "isSystem"
+  >
+>(
+  accounts: T[],
+  byId: Map<string, T>,
+  retainedEarnings: T,
+  closedAtEnd: Record<string, number>
+): Map<string, number> {
+  const deltas = new Map<string, number>();
+  let closedDebitSigned = 0;
+
+  for (const account of accounts) {
+    if (account.isGroup || account.incomeBalance !== "Income Statement") {
+      continue;
+    }
+    const closed = closedAtEnd[account.id] ?? 0;
+    if (closed === 0) continue;
+    closedDebitSigned += toDebitSigned(account.class, closed);
+    addHierarchyDelta(deltas, byId, account.id, -closed);
+  }
+
+  const priorFyNetIncome = toDebitSigned(
+    retainedEarnings.class,
+    closedDebitSigned
+  );
+  if (priorFyNetIncome !== 0) {
+    addHierarchyDelta(deltas, byId, retainedEarnings.id, priorFyNetIncome);
+  }
+
+  return deltas;
+}
+
+/**
+ * Virtually closes prior fiscal years' cumulative Income Statement balances
+ * into Retained Earnings on a single-date financial statement without posting
+ * a year-end closing journal.
+ *
+ * Only `balanceAtDate` moves: prior-FY cumulative Revenue and Expense balances
+ * roll into Retained Earnings (and its non-root Equity ancestor groups), so the
+ * synthetic `Net Income` line carries strictly current-FYTD earnings while
+ * period `netChange` stays intact.
+ */
+export function closeBalanceSheetPriorFiscalYears<
+  T extends BalanceSheetCloseAccount
+>(
+  accounts: T[],
+  args: {
+    retainedEarningsAccountId: string | null | undefined;
+    closedAtEnd: Record<string, number>;
+  }
+): T[] {
+  const retainedEarnings = findValidRetainedEarnings(
+    accounts,
+    args.retainedEarningsAccountId
+  );
+  if (!retainedEarnings) return accounts;
+
+  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const deltas = computeVirtualCloseDeltas(
+    accounts,
+    byId,
+    retainedEarnings,
+    args.closedAtEnd
+  );
+  if (deltas.size === 0) return accounts;
+
+  return accounts.map((account) => {
+    const delta = deltas.get(account.id);
+    if (!delta) return account;
+    return {
+      ...account,
+      balanceAtDate: round(account.balanceAtDate + delta)
+    };
+  });
+}
+
+/**
+ * Multi-period sibling of `closeBalanceSheetPriorFiscalYears`: closes each
+ * bucket column's prior fiscal years into Retained Earnings (and its non-root
+ * Equity ancestor groups) on `balanceAtDate` while leaving every bucket's
+ * `netChange` untouched. Never mutates the input chart.
+ */
+export function closeBalanceSheetSeriesPriorFiscalYears<
+  T extends BalanceSheetSeriesCloseAccount
+>(
+  accounts: T[],
+  args: {
+    bucketKeys: string[];
+    retainedEarningsAccountId: string | null | undefined;
+    closedByBucketKey: Record<string, Record<string, number>>;
+  }
+): T[] {
+  const retainedEarnings = findValidRetainedEarnings(
+    accounts,
+    args.retainedEarningsAccountId
+  );
+  if (!retainedEarnings || args.bucketKeys.length === 0) return accounts;
+
+  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const deltasByAccount = new Map<string, Map<string, number>>();
+
+  for (const key of args.bucketKeys) {
+    const closedAtEnd = args.closedByBucketKey[key];
+    if (!closedAtEnd) continue;
+    const bucketDeltas = computeVirtualCloseDeltas(
+      accounts,
+      byId,
+      retainedEarnings,
+      closedAtEnd
+    );
+    for (const [accountId, delta] of bucketDeltas) {
+      let byBucket = deltasByAccount.get(accountId);
+      if (!byBucket) {
+        byBucket = new Map();
+        deltasByAccount.set(accountId, byBucket);
+      }
+      byBucket.set(key, delta);
+    }
+  }
+
+  if (deltasByAccount.size === 0) return accounts;
+
+  return accounts.map((account) => {
+    const byBucket = deltasByAccount.get(account.id);
+    if (!byBucket) return account;
+    const periods = { ...account.periods };
+    for (const [key, delta] of byBucket) {
+      const existing = periods[key] ?? { netChange: 0, balanceAtDate: 0 };
+      periods[key] = {
+        ...existing,
+        balanceAtDate: round(existing.balanceAtDate + delta)
+      };
+    }
+    return { ...account, periods };
   });
 }
 

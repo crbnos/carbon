@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { translateBalances } from "./accounting.service";
+import { closeBalanceSheetPriorFiscalYears } from "./accounting.utils";
 import { NET_INCOME_ACCOUNT_ID } from "./types";
 
 type Balance = Parameters<typeof translateBalances>[3][number];
@@ -209,5 +210,76 @@ describe("translateBalances", () => {
     expect(result.error).toBeNull();
     expect(result.cta).toBe(0);
     expect(result.data?.map((row) => row.exchangeRate)).toEqual([1, 1, 1]);
+  });
+
+  it("translates prior-FY earnings in Retained Earnings at the historical rate and current-FYTD income at the average rate", () => {
+    // Prior FY: sales 100 - expense 40 = 60. Current FYTD: sales 50 - expense 10 = 40.
+    // Total Cash = 100.
+    const closed = closeBalanceSheetPriorFiscalYears(
+      [
+        {
+          id: "cash",
+          parentId: "assets",
+          class: "Asset",
+          incomeBalance: "Balance Sheet",
+          isGroup: false,
+          balanceAtDate: 100,
+          netChange: 40,
+          consolidatedRate: "Current"
+        },
+        {
+          id: "retained-earnings",
+          parentId: "equity",
+          class: "Equity",
+          incomeBalance: "Balance Sheet",
+          isGroup: false,
+          balanceAtDate: 0,
+          netChange: 0,
+          consolidatedRate: "Historical"
+        },
+        {
+          id: "sales",
+          parentId: "is",
+          class: "Revenue",
+          incomeBalance: "Income Statement",
+          isGroup: false,
+          balanceAtDate: 150,
+          netChange: 50,
+          consolidatedRate: "Average"
+        },
+        {
+          id: "expense",
+          parentId: "is",
+          class: "Expense",
+          incomeBalance: "Income Statement",
+          isGroup: false,
+          balanceAtDate: 50,
+          netChange: 10,
+          consolidatedRate: "Average"
+        }
+      ],
+      {
+        retainedEarningsAccountId: "retained-earnings",
+        closedAtEnd: { sales: 100, expense: 40 }
+      }
+    );
+
+    const result = translate(closed, [
+      { ...rates, closingRate: 2, averageRate: 1.5, historicalRate: 1.2 }
+    ]);
+    expect(result.error).toBeNull();
+    // Cash = 100 * 2 = 200; RE = 60 * 1.2 = 72; current FYTD net = (50 - 10) * 1.5 = 60.
+    // CTA = 200 - 72 - 60 = 68.
+    expect(result.cta).toBe(68);
+    expect(
+      Object.fromEntries(
+        (result.data ?? []).map((row) => [row.accountId, row.translatedBalance])
+      )
+    ).toEqual({
+      cash: 200,
+      "retained-earnings": 72,
+      sales: 75,
+      expense: 15
+    });
   });
 });

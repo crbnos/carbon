@@ -188,6 +188,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     {
       buckets,
       includeCurrentYearEarnings: true,
+      fiscalStartMonth,
       ...(showTranslated && parentCurrency
         ? { translate: { targetCurrency: parentCurrency } }
         : {})

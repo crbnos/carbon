@@ -9,10 +9,14 @@ import { accountClassMatchesIncomeBalance } from "./accounting.models";
 import {
   acquisitionLines,
   activationCutoverDates,
+  type BalanceSheetCloseAccount,
+  type BalanceSheetSeriesCloseAccount,
   buildDepreciationLines,
   calculateDepreciation,
   calculateMacrsDepreciation,
   calculateTaxDepreciation,
+  closeBalanceSheetPriorFiscalYears,
+  closeBalanceSheetSeriesPriorFiscalYears,
   depreciationFloor,
   depreciationRunLineDisplay,
   depreciationRunLinesMatch,
@@ -25,6 +29,7 @@ import {
   hasAccountingCutover,
   isFutureRunPeriod,
   monthEndOf,
+  priorFiscalYearEndDate,
   reversalDateRefusal,
   runPostingTargets,
   straightLineShortfall,
@@ -1201,5 +1206,347 @@ describe("reversalDateRefusal", () => {
     expect(reversalDateRefusal("2027-02-01", future)).toEqual(
       "The reversal date cannot be after 2027-01-31."
     );
+  });
+});
+
+describe("priorFiscalYearEndDate", () => {
+  it.each([
+    ["2026-03-31", 1, "2025-12-31"],
+    ["2025-12-31", 1, "2024-12-31"],
+    ["2026-03-31", 4, "2025-03-31"],
+    ["2026-04-01", 4, "2026-03-31"],
+    ["2024-03-01", 3, "2024-02-29"]
+  ])(
+    "resolves %s with fiscal start month %d to %s",
+    (date, fiscalStartMonth, expected) => {
+      expect(priorFiscalYearEndDate(date, fiscalStartMonth)).toBe(expected);
+    }
+  );
+});
+
+describe("closeBalanceSheetPriorFiscalYears", () => {
+  // Multi-year chart with an intermediate Equity subgroup (`reserves`) and IS
+  // groups (`revenue-group`, `expense-group`). FY2025 earned 1000 sales - 600
+  // rent = 400 profit; FY2026 YTD earned 300 sales - 200 rent = 100 profit.
+  // Capital is 1000, Cash is 1500.
+  const makeChart = (): BalanceSheetCloseAccount[] => [
+    {
+      id: "bs-root",
+      parentId: null,
+      class: "Asset",
+      incomeBalance: "Balance Sheet",
+      isGroup: true,
+      isSystem: true,
+      balanceAtDate: 0,
+      netChange: 0
+    },
+    {
+      id: "assets",
+      parentId: "bs-root",
+      class: "Asset",
+      incomeBalance: "Balance Sheet",
+      isGroup: true,
+      balanceAtDate: 1500,
+      netChange: 100
+    },
+    {
+      id: "cash",
+      parentId: "assets",
+      class: "Asset",
+      incomeBalance: "Balance Sheet",
+      isGroup: false,
+      balanceAtDate: 1500,
+      netChange: 100
+    },
+    {
+      id: "equity",
+      parentId: "bs-root",
+      class: "Equity",
+      incomeBalance: "Balance Sheet",
+      isGroup: true,
+      balanceAtDate: 1000,
+      netChange: 0
+    },
+    {
+      id: "capital",
+      parentId: "equity",
+      class: "Equity",
+      incomeBalance: "Balance Sheet",
+      isGroup: false,
+      balanceAtDate: 1000,
+      netChange: 0
+    },
+    {
+      id: "reserves",
+      parentId: "equity",
+      class: "Equity",
+      incomeBalance: "Balance Sheet",
+      isGroup: true,
+      balanceAtDate: 0,
+      netChange: 0
+    },
+    {
+      id: "retained-earnings",
+      parentId: "reserves",
+      class: "Equity",
+      incomeBalance: "Balance Sheet",
+      isGroup: false,
+      balanceAtDate: 0,
+      netChange: 0
+    },
+    {
+      id: "is-root",
+      parentId: null,
+      class: "Revenue",
+      incomeBalance: "Income Statement",
+      isGroup: true,
+      isSystem: true,
+      balanceAtDate: 500,
+      netChange: 100
+    },
+    {
+      id: "revenue-group",
+      parentId: "is-root",
+      class: "Revenue",
+      incomeBalance: "Income Statement",
+      isGroup: true,
+      balanceAtDate: 1300,
+      netChange: 300
+    },
+    {
+      id: "sales",
+      parentId: "revenue-group",
+      class: "Revenue",
+      incomeBalance: "Income Statement",
+      isGroup: false,
+      balanceAtDate: 1300,
+      netChange: 300
+    },
+    {
+      id: "expense-group",
+      parentId: "is-root",
+      class: "Expense",
+      incomeBalance: "Income Statement",
+      isGroup: true,
+      balanceAtDate: 800,
+      netChange: 200
+    },
+    {
+      id: "rent",
+      parentId: "expense-group",
+      class: "Expense",
+      incomeBalance: "Income Statement",
+      isGroup: false,
+      balanceAtDate: 800,
+      netChange: 200
+    }
+  ];
+
+  it("rolls prior-FY net income into Retained Earnings and its Equity ancestors while preserving netChange", () => {
+    const input = makeChart();
+    const snapshot = structuredClone(input);
+    const closed = closeBalanceSheetPriorFiscalYears(input, {
+      retainedEarningsAccountId: "retained-earnings",
+      closedAtEnd: { sales: 1000, rent: 600, cash: 1400 }
+    });
+    const byId = Object.fromEntries(closed.map((row) => [row.id, row]));
+
+    expect(input).toEqual(snapshot);
+    expect(byId["retained-earnings"]?.balanceAtDate).toBe(400);
+    expect(byId["reserves"]?.balanceAtDate).toBe(400);
+    expect(byId["equity"]?.balanceAtDate).toBe(1400);
+    expect(byId["sales"]).toMatchObject({ balanceAtDate: 300, netChange: 300 });
+    expect(byId["revenue-group"]).toMatchObject({
+      balanceAtDate: 300,
+      netChange: 300
+    });
+    expect(byId["rent"]).toMatchObject({ balanceAtDate: 200, netChange: 200 });
+    expect(byId["expense-group"]).toMatchObject({
+      balanceAtDate: 200,
+      netChange: 200
+    });
+
+    // Current-FYTD Net Income (300 - 200 = 100) + closed Equity (1400) === Assets (1500)
+    const currentFyNetIncome =
+      (byId["sales"]?.balanceAtDate ?? 0) - (byId["rent"]?.balanceAtDate ?? 0);
+    expect(currentFyNetIncome).toBe(100);
+    expect((byId["equity"]?.balanceAtDate ?? 0) + currentFyNetIncome).toBe(
+      byId["assets"]?.balanceAtDate
+    );
+  });
+
+  it("handles a prior-FY net loss by decreasing Retained Earnings and Equity", () => {
+    const closed = closeBalanceSheetPriorFiscalYears(makeChart(), {
+      retainedEarningsAccountId: "retained-earnings",
+      closedAtEnd: { sales: 200, rent: 550 }
+    });
+    const byId = Object.fromEntries(closed.map((row) => [row.id, row]));
+    expect(byId["retained-earnings"]?.balanceAtDate).toBe(-350);
+    expect(byId["reserves"]?.balanceAtDate).toBe(-350);
+    expect(byId["equity"]?.balanceAtDate).toBe(650);
+  });
+
+  it.each([
+    ["missing target", undefined, {}],
+    ["group target", "reserves", {}],
+    [
+      "non-equity target",
+      "retained-earnings",
+      { class: "Liability", incomeBalance: "Balance Sheet" }
+    ],
+    [
+      "income-statement target",
+      "retained-earnings",
+      { class: "Equity", incomeBalance: "Income Statement" }
+    ]
+  ])("leaves balances unchanged for %s", (_label, targetId, patch) => {
+    const input = makeChart().map((row) =>
+      row.id === "retained-earnings" ? { ...row, ...patch } : row
+    );
+    expect(
+      closeBalanceSheetPriorFiscalYears(input, {
+        retainedEarningsAccountId: targetId,
+        closedAtEnd: { sales: 1000, rent: 600 }
+      })
+    ).toBe(input);
+  });
+});
+
+describe("closeBalanceSheetSeriesPriorFiscalYears", () => {
+  it("closes each period column against its own prior fiscal year end across multi-year and April fiscal boundaries", () => {
+    // April fiscal start:
+    // - 2025-03 (end of FY2024): prior FY ended 2024-03-31 (sales 500, rent 300 => +200)
+    // - 2026-03 (end of FY2025): prior FY ended 2025-03-31 (sales 1500, rent 900 => +600)
+    // - 2026-04 (month 1 of FY2026): prior FY ended 2026-03-31 (sales 2700, rent 1700 => +1000)
+    const keys = ["2025-03", "2026-03", "2026-04"];
+    const series: BalanceSheetSeriesCloseAccount[] = [
+      {
+        id: "bs-root",
+        parentId: null,
+        class: "Asset",
+        incomeBalance: "Balance Sheet",
+        isGroup: true,
+        isSystem: true,
+        periods: {
+          "2025-03": { balanceAtDate: 0, netChange: 0 },
+          "2026-03": { balanceAtDate: 0, netChange: 0 },
+          "2026-04": { balanceAtDate: 0, netChange: 0 }
+        }
+      },
+      {
+        id: "assets",
+        parentId: "bs-root",
+        class: "Asset",
+        incomeBalance: "Balance Sheet",
+        isGroup: true,
+        periods: {
+          "2025-03": { balanceAtDate: 1600, netChange: 400 },
+          "2026-03": { balanceAtDate: 2000, netChange: 400 },
+          "2026-04": { balanceAtDate: 2150, netChange: 150 }
+        }
+      },
+      {
+        id: "equity",
+        parentId: "bs-root",
+        class: "Equity",
+        incomeBalance: "Balance Sheet",
+        isGroup: true,
+        periods: {
+          "2025-03": { balanceAtDate: 1000, netChange: 0 },
+          "2026-03": { balanceAtDate: 1000, netChange: 0 },
+          "2026-04": { balanceAtDate: 1000, netChange: 0 }
+        }
+      },
+      {
+        id: "retained-earnings",
+        parentId: "equity",
+        class: "Equity",
+        incomeBalance: "Balance Sheet",
+        isGroup: false,
+        periods: {
+          "2025-03": { balanceAtDate: 0, netChange: 0 },
+          "2026-03": { balanceAtDate: 0, netChange: 0 },
+          "2026-04": { balanceAtDate: 0, netChange: 0 }
+        }
+      },
+      {
+        id: "is-root",
+        parentId: null,
+        class: "Revenue",
+        incomeBalance: "Income Statement",
+        isGroup: true,
+        isSystem: true,
+        periods: {
+          "2025-03": { balanceAtDate: 600, netChange: 400 },
+          "2026-03": { balanceAtDate: 1000, netChange: 400 },
+          "2026-04": { balanceAtDate: 1150, netChange: 150 }
+        }
+      },
+      {
+        id: "sales",
+        parentId: "is-root",
+        class: "Revenue",
+        incomeBalance: "Income Statement",
+        isGroup: false,
+        periods: {
+          "2025-03": { balanceAtDate: 1500, netChange: 1000 },
+          "2026-03": { balanceAtDate: 2700, netChange: 1200 },
+          "2026-04": { balanceAtDate: 2950, netChange: 250 }
+        }
+      },
+      {
+        id: "rent",
+        parentId: "is-root",
+        class: "Expense",
+        incomeBalance: "Income Statement",
+        isGroup: false,
+        periods: {
+          "2025-03": { balanceAtDate: 900, netChange: 600 },
+          "2026-03": { balanceAtDate: 1700, netChange: 800 },
+          "2026-04": { balanceAtDate: 1800, netChange: 100 }
+        }
+      }
+    ];
+
+    const closed = closeBalanceSheetSeriesPriorFiscalYears(series, {
+      bucketKeys: keys,
+      retainedEarningsAccountId: "retained-earnings",
+      closedByBucketKey: {
+        "2025-03": { sales: 500, rent: 300 },
+        "2026-03": { sales: 1500, rent: 900 },
+        "2026-04": { sales: 2700, rent: 1700 }
+      }
+    });
+    const byId = Object.fromEntries(closed.map((row) => [row.id, row]));
+
+    // Retained Earnings absorbs strictly prior fiscal years per column
+    expect(byId["retained-earnings"]?.periods).toEqual({
+      "2025-03": { balanceAtDate: 200, netChange: 0 },
+      "2026-03": { balanceAtDate: 600, netChange: 0 },
+      "2026-04": { balanceAtDate: 1000, netChange: 0 }
+    });
+
+    // Income statement accounts hold strictly current-FYTD balanceAtDate,
+    // while netChange stays untouched for Income Statement reports.
+    expect(byId["sales"]?.periods).toEqual({
+      "2025-03": { balanceAtDate: 1000, netChange: 1000 },
+      "2026-03": { balanceAtDate: 1200, netChange: 1200 },
+      "2026-04": { balanceAtDate: 250, netChange: 250 }
+    });
+    expect(byId["rent"]?.periods).toEqual({
+      "2025-03": { balanceAtDate: 600, netChange: 600 },
+      "2026-03": { balanceAtDate: 800, netChange: 800 },
+      "2026-04": { balanceAtDate: 100, netChange: 100 }
+    });
+
+    // Every column balances: Assets === Equity + Current-FYTD Net Income
+    for (const key of keys) {
+      const currentFyNetIncome =
+        (byId["sales"]?.periods[key]?.balanceAtDate ?? 0) -
+        (byId["rent"]?.periods[key]?.balanceAtDate ?? 0);
+      expect(
+        (byId["equity"]?.periods[key]?.balanceAtDate ?? 0) + currentFyNetIncome
+      ).toBe(byId["assets"]?.periods[key]?.balanceAtDate);
+    }
   });
 });

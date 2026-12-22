@@ -389,8 +389,11 @@ import {
   leaseLiabilityAssets,
   summarizeLeaseCosts,
   summarizeLeaseLiabilities,
+  closeBalanceSheetPriorFiscalYears,
+  closeBalanceSheetSeriesPriorFiscalYears,
   closeIncomeStatement,
   getTrialBalanceRows,
+  priorFiscalYearEndDate,
   type ProductionExceptionType,
   type ProductionReportException,
   type ProductionReportItem,
@@ -1178,8 +1181,16 @@ export async function getFinancialStatementBalances(
     endDate: string | null;
     // Balance sheet only: append a computed "Net Income" equity line.
     includeCurrentYearEarnings?: boolean;
+    // Optional 1-12 fiscal year start month (resolved from fiscalYearSettings if omitted).
+    fiscalStartMonth?: number;
   }
 ) {
+  const toDate =
+    args.endDate ??
+    datetime
+      .today(companyId ? await getCompanyTimeZone(client, companyId) : "UTC")
+      .toString();
+
   let accountsQuery = client
     .from("accounts")
     .select("*")
@@ -1192,22 +1203,60 @@ export async function getFinancialStatementBalances(
     p_company_id: companyId ?? undefined,
     from_date:
       args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
-    to_date: args.endDate ?? new Date().toISOString().split("T")[0]
+    to_date: toDate
   });
 
-  const [accountsResponse, balancesResponse] = await Promise.all([
-    fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
-      () => accountsQuery
-    ),
-    fetchAll<
-      Database["public"]["Functions"]["accountTreeBalancesByCompany"]["Returns"][number]
-    >(() => balancesQuery.order("accountId", { ascending: true }))
-  ]);
+  const shouldClosePriorFy = Boolean(
+    args.includeCurrentYearEarnings && companyId
+  );
+
+  let fiscalStartMonth = args.fiscalStartMonth;
+  if (shouldClosePriorFy && fiscalStartMonth == null && companyId) {
+    const resolved = await getReportFiscalStartMonth(companyGroupId, companyId);
+    if (resolved.error) {
+      return { data: null, error: resolved.error };
+    }
+    fiscalStartMonth = resolved.data;
+  }
+
+  const priorFyEnd =
+    shouldClosePriorFy && fiscalStartMonth != null
+      ? priorFiscalYearEndDate(toDate, fiscalStartMonth)
+      : null;
+
+  const [accountsResponse, balancesResponse, priorFyClosed, defaultsResponse] =
+    await Promise.all([
+      fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
+        () => accountsQuery
+      ),
+      fetchAll<
+        Database["public"]["Functions"]["accountTreeBalancesByCompany"]["Returns"][number]
+      >(() => balancesQuery.order("accountId", { ascending: true })),
+      priorFyEnd && companyId
+        ? cumulativeBalancesAt(client, companyGroupId, companyId, priorFyEnd)
+        : Promise.resolve({
+            data: {} as Record<string, number>,
+            error: null as { message: string } | null
+          }),
+      shouldClosePriorFy && companyId
+        ? client
+            .from("accountDefault")
+            .select("retainedEarningsAccount")
+            .eq("companyId", companyId)
+            .maybeSingle()
+        : Promise.resolve({
+            data: null as { retainedEarningsAccount: string | null } | null,
+            error: null as { message: string } | null
+          })
+    ]);
 
   if (accountsResponse.error)
     return { data: null, error: accountsResponse.error };
   if (balancesResponse.error)
     return { data: null, error: balancesResponse.error };
+  if (priorFyClosed.error) return { data: null, error: priorFyClosed.error };
+  if (defaultsResponse.error)
+    return { data: null, error: defaultsResponse.error };
 
   const balancesByAccountId = (
     balancesResponse.data as unknown as (Transaction & { accountId: string })[]
@@ -1221,7 +1270,7 @@ export async function getFinancialStatementBalances(
     return acc;
   }, {});
 
-  const mapped = (accountsResponse.data ?? [])
+  let mapped = (accountsResponse.data ?? [])
     .filter((a): a is typeof a & { id: string } => a.id !== null)
     .map((account) => ({
       ...account,
@@ -1229,6 +1278,13 @@ export async function getFinancialStatementBalances(
       balance: balancesByAccountId[account.id]?.balance ?? 0,
       balanceAtDate: balancesByAccountId[account.id]?.balanceAtDate ?? 0
     }));
+
+  if (shouldClosePriorFy) {
+    mapped = closeBalanceSheetPriorFiscalYears(mapped, {
+      retainedEarningsAccountId: defaultsResponse.data?.retainedEarningsAccount,
+      closedAtEnd: priorFyClosed.data
+    });
+  }
 
   // Undistributed net income lives only in income-statement accounts until it is
   // closed. A balance sheet at any date must carry it inside equity, or
@@ -1726,6 +1782,15 @@ export async function getFinancialStatementPeriodSeries(
     buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[];
     // Balance sheet only: append a computed "Net Income" equity line per bucket.
     includeCurrentYearEarnings?: boolean;
+    // Virtually close prior fiscal years into Retained Earnings without
+    // appending the synthetic Net Income row (used by consolidation before
+    // currency translation so each subsidiary closes on its own fiscal calendar).
+    closePriorFiscalYears?: boolean;
+    // Optional 1-12 fiscal year start month (resolved from fiscalYearSettings if omitted).
+    fiscalStartMonth?: number;
+    // Fallback Retained Earnings account when the company itself has no
+    // accountDefault row (e.g., an elimination entity during consolidation).
+    fallbackRetainedEarningsAccountId?: string | null;
     // When set, per-bucket translated balances are overlaid before the root
     // sign correction so root rows carry translated values too.
     translate?: { targetCurrency: string };
@@ -1741,6 +1806,32 @@ export async function getFinancialStatementPeriodSeries(
 
   const bucketKeys = args.buckets.map((b) => b.key);
   const keyByEnd = new Map(args.buckets.map((b) => [b.end, b.key]));
+  const shouldClosePriorFy = Boolean(
+    args.includeCurrentYearEarnings || args.closePriorFiscalYears
+  );
+
+  let fiscalStartMonth = args.fiscalStartMonth;
+  if (shouldClosePriorFy && fiscalStartMonth == null) {
+    const resolved = await getReportFiscalStartMonth(companyGroupId, companyId);
+    if (resolved.error) {
+      return { data: null, ctaByBucket: {}, error: resolved.error };
+    }
+    fiscalStartMonth = resolved.data;
+  }
+
+  const priorFyEndByBucketKey = new Map<string, string>();
+  const externalPriorFyEnds: string[] = [];
+  if (shouldClosePriorFy && fiscalStartMonth != null) {
+    const seenExternal = new Set<string>();
+    for (const bucket of args.buckets) {
+      const priorFyEnd = priorFiscalYearEndDate(bucket.end, fiscalStartMonth);
+      priorFyEndByBucketKey.set(bucket.key, priorFyEnd);
+      if (!keyByEnd.has(priorFyEnd) && !seenExternal.has(priorFyEnd)) {
+        seenExternal.add(priorFyEnd);
+        externalPriorFyEnds.push(priorFyEnd);
+      }
+    }
+  }
 
   const accountsQuery = client
     .from("accounts")
@@ -1761,7 +1852,12 @@ export async function getFinancialStatementPeriodSeries(
     }
   );
 
-  const [accountsResponse, seriesResponse] = await Promise.all([
+  const [
+    accountsResponse,
+    seriesResponse,
+    defaultsResponse,
+    externalClosedResponses
+  ] = await Promise.all([
     fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
       () => accountsQuery
     ),
@@ -1771,6 +1867,27 @@ export async function getFinancialStatementPeriodSeries(
       seriesQuery
         .order("accountId", { ascending: true })
         .order("periodEnd", { ascending: true })
+    ),
+    shouldClosePriorFy
+      ? client
+          .from("accountDefault")
+          .select("retainedEarningsAccount")
+          .eq("companyId", companyId)
+          .maybeSingle()
+      : Promise.resolve({
+          data: null as { retainedEarningsAccount: string | null } | null,
+          error: null as { message: string } | null
+        }),
+    Promise.all(
+      externalPriorFyEnds.map(async (date) => ({
+        date,
+        result: await cumulativeBalancesAt(
+          client,
+          companyGroupId,
+          companyId,
+          date
+        )
+      }))
     )
   ]);
 
@@ -1783,6 +1900,13 @@ export async function getFinancialStatementPeriodSeries(
   }
   if (seriesResponse.error) {
     return { data: null, ctaByBucket: {}, error: seriesResponse.error };
+  }
+  if (defaultsResponse.error) {
+    return { data: null, ctaByBucket: {}, error: defaultsResponse.error };
+  }
+  const failedPriorFy = externalClosedResponses.find((r) => r.result.error);
+  if (failedPriorFy?.result.error) {
+    return { data: null, ctaByBucket: {}, error: failedPriorFy.result.error };
   }
 
   const periodsByAccountId = new Map<string, Record<string, PeriodCell>>();
@@ -1814,6 +1938,40 @@ export async function getFinancialStatementPeriodSeries(
         ...(periodsByAccountId.get(account.id) ?? {})
       }
     }));
+
+  if (shouldClosePriorFy) {
+    const externalClosedByDate = new Map(
+      externalClosedResponses.map((entry) => [entry.date, entry.result.data])
+    );
+    const closedByBucketKey: Record<string, Record<string, number>> = {};
+    for (const bucket of args.buckets) {
+      const priorFyEnd = priorFyEndByBucketKey.get(bucket.key);
+      if (!priorFyEnd) continue;
+      const external = externalClosedByDate.get(priorFyEnd);
+      if (external) {
+        closedByBucketKey[bucket.key] = external;
+        continue;
+      }
+      const sourceBucketKey = keyByEnd.get(priorFyEnd);
+      if (!sourceBucketKey) continue;
+      const snapshot: Record<string, number> = {};
+      for (const account of mapped) {
+        const balanceAtDate = account.periods[sourceBucketKey]?.balanceAtDate;
+        if (balanceAtDate) {
+          snapshot[account.id] = balanceAtDate;
+        }
+      }
+      closedByBucketKey[bucket.key] = snapshot;
+    }
+
+    mapped = closeBalanceSheetSeriesPriorFiscalYears(mapped, {
+      bucketKeys,
+      retainedEarningsAccountId:
+        defaultsResponse.data?.retainedEarningsAccount ??
+        args.fallbackRetainedEarningsAccountId,
+      closedByBucketKey
+    });
+  }
 
   // Same Net Income equity line as getFinancialStatementBalances, computed per
   // bucket: cumulative (balanceAtDate) and per-bucket (netChange) sums over
@@ -1953,6 +2111,27 @@ export async function getConsolidatedPeriodSeries(
   }
   const elimIds = new Set((elimRows ?? []).map((c) => c.id));
 
+  let fallbackRetainedEarningsAccountId: string | null = null;
+  if (args.includeCurrentYearEarnings && elimIds.size > 0) {
+    const firstOperatingCompanyId = allIds.find((id) => !elimIds.has(id));
+    if (firstOperatingCompanyId) {
+      const { data: defaultRow, error: defaultError } = await client
+        .from("accountDefault")
+        .select("retainedEarningsAccount")
+        .eq("companyId", firstOperatingCompanyId)
+        .maybeSingle();
+      if (defaultError) {
+        return {
+          data: null,
+          ctaByBucket: {},
+          error: defaultError.message
+        };
+      }
+      fallbackRetainedEarningsAccountId =
+        defaultRow?.retainedEarningsAccount ?? null;
+    }
+  }
+
   const results = await Promise.all(
     allIds.map(async (id) => {
       const readClient = elimIds.has(id) ? eliminationClient : client;
@@ -1960,7 +2139,15 @@ export async function getConsolidatedPeriodSeries(
         readClient,
         companyGroupId,
         id,
-        { buckets: args.buckets }
+        {
+          buckets: args.buckets,
+          ...(args.includeCurrentYearEarnings
+            ? {
+                closePriorFiscalYears: true,
+                fallbackRetainedEarningsAccountId
+              }
+            : {})
+        }
       );
 
       const translation =
