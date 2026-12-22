@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect } from "@carbon/testing/helpers";
-import { reopenFromThisSite, scanWithCamera } from "../camera.ts";
+import {
+  openAsTheBrowser,
+  reopenFromThisSite,
+  scanWithCamera
+} from "../camera.ts";
 import { test } from "../test.ts";
 
 test.describe("inventory.kanban", () => {
@@ -65,7 +69,7 @@ test.describe("inventory.kanban", () => {
     );
   });
 
-  test("a kanban card scanned with a phone's camera replenishes once the person confirms", async ({
+  test("a kanban card opened as the browser itself opens a link replenishes once the person confirms", async ({
     carbon
   }) => {
     const part = await carbon.part.create();
@@ -84,16 +88,73 @@ test.describe("inventory.kanban", () => {
       quantity: 5
     });
 
-    // A camera app opens the link from another site: nothing is replenished
-    // until Replenish, so another site cannot order stock by linking here.
-    await scanWithCamera(
+    // Safari opens a link the iPhone Camera read as a load of its own, as it
+    // opens a bookmark: nothing is replenished until Replenish.
+    await openAsTheBrowser(
       carbon.page,
       new URL(await kanban.cardLink(), carbon.page.url()).href
     );
     await reopenFromThisSite(carbon.page);
+    // The card's number tells two cards of one item at one location apart.
+    const unit = lineside.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await carbon.ui.sees(new RegExp(`^KB\\d+ · .+ · 5 · .+ · ${unit}$`));
     const transfer = await kanban.confirmScan();
 
     await transfer.assert.hasStatus("Released");
+  });
+
+  test("a kanban's Start and Complete cards scanned with a phone's camera ask in the MES, and Complete says how much it records", async ({
+    carbon
+  }) => {
+    // Its process completes all on scan: one Complete finishes the operation.
+    const process = (await carbon.process.create({ completeAllOnScan: true }))
+      .name;
+    const workCenter = await carbon.workCenter.create({ process });
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const kanban = await carbon.kanban.create({
+      part,
+      replenishmentSystem: "Make",
+      quantity: 5
+    });
+    const job = await kanban.scanForJob();
+    const operation = await carbon.operation.create({ job, workCenter });
+    await job.release();
+
+    // The card forwards to the MES from this site: the MES asks only because
+    // the card passed on the confirm.
+    await scanWithCamera(carbon.page, await kanban.startCardLink());
+    await carbon.ui.press("Start Labor", { saves: true });
+    await operation.assert.hasProgressInMes({
+      timer: /^Labor running/,
+      completed: "0 of 5"
+    });
+
+    await scanWithCamera(carbon.page, await kanban.completeCardLink());
+    await carbon.ui.sees("Records 5 and finishes the operation");
+    await carbon.ui.press("Complete", { saves: true });
+    await operation.assert.hasProgressInMes({ completed: "5 of 5" });
+  });
+
+  test("a kanban card scanned with a phone's camera while signed out still asks after sign-in", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const kanban = await carbon.kanban.create({
+      part,
+      replenishmentSystem: "Make",
+      quantity: 5
+    });
+    const phone = await carbon.browser.new();
+
+    // Signing in returns to the link from this site, so the link it returns
+    // to holds the confirm.
+    const card = await kanban.startCardLink();
+    await scanWithCamera(phone.page, card);
+    const signIn = new URL(phone.page.url());
+    expect(signIn.pathname).toBe("/login");
+    expect(signIn.searchParams.get("redirectTo")).toBe(
+      `${new URL(card).pathname}?confirm=1`
+    );
   });
 
   test("a transfer kanban refills its To storage unit whenever it falls below the level", async ({

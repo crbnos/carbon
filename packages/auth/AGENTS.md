@@ -18,6 +18,7 @@ cd packages/auth && pnpm exec vitest list
 - `authorize` hands out the service role client only for `bypassRls` and a caller whose role is employee; anyone else gets the RLS client.
 - A request's clients share one limit of 8 calls in flight (`requestFetch`).
 - `rejectCrossSiteNavigation` throws a 403 for a cross-site navigation. Its decision, `isCrossSiteNavigation`, is tested; the throw is not.
+- `mustConfirmScan` lets a GET writer write at once only for `same-origin` or `same-site` (`isNavigationFromThisSite`); `none`, `cross-site` and a missing header ask.
 - Every membership or role write outside `writeAccessGrants` clears the user's claims itself (`clearClaims`). Nothing fails when one forgets.
 - An operator is pinned in only while they are an active employee with an active user and an employee membership, and the company's console mode is on, all read in one statement (`loadPinEligibility`).
 

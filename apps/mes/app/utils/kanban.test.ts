@@ -4,7 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  completeScanConfirmation,
+  completeScanQuantity,
   isKanbanCompleteScan,
+  isScanWriterPath,
   kanbanCompleteTarget,
   kanbanScanPath,
   soleUnitId
@@ -160,5 +163,89 @@ describe("soleUnitId", () => {
 
   it("names none when the job has no unit yet", () => {
     expect(soleUnitId([], 1)).toBeNull();
+  });
+});
+
+describe("isScanWriterPath", () => {
+  it.each([
+    ["/x/start/op1", true],
+    ["/x/end/op1", true],
+    ["/x/end/op1/", true],
+    ["/x/start", false],
+    ["/x/start/op1/extra", false],
+    ["/x/auto-start/op1", false],
+    ["/x/operation/op1", false]
+  ])("%s is a start or end link that writes on GET: %s", (pathname, is) => {
+    expect(isScanWriterPath(pathname)).toBe(is);
+  });
+});
+
+describe("completeScanQuantity", () => {
+  // An operation making 5, nothing done, the process completing one per scan.
+  const operation = (overrides = {}) => ({
+    completeAll: false,
+    operationQuantity: 5,
+    targetQuantity: 5,
+    quantityReworked: 0,
+    completed: 0,
+    ...overrides
+  });
+
+  it("records one per scan when the process does not complete all", () => {
+    expect(completeScanQuantity(operation({ completed: 1 }))).toEqual({
+      quantity: 1,
+      finishes: false
+    });
+  });
+
+  it("finishes the operation with the scan that reaches its target", () => {
+    expect(completeScanQuantity(operation({ completed: 4 }))).toEqual({
+      quantity: 1,
+      finishes: true
+    });
+  });
+
+  it("records everything left and finishes when the process completes all", () => {
+    expect(
+      completeScanQuantity(operation({ completeAll: true, completed: 1 }))
+    ).toEqual({ quantity: 4, finishes: true });
+  });
+
+  // 5 to make, 1 done, 1 sent to rework: 3 are left, and the 4 good ones
+  // stay short of the target of 5.
+  it("leaves reworked quantity out of what is left", () => {
+    expect(
+      completeScanQuantity(
+        operation({ completeAll: true, completed: 1, quantityReworked: 1 })
+      )
+    ).toEqual({ quantity: 3, finishes: false });
+  });
+
+  it("records nothing and finishes when nothing is left", () => {
+    expect(
+      completeScanQuantity(operation({ completeAll: true, completed: 5 }))
+    ).toEqual({ quantity: 0, finishes: true });
+  });
+
+  it("counts the operation quantity as the target when it has none", () => {
+    expect(
+      completeScanQuantity(operation({ targetQuantity: null, completed: 4 }))
+    ).toEqual({ quantity: 1, finishes: true });
+  });
+});
+
+describe("completeScanConfirmation", () => {
+  it("says what an untracked or batch part's scan records", () => {
+    expect(
+      completeScanConfirmation({ quantity: 4, finishes: true }, false)
+    ).toEqual({ quantity: 4, finishes: true });
+  });
+
+  // A serial scan completes one unit; at the first operation it then moves
+  // to the next unit instead of finishing.
+  it("says one unit for a serial part, and nothing of finishing", () => {
+    expect(
+      completeScanConfirmation({ quantity: 4, finishes: true }, true)
+    ).toEqual({ quantity: 1, finishes: false });
   });
 });

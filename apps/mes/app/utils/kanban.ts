@@ -97,3 +97,50 @@ export function kanbanCompleteTarget({
   if (soleUnitId) return { action: "complete", trackedEntityId: soleUnitId };
   return { action: "select" };
 }
+
+/**
+ * Whether `pathname` is a start or end link (`/x/start/:id`, `/x/end/:id`): a
+ * kanban card's or a traveler's code, which writes on GET.
+ */
+export function isScanWriterPath(pathname: string): boolean {
+  return /^\/x\/(?:start|end)\/[^/]+\/?$/.test(pathname);
+}
+
+/**
+ * What a kanban Complete scan records at an operation: what is left of it
+ * (reworked quantity left out) when its process completes all on scan, else
+ * one. It finishes the operation when that reaches the target, or the
+ * operation quantity when there is none.
+ */
+export function completeScanQuantity(operation: {
+  completeAll: boolean;
+  operationQuantity: number | null;
+  targetQuantity: number | null;
+  quantityReworked: number | null;
+  /** Good quantity already recorded at it. */
+  completed: number;
+}): { quantity: number; finishes: boolean } {
+  const quantity = operation.completeAll
+    ? Math.max(
+        0,
+        (operation.operationQuantity ?? 0) -
+          operation.completed -
+          (operation.quantityReworked ?? 0)
+      )
+    : 1;
+  const target = operation.targetQuantity ?? operation.operationQuantity ?? 0;
+  return { quantity, finishes: quantity + operation.completed >= target };
+}
+
+/**
+ * What a Complete scan's confirm says it records. A serial part's scan
+ * completes one unit; whether it then finishes the operation depends on the
+ * unit (the first operation moves on to the next one), so that is not said.
+ */
+export function completeScanConfirmation(
+  scan: { quantity: number; finishes: boolean },
+  requiresSerialTracking: boolean
+): { quantity: number; finishes: boolean } {
+  if (!requiresSerialTracking) return scan;
+  return { quantity: Math.min(scan.quantity, 1), finishes: false };
+}

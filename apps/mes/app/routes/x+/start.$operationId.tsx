@@ -52,8 +52,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
 
-  // Writes on GET. A camera app's scan writes nothing: the operator confirms
-  // from this page.
+  // Writes on GET. A link opened from outside Carbon writes nothing: the
+  // operator confirms from this page.
   if (mustConfirmScan(request)) {
     const { companyId } = await authorize(request, startGate);
     const operation = await scannedOperationConfirmation(

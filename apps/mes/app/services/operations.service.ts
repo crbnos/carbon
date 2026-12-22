@@ -834,6 +834,33 @@ export async function getScannedOperation(
 }
 
 /**
+ * What a scanned end link would record: the operation's quantities, its
+ * process's complete-all setting and the good quantity recorded so far.
+ */
+export async function getScannedCompletion(
+  client: SupabaseClient<Database>,
+  operationId: string,
+  companyId: string
+) {
+  return Promise.all([
+    client
+      .from("jobOperation")
+      .select(
+        "operationQuantity, targetQuantity, quantityReworked, ...process(completeAllOnScan), jobMakeMethod(requiresSerialTracking)"
+      )
+      .eq("id", operationId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("productionQuantity")
+      .select("quantity")
+      .eq("type", "Production")
+      .eq("jobOperationId", operationId)
+      .eq("companyId", companyId)
+  ]);
+}
+
+/**
  * The steps recorded for one serial unit, over every operation of its make
  * method in routing order. A record names its unit only by position in the
  * unit axis, so the position is looked up first.

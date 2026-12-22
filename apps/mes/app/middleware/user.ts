@@ -5,6 +5,7 @@
 import { isRead } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { resolveConsolePinIn } from "@carbon/auth/console-pin.server";
+import { mustConfirmScan } from "@carbon/auth/middleware/security.server";
 import {
   consoleDeviceNeedsRenewal,
   setConsoleDevice
@@ -16,6 +17,7 @@ import type { MiddlewareFunction } from "react-router";
 import { userContext } from "#/context";
 import { forgetTerminalResponse } from "#/services/console-mode.server";
 import { getLocation, setLocation } from "#/services/location.server";
+import { isScanWriterPath } from "#/utils/kanban";
 
 const log = getLogger("mes", "user-middleware");
 
@@ -23,6 +25,13 @@ export const userMiddleware: MiddlewareFunction = async (
   { context, request },
   next
 ) => {
+  // A scanned start or end link is marked to confirm before `authorize` can
+  // send it to sign-in, MFA or unlock: the return from each arrives from this
+  // site, and an unmarked link would then write at once.
+  if (isRead(request) && isScanWriterPath(new URL(request.url).pathname)) {
+    mustConfirmScan(request);
+  }
+
   const {
     caller,
     client,

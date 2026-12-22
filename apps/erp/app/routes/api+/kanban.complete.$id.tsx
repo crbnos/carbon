@@ -4,6 +4,10 @@
 
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import {
+  markedToConfirm,
+  mustConfirmScan
+} from "@carbon/auth/middleware/security.server";
 import type { Database } from "@carbon/database";
 import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -57,6 +61,9 @@ async function handleKanbanComplete({
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
+  // Before `authorize`, so a sign-in returns to the mark. The hop to the MES
+  // is same-site, so the MES asks only when the link it gets is marked.
+  const confirm = mustConfirmScan(request);
   const { client, companyId } = await authorize(request, {});
 
   const { id } = params;
@@ -68,7 +75,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return data({ error: result.error }, { status: 400 });
   }
 
+  // The job's page only reads; the MES end link writes.
   throw result.data.startsWith("/")
     ? redirect(result.data)
-    : redirectExternal(result.data);
+    : redirectExternal(confirm ? markedToConfirm(result.data) : result.data);
 }

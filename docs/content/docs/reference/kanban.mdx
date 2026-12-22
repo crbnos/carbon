@@ -34,7 +34,7 @@ Each kanban is a small record: an item, where it lives, how much to reorder, and
 
 Each kanban has scan targets for `order`, `start`, and `complete`. A scan opens a URL, runs the action, and redirects to the resulting document. QR codes are black for order, emerald for start, and blue for complete.
 
-A code read with a phone's or tablet's camera app opens from outside Carbon, so nothing runs yet: the page names the card or the operation, and the action runs when you tap the button that names it, such as **Replenish**, **Start Labor** or **Complete**. Back or a reload shows that page again without running the action. A scanner that types into a Carbon page runs the action at once.
+Only a scanner that types into a Carbon page runs the action at once. A link opened any other way runs nothing yet: a code read with a phone's or tablet's camera app, a bookmark, a typed address, or a link in a message. The page names the card or the operation, and the action runs when you tap the button that names it, such as **Replenish**, **Start Labor** or **Complete**. **Replenish** shows the card's kanban ID and storage unit, and says when a Make card will start a timer on its new job. **Complete** says how much it records, and whether that finishes the operation. Back, a reload, or signing in first shows that page again without running the action. On an installation served over plain `http`, browsers do not say where a link came from, so a scan from a Carbon page asks too.
 
 The **order** scan (the create signal) branches on the replenishment system:
 

@@ -9,6 +9,13 @@ import type { Page } from "@playwright/test";
 export const mesPage = (path: string) =>
   new URL(path, process.env.CARBON_TEST_MES_URL).href;
 
+/** A page of the ERP, by its path, as a link printed on a label holds it. */
+export const erpPage = (path: string) =>
+  new URL(
+    path,
+    process.env.CARBON_TEST_ERP_URL ?? process.env.CARBON_TEST_BUILT_ERP_URL
+  ).href;
+
 /**
  * What a new company lacks and many tests need, each made once per worker on
  * first use (`test.ts`). Each returns the name its pickers show.

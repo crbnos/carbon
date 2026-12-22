@@ -72,8 +72,33 @@ test.describe("production.operation", () => {
 
     await scanWithCamera(carbon.page, await operation.endLink());
     await reopenFromThisSite(carbon.page);
+    await carbon.ui.sees("Records 1");
     await carbon.ui.press("Complete", { saves: true });
 
     await operation.assert.hasProgressInMes({ completed: "1 of 5" });
+  });
+
+  test("a traveler's Start code scanned with a phone's camera while signed out still asks after sign-in", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 5 });
+    const operation = await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.release();
+    const link = await operation.startLink("Labor");
+    const phone = await carbon.browser.new();
+
+    // The MES layout sends a signed-out person to sign in before the route
+    // runs, and the return arrives from this site: the link it returns to
+    // must already hold the confirm.
+    await scanWithCamera(phone.page, link);
+    const signIn = new URL(phone.page.url());
+    expect(signIn.pathname).toBe("/login");
+    expect(signIn.searchParams.get("redirectTo")).toBe(
+      `${new URL(link).pathname}?type=Labor&confirm=1`
+    );
   });
 });

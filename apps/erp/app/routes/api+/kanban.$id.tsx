@@ -63,8 +63,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  // Writes on GET. A camera app's scan writes nothing: the person confirms
-  // from this page.
+  // Writes on GET. A link opened from outside Carbon writes nothing: the
+  // person confirms from this page.
   if (mustConfirmScan(request)) {
     const { api } = await authorize(request, {});
     // Any employee may scan a card, but reading one takes View on kanbans:
@@ -84,10 +84,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
     const card = kanban.data
       ? {
+          kanbanId: kanban.data.kanbanId,
           readableIdWithRevision: kanban.data.readableIdWithRevision,
           name: kanban.data.name,
           quantity: kanban.data.quantity,
-          locationName: kanban.data.locationName
+          locationName: kanban.data.locationName,
+          storageUnitName: kanban.data.storageUnitName,
+          // `scanKanban` starts a timer for such a card once it releases the job.
+          startsTimer:
+            kanban.data.replenishmentSystem === "Make" &&
+            kanban.data.autoRelease &&
+            kanban.data.autoStartJob
         }
       : null;
     return { confirm: { card }, data: null, error: null };
@@ -124,7 +131,22 @@ export default function KanbanRedirectRoute() {
       <div className="flex h-screen w-screen">
         <ScanConfirmation
           title={card?.readableIdWithRevision ?? t`Kanban Card`}
-          details={card ? [card.name, card.quantity, card.locationName] : []}
+          details={
+            card
+              ? [
+                  card.kanbanId,
+                  card.name,
+                  card.quantity,
+                  card.locationName,
+                  card.storageUnitName
+                ]
+              : []
+          }
+          note={
+            card?.startsTimer
+              ? t`Releases the new job and starts a timer on its first operation`
+              : null
+          }
           confirmLabel={t`Replenish`}
           cancelTo={path.to.authenticatedRoot}
         />

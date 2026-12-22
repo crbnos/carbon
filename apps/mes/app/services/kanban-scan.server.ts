@@ -38,6 +38,7 @@ import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall,
+  getScannedCompletion,
   getScannedOperation,
   insertProductionQuantity,
   postEndedProductionEvents
@@ -46,6 +47,7 @@ import { autoPrintOperationLabel } from "#/services/printing.server";
 import { checkStrictBackflush } from "#/services/quality.server";
 import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
 import { resolveWorkUnit } from "#/services/work-unit.server";
+import { completeScanConfirmation, completeScanQuantity } from "#/utils/kanban";
 import { OUTSIDE_PROCESSING_REFUSAL } from "#/utils/operationView";
 import { path } from "#/utils/path";
 
@@ -102,6 +104,40 @@ export async function scannedOperationConfirmation(
     itemReadableId: item?.readableIdWithRevision ?? null,
     itemName: item?.name ?? null
   };
+}
+
+/**
+ * What confirming a scanned end link records, as `endOperationByScan` works
+ * it out; null when it cannot be read, and the confirm then says nothing of it.
+ */
+export async function scannedCompletion(
+  client: SupabaseClient<Database>,
+  { companyId, operationId }: Pick<ScanArgs, "companyId" | "operationId">
+): Promise<{ quantity: number; finishes: boolean } | null> {
+  const [operation, recorded] = await getScannedCompletion(
+    client,
+    operationId,
+    companyId
+  );
+  if (operation.error || !operation.data || recorded.error) {
+    logger.warning("Could not read what a scanned Complete records", {
+      companyId,
+      operationId,
+      error: operation.error ?? recorded.error
+    });
+    return null;
+  }
+  const scan = completeScanQuantity({
+    completeAll: operation.data.completeAllOnScan ?? false,
+    operationQuantity: operation.data.operationQuantity,
+    targetQuantity: operation.data.targetQuantity,
+    quantityReworked: operation.data.quantityReworked,
+    completed: recorded.data.reduce((sum, row) => sum + row.quantity, 0)
+  });
+  return completeScanConfirmation(
+    scan,
+    operation.data.jobMakeMethod?.requiresSerialTracking ?? false
+  );
 }
 
 /** The timer a start link's `?type=` names; Labor when it names none or another. */
@@ -486,20 +522,14 @@ export async function endOperationByScan(
     productionQuantities.data?.reduce((acc, curr) => acc + curr.quantity, 0) ??
     0;
 
-  const quantityToComplete = completeAll
-    ? Math.max(
-        0,
-        (jobOperation.data.operationQuantity ?? 0) -
-          currentQuantity -
-          (jobOperation.data.quantityReworked ?? 0)
-      )
-    : 1;
-
-  const willBeFinished =
-    quantityToComplete + currentQuantity >=
-    (jobOperation.data.targetQuantity ??
-      jobOperation.data.operationQuantity ??
-      0);
+  const { quantity: quantityToComplete, finishes: willBeFinished } =
+    completeScanQuantity({
+      completeAll,
+      operationQuantity: jobOperation.data.operationQuantity,
+      targetQuantity: jobOperation.data.targetQuantity,
+      quantityReworked: jobOperation.data.quantityReworked,
+      completed: currentQuantity
+    });
 
   const isTrackedEntity =
     jobMakeMethod.data.requiresSerialTracking ||
