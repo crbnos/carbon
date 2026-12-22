@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
+import { DEFAULT_LABEL_DPI } from "@carbon/utils/labels";
 import { parseAbsolute, toCalendarDate } from "@internationalized/date";
 import type { ResolvedLabelLogo } from "../labels/labelLogo";
 import { type DocumentFormats, formatDocumentDate } from "../utils/formats";
@@ -60,129 +60,96 @@ export function formatPartialIdTagStamp(
   return `${day} ${hour}:${minute}`;
 }
 
-export type PartialIdTagLayout = {
-  margin: number;
-  /** The width between the margins. */
-  fullWidth: number;
-  /** The text column left of the QR code. */
-  columnWidth: number;
-  /** Each half of the job row; the right half starts at `rightHalfX`. */
-  halfWidth: number;
-  rightHalfX: number;
-  captionSize: number;
-  logoWidth: number;
-  logoHeight: number;
-  /** "PARTIAL ID TAG", right-aligned in the header beside the logo. */
-  titleX: number;
-  titleWidth: number;
-  titleY: number;
-  titleSize: number;
-  customerCaptionY: number;
-  customerY: number;
-  customerSize: number;
-  partCaptionY: number;
-  partY: number;
-  partSize: number;
-  descriptionY: [number, number];
-  descriptionSize: number;
-  jobCaptionY: number;
-  jobY: number;
-  jobSize: number;
-  quantityCaptionY: number;
-  quantityY: number;
-  /** The quantity's largest font; a longer line shrinks to `quantityMinSize`. */
-  quantitySize: number;
-  quantityMinSize: number;
-  batchY: number;
-  batchSize: number;
-  /** The QR code in the right column, "Scan to open job" under it. */
-  codeX: number;
-  codeY: number;
-  codeSize: number;
-  scanY: number;
-  /** The black bar that carries "TAG n OF N" in white. */
-  barY: number;
-  barHeight: number;
-  barTextY: number;
-  barTextSize: number;
-  remarksCaptionY: number;
-  remarksY: [number, number];
-  remarksSize: number;
-  /** The PT number, the time stamp and the operator, on the last line. */
-  footerY: number;
-  footerSize: number;
-};
+const WIDTH = 4;
+const HEIGHT = 6;
+const MARGIN = 0.12;
+const COLUMN_GAP = 0.12;
+const CODE_SIZE = 1.5;
+const LOGO_WIDTH = 1.2;
+const FULL_WIDTH = WIDTH - 2 * MARGIN;
+const HALF_WIDTH = (FULL_WIDTH - COLUMN_GAP) / 2;
+const BAR_Y = 4.25;
+const BAR_HEIGHT = 0.45;
+const BAR_TEXT_SIZE = 0.3;
+const FOOTER_SIZE = 0.13;
 
 /**
  * One tag on a 4" x 6" label, in inches from the top-left corner: the header
  * (logo and title), the customer, the part and its description, the job and
  * its quantity, then the tag's quantity beside the QR code, the container on
  * a black bar, the remarks, and the tag's number, time and operator. The PDF
- * and the ZPL read the same layout, so both print alike.
+ * and the ZPL read this one layout, so both print alike; only the ZPL's dots
+ * per inch vary.
  */
-export function getPartialIdTagLayout(
-  width: number,
-  height: number
-): PartialIdTagLayout {
-  const margin = 0.12;
-  const columnGap = 0.12;
-  const codeSize = 1.5;
-  const logoWidth = 1.2;
-  const fullWidth = width - 2 * margin;
-  const halfWidth = (fullWidth - columnGap) / 2;
-  const barY = 4.25;
-  const barHeight = 0.45;
-  const barTextSize = 0.3;
-  const footerSize = 0.13;
+export const PARTIAL_ID_TAG_LAYOUT = {
+  width: WIDTH,
+  height: HEIGHT,
+  margin: MARGIN,
+  /** The width between the margins. */
+  fullWidth: FULL_WIDTH,
+  /** The text column left of the QR code. */
+  columnWidth: FULL_WIDTH - CODE_SIZE - COLUMN_GAP,
+  /** Each half of the job row; the right half starts at `rightHalfX`. */
+  halfWidth: HALF_WIDTH,
+  rightHalfX: MARGIN + HALF_WIDTH + COLUMN_GAP,
+  captionSize: 0.11,
+  logoWidth: LOGO_WIDTH,
+  /** The logo ends a gap above the customer caption. */
+  logoHeight: 0.36,
+  /** The title, right-aligned in the header beside the logo. */
+  titleX: MARGIN + LOGO_WIDTH + COLUMN_GAP,
+  titleWidth: FULL_WIDTH - LOGO_WIDTH - COLUMN_GAP,
+  titleY: 0.12,
+  titleSize: 0.24,
+  customerCaptionY: 0.55,
+  customerY: 0.7,
+  customerSize: 0.2,
+  partCaptionY: 1.0,
+  partY: 1.15,
+  partSize: 0.26,
+  descriptionY: [1.48, 1.66],
+  descriptionSize: 0.15,
+  jobCaptionY: 1.95,
+  jobY: 2.1,
+  jobSize: 0.2,
+  quantityCaptionY: 2.45,
+  quantityY: 2.6,
+  /** The quantity's largest font; a longer line shrinks to `quantityMinSize`. */
+  quantitySize: 0.5,
+  /** "200,000 EA" fits the column from 0.38" down. */
+  quantityMinSize: 0.35,
+  batchY: 3.25,
+  batchSize: 0.18,
+  /** The QR code in the right column, its caption under it. */
+  codeX: WIDTH - MARGIN - CODE_SIZE,
+  codeY: 2.45,
+  codeSize: CODE_SIZE,
+  scanY: 4.0,
+  /** The black bar that carries the container in white. */
+  barY: BAR_Y,
+  barHeight: BAR_HEIGHT,
+  barTextY: BAR_Y + (BAR_HEIGHT - BAR_TEXT_SIZE) / 2,
+  barTextSize: BAR_TEXT_SIZE,
+  remarksCaptionY: 4.85,
+  remarksY: [5.0, 5.18],
+  remarksSize: 0.15,
+  /** One line, with a line's height of space under it above the margin. */
+  footerY: HEIGHT - MARGIN - 2 * FOOTER_SIZE,
+  footerSize: FOOTER_SIZE
+} as const;
 
-  return {
-    margin,
-    fullWidth,
-    columnWidth: fullWidth - codeSize - columnGap,
-    halfWidth,
-    rightHalfX: margin + halfWidth + columnGap,
-    captionSize: 0.11,
-    logoWidth,
-    // The logo ends a gap above the customer caption.
-    logoHeight: 0.36,
-    titleX: margin + logoWidth + columnGap,
-    titleWidth: fullWidth - logoWidth - columnGap,
-    titleY: 0.12,
-    titleSize: 0.24,
-    customerCaptionY: 0.55,
-    customerY: 0.7,
-    customerSize: 0.2,
-    partCaptionY: 1.0,
-    partY: 1.15,
-    partSize: 0.26,
-    descriptionY: [1.48, 1.66],
-    descriptionSize: 0.15,
-    jobCaptionY: 1.95,
-    jobY: 2.1,
-    jobSize: 0.2,
-    quantityCaptionY: 2.45,
-    quantityY: 2.6,
-    quantitySize: 0.5,
-    // "200,000 EA" fits the column from 0.38" down.
-    quantityMinSize: 0.35,
-    batchY: 3.25,
-    batchSize: 0.18,
-    codeX: width - margin - codeSize,
-    codeY: 2.45,
-    codeSize,
-    scanY: 4.0,
-    barY,
-    barHeight,
-    barTextY: barY + (barHeight - barTextSize) / 2,
-    barTextSize,
-    remarksCaptionY: 4.85,
-    remarksY: [5.0, 5.18],
-    remarksSize: 0.15,
-    // One line, with a line's height of space under it above the margin.
-    footerY: height - margin - 2 * footerSize,
-    footerSize
-  };
-}
+/** The fixed words a tag prints, the same in the ZPL and the PDF. */
+export const PARTIAL_ID_TAG_CAPTIONS = {
+  title: "PARTIAL ID TAG",
+  customer: "CUSTOMER",
+  part: "PART",
+  job: "JOB",
+  jobQuantity: "JOB QTY",
+  quantity: "QTY",
+  batch: "BATCH:",
+  scan: "Scan to open job",
+  remarks: "REMARKS"
+} as const;
 
 export type PartialIdTagTexts = {
   title: string;
@@ -226,9 +193,9 @@ function fittedFontSize(
  * width; the description and the remarks wrapped to two lines.
  */
 export function partialIdTagTexts(
-  item: PartialIdTagLabelItem,
-  layout: PartialIdTagLayout
+  item: PartialIdTagLabelItem
 ): PartialIdTagTexts {
+  const layout = PARTIAL_ID_TAG_LAYOUT;
   const quantity = item.unitOfMeasureCode
     ? `${item.quantity} ${item.unitOfMeasureCode}`
     : item.quantity;
@@ -237,7 +204,7 @@ export function partialIdTagTexts(
     .join("   ");
   return {
     title: fitKanbanLabelText(
-      "PARTIAL ID TAG",
+      PARTIAL_ID_TAG_CAPTIONS.title,
       layout.titleWidth,
       layout.titleSize
     ),
@@ -275,7 +242,7 @@ export function partialIdTagTexts(
     ),
     batch: item.batchNumber
       ? fitKanbanLabelText(
-          `BATCH: ${item.batchNumber}`,
+          `${PARTIAL_ID_TAG_CAPTIONS.batch} ${item.batchNumber}`,
           layout.columnWidth,
           layout.batchSize
         )
@@ -292,6 +259,161 @@ export function partialIdTagTexts(
     ),
     footer: fitKanbanLabelText(footer, layout.fullWidth, layout.footerSize)
   };
+}
+
+/** One line of a tag's text, placed in inches; the ZPL and the PDF draw the same list. */
+export type PartialIdTagLine = {
+  key: string;
+  x: number;
+  y: number;
+  size: number;
+  text: string;
+  /** The PDF prints it bold; the ZPL's one font has no bold. */
+  bold?: boolean;
+  /** A one-line box this wide, the text aligned in it. */
+  box?: { width: number; align: "left" | "center" | "right" };
+  /** White, over the black bar. */
+  inverse?: boolean;
+};
+
+/**
+ * Every line of text a tag prints, captions included, where it prints. The
+ * logo, the QR code and the bar are drawn by each format; draw them first,
+ * so the container prints white over the bar.
+ */
+export function partialIdTagLines(
+  item: PartialIdTagLabelItem
+): PartialIdTagLine[] {
+  const layout = PARTIAL_ID_TAG_LAYOUT;
+  const captions = PARTIAL_ID_TAG_CAPTIONS;
+  const texts = partialIdTagTexts(item);
+  const { margin, captionSize } = layout;
+  const caption = (key: string, x: number, y: number, text: string) => ({
+    key,
+    x,
+    y,
+    size: captionSize,
+    text
+  });
+
+  return [
+    {
+      key: "title",
+      x: layout.titleX,
+      y: layout.titleY,
+      size: layout.titleSize,
+      text: texts.title,
+      bold: true,
+      box: { width: layout.titleWidth, align: "right" }
+    },
+    caption(
+      "customerCaption",
+      margin,
+      layout.customerCaptionY,
+      captions.customer
+    ),
+    {
+      key: "customer",
+      x: margin,
+      y: layout.customerY,
+      size: layout.customerSize,
+      text: texts.customer
+    },
+    caption("partCaption", margin, layout.partCaptionY, captions.part),
+    {
+      key: "part",
+      x: margin,
+      y: layout.partY,
+      size: layout.partSize,
+      text: texts.part,
+      bold: true
+    },
+    ...texts.description.map((line, index) => ({
+      key: `description-${index}`,
+      x: margin,
+      y: layout.descriptionY[index]!,
+      size: layout.descriptionSize,
+      text: line
+    })),
+    caption("jobCaption", margin, layout.jobCaptionY, captions.job),
+    {
+      key: "job",
+      x: margin,
+      y: layout.jobY,
+      size: layout.jobSize,
+      text: texts.job,
+      bold: true
+    },
+    caption(
+      "jobQuantityCaption",
+      layout.rightHalfX,
+      layout.jobCaptionY,
+      captions.jobQuantity
+    ),
+    {
+      key: "jobQuantity",
+      x: layout.rightHalfX,
+      y: layout.jobY,
+      size: layout.jobSize,
+      text: texts.jobQuantity,
+      bold: true
+    },
+    caption(
+      "quantityCaption",
+      margin,
+      layout.quantityCaptionY,
+      captions.quantity
+    ),
+    {
+      key: "quantity",
+      x: margin,
+      y: layout.quantityY,
+      size: texts.quantitySize,
+      text: texts.quantity,
+      bold: true
+    },
+    ...(texts.batch
+      ? [
+          {
+            key: "batch",
+            x: margin,
+            y: layout.batchY,
+            size: layout.batchSize,
+            text: texts.batch,
+            bold: true
+          }
+        ]
+      : []),
+    {
+      ...caption("scan", layout.codeX, layout.scanY, captions.scan),
+      box: { width: layout.codeSize, align: "center" }
+    },
+    {
+      key: "container",
+      x: margin,
+      y: layout.barTextY,
+      size: layout.barTextSize,
+      text: texts.container,
+      bold: true,
+      box: { width: layout.fullWidth, align: "center" },
+      inverse: true
+    },
+    caption("remarksCaption", margin, layout.remarksCaptionY, captions.remarks),
+    ...texts.remarks.map((line, index) => ({
+      key: `remarks-${index}`,
+      x: margin,
+      y: layout.remarksY[index]!,
+      size: layout.remarksSize,
+      text: line
+    })),
+    {
+      key: "footer",
+      x: margin,
+      y: layout.footerY,
+      size: layout.footerSize,
+      text: texts.footer
+    }
+  ];
 }
 
 /**
@@ -357,37 +479,28 @@ function fitLogoToBox(
   return `^GFA,${scaled.length},${scaled.length},${toRowBytes},${scaledHex}`;
 }
 
-/** Generate the ZPL for one partial ID tag. */
+/**
+ * The ZPL of one partial ID tag, at 4" x 6" whatever the printer's media.
+ *
+ * @param options.dpi - The printer's dots per inch; omitted, 203.
+ * @param options.logo - The company logo; its `^GFA` is fitted to the header.
+ */
 export function generatePartialIdTagZPL(
   item: PartialIdTagLabelItem,
-  labelSize: LabelSize,
-  baseUrl: string,
-  logo?: ResolvedLabelLogo | null
-): string {
-  if (!labelSize.zpl) {
-    throw new Error("Invalid label size or missing ZPL configuration");
+  options: {
+    baseUrl: string;
+    dpi?: number;
+    logo?: ResolvedLabelLogo | null;
   }
-  const { width, height } = labelSize.zpl;
-  const dpi = labelSize.zpl.dpi || DEFAULT_LABEL_DPI;
+): string {
+  const { baseUrl, logo } = options;
+  const dpi = options.dpi || DEFAULT_LABEL_DPI;
   const dots = (inches: number) => Math.round(inches * dpi);
+  const layout = PARTIAL_ID_TAG_LAYOUT;
+  const { margin } = layout;
+  const align = { left: "L", center: "C", right: "R" } as const;
 
-  const layout = getPartialIdTagLayout(width, height);
-  const texts = partialIdTagTexts(item, layout);
-  const { margin, captionSize } = layout;
-
-  const text = (
-    x: number,
-    y: number,
-    size: number,
-    value: string,
-    block?: { width: number; align: "L" | "C" | "R"; reverse?: boolean }
-  ) =>
-    `^FO${dots(x)},${dots(y)}^A0N,${dots(size)},${dots(size)}` +
-    (block ? `^FB${dots(block.width)},1,0,${block.align}` : "") +
-    (block?.reverse ? "^FR" : "") +
-    zplFieldData(value);
-
-  let zpl = `^XA^PW${dots(width)}^LL${dots(height)}^MNW^CI28`;
+  let zpl = `^XA^PW${dots(layout.width)}^LL${dots(layout.height)}^MNW^CI28`;
 
   const logoField = logo?.gfa
     ? fitLogoToBox(
@@ -400,40 +513,6 @@ export function generatePartialIdTagZPL(
   if (logoField) {
     zpl += `^FO${dots(margin)},${dots(layout.titleY)}${logoField}^FS`;
   }
-  zpl += text(layout.titleX, layout.titleY, layout.titleSize, texts.title, {
-    width: layout.titleWidth,
-    align: "R"
-  });
-
-  zpl += text(margin, layout.customerCaptionY, captionSize, "CUSTOMER");
-  zpl += text(margin, layout.customerY, layout.customerSize, texts.customer);
-
-  zpl += text(margin, layout.partCaptionY, captionSize, "PART");
-  zpl += text(margin, layout.partY, layout.partSize, texts.part);
-  texts.description.forEach((line, index) => {
-    zpl += text(
-      margin,
-      layout.descriptionY[index]!,
-      layout.descriptionSize,
-      line
-    );
-  });
-
-  zpl += text(margin, layout.jobCaptionY, captionSize, "JOB");
-  zpl += text(margin, layout.jobY, layout.jobSize, texts.job);
-  zpl += text(layout.rightHalfX, layout.jobCaptionY, captionSize, "JOB QTY");
-  zpl += text(
-    layout.rightHalfX,
-    layout.jobY,
-    layout.jobSize,
-    texts.jobQuantity
-  );
-
-  zpl += text(margin, layout.quantityCaptionY, captionSize, "QTY");
-  zpl += text(margin, layout.quantityY, texts.quantitySize, texts.quantity);
-  if (texts.batch) {
-    zpl += text(margin, layout.batchY, layout.batchSize, texts.batch);
-  }
 
   // Centre the code in its slot: ZPL sizes it by whole modules.
   const url = partialIdTagUrl(item, baseUrl);
@@ -444,27 +523,21 @@ export function generatePartialIdTagZPL(
   zpl +=
     `^FO${dots(layout.codeX) + offset},${dots(layout.codeY)}` +
     `^BQN,2,${magnification}^FDMA,${url}^FS`;
-  zpl += text(layout.codeX, layout.scanY, captionSize, "Scan to open job", {
-    width: layout.codeSize,
-    align: "C"
-  });
 
   // A filled box: its border is as thick as the box is high.
   zpl +=
     `^FO${dots(margin)},${dots(layout.barY)}` +
     `^GB${dots(layout.fullWidth)},${dots(layout.barHeight)},${dots(layout.barHeight)},B^FS`;
-  zpl += text(margin, layout.barTextY, layout.barTextSize, texts.container, {
-    width: layout.fullWidth,
-    align: "C",
-    reverse: true
-  });
 
-  zpl += text(margin, layout.remarksCaptionY, captionSize, "REMARKS");
-  texts.remarks.forEach((line, index) => {
-    zpl += text(margin, layout.remarksY[index]!, layout.remarksSize, line);
-  });
-
-  zpl += text(margin, layout.footerY, layout.footerSize, texts.footer);
+  for (const line of partialIdTagLines(item)) {
+    zpl +=
+      `^FO${dots(line.x)},${dots(line.y)}^A0N,${dots(line.size)},${dots(line.size)}` +
+      (line.box
+        ? `^FB${dots(line.box.width)},1,0,${align[line.box.align]}`
+        : "") +
+      (line.inverse ? "^FR" : "") +
+      zplFieldData(line.text);
+  }
 
   zpl += "^XZ";
   return zpl;

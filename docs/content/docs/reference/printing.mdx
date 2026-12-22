@@ -14,7 +14,7 @@ A print job renders in one of two formats, chosen by the printer it's routed to:
 - **ZPL** is the text command language thermal label printers speak. It's the default for part and storage labels. A ZPL label needs a media size with ZPL dimensions configured, or it can't render.
 - **PDF** is a real document, rendered by the same React-PDF engine that produces invoices and travelers. A kanban card prints as ZPL on a label of 3" x 2" or larger; a smaller ZPL medium fails the job.
 
-The label document types (`packages/printing/src/registry.ts:10`):
+The label document types (`documentTypeRegistry` in `packages/printing/src/registry.ts`):
 
 <FieldTable>
 <Field name="productLabel" type="zpl default">Labels for <Term id="tracked-entity">tracked entities</Term> (serial or batch numbers). Printed from a `Receipt`, `Shipment`, `Operation`, `Entity`, `Job`, `Split`, or `StockTransfer`.</Field>
@@ -23,7 +23,7 @@ The label document types (`packages/printing/src/registry.ts:10`):
 <Field name="partialIdTag" type="zpl default">Container tags for a job's finished quantity. Printed from a `PartialIdTag`, one print job per tag, when an operator logs a quantity with **Print partial ID tags** on in the [MES](/docs/reference/mes#partial-id-tags), or reprints a tag from the job's tag list. Always a 4" x 6" tag, whatever the printer's media size. A print job rendered from a voided tag fails.</Field>
 </FieldTable>
 
-The source document is what maps to the doc types worth printing. Posting a shipment yields product labels; scanning a storage unit yields a storage label. `getDocumentTypesForSource` does that lookup (`registry.ts:49`).
+The source document is what maps to the doc types worth printing. Posting a shipment yields product labels; scanning a storage unit yields a storage label. `getDocumentTypesForSource` does that lookup (`packages/printing/src/registry.ts`).
 
 ## Printer routes
 

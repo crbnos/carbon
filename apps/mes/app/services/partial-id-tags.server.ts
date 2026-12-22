@@ -11,10 +11,8 @@
 import type { Database } from "@carbon/database";
 import type { PartialIdTagLabelItem } from "@carbon/documents/zpl";
 import { batchTrigger } from "@carbon/jobs";
-import {
-  loadPartialIdTagLabels,
-  recordPartialIdTagPrints
-} from "@carbon/lib/partial-id-tag-label.server";
+import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
+import { recordPartialIdTagPrints } from "@carbon/lib/partial-id-tag-print.server";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
@@ -26,6 +24,16 @@ const logger = getLogger("mes", "partial-id-tags");
 
 const answer = (message: string, status: 400 | 404 | 422 | 500) =>
   data({ success: false as const, message }, { status });
+
+/** A request the route refuses: logged as a warning, never a failure. */
+const refuse = (
+  message: string,
+  status: 404 | 422,
+  context: Record<string, unknown>
+) => {
+  logger.warning("Partial ID tags refused: {message}", { message, ...context });
+  return answer(message, status);
+};
 
 export async function savePartialIdTags(
   client: SupabaseClient<Database>,
@@ -69,23 +77,28 @@ export async function savePartialIdTags(
     return answer("Failed to read the operation", 500);
   }
   const op = operation.data;
-  if (!op) return answer("Operation not found", 404);
+  const refusal = { companyId, jobOperationId, trackedEntityId };
+  if (!op) return refuse("Operation not found", 404, refusal);
 
   const makeMethod = op.jobMakeMethod;
   if (makeMethod?.requiresSerialTracking) {
-    return answer("Partial ID tags are not for serial-tracked parts", 422);
+    return refuse(
+      "Partial ID tags are not for serial-tracked parts",
+      422,
+      refusal
+    );
   }
 
   let lotId: string | null = null;
   if (trackedEntityId) {
     if (!makeMethod?.requiresBatchTracking) {
-      return answer("Only a batch-tracked part names a lot", 422);
+      return refuse("Only a batch-tracked part names a lot", 422, refusal);
     }
     // The lot on the operator's screen, if it is this operation's and still
     // open (as `requestUnit` in `x+/material-request.new.tsx` reads it).
     const { jobMakeMethodId } = op;
     if (!jobMakeMethodId) {
-      return answer("The lot is not open on this operation", 422);
+      return refuse("The lot is not open on this operation", 422, refusal);
     }
     const lot = await client
       .from("trackedEntity")
@@ -104,7 +117,9 @@ export async function savePartialIdTags(
       });
       return answer("Failed to read the lot", 500);
     }
-    if (!lot.data) return answer("The lot is not open on this operation", 422);
+    if (!lot.data) {
+      return refuse("The lot is not open on this operation", 422, refusal);
+    }
     lotId = lot.data.id;
   }
 

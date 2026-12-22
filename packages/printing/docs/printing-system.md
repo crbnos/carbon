@@ -36,11 +36,11 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - Which printer: `getPrinterContextForSource`, `resolveContextAssignment`, `getCachedPrinterConfig` (`packages/printing/`).
 - Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `printOperationLabel` (`@carbon/lib/production/operation-label`), which the MES's `autoPrintOperationLabel` and the ERP's `completeTrackedOperation` bind to their print queue.
 - Travelers: `claimTravelerPrint`, `releaseTravelerPrintClaim`, `printTravelersOnStart` (ERP `inventory.service.ts`, MES `services/printing.server.ts`).
-- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`. Who printed a tag: `recordPartialIdTagPrints`, called by the task's `recordPrint` once a tag's label goes to a printer, and by the MES downloads.
+- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`. Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-print.server.ts`), called by the task's `recordPrint` once a tag's label goes to a printer, and by the MES downloads.
 
 ## Domain terms
 
-- Source document → document types — `documentTypeRegistry`: a source (Receipt, Shipment, Kanban, StorageUnit, PickingList, PartialIdTag, …) maps to `productLabel`, `kanbanCard`, `storageUnitLabel` or `partialIdTag`, each with a default format. A `partialIdTag` is always a 4x6 tag, whatever the printer's media size (`renderPartialIdTag`).
+- Source document → document types — `documentTypeRegistry`: a source (Receipt, Shipment, Kanban, StorageUnit, PickingList, PartialIdTag, …) maps to `productLabel`, `kanbanCard`, `storageUnitLabel` or `partialIdTag`, each with a default format. A `partialIdTag` is always a 4x6 tag, whatever the printer's media size: `renderPartialIdTagLabels` (`packages/lib/src/partial-id-tag-render.server.ts`) renders it for the print task and the MES downloads alike.
 - Label template — a company's BinderyPress template id per label type and media size (`labelTemplate`). A `productLabel` is a serial or a batch label by the item's tracking type (`getLabelTemplateType`). A template is used only when `BINDERY_PRESS_API_KEY` is set.
 - Traveler — a picking list prints one label per live unit of each job's top-level make method, in serial order (`getPickingListTravelerEntities`).
 - Traveler claim — `pickingList.travelersPrintedAt`, set by one conditional update when the list leaves Draft. Only the call that sets it prints.

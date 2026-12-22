@@ -2,257 +2,134 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { LabelSize } from "@carbon/utils/labels";
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { ResolvedLabelLogo } from "../labels/labelLogo";
 import { generateQRCode } from "../qr/qr-code";
 import {
-  getPartialIdTagLayout,
+  PARTIAL_ID_TAG_LAYOUT,
   type PartialIdTagLabelItem,
-  partialIdTagTexts,
+  partialIdTagLines,
   partialIdTagUrl
 } from "../zpl/PartialIdTagZPL";
+import { useTw } from "./blocks/tw";
+import { getSafeFontFamily } from "./fonts";
 
-interface PartialIdTagPDFProps {
-  labels: PartialIdTagLabelItem[];
-  labelSize: LabelSize;
-  baseUrl: string;
-  logo?: ResolvedLabelLogo | null;
+/** A tag with its QR code made: the PDF renders synchronously. */
+export type PartialIdTagPdfLabel = PartialIdTagLabelItem & {
+  /** The code that opens the tag in the MES, as a PNG data URL. */
+  qrCode: string;
+};
+
+/** The tags with their QR codes, made before render. */
+export async function withPartialIdTagQrCodes(
+  labels: PartialIdTagLabelItem[],
+  baseUrl: string
+): Promise<PartialIdTagPdfLabel[]> {
+  return Promise.all(
+    labels.map(async (label) => ({
+      ...label,
+      qrCode: await generateQRCode(
+        partialIdTagUrl(label, baseUrl),
+        PARTIAL_ID_TAG_LAYOUT.codeSize
+      )
+    }))
+  );
 }
 
-/**
- * One tag per page, exactly the label's size, laid out by
- * `getPartialIdTagLayout` like the ZPL, so a PDF sent to a thermal printer's
- * driver prints the same tag.
- */
-const PartialIdTagPDF = ({
-  labels,
-  labelSize,
-  baseUrl,
-  logo
-}: PartialIdTagPDFProps) => {
-  const pt = (inches: number) => inches * 72;
-  const layout = getPartialIdTagLayout(labelSize.width, labelSize.height);
-  const { margin, captionSize } = layout;
-  const logoSrc = logo?.mono ?? logo?.color ?? null;
+type PartialIdTagPDFProps = {
+  labels: PartialIdTagPdfLabel[];
+  logo?: ResolvedLabelLogo | null;
+};
 
-  const text = (
-    key: string,
-    x: number,
-    y: number,
-    size: number,
-    value: string,
-    style: {
-      width?: number;
-      align?: "left" | "center" | "right";
-      bold?: boolean;
-      color?: string;
-    } = {}
-  ) => (
-    <Text
-      key={key}
-      style={{
-        position: "absolute",
-        left: pt(x),
-        top: pt(y),
-        width: style.width === undefined ? undefined : pt(style.width),
-        textAlign: style.align,
-        fontSize: pt(size),
-        fontFamily: style.bold ? "Helvetica-Bold" : "Helvetica",
-        color: style.color
-      }}
-    >
-      {value}
-    </Text>
-  );
+const pt = (inches: number) => inches * 72;
+
+/**
+ * One 4" x 6" tag per page, each line where the ZPL prints it, so a PDF sent
+ * to a thermal printer's driver prints the same tag. Uses no hook, so a
+ * server can call it as a function.
+ */
+const PartialIdTagPDF = ({ labels, logo }: PartialIdTagPDFProps) => (
+  <Document>
+    {labels.map((label, index) => (
+      <PartialIdTagPage
+        key={`${label.id}-${index}`}
+        label={label}
+        logo={logo}
+      />
+    ))}
+  </Document>
+);
+
+function PartialIdTagPage({
+  label,
+  logo
+}: {
+  label: PartialIdTagPdfLabel;
+  logo?: ResolvedLabelLogo | null;
+}) {
+  const tw = useTw();
+  // Not getLabelPdfGeometry: its sizes scale from a 2" x 1" label, and the
+  // ZPL places this tag's lines at these inches; one layout keeps both alike.
+  const layout = PARTIAL_ID_TAG_LAYOUT;
+  const logoSrc = logo?.mono ?? logo?.color ?? null;
+  const regular = getSafeFontFamily("Helvetica");
+  // A PDF built-in names its bold face as a family of its own, and ignores
+  // fontWeight; the stack's fallbacks keep the weight.
+  const bold = ["Helvetica-Bold", ...regular.slice(1)];
 
   return (
-    <Document>
-      {labels.map((label, index) => {
-        const texts = partialIdTagTexts(label, layout);
-        return (
-          <Page
-            key={`${label.id}-${index}`}
-            size={[pt(labelSize.width), pt(labelSize.height)]}
-          >
-            {logoSrc ? (
-              <Image
-                src={logoSrc}
-                style={{
-                  position: "absolute",
-                  left: pt(margin),
-                  top: pt(layout.titleY),
-                  height: pt(layout.logoHeight),
-                  maxWidth: pt(layout.logoWidth),
-                  objectFit: "contain"
-                }}
-              />
-            ) : null}
-            {text(
-              "title",
-              layout.titleX,
-              layout.titleY,
-              layout.titleSize,
-              texts.title,
-              { width: layout.titleWidth, align: "right", bold: true }
-            )}
-
-            {text(
-              "customerCaption",
-              margin,
-              layout.customerCaptionY,
-              captionSize,
-              "CUSTOMER"
-            )}
-            {text(
-              "customer",
-              margin,
-              layout.customerY,
-              layout.customerSize,
-              texts.customer
-            )}
-
-            {text(
-              "partCaption",
-              margin,
-              layout.partCaptionY,
-              captionSize,
-              "PART"
-            )}
-            {text("part", margin, layout.partY, layout.partSize, texts.part, {
-              bold: true
-            })}
-            {texts.description.map((line, lineIndex) =>
-              text(
-                `description-${lineIndex}`,
-                margin,
-                layout.descriptionY[lineIndex]!,
-                layout.descriptionSize,
-                line
-              )
-            )}
-
-            {text("jobCaption", margin, layout.jobCaptionY, captionSize, "JOB")}
-            {text("job", margin, layout.jobY, layout.jobSize, texts.job, {
-              bold: true
-            })}
-            {text(
-              "jobQuantityCaption",
-              layout.rightHalfX,
-              layout.jobCaptionY,
-              captionSize,
-              "JOB QTY"
-            )}
-            {text(
-              "jobQuantity",
-              layout.rightHalfX,
-              layout.jobY,
-              layout.jobSize,
-              texts.jobQuantity,
-              { bold: true }
-            )}
-
-            {text(
-              "quantityCaption",
-              margin,
-              layout.quantityCaptionY,
-              captionSize,
-              "QTY"
-            )}
-            {text(
-              "quantity",
-              margin,
-              layout.quantityY,
-              texts.quantitySize,
-              texts.quantity,
-              { bold: true }
-            )}
-            {texts.batch
-              ? text(
-                  "batch",
-                  margin,
-                  layout.batchY,
-                  layout.batchSize,
-                  texts.batch,
-                  { bold: true }
-                )
-              : null}
-
-            <Image
-              src={generateQRCode(
-                partialIdTagUrl(label, baseUrl),
-                layout.codeSize
-              )}
-              style={{
-                position: "absolute",
-                left: pt(layout.codeX),
-                top: pt(layout.codeY),
-                width: pt(layout.codeSize),
-                height: pt(layout.codeSize)
-              }}
-            />
-            {text(
-              "scan",
-              layout.codeX,
-              layout.scanY,
-              captionSize,
-              "Scan to open job",
-              { width: layout.codeSize, align: "center" }
-            )}
-
-            <View
-              style={{
-                position: "absolute",
-                left: pt(margin),
-                top: pt(layout.barY),
-                width: pt(layout.fullWidth),
-                height: pt(layout.barHeight),
-                backgroundColor: "#000000"
-              }}
-            />
-            {text(
-              "container",
-              margin,
-              layout.barTextY,
-              layout.barTextSize,
-              texts.container,
-              {
-                width: layout.fullWidth,
-                align: "center",
-                bold: true,
-                color: "#ffffff"
-              }
-            )}
-
-            {text(
-              "remarksCaption",
-              margin,
-              layout.remarksCaptionY,
-              captionSize,
-              "REMARKS"
-            )}
-            {texts.remarks.map((line, lineIndex) =>
-              text(
-                `remarks-${lineIndex}`,
-                margin,
-                layout.remarksY[lineIndex]!,
-                layout.remarksSize,
-                line
-              )
-            )}
-
-            {text(
-              "footer",
-              margin,
-              layout.footerY,
-              layout.footerSize,
-              texts.footer
-            )}
-          </Page>
-        );
-      })}
-    </Document>
+    <Page size={[pt(layout.width), pt(layout.height)]}>
+      {logoSrc ? (
+        <Image
+          src={logoSrc}
+          style={{
+            ...tw("absolute"),
+            left: pt(layout.margin),
+            top: pt(layout.titleY),
+            height: pt(layout.logoHeight),
+            maxWidth: pt(layout.logoWidth),
+            objectFit: "contain"
+          }}
+        />
+      ) : null}
+      <Image
+        src={label.qrCode}
+        style={{
+          ...tw("absolute"),
+          left: pt(layout.codeX),
+          top: pt(layout.codeY),
+          width: pt(layout.codeSize),
+          height: pt(layout.codeSize)
+        }}
+      />
+      <View
+        style={{
+          ...tw("absolute bg-black"),
+          left: pt(layout.margin),
+          top: pt(layout.barY),
+          width: pt(layout.fullWidth),
+          height: pt(layout.barHeight)
+        }}
+      />
+      {partialIdTagLines(label).map((line) => (
+        <Text
+          key={line.key}
+          style={{
+            ...tw(line.inverse ? "absolute text-white" : "absolute"),
+            left: pt(line.x),
+            top: pt(line.y),
+            width: line.box ? pt(line.box.width) : undefined,
+            textAlign: line.box?.align,
+            fontSize: pt(line.size),
+            fontFamily: line.bold ? bold : regular,
+            fontWeight: line.bold ? "bold" : "normal"
+          }}
+        >
+          {line.text}
+        </Text>
+      ))}
+    </Page>
   );
-};
+}
 
 export default PartialIdTagPDF;

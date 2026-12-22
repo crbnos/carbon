@@ -2,13 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { LabelSize } from "@carbon/utils/labels";
-import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
 import { describe, expect, it } from "vitest";
 import {
   formatPartialIdTagStamp,
   generatePartialIdTagZPL,
-  getPartialIdTagLayout,
   type PartialIdTagLabelItem,
   partialIdTagTexts
 } from "./PartialIdTagZPL";
@@ -33,23 +30,17 @@ const item: PartialIdTagLabelItem = {
   createdByName: "Dana Operator"
 };
 
-const size = (id: string): LabelSize => {
-  const found = labelSizes.find((s) => s.id === id);
-  if (!found) throw new Error(`Missing label size ${id}`);
-  return found;
-};
-
 const zplOf = (overrides: Partial<PartialIdTagLabelItem> = {}) =>
-  generatePartialIdTagZPL({ ...item, ...overrides }, size("label4x6"), baseUrl);
+  generatePartialIdTagZPL({ ...item, ...overrides }, { baseUrl });
 
 /** An all-black logo graphic, `rowBytes` x 8 dots wide and `rows` high. */
 const blackGraphic = (rowBytes: number, rows: number) =>
   `^GFA,${rowBytes * rows},${rowBytes * rows},${rowBytes},${"FF".repeat(rowBytes * rows)}`;
 
 const logoFieldOf = (gfa: string) => {
-  const zpl = generatePartialIdTagZPL(item, size("label4x6"), baseUrl, {
-    gfa,
-    widthDots: 16
+  const zpl = generatePartialIdTagZPL(item, {
+    baseUrl,
+    logo: { gfa, widthDots: 16 }
   });
   return /\^FO24,24(\^GFA,[^^]+)\^FS/.exec(zpl)?.[1];
 };
@@ -88,11 +79,7 @@ describe("generatePartialIdTagZPL", () => {
     [203, "^PW812^LL1218"],
     [300, "^PW1200^LL1800"]
   ])("draws a 4 x 6 label at the printer's dpi (%j)", (dpi, header) => {
-    const zpl = generatePartialIdTagZPL(
-      item,
-      withLabelDpi(size("label4x6"), dpi),
-      baseUrl
-    );
+    const zpl = generatePartialIdTagZPL(item, { baseUrl, dpi });
     expect(zpl).toContain(header);
   });
 });
@@ -107,10 +94,7 @@ describe("the tag's quantity and logo", () => {
   ])(
     "prints the quantity whole, at the largest font that fits the column (%s EA)",
     (quantity, inches, dotsAt203) => {
-      const texts = partialIdTagTexts(
-        { ...item, quantity },
-        getPartialIdTagLayout(4, 6)
-      );
+      const texts = partialIdTagTexts({ ...item, quantity });
       expect({ quantity: texts.quantity, size: texts.quantitySize }).toEqual({
         quantity: `${quantity} EA`,
         size: inches

@@ -6,7 +6,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import { BINDERY_PRESS_API_KEY } from "@carbon/env";
 import type { Events } from "@carbon/lib/events";
-import { recordPartialIdTagPrints } from "@carbon/lib/partial-id-tag-label.server";
+import { recordPartialIdTagPrints } from "@carbon/lib/partial-id-tag-print.server";
 import { getLogger } from "@carbon/logger";
 import type { DocumentTypeId, PrintJobOrigin } from "@carbon/printing";
 import {
@@ -316,9 +316,9 @@ function describeDocument(
 }
 
 /**
- * Records who sent a document to a printer, for a document that keeps its own
- * print record: a partial ID tag (`partialIdTagPrint`). A failure is logged and
- * the print goes on: its print job still names who asked for it.
+ * Records who sent a document to a printer, for the one document that keeps
+ * its own print record: a partial ID tag (`partialIdTagPrint`). A failure is
+ * logged and the print goes on: its print job still names who asked for it.
  */
 async function recordPrint(
   client: SupabaseClient<Database>,
@@ -330,32 +330,22 @@ async function recordPrint(
     printJobId: string;
   }
 ): Promise<void> {
-  switch (doc.type) {
-    case "partialIdTag": {
-      const { error } = await recordPartialIdTagPrints(client, {
-        companyId: ctx.companyId,
-        userId: ctx.userId,
-        partialIdTagIds: [doc.item.id],
-        output: "Printer",
-        printerName: ctx.printerName,
-        printJobId: ctx.printJobId
-      });
-      if (error) {
-        log.error("Failed to record the partial ID tag print", {
-          companyId: ctx.companyId,
-          partialIdTagId: doc.item.id,
-          printJobId: ctx.printJobId,
-          error
-        });
-      }
-      return;
-    }
-    case "productLabel":
-    case "kanbanCard":
-    case "storageUnitLabel":
-    case "packingSlip":
-    case "salesInvoice":
-      return;
+  if (doc.type !== "partialIdTag") return;
+  const { error } = await recordPartialIdTagPrints(client, {
+    companyId: ctx.companyId,
+    userId: ctx.userId,
+    partialIdTagIds: [doc.item.id],
+    output: "Printer",
+    printerName: ctx.printerName,
+    printJobId: ctx.printJobId
+  });
+  if (error) {
+    log.error("Failed to record the partial ID tag print", {
+      companyId: ctx.companyId,
+      partialIdTagId: doc.item.id,
+      printJobId: ctx.printJobId,
+      error
+    });
   }
 }
 

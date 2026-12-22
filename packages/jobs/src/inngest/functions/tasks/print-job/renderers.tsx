@@ -3,17 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // This module is .tsx because the built-in renderers render React PDF
-// components (ProductLabelPDF, StorageUnitLabelPDF, KanbanLabelPDF,
-// PartialIdTagPDF).
+// components (ProductLabelPDF, StorageUnitLabelPDF, KanbanLabelPDF).
 
 import type { Database } from "@carbon/database";
-import {
-  resolveCompanyLabelLogo,
-  resolveLabelLogo
-} from "@carbon/documents/labels";
+import { resolveLabelLogo } from "@carbon/documents/labels";
 import {
   KanbanLabelPDF,
-  PartialIdTagPDF,
   ProductLabelPDF,
   StorageUnitLabelPDF
 } from "@carbon/documents/pdf";
@@ -21,32 +16,30 @@ import { toDocumentTemplate } from "@carbon/documents/template";
 import {
   canHoldKanbanLabel,
   generateKanbanLabelZPL,
-  generatePartialIdTagZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL,
   type KanbanLabelItem,
   type PartialIdTagLabelItem
 } from "@carbon/documents/zpl";
-import { ERP_URL, getMESUrl, SUPABASE_INTERNAL_URL } from "@carbon/env";
+import { ERP_URL, getMESUrl } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { renderPdfToBuffer } from "@carbon/lib/document-data.server";
+import { getCompanyLogoForLabel } from "@carbon/lib/label-company.server";
 import {
   type PackingSlipPDFProps,
   renderPackingSlipPdf
 } from "@carbon/lib/packing-slip-document.server";
+import { renderPartialIdTagLabels } from "@carbon/lib/partial-id-tag-render.server";
 import {
   renderSalesInvoicePdf,
   type SalesInvoicePDFProps
 } from "@carbon/lib/sales-invoice-document.server";
-import { getLogger } from "@carbon/logger";
 import { renderWithBinderyPress } from "@carbon/printing/printing.server";
 import type { LabelSize, ProductLabelItem } from "@carbon/utils/labels";
 import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReactElement } from "react";
 import type { KanbanCardItem, StorageUnitItem } from "./resolvers";
-
-const log = getLogger("jobs", "print-job");
 
 export type GeneratedContent = {
   content: string;
@@ -145,8 +138,26 @@ export async function renderItemBuiltIn(
         contentType: "zpl"
       };
     }
-    case "partialIdTag":
-      return renderPartialIdTag(client, companyId, doc.item, format, dpi);
+    case "partialIdTag": {
+      // One 4x6 tag, whatever the printer's media: the layout is fixed.
+      const args = {
+        companyId,
+        labels: [doc.item],
+        baseUrl: getMESUrl(),
+        dpi
+      };
+      return format === "pdf"
+        ? pdfContent(
+            await renderPartialIdTagLabels(client, { ...args, format })
+          )
+        : {
+            content: await renderPartialIdTagLabels(client, {
+              ...args,
+              format
+            }),
+            contentType: "zpl"
+          };
+    }
     case "packingSlip":
       requirePdf(format, "packing slip");
       return pdfContent(await renderPackingSlipPdf(doc.item));
@@ -176,11 +187,6 @@ function requireMediaSize(mediaSizeId: string, dpi: number): LabelSize {
   return withLabelDpi(mediaSize, dpi);
 }
 
-// Not the public storage prefix: nothing here reaches a browser. The expanded
-// logo path is fetched server-side by `resolveLabelLogo`, so this uses the
-// internal URL.
-const INTERNAL_STORAGE_URL_PREFIX = `${SUPABASE_INTERNAL_URL}/storage/v1/object/public/public/`;
-
 /**
  * Resolve the company's tracking-label template + logo for a built-in render.
  * Mirrors the interactive label routes (which use `getDocumentTemplateConfig`
@@ -199,71 +205,13 @@ async function loadProductLabelContext(
       .eq("companyId", companyId)
       .eq("documentType", "trackingLabel")
       .maybeSingle(),
-    loadLabelCompany(client, companyId)
+    getCompanyLogoForLabel(client, companyId)
   ]);
 
   const template = toDocumentTemplate(templateRow.data, "trackingLabel");
   const logo = await resolveLabelLogo(labelCompany, template, labelSize);
 
   return { template, logo, labelCompany };
-}
-
-/**
- * The company's name, place and logos for a label, the logo paths expanded to
- * the internal storage URL. A failed read prints the label without them.
- */
-async function loadLabelCompany(
-  client: SupabaseClient<Database>,
-  companyId: string
-) {
-  const { data, error } = await client
-    .from("company")
-    .select("logoLight, logoLightIcon, name, city, countryCode")
-    .eq("id", companyId)
-    .maybeSingle();
-  if (error) {
-    log.error("Failed to read the company for a label", { companyId, error });
-    return null;
-  }
-  if (!data) return null;
-
-  const expand = (path: string | null | undefined) =>
-    path ? `${INTERNAL_STORAGE_URL_PREFIX}${path}` : null;
-  return {
-    ...data,
-    logoLight: expand(data.logoLight),
-    logoLightIcon: expand(data.logoLightIcon)
-  };
-}
-
-/** One 4x6 tag, whatever the printer's media: the layout is fixed. */
-async function renderPartialIdTag(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  item: PartialIdTagLabelItem,
-  format: "zpl" | "pdf",
-  dpi: number
-): Promise<GeneratedContent> {
-  const size = requireMediaSize("label4x6", dpi);
-  const logo = await resolveCompanyLabelLogo(
-    await loadLabelCompany(client, companyId),
-    size
-  );
-  if (format === "pdf") {
-    return renderPdfContent(
-      <PartialIdTagPDF
-        labels={[item]}
-        labelSize={size}
-        baseUrl={getMESUrl()}
-        logo={logo}
-      />
-    );
-  }
-  requireZplCapable(size);
-  return {
-    content: generatePartialIdTagZPL(item, size, getMESUrl(), logo),
-    contentType: "zpl"
-  };
 }
 
 function requireZplCapable(mediaSize: LabelSize): void {
