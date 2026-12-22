@@ -48,6 +48,7 @@ import type {
 import { OriginInput } from "#/utils/origin";
 import {
   afterLog,
+  holdsPageAfterLog,
   linesMatch,
   mayCloseLogDialog,
   type PrinterPlace
@@ -143,7 +144,6 @@ export function QuantityModal({
   const reopenLog = () => {
     submitted.current = false;
     setSubmittedBaseline(null);
-    pageHold.release();
   };
   // The action's redirect keeps the page the operation was opened from. With
   // the tags switch on, the action answers its result instead and the dialog
@@ -151,15 +151,14 @@ export function QuantityModal({
   const fetcher = useAction<ProductionQuantity>({
     onSettled: (answer) => {
       if (!submitted.current) return;
-      const next = afterLog(answer, { tagsOn });
+      const next = afterLog(answer, { tagsOn: sentWithTags.current });
+      if (!holdsPageAfterLog(next)) pageHold.release();
       switch (next.next) {
         case "close":
           onClose();
           return;
         case "saveTags":
           setLogged({ redirectTo: next.redirectTo, warning: next.warning });
-          // A log that did not finish the operation cannot complete the job.
-          if (next.redirectTo === null) pageHold.release();
           tagSave.save();
           return;
         case "showFailure":
@@ -178,7 +177,7 @@ export function QuantityModal({
   const closeDialog = () => {
     if (
       !mayCloseLogDialog({
-        tagsOn,
+        tagsOn: sentWithTags.current,
         logInFlight: submitted.current && logged === null,
         tagsSaving: !tagSave.isSettled()
       })
@@ -204,6 +203,10 @@ export function QuantityModal({
   };
   const [confirmedUnissued, setConfirmedUnissued] = useState(false);
   const submitted = useRef(false);
+  // What the last log was sent with. Its answer, its hold on the page and the
+  // close rule read this, never the switch: the switch may move before the
+  // answer, and the action answers as the log was sent.
+  const sentWithTags = useRef(false);
   const isSubmitting = fetcher.state !== "idle";
   // `operation` is live-patched via realtime; after submit it already includes what we
   // just logged, so snapshot at submit time — not mount — to avoid double-counting.
@@ -314,6 +317,7 @@ export function QuantityModal({
           fetcher={fetcher}
           onSubmit={() => {
             submitted.current = true;
+            sentWithTags.current = tagsOn;
             setLogFailure(null);
             if (tagsOn) {
               tagSave.take({
@@ -504,8 +508,13 @@ export function QuantityModal({
                     aria-label={t`Print partial ID tags`}
                     checked={tagsOn}
                     onCheckedChange={setTagsOn}
-                    // onSettled reads the switch: it holds still while the log is in flight.
-                    disabled={logged !== null || isSubmitting}
+                    // Locked from submit, when the baseline is set: the router
+                    // may never render its busy state.
+                    disabled={
+                      logged !== null ||
+                      isSubmitting ||
+                      submittedBaseline !== null
+                    }
                   />
                 </div>
               )}

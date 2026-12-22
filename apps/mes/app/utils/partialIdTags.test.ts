@@ -9,6 +9,7 @@ import {
   createTagSaveGate,
   fillRemarks,
   holdPageForPartialIdTags,
+  holdsPageAfterLog,
   keepsPageForPartialIdTags,
   linesMatch,
   mayCloseLogDialog,
@@ -210,6 +211,36 @@ describe("keepsPageForPartialIdTags", () => {
       held,
       keepsPageForPartialIdTags({ formAction: undefined })
     ]).toEqual([true, false]);
+  });
+});
+
+// A hold left on after the dialog closes keeps its page from every realtime
+// change: the dialog stays mounted when hidden.
+describe("holdsPageAfterLog", () => {
+  it("still holds the page after a log that finished the operation, until Close", () => {
+    const after = afterLog(
+      { completed: true, redirectTo: "/x/active", warning: null },
+      { tagsOn: true }
+    );
+
+    expect(holdsPageAfterLog(after)).toBe(true);
+  });
+
+  it.each([
+    ["a log sent without tags", undefined, false],
+    [
+      "a log that did not finish the operation",
+      { completed: true, redirectTo: null, warning: null },
+      true
+    ],
+    ["a refused log", { success: false, message: "x" }, true],
+    [
+      "an answer the dialog cannot read",
+      { fieldErrors: { quantity: "Required" } },
+      true
+    ]
+  ])("releases the page after %s", (_case, answer, tagsOn) => {
+    expect(holdsPageAfterLog(afterLog(answer, { tagsOn }))).toBe(false);
   });
 });
 

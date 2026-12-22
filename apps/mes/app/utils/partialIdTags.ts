@@ -165,6 +165,17 @@ export function afterLog(
   }
 }
 
+/**
+ * Whether Log Completed still holds its page once the log answered
+ * (`holdPageForPartialIdTags`): only after a logged quantity that finished the
+ * operation, whose tags' result stays on screen until Close. Any other answer
+ * releases it: the dialog stays mounted when hidden, so a hold left on would
+ * keep its page from every realtime change.
+ */
+export function holdsPageAfterLog(after: AfterLog): boolean {
+  return after.next === "saveTags" && after.redirectTo !== null;
+}
+
 // How many Log Completed dialogs hold their page (`holdPageForPartialIdTags`).
 // Read on the client only, by the pages' `shouldRevalidate`.
 let pageHolds = 0;
