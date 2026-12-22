@@ -50,8 +50,7 @@ describe("leaving console mode", () => {
 });
 
 describe("entering console mode", () => {
-  // A station with no PIN still has a way out: "Sign out of this terminal" ends its session.
-  it("lets a browser that is no terminal enter", () => {
+  it("lets a browser that is not yet a terminal enter", () => {
     expect(enter()).toBeNull();
   });
 

@@ -191,9 +191,6 @@ The type or person changed after the editor loaded. Reload the page to see the c
 ### "This change removes your own access to manage users."
 The save would take away the editor's own Edit on Users › Accounts or Users › Employee Types. Ask another person with that access to make the change. In a bulk edit, the editor's own row is skipped with this reason.
 
-### "Console mode is unavailable: the server is missing a setting."
-The server has no `SUPABASE_JWT_SECRET`, so it cannot sign a pinned operator's session. The server log names the variable. Set it on the ERP and MES servers, then turn console mode on.
-
 ### "Group members are required"
 A bulk action (bulk permission edit, group edit, deactivate, resend or revoke invite) was submitted with no users selected. Select at least one user first.
 

@@ -147,7 +147,7 @@ export function useUserNav({
     submitConsoleToggle(formData, path.to.consoleToggle);
   };
 
-  // Turning it on asks first: leaving console mode then needs the station account's own console PIN.
+  // Turning it on asks first: leaving console mode then takes the station account's console PIN, or a sign-out.
   const consoleConfirm = useDisclosure();
   const toggleConsoleMode = () => {
     if (consoleMode) submitConsoleMode(false);

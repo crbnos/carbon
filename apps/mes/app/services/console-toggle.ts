@@ -50,9 +50,8 @@ export function enterConsoleRefusal({
   /** The company this browser is already a terminal of (the device cookie), or `null`. */
   terminalOf: string | null;
 }): EnterConsoleRefusal | null {
-  return terminalOf !== null && terminalOf !== companyId
-    ? "otherTerminal"
-    : null;
+  if (terminalOf !== null && terminalOf !== companyId) return "otherTerminal";
+  return null;
 }
 
 /**

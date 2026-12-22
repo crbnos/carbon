@@ -37,9 +37,9 @@ export function ConsoleModeConfirm({
           </ModalTitle>
           <ModalDescription>
             <Trans>
-              This browser becomes a shared terminal signed in as {stationName}.
-              Operators pin in with their own PIN. To leave console mode, enter
-              the console PIN of {stationName}, or sign out of the terminal.
+              Operators will pin in here with their own PIN. To leave console
+              mode later, enter the console PIN of {stationName} or sign out of
+              the terminal.
             </Trans>
           </ModalDescription>
         </ModalHeader>

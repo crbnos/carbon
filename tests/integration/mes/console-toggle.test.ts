@@ -229,6 +229,22 @@ describe("leaving console mode from the operator picker", () => {
       error: "Incorrect PIN"
     });
   });
+
+  // A station with no PIN gets out only by signing out, which ends its session:
+  // no guessed PIN leaves and hands the browser to the station account.
+  test("does not leave for a station account with no console PIN", async ({
+    db,
+    company
+  }) => {
+    const terminal = await station(db, company, { terminal: true, pin: false });
+
+    const result = await toggle(terminal.headers.Cookie, false, PIN);
+    expect(outcome(result)).toEqual({
+      ...UNCHANGED,
+      status: 400,
+      error: "No PIN set. Ask an admin to set a console PIN for you."
+    });
+  });
 });
 
 describe("entering console mode", () => {

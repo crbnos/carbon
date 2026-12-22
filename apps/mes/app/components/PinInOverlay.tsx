@@ -119,6 +119,7 @@ export function PinInOverlay({
   const [leaving, setLeaving] = useState(false);
   const pinLabelId = useId();
   const pinErrorId = useId();
+  const noPinHintId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
   useInertOutside(overlayRef);
 
@@ -174,6 +175,7 @@ export function PinInOverlay({
 
   // A named variable, not `selectedPerson.name`: Lingui ids a member expression `{0}`.
   const selectedName = selectedPerson?.name ?? "";
+  const stationName = stationUser?.name ?? t`The station account`;
 
   const selectPerson = (person: Person | null) => {
     setSelectedPerson(person);
@@ -459,7 +461,7 @@ export function PinInOverlay({
             </Button>
           )}
           {/* Ends the station's session and forgets the terminal: the way out
-              for a station with no PIN to exit by, safe for anyone to press. */}
+              for a station with no PIN to exit by. */}
           <Form method="post" action={path.to.logout} className="w-full">
             <input
               type="hidden"
@@ -473,11 +475,23 @@ export function PinInOverlay({
               className="w-full text-muted-foreground"
               disabled={changingPin}
               isLoading={navigation.formAction === path.to.logout}
+              aria-describedby={stationHasPin ? undefined : noPinHintId}
             >
               <LuPower className="mr-2 h-4 w-4" aria-hidden />
               <Trans>Sign out of this terminal</Trans>
             </Button>
           </Form>
+          {!stationHasPin && (
+            <p
+              id={noPinHintId}
+              className="px-3 pb-1 text-center text-xs text-muted-foreground text-pretty"
+            >
+              <Trans>
+                {stationName} has no console PIN, so sign out to leave console
+                mode.
+              </Trans>
+            </p>
+          )}
         </div>
       </div>
     </div>

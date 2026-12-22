@@ -28,10 +28,7 @@ import {
   requireAuthSession
 } from "@carbon/auth/session.server";
 import { holdsGate } from "@carbon/database/access";
-import {
-  isConsoleModeEnabledForCompany,
-  verifyEmployeePin
-} from "@carbon/ee/console.server";
+import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
 import { getPrinterChoices } from "@carbon/printing";
@@ -104,13 +101,15 @@ import { useRevalidateWhen } from "#/hooks/useRevalidateWhen";
 import { shellLoadedAt, useShellLoadedAt } from "#/hooks/useShellLoadedAt";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
-import { browserSession } from "#/services/console-pin.server";
+import {
+  browserSession,
+  stationHasConsolePin
+} from "#/services/console-pin.server";
 import {
   consoleTogglePermission,
   enterConsoleRefusal,
   leaveConsoleRefusal
 } from "#/services/console-toggle";
-import { getDatabaseClient } from "#/services/database.server";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -242,23 +241,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
       : Promise.resolve({ count: 0 }),
-    // The picker offers "Exit console mode" only when the station account has a
-    // PIN to leave by. A hint: console.toggle checks the PIN itself, so a failed
-    // read shows the button rather than leave the sign-out as the only way out.
+    // Only a station with a console PIN gets "Exit console mode" in the picker.
     consoleMode
-      ? verifyEmployeePin(getDatabaseClient(), {
-          employeeId: userId,
-          companyId
-        }).then(
-          (check) => check.hasPin,
-          (error: unknown) => {
-            log.warning("Failed to read the station's console PIN", {
-              companyId,
-              error
-            });
-            return true;
-          }
-        )
+      ? stationHasConsolePin(companyId, userId)
       : Promise.resolve(false)
   ]);
 
