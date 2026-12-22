@@ -786,11 +786,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         qboIntegration.metadata
       ) as QboProvider;
 
-      // Already normalized to { id, code, name } with code = AcctNum ?? Id.
-      // QBO journal lines reference accounts by Id, so every account is
-      // mappable — no coded-accounts filter like Xero. (The quickbooks
-      // config defines no account-code settings fields, so dynamicOptions
-      // stays empty.)
+      // Already normalized to { id, code, name, accountType }; code is the
+      // account number, if any. QBO journal lines reference accounts by Id,
+      // so every account is mappable — no coded-accounts filter like Xero.
+      // (The quickbooks config defines no account-code settings fields, so
+      // dynamicOptions stays empty.)
       const [accounts, ledgerProfile] = await Promise.all([
         provider.listChartOfAccounts(),
         provider.getLedgerProfile()

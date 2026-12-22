@@ -42,7 +42,10 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuArrowRight, LuLink, LuSearch, LuSparkles } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
-import { accountMappingChanges } from "~/modules/settings/settings.utils";
+import {
+  accountMappingChanges,
+  providerAccountRanker
+} from "~/modules/settings/settings.utils";
 
 /**
  * Local structural mirrors of @carbon/ee/accounting's AccountMapping /
@@ -56,9 +59,16 @@ import { accountMappingChanges } from "~/modules/settings/settings.utils";
  */
 export type AccountMappingChartAccount = {
   id: string;
-  code: string;
+  code: string | null;
   name: string;
+  accountType: string | null;
 };
+
+type ProviderAccountOption = { value: string; label: string };
+
+function providerAccountLabel(account: { code: string | null; name: string }) {
+  return account.code ? `${account.code} - ${account.name}` : account.name;
+}
 
 export type AccountMappingRow = {
   id: string;
@@ -211,12 +221,16 @@ export function AccountMapping({
     () => new Map(chart.map((account) => [account.id, account])),
     [chart]
   );
-  const chartOptions = useMemo(
+  const rankChartOptions = useMemo(
     () =>
-      chart.map((account) => ({
-        value: account.id,
-        label: `${account.code} - ${account.name}`
-      })),
+      providerAccountRanker(
+        chart.map((account) => ({
+          name: account.name,
+          code: account.code,
+          accountType: account.accountType,
+          option: { value: account.id, label: providerAccountLabel(account) }
+        }))
+      ),
     [chart]
   );
 
@@ -257,7 +271,9 @@ export function AccountMapping({
           externalId,
           ...(chartAccount
             ? {
-                externalCode: chartAccount.code,
+                ...(chartAccount.code
+                  ? { externalCode: chartAccount.code }
+                  : {}),
                 externalName: chartAccount.name
               }
             : {})
@@ -471,6 +487,7 @@ export function AccountMapping({
                         accountId={account.id}
                         accountNumber={account.number}
                         accountName={account.name}
+                        accountType={account.accountType}
                         value={edits[account.id] ?? mapping?.externalId ?? ""}
                         onChange={(externalId) =>
                           setEdits((current) => ({
@@ -482,7 +499,7 @@ export function AccountMapping({
                         currentExternalCode={mapping?.externalCode ?? null}
                         currentExternalName={mapping?.externalName ?? null}
                         chartById={chartById}
-                        chartOptions={chartOptions}
+                        rankChartOptions={rankChartOptions}
                         canUpdate={canUpdate}
                         badge={rowBadge(account.id)}
                         rowRef={setRowRef(account.id)}
@@ -543,19 +560,21 @@ export function AccountMapping({
 
 /**
  * One Carbon account → provider account row. The pick is held by the tab
- * and saved with every other changed row by the footer's Save.
+ * and saved with every other changed row by the footer's Save. The picker
+ * lists the likeliest provider accounts first.
  */
 function AccountMappingRow({
   accountId,
   accountNumber,
   accountName,
+  accountType,
   value,
   onChange,
   currentExternalId,
   currentExternalCode,
   currentExternalName,
   chartById,
-  chartOptions,
+  rankChartOptions,
   canUpdate,
   badge,
   rowRef,
@@ -564,13 +583,18 @@ function AccountMappingRow({
   accountId: string;
   accountNumber: string | null;
   accountName: string | null;
+  accountType: string | null;
   value: string;
   onChange: (externalId: string) => void;
   currentExternalId: string | null;
   currentExternalCode: string | null;
   currentExternalName: string | null;
   chartById: Map<string, AccountMappingChartAccount>;
-  chartOptions: { value: string; label: string }[];
+  rankChartOptions: (account: {
+    name: string;
+    number: string | null;
+    accountType: string | null;
+  }) => { option: ProviderAccountOption }[];
   canUpdate: boolean;
   badge?: ReactNode;
   rowRef?: (el: HTMLDivElement | null) => void;
@@ -582,19 +606,24 @@ function AccountMappingRow({
   // the chart failed to load): keep it selectable/visible via a fallback
   // option built from the mapping metadata.
   const options = useMemo(() => {
+    const ranked = rankChartOptions({
+      name: accountName ?? "",
+      number: accountNumber,
+      accountType
+    }).map(({ option }) => option);
     if (!currentExternalId || chartById.has(currentExternalId)) {
-      return chartOptions;
+      return ranked;
     }
     const fallbackLabel = currentExternalCode
       ? `${currentExternalCode} - ${currentExternalName ?? currentExternalId}`
       : (currentExternalName ?? currentExternalId);
-    return [
-      { value: currentExternalId, label: fallbackLabel },
-      ...chartOptions
-    ];
+    return [{ value: currentExternalId, label: fallbackLabel }, ...ranked];
   }, [
+    accountName,
+    accountNumber,
+    accountType,
     chartById,
-    chartOptions,
+    rankChartOptions,
     currentExternalId,
     currentExternalCode,
     currentExternalName
