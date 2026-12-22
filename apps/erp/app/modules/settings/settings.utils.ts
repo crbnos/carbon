@@ -950,3 +950,75 @@ export function accountMappingChanges(
   }
   return { mapped, cleared };
 }
+
+const ACCOUNT_NAME_FILLER = new Set([
+  "and",
+  "of",
+  "the",
+  "for",
+  "to",
+  "on",
+  "in",
+  "from",
+  "with"
+]);
+
+function singularWord(word: string): string {
+  if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
+  if (word.length > 3 && word.endsWith("xes")) return word.slice(0, -2);
+  if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) {
+    return word.slice(0, -1);
+  }
+  return word;
+}
+
+/** The words of an account name, lowercased and singular, without filler. */
+export function accountNameWords(name: string): Set<string> {
+  const words = new Set<string>();
+  for (const word of name.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (word.length < 2 || ACCOUNT_NAME_FILLER.has(word)) continue;
+    words.add(singularWord(word));
+  }
+  return words;
+}
+
+/**
+ * Orders a provider's accounts for one Carbon account's picker: most name
+ * in common first, then the same account type, then the provider's order.
+ *
+ * @remarks
+ * A word counts for less the more of the provider's accounts carry it, so
+ * "Office" decides more than "Expense". Build the ranker once per chart and
+ * call it per account.
+ */
+export function providerAccountRanker<
+  T extends { name: string; accountType: string | null }
+>(chart: T[]): (account: { name: string; accountType: string | null }) => T[] {
+  const chartWords = chart.map((entry) => accountNameWords(entry.name));
+  const carriers = new Map<string, number>();
+  for (const words of chartWords) {
+    for (const word of words) carriers.set(word, (carriers.get(word) ?? 0) + 1);
+  }
+
+  return (account) => {
+    const wanted = accountNameWords(account.name);
+    const scored = chart.map((entry, index) => {
+      let shared = 0;
+      for (const word of wanted) {
+        if (chartWords[index]?.has(word)) {
+          shared += 1 / (carriers.get(word) ?? 1);
+        }
+      }
+      const sameType =
+        account.accountType !== null &&
+        entry.accountType === account.accountType;
+      return { entry, index, shared, sameType };
+    });
+    scored.sort((a, b) => {
+      if (Math.abs(b.shared - a.shared) > 1e-9) return b.shared - a.shared;
+      if (a.sameType !== b.sameType) return a.sameType ? -1 : 1;
+      return a.index - b.index;
+    });
+    return scored.map(({ entry }) => entry);
+  };
+}

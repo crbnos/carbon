@@ -10155,9 +10155,13 @@ export function getCompanyBaseCurrencyCode(
 
 const integrationTabLogger = getLogger("erp", "integrations-id");
 
-/** A provider account with a code, which every mapping here needs. */
+/**
+ * A provider account the Account Mapping tab offers. Xero and Rillet post by
+ * code and offer only coded accounts; QuickBooks posts by id, and an account
+ * without a number has no code.
+ */
 export type MappableProviderAccount = ProviderChartAccount & {
-  code: string;
+  code: string | null;
   name: string;
 };
 
@@ -10219,7 +10223,12 @@ export async function getAccountMappingTabData(
   return {
     mappings: mappings.data ?? [],
     unmapped,
-    chart: chart.map(({ id, code, name }) => ({ id, code, name })),
+    chart: chart.map(({ id, code, name, accountType }) => ({
+      id,
+      code,
+      name,
+      accountType: accountType ?? null
+    })),
     proposals: proposals.data ?? [],
     typeProposals: proposeAccountMatchesByType({
       accounts: fullChart.filter((account) => unmappedIds.has(account.id)),

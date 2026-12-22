@@ -905,12 +905,18 @@ export class QboProvider extends BaseProvider {
    * `{ id, code, name }` shape the settings loader / account-mapping UI
    * consumes (the same shape it builds from XeroProvider's raw list), plus
    * the account type, whose QBO names Carbon's chart shares.
-   * QBO account numbers (`AcctNum`) are optional — `code` falls back to
-   * the account `Id`. Returns [] on failure, mirroring Xero's forgiving
-   * contract.
+   * QBO account numbers (`AcctNum`) are optional, and `code` is null
+   * without one: the `Id` is QBO's internal key, and read as a number it
+   * would match unrelated Carbon account numbers. Returns [] on failure,
+   * mirroring Xero's forgiving contract.
    */
   async listChartOfAccounts(): Promise<
-    Array<{ id: string; code: string; name: string; accountType: string }>
+    Array<{
+      id: string;
+      code: string | null;
+      name: string;
+      accountType: string;
+    }>
   > {
     try {
       const accounts = await this.query<Qbo.Account>(
@@ -919,7 +925,7 @@ export class QboProvider extends BaseProvider {
       );
       return accounts.map((account) => ({
         id: account.Id,
-        code: account.AcctNum ?? account.Id,
+        code: account.AcctNum ?? null,
         name: account.Name,
         accountType: account.AccountType
       }));

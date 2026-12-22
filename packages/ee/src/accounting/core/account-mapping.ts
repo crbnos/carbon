@@ -399,7 +399,7 @@ export function proposeAccountMatchesByType(args: {
         accountNumber: account.number,
         accountName: account.name,
         externalId: match.id,
-        externalCode: match.code ?? match.id,
+        externalCode: match.code ?? "",
         externalName: match.name ?? null
       }
     ];

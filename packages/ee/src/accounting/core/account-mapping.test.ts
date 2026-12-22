@@ -278,4 +278,31 @@ describe("proposeAccountMatchesByType", () => {
       ["freight", "80"]
     ]);
   });
+
+  // A provider id is not an account number: stored as the code, it would
+  // show beside the name and read as a number the account never had.
+  it("proposes no code for a provider account without one", () => {
+    const proposals = proposeAccountMatchesByType({
+      accounts: [account("receivables", "Accounts Receivable")],
+      providerAccounts: [
+        {
+          id: "84",
+          code: null,
+          name: "Accounts Receivable (A/R)",
+          accountType: "Accounts Receivable"
+        }
+      ]
+    });
+
+    expect(proposals).toEqual([
+      {
+        accountId: "receivables",
+        accountNumber: null,
+        accountName: "receivables",
+        externalId: "84",
+        externalCode: "",
+        externalName: "Accounts Receivable (A/R)"
+      }
+    ]);
+  });
 });
