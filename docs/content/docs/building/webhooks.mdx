@@ -15,12 +15,15 @@ Each webhook subscribes to one table. The following tables support subscriptions
 | Sales | `customer`, `quote`, `salesOrder`, `salesRfq` |
 | Purchasing | `purchaseOrder`, `supplier`, `supplierQuote` |
 | Invoicing | `salesInvoice`, `purchaseInvoice` |
-| Production | `job` |
+| Production | `job`, `jobOperation` |
+| Resources | `maintenanceDispatch` |
 | Inventory | `receipt` |
 | Items | `item`, `makeMethod`, `methodMaterial`, `methodOperation`, `modelUpload`, `changeOrder`, `changeOrderAffectedItem` |
 | Users | `employee` |
 
 Select at least one trigger operation: **insert**, **update**, or **delete**.
+
+To track completion, select **Update** and compare the two statuses in the webhook body. For **Job Operation**, act when `record.status` is `Done` and `old.status` was different. For **Maintenance Dispatch**, use `Completed` instead. This skips later edits to an already finished record.
 
 ## The payload
 
