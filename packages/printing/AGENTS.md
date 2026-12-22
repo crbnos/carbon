@@ -23,7 +23,7 @@ cd packages/printing && pnpm exec vitest list
 - Document to context to printer: `getPrinterContextForSource`, `resolveContextAssignment` in `src/assignments.ts`.
 - What can be printed for a source document: `documentTypeRegistry` (`packages/printing/src/registry.ts`).
 - The cached answer the server uses: `getCachedPrinterConfig` (`packages/printing/src/cache.server.ts`).
-- Making and delivering a job: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx` and `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`.
+- Making and delivering a job: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx` and `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`. Each document type's read and render: `documentTypePrinters` (`packages/jobs/src/inngest/functions/tasks/print-job/printers.tsx`).
 - The browser side: `PrintingProvider` (`packages/printing/src/ui/PrintingProvider.tsx`), `usePrinting` (`packages/printing/src/ui/PrintingProvider.tsx`), `PrintButton` (`packages/printing/src/ui/PrintButton.tsx`).
 
 ## Domain terms

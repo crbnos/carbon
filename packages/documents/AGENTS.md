@@ -27,6 +27,7 @@ cd packages/documents && pnpm exec vitest list
 - Texts a template can edit: `makeText` in `src/template/texts/index.ts` and the document's catalog beside it.
 - Values a text can print: `mergeFields` and `lineMergeFields` of the type's entry in `DOCUMENT_DEFINITIONS` (`src/template/documents.ts`). `MERGE_FIELDS` and `LINE_MERGE_FIELDS` (`src/template/mergeFields.ts`) read them by type.
 - Fonts: `getSafeFontFamily` in `src/pdf/fonts.ts`.
+- A hand-built label drawn in both ZPL and PDF: its layout in inches in `src/labels/` (`getPickLabelLayout`), its text fitting in `src/labels/label-fit.ts`, shared with the kanban card. The ZPL and the PDF only draw it.
 - Email previews: `src/email/previews/`, served by `pnpm email:previews`.
 
 ## Domain terms

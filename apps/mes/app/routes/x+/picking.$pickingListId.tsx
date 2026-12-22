@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import type { Database } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
+import { hasPickLabel } from "@carbon/database/pick-labels";
 import { PrintButton } from "@carbon/printing/ui";
 import type {
   TrackedEntityOption,
@@ -156,6 +158,15 @@ interface Kit {
   lines: Line[];
 }
 
+/** The list's fields its kits and lines read. */
+type ListHeader = {
+  id: string;
+  locationId: string | undefined;
+  status: Database["public"]["Enums"]["pickingListStatus"];
+  /** No line can be picked or unpicked (`isPickingListLocked`). */
+  isLocked: boolean;
+};
+
 type RecommendationsPromise = Promise<
   Record<string, PickingListRecommendation[]>
 >;
@@ -167,6 +178,12 @@ export default function PickingExecutionRoute() {
 
   const lines = pickingList.lines ?? [];
   const isLocked = isPickingListLocked(pickingList.status);
+  const list: ListHeader = {
+    id: pickingList.id,
+    locationId: pickingList.locationId ?? undefined,
+    status: pickingList.status,
+    isLocked
+  };
 
   const kits = useMemo(() => {
     const groups = new Map<string, Kit>();
@@ -280,10 +297,7 @@ export default function PickingExecutionRoute() {
                 kit={kit}
                 lineNumbers={lineNumbers}
                 status={index === 0 ? pickingList.status : undefined}
-                pickingListId={pickingList.id}
-                locationId={pickingList.locationId ?? undefined}
-                isLocked={isLocked}
-                isListCancelled={pickingList.status === "Cancelled"}
+                list={list}
                 recommendations={recommendations}
                 registerPicker={registerPicker}
               />
@@ -544,10 +558,7 @@ function PickingKitCard({
   kit,
   lineNumbers,
   status,
-  pickingListId,
-  locationId,
-  isLocked,
-  isListCancelled,
+  list,
   recommendations,
   registerPicker
 }: {
@@ -555,10 +566,7 @@ function PickingKitCard({
   lineNumbers: Map<string, number>;
   /** Phones: the list status, shown in the first kit's header row. */
   status?: ComponentProps<typeof PickingListStatus>["status"];
-  pickingListId: string;
-  locationId: string | undefined;
-  isLocked: boolean;
-  isListCancelled: boolean;
+  list: ListHeader;
   recommendations: RecommendationsPromise;
   registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
@@ -605,11 +613,8 @@ function PickingKitCard({
               key={line.id}
               line={line}
               lineNumber={lineNumbers.get(line.id)}
-              pickingListId={pickingListId}
-              locationId={locationId}
+              list={list}
               isLast={index === kit.lines.length - 1}
-              isLocked={isLocked}
-              isListCancelled={isListCancelled}
               recommendations={recommendations}
               registerPicker={registerPicker}
             />
@@ -623,26 +628,20 @@ function PickingKitCard({
 function PickLineItem({
   line,
   lineNumber,
-  pickingListId,
-  locationId,
+  list,
   isLast,
-  isLocked,
-  isListCancelled,
   recommendations,
   registerPicker
 }: {
   line: Line;
   lineNumber?: number;
-  pickingListId: string;
-  locationId: string | undefined;
+  list: ListHeader;
   isLast: boolean;
-  isLocked: boolean;
-  /** A list cancelled at its header keeps its lines' statuses. */
-  isListCancelled: boolean;
   recommendations: RecommendationsPromise;
   registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
   const { t } = useLingui();
+  const { id: pickingListId, isLocked } = list;
   const [items] = useItems();
   const fetcher = useFetcher<{ success: boolean; message?: string }>();
   const isSubmitting = fetcher.state !== "idle";
@@ -989,13 +988,13 @@ function PickLineItem({
           </HStack>
         )}
         <div className="hidden sm:block">{quantityBadge}</div>
-        {quantityPicked > 0 && !isCancelled && !isListCancelled && (
+        {hasPickLabel({ status: line.status, quantityPicked }, list.status) && (
           // Before the line's actions: the primary action stays the last
           // button, which the refocus after a pick relies on.
           <PrintButton
             sourceDocument="PickingListLine"
             sourceDocumentId={line.id}
-            locationId={locationId}
+            locationId={list.locationId}
             context="inventory"
             size="lg"
             isIcon

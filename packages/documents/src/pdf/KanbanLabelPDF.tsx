@@ -5,6 +5,7 @@
 import type { LabelSize } from "@carbon/utils/labels";
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import { createTw } from "react-pdf-tailwind";
+import { fitLabelText } from "../labels/label-fit";
 import { generateQRCode } from "../qr/qr-code";
 import {
   getKanbanLabelLayout,
@@ -16,7 +17,6 @@ import {
   kanbanLabelStorageText,
   wrapKanbanLabelText
 } from "../zpl/KanbanLabelZPL";
-import { fitLabelText } from "../zpl/label-fit";
 import Footer from "./components/Footer";
 
 /** A card, with its own action when one PDF mixes Create, Start and Complete. */

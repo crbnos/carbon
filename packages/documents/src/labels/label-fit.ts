@@ -6,19 +6,26 @@ import type { LabelSize } from "@carbon/utils/labels";
 
 // What fits on a hand-built thermal label (the kanban card, the pick label).
 // Their PDF and ZPL read the same layout, so the text is measured once here
-// for both: Helvetica and ZPL font 0 have about the same glyph width.
+// for both, by its count of characters.
 
-/** Average glyph width as a share of the font height (Helvetica and ZPL font 0). */
-const GLYPH_WIDTH = 0.55;
+/**
+ * The average glyph width of ZPL font 0, as a share of the font's height. The
+ * layouts measure every format by it: the kanban card's PDF prints in
+ * Helvetica, about as wide. The pick label's PDF prints in Inter, whose wide
+ * letters can run past this count; react-pdf then cuts the line by its
+ * measured width.
+ */
+const ZPL_FONT_0_GLYPH_WIDTH = 0.55;
 
 /** How many characters fit in `width` at a font `fontSize` high (both in inches); at least one. */
 export function charactersThatFit(width: number, fontSize: number): number {
-  return Math.max(1, Math.floor(width / (fontSize * GLYPH_WIDTH)));
+  return Math.max(1, Math.floor(width / (fontSize * ZPL_FONT_0_GLYPH_WIDTH)));
 }
 
 /**
  * Whether a label is 3" x 2" or larger, the smallest a text column beside a
- * QR code fits on. 100 x 50 mm passes.
+ * QR code fits on. 100 x 50 mm passes. Each label states its own rule with it
+ * (`canHoldKanbanLabel`, `canHoldPickLabel`).
  */
 export function isAtLeast3x2(
   size: Pick<LabelSize, "width" | "height">

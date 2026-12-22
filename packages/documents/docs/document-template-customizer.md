@@ -73,7 +73,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 
 - settings — `saveDocumentTemplate`, `saveDocumentEdit`, `getDocumentEditor` (`settings.server.ts`); the server saves both tables as the system after it validates.
 - file routes — every page document's renderer applies the edit, so the PDF, the PDF saved at send time and the email attachment print the same words (`.claude/rules/pdf-generation-patterns.md`).
-- printing — the queued `trackingLabel` uses the company template (`renderItemBuiltIn`, `packages/printing/docs/printing-system.md`).
+- printing — the queued `trackingLabel` uses the company template (`documentTypePrinters`, `packages/printing/docs/printing-system.md`).
 - sales — a quote revision copies the edit in the transaction that makes it (`copyDocumentEdit`, whose `mapValueEdits` rewrites its row keys with `rewriteValueEditRowKeys`), as a company restore does.
 - sales — a rental agreement has one invoice edit (`documentId` is the agreement's id). Each invoice the agreement drafts gets a copy in the drafting transaction (`copyDocumentEdit`, whose `mapValueEdits` is `rentalInvoiceValueEdits`). Each unit row goes, with every saved value, to each rent line of that unit (`rentalInvoiceValueEdits`). Changed wording prints the line's period below it, unless the row sets its own Line Details. The copy drops the Issue Date and the Due Date. The Next Invoice preview and the editor's sample print with the same mapping (`renderRentalInvoicePreviewPdf`).
 - production — a job has one production record edit (`documentId` is the job's id), never locked. The live record and every version print the company template with it (`renderProductionRecordPdf`).

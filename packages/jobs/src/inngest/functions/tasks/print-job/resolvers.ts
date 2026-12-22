@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { getPickLabel, type PickLabel } from "@carbon/database/pick-labels";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
 import { type KanbanLabelAction, kanbanLabelCode } from "@carbon/documents/zpl";
 import { ERP_URL } from "@carbon/env";
@@ -139,36 +138,6 @@ export async function resolveStorageUnitData(
   return {
     items: [{ name: unit.name, id: unit.id }],
     readableId: unit.name
-  };
-}
-
-/**
- * One picked picking list line as its pick label. A line `getPickLabel` gives
- * no label has nothing to print: one with nothing picked, a Cancelled one, or
- * one whose job or item it cannot read. A failed read fails the print job, so
- * the Print Manager shows why nothing printed.
- *
- * @throws when the line cannot be read; the error is its `cause`.
- */
-export async function resolvePickLabelData(
-  client: SupabaseClient<Database>,
-  sourceDocumentId: string,
-  companyId: string
-): Promise<ResolvedData<PickLabel> | null> {
-  const result = await getPickLabel(client, {
-    pickingListLineId: sourceDocumentId,
-    companyId
-  });
-  if (result.error) {
-    throw new Error("Could not read the picking list line", {
-      cause: result.error
-    });
-  }
-  if (!result.data) return null;
-
-  return {
-    items: [result.data],
-    readableId: result.data.pickingListReadableId
   };
 }
 

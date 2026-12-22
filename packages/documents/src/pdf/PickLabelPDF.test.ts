@@ -2,48 +2,36 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PickLabel } from "@carbon/database/pick-labels";
+import type { PickLabelData } from "@carbon/database/pick-labels";
 import type { LabelSize } from "@carbon/utils/labels";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 import { extractImages, extractText, getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_DOCUMENT_FORMATS,
-  type DocumentFormats
-} from "../utils/formats";
-import {
   pickLabel as label,
   labelSize,
-  pickLabelLines
-} from "../zpl/pick-label-test-fixture";
-import { getPickLabelLayout } from "../zpl/PickLabelZPL";
-import PickLabelPDF from "./PickLabelPDF";
-
-const mesUrl = "https://mes.carbon.ms";
+  pickLabelLines,
+  pickLabelSettings as settings,
+  shortPickLabel as short
+} from "../labels/pick-label-test-fixture";
+import { getPickLabelLayout } from "../labels/PickLabelLayout";
+import PickLabelPDF, { getPickLabelPages } from "./PickLabelPDF";
 
 /** The labels' PDF, read back. */
-async function render(
-  labels: PickLabel[],
-  size: LabelSize,
-  formats: DocumentFormats = DEFAULT_DOCUMENT_FORMATS
-) {
+async function render(labels: PickLabelData[], size: LabelSize) {
+  const pages = await getPickLabelPages(labels, size, settings);
   return getDocumentProxy(
     new Uint8Array(
       await renderToBuffer(
-        createElement(PickLabelPDF, {
-          labels,
-          labelSize: size,
-          mesUrl,
-          formats
-        }) as never
+        createElement(PickLabelPDF, { pages, labelSize: size }) as never
       )
     )
   );
 }
 
 /** The first page's runs of text: each one's text and right edge, in points. */
-async function runs(labels: PickLabel[], size: LabelSize) {
+async function runs(labels: PickLabelData[], size: LabelSize) {
   const page = await (await render(labels, size)).getPage(1);
   const { items } = await page.getTextContent();
   return items.flatMap((item) =>
@@ -57,12 +45,8 @@ async function runs(labels: PickLabel[], size: LabelSize) {
  * Each page of the labels' PDF: its size in points, its lines of text, the
  * lines set in a bold face, and how many images (QR codes) it draws.
  */
-async function pages(
-  labels: PickLabel[],
-  size: LabelSize,
-  formats: DocumentFormats = DEFAULT_DOCUMENT_FORMATS
-) {
-  const pdf = await render(labels, size, formats);
+async function pages(labels: PickLabelData[], size: LabelSize) {
+  const pdf = await render(labels, size);
   const { text } = await extractText(pdf);
   const result = [];
   for (let number = 1; number <= pdf.numPages; number++) {
@@ -91,8 +75,6 @@ async function pages(
 /** What a PDF page of `label` reads: the extraction folds the footer's gaps. */
 const labelLines = (quantity: string[]) =>
   pickLabelLines({ quantity, gap: " " });
-
-const short = { ...label, isShort: true, quantityPicked: 18000 };
 
 // A PDF of pick labels goes to a thermal printer's driver, which prints each
 // page on one label: a page must be one label, at the label's size.
@@ -140,10 +122,8 @@ describe("PickLabelPDF", () => {
     const wide = { ...label, customerName: "W".repeat(20) };
     const { code } = getPickLabelLayout(
       wide,
-      3,
-      2,
-      mesUrl,
-      DEFAULT_DOCUMENT_FORMATS
+      { width: 3, height: 2 },
+      settings
     );
     const name = (await runs([wide], labelSize("label3x2"))).filter((run) =>
       run.text.startsWith("WW")

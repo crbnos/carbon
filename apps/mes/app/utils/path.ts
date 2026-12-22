@@ -16,6 +16,12 @@ const file = `/file`;
 // operator chrome (sidebar, pin-in overlay, time-card warning).
 const display = "/display";
 
+/** A label download's path, with the label size asked for when there is one. */
+const labelDownload = (url: string, { labelSize }: { labelSize?: string }) =>
+  generatePath(
+    labelSize ? `${url}?${new URLSearchParams({ labelSize })}` : url
+  );
+
 /** Marks an operation link a traveler scan opened (`?scanned`). */
 export const TRAVELER_PARAM = "scanned";
 
@@ -156,32 +162,12 @@ export const path = {
       },
       pickingListLineLabelPdf: (
         id: string,
-        { labelSize }: { labelSize?: string } = {}
-      ) => {
-        let url = `${file}/picking-list-line/${id}/label.pdf`;
-        const params = new URLSearchParams();
-
-        if (labelSize) params.append("labelSize", labelSize);
-
-        const queryString = params.toString();
-        if (queryString) url += `?${queryString}`;
-
-        return generatePath(url);
-      },
+        options: { labelSize?: string } = {}
+      ) => labelDownload(`${file}/picking-list-line/${id}/label.pdf`, options),
       pickingListLineLabelZpl: (
         id: string,
-        { labelSize }: { labelSize?: string } = {}
-      ) => {
-        let url = `${file}/picking-list-line/${id}/label.zpl`;
-        const params = new URLSearchParams();
-
-        if (labelSize) params.append("labelSize", labelSize);
-
-        const queryString = params.toString();
-        if (queryString) url += `?${queryString}`;
-
-        return generatePath(url);
-      },
+        options: { labelSize?: string } = {}
+      ) => labelDownload(`${file}/picking-list-line/${id}/label.zpl`, options),
       pickingListTravelersPdf: (
         id: string,
         { labelSize }: { labelSize?: string } = {}

@@ -5,13 +5,14 @@
 // A pick label is read for one picked picking list line, through the service
 // role: the company filter of `getPickLabel` is all that keeps another
 // company's line off a label. A line with nothing on it, or a cancelled one,
-// has no bag to label. "Picked by" names who picked, read from the rows the
-// pick wrote, so a later return of leftover material does not rename it. The
-// MES downloads need the MES Picking screen and refuse a size they cannot
-// print.
+// has no bag to label, and the read says why. The picker is who picked, read
+// from the rows the pick wrote, so a later return of leftover material does
+// not rename it. The MES downloads need the MES Picking screen and the
+// picking list's page, read as the service role so they print what a printer
+// prints, and refuse a size they cannot print.
 
 import type { Database } from "@carbon/database";
-import { getPickLabel } from "@carbon/database/pick-labels";
+import { getPickLabel, type PickLabelData } from "@carbon/database/pick-labels";
 import { loader as pdfDownload } from "@mes/routes/file+/picking-list-line+/$id.label[.]pdf";
 import { loader as zplDownload } from "@mes/routes/file+/picking-list-line+/$id.label[.]zpl";
 import { path } from "@mes/utils/path";
@@ -116,6 +117,45 @@ async function pickingLine(
 
 type Line = Awaited<ReturnType<typeof pickingLine>>;
 
+/**
+ * The label of a line made by `pickingLine` with its work center, 2 of 2
+ * picked, with `overrides`.
+ */
+const expectedLabel = (
+  company: Company,
+  line: Line,
+  overrides: Partial<PickLabelData> = {}
+): PickLabelData => ({
+  pickingListLineId: line.pickingListLineId,
+  pickingListReadableId: line.pickingListId,
+  jobReadableId: "J-1",
+  customerName: `${company.prefix} customer`,
+  partReadableId: `${company.prefix}-ASSY.B`,
+  itemReadableId: `${company.prefix}-PART`,
+  itemName: "Bracket",
+  quantityPicked: 2,
+  quantityToPick: 2,
+  isShort: false,
+  unitOfMeasureCode: "EA",
+  jobOperationId: line.operationId,
+  operationOrder: 1,
+  processName: "Assemble 1",
+  destinationName: `${company.prefix} bench`,
+  dueDate: "2026-12-01",
+  pickerName: "Test Employee",
+  ...overrides
+});
+
+/** Cancels the line's job, which cancels its open picking list lines, picked or not. */
+async function cancelJobLines(company: Company, line: Line) {
+  const cancelled = await cancelOpenPickingListsForJob(company.db, {
+    jobId: line.jobId,
+    companyId: company.companyId,
+    userId: USER
+  });
+  expect(cancelled.error).toBeNull();
+}
+
 /** Picks `quantity` on the line in the ERP, as the system unless `ctx`. */
 async function pick(
   ctx: Parameters<typeof pickPickingListLineChecked>[0],
@@ -214,25 +254,8 @@ describe("getPickLabel", () => {
     );
 
     expect(await labelOf(client, company, line)).toEqual({
-      data: {
-        pickingListLineId: line.pickingListLineId,
-        pickingListReadableId: line.pickingListId,
-        jobReadableId: "J-1",
-        customerName: `${company.prefix} customer`,
-        partReadableId: `${company.prefix}-ASSY.B`,
-        itemReadableId: `${company.prefix}-PART`,
-        itemName: "Bracket",
-        quantityPicked: 2,
-        quantityToPick: 2,
-        isShort: false,
-        unitOfMeasureCode: "EA",
-        jobOperationId: line.operationId,
-        operationOrder: 1,
-        processName: "Assemble 1",
-        destinationName: `${company.prefix} bench`,
-        dueDate: "2026-12-01",
-        pickedByName: "Test Employee"
-      },
+      data: expectedLabel(company, line),
+      refusal: null,
       error: null
     });
   });
@@ -243,10 +266,18 @@ describe("getPickLabel", () => {
     company
   }) => {
     const line = await pickingLine(company);
-    await pick(as.system(), line, 2);
+    const picker = await createEmployee(company);
+    await pick(
+      as.employee({ "inventory.pickingLists": "all" }, { userId: picker }),
+      line,
+      2
+    );
 
-    const label = await labelOf(client, company, line);
-    expect(label.data?.destinationName).toBe("Lineside");
+    expect(await labelOf(client, company, line)).toEqual({
+      data: expectedLabel(company, line, { destinationName: "Lineside" }),
+      refusal: null,
+      error: null
+    });
   });
 
   test("a Short line is short, with what was picked and what was to pick", async ({
@@ -255,17 +286,26 @@ describe("getPickLabel", () => {
     company
   }) => {
     const line = await pickingLine(company);
-    await pick(as.system(), line, 1, true);
+    const picker = await createEmployee(company);
+    await pick(
+      as.employee({ "inventory.pickingLists": "all" }, { userId: picker }),
+      line,
+      1,
+      true
+    );
 
-    const { data } = await labelOf(client, company, line);
-    expect({
-      isShort: data?.isShort,
-      quantityPicked: data?.quantityPicked,
-      quantityToPick: data?.quantityToPick
-    }).toEqual({ isShort: true, quantityPicked: 1, quantityToPick: 2 });
+    expect(await labelOf(client, company, line)).toEqual({
+      data: expectedLabel(company, line, {
+        destinationName: "Lineside",
+        isShort: true,
+        quantityPicked: 1
+      }),
+      refusal: null,
+      error: null
+    });
   });
 
-  test("a line with nothing picked has no label", async ({
+  test("a line with nothing picked has no label, and says so", async ({
     client,
     company
   }) => {
@@ -273,6 +313,7 @@ describe("getPickLabel", () => {
 
     expect(await labelOf(client, company, line)).toEqual({
       data: null,
+      refusal: "nothing-picked",
       error: null
     });
   });
@@ -284,13 +325,7 @@ describe("getPickLabel", () => {
   }) => {
     const line = await pickingLine(company);
     await pick(as.system(), line, 1);
-    // Cancelling the job cancels its open picking list lines, picked or not.
-    const cancelled = await cancelOpenPickingListsForJob(company.db, {
-      jobId: line.jobId,
-      companyId: company.companyId,
-      userId: USER
-    });
-    expect(cancelled.error).toBeNull();
+    await cancelJobLines(company, line);
     const row = await company.db
       .selectFrom("pickingListLine")
       .select(["status", "quantityPicked"])
@@ -300,6 +335,7 @@ describe("getPickLabel", () => {
 
     expect(await labelOf(client, company, line)).toEqual({
       data: null,
+      refusal: "line-cancelled",
       error: null
     });
   });
@@ -314,6 +350,7 @@ describe("getPickLabel", () => {
 
     expect(await labelOf(client, company, theirs)).toEqual({
       data: null,
+      refusal: "line-not-found",
       error: null
     });
     // In its own company the same line has a label.
@@ -345,6 +382,7 @@ describe("getPickLabel", () => {
 
     expect(await labelOf(client, company, line)).toEqual({
       data: null,
+      refusal: "list-cancelled",
       error: null
     });
   });
@@ -370,8 +408,14 @@ describe("the picker on a pick label", () => {
     await finishFirstOperation(company, as, line, returner);
 
     expect(await updatedByOf(company, line.pickingListLineId)).toBe(returner);
-    const label = await labelOf(client, company, line);
-    expect(label.data?.pickedByName).toBe("Pat Picker");
+    expect(await labelOf(client, company, line)).toEqual({
+      data: expectedLabel(company, line, {
+        destinationName: "Lineside",
+        pickerName: "Pat Picker"
+      }),
+      refusal: null,
+      error: null
+    });
   });
 
   test("of a batch pick is its picker, after another employee's return of leftover material", async ({
@@ -427,11 +471,18 @@ describe("the picker on a pick label", () => {
     const label = await labelOf(client, company, {
       pickingListLineId: list.lineIds[0]!
     });
-    expect(label.data?.pickedByName).toBe("Pat Picker");
+    expect(label.data?.pickerName).toBe("Pat Picker");
   });
 });
 
 const PICKING = { module: "Mes", page: "mes.picking", level: "View" } as const;
+const PICKING_LISTS = {
+  module: "Inventory",
+  page: "inventory.pickingLists",
+  level: "View"
+} as const;
+/** What a download needs: the MES Picking screen and the line's own page. */
+const READER = [PICKING, PICKING_LISTS];
 
 /** Each MES download route, with the path it is served at. */
 const DOWNLOADS = {
@@ -449,7 +500,7 @@ async function download(
   format: keyof typeof DOWNLOADS,
   line: Line,
   labelSize: string,
-  grants: Parameters<typeof employeeSession>[1] = [PICKING]
+  grants: Parameters<typeof employeeSession>[1] = READER
 ) {
   const { headers } = await employeeSession(company, grants);
   const { loader, url } = DOWNLOADS[format];
@@ -480,7 +531,25 @@ describe.each([
     await pick(as.system(), line, 2);
 
     const response = await download(company, format, line, "label4x2", [
-      { module: "Inventory", page: "inventory.pickingLists", level: "View" }
+      PICKING_LISTS
+    ]);
+    expect({
+      status: response.status,
+      location: response.headers.get("Location")
+    }).toEqual({ status: 302, location: "/x" });
+  });
+
+  // The download reads as the service role: the line's page is what keeps a
+  // label's job and customer from someone who may not see them.
+  test("sends a person without Inventory → Picking Lists to the app's start, though they have the MES Picking screen", async ({
+    as,
+    company
+  }) => {
+    const line = await pickingLine(company);
+    await pick(as.system(), line, 2);
+
+    const response = await download(company, format, line, "label4x2", [
+      PICKING
     ]);
     expect({
       status: response.status,
@@ -529,30 +598,37 @@ test("the MES ZPL pick label download sends a size with no ZPL to the PDF downlo
   });
 });
 
-// The person reads the line under their own row-level security: the picking
-// list's ERP page lets them see its lines.
-const READER = [
-  PICKING,
-  { module: "Inventory", page: "inventory.pickingLists", level: "View" }
-] as const;
-
-test("the MES ZPL pick label download is the line's label, the job and the item on it", async ({
+// A printer prints the customer and the picker whatever the person may read:
+// the download is the same label, not one with fields quietly missing.
+test("the MES ZPL pick label download is the line's whole label, its customer and picker too, for a person who cannot read customers or the item ledger", async ({
   as,
   company
 }) => {
   const line = await pickingLine(company);
-  await pick(as.system(), line, 2);
+  const picker = await namedEmployee(company, "Pat", "Picker");
+  await pick(
+    as.employee({ "inventory.pickingLists": "all" }, { userId: picker }),
+    line,
+    2
+  );
 
-  const response = await download(company, "zpl", line, "label4x2", [
-    ...READER
-  ]);
+  const response = await download(company, "zpl", line, "label4x2", READER);
   const body = await response.text();
   expect({
     status: response.status,
     type: response.headers.get("Content-Type"),
     job: body.includes("^FH^FDJ-1^FS"),
-    item: body.includes(`^FH^FD${company.prefix}-PART^FS`)
-  }).toEqual({ status: 200, type: "application/zpl", job: true, item: true });
+    item: body.includes(`^FH^FD${company.prefix}-PART^FS`),
+    customer: body.includes(`^FH^FD${company.prefix} customer^FS`),
+    picker: body.includes("By Pat Picker")
+  }).toEqual({
+    status: 200,
+    type: "application/zpl",
+    job: true,
+    item: true,
+    customer: true,
+    picker: true
+  });
 });
 
 // A PDF opens in the browser's viewer, which prints it at the page's size.
@@ -563,9 +639,7 @@ test("the MES PDF pick label download opens in the browser at a thermal label's 
   const line = await pickingLine(company);
   await pick(as.system(), line, 2);
 
-  const response = await download(company, "pdf", line, "label3x2", [
-    ...READER
-  ]);
+  const response = await download(company, "pdf", line, "label3x2", READER);
   expect({
     status: response.status,
     type: response.headers.get("Content-Type"),
@@ -577,25 +651,23 @@ test("the MES PDF pick label download opens in the browser at a thermal label's 
   });
 });
 
-test("the MES ZPL pick label download of a line with no label answers 404", async ({
-  as,
-  company
-}) => {
-  const line = await pickingLine(company);
-  await pick(as.system(), line, 1);
-  // Cancelling the job cancels its open picking list lines, picked or not.
-  const cancelled = await cancelOpenPickingListsForJob(company.db, {
-    jobId: line.jobId,
-    companyId: company.companyId,
-    userId: USER
-  });
-  expect(cancelled.error).toBeNull();
+test.for([
+  ["ZPL", "zpl"],
+  ["PDF", "pdf"]
+] as const)(
+  "the MES %s pick label download of a line with no label answers 404, saying why",
+  async ([, format], { as, company }) => {
+    const line = await pickingLine(company);
+    await pick(as.system(), line, 1);
+    await cancelJobLines(company, line);
 
-  const response = await download(company, "zpl", line, "label4x2", [
-    ...READER
-  ]);
-  expect(response.status).toBe(404);
-});
+    const response = await download(company, format, line, "label4x2");
+    expect({ status: response.status, body: await response.text() }).toEqual({
+      status: 404,
+      body: "No pick label: The picking list line is cancelled."
+    });
+  }
+);
 
 // A size too small for a pick label still downloads, as one label on a
 // 4" x 2" page: 288 x 144 points.
@@ -606,9 +678,7 @@ test("the MES PDF pick label download of a size below 3 x 2 inches is one 4 x 2 
   const line = await pickingLine(company);
   await pick(as.system(), line, 2);
 
-  const response = await download(company, "pdf", line, "label2x1", [
-    ...READER
-  ]);
+  const response = await download(company, "pdf", line, "label2x1", READER);
   const body = Buffer.from(await response.arrayBuffer()).toString("latin1");
   expect({
     status: response.status,

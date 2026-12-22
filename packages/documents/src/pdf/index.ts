@@ -24,7 +24,7 @@ import { SAMPLE_JOB_TRAVELER } from "./jobTraveler.samples";
 import JobTravelerPDF, { JobTravelerPageContent } from "./JobTravelerPDF";
 import KanbanLabelPDF from "./KanbanLabelPDF";
 import PackingSlipPDF from "./PackingSlipPDF";
-import PickLabelPDF from "./PickLabelPDF";
+import PickLabelPDF, { getPickLabelPages } from "./PickLabelPDF";
 import { DOCUMENT_PDFS } from "./preview-documents";
 import ProductionRecordPDF from "./ProductionRecordPDF";
 import ProductLabelPDF from "./ProductLabelPDF";
@@ -84,6 +84,7 @@ export {
   DOCUMENT_PDFS,
   ensureFont,
   Footer,
+  getPickLabelPages,
   getPurchaseOrderDisplayId,
   getQuoteDisplayId,
   getSafeFontFamily,

@@ -2,14 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PickLabel } from "@carbon/database/pick-labels";
+import type { PickLabelData } from "@carbon/database/pick-labels";
 import { type LabelSize, labelSizes } from "@carbon/utils/labels";
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+import type { PickLabelSettings } from "./PickLabelLayout";
 
 /**
  * A picked line: 20000 nuts counted for job J000123, going to its hardware
  * insertion operation. Every id and name is made up.
  */
-export const pickLabel: PickLabel = {
+export const pickLabel: PickLabelData = {
   pickingListLineId: "pll_0123456789abcdefghij",
   pickingListReadableId: "PL000012",
   jobReadableId: "J000123",
@@ -26,7 +28,20 @@ export const pickLabel: PickLabel = {
   processName: "Hardware Insertion",
   destinationName: "HARDWARE INSERTION",
   dueDate: "2026-12-01",
-  pickedByName: "Jane Doe"
+  pickerName: "Jane Doe"
+};
+
+/** The same line marked Short: 18000 of the 20000 picked. */
+export const shortPickLabel: PickLabelData = {
+  ...pickLabel,
+  isShort: true,
+  quantityPicked: 18000
+};
+
+/** The MES the codes open, and the default formats. */
+export const pickLabelSettings: PickLabelSettings = {
+  mesUrl: "https://mes.carbon.ms",
+  formats: DEFAULT_DOCUMENT_FORMATS
 };
 
 /**

@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
-import { charactersThatFit, fitLabelText, isAtLeast3x2 } from "./label-fit";
+import {
+  charactersThatFit,
+  fitLabelText,
+  isAtLeast3x2
+} from "../labels/label-fit";
+import { zplQrCodeInSlot } from "./qr";
 import { zplFieldData } from "./utils";
 
 export type KanbanLabelItem = {
@@ -81,8 +86,12 @@ export function kanbanLabelQuantityLines(item: KanbanLabelItem): string[] {
     : [quantity];
 }
 
-/** The smallest label a card fits on: 3" x 2" (100 x 50 mm passes). */
-export const canHoldKanbanLabel = isAtLeast3x2;
+/** Whether a label is large enough for a card: 3" x 2" (100 x 50 mm passes). */
+export function canHoldKanbanLabel(
+  size: Pick<LabelSize, "width" | "height">
+): boolean {
+  return isAtLeast3x2(size);
+}
 
 /**
  * The part name in at most two lines of `width` inches, broken at a space;
@@ -183,16 +192,6 @@ export function getKanbanLabelLayout(
   };
 }
 
-/** QR byte capacity at error-correction level M, versions 1 to 10. */
-const QR_CAPACITY_M = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213];
-
-/** Modules across the smallest QR (level M) that holds `data`. */
-function qrModules(data: string): number {
-  const bytes = new TextEncoder().encode(data).length;
-  const version = QR_CAPACITY_M.findIndex((capacity) => capacity >= bytes) + 1;
-  return 17 + 4 * (version > 0 ? version : QR_CAPACITY_M.length);
-}
-
 /** Generate the ZPL for one kanban card, sized to a thermal label. */
 export function generateKanbanLabelZPL(
   item: KanbanLabelItem,
@@ -262,14 +261,11 @@ export function generateKanbanLabelZPL(
   }
 
   // A thermal printer prints black only: the caption names the action.
-  const slot = dots(layout.codeSize);
-  const modules = qrModules(code.url);
-  const magnification = Math.max(2, Math.min(10, Math.floor(slot / modules)));
-  // Right-align the code in its slot: ZPL sizes it by whole modules.
-  const offset = slot - magnification * modules;
-  zpl +=
-    `^FO${dots(layout.codeX) + offset},${dots(layout.codeY)}` +
-    `^BQN,2,${magnification}^FDMA,${code.url}^FS`;
+  zpl += zplQrCodeInSlot(code.url, {
+    x: dots(layout.codeX),
+    y: dots(layout.codeY),
+    slot: dots(layout.codeSize)
+  });
   zpl += text(
     layout.codeX,
     layout.captionY,
