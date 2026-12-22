@@ -4,10 +4,17 @@
 
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement, type ReactElement } from "react";
-import { extractText } from "unpdf";
+import { extractText, getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
-import type { PartialIdTagLabelItem } from "../zpl/PartialIdTagZPL";
-import PartialIdTagPDF, { withPartialIdTagQrCodes } from "./PartialIdTagPDF";
+import {
+  PARTIAL_ID_TAG_LAYOUT,
+  type PartialIdTagLabelItem,
+  partialIdTagLines
+} from "../zpl/PartialIdTagZPL";
+import PartialIdTagPDF, {
+  partialIdTagLineWidth,
+  withPartialIdTagQrCodes
+} from "./PartialIdTagPDF";
 
 const item: PartialIdTagLabelItem = {
   id: "pt_7Hq2vXkLm9RtYb3NcW8sPd",
@@ -76,5 +83,49 @@ describe("PartialIdTagPDF", () => {
     ]) {
       expect(text).toContain(word);
     }
+  }, 30000);
+
+  it("keeps every line inside the margin and off the QR code", () => {
+    const layout = PARTIAL_ID_TAG_LAYOUT;
+    for (const line of partialIdTagLines(item)) {
+      const right = line.x + partialIdTagLineWidth(line);
+      expect(right, line.key).toBeLessThanOrEqual(
+        layout.width - layout.margin + 1e-9
+      );
+      const besideCode =
+        line.x < layout.codeX &&
+        line.y >= layout.codeY &&
+        line.y < layout.codeY + layout.codeSize;
+      if (besideCode) {
+        expect(right, line.key).toBeLessThanOrEqual(layout.codeX + 1e-9);
+      }
+    }
+  });
+
+  // A part number of wide letters fits the ZPL font's estimate but not
+  // Helvetica Bold: wrapped, it would print over the description.
+  it("prints a wide part number on one line", async () => {
+    const part = "W".repeat(25);
+    const pdf = await render([{ ...item, itemReadableId: part }]);
+    const page = await (await getDocumentProxy(pdf)).getPage(1);
+    const { items } = await page.getTextContent();
+    const partRows = new Set(
+      items.flatMap((entry) =>
+        "str" in entry && entry.str.includes("WW") ? [entry.transform[5]] : []
+      )
+    );
+    expect(partRows.size).toBe(1);
+    // Cut with an ellipsis, so the tag never reads as a shorter part number.
+    expect(
+      items.some((entry) => "str" in entry && entry.str.endsWith("…"))
+    ).toBe(true);
+    const pastMargin = items.flatMap((entry) =>
+      "str" in entry &&
+      entry.transform[4] + entry.width >
+        (PARTIAL_ID_TAG_LAYOUT.width - PARTIAL_ID_TAG_LAYOUT.margin) * 72 + 0.5
+        ? [entry.str]
+        : []
+    );
+    expect(pastMargin).toEqual([]);
   }, 30000);
 });

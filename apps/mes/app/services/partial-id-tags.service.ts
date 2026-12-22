@@ -6,7 +6,7 @@
 // Only the service role writes one: the MES save inserts it after its checks,
 // and the void updates it. No API caller saves, updates or deletes a tag.
 
-import type { Database } from "@carbon/database";
+import { type Database, fetchAllRecords } from "@carbon/database";
 import { partialIdTagStatus } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import {
@@ -95,24 +95,31 @@ export async function voidPartialIdTag(
   );
 }
 
-/** The job's tags, newest first, each with who printed it and how, for the MES list. */
+/**
+ * The job's tags, newest first, each with who printed it and how, for the MES
+ * list. Every page: a job past the row cap keeps its oldest tags. The id
+ * breaks ties, so no tag falls between two pages.
+ */
 export async function getJobPartialIdTags(
   client: SupabaseClient<Database>,
   args: { jobId: string; companyId: string }
 ) {
-  return client
-    .from("partialIdTag")
-    .select(
-      "id, partialIdTagId, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdBy, createdAt, voidedBy, voidedAt, jobOperation(description), partialIdTagPrint(id, output, printerName, createdBy, createdAt)"
-    )
-    .eq("jobId", args.jobId)
-    .eq("companyId", args.companyId)
-    .order("createdAt", { ascending: false })
-    .order("containerNumber")
-    .order("createdAt", {
-      referencedTable: "partialIdTagPrint",
-      ascending: false
-    });
+  return fetchAllRecords(() =>
+    client
+      .from("partialIdTag")
+      .select(
+        "id, partialIdTagId, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdBy, createdAt, voidedBy, voidedAt, jobOperation(description), partialIdTagPrint(id, output, printerName, createdBy, createdAt)"
+      )
+      .eq("jobId", args.jobId)
+      .eq("companyId", args.companyId)
+      .order("createdAt", { ascending: false })
+      .order("containerNumber")
+      .order("id")
+      .order("createdAt", {
+        referencedTable: "partialIdTagPrint",
+        ascending: false
+      })
+  );
 }
 
 /** The job a tag belongs to, for the QR target. */

@@ -4,10 +4,12 @@
 
 // The label of a partial ID tag (`loadPartialIdTagLabels`), read alike for the
 // print task and the MES download routes: the job's facts as they are now, the
-// tag's own facts as they were saved.
+// tag's own facts as they were saved. And the download itself
+// (`makePartialIdTagDownload`): read, made, then recorded.
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { loader as downloadZpl } from "@mes/routes/file+/partial-id-tag+/labels[.]zpl";
+import { makePartialIdTagDownload } from "@mes/services/partial-id-tags.server";
 import { loadPartialIdTagLabels } from "@packages/lib/src/partial-id-tag-label.server";
 import {
   type Company,
@@ -348,4 +350,66 @@ test("a download answers not found for another company's tag", async ({
   const response = await download(company, [tag.id]);
 
   expect(response.status).toBe(404);
+});
+
+/** The tags' print records of `f`. */
+const printsOf = (f: Company, ids: string[]) =>
+  f.db
+    .selectFrom("partialIdTagPrint")
+    .select(["partialIdTagId", "output"])
+    .where("companyId", "=", f.companyId)
+    .where("partialIdTagId", "in", ids)
+    .execute();
+
+/** `makePartialIdTagDownload` of `ids` as `f`'s operator, with `render`. */
+const makeDownload = <File>(
+  client: Parameters<typeof makePartialIdTagDownload>[0],
+  f: Company,
+  ids: string[],
+  render: () => Promise<File>
+) =>
+  makePartialIdTagDownload(client, {
+    request: new Request(
+      `http://mes.test/file/partial-id-tag/labels.pdf?ids=${ids.join(",")}`
+    ),
+    companyId: f.companyId,
+    userId: USER,
+    output: "PDF",
+    render
+  });
+
+// A print record means the file was made.
+test("a download records its tags once the file is made", async ({
+  client,
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const tag = await insertTag(company, job.jobId);
+  let recordedWhileRendering: unknown[] | undefined;
+
+  const download = await makeDownload(client, company, [tag.id], async () => {
+    recordedWhileRendering = await printsOf(company, [tag.id]);
+    return "file";
+  });
+
+  expect(download).toEqual({ file: "file" });
+  expect([recordedWhileRendering, await printsOf(company, [tag.id])]).toEqual([
+    [],
+    [{ partialIdTagId: tag.id, output: "PDF" }]
+  ]);
+});
+
+test("a download whose file cannot be made answers 500 and records nothing", async ({
+  client,
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const tag = await insertTag(company, job.jobId);
+
+  const download = await makeDownload(client, company, [tag.id], () =>
+    Promise.reject(new Error("render failed"))
+  );
+
+  expect("refused" in download && download.refused.status).toBe(500);
+  expect(await printsOf(company, [tag.id])).toEqual([]);
 });

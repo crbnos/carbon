@@ -26,8 +26,18 @@ export type PartialIdTagLine = {
 export function containerCount(total: number, perContainer: number): number {
   if (!(total > 0) || !(perContainer > 0)) return 0;
   if (!Number.isFinite(total) || !Number.isFinite(perContainer)) return 0;
-  // Round the ratio first: 0.9 / 0.3 is 3.0000000000000004 in floating point.
-  return round(round(total / perContainer), 0, RoundingMode.Up);
+  // Count the full containers, then check the remainder at the quantities'
+  // own precision (`SCALE` places). Rounding the ratio instead loses a real
+  // remainder (10000.01 at 10000 is 1.000001), and a raw ceil counts float
+  // noise (0.9 / 0.3 is 3.0000000000000004) as a container.
+  let full = round(total / perContainer, 0, RoundingMode.Down);
+  let remainder = round(total - full * perContainer);
+  // The ratio fell just under a whole number (0.3 / 0.1 is 2.9999999999999996).
+  if (remainder >= perContainer) {
+    full += 1;
+    remainder = round(total - full * perContainer);
+  }
+  return remainder > 0 ? full + 1 : full;
 }
 
 /** Each container's quantity; the last takes the remainder. None past MAX_PARTIAL_ID_TAGS. */
@@ -210,11 +220,20 @@ export function holdPageForPartialIdTags(): () => void {
  * send the operator away before the tags are saved. Close opens the next page
  * instead. The tag save changes nothing those pages show. While a dialog holds
  * the page, a reload no action caused (a realtime change) is skipped too.
+ * Only a reload that stays on the page is skipped: a navigation to another
+ * URL (Back to another operation) always loads, or the page would show the
+ * old operation under the new URL.
  */
 export function keepsPageForPartialIdTags({
   formAction,
-  actionResult
-}: Pick<ShouldRevalidateFunctionArgs, "formAction" | "actionResult">): boolean {
+  actionResult,
+  currentUrl,
+  nextUrl
+}: Pick<
+  ShouldRevalidateFunctionArgs,
+  "formAction" | "actionResult" | "currentUrl" | "nextUrl"
+>): boolean {
+  if (currentUrl.pathname !== nextUrl.pathname) return false;
   if (formAction === undefined) return pageHolds > 0;
   if (formAction === path.to.partialIdTagsNew) return true;
   if (formAction !== path.to.complete) return false;

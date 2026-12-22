@@ -44,15 +44,23 @@ describe("splitIntoContainers", () => {
 
   // 1.5 / 0.4 is 3.7499999999999996 and 0.9 / 0.3 is 3.0000000000000004 in
   // floating point: a raw ceil would give the wrong count or a 0.0000…1 line.
+  // Rounding the ratio instead would drop a real remainder: 10000.01 / 10000
+  // is 1.000001, and 0.01 / 10000 is 0.000001.
   it.each([
     [1.5, 0.4, [0.4, 0.4, 0.4, 0.3]],
-    [0.9, 0.3, [0.3, 0.3, 0.3]]
+    [0.9, 0.3, [0.3, 0.3, 0.3]],
+    [10000.01, 10000, [10000, 0.01]],
+    [0.01, 10000, [0.01]]
   ])(
-    "splits decimal quantities without float noise (%j at %j)",
+    "splits decimal quantities without float noise or a lost remainder (%j at %j)",
     (total, perContainer, expected) => {
       expect(splitIntoContainers(total, perContainer)).toEqual(expected);
     }
   );
+
+  it("counts a ratio just under a whole number as whole (0.3 at 0.1)", () => {
+    expect(splitIntoContainers(0.3, 0.1)).toEqual([0.1, 0.1, 0.1]);
+  });
 
   it("gives no lines past 200 containers, and says how many", () => {
     expect(splitIntoContainers(1500, 1)).toEqual([]);
@@ -166,6 +174,20 @@ describe("createTagSaveGate", () => {
 // A log that finishes the job's last operation completes the job; a reload
 // then leaves the page before the dialog saves its tags.
 describe("keepsPageForPartialIdTags", () => {
+  const here = new URL("http://mes.test/x/operation/a");
+  const there = new URL("http://mes.test/x/operation/b");
+  const keeps = (
+    formAction: string | undefined,
+    actionResult?: unknown,
+    nextUrl: URL = here
+  ) =>
+    keepsPageForPartialIdTags({
+      formAction,
+      actionResult,
+      currentUrl: here,
+      nextUrl
+    });
+
   it.each([
     [
       "a log that finishes",
@@ -178,7 +200,7 @@ describe("keepsPageForPartialIdTags", () => {
       { success: true, tags: [], printFailed: false }
     ]
   ])("keeps the page after %s", (_case, formAction, actionResult) => {
-    expect(keepsPageForPartialIdTags({ formAction, actionResult })).toBe(true);
+    expect(keeps(formAction, actionResult)).toBe(true);
   });
 
   it.each([
@@ -196,21 +218,31 @@ describe("keepsPageForPartialIdTags", () => {
     ],
     ["a realtime change", undefined, undefined]
   ])("reloads the page after %s", (_case, formAction, actionResult) => {
-    expect(keepsPageForPartialIdTags({ formAction, actionResult })).toBe(false);
+    expect(keeps(formAction, actionResult)).toBe(false);
   });
 
   // The log completed the job: a realtime change to it would reload the page
   // away from the tags' result before the operator reads it.
   it("keeps the page after a realtime change while a dialog holds it, and reloads once it is released", () => {
     const release = holdPageForPartialIdTags();
-    const held = keepsPageForPartialIdTags({ formAction: undefined });
+    const held = keeps(undefined);
     release();
     release();
 
-    expect([
-      held,
-      keepsPageForPartialIdTags({ formAction: undefined })
-    ]).toEqual([true, false]);
+    expect([held, keeps(undefined)]).toEqual([true, false]);
+  });
+
+  // Back or forward to another operation while a dialog holds the page: a
+  // skipped load would show the old operation under the new URL.
+  it("loads a navigation to another URL while a dialog holds the page", () => {
+    const release = holdPageForPartialIdTags();
+    const answers = [
+      keeps(undefined, undefined, here),
+      keeps(undefined, undefined, there)
+    ];
+    release();
+
+    expect(answers).toEqual([true, false]);
   });
 });
 

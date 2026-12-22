@@ -259,8 +259,9 @@ test("names the operation's part on a sub-assembly operation", async ({
 });
 
 // Try again resends a save whose answer was lost: a second set would count
-// the containers twice under new numbers.
-test("a resent save answers the tags it saved, and saves none again", async ({
+// the containers twice under new numbers. The resend cannot know whether the
+// first save's prints were queued, so it says neither.
+test("a resent save answers the tags it saved, saves and queues none again, and does not know whether they printed", async ({
   client,
   company
 }) => {
@@ -268,14 +269,24 @@ test("a resent save answers the tags it saved, and saves none again", async ({
   const body = {
     saveKey: crypto.randomUUID(),
     jobOperationId: job.operationId,
+    printerRouteId: "printer-route",
     lines: LINES
   };
+  const printJobs = () =>
+    receivedEvents({ companyId: company.companyId }).filter(
+      (event) => event.name === "carbon/print-job"
+    );
 
   const first = read(await save(client, company, body));
+  const queued = printJobs().length;
   const resent = read(await save(client, company, body));
 
-  expect(resent).toEqual(first);
-  expect(resent).toMatchObject({ status: 200, body: { success: true } });
+  expect(first.body).toMatchObject({ success: true, printFailed: false });
+  expect(resent).toEqual({
+    status: 200,
+    body: { ...(first.body as object), printFailed: null }
+  });
+  expect([queued, printJobs().length]).toEqual([4, 4]);
   expect(await tagsOf(company)).toHaveLength(4);
 });
 
@@ -452,6 +463,28 @@ test("refuses a lot on a part that is not batch-tracked, and saves nothing", asy
   expect(answer).toEqual({
     status: 422,
     body: { success: false, message: "Only a batch-tracked part names a lot" }
+  });
+  expect(await tagsOf(company)).toEqual([]);
+});
+
+// A batch part's tag names its lot; one without it says nothing of what the
+// container holds.
+test("refuses a batch-tracked part without a lot, and saves nothing", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company, { batch: true });
+
+  const answer = read(
+    await save(client, company, {
+      jobOperationId: job.operationId,
+      lines: LINES
+    })
+  );
+
+  expect(answer).toEqual({
+    status: 422,
+    body: { success: false, message: "Name the batch lot to tag" }
   });
   expect(await tagsOf(company)).toEqual([]);
 });

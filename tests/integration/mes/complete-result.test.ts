@@ -340,13 +340,17 @@ test("with the flag, a log that finishes keeps the operation and assembly pages 
   const { complete } = await setUp(client, company, "untracked");
   const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
 
+  // An action's reload stays on the page that sent it.
+  const page = new URL("http://mes.test/x/operation/op");
   const reloads = (formAction: string, actionResult: unknown) =>
-    [operationPage, assemblyPage].map((page) =>
-      page({
+    [operationPage, assemblyPage].map((shouldRevalidate) =>
+      shouldRevalidate({
         formAction,
         actionResult,
+        currentUrl: page,
+        nextUrl: page,
         defaultShouldRevalidate: true
-      } as Parameters<typeof page>[0])
+      } as Parameters<typeof shouldRevalidate>[0])
     );
 
   expect(reloads(path.to.complete, body(answer))).toEqual([false, false]);

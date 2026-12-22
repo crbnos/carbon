@@ -130,40 +130,28 @@ type PartialIdTagDraft = ReturnType<typeof usePartialIdTagDraft>;
 export function PartialIdTagFields({
   draft,
   total: totalQuantity,
-  formatOptions
+  formatOptions,
+  isDisabled = false
 }: {
   draft: PartialIdTagDraft;
   /** The logged quantity the lines must add up to. */
   total: number;
   /** The quantity field's format, so the total reads as the quantity does. */
   formatOptions: Intl.NumberFormatOptions;
+  /** Locked while the log is in flight: the tags were taken at submit, so a
+   *  later edit would never reach the saved tags. */
+  isDisabled?: boolean;
 }) {
   const { t } = useLingui();
-  const numberFormatter = useNumberFormatter(formatOptions);
   const perContainerId = useId();
   const remarksId = useId();
-  const sum = linesTotal(draft.lines);
-  const matches = linesMatch(totalQuantity, draft.lines);
-  const tagged = numberFormatter.format(sum);
-  const total = numberFormatter.format(totalQuantity);
-  const difference = numberFormatter.format(Math.abs(totalQuantity - sum));
-  const count = draft.lines.length;
   const max = MAX_PARTIAL_ID_TAGS;
-  // Why Log is disabled (`linesMatch`), when the total and difference do not
-  // say it. Past the cap, the alert above says it.
-  const hint = !(totalQuantity > 0)
-    ? t`Enter a quantity to log`
-    : count === 0 && draft.count <= max
-      ? t`Enter a quantity per container`
-      : draft.lines.some((line) => !(line.quantity > 0))
-        ? t`Every tag needs a quantity above 0`
-        : null;
 
   return (
     <VStack spacing={4}>
       {/* Unnamed, so the log's form does not post it: only the lines are
           saved, in their own request. */}
-      <FormControl>
+      <FormControl isDisabled={isDisabled}>
         <FormLabel htmlFor={perContainerId}>
           <Trans>Quantity per container</Trans>
         </FormLabel>
@@ -173,6 +161,7 @@ export function PartialIdTagFields({
           onChange={draft.setPerContainer}
           minValue={0}
           formatOptions={formatOptions}
+          isDisabled={isDisabled}
         >
           <NumberInputGroup className="relative">
             <NumberInput size="lg" />
@@ -192,76 +181,10 @@ export function PartialIdTagFields({
           {t`At most ${max} tags per log`}
         </p>
       )}
-      {count > 0 && (
-        <div className="w-full overflow-hidden rounded-lg border border-border bg-card">
-          <table className="w-full border-separate border-spacing-0 text-sm">
-            <thead>
-              <tr>
-                <th className="border-b border-r border-border px-3 py-2 text-left font-medium text-muted-foreground">
-                  <Trans>Tag</Trans>
-                </th>
-                <th className="w-[140px] border-b border-r border-border px-3 py-2 text-right font-medium text-muted-foreground">
-                  <Trans>Quantity</Trans>
-                </th>
-                <th className="border-b border-border px-3 py-2 text-left font-medium text-muted-foreground">
-                  <Trans>Remarks</Trans>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {draft.lines.map((line, index) => {
-                const n = index + 1;
-                const isLast = n === count;
-                // Lines are positions: a rebuild replaces them all.
-                return (
-                  <tr key={index}>
-                    <td
-                      className={cn(
-                        "whitespace-nowrap border-r border-border px-3 py-2 align-middle font-medium tabular-nums",
-                        !isLast && "border-b"
-                      )}
-                    >
-                      {t`Tag ${n} of ${count}`}
-                    </td>
-                    <td
-                      className={cn(
-                        "border-r border-border p-0 align-middle",
-                        !isLast && "border-b"
-                      )}
-                    >
-                      <GridCellInput
-                        numeric
-                        invalid={!(line.quantity > 0)}
-                        aria-label={t`Quantity of tag ${n}`}
-                        value={draft.typed[index] ?? ""}
-                        onChange={(e) =>
-                          draft.setLineQuantity(index, e.target.value)
-                        }
-                      />
-                    </td>
-                    <td
-                      className={cn(
-                        "border-border p-0 align-middle",
-                        !isLast && "border-b"
-                      )}
-                    >
-                      <GridCellInput
-                        aria-label={t`Remarks of tag ${n}`}
-                        maxLength={MAX_PARTIAL_ID_TAG_REMARKS}
-                        value={line.remarks}
-                        onChange={(e) =>
-                          draft.setLineRemarks(index, e.target.value)
-                        }
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      {draft.lines.length > 0 && (
+        <TagLinesTable draft={draft} isDisabled={isDisabled} />
       )}
-      <FormControl>
+      <FormControl isDisabled={isDisabled}>
         <FormLabel htmlFor={remarksId}>
           <Trans>Remarks</Trans>
         </FormLabel>
@@ -270,26 +193,15 @@ export function PartialIdTagFields({
           size="lg"
           maxLength={MAX_PARTIAL_ID_TAG_REMARKS}
           value={draft.remarks}
+          isDisabled={isDisabled}
           onChange={(e) => draft.setRemarks(e.target.value)}
         />
       </FormControl>
-      {(count > 0 || hint) && (
-        <div
-          className={cn(
-            "flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm tabular-nums",
-            // No lines yet is a step to take, not a mistake.
-            matches || count === 0
-              ? "text-muted-foreground"
-              : "text-destructive"
-          )}
-        >
-          {count > 0 && <span>{t`${tagged} of ${total}`}</span>}
-          {count > 0 && !equals(sum, totalQuantity) && (
-            <span>{t`Difference: ${difference}`}</span>
-          )}
-          {hint && <span>{hint}</span>}
-        </div>
-      )}
+      <TagTotals
+        draft={draft}
+        total={totalQuantity}
+        formatOptions={formatOptions}
+      />
       <ChoiceCardGroup
         label={t`Printer`}
         value={draft.printer}
@@ -302,11 +214,157 @@ export function PartialIdTagFields({
             description: [route.format.toUpperCase(), route.mediaSizeId]
               .filter(Boolean)
               .join(" · "),
-            icon: <LuPrinter />
+            icon: <LuPrinter />,
+            disabled: isDisabled
           })),
-          { value: DOWNLOAD, title: t`Download`, icon: <LuDownload /> }
+          {
+            value: DOWNLOAD,
+            title: t`Download`,
+            icon: <LuDownload />,
+            disabled: isDisabled
+          }
         ]}
       />
     </VStack>
   );
+}
+
+/** One row per tag: its quantity and remarks, as a grid of cells. */
+function TagLinesTable({
+  draft,
+  isDisabled
+}: {
+  draft: PartialIdTagDraft;
+  isDisabled: boolean;
+}) {
+  const { t } = useLingui();
+  const count = draft.lines.length;
+  return (
+    <div className="w-full overflow-hidden rounded-lg border border-border bg-card">
+      <table className="w-full border-separate border-spacing-0 text-sm">
+        <thead>
+          <tr>
+            <th className="border-b border-r border-border px-3 py-2 text-left font-medium text-muted-foreground">
+              <Trans>Tag</Trans>
+            </th>
+            <th className="w-[140px] border-b border-r border-border px-3 py-2 text-right font-medium text-muted-foreground">
+              <Trans>Quantity</Trans>
+            </th>
+            <th className="border-b border-border px-3 py-2 text-left font-medium text-muted-foreground">
+              <Trans>Remarks</Trans>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {draft.lines.map((line, index) => {
+            const n = index + 1;
+            const isLast = n === count;
+            // Lines are positions: a rebuild replaces them all.
+            return (
+              <tr key={index}>
+                <td
+                  className={cn(
+                    "whitespace-nowrap border-r border-border px-3 py-2 align-middle font-medium tabular-nums",
+                    !isLast && "border-b"
+                  )}
+                >
+                  {t`Tag ${n} of ${count}`}
+                </td>
+                <td
+                  className={cn(
+                    "border-r border-border p-0 align-middle",
+                    !isLast && "border-b"
+                  )}
+                >
+                  <GridCellInput
+                    numeric
+                    invalid={!(line.quantity > 0)}
+                    aria-label={t`Quantity of tag ${n}`}
+                    value={draft.typed[index] ?? ""}
+                    disabled={isDisabled}
+                    onChange={(e) =>
+                      draft.setLineQuantity(index, e.target.value)
+                    }
+                  />
+                </td>
+                <td
+                  className={cn(
+                    "border-border p-0 align-middle",
+                    !isLast && "border-b"
+                  )}
+                >
+                  <GridCellInput
+                    aria-label={t`Remarks of tag ${n}`}
+                    maxLength={MAX_PARTIAL_ID_TAG_REMARKS}
+                    value={line.remarks}
+                    disabled={isDisabled}
+                    onChange={(e) =>
+                      draft.setLineRemarks(index, e.target.value)
+                    }
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The lines' total against the logged quantity, and why Log is disabled. */
+function TagTotals({
+  draft,
+  total: totalQuantity,
+  formatOptions
+}: {
+  draft: PartialIdTagDraft;
+  total: number;
+  formatOptions: Intl.NumberFormatOptions;
+}) {
+  const { t } = useLingui();
+  const numberFormatter = useNumberFormatter(formatOptions);
+  const sum = linesTotal(draft.lines);
+  const matches = linesMatch(totalQuantity, draft.lines);
+  const tagged = numberFormatter.format(sum);
+  const total = numberFormatter.format(totalQuantity);
+  const difference = numberFormatter.format(Math.abs(totalQuantity - sum));
+  const count = draft.lines.length;
+  const hint = tagHint(t, totalQuantity, draft);
+
+  if (count === 0 && !hint) return null;
+  return (
+    <div
+      className={cn(
+        "flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm tabular-nums",
+        // No lines yet is a step to take, not a mistake.
+        matches || count === 0 ? "text-muted-foreground" : "text-destructive"
+      )}
+    >
+      {count > 0 && <span>{t`${tagged} of ${total}`}</span>}
+      {count > 0 && !equals(sum, totalQuantity) && (
+        <span>{t`Difference: ${difference}`}</span>
+      )}
+      {hint && <span>{hint}</span>}
+    </div>
+  );
+}
+
+/**
+ * Why Log is disabled (`linesMatch`), when the total and difference do not
+ * say it. Past the cap, the alert above says it.
+ */
+function tagHint(
+  t: ReturnType<typeof useLingui>["t"],
+  totalQuantity: number,
+  draft: PartialIdTagDraft
+): string | null {
+  if (!(totalQuantity > 0)) return t`Enter a quantity to log`;
+  if (draft.lines.length === 0 && draft.count <= MAX_PARTIAL_ID_TAGS) {
+    return t`Enter a quantity per container`;
+  }
+  if (draft.lines.some((line) => !(line.quantity > 0))) {
+    return t`Every tag needs a quantity above 0`;
+  }
+  return null;
 }

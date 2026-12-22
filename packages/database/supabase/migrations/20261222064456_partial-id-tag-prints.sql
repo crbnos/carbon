@@ -1,8 +1,8 @@
 -- Who printed each partial ID tag, and how: one row per tag each
 -- time a printer takes it or it goes into a downloaded file. A reprint adds a
--- row; the tag itself never changes. Only the server writes a row (the print
--- task, the MES download routes and the ERP Print Manager's reprint), so the
--- authz rule allows no API write.
+-- row; the tag itself never changes. Only the server writes a row (print
+-- delivery once the printer takes the job, and the MES download routes once
+-- the file is made), so the authz rule allows no API write.
 
 SET lock_timeout = '5s';
 

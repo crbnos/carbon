@@ -4,7 +4,7 @@ Printing: which printer a document goes to, the print job queue's types and read
 
 ## The rules are the test titles
 
-This package has no tests. `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. Nothing covers routing, the cache or delivery.
+This package has no tests. `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. `tests/integration/mes/partial-id-tag-print.test.ts` covers the delivery of a partial ID tag's job (`deliverPrintJob`): its tag check and its print record. Nothing covers routing, the cache or any other delivery.
 
 ## Rules no test proves yet
 

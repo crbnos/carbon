@@ -7,6 +7,7 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  cn,
   Spinner,
   VStack
 } from "@carbon/react";
@@ -17,7 +18,12 @@ import { path } from "#/utils/path";
 /** Where the tag save stands, after the quantity is logged. */
 export type PartialIdTagsSave =
   | { status: "saving" }
-  | { status: "saved"; ids: string[]; printFailed: boolean }
+  | {
+      status: "saved";
+      ids: string[];
+      /** null: a resent save, whose prints this answer cannot confirm. */
+      printFailed: boolean | null;
+    }
   | { status: "failed"; message: string };
 
 /** What happened to the tags once the quantity is logged. */
@@ -95,6 +101,25 @@ export function PartialIdTagsOutcome({
     );
   }
 
+  if (save.printFailed === null) {
+    return (
+      <Alert variant="warning">
+        <LuTriangleAlert className="h-4 w-4" />
+        <AlertTitle>
+          <Trans>The tags are saved, but printing could not be confirmed</Trans>
+        </AlertTitle>
+        <AlertDescription>
+          <Trans>
+            Check the printer. If the tags did not print, download them now, or
+            reprint them later from Partial ID Tags under More actions in the
+            operation view.
+          </Trans>
+          <TagDownloadLinks ids={save.ids} />
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   return (
     <Alert variant="success">
       <LuCircleCheck className="h-4 w-4" />
@@ -109,29 +134,46 @@ export function PartialIdTagsOutcome({
   );
 }
 
-/** The PDF and ZPL files of the saved tags. */
-function TagDownloadLinks({ ids }: { ids: string[] }) {
+/** The PDF and ZPL files of tags: always 4x6, the tag's one size. */
+export function TagDownloadLinks({
+  ids,
+  name,
+  className = "mt-2",
+  onDownload
+}: {
+  ids: string[];
+  /** Names the links among several rows' (a tag's number), for screen readers. */
+  name?: string;
+  className?: string;
+  /** A download records a print row: the caller refreshes what lists them. */
+  onDownload?: () => void;
+}) {
   const { t } = useLingui();
+  const files = [
+    { href: path.to.file.partialIdTagLabelsPdf(ids), label: t`Download PDF` },
+    { href: path.to.file.partialIdTagLabelsZpl(ids), label: t`Download ZPL` }
+  ];
   return (
-    <div className="mt-2 flex flex-wrap gap-2">
-      <Button asChild variant="secondary" size="lg" leftIcon={<LuDownload />}>
-        <a
-          href={path.to.file.partialIdTagLabelsPdf(ids)}
-          target="_blank"
-          rel="noreferrer"
+    <div className={cn("flex flex-wrap gap-2", className)}>
+      {files.map((file) => (
+        <Button
+          key={file.href}
+          asChild
+          variant="secondary"
+          size="lg"
+          leftIcon={<LuDownload />}
         >
-          {t`Download PDF`}
-        </a>
-      </Button>
-      <Button asChild variant="secondary" size="lg" leftIcon={<LuDownload />}>
-        <a
-          href={path.to.file.partialIdTagLabelsZpl(ids)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t`Download ZPL`}
-        </a>
-      </Button>
+          <a
+            href={file.href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={onDownload}
+          >
+            {file.label}
+            {name && <span className="sr-only"> {name}</span>}
+          </a>
+        </Button>
+      ))}
     </div>
   );
 }

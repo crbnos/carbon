@@ -20,15 +20,17 @@ import {
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuBan, LuDownload, LuPrinter } from "react-icons/lu";
 import { DateTime, PrintButton } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
+import { usePrinting } from "#/hooks";
 import type { loader as partialIdTagsLoader } from "#/routes/api+/partial-id-tags";
 import type { action as voidPartialIdTagAction } from "#/routes/x+/partial-id-tag.$id.void";
 import type { PartialIdTag } from "#/services/types";
 import type { PrinterPlace } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
+import { TagDownloadLinks } from "./PartialIdTagsOutcome";
 
 /** A job's partial ID tags: reprint an Active one, or void a wrong one. */
 export function PartialIdTagsModal({
@@ -85,6 +87,7 @@ function PartialIdTagsBody({
     // A tag saved or voided at another station marks nothing stale here.
     { refetchOnMount: "always" }
   );
+  const onDownload = useRefetchOnReturn(query.refetch);
   // The tag whose Void waits for its confirmation; one at a time.
   const [confirming, setConfirming] = useState<string | null>(null);
   const voidTag = useAction<typeof voidPartialIdTagAction>({
@@ -122,6 +125,7 @@ function PartialIdTagsBody({
           key={tag.id}
           tag={tag}
           place={place}
+          onDownload={onDownload}
           isConfirming={confirming === tag.id}
           isVoiding={
             voidTag.isPending &&
@@ -143,9 +147,36 @@ function PartialIdTagsBody({
   );
 }
 
+/**
+ * A download opens in a new window and records its print row as it is served,
+ * after the click: read the list at the click, and again when the operator
+ * comes back to this window, so the download shows in the tag's prints.
+ */
+function useRefetchOnReturn(refetch: () => unknown) {
+  const armed = useRef(false);
+  useEffect(() => {
+    const onReturn = () => {
+      if (!armed.current || document.visibilityState === "hidden") return;
+      armed.current = false;
+      refetch();
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [refetch]);
+  return () => {
+    armed.current = true;
+    refetch();
+  };
+}
+
 function PartialIdTagItem({
   tag,
   place,
+  onDownload,
   isConfirming,
   isVoiding,
   isBusy,
@@ -155,6 +186,7 @@ function PartialIdTagItem({
 }: {
   tag: PartialIdTag;
   place: PrinterPlace;
+  onDownload: () => void;
   isConfirming: boolean;
   isVoiding: boolean;
   isBusy: boolean;
@@ -163,6 +195,7 @@ function PartialIdTagItem({
   onConfirmVoid: () => void;
 }) {
   const { t } = useLingui();
+  const { printerRoutes } = usePrinting();
   const numberFormatter = useNumberFormatter(SCALE_FORMAT);
   const quantity = numberFormatter.format(tag.quantity);
   const n = tag.containerNumber;
@@ -171,7 +204,8 @@ function PartialIdTagItem({
   const isVoid = tag.status === "Void";
   // A void tag never prints again (`resolvePartialIdTagData`).
   const canReprint = tag.status === "Active";
-  const canVoid = partialIdTagStatus.can(tag.status, "Void");
+  // `next`, not `can`: `can` also accepts staying put, so a Void tag would pass.
+  const canVoid = partialIdTagStatus.next(tag.status).includes("Void");
 
   return (
     <li className="flex flex-col gap-2 p-3">
@@ -222,27 +256,33 @@ function PartialIdTagItem({
               </>
             ) : (
               <>
-                {canReprint && (
-                  <PrintButton
-                    sourceDocument="PartialIdTag"
-                    sourceDocumentId={tag.id}
-                    locationId={place.locationId}
-                    context="workCenter"
-                    workCenterId={place.workCenterId}
-                    size="lg"
-                    // The tag's number names the button among the rows'.
-                    label={
-                      <>
-                        <Trans>Reprint</Trans>
-                        <span className="sr-only"> {tagNumber}</span>
-                      </>
-                    }
-                    fileRoutes={{
-                      pdf: (id) => path.to.file.partialIdTagLabelsPdf([id]),
-                      zpl: (id) => path.to.file.partialIdTagLabelsZpl([id])
-                    }}
-                  />
-                )}
+                {canReprint &&
+                  (printerRoutes.length > 0 ? (
+                    <PrintButton
+                      sourceDocument="PartialIdTag"
+                      sourceDocumentId={tag.id}
+                      locationId={place.locationId}
+                      context="workCenter"
+                      workCenterId={place.workCenterId}
+                      size="lg"
+                      // The tag's number names the button among the rows'.
+                      label={
+                        <>
+                          <Trans>Reprint</Trans>
+                          <span className="sr-only"> {tagNumber}</span>
+                        </>
+                      }
+                    />
+                  ) : (
+                    // No printer: the tag's own 4x6 files, not PrintButton's
+                    // label sizes, which would all download the same 4x6.
+                    <TagDownloadLinks
+                      ids={[tag.id]}
+                      name={tagNumber}
+                      className=""
+                      onDownload={onDownload}
+                    />
+                  ))}
                 {canVoid && (
                   <Button
                     variant="secondary"

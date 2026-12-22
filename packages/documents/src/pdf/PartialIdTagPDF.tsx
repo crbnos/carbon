@@ -8,6 +8,7 @@ import { generateQRCode } from "../qr/qr-code";
 import {
   PARTIAL_ID_TAG_LAYOUT,
   type PartialIdTagLabelItem,
+  type PartialIdTagLine,
   partialIdTagLines,
   partialIdTagUrl
 } from "../zpl/PartialIdTagZPL";
@@ -42,6 +43,54 @@ type PartialIdTagPDFProps = {
 };
 
 const pt = (inches: number) => inches * 72;
+
+/**
+ * The lines narrower than the space to the right margin: the job row's
+ * halves, and the text column beside the QR code.
+ */
+const NARROW_LINE_WIDTHS: Partial<Record<string, number>> = {
+  jobCaption: PARTIAL_ID_TAG_LAYOUT.halfWidth,
+  job: PARTIAL_ID_TAG_LAYOUT.halfWidth,
+  jobQuantityCaption: PARTIAL_ID_TAG_LAYOUT.halfWidth,
+  jobQuantity: PARTIAL_ID_TAG_LAYOUT.halfWidth,
+  quantityCaption: PARTIAL_ID_TAG_LAYOUT.columnWidth,
+  quantity: PARTIAL_ID_TAG_LAYOUT.columnWidth,
+  batch: PARTIAL_ID_TAG_LAYOUT.columnWidth
+};
+
+/**
+ * A word may break before any character, drawing no hyphen: a one-line box
+ * cuts a word wider than itself (a part number of "W"s) rather than letting it
+ * run past the margin, which react-pdf does with a word it cannot break.
+ */
+function breakAnywhere(word: string): string[] {
+  return [...word].flatMap((char, index) => (index > 0 ? ["", char] : [char]));
+}
+
+/**
+ * The box a line prints in, in inches: the width `partialIdTagTexts` fitted
+ * it to. Every line is one line: the fit estimates the ZPL font, and a PDF
+ * font a little wider (a run of "W") would otherwise wrap onto the line
+ * under it.
+ */
+/**
+ * Room kept at a cut line's end for the ellipsis, which react-pdf appends
+ * after a full line rather than in place of its last letters: Helvetica's "…"
+ * is one em. Not for a line in a fixed box (a caption that always fits), nor
+ * the quantity, which `partialIdTagTexts` fits whole and must never cut early.
+ */
+function partialIdTagEllipsisRoom(line: PartialIdTagLine): number {
+  return line.box || line.key === "quantity" ? 0 : line.size;
+}
+
+export function partialIdTagLineWidth(line: PartialIdTagLine): number {
+  const layout = PARTIAL_ID_TAG_LAYOUT;
+  return (
+    line.box?.width ??
+    NARROW_LINE_WIDTHS[line.key] ??
+    layout.width - layout.margin - line.x
+  );
+}
 
 /**
  * One 4" x 6" tag per page, each line where the ZPL prints it, so a PDF sent
@@ -114,11 +163,15 @@ function PartialIdTagPage({
       {partialIdTagLines(label).map((line) => (
         <Text
           key={line.key}
+          hyphenationCallback={breakAnywhere}
           style={{
             ...tw(line.inverse ? "absolute text-white" : "absolute"),
             left: pt(line.x),
             top: pt(line.y),
-            width: line.box ? pt(line.box.width) : undefined,
+            width: pt(partialIdTagLineWidth(line)),
+            paddingRight: pt(partialIdTagEllipsisRoom(line)),
+            maxLines: 1,
+            textOverflow: "ellipsis",
             textAlign: line.box?.align,
             fontSize: pt(line.size),
             fontFamily: line.bold ? bold : regular,

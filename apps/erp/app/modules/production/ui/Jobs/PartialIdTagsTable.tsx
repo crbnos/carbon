@@ -28,6 +28,10 @@ const PartialIdTagsTable = memo(
     const formatQuantity = useQuantityFormatter();
 
     const columns = useMemo<ColumnDef<PartialIdTag>[]>(() => {
+      // The CSV writes the name the avatar shows (`EmployeeAvatar`).
+      const names = new Map(people.map((person) => [person.id, person.name]));
+      const personName = (id: string | null | undefined) =>
+        !id ? null : id === "system" ? t`System` : (names.get(id) ?? null);
       return [
         {
           accessorKey: "partialIdTagId",
@@ -40,6 +44,7 @@ const PartialIdTagsTable = memo(
           header: t`Operation`,
           cell: ({ row }) => row.original.jobOperation?.description ?? null,
           meta: {
+            exportValue: (row) => row.jobOperation?.description ?? null,
             filter: {
               type: "static",
               options: operations.map((operation) => ({
@@ -52,7 +57,10 @@ const PartialIdTagsTable = memo(
         {
           id: "item",
           header: t`Item`,
-          cell: ({ row }) => row.original.item?.readableIdWithRevision
+          cell: ({ row }) => row.original.item?.readableIdWithRevision,
+          meta: {
+            exportValue: (row) => row.item?.readableIdWithRevision ?? null
+          }
         },
         {
           accessorKey: "quantity",
@@ -69,6 +77,10 @@ const PartialIdTagsTable = memo(
           cell: ({ row }) => {
             const { containerNumber: n, containerCount: count } = row.original;
             return t`${n} of ${count}`;
+          },
+          meta: {
+            exportValue: ({ containerNumber: n, containerCount: count }) =>
+              t`${n} of ${count}`
           }
         },
         {
@@ -103,7 +115,8 @@ const PartialIdTagsTable = memo(
         {
           id: "prints",
           header: t`Prints`,
-          cell: ({ row }) => row.original.printCount[0]?.count ?? 0
+          cell: ({ row }) => row.original.printCount[0]?.count ?? 0,
+          meta: { exportValue: (row) => row.printCount[0]?.count ?? 0 }
         },
         {
           id: "lastPrintedBy",
@@ -111,6 +124,9 @@ const PartialIdTagsTable = memo(
           cell: ({ row }) => {
             const [last] = row.original.lastPrint;
             return last ? <EmployeeAvatar employeeId={last.createdBy} /> : null;
+          },
+          meta: {
+            exportValue: (row) => personName(row.lastPrint[0]?.createdBy)
           }
         },
         {
@@ -121,7 +137,9 @@ const PartialIdTagsTable = memo(
             return last ? (
               <DateTime value={last.createdAt} variant="absolute" />
             ) : null;
-          }
+          },
+          // The timestamp as stored, as Created At exports it.
+          meta: { exportValue: (row) => row.lastPrint[0]?.createdAt ?? null }
         },
         {
           accessorKey: "createdBy",
@@ -130,6 +148,7 @@ const PartialIdTagsTable = memo(
             <EmployeeAvatar employeeId={row.original.createdBy} />
           ),
           meta: {
+            exportValue: (row) => personName(row.createdBy),
             filter: {
               type: "static",
               options: people.map((employee) => ({
@@ -151,7 +170,8 @@ const PartialIdTagsTable = memo(
           header: t`Voided By`,
           cell: ({ row }) => (
             <EmployeeAvatar employeeId={row.original.voidedBy} />
-          )
+          ),
+          meta: { exportValue: (row) => personName(row.voidedBy) }
         },
         {
           accessorKey: "voidedAt",

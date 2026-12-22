@@ -18,9 +18,20 @@ import { usePanels } from "~/components/Layout";
 import { PARTIAL_ID_TAGS_PAGING } from "~/modules/production/production.service";
 import { PartialIdTagsTable } from "~/modules/production/ui/Jobs";
 import { toPage } from "~/utils/cursor";
+import type { Handle } from "~/utils/handle";
 import { listErrorPage } from "~/utils/list-registry/load.server";
 import { path, requestReferrer } from "~/utils/path";
 import { getGenericQueryFilters } from "~/utils/query";
+
+/** A tag made, voided or printed in the MES reaches the open tab. */
+export const handle: Handle = {
+  realtime: [
+    { table: "partialIdTag", column: "jobId", param: "jobId" },
+    // A print names its tag, not the job (no ancestor hop to it): follow the
+    // company's prints, which reloads only the pages this tab has loaded.
+    "partialIdTagPrint"
+  ]
+};
 
 const logger = getLogger("erp", "job-partial-id-tags");
 

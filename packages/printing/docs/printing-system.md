@@ -14,11 +14,12 @@ cd tests && pnpm exec vitest list integration/settings/settings-operations
 # ZPL renderers; label sizes and dpi
 cd packages/documents && pnpm exec vitest list src/zpl
 cd packages/utils && pnpm exec vitest list src/labels
-# The generate function for a partial ID tag: what it resolves, and its print record
+# A partial ID tag: what the generate function resolves, and the deliver
+# function's tag check and print record
 cd tests && pnpm exec vitest list integration/mes/partial-id-tag-print
 ```
 
-The generate function for every other document, the deliver function, the printer cache and routing have no tests.
+The generate function for every other document, the deliver function for every other document, the printer cache and routing have no tests.
 
 ## Rules no test proves yet
 
@@ -38,7 +39,7 @@ The generate function for every other document, the deliver function, the printe
 - Which printer: `getPrinterContextForSource`, `resolveContextAssignment`, `getCachedPrinterConfig` (`packages/printing/`).
 - Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `printOperationLabel` (`@carbon/lib/production/operation-label`), which the MES's `autoPrintOperationLabel` and the ERP's `completeTrackedOperation` bind to their print queue.
 - Travelers: `claimTravelerPrint`, `releaseTravelerPrintClaim`, `printTravelersOnStart` (ERP `inventory.service.ts`, MES `services/printing.server.ts`).
-- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`. Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-print.server.ts`), called by the task's `recordPrint` once a tag's label goes to a printer, by the MES downloads, and by the ERP Print Manager's reprint (`reprintPrintJob`).
+- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`. Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-print.server.ts`), called by delivery (`recordDeliveredTagPrint`, in a step after the `deliver` step) once the printer takes a tag's job, the print task's and a reprint's (`reprintPrintJob`) alike, and by the MES downloads once the file is made. The record names the job's `createdBy` (the operator, or the Print Manager's user), the printer route at the job's `printerUrl`, and the job. Delivery first reads the tag again and fails the job of a void or deleted tag without sending it.
 
 ## Domain terms
 

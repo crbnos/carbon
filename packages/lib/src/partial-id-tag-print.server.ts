@@ -7,10 +7,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Records who printed each tag and how: one `partialIdTagPrint` row per tag,
- * in one insert. The print task records a tag a printer was sent; the MES
- * download routes record the tags of a file; the ERP Print Manager's reprint
- * records the tag it sends again. As the service role: no API caller writes
- * the record.
+ * in one insert. A print on a printer is recorded by delivery
+ * (`print-job-deliver.ts`) once the printer takes the job, a print task's and
+ * a Print Manager reprint's alike; a download is recorded by the MES download
+ * routes once its file is made. As the service role: no API caller writes the
+ * record.
  */
 export async function recordPartialIdTagPrints(
   serviceRole: SupabaseClient<Database>,

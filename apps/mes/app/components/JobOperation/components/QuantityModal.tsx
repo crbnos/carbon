@@ -216,6 +216,10 @@ export function QuantityModal({
     reworked: number;
   } | null>(null);
 
+  // Set at submit and cleared when a log is refused: the quantity and tags
+  // were taken as the log was sent, so later edits would reach neither.
+  const logLocked = logged !== null || submittedBaseline !== null;
+
   const baseline = submittedBaseline ?? {
     complete: operation.quantityComplete,
     reworked: operation.quantityReworked ?? 0
@@ -477,7 +481,7 @@ export function QuantityModal({
                       label={t`Quantity`}
                       value={quantity}
                       onChange={changeQuantity}
-                      isReadOnly={parentIsSerial || logged !== null}
+                      isReadOnly={parentIsSerial || logLocked}
                       minValue={0}
                       formatOptions={QUANTITY_FORMAT_OPTIONS}
                       size="lg"
@@ -488,7 +492,7 @@ export function QuantityModal({
                       variant="secondary"
                       size="lg"
                       className="h-12"
-                      disabled={logged !== null}
+                      disabled={logLocked}
                       onClick={() =>
                         changeQuantity(
                           targetQuantity - baseline.complete - baseline.reworked
@@ -514,11 +518,7 @@ export function QuantityModal({
                     onCheckedChange={setTagsOn}
                     // Locked from submit, when the baseline is set: the router
                     // may never render its busy state.
-                    disabled={
-                      logged !== null ||
-                      isSubmitting ||
-                      submittedBaseline !== null
-                    }
+                    disabled={logLocked || isSubmitting}
                   />
                 </div>
               )}
@@ -527,6 +527,7 @@ export function QuantityModal({
                   draft={draft}
                   total={quantity}
                   formatOptions={QUANTITY_FORMAT_OPTIONS}
+                  isDisabled={logLocked}
                 />
               )}
               {logged?.warning && (

@@ -52,6 +52,11 @@ const refuse = (
  * are inserted as the service role, because no API caller writes one. The
  * quantities and remarks are as sent. A resent save (its `saveKey`) answers
  * the tags it already saved.
+ *
+ * Answers `printFailed`: `false` when the prints were queued (or none was
+ * asked for), `true` when they could not be queued, and `null` when a resend
+ * answers a save that already committed: this request queued nothing, and it
+ * cannot know whether the first one did.
  */
 export async function savePartialIdTags(
   { client, serviceRole }: Clients,
@@ -110,7 +115,7 @@ export async function savePartialIdTags(
     return {
       success: true as const,
       tags: read.data.map(({ id, partialIdTagId }) => ({ id, partialIdTagId })),
-      printFailed: false
+      printFailed: null
     };
   };
   const resent = await saved();
@@ -143,6 +148,12 @@ export async function savePartialIdTags(
       422,
       refusal
     );
+  }
+
+  // A batch part's tag names its lot: without one, it says nothing of what
+  // the container holds.
+  if (makeMethod?.requiresBatchTracking && !trackedEntityId) {
+    return refuse("Name the batch lot to tag", 422, refusal);
   }
 
   let lotId: string | null = null;
@@ -217,7 +228,7 @@ export async function savePartialIdTags(
   // The tags are saved: a print that cannot be queued is reported, never a
   // failure. The outcome offers their downloads, and the operation view's tag
   // list reprints them.
-  let printFailed = false;
+  let printFailed: boolean | null = false;
   if (printerRouteId) {
     try {
       await batchTrigger(
@@ -253,27 +264,31 @@ export async function savePartialIdTags(
 }
 
 /**
- * The labels of a download (`?ids=a,b`, the routes under
- * `file+/partial-id-tag+/`): the Active tags of the company, recorded as
- * downloaded by the operator before the file is made, as a download leaves no
- * other trace. A void tag is never printed again. Pass the service role, as the
- * print queue reads: a tag prints the job's customer, which an operator without
+ * A PDF or ZPL download (`?ids=a,b`, the routes under `file+/partial-id-tag+/`)
+ * of the company's Active tags: reads them, makes the file with `render`, then
+ * records each tag as downloaded by the operator, as a download leaves no
+ * other trace. A print record means the file was made: a failed render
+ * records nothing, and a failed record sends no file. Each failure is a logged
+ * 500. A void tag is never printed again. Pass the service role, as the print
+ * queue reads: a tag prints the job's customer, which an operator without
  * Sales cannot read. Every read and write names the company.
  */
-export async function readPartialIdTagDownload(
+export async function makePartialIdTagDownload<File>(
   serviceRole: SupabaseClient<Database>,
   {
     request,
     companyId,
     userId,
-    output
+    output,
+    render
   }: {
     request: Request;
     companyId: string;
     userId: string;
     output: "PDF" | "ZPL";
+    render: (labels: PartialIdTagLabelItem[]) => Promise<File>;
   }
-): Promise<{ labels: PartialIdTagLabelItem[] } | { refused: Response }> {
+): Promise<{ file: File } | { refused: Response }> {
   const ids = [
     ...new Set(
       (new URL(request.url).searchParams.get("ids") ?? "")
@@ -316,6 +331,23 @@ export async function readPartialIdTagDownload(
     };
   }
 
+  let file: File;
+  try {
+    file = await render(labels);
+  } catch (error) {
+    logger.error("Failed to make the partial ID tag download", {
+      companyId,
+      output,
+      tags: labels.length,
+      error
+    });
+    return {
+      refused: new Response("Failed to make the partial ID tags", {
+        status: 500
+      })
+    };
+  }
+
   const recorded = await recordPartialIdTagPrints(serviceRole, {
     companyId,
     userId,
@@ -332,5 +364,5 @@ export async function readPartialIdTagDownload(
       refused: new Response("Failed to record the download", { status: 500 })
     };
   }
-  return { labels };
+  return { file };
 }

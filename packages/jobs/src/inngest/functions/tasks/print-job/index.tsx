@@ -6,7 +6,6 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import { BINDERY_PRESS_API_KEY } from "@carbon/env";
 import type { Events } from "@carbon/lib/events";
-import { recordPartialIdTagPrints } from "@carbon/lib/partial-id-tag-print.server";
 import { getLogger } from "@carbon/logger";
 import type { DocumentTypeId, PrintJobOrigin } from "@carbon/printing";
 import {
@@ -107,18 +106,15 @@ export const printJobFunction = inngest.createFunction(
 
         let printerConfig: Awaited<ReturnType<typeof getCachedPrinterConfig>> =
           null;
-        // Only a printer the request names: the cached config carries none.
-        let printerName: string | null = null;
 
         if (explicitPrinterRouteId) {
           const { data: route } = await client
             .from("printerRoute")
-            .select("id, name, format, mediaSizeId, dpi, printerUrl")
+            .select("id, format, mediaSizeId, dpi, printerUrl")
             .eq("id", explicitPrinterRouteId)
             .eq("companyId", companyId)
             .single();
           if (route) {
-            printerName = route.name;
             printerConfig = {
               printerRouteId: route.id,
               printerUrl: route.printerUrl,
@@ -164,7 +160,6 @@ export const printJobFunction = inngest.createFunction(
             companyId,
             userId,
             printerUrl: printerConfig?.printerUrl ?? "",
-            printerName,
             format: printerConfig?.format ?? docType.defaultFormat,
             mediaSizeId: printerConfig?.mediaSizeId ?? DEFAULT_MEDIA_SIZE_ID,
             // Configs cached before printers had a dpi carry none.
@@ -315,42 +310,10 @@ function describeDocument(
   return parts.join(" — ");
 }
 
-/**
- * Records who sent a document to a printer, for the one document that keeps
- * its own print record: a partial ID tag (`partialIdTagPrint`). A failure is
- * logged and the print goes on: its print job still names who asked for it.
- */
-async function recordPrint(
-  client: SupabaseClient<Database>,
-  doc: PrintableDocumentItem,
-  ctx: {
-    companyId: string;
-    userId: string;
-    printerName: string | null;
-    printJobId: string;
-  }
-): Promise<void> {
-  if (doc.type !== "partialIdTag") return;
-  const { error } = await recordPartialIdTagPrints(client, {
-    companyId: ctx.companyId,
-    userId: ctx.userId,
-    partialIdTagIds: [doc.item.id],
-    output: "Printer",
-    printerName: ctx.printerName,
-    printJobId: ctx.printJobId
-  });
-  if (error) {
-    log.error("Failed to record the partial ID tag print", {
-      companyId: ctx.companyId,
-      partialIdTagId: doc.item.id,
-      printJobId: ctx.printJobId,
-      error
-    });
-  }
-}
-
 /** Writes and renders a print job per document; returns the jobs to send
- *  to a printer (the caller delivers them, outside the step). Exported for
+ *  to a printer (the caller delivers them, outside the step). It records no
+ *  print: delivery records a partial ID tag's once its printer takes it
+ *  (`print-job-deliver.ts`). Exported for
  *  `tests/integration/mes/partial-id-tag-print.test.ts`. */
 export async function processDocumentType(
   client: SupabaseClient<Database>,
@@ -362,7 +325,6 @@ export async function processDocumentType(
     companyId: string;
     userId: string;
     printerUrl: string;
-    printerName: string | null;
     format: "zpl" | "pdf";
     mediaSizeId: string;
     dpi: number;
@@ -378,7 +340,6 @@ export async function processDocumentType(
     companyId,
     userId,
     printerUrl,
-    printerName,
     format,
     mediaSizeId,
     dpi,
@@ -485,7 +446,7 @@ export async function processDocumentType(
         continue;
       }
 
-      await updatePrintJobContent(
+      const saved = await updatePrintJobContent(
         client,
         jobId,
         companyId,
@@ -493,15 +454,20 @@ export async function processDocumentType(
         content.contentType,
         renderedDpi
       );
+      // A job whose label was not saved has nothing to send.
+      if (saved.error) {
+        log.error("Failed to save the content of job {jobId}", {
+          jobId,
+          error: saved.error
+        });
+        await updatePrintJobStatus(client, jobId, companyId, "failed", {
+          error: `Could not save the rendered label: ${saved.error.message}`
+        });
+        continue;
+      }
 
       if (printerUrl) {
         deliverJobIds.push(jobId);
-        await recordPrint(client, doc, {
-          companyId,
-          userId,
-          printerName,
-          printJobId: jobId
-        });
       } else {
         await updatePrintJobStatus(client, jobId, companyId, "completed");
       }

@@ -19,6 +19,10 @@ import {
   NUMBER_FORMATS
 } from "@packages/documents/src/utils/formats";
 import {
+  deliverPrintJob,
+  recordDeliveredTagPrint
+} from "@packages/jobs/src/inngest/functions/tasks/print-job-deliver";
+import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
@@ -664,32 +668,39 @@ describe("a print job", () => {
     expect(await jobsOf(company)).toHaveLength(1);
   });
 
-  // A tag keeps its own record of who printed it, a reprint included.
-  test("a partial ID tag's reprint records who printed it", async ({
+  // A print record means the label printed: delivery writes it, as the
+  // Print Manager's user who asked for the reprint.
+  test("a partial ID tag's reprint is recorded only once its printer takes it", async ({
     as,
+    client,
     company
   }) => {
     const source = await tag(company);
     const printJobId = await job(company, "^XA^FDPT000001^FS^XZ", source);
-
-    const result = await refusingEvents({ companyId: company.companyId }, () =>
-      settings.reprintPrintJob(as.employee(PRINTING), { printJobId })
-    );
-
-    expect(
-      await company.db
+    const printsOf = () =>
+      company.db
         .selectFrom("partialIdTagPrint")
         .select(["output", "printJobId", "createdBy"])
         .where("partialIdTagId", "=", source.sourceDocumentId)
         .where("companyId", "=", company.companyId)
-        .execute()
-    ).toEqual([
-      {
-        output: "Printer",
-        printJobId: result.unwrap().printJobId,
-        createdBy: USER
-      }
-    ]);
+        .execute();
+
+    const result = await refusingEvents({ companyId: company.companyId }, () =>
+      settings.reprintPrintJob(as.employee(PRINTING), { printJobId })
+    );
+    const reprintId = result.unwrap().printJobId;
+    const queued = await printsOf();
+    const { tagPrint } = await deliverPrintJob(
+      client,
+      { printJobId: reprintId, companyId: company.companyId },
+      async () => ({ success: true })
+    );
+    if (tagPrint) await recordDeliveredTagPrint(client, tagPrint);
+
+    expect({ queued, delivered: await printsOf() }).toEqual({
+      queued: [],
+      delivered: [{ output: "Printer", printJobId: reprintId, createdBy: USER }]
+    });
   });
 
   test("still generating is not reprinted", async ({ as, company }) => {

@@ -5,10 +5,15 @@
 // What the print queue prints for a partial ID tag (`resolvePartialIdTagData`):
 // one label per tag, and none for a void tag, so its reprint fails in the
 // queue rather than print a tag that no longer counts. And who printed it
-// (`partialIdTagPrint`), recorded by the task's work for one document
-// (`processDocumentType`) once the label goes to a printer.
+// (`partialIdTagPrint`): the task's work for one document
+// (`processDocumentType`) records nothing; delivery (`deliverPrintJob`) checks
+// the tag again and the print is recorded once the printer takes the job.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import {
+  deliverPrintJob,
+  recordDeliveredTagPrint
+} from "@packages/jobs/src/inngest/functions/tasks/print-job-deliver";
 import { processDocumentType } from "@packages/jobs/src/inngest/functions/tasks/print-job/index";
 import { resolvePartialIdTagData } from "@packages/jobs/src/inngest/functions/tasks/print-job/resolvers";
 import { type Company, createJob, USER } from "@tests/helpers/company";
@@ -72,6 +77,8 @@ test("a void tag does not resolve, so its reprint fails", async ({
   ).rejects.toThrow(/void/);
 });
 
+const PRINTER_URL = "https://pbx.example/print";
+
 /** The print task's work for one tag, for `printerUrl` ("" when no printer). */
 const printTag = (
   client: Parameters<typeof processDocumentType>[0],
@@ -87,13 +94,54 @@ const printTag = (
     companyId: f.companyId,
     userId: USER,
     printerUrl,
-    printerName: printerUrl ? "Laser 4x6" : null,
     format: "zpl",
     mediaSizeId: "label4x6",
     dpi: 203,
     templates: new Map(),
     origin: "manual"
   });
+
+/** A printer named "Laser 4x6" at `PRINTER_URL`. */
+const addPrinter = (f: Company) =>
+  f.db
+    .insertInto("printerRoute")
+    .values({
+      id: `${f.prefix}-laser`,
+      companyId: f.companyId,
+      name: "Laser 4x6",
+      format: "zpl",
+      mediaSizeId: "label4x6",
+      printerUrl: PRINTER_URL
+    })
+    .execute();
+
+/** A ProxyBox stand-in that takes every job, or fails each with `failure`. */
+function printer(failure?: Error) {
+  const sent: string[] = [];
+  const send: NonNullable<Parameters<typeof deliverPrintJob>[2]> = async ({
+    url
+  }) => {
+    sent.push(url);
+    if (failure) throw failure;
+    return { success: true };
+  };
+  return { sent, send };
+}
+
+/** The delivery function's two steps: send the job, then record a tag's print. */
+async function deliver(
+  client: Parameters<typeof deliverPrintJob>[0],
+  f: Company,
+  printJobId: string,
+  send: NonNullable<Parameters<typeof deliverPrintJob>[2]>
+) {
+  const { tagPrint } = await deliverPrintJob(
+    client,
+    { printJobId, companyId: f.companyId },
+    send
+  );
+  if (tagPrint) await recordDeliveredTagPrint(client, tagPrint);
+}
 
 const printsOf = (f: Company, tagId: string) =>
   f.db
@@ -103,50 +151,159 @@ const printsOf = (f: Company, tagId: string) =>
     .where("companyId", "=", f.companyId)
     .execute();
 
-test("a tag sent to a printer records who sent it, the printer and its print job", async ({
+const jobOf = (f: Company, printJobId: string) =>
+  f.db
+    .selectFrom("printJob")
+    .select(["status", "error"])
+    .where("id", "=", printJobId)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+
+const VOID = {
+  status: "Void" as const,
+  voidedBy: USER,
+  voidedAt: "2026-12-18T20:00:00Z"
+};
+
+// A print record means the label printed: the task only queues it.
+test.for([
+  { case: "a printer", over: {}, printerUrl: PRINTER_URL, queued: 1 },
+  { case: "no printer", over: {}, printerUrl: "", queued: 0 },
+  { case: "a void tag", over: VOID, printerUrl: PRINTER_URL, queued: 0 }
+])(
+  "the print task records no print ($case)",
+  async ({ over, printerUrl, queued }, { client, company }) => {
+    const tag = await insertTag(company, over);
+
+    const { deliverJobIds } = await printTag(
+      client,
+      company,
+      tag.id,
+      printerUrl
+    );
+
+    expect(deliverJobIds).toHaveLength(queued);
+    expect(await printsOf(company, tag.id)).toEqual([]);
+  }
+);
+
+test("a tag's print is recorded once its printer takes the job, with who asked, the printer and the print job", async ({
   client,
   company
 }) => {
+  await addPrinter(company);
   const tag = await insertTag(company);
+  const {
+    deliverJobIds: [printJobId]
+  } = await printTag(client, company, tag.id, PRINTER_URL);
+  const proxyBox = printer();
 
-  const { deliverJobIds } = await printTag(
-    client,
-    company,
-    tag.id,
-    "http://printer.test"
-  );
+  await deliver(client, company, printJobId, proxyBox.send);
 
-  expect(deliverJobIds).toHaveLength(1);
+  expect(proxyBox.sent).toEqual([PRINTER_URL]);
+  expect(await jobOf(company, printJobId)).toEqual({
+    status: "completed",
+    error: null
+  });
   expect(await printsOf(company, tag.id)).toEqual([
     {
       output: "Printer",
       printerName: "Laser 4x6",
-      printJobId: deliverJobIds[0],
+      printJobId,
       createdBy: USER
     }
   ]);
 });
 
-// Nothing reached a printer: the label rendered for none, or a void tag
-// never rendered.
+// A timed-out label may have printed; it is still not counted.
 test.for([
-  { case: "no printer", over: {}, printerUrl: "" },
   {
-    case: "a void tag",
-    over: {
-      status: "Void" as const,
-      voidedBy: USER,
-      voidedAt: "2026-12-18T20:00:00Z"
-    },
-    printerUrl: "http://printer.test"
+    case: "the printer rejects it",
+    failure: new Error("ProxyBox delivery failed: 500 Internal Server Error")
+  },
+  {
+    case: "it times out",
+    failure: new DOMException(
+      "The operation was aborted due to timeout",
+      "TimeoutError"
+    )
   }
 ])(
-  "records no print when nothing goes to a printer ($case)",
-  async ({ over, printerUrl }, { client, company }) => {
-    const tag = await insertTag(company, over);
+  "a tag's job that fails to deliver records no print ($case)",
+  async ({ failure }, { client, company }) => {
+    const tag = await insertTag(company);
+    const {
+      deliverJobIds: [printJobId]
+    } = await printTag(client, company, tag.id, PRINTER_URL);
 
-    await printTag(client, company, tag.id, printerUrl);
+    await expect(
+      deliver(client, company, printJobId, printer(failure).send)
+    ).rejects.toThrow();
 
+    expect((await jobOf(company, printJobId)).status).toBe("failed");
     expect(await printsOf(company, tag.id)).toEqual([]);
   }
 );
+
+// The tag can be voided between the task queuing its job and delivery.
+test("a tag voided after its job was queued is never sent, and its job fails", async ({
+  client,
+  company
+}) => {
+  const tag = await insertTag(company);
+  const {
+    deliverJobIds: [printJobId]
+  } = await printTag(client, company, tag.id, PRINTER_URL);
+  await company.db
+    .updateTable("partialIdTag")
+    .set(VOID)
+    .where("id", "=", tag.id)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const proxyBox = printer();
+
+  await expect(
+    deliver(client, company, printJobId, proxyBox.send)
+  ).rejects.toThrow("The partial ID tag is void");
+
+  expect(proxyBox.sent).toEqual([]);
+  expect(await jobOf(company, printJobId)).toEqual({
+    status: "failed",
+    error: "The partial ID tag is void"
+  });
+  expect(await printsOf(company, tag.id)).toEqual([]);
+});
+
+// Deleting a job deletes its tags; their print jobs stay.
+test("a tag that no longer exists is never sent, and its job fails", async ({
+  client,
+  company
+}) => {
+  const printJobId = `${company.prefix}-deleted-tag`;
+  await company.db
+    .insertInto("printJob")
+    .values({
+      id: printJobId,
+      companyId: company.companyId,
+      status: "queued",
+      contentType: "zpl",
+      content: "^XA^FDPT000001^FS^XZ",
+      printerUrl: PRINTER_URL,
+      sourceDocument: "PartialIdTag",
+      sourceDocumentId: `${company.prefix}-deleted`,
+      description: "PT000001",
+      createdBy: USER
+    })
+    .execute();
+  const proxyBox = printer();
+
+  await expect(
+    deliver(client, company, printJobId, proxyBox.send)
+  ).rejects.toThrow("The partial ID tag no longer exists");
+
+  expect(proxyBox.sent).toEqual([]);
+  expect(await jobOf(company, printJobId)).toEqual({
+    status: "failed",
+    error: "The partial ID tag no longer exists"
+  });
+});
