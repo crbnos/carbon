@@ -47976,6 +47976,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
+            $ref: "#/parameters/rowFilter.job.reworkFromStock"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -48185,6 +48188,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
+            $ref: "#/parameters/rowFilter.job.reworkFromStock"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -48346,6 +48352,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.job.createdByMrp"
+          },
+          {
+            $ref: "#/parameters/rowFilter.job.reworkFromStock"
           },
           {
             $ref: "#/parameters/body.job"
@@ -113822,6 +113831,258 @@ export default {
         tags: ["quoteMakeMethod"]
       }
     },
+    "/jobReworkUnit": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityIssued"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityReceived"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityScrapped"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.issuedUnitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.nonConformanceItemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.salesReturnOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/jobReworkUnit"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["jobReworkUnit"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.jobReworkUnit"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["jobReworkUnit"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityIssued"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityReceived"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityScrapped"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.issuedUnitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.nonConformanceItemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.salesReturnOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobReworkUnit"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityIssued"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityReceived"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.quantityScrapped"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.issuedUnitCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.nonConformanceItemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.salesReturnOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobReworkUnit.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.jobReworkUnit"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["jobReworkUnit"]
+      }
+    },
     "/purchaseOrders": {
       get: {
         parameters: [
@@ -172730,7 +172991,8 @@ export default {
         "priority",
         "consumeToProject",
         "receiveToProjectStock",
-        "createdByMrp"
+        "createdByMrp",
+        "reworkFromStock"
       ],
       properties: {
         id: {
@@ -172986,6 +173248,11 @@ export default {
           type: "string"
         },
         createdByMrp: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        reworkFromStock: {
           default: false,
           format: "boolean",
           type: "boolean"
@@ -203861,6 +204128,120 @@ export default {
           description:
             "Note:\nThis is a Foreign Key to `methodVersionSnapshot.id`.<fk table='methodVersionSnapshot' column='id'/>",
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    jobReworkUnit: {
+      required: [
+        "id",
+        "companyId",
+        "jobId",
+        "itemId",
+        "locationId",
+        "quantity",
+        "quantityIssued",
+        "quantityReceived",
+        "quantityScrapped",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('jru'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          description:
+            "Note:\nThis is a Foreign Key to `job.id`.<fk table='job' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          description:
+            "Note:\nThis is a Foreign Key to `trackedEntity.id`.<fk table='trackedEntity' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        storageUnitId: {
+          description:
+            "Note:\nThis is a Foreign Key to `storageUnit.id`.<fk table='storageUnit' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        quantityIssued: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        quantityReceived: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        quantityScrapped: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        issuedUnitCost: {
+          format: "numeric",
+          type: "number"
+        },
+        nonConformanceItemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `nonConformanceItem.id`.<fk table='nonConformanceItem' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        salesReturnOrderLineId: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -237483,6 +237864,12 @@ export default {
     },
     "rowFilter.job.createdByMrp": {
       name: "createdByMrp",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.job.reworkFromStock": {
+      name: "reworkFromStock",
       required: false,
       in: "query",
       type: "string"
@@ -271905,6 +272292,123 @@ export default {
     },
     "rowFilter.quoteMakeMethod.sourceSnapshotId": {
       name: "sourceSnapshotId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.jobReworkUnit": {
+      name: "jobReworkUnit",
+      description: "jobReworkUnit",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/jobReworkUnit"
+      }
+    },
+    "rowFilter.jobReworkUnit.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.trackedEntityId": {
+      name: "trackedEntityId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.storageUnitId": {
+      name: "storageUnitId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.quantityIssued": {
+      name: "quantityIssued",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.quantityReceived": {
+      name: "quantityReceived",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.quantityScrapped": {
+      name: "quantityScrapped",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.issuedUnitCost": {
+      name: "issuedUnitCost",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.nonConformanceItemId": {
+      name: "nonConformanceItemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.salesReturnOrderLineId": {
+      name: "salesReturnOrderLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobReworkUnit.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"

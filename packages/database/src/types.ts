@@ -32141,6 +32141,7 @@ export type Database = {
           quoteLineId: string | null;
           receiveToProjectStock: boolean;
           releasedDate: string | null;
+          reworkFromStock: boolean;
           salesOrderId: string | null;
           salesOrderLineId: string | null;
           scheduleOutdatedAt: string | null;
@@ -32194,6 +32195,7 @@ export type Database = {
           quoteLineId?: string | null;
           receiveToProjectStock?: boolean;
           releasedDate?: string | null;
+          reworkFromStock?: boolean;
           salesOrderId?: string | null;
           salesOrderLineId?: string | null;
           scheduleOutdatedAt?: string | null;
@@ -32246,6 +32248,7 @@ export type Database = {
           quoteLineId?: string | null;
           receiveToProjectStock?: boolean;
           releasedDate?: string | null;
+          reworkFromStock?: boolean;
           salesOrderId?: string | null;
           salesOrderLineId?: string | null;
           scheduleOutdatedAt?: string | null;
@@ -36850,6 +36853,288 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "openProductionOrders";
             referencedColumns: ["id"];
+          }
+        ];
+      };
+      jobReworkUnit: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          id: string;
+          issuedUnitCost: number | null;
+          itemId: string;
+          jobId: string;
+          locationId: string;
+          nonConformanceItemId: string | null;
+          quantity: number;
+          quantityIssued: number;
+          quantityReceived: number;
+          quantityScrapped: number;
+          salesReturnOrderLineId: string | null;
+          storageUnitId: string | null;
+          trackedEntityId: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          id?: string;
+          issuedUnitCost?: number | null;
+          itemId: string;
+          jobId: string;
+          locationId: string;
+          nonConformanceItemId?: string | null;
+          quantity: number;
+          quantityIssued?: number;
+          quantityReceived?: number;
+          quantityScrapped?: number;
+          salesReturnOrderLineId?: string | null;
+          storageUnitId?: string | null;
+          trackedEntityId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          id?: string;
+          issuedUnitCost?: number | null;
+          itemId?: string;
+          jobId?: string;
+          locationId?: string;
+          nonConformanceItemId?: string | null;
+          quantity?: number;
+          quantityIssued?: number;
+          quantityReceived?: number;
+          quantityScrapped?: number;
+          salesReturnOrderLineId?: string | null;
+          storageUnitId?: string | null;
+          trackedEntityId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "jobReworkUnit_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "job";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequests";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "openProductionOrders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_locationId_fkey";
+            columns: ["locationId"];
+            isOneToOne: false;
+            referencedRelation: "location";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_nonConformanceItemId_fkey";
+            columns: ["nonConformanceItemId"];
+            isOneToOne: false;
+            referencedRelation: "nonConformanceItem";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_salesReturnOrderLineId_fkey";
+            columns: ["salesReturnOrderLineId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "salesReturnOrderLine";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_storageUnitId_fkey";
+            columns: ["storageUnitId"];
+            isOneToOne: false;
+            referencedRelation: "storageUnit";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["trackedEntityId"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "trackedEntity";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobReworkUnit_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
           }
         ];
       };

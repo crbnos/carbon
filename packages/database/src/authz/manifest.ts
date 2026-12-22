@@ -951,6 +951,7 @@ export const manifest = {
   }),
   jobMakeMethod: company({ read: "employee" }),
   jobMaterial: company({ read: "employee" }),
+  jobReworkUnit: company({ read: "employee" }),
   // Written only by the scrapJobPart posting (system connection).
   jobMaterialScrap: company({ create: false, update: false, delete: false }),
   jobMaterialStep: policies({
