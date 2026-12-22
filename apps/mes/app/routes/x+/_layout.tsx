@@ -101,7 +101,10 @@ import { useRevalidateWhen } from "#/hooks/useRevalidateWhen";
 import { shellLoadedAt, useShellLoadedAt } from "#/hooks/useShellLoadedAt";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
-import { browserSession } from "#/services/console-pin.server";
+import {
+  browserSession,
+  loadCanExitWithPin
+} from "#/services/console-pin.server";
 import {
   consoleTogglePermission,
   enterConsoleRefusal,
@@ -188,6 +191,11 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const consoleMode = ctx?.consoleMode ?? false;
   const pinnedInUser = ctx?.pinnedInUser ?? null;
   const effectiveUserId = ctx?.effectiveUserId ?? userId;
+  const hasConsoleTogglePermission = holdsGate(
+    ctx?.permissions,
+    consoleTogglePermission,
+    companyId
+  );
 
   const serviceRole = getCarbonServiceRole();
 
@@ -203,7 +211,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationEmployees,
     printerRoutes,
     openServiceJobCount,
-    openMaterialRequestCount
+    openMaterialRequestCount,
+    canExitWithPin
   ] = await Promise.all([
     getCompanies(client, userId),
     getUser(client, userId),
@@ -236,7 +245,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     getOpenServiceJobsCount(client, companyId, locationId),
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
-      : Promise.resolve({ count: 0 })
+      : Promise.resolve({ count: 0 }),
+    consoleMode || hasConsoleTogglePermission
+      ? loadCanExitWithPin(companyId, userId)
+      : false
   ]);
 
   // A failed read is the database or the API being briefly away — a deploy
@@ -287,12 +299,11 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     : (await isConsoleModeEnabledForCompany(client, companyId, {
         consoleEnabled: companySettings.data?.consoleEnabled ?? false
       })) === true;
-  // The switch shows only when console.toggle could allow it, from the checks
-  // that cost no read: the station's PIN lookup is left to the action.
+  // The switch shows only when console.toggle could allow it.
   const canToggleConsoleMode =
     consoleEnabled &&
     !!ctx &&
-    holdsGate(ctx.permissions, consoleTogglePermission, ctx.companyId) &&
+    hasConsoleTogglePermission &&
     (consoleMode
       ? leaveConsoleRefusal({
           consoleMode,
@@ -301,8 +312,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         })
       : enterConsoleRefusal({
           companyId: ctx.companyId,
-          terminalOf: await consoleDeviceCompany(request),
-          stationHasPin: true
+          terminalOf: await consoleDeviceCompany(request)
         })) === null;
   // The menu follows the acting person: on a console, the pinned operator,
   // whose claims `authorize` already read into the context.
@@ -365,6 +375,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     companies: companies.data ?? [],
     canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
+    canExitWithPin,
     // A hint for `useAutoStartTimer`; the auto-start route decides. Without
     // the Start gate the route refuses, so the screen never asks.
     autoStartOperationTimer:
@@ -467,6 +478,7 @@ function AppShell({
     companies,
     canToggleConsoleMode,
     consoleMode,
+    canExitWithPin,
     location,
     locationEmployeeIds,
     locations,
@@ -799,6 +811,7 @@ function AppShell({
                         companyId={company.companyId!}
                         locationEmployeeIds={locationEmployeeIds}
                         sessionUserId={user?.id ?? ""}
+                        canExitWithPin={canExitWithPin}
                         hasPinnedUser={false}
                       />
                     )}
@@ -808,6 +821,7 @@ function AppShell({
                         companyId={company.companyId!}
                         locationEmployeeIds={locationEmployeeIds}
                         sessionUserId={user?.id ?? ""}
+                        canExitWithPin={canExitWithPin}
                       />
                     )}
                   </TooltipProvider>

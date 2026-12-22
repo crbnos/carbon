@@ -4,8 +4,10 @@
 
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
+import { hasEnabledScrapRule } from "@carbon/ee/approvals/scrap.server";
 import { getLogger } from "@carbon/logger";
 import { useMount, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -47,13 +49,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const operations = await getJobOperations(client, jobId, {
-    search,
-    limit,
-    cursor,
-    sorts,
-    filters
-  });
+  const [operations, scrapNeedsApproval] = await Promise.all([
+    getJobOperations(client, jobId, {
+      search,
+      limit,
+      cursor,
+      sorts,
+      filters
+    }),
+    // A failed read (logged there) leaves the column read-only.
+    hasEnabledScrapRule(getCarbonServiceRole(), companyId).catch(() => true)
+  ]);
 
   if (operations.error) {
     if (cursor) {
@@ -81,12 +87,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     count: operations.count ?? 0,
     operations: page.rows,
-    nextCursor: page.nextCursor
+    nextCursor: page.nextCursor,
+    scrapNeedsApproval
   };
 }
 
 export default function JobOperationsRoute() {
-  const { count, operations, nextCursor } = useLoaderData<typeof loader>();
+  const { count, operations, nextCursor, scrapNeedsApproval } =
+    useLoaderData<typeof loader>();
 
   const { setIsExplorerCollapsed } = usePanels();
 
@@ -103,6 +111,7 @@ export default function JobOperationsRoute() {
         data={operations}
         count={count}
         nextCursor={nextCursor}
+        scrapNeedsApproval={scrapNeedsApproval}
       />
     </VStack>
   );

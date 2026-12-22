@@ -147,7 +147,7 @@ export function useUserNav({
     submitConsoleToggle(formData, path.to.consoleToggle);
   };
 
-  // Turning it on asks first: leaving console mode then needs the station account's own console PIN.
+  // Turning it on asks first: leaving console mode then takes the station account's console PIN, or a sign-out.
   const consoleConfirm = useDisclosure();
   const toggleConsoleMode = () => {
     if (consoleMode) submitConsoleMode(false);
@@ -163,9 +163,10 @@ export function useUserNav({
   const itarDisclosure = useDisclosure();
 
   // useUser().id returns the effective (operator) ID — read the original station user ID directly
-  const routeData = useRouteData<{ user: { id: string } | null }>(
-    path.to.authenticatedRoot
-  );
+  const routeData = useRouteData<{
+    user: { id: string } | null;
+    canExitWithPin: boolean;
+  }>(path.to.authenticatedRoot);
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
@@ -181,6 +182,7 @@ export function useUserNav({
 
   return {
     stationName,
+    canExitWithPin: routeData?.canExitWithPin ?? true,
     mode,
     modePreference,
     onModeChange,
@@ -223,6 +225,7 @@ export function UserNav({
   }, [accountSettingsOpen]);
   const {
     stationName,
+    canExitWithPin,
     mode,
     modePreference,
     onModeChange,
@@ -391,6 +394,7 @@ export function UserNav({
         onClose={consoleConfirm.onClose}
         onConfirm={confirmConsoleMode}
         isPending={consoleTogglePending}
+        canExitWithPin={canExitWithPin}
       />
     </>
   );

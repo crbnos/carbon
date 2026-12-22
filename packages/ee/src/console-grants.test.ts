@@ -70,6 +70,17 @@ describe("Console Operator defaults", () => {
     }
   });
 
+  // Off until an administrator grants it, for a role made at any time.
+  it("do not open a finished unit's traceability", () => {
+    expect(
+      holdsGate(
+        roleClaims(),
+        Permissions.Production.TraceabilityCorrections.View,
+        COMPANY
+      )
+    ).toBe(false);
+  });
+
   it("grant no delete and no administration", () => {
     const claims = roleClaims();
     expect(holdsGate(claims, Permissions.Production.Jobs.Full, COMPANY)).toBe(

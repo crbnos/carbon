@@ -258,6 +258,21 @@ describe("jobCompletionScanShortfall", () => {
     ).toEqual([{ material: materials[0], issued: 5, required: 7.5 }]);
   });
 
+  // An un-consume booked against the wrong line left -1 on a line that needs
+  // 0, and no scan can fix that.
+  it.each([-1, 0, 3])(
+    "never holds back a line that needs 0 (%i issued)",
+    (issued) => {
+      expect(
+        jobCompletionScanShortfall({
+          materials: [line(0, issued)],
+          jobQuantity: 1,
+          quantityComplete: 1
+        })
+      ).toEqual([]);
+    }
+  );
+
   it("holds nothing back on a job with no quantity", () => {
     expect(
       jobCompletionScanShortfall({

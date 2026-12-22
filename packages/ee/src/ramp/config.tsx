@@ -15,8 +15,10 @@ import {
   rampHosts,
   storedRampEnvironment
 } from "./hosts";
-// Client-bundle safe: `modes` value-imports only the pure `spend/types` leaf;
-// everything else it touches is type-only and erased.
+// Client-bundle safe: `default-coding` imports nothing at run time, and
+// `modes` value-imports only the pure `spend/types` leaf; everything else they
+// touch is type-only and erased.
+import { decodeRampDefaultCoding } from "./lib/default-coding";
 import {
   rampOwnsCodingSurface,
   resolveRampMode,
@@ -74,7 +76,18 @@ const RampSettingsSchema = z.object({
   pullBills: z.string().optional(),
   pullReimbursements: z.string().optional(),
   pushPurchaseOrders: z.string().optional(),
-  pushInvoices: z.string().optional()
+  pushInvoices: z.string().optional(),
+  codeBillsFromInvoice: z.string().optional(),
+  // Blank clears the setting; anything else must name a field and its option.
+  billDefaultCoding: z
+    .string()
+    .refine(
+      (value) => value === "" || decodeRampDefaultCoding(value) !== null,
+      {
+        message: "Choose a value from the list"
+      }
+    )
+    .optional()
 });
 
 export const Ramp = defineIntegration({
@@ -238,6 +251,10 @@ export const Ramp = defineIntegration({
       // Deliberately direction-neutral: push-only renders this group with only
       // the outbound toggles, so "flows into and out of Carbon" was false there.
       description: "What Carbon keeps in sync with Ramp"
+    },
+    {
+      name: "Bill coding",
+      description: "How the bills Carbon sends to Ramp are coded"
     }
   ],
   settings: [
@@ -345,6 +362,31 @@ export const Ramp = defineIntegration({
       type: "switch" as const,
       required: false,
       value: "true"
+    },
+    // Push-only: the other system books the payable from Ramp's bill alone.
+    {
+      name: "codeBillsFromInvoice",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Code bills from the invoice",
+      description:
+        "Code each bill with the accounts the invoice posted to in Carbon, such as inventory clearing, instead of accounts payable. Turn on when your accounting system books payables from Ramp's bills. Needs Carbon connected to that system, with these accounts mapped.",
+      group: "Bill coding",
+      type: "switch" as const,
+      required: false,
+      value: "false"
+    },
+    {
+      name: "billDefaultCoding",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Default coding",
+      description:
+        "A value from your accounting system's fields in Ramp, such as a department, set on every line of a bill Carbon sends.",
+      group: "Bill coding",
+      type: "options" as const,
+      listOptions: [],
+      noneLabel: "None",
+      required: false,
+      value: ""
     }
   ],
   schema: RampSettingsSchema

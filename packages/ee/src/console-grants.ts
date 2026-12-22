@@ -15,6 +15,12 @@ import type { GrantInput } from "@carbon/database/access-write";
  */
 export const CONSOLE_OPERATOR_GRANTS: readonly GrantInput[] = [
   { module: "Production", page: null, level: "Edit" },
+  // Off until an administrator grants it: it rewrites finished units' history.
+  {
+    module: "Production",
+    page: "production.traceabilityCorrections",
+    level: "None"
+  },
   { module: "Inventory", page: null, level: "Edit" },
   { module: "Quality", page: null, level: "Edit" },
   { module: "Resources", page: null, level: "View" },

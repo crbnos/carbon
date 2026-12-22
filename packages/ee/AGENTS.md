@@ -35,6 +35,7 @@ cd tests && pnpm exec vitest list integration/integrations
 - What posts to the provider's ledger: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
 - An integration's server hooks: `getIntegrationServerHooks` (`packages/ee/src/hooks.server.ts`).
 - Ramp state: `packages/ee/src/ramp/lib/state.ts`.
+- Scrap approval, signed with a console PIN: `packages/ee/src/approvals/scrap.server.ts`.
 
 ## Domain terms
 

@@ -6,10 +6,7 @@ import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { resolveConsolePinIn } from "@carbon/auth/console-pin.server";
 import { consoleDeviceCompany } from "@carbon/auth/session.server";
-import {
-  isConsoleModeEnabledForCompany,
-  verifyEmployeePin
-} from "@carbon/ee/console.server";
+import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -25,7 +22,6 @@ import {
   enterConsoleRefusal,
   leaveConsoleRefusal
 } from "#/services/console-toggle";
-import { getDatabaseClient } from "#/services/database.server";
 
 const log = getLogger("mes", "console-toggle");
 
@@ -50,13 +46,7 @@ export async function action({ request }: ActionFunctionArgs) {
   if (enabled) {
     const refusal = enterConsoleRefusal({
       companyId,
-      terminalOf: await consoleDeviceCompany(request),
-      stationHasPin: (
-        await verifyEmployeePin(getDatabaseClient(), {
-          employeeId: sessionUserId,
-          companyId
-        })
-      ).hasPin
+      terminalOf: await consoleDeviceCompany(request)
     });
     if (refusal) return refuse(refusal);
 

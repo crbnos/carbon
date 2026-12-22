@@ -1370,7 +1370,8 @@ export const getEmployee = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployee(ctx.asCaller.supabase, input.id, ctx.company.id)
+      // As the system: no policy lets a caller read `invite`, which decides Invited.
+      await service.getEmployee(ctx.asSystem.supabase, input.id, ctx.company.id)
     );
   }
 });
@@ -1389,8 +1390,9 @@ export const getUnrevokedInviteEmails = defineServiceFn({
   async run(ctx) {
     return unwrap(
       ctx,
+      // No policy lets a caller read `invite`: it holds each invite's code.
       await service.getUnrevokedInviteEmails(
-        ctx.asCaller.supabase,
+        ctx.asSystem.supabase,
         ctx.company.id
       )
     );
@@ -1441,8 +1443,9 @@ export const getEmployees = defineServiceFn({
   async run(ctx, input) {
     return paged(
       ctx,
+      // As the system: no policy lets a caller read `invite`, which decides Invited.
       await service.getEmployees(
-        ctx.asCaller.supabase,
+        ctx.asSystem.supabase,
         ctx.company.id,
         payload(ctx, input).build()
       )

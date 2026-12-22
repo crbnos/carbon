@@ -474,9 +474,17 @@ export async function unconsumeFromUnit(
   );
 
   if (issued.error) {
-    logger.error("Failed to issue material", { error: issued.error });
+    const context = { companyId, materialId, error: issued.error };
+    if (issued.error.status < 500) {
+      logger.warning("Unconsume refused", context);
+      return data(
+        { success: false, message: issued.error.message },
+        { status: 400 }
+      );
+    }
+    logger.error("Failed to unconsume material", context);
     return data(
-      { success: false, message: "Failed to issue material" },
+      { success: false, message: "Failed to unconsume material" },
       { status: 400 }
     );
   }

@@ -35,6 +35,8 @@ const DATABASE_WORKERS = getWorkerConcurrency("integration", {
 // rest, one at a time.
 const ALONE = [
   "integration/inventory/receipt-serial-entry.test.ts",
+  // Two cases watch scrapRequest with a trigger of their own.
+  "integration/inventory/scrap-approval.test.ts",
   "integration/platform/authz-helpers.test.ts",
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"

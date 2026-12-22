@@ -487,6 +487,7 @@ export function MoreSheet({
         onClose={user.consoleConfirm.onClose}
         onConfirm={user.confirmConsoleMode}
         isPending={user.consoleTogglePending}
+        canExitWithPin={user.canExitWithPin}
       />
     </>
   );

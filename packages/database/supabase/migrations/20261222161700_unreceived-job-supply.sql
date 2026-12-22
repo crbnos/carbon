@@ -1,4 +1,4 @@
--- Forked from 20261221191912_remaining-job-supply.sql. Make-to-order
+-- Forked from 20261222161300_remaining-job-supply.sql. Make-to-order
 -- shipments deplete stock, including stock that predates the job. Only
 -- a receipt discharges the obligation to put good output into inventory.
 -- Keep the signature used by both inventory RPCs, demand and buildable.

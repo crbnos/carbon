@@ -7,6 +7,7 @@ import {
   addRow,
   type BatchRow,
   editRow,
+  inputsOfMaterial,
   removeRow,
   shownRows
 } from "./trackedMaterials";
@@ -47,5 +48,30 @@ describe("shownRows", () => {
       { index: 0, id: "lot-b", quantity: 1 },
       { index: 1, id: "lot-c", quantity: 1 }
     ]);
+  });
+});
+
+// One item can be on several lines of a job. A part given back or scrapped
+// under a line it was not consumed on moves the wrong line's issued quantity.
+describe("inputsOfMaterial", () => {
+  const input = (id: string, activityAttributes: unknown) => ({
+    id,
+    activityAttributes
+  });
+  const inputs = [
+    input("lot-42", { "Job Material": "line-1" }),
+    input("lot-45", { "Job Material": "line-2" }),
+    input("legacy", null)
+  ];
+
+  it("lists the parts consumed on the line, and those whose record names no line", () => {
+    expect(inputsOfMaterial(inputs, "line-2").map((i) => i.id)).toEqual([
+      "lot-45",
+      "legacy"
+    ]);
+  });
+
+  it("lists nothing without a line to book against", () => {
+    expect(inputsOfMaterial(inputs, undefined)).toEqual([]);
   });
 });

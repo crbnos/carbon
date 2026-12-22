@@ -19,10 +19,10 @@ cd tests && pnpm exec vitest list integration/users/console-operators
 ## Domain terms
 
 - Console pin-in — the operator pinned at a terminal, in a signed cookie bound to the company and the terminal's user. `loadPinEligibility` decides who may pin in: an active employee with an employee membership, while console mode is on.
-- Console terminal — a browser bound to one company's console mode by the signed `carbon-console-device` cookie. Every sign-in there starts in console mode. Only leaving console mode or the company turning it off clears the cookie (`clearConsoleDevice`).
+- Console terminal — a browser bound to one company's console mode by the signed `carbon-console-device` cookie. Every sign-in there starts in console mode. Only leaving console mode, the picker's "Sign out of this terminal" (`forgetTerminal`) or the company turning it off clears the cookie (`clearConsoleDevice`).
 
 ## Never
 
 - Write `companySettings.consoleEnabled` except through `updateConsoleSetting`.
-- Clear `carbon-console-device` or drop `authSession.console` in a sign-out path: console mode belongs to the browser, not the session.
+- Clear `carbon-console-device` or drop `authSession.console` in a plain sign-out path: console mode belongs to the browser, not the session. Only the picker's `forgetTerminal` sign-out forgets the terminal.
 - Opt a page loader in to `allowUnpinnedConsole` to keep the PIN pad up. Only routes that keep the terminal running and write no business data pass it.

@@ -100,7 +100,7 @@ export default function PeopleSettingsRoute() {
         setShowPinModal(true);
       } else if (data.pinError) {
         toast.error(
-          t`Console mode enabled, but ${data.pinError.toLowerCase()}. Set one from Users → Employees → Set Console PIN.`
+          t`Console mode enabled, but ${data.pinError.toLowerCase()}. Set one from Users → Accounts → Set Console PIN.`
         );
       } else {
         toast.success(t`Console mode settings updated`);

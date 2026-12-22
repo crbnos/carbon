@@ -141,6 +141,7 @@ import {
   getOeeDevicesTabData,
   getProviderDimensionTargets,
   getProviderTaxRateOptions,
+  getRampDefaultCodingOptions,
   installsOnlyThroughConsent,
   invalidateIntegrationHealthCache,
   isIntegrationInstallWithheld,
@@ -626,6 +627,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     dynamicOptions.statementBankAccountId = assetOptions;
     dynamicOptions.cashbackIncomeAccountId = optionsForClass("Revenue");
     dynamicOptions.reimbursementBankAccountId = assetOptions;
+    dynamicOptions.billDefaultCoding = await getRampDefaultCodingOptions(
+      getCarbonServiceRole(),
+      companyId
+    );
   }
 
   // A failed read still opens the page, with no Gmail accounts to pick.

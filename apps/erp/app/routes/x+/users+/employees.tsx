@@ -4,6 +4,7 @@
 
 import { error } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
+import { hasScrapApprovalRules } from "@carbon/ee/approvals/scrap.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -28,12 +29,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
     dataKey: "employees",
     bypassRls: true,
     // The invites and the MFA users cover the whole company, so page 1 has them.
-    firstPage: async ({ api, companyId }) => {
-      const [employeeTypes, invites, mfaUsers] = await Promise.all([
-        api.users.getEmployeeTypes({}),
-        api.users.getUnrevokedInviteEmails({}),
-        api.users.getUsersWithVerifiedMfa({})
-      ]);
+    firstPage: async ({ api, client, companyId }) => {
+      const [employeeTypes, invites, mfaUsers, scrapApproverPins] =
+        await Promise.all([
+          api.users.getEmployeeTypes({}),
+          api.users.getUnrevokedInviteEmails({}),
+          api.users.getUsersWithVerifiedMfa({}),
+          // Scrap approvers sign with a console PIN, console mode on or off.
+          hasScrapApprovalRules(client, companyId).catch((err) => {
+            logger.error("Failed to read scrap approval rules", {
+              error: err,
+              companyId
+            });
+            return false;
+          })
+        ]);
 
       if (mfaUsers.error) {
         logger.error("Failed to load MFA status for employees", {
@@ -55,6 +65,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       return {
         employeeTypes: employeeTypes.data?.rows ?? [],
         unrevokedInviteEmails: invites.data?.map((i) => i.email) ?? [],
+        scrapApproverPins,
         // Surfaced rather than swallowed: a missing/stale RPC (e.g. PostgREST's
         // schema cache not yet reloaded after the migration) otherwise looks
         // exactly like "nobody has 2FA", which is a silently wrong answer.
@@ -76,7 +87,8 @@ export default function UsersEmployeesRoute() {
     infinite,
     employeeTypes,
     unrevokedInviteEmails,
-    mfaEnrolledUserIds
+    mfaEnrolledUserIds,
+    scrapApproverPins
   } = useLoaderData<typeof loader>();
 
   return (
@@ -88,6 +100,7 @@ export default function UsersEmployeesRoute() {
         employeeTypes={employeeTypes}
         unrevokedInviteEmails={unrevokedInviteEmails}
         mfaEnrolledUserIds={mfaEnrolledUserIds}
+        scrapApproverPins={scrapApproverPins}
       />
       <RecordOutlet />
     </VStack>
