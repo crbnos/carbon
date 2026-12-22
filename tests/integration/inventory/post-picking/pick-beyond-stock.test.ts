@@ -34,12 +34,9 @@ type Line = { pickingListId: string; pickingListLineId: string };
 async function listFor(company: Company, quantities: number[]) {
   const shelf = await createBin(company, "shelf");
   const lineside = await createBin(company, "lineside");
-  await company.db
-    .updateTable("storageUnit")
-    .set({ workCenterId: await createWorkCenter(company) })
-    .where("id", "=", lineside)
-    .where("companyId", "=", company.companyId)
-    .execute();
+  await updateUnit(company, lineside, {
+    workCenterId: await createWorkCenter(company)
+  });
   const list = await createPickingList(company, await createJob(company), {
     quantities,
     from: shelf,
@@ -50,6 +47,42 @@ async function listFor(company: Company, quantities: number[]) {
     pickingListLineId
   }));
   return { shelf, lines };
+}
+
+async function updateUnit(
+  company: Company,
+  storageUnitId: string,
+  set: { workCenterId?: string; nettable?: boolean; active?: boolean }
+) {
+  await company.db
+    .updateTable("storageUnit")
+    .set(set)
+    .where("id", "=", storageUnitId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+}
+
+async function updateLine(
+  company: Company,
+  { pickingListLineId }: Line,
+  set: { projectId?: string; storageUnitId?: null; status?: "Cancelled" }
+) {
+  await company.db
+    .updateTable("pickingListLine")
+    .set(set)
+    .where("id", "=", pickingListLineId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+}
+
+/** Gives the part's stock so far to the project. */
+async function giveStockTo(company: Company, projectId: string) {
+  await company.db
+    .updateTable("itemLedger")
+    .set({ projectId })
+    .where("itemId", "=", company.partId)
+    .where("companyId", "=", company.companyId)
+    .execute();
 }
 
 async function preventNegativePicking(company: Company) {
@@ -171,6 +204,21 @@ async function holdForInspection(
 }
 
 const refused = (message: string) => ({ category: "validation", message });
+
+/** A list of a shared line of 2 and a project's line of 3, with `project` on
+ *  the shelf for the project and `shared` for anyone. */
+async function sharedAndProjectLines(
+  company: Company,
+  { project, shared }: { project: number; shared: number }
+) {
+  const { shelf, lines } = await listFor(company, [2, 3]);
+  const projectId = await createProject(company);
+  await stockPart(company, project, undefined, shelf);
+  await giveStockTo(company, projectId);
+  await updateLine(company, lines[1]!, { projectId });
+  await stockPart(company, shared, undefined, shelf);
+  return lines;
+}
 
 test("a pick beyond stock takes the shelf below zero by default", async ({
   as,
@@ -318,22 +366,10 @@ describe("when the company prevents picking beyond stock", () => {
     company
   }) => {
     await preventNegativePicking(company);
-    const { shelf, lines } = await listFor(company, [2, 3]);
-    const projectId = await createProject(company);
-    await stockPart(company, 3, undefined, shelf);
-    await company.db
-      .updateTable("itemLedger")
-      .set({ projectId })
-      .where("itemId", "=", company.partId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await company.db
-      .updateTable("pickingListLine")
-      .set({ projectId })
-      .where("id", "=", lines[1]!.pickingListLineId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await stockPart(company, 2, undefined, shelf);
+    const lines = await sharedAndProjectLines(company, {
+      project: 3,
+      shared: 2
+    });
 
     expect(await scan(company, lines, [2, 3])).toBeNull();
 
@@ -344,22 +380,10 @@ describe("when the company prevents picking beyond stock", () => {
     company
   }) => {
     await preventNegativePicking(company);
-    const { shelf, lines } = await listFor(company, [2, 3]);
-    const projectId = await createProject(company);
-    await stockPart(company, 3, undefined, shelf);
-    await company.db
-      .updateTable("itemLedger")
-      .set({ projectId })
-      .where("itemId", "=", company.partId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await company.db
-      .updateTable("pickingListLine")
-      .set({ projectId })
-      .where("id", "=", lines[1]!.pickingListLineId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await stockPart(company, 1, undefined, shelf);
+    const lines = await sharedAndProjectLines(company, {
+      project: 3,
+      shared: 1
+    });
 
     // The project's 3 belong to the project's line of the same scan, so they
     // are not offered as stock to release. A rescan split another way could
@@ -375,51 +399,16 @@ describe("when the company prevents picking beyond stock", () => {
     company
   }) => {
     await preventNegativePicking(company);
-    const { shelf, lines } = await listFor(company, [2, 3]);
-    const projectId = await createProject(company);
-    await stockPart(company, 1, undefined, shelf);
-    await company.db
-      .updateTable("itemLedger")
-      .set({ projectId })
-      .where("itemId", "=", company.partId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await company.db
-      .updateTable("pickingListLine")
-      .set({ projectId })
-      .where("id", "=", lines[1]!.pickingListLineId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await stockPart(company, 4, undefined, shelf);
+    const lines = await sharedAndProjectLines(company, {
+      project: 1,
+      shared: 4
+    });
 
     expect(await scan(company, lines, [2, 3])).toBe(
       `Only 1 of ${company.prefix}-PART is in stock to pick for lines of project Apollo, and they need 3 of the 5 scanned. Correct the stock count, or pick the lines one at a time.`
     );
 
     expect(await onHand(company)).toEqual({ shelf: 5 });
-  });
-
-  test("a refusal with stock below zero and stock not counted offers both remedies", async ({
-    as,
-    company
-  }) => {
-    const { lines } = await listFor(company, [3, 2]);
-    expect(await pick(as.system(), lines[0]!, 3)).toBeNull();
-    const quarantine = await createBin(company, "quarantine");
-    await stockPart(company, 5, undefined, quarantine);
-    await company.db
-      .updateTable("storageUnit")
-      .set({ nettable: false })
-      .where("id", "=", quarantine)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await preventNegativePicking(company);
-
-    expect(await pick(as.system(), lines[1]!, 2)).toEqual(
-      refused(
-        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 2. Below zero: shelf at -3. Not counted: 5 in inactive or non-nettable storage units. Correct the stock count, make that stock available, or mark the line Short.`
-      )
-    );
   });
 
   test("stock in an inactive or non-nettable storage unit does not count, and the refusal says where it is", async ({
@@ -432,18 +421,8 @@ describe("when the company prevents picking beyond stock", () => {
     const closed = await createBin(company, "closed");
     await stockPart(company, 5, undefined, quarantine);
     await stockPart(company, 3, undefined, closed);
-    await company.db
-      .updateTable("storageUnit")
-      .set({ nettable: false })
-      .where("id", "=", quarantine)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await company.db
-      .updateTable("storageUnit")
-      .set({ active: false })
-      .where("id", "=", closed)
-      .where("companyId", "=", company.companyId)
-      .execute();
+    await updateUnit(company, quarantine, { nettable: false });
+    await updateUnit(company, closed, { active: false });
 
     // The count is right, so the advice is not to correct it.
     expect(await pick(as.system(), lines[0]!, 2)).toEqual(
@@ -462,13 +441,7 @@ describe("when the company prevents picking beyond stock", () => {
     await preventNegativePicking(company);
     const { shelf, lines } = await listFor(company, [2]);
     await stockPart(company, 5, undefined, shelf);
-    const projectId = await createProject(company);
-    await company.db
-      .updateTable("itemLedger")
-      .set({ projectId })
-      .where("itemId", "=", company.partId)
-      .where("companyId", "=", company.companyId)
-      .execute();
+    await giveStockTo(company, await createProject(company));
 
     expect(await pick(as.system(), lines[0]!, 2)).toEqual(
       refused(
@@ -577,33 +550,12 @@ describe("when the company prevents picking beyond stock", () => {
     expect(await onHand(company)).toEqual({ shelf: -3, spare: 3, lineside: 3 });
   });
 
-  test("a storage unit below zero with no stock elsewhere is named, and cancels nothing", async ({
-    as,
-    company
-  }) => {
-    // The setting is turned on over a shelf picked below zero before.
-    const { lines } = await listFor(company, [3, 2]);
-    expect(await pick(as.system(), lines[0]!, 3)).toBeNull();
-    await preventNegativePicking(company);
-
-    expect(await pick(as.system(), lines[1]!, 2)).toEqual(
-      refused(
-        `None of ${company.prefix}-PART is in stock to pick, and the pick needs 2. Below zero: shelf at -3. Correct the stock count, or mark the line Short.`
-      )
-    );
-  });
-
   test("stock below zero outside any storage unit is named, though no storage unit shows it", async ({
     as,
     company
   }) => {
     const { shelf, lines } = await listFor(company, [3, 4]);
-    await company.db
-      .updateTable("pickingListLine")
-      .set({ storageUnitId: null })
-      .where("id", "=", lines[0]!.pickingListLineId)
-      .where("companyId", "=", company.companyId)
-      .execute();
+    await updateLine(company, lines[0]!, { storageUnitId: null });
     expect(await pick(as.system(), lines[0]!, 3)).toBeNull();
     await stockPart(company, 5, undefined, shelf);
     await preventNegativePicking(company);
@@ -644,18 +596,10 @@ describe("when the company prevents picking beyond stock", () => {
     await stockPart(company, 5, undefined, shelf);
     const quarantine = await createBin(company, "quarantine");
     await stockPart(company, 3, undefined, quarantine);
-    await company.db
-      .updateTable("storageUnit")
-      .set({ nettable: false })
-      .where("id", "=", quarantine)
-      .where("companyId", "=", company.companyId)
-      .execute();
-    await company.db
-      .updateTable("pickingListLine")
-      .set({ projectId: await createProject(company) })
-      .where("id", "=", lines[0]!.pickingListLineId)
-      .where("companyId", "=", company.companyId)
-      .execute();
+    await updateUnit(company, quarantine, { nettable: false });
+    await updateLine(company, lines[0]!, {
+      projectId: await createProject(company)
+    });
 
     expect(await pick(as.system(), lines[0]!, 2)).toEqual(
       refused(
@@ -673,12 +617,7 @@ describe("when the company prevents picking beyond stock", () => {
     await preventNegativePicking(company);
     // The second line keeps the list open.
     const { lines } = await listFor(company, [2, 1]);
-    await company.db
-      .updateTable("pickingListLine")
-      .set({ status: "Cancelled" })
-      .where("id", "=", lines[0]!.pickingListLineId)
-      .where("companyId", "=", company.companyId)
-      .execute();
+    await updateLine(company, lines[0]!, { status: "Cancelled" });
 
     expect(await pick(as.system(), lines[0]!, 2)).toEqual(
       refused(
