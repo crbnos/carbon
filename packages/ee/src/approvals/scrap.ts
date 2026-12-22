@@ -27,7 +27,7 @@ export function materialUnitCost(cost: {
   return cost.standardCost ?? 0;
 }
 
-/** The item types an operation's backflush issues. */
+/** The item types a job draws into what it makes. */
 const DRAWN_ITEM_TYPES = ["Material", "Part", "Consumable"];
 
 export type ScrapValuationMaterial = {
@@ -42,8 +42,8 @@ export type ScrapValuationMaterial = {
   madeByMethodId: string | null;
 };
 
-/** A material the operation draws into the unit: a stocked type, still planned. */
-function isDrawnHere(material: ScrapValuationMaterial): boolean {
+/** A material drawn into the unit: a stocked type, still planned. */
+function isDrawn(material: ScrapValuationMaterial): boolean {
   return (
     DRAWN_ITEM_TYPES.includes(material.itemType ?? "") &&
     (material.estimatedQuantity ?? 0) > 0
@@ -53,10 +53,9 @@ function isDrawnHere(material: ScrapValuationMaterial): boolean {
 /**
  * The material cost of one unit scrapped at an operation (labor and overhead
  * stay in WIP), from every material of the job (`materials`):
- * - what this operation draws, serial- and batch-tracked parts included;
- * - every material of the earlier operations of its make method, and every
- *   one with no operation, which is consumed at the method's first open
- *   operation;
+ * - what this operation and the earlier operations of its make method draw,
+ *   serial- and batch-tracked parts included, and every material with no
+ *   operation, which is consumed at the method's first open operation;
  * - a Make to Order row, kit or made subassembly, at the materials of its own
  *   make method, recursively. Not at the item's cost: a part made only to
  *   order is never received, so its cost is often 0.
@@ -94,6 +93,8 @@ export function operationScrapUnitValue(args: {
     within: Set<string>
   ): number =>
     materials.reduce((sum, material) => {
+      // A line planned at 0 is not drawn, and a tool is not used up.
+      if (!isDrawn(material)) return sum;
       const made = material.madeByMethodId;
       const unitValue = !made
         ? (costs.get(material.itemId) ?? 0)
@@ -106,7 +107,7 @@ export function operationScrapUnitValue(args: {
     (material) =>
       material.jobOperationId === null ||
       earlier.has(material.jobOperationId) ||
-      (material.jobOperationId === operation.id && isDrawnHere(material))
+      material.jobOperationId === operation.id
   );
   return valueOf(inUnit, new Set([operation.jobMakeMethodId]));
 }

@@ -66,9 +66,9 @@ export type ScrapApprovalOutcome<T> =
  *    valued included) removes the record. Any other failure may have posted
  *    (a timeout after the commit), so the record stays with no `postedAt`,
  *    unless `postedDespiteError` says it posted.
- * 5. A scrap approved before (`alreadyApproved`, a resumed batch completion)
- *    posts without asking, and marks the record it names posted once the
- *    posting succeeds.
+ * 5. A scrap that passed the rules before (`alreadyApproved`, a resumed
+ *    batch completion) posts without asking, and marks the record it names
+ *    posted once the posting succeeds.
  *
  * Parts scrapped together (a `parts` subject) are one approval of their
  * summed value, recorded as one scrap per line and settled together: the
@@ -94,8 +94,8 @@ export async function postScrapWithApproval<T>(args: {
    */
   post: (valued?: { quantity: number }) => Promise<ScrapPostingResult<T>>;
   /**
-   * The approval this scrap already has (a resumed batch completion), with
-   * the record to mark posted when the posting succeeds; null when it has none.
+   * Whether this scrap passed the rules before (a resumed batch completion),
+   * with the approval to mark posted when the posting succeeds; null: ask.
    */
   alreadyApproved?: () => Promise<{ scrapRequestId: string | null } | null>;
   /** Whether a failed posting still committed the scrap; "unknown" keeps the record. */

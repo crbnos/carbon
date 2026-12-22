@@ -99,12 +99,19 @@ describe("operationScrapUnitValue", () => {
     ).toBe(0);
   });
 
-  it("leaves out what this operation does not draw", () => {
-    // A line planned at 0 is not drawn, and a tool is not used up.
+  // A line planned at 0 is not drawn, and a tool is not used up: neither is
+  // in the unit, wherever it is listed.
+  it.each([
+    ["this operation", {}],
+    ["an earlier operation", { jobOperationId: "op-10" }],
+    ["no operation", { jobOperationId: null }],
+    ["a subassembly", { jobMakeMethodId: "mm-sub" }]
+  ])("leaves out what is not drawn, listed at %s", (_, where) => {
     expect(
       value([
-        material({ itemId: "board", estimatedQuantity: 0 }),
-        material({ itemId: "board", itemType: "Tool" })
+        material({ itemId: "sub", madeByMethodId: "mm-sub" }),
+        material({ itemId: "board", estimatedQuantity: 0, ...where }),
+        material({ itemId: "board", itemType: "Tool", ...where })
       ])
     ).toBe(0);
   });
