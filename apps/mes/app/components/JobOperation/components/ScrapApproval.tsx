@@ -27,8 +27,8 @@ export function scrapApprovalPrompt(data: unknown): ScrapApprovalPrompt | null {
 }
 
 /**
- * Whether the scrap route refused before anything was recorded (the check or
- * the approval record failed), so the form keeps its input to send again.
+ * Whether the route refused a scrap that left nothing behind, so the form
+ * keeps its input to send again.
  */
 export function scrapRetryable(data: unknown): boolean {
   return (

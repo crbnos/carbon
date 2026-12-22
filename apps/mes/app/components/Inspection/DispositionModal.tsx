@@ -39,6 +39,7 @@ import { LuTriangleAlert } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import {
   ScrapApprovalStep,
+  scrapRetryable,
   useScrapApproval
 } from "#/components/JobOperation/components/ScrapApproval";
 import ScrapReason from "#/components/JobOperation/components/ScrapReason";
@@ -145,7 +146,7 @@ const DispositionBody = ({
   const approval = useScrapApproval();
   const fetcher = useAction<{}>({
     onSettled: (data) => {
-      if (approval.settle(data)) {
+      if (approval.settle(data) || scrapRetryable(data)) {
         submitted.current = false;
         return;
       }

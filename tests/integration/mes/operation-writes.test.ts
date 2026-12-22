@@ -668,9 +668,10 @@ test("Scrap scraps only a named open unit", async ({ client, company }) => {
   ]);
 });
 
-// The dialog keeps what the operator typed when the approval step refused
-// before anything was recorded; a refused posting closes it as before.
-test("Scrap answers an approval step refusal as one to send again", async ({
+// The dialog keeps what the operator typed whenever nothing was scrapped:
+// the approval step refused before recording, or the posting refused and its
+// approval was removed. A failure that may have posted closes it.
+test("Scrap answers a refusal that scrapped nothing as one to send again", async ({
   client,
   company
 }) => {
@@ -682,18 +683,26 @@ test("Scrap answers an approval step refusal as one to send again", async ({
       (async () => outcome) as typeof postScrapWithApproval
     );
   const dataOf = (response: unknown) => (response as { data: unknown }).data;
+  const again = { success: false, scrapRetry: true };
 
   const check = "Could not check whether this scrap needs approval. Try again.";
   const unchecked = await answer({ status: "refused", message: check });
-  expect(dataOf(unchecked)).toEqual({ success: false, scrapRetry: true });
+  expect(dataOf(unchecked)).toEqual(again);
   expect(await toast(unchecked)).toBe(check);
 
-  const posting = await answer({
+  const refused = await answer({
     status: "refused",
     message: "Insufficient quantity",
     error: { message: "Insufficient quantity", status: 422 }
   });
-  expect(dataOf(posting)).toEqual({});
+  expect(dataOf(refused)).toEqual(again);
+
+  const lost = await answer({
+    status: "refused",
+    message: "Service unavailable",
+    error: { message: "Service unavailable", status: 503 }
+  });
+  expect(dataOf(lost)).toEqual({});
 });
 
 // --- step records -----------------------------------------------------------

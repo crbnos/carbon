@@ -334,6 +334,13 @@ export async function completeOperationQuantity(
   }
 }
 
+/** Whether a refused scrap left nothing behind: no posting error, or a 4xx one. */
+function scrapSendableAgain(postingError: unknown): boolean {
+  if (!postingError) return true;
+  const { status } = postingError as { status?: unknown };
+  return typeof status === "number" && status >= 400 && status < 500;
+}
+
 /**
  * A scrap quantity at an operation (`x+/scrap.tsx`). The route authenticates;
  * the posting runs as the caller, whose gate is the posting's own. A scrap
@@ -442,9 +449,12 @@ export async function scrapOperationQuantity(
 
   if (outcome.status === "refused") {
     return data(
-      // The approval step recorded nothing, so the dialog keeps what was
-      // typed for the operator to send again.
-      outcome.error ? {} : { success: false, scrapRetry: true },
+      // Nothing was scrapped: the approval step refused before recording, or
+      // the posting refused (4xx) and its approval was removed. The dialog
+      // keeps what was typed to send again.
+      scrapSendableAgain(outcome.error)
+        ? { success: false, scrapRetry: true }
+        : {},
       await flash(
         request,
         error(
