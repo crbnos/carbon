@@ -44,7 +44,7 @@ import {
   useMethodEditor,
   useMethodEditorStore
 } from "./state/hooks";
-import type { RowKey } from "./state/model";
+import { type RowKey, totalChanges } from "./state/model";
 import {
   type MethodEditorPanels,
   MethodEditorPanelsProvider
@@ -73,7 +73,8 @@ export function Workspace({
   back,
   layout,
   panels = NO_PANELS,
-  approval
+  approval,
+  firstVersion = false
 }: {
   /** The record's readable id and the name of what it makes. */
   title: string;
@@ -94,6 +95,8 @@ export function Workspace({
   panels?: MethodEditorPanels;
   /** When a rule covers the method, a save goes to an approver. */
   approval?: MethodApproval;
+  /** No version of the item is Active: the review names no change size. */
+  firstVersion?: boolean;
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
@@ -103,8 +106,7 @@ export function Workspace({
   const [previewing, setPreviewing] = useShopFloorView();
   const operations = useChildren(null, "operation");
   const counts = useChangeCounts();
-  const changes =
-    counts.edited + counts.created + counts.moved + counts.deleted;
+  const changes = totalChanges(counts);
   const previewOperation = useMethodEditor((s) =>
     primary === null || primary.startsWith("operation:")
       ? primary
@@ -288,6 +290,7 @@ export function Workspace({
               open={reviewing}
               onOpenChange={setReviewing}
               approval={approval}
+              firstVersion={firstVersion}
             />
           </div>
         </AddRowProvider>
@@ -346,7 +349,7 @@ function ChangesBar({
   const canRedo = useMethodEditor((s) => s.canRedo);
   const draftState = useMethodEditor((s) => s.draftState);
   const [confirming, setConfirming] = useState(false);
-  const { edited, created, moved, deleted } = counts;
+  const { edited, created, moved, deleted, linked, unlinked } = counts;
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-blue-200 bg-blue-50 px-4 py-1.5 text-sm dark:border-blue-900 dark:bg-blue-950/40">
@@ -379,6 +382,16 @@ function ChangesBar({
         {deleted > 0 && (
           <Badge variant="red">
             <Plural value={deleted} one="# removed" other="# removed" />
+          </Badge>
+        )}
+        {linked > 0 && (
+          <Badge variant="green">
+            <Plural value={linked} one="# linked" other="# linked" />
+          </Badge>
+        )}
+        {unlinked > 0 && (
+          <Badge variant="orange">
+            <Plural value={unlinked} one="# unlinked" other="# unlinked" />
           </Badge>
         )}
       </span>

@@ -68,7 +68,13 @@ import {
   useMethodEditor,
   useMethodEditorStore
 } from "./state/hooks";
-import { buildModel, type MethodModel, rowKey, rowValues } from "./state/model";
+import {
+  buildModel,
+  type MethodModel,
+  rowKey,
+  rowValues,
+  totalChanges
+} from "./state/model";
 import { fetchHead } from "./state/reload";
 
 /**
@@ -79,17 +85,24 @@ import { fetchHead } from "./state/reload";
 export function ReviewSheet({
   open,
   onOpenChange,
-  approval
+  approval,
+  firstVersion = false
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** When a rule covers the method: changes go to an approver. */
   approval?: MethodApproval;
+  /** No version is Active: the Draft becomes the first, with nothing to size it by. */
+  firstVersion?: boolean;
 }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent size="full">
-        <ReviewBody approval={approval} onClose={() => onOpenChange(false)} />
+        <ReviewBody
+          approval={approval}
+          firstVersion={firstVersion}
+          onClose={() => onOpenChange(false)}
+        />
       </DrawerContent>
     </Drawer>
   );
@@ -350,9 +363,11 @@ function useMethodRequest({
 
 function ReviewBody({
   approval,
+  firstVersion,
   onClose
 }: {
   approval?: MethodApproval;
+  firstVersion: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -364,7 +379,7 @@ function ReviewBody({
   useMethodEditor((s) => s.version);
   const counts = useChangeCounts();
   // Whether there is anything to save; the number shown is the dry run's.
-  const count = counts.edited + counts.created + counts.moved + counts.deleted;
+  const count = totalChanges(counts);
 
   const unapplied = model.extra.length;
   const preview = useCommitPreview(
@@ -458,13 +473,19 @@ function ReviewBody({
             <Trans>Saving changes the method of this job.</Trans>
           )}
         </DrawerDescription>
-        {size && (
+        {firstVersion ? (
           // A div: the badge is a div, which a <p> may not hold.
           <div className="flex items-center gap-1.5 text-sm">
-            <Trans>
-              This is a <ChangeSizeBadge size={size} /> change
-            </Trans>
+            <ChangeSizeBadge size="Major" firstVersion />
           </div>
+        ) : (
+          size && (
+            <div className="flex items-center gap-1.5 text-sm">
+              <Trans>
+                This is a <ChangeSizeBadge size={size} /> change
+              </Trans>
+            </div>
+          )
         )}
       </DrawerHeader>
       <DrawerBody className="gap-6">

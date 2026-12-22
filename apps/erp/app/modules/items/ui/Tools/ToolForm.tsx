@@ -72,6 +72,8 @@ type ToolFormProps = {
   type?: "card" | "modal";
   open?: boolean;
   onClose?: () => void;
+  /** A modal's tool, once saved. */
+  onCreated?: (id: string) => void;
 };
 
 const SIZE_LIMIT = getFileSizeLimit("CAD_MODEL_UPLOAD");
@@ -84,7 +86,8 @@ const ToolForm = ({
   initialValues,
   type = "card",
   open = true,
-  onClose
+  onClose,
+  onCreated
 }: ToolFormProps) => {
   const { t } = useLingui();
   const { company } = useUser();
@@ -95,8 +98,10 @@ const ToolForm = ({
   // A modal closed by hand mid-save already ran onClose: skip it and the toast.
   // A failed save shows the route's flash, so there is no onError.
   const fetcher = useAction<PostgrestResponse<{ id: string }>>({
-    onSuccess: () => {
+    onSuccess: (result) => {
       if (type !== "modal" || !open) return;
+      const created = (result as { data?: { id?: unknown } | null }).data;
+      if (created && typeof created.id === "string") onCreated?.(created.id);
       onClose?.();
       toast.success(t`Created tool`);
     }

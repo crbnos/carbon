@@ -133,20 +133,34 @@ export function methodWarnings(
       if (isKit) {
         const parts = row.kitParts ?? [];
         for (const part of parts) onMethod.add(part.itemId);
-        if (parts.length === 0) push("kit-empty", row.key);
+        // An unsaved kit line's parts are read once it is saved: only an item
+        // with no method to read them from is surely empty.
+        const unsaved = !model.rows.get(row.key)?.id;
+        if (
+          parts.length === 0 &&
+          !(unsaved && head.labels.items[row.itemId]?.makeMethodId)
+        )
+          push("kit-empty", row.key);
         const unplaced = parts.filter((part) => part.unplaced > 0).length;
         if (unplaced > 0) push("kit-parts-unplaced", row.key, unplaced);
         continue;
       }
       // Only once the operation's steps name parts: a routing whose steps
       // name none is the author's choice, not something missed.
-      const op = row.consumption.at?.operationId ?? null;
+      // A part on no operation of its own is already told so
+      // (part-no-operation): the first operation only stands in for one.
+      const op = row.consumption.at?.byDefault
+        ? null
+        : (row.consumption.at?.operationId ?? null);
       if (!op || row.steps.length > 0) continue;
       const steps = model.children.get(groupKey(op, "step")) ?? EMPTY_KEYS;
-      const namesParts = steps.some((step) =>
-        (model.links.get(step) ?? []).some(
-          (link) => link.entity === "materialStep"
-        )
+      // A step naming a kit's part it uses names parts as well.
+      const namesParts = steps.some(
+        (step) =>
+          (model.uses.get(step)?.length ?? 0) > 0 ||
+          (model.links.get(step) ?? []).some(
+            (link) => link.entity === "materialStep"
+          )
       );
       if (namesParts) push("part-at-no-step", row.key);
     }

@@ -339,7 +339,9 @@ describe("toChangeset levels", () => {
       edited: 0,
       created: 0,
       moved: 0,
-      deleted: 1
+      deleted: 1,
+      linked: 0,
+      unlinked: 0
     });
   });
 

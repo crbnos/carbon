@@ -74,7 +74,11 @@ function BomList({
   const itemLabels = useMethodEditor((s) => s.labels);
   // The model changes in place: `version` renders the list again when it does.
   useMethodEditor((s) => s.version);
-  const groups = buildMaterialsList(model, head, head.recorded);
+  const groups = buildMaterialsList(
+    model,
+    { ...head, labels: itemLabels },
+    head.recorded
+  );
   const corrections = buildCorrectionMaterials(model, {
     ...head,
     labels: itemLabels

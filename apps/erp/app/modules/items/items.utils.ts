@@ -576,6 +576,8 @@ export type MethodLabels = {
       unitOfMeasureCode: string | null;
       itemTrackingType: string | null;
       looseKit: boolean;
+      /** The item's Active method, else its Draft: what a Make to Order line of it opens. */
+      makeMethodId?: string | null;
     }
   >;
   processes: Record<string, string>;
@@ -614,6 +616,8 @@ export type MethodDraftState = {
     changes: MethodChange[];
     baseValues: Record<string, unknown>;
     updatedAt: string;
+    /** The names of the records the changes name that the saved method does not. */
+    labels?: MethodLabels;
   } | null;
   /** Other users with a draft of the method saved in the last 15 minutes. */
   editors: { userId: string; name: string | null; updatedAt: string }[];

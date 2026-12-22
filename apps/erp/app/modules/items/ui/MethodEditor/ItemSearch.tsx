@@ -32,6 +32,7 @@ import {
 import { LuCirclePlus } from "react-icons/lu";
 import { useDrawerItem, usePermissions, useUser } from "~/hooks";
 import PartForm from "~/modules/items/ui/Parts/PartForm";
+import ToolForm from "~/modules/items/ui/Tools/ToolForm";
 import type { loader as itemSearchLoader } from "~/routes/api+/items.search";
 import { path } from "~/utils/path";
 import { useLabels, useMethodEditorStore } from "./state/hooks";
@@ -146,31 +147,57 @@ export function ItemResults({
     path.to.api.itemSearch({ q, types: [...types], limit: 20, changeNoticeId }),
     { keepPreviousData: true }
   );
-  const items = (result.data?.data ?? []).filter(
-    (item) => !excludeIds?.includes(item.id)
-  );
+  const found = result.data?.data ?? [];
+  const items = found.filter((item) => !excludeIds?.includes(item.id));
   const name = query.trim();
+  // The typed text is an item that exists: it is picked, not created again.
+  const named = found.find(
+    (item) => item.readableIdWithRevision?.toLowerCase() === name.toLowerCase()
+  );
+  const namesExcluded = !!named && !!excludeIds?.includes(named.id);
+  const ownId = named?.readableIdWithRevision ?? name;
+  // A part search creates a part; a tool search, a tool.
+  const createType = types.includes("Part")
+    ? "Part"
+    : types.includes("Tool")
+      ? "Tool"
+      : null;
   const canCreate =
     !!name &&
-    types.includes("Part") &&
-    permissions.has(Permissions.Parts.Parts.Create);
+    !named &&
+    (createType === "Part"
+      ? permissions.has(Permissions.Parts.Parts.Create)
+      : createType === "Tool" &&
+        permissions.has(Permissions.Parts.Tools.Create));
 
   const pick = (item: SearchedItem) => {
-    store.getState().addLabels({
-      items: {
-        [item.id]: {
-          readableIdWithRevision: item.readableIdWithRevision ?? item.name,
-          name: item.name,
-          unitOfMeasureCode: item.unitOfMeasureCode,
-          itemTrackingType: item.itemTrackingType,
-          looseKit: item.looseKit
-        }
-      }
-    });
+    const label = {
+      readableIdWithRevision: item.readableIdWithRevision ?? item.name,
+      name: item.name,
+      unitOfMeasureCode: item.unitOfMeasureCode,
+      itemTrackingType: item.itemTrackingType,
+      looseKit: item.looseKit
+    };
+    store.getState().addLabels({ items: { [item.id]: label } });
     onPick(item);
+    // The method a Make to Order line of the item opens, as the save links it.
+    if (carbon)
+      void carbon
+        .from("activeMakeMethods")
+        .select("id")
+        .eq("itemId", item.id)
+        .eq("companyId", companyId)
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.id)
+            store.getState().addLabels({
+              items: { [item.id]: { ...label, makeMethodId: data.id } }
+            });
+        });
   };
 
-  /** The part just saved, read back and picked as a search result would be. */
+  /** The item just saved, read back and picked as a search result would be. */
   const pickCreated = async (id: string) => {
     if (!carbon) return;
     const created = await carbon
@@ -181,7 +208,7 @@ export function ItemResults({
       .maybeSingle();
     if (created.error || !created.data) {
       toast.error(
-        t`The new part was saved, but could not be added. Search for it.`
+        t`The new item was saved, but could not be added. Search for it.`
       );
       return;
     }
@@ -203,6 +230,8 @@ export function ItemResults({
             <CommandLoading>{t`Searching…`}</CommandLoading>
           ) : result.error ? (
             <CommandEmpty>{t`The search failed. Try again.`}</CommandEmpty>
+          ) : namesExcluded ? (
+            <CommandEmpty>{t`${ownId} is the item this method makes. A method cannot use its own item.`}</CommandEmpty>
           ) : (
             <CommandEmpty>{t`No item matches`}</CommandEmpty>
           )}
@@ -236,7 +265,9 @@ export function ItemResults({
               >
                 <LuCirclePlus className="size-4" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">
-                  {t`Create part "${name}"…`}
+                  {createType === "Tool"
+                    ? t`Create tool "${name}"…`
+                    : t`Create part "${name}"…`}
                 </span>
               </CommandItem>
             </CommandGroup>
@@ -244,7 +275,33 @@ export function ItemResults({
         </CommandList>
       </Command>
       {/* Outside the list, so the form's keys never reach it. */}
-      {newPart.item !== null && (
+      {newPart.item !== null && createType === "Tool" && (
+        <ToolForm
+          key={newPart.key}
+          open={newPart.isOpen}
+          type="modal"
+          onCreated={(id) => void pickCreated(id)}
+          onClose={() => {
+            newPart.close();
+            newPart.afterClose();
+          }}
+          initialValues={{
+            id: "",
+            revision: "0",
+            name: newPart.item,
+            description: "",
+            // The New Tool page's defaults: tools are kept in stock.
+            replenishmentSystem: "Buy",
+            defaultMethodType: "Pull from Inventory",
+            itemTrackingType: "Inventory",
+            unitOfMeasureCode: "EA",
+            unitCost: 0,
+            shelfLifeCalculateFromBom: false,
+            tags: []
+          }}
+        />
+      )}
+      {newPart.item !== null && createType === "Part" && (
         <PartForm
           key={newPart.key}
           open={newPart.isOpen}
@@ -260,9 +317,10 @@ export function ItemResults({
             name: newPart.item,
             description: "",
             itemTrackingType: "Inventory",
-            replenishmentSystem: "Make",
+            // The New Part page's defaults: most new lines are bought parts.
+            replenishmentSystem: "Buy",
             unitOfMeasureCode: "EA",
-            defaultMethodType: "Make to Order",
+            defaultMethodType: "Pull from Inventory",
             unitCost: 0,
             lotSize: 0,
             shelfLifeCalculateFromBom: false,

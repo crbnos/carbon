@@ -740,6 +740,15 @@ export function PartFields() {
             />
           </Field>
         )}
+        {made && !!row.values.kit && !row.id && (
+          // A kit's parts are read from its saved line's method.
+          <p className="text-xs text-muted-foreground text-pretty">
+            <Trans>
+              Its parts show, and can be placed at steps, once this line is
+              saved.
+            </Trans>
+          </p>
+        )}
         {made && (
           <OwnMethod
             childMethodId={material?.childMethodId ?? null}
@@ -1039,7 +1048,12 @@ function ConsumptionSentence({
       );
     }
     case "made":
-      return (
+      return isKitSource(material.consumption.source) ? (
+        <Trans>
+          Its parts are issued into this job and used at this method's steps. No
+          stock of the kit is drawn.
+        </Trans>
+      ) : (
         <Trans>Its own method makes it in this job. No stock is drawn.</Trans>
       );
     case "noStock":

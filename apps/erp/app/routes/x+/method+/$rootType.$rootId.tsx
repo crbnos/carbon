@@ -38,6 +38,7 @@ import {
 } from "~/modules/items/items.utils";
 import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/items/types";
 import ChangeNoticeStatus from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatus";
+import { releasesFirstVersion } from "~/modules/items/ui/Item/MethodVersionActions";
 import { RequestsButton } from "~/modules/items/ui/MethodEditor/ChangeRequestsSheet";
 import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
 import {
@@ -435,6 +436,7 @@ export default function MethodRoute() {
               )
             }
             panels={jobLive ? jobMethodPanels : undefined}
+            firstVersion={versions.length > 0 && releasesFirstVersion(versions)}
             isDisabled={reason !== null}
             lockReason={reason ?? undefined}
             notice={

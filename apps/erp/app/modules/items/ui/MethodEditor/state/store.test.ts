@@ -126,6 +126,28 @@ describe("createMethodEditorStore", () => {
     expect(s.getState().model.rows.has(step!)).toBe(true);
   });
 
+  it("a correction made for a step's result is sent it, and one undo takes back both", () => {
+    const s = store();
+    const step = s.getState().create({
+      entity: "step",
+      parent: "operation:o10",
+      fields: { name: "Check", type: "Inspection" }
+    })!;
+    const failed = { listValue: "Failed", measurementCondition: null };
+    const correction = s.getState().createCorrectionFor(step, failed, {
+      name: "Check rework",
+      returnTo: "Re-inspect",
+      order: 1
+    });
+    expect(s.getState().model.triggers.get(step)).toEqual([
+      expect.objectContaining({ listValue: "Failed", correction })
+    ]);
+    s.getState().undo();
+    expect(s.getState().model.triggers.get(step)).toBeUndefined();
+    expect(s.getState().model.rows.has(correction!)).toBe(false);
+    expect(s.getState().model.rows.has(step)).toBe(true);
+  });
+
   it("a field edit leaves another row's selected state as it was", () => {
     const s = store();
     const other = vi.fn();

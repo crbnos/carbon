@@ -68,15 +68,17 @@ export function useWorkCenterProcesses(): WorkCenterProcesses {
 /** The method's warnings, again after each change to the model. */
 export function useMethodWarnings(): MethodWarning[] {
   const model = useMethodEditor((s) => s.model);
-  const head = useMethodEditor((s) => s.head);
+  const saved = useMethodEditor((s) => s.head);
+  // The store's labels, not the head's: they hold items picked since the load.
+  const labels = useLabels();
   // The model changes in place: `version` reads it again when it does.
   const version = useMethodEditor((s) => s.version);
   const workCenters = useWorkCenterProcesses();
-  return useMemo(
-    () => methodWarnings(model, head, flowInputOf(model, head), workCenters),
+  return useMemo(() => {
+    const head = { ...saved, labels };
+    return methodWarnings(model, head, flowInputOf(model, head), workCenters);
     // oxlint-disable-next-line react/exhaustive-deps -- version marks an in-place change of model
-    [model, head, version, workCenters]
-  );
+  }, [model, saved, labels, version, workCenters]);
 }
 
 /** The warnings on one row, for its mark. */

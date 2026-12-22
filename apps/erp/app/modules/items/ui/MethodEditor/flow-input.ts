@@ -153,7 +153,11 @@ export function flowInputOf(
       methodType: text(v.methodType),
       childMethodId:
         idOrNull(v.materialMakeMethodId) ??
-        (id ? (head.childMethods[id] ?? null) : null),
+        (id ? (head.childMethods[id] ?? null) : null) ??
+        // A line not saved as Make to Order yet links the item's method when it is.
+        (v.methodType === "Make to Order"
+          ? (head.labels.items[itemId]?.makeMethodId ?? null)
+          : null),
       kitItemIds: id ? [...(head.kitContents.get(id)?.keys() ?? [])] : [],
       consumption: materialConsumption(
         {

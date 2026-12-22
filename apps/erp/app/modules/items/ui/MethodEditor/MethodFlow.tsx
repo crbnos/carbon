@@ -457,12 +457,14 @@ function toReactFlow(
 function useFlowInput(): FlowInput {
   const model = useMethodEditor((s) => s.model);
   const head = useMethodEditor((s) => s.head);
+  // The store's labels, not the head's: they hold items picked since the load.
+  const labels = useMethodEditor((s) => s.labels);
   // The model changes in place: `version` reads it again when it does.
   const version = useMethodEditor((s) => s.version);
   return useMemo(
-    () => flowInputOf(model, head),
+    () => flowInputOf(model, { ...head, labels }),
     // oxlint-disable-next-line react/exhaustive-deps -- version marks an in-place change of model
-    [model, head, version]
+    [model, head, labels, version]
   );
 }
 

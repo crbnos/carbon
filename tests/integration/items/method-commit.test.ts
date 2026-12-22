@@ -259,17 +259,18 @@ test("a method document labels each record its rows name, and carries no audit c
     m.companyId
   );
 
-  const item = (readableId: string) => ({
+  const item = async (readableId: string) => ({
     readableIdWithRevision: readableId,
     name: readableId,
     unitOfMeasureCode: "EA",
     itemTrackingType: "Inventory",
-    looseKit: false
+    looseKit: false,
+    makeMethodId: await m.methodOf(readableId)
   });
   expect(doc?.labels).toEqual({
     items: {
-      [m.itemId("TOOL-1")]: item("TOOL-1"),
-      [m.itemId("COMP-1")]: item("COMP-1")
+      [m.itemId("TOOL-1")]: await item("TOOL-1"),
+      [m.itemId("COMP-1")]: await item("COMP-1")
     },
     processes: {
       [m.processId("machining")]: "Machining",
@@ -730,6 +731,41 @@ test("a draft is private to its user, who shows as editing to the others", async
       "another-company"
     )
   ).toBeNull();
+});
+
+// The head names only saved rows: a reopened draft would show a line it added
+// as an empty pick, and a made part's method as missing.
+test("a draft names the items its changes add, with the method each opens", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId } = await seedMethod(m);
+  const root = { type: "make", id: makeMethodId } as const;
+  const changes = [
+    {
+      op: "create" as const,
+      entity: "material" as const,
+      ref: "new-sub",
+      fields: {
+        itemId: m.itemId("SUB"),
+        methodType: "Make to Order",
+        quantity: 1
+      }
+    }
+  ];
+  await saveMethodDraft(
+    db,
+    { root, baseRevision: 0, changes, baseValues: {} },
+    USER,
+    m.companyId
+  );
+
+  const { draft } = await getMethodDraft(db, root, USER, m.companyId);
+
+  expect(draft?.labels?.items[m.itemId("SUB")]).toMatchObject({
+    readableIdWithRevision: "SUB",
+    makeMethodId: await m.methodOf("SUB")
+  });
 });
 
 test("a commit from the editor removes the user's draft", async ({ db }) => {

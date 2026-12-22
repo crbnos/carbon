@@ -39,7 +39,7 @@ import {
   useMethodEditor,
   useMethodEditorStore
 } from "./state/hooks";
-import { methodSize } from "./state/model";
+import { methodSize, totalChanges } from "./state/model";
 import { fetchHead } from "./state/reload";
 import { methodVersionName } from "./version-name";
 
@@ -108,8 +108,7 @@ function CopyFromItemBody({
   const operations = useMethodEditor((s) => methodSize(s.model).operations);
   const parts = useMethodEditor((s) => methodSize(s.model).parts);
   const counts = useChangeCounts();
-  const unsaved =
-    counts.edited + counts.created + counts.moved + counts.deleted > 0;
+  const unsaved = totalChanges(counts) > 0;
 
   const sourceOperations = source.data?.rows.operation.length ?? 0;
   const sourceParts = source.data?.rows.material.length ?? 0;

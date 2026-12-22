@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
 import { flowInputOf } from "./flow-input";
 import { mentionedItemIds, methodWarnings } from "./method-warnings";
-import { buildModel, rowKey, setTrigger } from "./state/model";
+import { buildModel, createRow, rowKey, setTrigger } from "./state/model";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -148,6 +148,30 @@ describe("methodWarnings", () => {
     ]);
   });
 
+  it("names a part no step takes, once a step on its operation uses a kit's part", () => {
+    const d = withRows(
+      {
+        material: [
+          line("kit", "op1", "KIT", { kit: true }),
+          line("b", "op2", "B")
+        ]
+      },
+      {
+        kitContents: new Map([["kit", new Map([["A", 1]])]]),
+        materialUses: [
+          {
+            id: "u",
+            kitMaterialId: "kit",
+            itemId: "A",
+            stepId: "s2",
+            quantity: 1
+          }
+        ]
+      }
+    );
+    expect(codes(d)).toContainEqual(["part-at-no-step", "material:L-b", null]);
+  });
+
   it("names a part on no operation while the method has operations", () => {
     const d = withRows({ material: [line("a", null, "A")] });
     expect(codes(d)).toContainEqual([
@@ -193,6 +217,70 @@ describe("methodWarnings", () => {
       "made-part-no-method",
       "material:L-sub",
       null
+    ]);
+  });
+
+  it("names no step use for a part on no operation of its own", () => {
+    const d = withRows(
+      { material: [line("a", "op1", "A"), line("b", null, "B")] },
+      { materialSteps: [{ materialId: "a", stepId: "s1", quantity: null }] }
+    );
+    const found = codes(d);
+    expect(found).toContainEqual(["part-no-operation", "material:L-b", null]);
+    expect(found.map(([code]) => code)).not.toContain("part-at-no-step");
+  });
+
+  // A line added in the editor has no id: the save links the item's method then.
+  const withNewLines = (
+    lines: { itemId: string; values: Record<string, unknown> }[],
+    items: MethodDocument["labels"]["items"]
+  ) => {
+    const base = doc();
+    const d = doc({ labels: { ...base.labels, items } });
+    const model = buildModel(d);
+    for (const [i, { itemId, values }] of lines.entries())
+      createRow(
+        model,
+        {
+          entity: "material",
+          parent: rowKey("operation", "L-op1"),
+          fields: { itemId, quantity: 1, unitOfMeasureCode: "EA", ...values }
+        },
+        `new-${i}`
+      );
+    return methodWarnings(model, d, flowInputOf(model, d)).map((w) => [
+      w.code,
+      w.target
+    ]);
+  };
+  const label = (id: string, makeMethodId: string | null) => ({
+    readableIdWithRevision: id,
+    name: id,
+    unitOfMeasureCode: "EA",
+    itemTrackingType: "Inventory",
+    looseKit: false,
+    makeMethodId
+  });
+
+  it("names no method missing for an unsaved made part whose item has one", () => {
+    const found = withNewLines(
+      [{ itemId: "SUB", values: { methodType: "Make to Order" } }],
+      { SUB: label("SUB", "mm-sub") }
+    );
+    expect(found.map(([code]) => code)).not.toContain("made-part-no-method");
+  });
+
+  it("names an unsaved kit empty only when its item has no method to read its parts from", () => {
+    const kit = { methodType: "Make to Order", kit: true };
+    const found = withNewLines(
+      [
+        { itemId: "K1", values: kit },
+        { itemId: "K2", values: kit }
+      ],
+      { K1: label("K1", "mm-k1"), K2: label("K2", null) }
+    );
+    expect(found.filter(([code]) => code === "kit-empty")).toEqual([
+      ["kit-empty", "material:new-1"]
     ]);
   });
 

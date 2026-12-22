@@ -326,7 +326,10 @@ describe("replaceMethod", () => {
       edited: 1,
       created: 8,
       moved: 0,
-      deleted: 5
+      deleted: 5,
+      // The copies' links, pointed at the copied rows.
+      linked: 2,
+      unlinked: 0
     });
   });
 

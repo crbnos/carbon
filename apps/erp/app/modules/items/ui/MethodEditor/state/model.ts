@@ -1659,10 +1659,59 @@ export type ChangeCounts = {
   created: number;
   moved: number;
   deleted: number;
+  /** Parts, tools and kit parts a step starts using. */
+  linked: number;
+  /** Parts, tools and kit parts a step stops using, not with a deleted row. */
+  unlinked: number;
 };
 
+/** All the changes, counted as the review tells them. */
+export const totalChanges = (counts: ChangeCounts): number =>
+  counts.edited +
+  counts.created +
+  counts.moved +
+  counts.deleted +
+  counts.linked +
+  counts.unlinked;
+
+/**
+ * What a step starts and stops using, and whether a kept use changed its
+ * quantity. A use of a deleted row goes with the row: it is no change here.
+ */
+function stepUseChanges(m: MethodModel, step: RowKey) {
+  const live = <T>(list: readonly T[], target: (item: T) => RowKey) =>
+    list.filter((item) => !isGone(m, target(item)));
+  const links = live(m.links.get(step) ?? EMPTY_LINKS, (l) => l.target);
+  const baseLinks = live(m.baseLinks.get(step) ?? EMPTY_LINKS, (l) => l.target);
+  const uses = live(m.uses.get(step) ?? EMPTY_USES, (u) => u.kit);
+  const baseUses = live(m.baseUses.get(step) ?? EMPTY_USES, (u) => u.kit);
+  const sameUse = (a: KitUse, b: KitUse) =>
+    a.kit === b.kit && a.itemId === b.itemId;
+  const added =
+    links.filter((l) => !baseLinks.some((w) => sameLink(w, l))).length +
+    uses.filter((u) => !baseUses.some((w) => sameUse(w, u))).length;
+  const removed =
+    baseLinks.filter((w) => !links.some((l) => sameLink(w, l))).length +
+    baseUses.filter((w) => !uses.some((u) => sameUse(w, u))).length;
+  const requantified =
+    links.some((l) =>
+      baseLinks.some((w) => sameLink(w, l) && w.quantity !== l.quantity)
+    ) ||
+    uses.some((u) =>
+      baseUses.some((w) => sameUse(w, u) && w.quantity !== u.quantity)
+    );
+  return { added, removed, requantified };
+}
+
 export function countChanges(m: MethodModel): ChangeCounts {
-  const counts: ChangeCounts = { edited: 0, created: 0, moved: 0, deleted: 0 };
+  const counts: ChangeCounts = {
+    edited: 0,
+    created: 0,
+    moved: 0,
+    deleted: 0,
+    linked: 0,
+    unlinked: 0
+  };
   for (const key of m.created) if (!isGone(m, key)) counts.created++;
   for (const key of m.edits.keys())
     if (!m.created.has(key) && !isGone(m, key))
@@ -1670,7 +1719,9 @@ export function countChanges(m: MethodModel): ChangeCounts {
         if ((!m.moved.has(key) || inPlace(m, key)) && placeChanged(m, key))
           counts.moved++;
       } else counts.edited++;
-  // A step whose only change is its links, points of use or triggers is edited too.
+  // Each part or tool a step starts or stops using is a change of its own, as
+  // the review tells it. A step whose only other change is a use's quantity
+  // or its triggers is edited.
   for (const step of new Set([
     ...m.links.keys(),
     ...m.baseLinks.keys(),
@@ -1678,14 +1729,18 @@ export function countChanges(m: MethodModel): ChangeCounts {
     ...m.baseUses.keys(),
     ...m.triggers.keys(),
     ...m.baseTriggers.keys()
-  ]))
+  ])) {
+    if (isGone(m, step)) continue;
+    const { added, removed, requantified } = stepUseChanges(m, step);
+    counts.linked += added;
+    counts.unlinked += removed;
     if (
       !m.edits.has(step) &&
       !m.created.has(step) &&
-      !isGone(m, step) &&
-      stepChanged(m, step)
+      (requantified || triggersChanged(m, step))
     )
       counts.edited++;
+  }
   for (const key of m.moved)
     if (!isGone(m, key) && !inPlace(m, key)) counts.moved++;
   for (const key of m.deleted) if (!m.created.has(key)) counts.deleted++;

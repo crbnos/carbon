@@ -192,7 +192,13 @@ export function buildMaterialsList(
     if (typeof v.materialMakeMethodId === "string" && v.materialMakeMethodId)
       return v.materialMakeMethodId;
     const id = model.rows.get(key)!.id;
-    return (id && head.childMethods[id]) || null;
+    // A line not saved as Make to Order yet links the item's method when it
+    // is: the save sets it so.
+    return (
+      (id && head.childMethods[id]) ||
+      head.labels.items[text(v.itemId)]?.makeMethodId ||
+      null
+    );
   };
 
   const toRow = (key: RowKey, operation: RowKey | null): MaterialRow => {

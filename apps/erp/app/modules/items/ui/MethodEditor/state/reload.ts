@@ -10,7 +10,7 @@ import {
   methodDocumentFromJson
 } from "~/modules/items/items.utils";
 import { path } from "~/utils/path";
-import { countChanges } from "./model";
+import { countChanges, totalChanges } from "./model";
 import type { MethodEditorState, MethodHead } from "./store";
 
 /**
@@ -56,9 +56,7 @@ export async function reloadHead(
   const head = await fetchHead(store.getState().root);
   if (!head) return null;
   const state = store.getState();
-  const counts = countChanges(state.model);
-  const dirty =
-    counts.edited + counts.created + counts.moved + counts.deleted > 0;
+  const dirty = totalChanges(countChanges(state.model)) > 0;
   if (dirty) state.rebase(head);
   else state.committed(head);
   return head;

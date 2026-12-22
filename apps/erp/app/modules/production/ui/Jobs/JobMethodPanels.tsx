@@ -73,6 +73,7 @@ import {
   useMethodEditor,
   useMethodEditorStore
 } from "~/modules/items/ui/MethodEditor/state/hooks";
+import { totalChanges } from "~/modules/items/ui/MethodEditor/state/model";
 import type {
   MethodEditorPanels,
   SavedRow
@@ -304,8 +305,7 @@ function JobOperationPanel({ row }: { row: SavedRow }) {
  */
 function OperationSyncs({ row }: { row: SavedRow }) {
   const counts = useChangeCounts();
-  const isDirty =
-    counts.edited + counts.created + counts.moved + counts.deleted > 0;
+  const isDirty = totalChanges(counts) > 0;
   const permissions = usePermissions();
   const [open, setOpen] = useState<"procedure" | "assembly" | null>(null);
   const { operationType } = row.values;

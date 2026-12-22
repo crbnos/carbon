@@ -120,6 +120,15 @@ export type MethodEditorState = {
    */
   create: (input: CreateInput, linkTo?: RowKey) => RowKey | null;
   /**
+   * One undo step: adds a correction and sends a routing step's result to
+   * it. Returns its key, or null when either cannot be done.
+   */
+  createCorrectionFor: (
+    step: RowKey,
+    result: StepResult,
+    fields: Record<string, unknown>
+  ) => RowKey | null;
+  /**
    * One undo step for all `keys`. `to`: an operation, null for none, undefined
    * to keep the parent. A step takes its tools and parts with it (`moveRows`).
    */
@@ -275,6 +284,7 @@ export function createMethodEditorStore({
     baseRevision: number;
     changes: MethodChange[];
     baseValues: Record<string, unknown>;
+    labels?: MethodLabels;
   } | null;
   newLineageId?: () => string;
   /** False for a copy no one saves (a change request under review): its edits never reach the user's draft. */
@@ -373,7 +383,9 @@ export function createMethodEditorStore({
     return {
       root,
       head,
-      labels: headLabels(head),
+      labels: draft?.labels
+        ? mergeLabels(headLabels(head), draft.labels)
+        : headLabels(head),
       model: loadModel(head, draft, newLineageId, head.levels),
       version: 0,
       resetKey: 0,
@@ -404,6 +416,23 @@ export function createMethodEditorStore({
               })
             : null;
         run([...created, ...(linked ?? [])]);
+        land([key]);
+        return key;
+      },
+      createCorrectionFor: (step, result, fields) => {
+        const m = get().model;
+        const input = { entity: "correction" as const, parent: null, fields };
+        const lineageId = newLineageId();
+        const key = newRowKey(m, input.entity, null, lineageId);
+        const created = createRow(m, input, lineageId);
+        if (!created) return null;
+        // The command has written the correction, so the trigger can name it.
+        const triggered = setTrigger(m, step, result, key);
+        if (!triggered) {
+          undoCommand(created);
+          return null;
+        }
+        run([...created, ...triggered]);
         land([key]);
         return key;
       },

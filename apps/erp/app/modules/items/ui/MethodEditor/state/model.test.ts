@@ -518,7 +518,9 @@ describe("countChanges", () => {
       edited: 1,
       created: 1,
       moved: 1,
-      deleted: 1
+      deleted: 1,
+      linked: 0,
+      unlinked: 0
     });
   });
 });
@@ -557,7 +559,12 @@ describe("step links", () => {
       { op: "delete", entity: "materialStep", lineageId: "m1:s2" }
     ]);
     expect(rowChange(m, "step:s1").edited).toBe(true);
-    expect(countChanges(m).edited).toBe(2);
+    // Each use a step starts or stops is a change of its own, as the review tells it.
+    expect(countChanges(m)).toMatchObject({
+      edited: 0,
+      linked: 1,
+      unlinked: 1
+    });
     undoCommand(tool);
     expect(rowChange(m, "step:s1").edited).toBe(false);
   });
@@ -724,7 +731,8 @@ describe("kit points of use", () => {
       ],
       baseValues: { "materialUse:m1:BOLT:s1:quantity": 2 }
     });
-    expect(countChanges(m).edited).toBe(2);
+    // The new quantity edits step 1; the new use is linked at step 2.
+    expect(countChanges(m)).toMatchObject({ edited: 1, linked: 1 });
     expect(rowChange(m, "step:s2").edited).toBe(true);
 
     const remove = run(removeKitUse(m, "step:s1", "material:m1", "BOLT"));

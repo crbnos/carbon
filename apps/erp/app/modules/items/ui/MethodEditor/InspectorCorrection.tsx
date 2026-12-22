@@ -628,6 +628,9 @@ export function StepResultMap({ step }: { step: RowKey }) {
   const NONE = "none";
   const NEW = "new";
   const onPick = (result: StepResult, value: string) => {
+    // The select reports "" when the correction "New correction…" just made
+    // joins its options: no choice of the user's, and it would clear that one.
+    if (!value) return;
     const state = store.getState();
     if (value === NEW) {
       // Named for the step, not the result: other results may send to it too.
@@ -636,19 +639,14 @@ export function StepResultMap({ step }: { step: RowKey }) {
         state.model,
         step ? t`${step} rework` : t`Rework`
       );
-      const key = state.create({
-        entity: "correction",
-        parent: null,
-        fields: {
-          name,
-          description: null,
-          returnTo: "Re-inspect",
-          targetOperation: null,
-          maxAttempts: null,
-          order: nextCorrectionOrder(state.model)
-        }
+      state.createCorrectionFor(row.key, result, {
+        name,
+        description: null,
+        returnTo: "Re-inspect",
+        targetOperation: null,
+        maxAttempts: null,
+        order: nextCorrectionOrder(state.model)
       });
-      if (key) state.setTrigger(row.key, result, key);
       return;
     }
     state.setTrigger(

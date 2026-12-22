@@ -63,6 +63,8 @@ export function MaterialFactsProvider({
   children: ReactNode;
 }) {
   const model = useMethodEditor((s) => s.model);
+  // The model changes in place: `version` reads it again when it does.
+  const version = useMethodEditor((s) => s.version);
   const kitContents = useMethodEditor((s) => s.head.kitContents);
   const childMethods = useMethodEditor((s) => s.head.childMethods);
   const recorded = useMethodEditor((s) => s.head.recorded);
@@ -98,7 +100,16 @@ export function MaterialFactsProvider({
       offOperation: partsOffOperation(model),
       onOpenChild
     };
-  }, [model, kitContents, childMethods, recorded, labels, onOpenChild]);
+    // oxlint-disable-next-line react/exhaustive-deps -- version marks an in-place change of model
+  }, [
+    model,
+    version,
+    kitContents,
+    childMethods,
+    recorded,
+    labels,
+    onOpenChild
+  ]);
   return (
     <MaterialFactsContext.Provider value={value}>
       {children}

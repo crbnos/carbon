@@ -13023,7 +13023,8 @@ function labelOf(
   companyId: RawBuilder<unknown>
 ) {
   if (kind === "items") {
-    return sql`(SELECT jsonb_build_object('readableIdWithRevision', lbl."readableIdWithRevision", 'name', lbl.name, 'unitOfMeasureCode', lbl."unitOfMeasureCode", 'itemTrackingType', lbl."itemTrackingType", 'looseKit', lbl."looseKit")
+    return sql`(SELECT jsonb_build_object('readableIdWithRevision', lbl."readableIdWithRevision", 'name', lbl.name, 'unitOfMeasureCode', lbl."unitOfMeasureCode", 'itemTrackingType', lbl."itemTrackingType", 'looseKit', lbl."looseKit",
+        'makeMethodId', (SELECT amm.id FROM "activeMakeMethods" amm WHERE amm."itemId" = lbl.id AND amm."companyId" = lbl."companyId" LIMIT 1))
       FROM item lbl WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
   }
   if (kind === "supplierProcesses") {
@@ -13364,6 +13365,46 @@ async function readStorageUnitLabels(
     .where("companyId", "=", companyId)
     .execute();
   for (const row of rows) labels.storageUnits[row.id] = row.name;
+}
+
+/**
+ * The labels of the records a draft's changes name. The head's labels cover
+ * only saved rows, so without these a reopened draft shows a line it added as
+ * an empty pick instead of by its item.
+ */
+async function labelMethodChanges(
+  db: Kysely<KyselyDatabase>,
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<MethodLabels> {
+  const labels = emptyMethodLabels();
+  const idsOf = new Map<MethodLabelKind, Set<string>>();
+  const materials: MethodRow[] = [];
+  for (const change of changes) {
+    if (change.op !== "create" && change.op !== "update") continue;
+    const fields = change.fields as Record<string, unknown>;
+    const entity = change.entity as MethodRowEntity;
+    for (const [column, kind] of LABELLED_COLUMNS[entity] ?? []) {
+      const id = fields[column];
+      if (typeof id !== "string" || id === "") continue;
+      const ids = idsOf.get(kind) ?? new Set<string>();
+      ids.add(id);
+      idsOf.set(kind, ids);
+    }
+    if (entity === "material") materials.push(fields as MethodRow);
+  }
+  // One statement per kind of record, whatever the number of changes.
+  await Promise.all([
+    ...[...idsOf].map(async ([kind, ids]) => {
+      const { rows } = await sql<{ id: string; label: unknown }>`
+        SELECT x.id, ${labelOf(kind, sql`x.id`, sql`${companyId}`)} AS label
+        FROM unnest(${[...ids]}::text[]) AS x(id)`.execute(db);
+      const into = labels[kind] as Record<string, unknown>;
+      for (const row of rows) if (row.label !== null) into[row.id] = row.label;
+    }),
+    readStorageUnitLabels(db, materials, companyId, labels)
+  ]);
+  return labels;
 }
 
 type CorrectionTrigger = MethodFlowCorrection["triggers"][number];
@@ -16739,7 +16780,8 @@ export async function getMethodDraft(
           baseRevision: own.baseRevision,
           changes: own.changes.changes,
           baseValues: own.changes.baseValues,
-          updatedAt: own.updatedAt
+          updatedAt: own.updatedAt,
+          labels: await labelMethodChanges(db, own.changes.changes, companyId)
         }
       : null,
     editors: rows
