@@ -114,10 +114,8 @@ export const PARTIAL_ID_TAG_LAYOUT = {
   jobSize: 0.2,
   quantityCaptionY: 2.45,
   quantityY: 2.6,
-  /** The quantity's largest font; a longer line shrinks to `quantityMinSize`. */
+  /** The quantity's largest font; a longer line shrinks until it fits. */
   quantitySize: 0.5,
-  /** "200,000 EA" fits the column from 0.38" down. */
-  quantityMinSize: 0.35,
   batchY: 3.25,
   batchSize: 0.18,
   /** The QR code in the right column, its caption under it. */
@@ -169,22 +167,17 @@ export type PartialIdTagTexts = {
 };
 
 /**
- * The largest font from `max` down to `min`, by 0.01", at which `text` fits
- * `width` uncut. Past `min` it stays `min`, and the text runs on uncut.
+ * The largest font up to `max`, by 0.01", at which `text` fits `width` uncut.
+ * It has no floor: a quantity is never cut, and past its column it would print
+ * over the QR code.
  */
-function fittedFontSize(
-  text: string,
-  width: number,
-  max: number,
-  min: number
-): number {
+function fittedFontSize(text: string, width: number, max: number): number {
   // Whole hundredths, so no step carries float noise into the size.
-  const steps = Math.round((max - min) * 100);
-  for (let step = 0; step < steps; step++) {
-    const size = (Math.round(max * 100) - step) / 100;
+  for (let hundredths = Math.round(max * 100); hundredths > 1; hundredths--) {
+    const size = hundredths / 100;
     if (fitKanbanLabelText(text, width, size) === text) return size;
   }
-  return min;
+  return 0.01;
 }
 
 /**
@@ -237,8 +230,7 @@ export function partialIdTagTexts(
     quantitySize: fittedFontSize(
       quantity,
       layout.columnWidth,
-      layout.quantitySize,
-      layout.quantityMinSize
+      layout.quantitySize
     ),
     batch: item.batchNumber
       ? fitKanbanLabelText(

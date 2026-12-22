@@ -86,11 +86,12 @@ describe("generatePartialIdTagZPL", () => {
 
 describe("the tag's quantity and logo", () => {
   // The column left of the QR code is 2.14" wide, and a character is 0.55 of
-  // the font's height: "200,000 EA" (10 characters) fits at 0.38", not 0.39".
+  // the font's height: "200,000 EA" (10 characters) fits at 0.38", not 0.39",
+  // and "12,345,678.5 EA" (15) at 0.25". Wider, it would print over the code.
   it.each([
     ["500", 0.5, 102],
     ["200,000", 0.38, 77],
-    ["12,345,678.5", 0.35, 71]
+    ["12,345,678.5", 0.25, 51]
   ])(
     "prints the quantity whole, at the largest font that fits the column (%s EA)",
     (quantity, inches, dotsAt203) => {
