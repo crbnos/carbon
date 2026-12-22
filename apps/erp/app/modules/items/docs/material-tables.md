@@ -42,7 +42,7 @@ cd tests && pnpm exec vitest list integration/items/materials-list
 - No audit columns — `materialDimension`, `materialFinish`, `materialGrade` and `materialType` have none, so their writers stamp only `companyId`. Their seed ids are readable words, not generated ids.
 - Generated ID — with `materialGeneratedIds` on, the readable id and name come from the property codes and names once the material has a substance and a form. Until then it keeps its id.
 - Left-behind row — no code deletes a material row when its items go. A create of the same id takes the row over: the insert updates on conflict.
-- `materials` view — one row per material. Its item columns are one item's: the active one with a size, newest first. `revisions` lists every item; `searchText` holds every item's readable id, name, description, MPN and supplier part numbers, joined with `|`.
+- `materials` view — one row per material. Its item columns are one item's: the active one with a size, newest first. `revisions` lists every item; `searchText` holds every item's readable id, name, description, MPN and supplier part numbers, one value per line, so no search word matches across two.
 - Materials list — one row per material. It lists every size and sets the one its other columns describe in bold, exports the bare material ID, and finds the material by any of its sizes.
 
 ## Never

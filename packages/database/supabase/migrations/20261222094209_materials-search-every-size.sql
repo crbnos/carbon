@@ -3,8 +3,9 @@
 -- other size of the material, or for that size's MPN or supplier part number,
 -- found nothing. "searchText" holds the readable ID with revision, name,
 -- description and MPN of every item of the material, and every supplier part
--- number of them. The values are joined with "|", which a search word never
--- contains, so a match never spans two values.
+-- number of them, one value per line. The list search splits a search into
+-- words at whitespace, so a word never holds a line break and a match never
+-- spans two values. (A "|" would not do: a search word can contain one.)
 --
 -- Forked from 20261104063844_item-list-views-lateral.sql, unchanged but for the
 -- "searchText" column appended last and its lateral join. Same leading columns
@@ -110,13 +111,13 @@ LEFT JOIN "itemCost" ic ON ic."itemId" = li.id
 LEFT JOIN "itemSupersession" ss ON ss."itemId" = li.id AND ss."companyId" = li."companyId"
 LEFT JOIN LATERAL (
   SELECT concat_ws(
-    '|',
+    E'\n',
     string_agg(
-      concat_ws('|', i."readableIdWithRevision", i."name", i."description", i."mpn"),
-      '|'
+      concat_ws(E'\n', i."readableIdWithRevision", i."name", i."description", i."mpn"),
+      E'\n'
     ),
     (
-      SELECT string_agg(sp."supplierPartId", '|')
+      SELECT string_agg(sp."supplierPartId", E'\n')
       FROM "supplierPart" sp
       INNER JOIN "item" spi ON spi.id = sp."itemId"
       WHERE spi."readableId" = m."id"

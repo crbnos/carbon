@@ -51,6 +51,23 @@ describe("the materials list search", () => {
     }
   );
 
+  // A size's readable ID ends "…96" and its name starts "Galvanized": no one
+  // value holds "96|Galvanized", so no search word may match across the two.
+  test("does not find the material by text that spans two of its values", async ({
+    as,
+    client,
+    company
+  }) => {
+    await addSheet({ as, company });
+
+    const { data, error } = await getMaterials(client, company.companyId, {
+      search: "96|Galvanized"
+    });
+
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
   test("finds the material by the supplier part number of a size its row does not show", async ({
     as,
     client,
