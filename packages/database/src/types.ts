@@ -120567,6 +120567,24 @@ export type Database = {
         };
         Returns: undefined;
       };
+      sync_check_job_rework_from_stock: {
+        Args: {
+          p_new: Json;
+          p_old: Json;
+          p_operation: string;
+          p_table: string;
+        };
+        Returns: undefined;
+      };
+      sync_check_job_rework_unit: {
+        Args: {
+          p_new: Json;
+          p_old: Json;
+          p_operation: string;
+          p_table: string;
+        };
+        Returns: undefined;
+      };
       sync_check_method_material_self_reference: {
         Args: {
           p_new: Json;

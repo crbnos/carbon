@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261222140718",
+  "schemaVersion": "20261222171503",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-22T14:14:51.409Z",
+  "exportedAt": "2026-12-22T17:19:54.716Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -7212,7 +7212,8 @@
         "receiveToProjectStock",
         "planningGroupId",
         "customerContractLineId",
-        "createdByMrp"
+        "createdByMrp",
+        "reworkFromStock"
       ]
     },
     {
@@ -7548,6 +7549,30 @@
         "jobId",
         "jobOperationId",
         "productionEventId"
+      ]
+    },
+    {
+      "name": "jobReworkUnit",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "itemId",
+        "trackedEntityId",
+        "locationId",
+        "storageUnitId",
+        "quantity",
+        "quantityIssued",
+        "quantityReceived",
+        "quantityScrapped",
+        "issuedUnitCost",
+        "nonConformanceItemId",
+        "salesReturnOrderLineId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
