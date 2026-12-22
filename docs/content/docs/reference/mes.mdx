@@ -150,7 +150,7 @@ Follow a four-unit job from the [MES serial picker to finished stock (PDF)](/scr
 
 On the final operation, **"Log Completed"** records the serial you finished. To put eligible serials into stock while work continues, choose [**"Receive finished units"**](/docs/reference/jobs#receiving-finished-units-before-the-job-completes) in the ERP. An open manual inspection keeps a serial out of the receipt even when issue holds are off.
 
-**"Mark as Done"** on the last operation counts prior receipts toward the completed quantity. If every good unit was already received, finishing the job adds no stock. If the only units left to receive are on hold, wait for Quality's decision.
+**"Mark as Done"** on the last operation counts prior receipts toward the completed quantity. If you received all the good units early, finishing the job adds no stock. In that case, wait for Quality to resolve any open holds on the remaining serials, even if another serial has yet to start.
 
 The ERP **"Complete"** dialog lists held serials with their issue or inspection numbers. If the selection changes, reopen the dialog to review it. After Quality releases an already finished serial, receive it without logging production again. On a completed job, choose **"Reopen"**, then **"Complete"** to receive the additional unit. A replacement serial can fill the outstanding quantity.
 

@@ -47,20 +47,25 @@ export function receiptHasTrackedOutput(tracking?: JobReceiptTracking) {
   );
 }
 
-/** A serial completion is refused when nothing can be received and an open
- * quality issue holds a unit. A unit rejected for good refuses it only while
- * the job has received nothing: after a receipt the job completes at what it
- * received. The database computes the numbers with the receipt's own function
+/** An open issue blocks completion when nothing can be received or the
+ * operator stops at the early receipt total. A permanent rejection blocks
+ * only before the first receipt. The database computes the numbers with
+ * the receipt's own function
  * (util.job_serial_receipt_capacity), so the dialog never re-derives which
  * units count. */
 export function isSerialReceiptBlockedByHolds(
   tracking: Pick<
     JobReceiptTracking,
-    "serialReceiptCapacity" | "quantityReceived"
-  >
+    "serialReceiptCapacity" | "quantityReceived" | "hasEarlySerialReceipt"
+  >,
+  quantityComplete?: number
 ) {
   const capacity = tracking.serialReceiptCapacity;
-  if (!capacity || capacity.receivable > 0) return false;
+  if (!capacity) return false;
+  const atEarlyReceipt =
+    tracking.hasEarlySerialReceipt &&
+    quantityComplete === tracking.quantityReceived;
+  if (capacity.receivable > 0 && !atEarlyReceipt) return false;
   // A page loaded before the capacity carried `openHeld` treats every held
   // unit as open: the refusal it had.
   const openHeld = capacity.openHeld ?? capacity.held;
@@ -315,7 +320,11 @@ export function getTrackedReceiptQuantity(
     };
   }
   const heldUnitIds = new Set(
-    trackedEntities.filter((unit) => unit.held).map((unit) => unit.id)
+    trackedEntities
+      .filter(
+        (unit) => unit.held || (tracking.hasEarlySerialReceipt && unit.inRework)
+      )
+      .map((unit) => unit.id)
   );
   const eligible = trackedEntities.filter((unit) => !heldUnitIds.has(unit.id));
   const receivedEntityIds = new Set(receipts.trackedEntityIds);

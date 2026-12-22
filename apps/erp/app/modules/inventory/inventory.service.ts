@@ -25473,6 +25473,9 @@ export async function postShipment(
                   .where("companyId", "=", companyId)
                   .where("documentType", "=", "Sales Shipment")
                   .where("documentId", "=", shipmentId)
+                  // Stock corrections share this document ID. Their adjustment
+                  // entries stand on their own when the sale is reversed.
+                  .where("itemLedgerType", "=", "Sale")
                   .where("itemId", "in", [
                     ...new Set(itemLedgerInserts.map((row) => row.itemId))
                   ])
