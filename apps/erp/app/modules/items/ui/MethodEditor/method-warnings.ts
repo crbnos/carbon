@@ -113,9 +113,15 @@ export function methodWarnings(
   }
   for (const correction of corrections) {
     if (!reached.has(correction)) push("unreachable-correction", correction);
-    // A job refuses to start a correction with nothing to run.
+    // A job refuses to start a correction with nothing to run: one that
+    // continues, with no operations of its own.
+    const row = model.rows.get(correction);
     const own = model.children.get(groupKey(correction, "operation")) ?? [];
-    if (!own.some((op) => !isGone(model, op)))
+    if (
+      row &&
+      rowValues(row, model.edits.get(correction)).returnTo === "Continue" &&
+      !own.some((op) => !isGone(model, op))
+    )
       push("correction-no-operations", correction);
   }
 

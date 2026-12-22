@@ -241,7 +241,58 @@ test("a correction that goes back to an operation after the one that found the p
   ).toEqual([]);
 });
 
-test("a result whose correction has no operations suggests none, as the correction cannot start", async ({
+/** The correction keeps its return rule but has no operations of its own. */
+const emptyCorrection = (
+  f: Company,
+  correction: string,
+  returnTo: "Earlier Operation" | "Continue"
+) =>
+  f.db
+    .updateTable("jobCorrection")
+    .set({
+      returnTo,
+      targetJobOperationId: returnTo === "Continue" ? null : `${f.prefix}-op2`,
+      definition: { version: 1, operations: [], materials: [] }
+    })
+    .where("id", "=", correction)
+    .execute();
+
+test("an Earlier Operation correction with no operations of its own runs copies of Op 2 and Op 3, the first at once", async ({
+  company,
+  db
+}) => {
+  const job = await fourOperationJob(company, "op2");
+  await emptyCorrection(company, job.correction, "Earlier Operation");
+
+  const result = await correctAtOp3(company, job);
+
+  const added = await db
+    .selectFrom("jobOperation")
+    .select(["id", "description", "status"])
+    .where("reworkId", "=", result.reworkId)
+    .orderBy("order", "asc")
+    .execute();
+  expect(added.map((op) => [op.description, op.status])).toEqual([
+    ["Op 2", "Ready"],
+    ["Op 3", "Waiting"]
+  ]);
+  const [op2Copy, op3Copy] = added.map((op) => op.id);
+  const edges = await db
+    .selectFrom("jobOperationDependency")
+    .select(["operationId", "dependsOnId"])
+    .where("jobId", "=", job.jobId)
+    .where("operationId", "in", [op2Copy!, op3Copy!, job.op4])
+    .execute();
+  expect(edges).toEqual(
+    expect.arrayContaining([
+      { operationId: op3Copy, dependsOnId: op2Copy },
+      { operationId: job.op4, dependsOnId: op3Copy }
+    ])
+  );
+  expect(edges.filter((e) => e.operationId === op2Copy)).toEqual([]);
+});
+
+test("a correction that continues with no operations of its own would run nothing: it is refused, and a result is not offered it", async ({
   company: f
 }) => {
   const job = await fourOperationJob(f, "op2");
@@ -252,16 +303,17 @@ test("a result whose correction has no operations suggests none, as the correcti
       value: "Fail",
       companyId: f.companyId
     });
+
+  await emptyCorrection(f, job.correction, "Earlier Operation");
   expect(await suggest()).toMatchObject({
     suggestedJobCorrectionId: job.correction
   });
 
-  await f.db
-    .updateTable("jobCorrection")
-    .set({ definition: { version: 1, operations: [], materials: [] } })
-    .where("id", "=", job.correction)
-    .execute();
+  await emptyCorrection(f, job.correction, "Continue");
   expect(await suggest()).toBeNull();
+  await expect(correctAtOp3(f, job)).rejects.toThrow(
+    "The correction has no operations"
+  );
 });
 
 test("a correction whose earlier operation is gone is refused", async ({

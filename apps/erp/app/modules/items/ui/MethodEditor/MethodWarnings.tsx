@@ -99,7 +99,7 @@ export function useWarningText(): (
       case "unlimited-reinspect":
         return t`This correction re-inspects with no attempt limit.`;
       case "correction-no-operations":
-        return t`This correction has no operations, so a job cannot start it.`;
+        return t`This correction continues with no operations, so it has nothing to run.`;
       case "unlimited-return":
         return t`This correction goes back to an earlier operation with no attempt limit.`;
       case "no-return-target":

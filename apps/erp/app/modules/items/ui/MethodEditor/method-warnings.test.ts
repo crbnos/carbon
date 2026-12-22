@@ -6,7 +6,13 @@ import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
 import { flowInputOf } from "./flow-input";
 import { mentionedItemIds, methodWarnings } from "./method-warnings";
-import { buildModel, createRow, rowKey, setTrigger } from "./state/model";
+import {
+  buildModel,
+  createRow,
+  rowKey,
+  setFields,
+  setTrigger
+} from "./state/model";
 
 const row = (id: string, values: Record<string, unknown>) => ({
   id,
@@ -375,13 +381,19 @@ describe("correction warnings", () => {
     expect(warn()).toEqual([]);
   });
 
-  it("names a correction with no operations of its own, which a job cannot start", () => {
+  it("names a correction that continues with no operations of its own, as it has nothing to run", () => {
     const d = withCorrection();
     const model = buildModel(d);
     const warn = () =>
       methodWarnings(model, d, flowInputOf(model, d))
         .filter((w) => w.code === "correction-no-operations")
         .map((w) => w.target);
+    expect(warn()).toEqual(["correction:mcor_a"]);
+    // Re-inspect runs a copy of the inspecting operation: it has work to do.
+    const key = rowKey("correction", "mcor_a");
+    setFields(model, key, { returnTo: "Re-inspect" });
+    expect(warn()).toEqual([]);
+    setFields(model, key, { returnTo: "Continue" });
     expect(warn()).toEqual(["correction:mcor_a"]);
     createRow(
       model,

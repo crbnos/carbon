@@ -407,9 +407,11 @@ export async function getCorrectionSuggestion(
       .single()
   ]);
   if (corrections.error || jobMakeMethod.error) return null;
-  // A correction with no operations cannot start (`triggerCorrection` refuses
-  // it): it is not offered, and the record closes as for an unmapped result.
+  // A correction that continues with no operations would run nothing, and
+  // `triggerCorrection` refuses it: it is not offered, and the record closes
+  // as for an unmapped result. Re-inspect and Earlier Operation run copies.
   const startable = corrections.data.filter((correction) => {
+    if (correction.returnTo !== "Continue") return true;
     const definition = correction.definition as {
       operations?: unknown[];
     } | null;

@@ -32362,7 +32362,13 @@ export async function triggerCorrection(
 
   const definition =
     correction.definition as unknown as JobCorrectionDefinition;
-  if (definition?.version !== 1 || definition.operations.length === 0) {
+  // A correction must run something: its own operations, or the copies it
+  // sends the unit back through (Re-inspect, Earlier Operation). Only one that
+  // continues with no operations would add nothing.
+  if (
+    definition?.version !== 1 ||
+    (definition.operations.length === 0 && correction.returnTo === "Continue")
+  ) {
     throw new ValidationError({
       message: "The correction has no operations"
     });
@@ -32538,6 +32544,8 @@ async function copyOperationsForCorrection(
     orders: number[];
     quantity: number;
     reworkId: string;
+    /** The first copy waits for nothing: the correction has no operations. */
+    firstReady: boolean;
     companyId: string;
     userId: string;
   }
@@ -32593,7 +32601,10 @@ async function copyOperationsForCorrection(
         companyId,
         createdBy: userId,
         reworkId: args.reworkId,
-        status: "Waiting" as const,
+        status:
+          i === 0 && args.firstReady
+            ? ("Ready" as const)
+            : ("Waiting" as const),
         customFields: source.customFields
       }))
     )
@@ -32850,11 +32861,15 @@ async function insertCorrectionOperations(
     createdBy: userId,
     customFields: {}
   }));
-  const inserted = await trx
-    .insertInto("jobOperation")
-    .values(correctionInserts)
-    .returning(["id"])
-    .execute();
+  // A correction that only sends the unit back has no operations of its own.
+  const inserted =
+    correctionInserts.length > 0
+      ? await trx
+          .insertInto("jobOperation")
+          .values(correctionInserts)
+          .returning(["id"])
+          .execute()
+      : [];
   const correctionOperationIds = inserted.map((row) => row.id);
   const operationIdByKey = new Map(
     definition.operations.map((entry, i) => [
@@ -32929,6 +32944,7 @@ async function insertCorrectionOperations(
     ),
     quantity: input.quantity,
     reworkId: rework!.id,
+    firstReady: correctionInserts.length === 0,
     companyId,
     userId
   });
