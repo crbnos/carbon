@@ -1,4 +1,9 @@
--- Forked from 20261221191749_job-receipt-holds-and-cost.sql.
+-- A company can leave the outstanding units' share of WIP on an open job.
+-- Existing companies and ordinary job completions keep the full transfer.
+ALTER TABLE public."companySettings"
+  ADD COLUMN IF NOT EXISTS "proportionalJobReceiptCost" boolean NOT NULL DEFAULT false;
+
+-- Forked from 20261222161000_partial-job-receipt.sql.
 CREATE OR REPLACE FUNCTION util.receive_job_output(p_job_id text, p_quantity_complete numeric, p_storage_unit_id text, p_location_id text, p_company_id text, p_user_id text, p_worked_unit_ids text[], p_complete_job boolean DEFAULT true)
  RETURNS void
  LANGUAGE plpgsql
@@ -15,6 +20,7 @@ DECLARE
   v_prior_quantity_received NUMERIC;
   v_unreceived_plan NUMERIC;
   v_quantity_received_to_inventory NUMERIC;
+  v_hold_units BOOLEAN := false;
   v_unidentified_prior NUMERIC;
   v_prior_other_units INTEGER;
   v_anonymous_quantity NUMERIC;
@@ -193,23 +199,13 @@ BEGIN
         AND su."locationId" = v_job_location_id
       WHERE j.id = p_job_id
         AND j."companyId" = p_company_id;
-    END IF;
-  END IF;
-
-  -- Both the preview and the API can supply an explicit destination. Check
-  -- that pair too, and keep the bin at this location through the stock write.
-  IF p_location_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM "location" WHERE id = p_location_id AND "companyId" = p_company_id
-  ) THEN
-    RAISE EXCEPTION 'The receiving location does not belong to this company';
-  END IF;
-  IF p_storage_unit_id IS NOT NULL THEN
-    PERFORM 1 FROM "storageUnit"
-    WHERE id = p_storage_unit_id
-      AND "companyId" = p_company_id
-      AND "locationId" = p_location_id
-    FOR SHARE;
-    IF NOT FOUND THEN
+    ELSIF NOT EXISTS (
+      SELECT 1
+      FROM "storageUnit"
+      WHERE id = p_storage_unit_id
+        AND "companyId" = p_company_id
+        AND "locationId" = v_job_location_id
+    ) THEN
       RAISE EXCEPTION 'Storage unit % is not at the location of job %', p_storage_unit_id, v_job_id_readable;
     END IF;
   END IF;
@@ -266,8 +262,9 @@ BEGIN
   END IF;
 
   -- Delta for this completion: drives the itemLedger/costLedger quantities and
-  -- the WIP-discharge journal. The job stores the cumulative quantity so a
-  -- later receipt can take just the remaining units.
+  -- the WIP-discharge journal. The job column itself stores the CUMULATIVE
+  -- quantity (get_inventory_quantities computes on-production supply as
+  -- production + scrap - received - shipped, which requires cumulative).
   v_quantity_received_to_inventory := p_quantity_complete - COALESCE(v_prior_quantity_received, 0);
 
   -- Fetch jobMakeMethod for the top-level (no parentMaterialId)
@@ -302,45 +299,39 @@ BEGIN
     IF v_job_make_method."requiresBatchTracking" THEN
       RAISE EXCEPTION 'Early receipt is not supported for batch-tracked jobs. Complete the job instead.';
     END IF;
-    -- Old details edits could leave the root method attached to a previous
-    -- item. Its tracking flags decide whether the ledger names a serial.
-    IF v_item_tracking_type IS NULL
-       OR v_job_make_method."companyId" IS DISTINCT FROM p_company_id
-       OR v_job_make_method."itemId" IS DISTINCT FROM v_item_id
-       OR v_job_make_method."requiresSerialTracking" IS DISTINCT FROM (v_item_tracking_type = 'Serial')
-       OR v_job_make_method."requiresBatchTracking" IS DISTINCT FROM (v_item_tracking_type = 'Batch') THEN
-      RAISE EXCEPTION 'The job method and its tracking must match the finished item before receipt.';
-    END IF;
   END IF;
 
   -- A completion receives eligible serials only. Closing an issue releases
   -- an accepted serial. Scrap and Return to Supplier exclude that serial
-  -- from subsequent receipts even when issue holds are disabled. Finishing an
+  -- from subsequent receipts while the company uses quality holds. Finishing an
   -- operation by hand, the ERP's Complete and a batch completion name no unit,
   -- so this is where a unit on hold is kept out of stock.
   IF v_job_make_method."requiresSerialTracking" THEN
-    -- Creation and disposition of a manual inspection lock the units too.
-    -- Wait first, then read both kinds of hold in one fresh snapshot.
-    PERFORM te.id FROM "trackedEntity" te
-    WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id
-    ORDER BY te.id FOR UPDATE;
+    SELECT COALESCE(cs."holdUnitsWithOpenIssues", false)
+    INTO v_hold_units
+    FROM "companySettings" cs
+    WHERE cs.id = p_company_id;
+    v_hold_units := COALESCE(v_hold_units, false);
 
-    IF NOT p_complete_job AND EXISTS (
-      SELECT 1 FROM "trackedEntity" te
+    IF v_hold_units OR p_worked_unit_ids IS NOT NULL THEN
+      -- Quality's disposition posting locks the affected units. Wait for any
+      -- such posting, then read issue state in a new statement. Keep the ids
+      -- from that snapshot for the cap, seed splitting and both receipt paths.
+      PERFORM te.id FROM "trackedEntity" te
       WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id
-        AND te.status <> 'Scrapped' AND te."itemId" IS DISTINCT FROM v_item_id
-    ) THEN
-      RAISE EXCEPTION 'The job serials must belong to the finished item before receipt.';
-    END IF;
+      ORDER BY te.id FOR UPDATE;
 
-    SELECT COALESCE(array_agg(DISTINCT te.id), '{}'),
-           COALESCE(array_agg(DISTINCT te.id) FILTER (WHERE h."isOpen"), '{}')
-    INTO v_blocked_unit_ids, v_open_held_unit_ids
-    FROM "trackedEntity" te JOIN util.job_receipt_holds h
-      ON h."trackedEntityId" = te.id AND h."companyId" = te."companyId"
-    WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id;
+      v_blocked_unit_ids := ARRAY(
+        SELECT DISTINCT te.id FROM "trackedEntity" te JOIN "unitQualityHold" h
+          ON h."trackedEntityId" = te.id AND h."companyId" = te."companyId"
+        WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id
+      );
+      v_open_held_unit_ids := ARRAY(
+        SELECT DISTINCT h."trackedEntityId" FROM "unitQualityHold" h
+        WHERE h."companyId" = p_company_id AND h."trackedEntityId" = ANY(v_blocked_unit_ids)
+          AND h.status <> 'Closed'
+      );
 
-    IF cardinality(v_blocked_unit_ids) > 0 OR p_worked_unit_ids IS NOT NULL THEN
       IF p_worked_unit_ids IS NOT NULL THEN
         -- A multi-unit receipt on a seed identifies one row. Its remaining
         -- quantity has already been received, but cannot be tied to a serial.
@@ -686,12 +677,6 @@ BEGIN
      AND v_asset_target IS NULL
      AND NOT v_consume_to_project
      AND v_quantity_received_to_inventory > 0 THEN
-  -- Serialize Average receipts with other stock postings before changing
-  -- on-hand. The later weighted average must include the prior poster's value.
-  PERFORM 1 FROM "itemCost"
-  WHERE "itemId" = v_item_id AND "companyId" = p_company_id AND "costingMethod" = 'Average'
-  FOR UPDATE;
-
   -- One stripe for every job but a grouped one: the output project (Receive
   -- to project stock) or common stock, with the whole delta.
   v_stripe_project_ids := ARRAY[v_output_project_id]::TEXT[];
@@ -1452,7 +1437,11 @@ BEGIN
 
   -- A negative balance (a returned outside processing receipt) is not moved
   -- to finished goods; it stays in WIP for the close.
-  v_accumulated_wip_cost := GREATEST(job_wip_balance(p_job_id, p_company_id), 0);
+  v_accumulated_wip_cost := job_wip_balance(p_job_id, p_company_id);
+
+  IF v_accumulated_wip_cost <= 0 THEN
+    RETURN;
+  END IF;
 
   -- A stocked re-completion at the quantity already received has no units to
   -- carry this cost. The catch-up WIP above stays in WIP and is discharged with
@@ -1471,82 +1460,6 @@ BEGIN
     v_accumulated_wip_cost := ROUND(
       v_accumulated_wip_cost * v_quantity_received_to_inventory / v_unreceived_plan, 5
     );
-  END IF;
-
-  -- A previous receipt may have taken all the WIP. Even at zero cost, new
-  -- stock needs its own layer for FIFO relief and its weight in Average.
-  -- One Output layer per stripe of the receipt rows above, each at the job's
-  -- unit cost; the last stripe takes the rounding rest. The unit cost already
-  -- carries the scrap cost, so scrap spreads over the stripes by quantity.
-  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
-    v_layer_cost_left := v_accumulated_wip_cost;
-    FOR v_stripe_index IN 1..array_length(v_stripe_project_ids, 1) LOOP
-      v_layer_cost := CASE
-        WHEN v_stripe_index = array_length(v_stripe_project_ids, 1) THEN v_layer_cost_left
-        ELSE ROUND(v_accumulated_wip_cost * v_stripe_quantities[v_stripe_index] / v_quantity_received_to_inventory, 5)
-      END;
-      v_layer_cost_left := v_layer_cost_left - v_layer_cost;
-
-      INSERT INTO "costLedger" (
-        "postingDate", "itemLedgerType", "costLedgerType", adjustment,
-        "documentType", "documentId", "itemId",
-        quantity, cost, "remainingQuantity", "projectId", "companyId"
-      ) VALUES (
-        v_company_today, 'Output', 'Direct Cost', false,
-        'Job Receipt', p_job_id, v_item_id,
-        v_stripe_quantities[v_stripe_index], v_layer_cost,
-        -- Units issued before the receipt are already gone: only the rest can
-        -- still be consumed from this layer.
-        v_stripe_quantities[v_stripe_index] - COALESCE(v_stripe_issued_units[v_stripe_index], 0),
-        v_stripe_project_ids[v_stripe_index], p_company_id
-      );
-    END LOOP;
-  END IF;
-
-  -- Update item cost
-  SELECT "costingMethod", "unitCost", "itemPostingGroupId"
-  INTO v_costing_method, v_existing_unit_cost, v_item_posting_group_id
-  FROM "itemCost"
-  WHERE "itemId" = v_item_id
-    AND "companyId" = p_company_id;
-
-  -- Update itemCost.unitCost (skipped for Non-Inventory: a service has no
-  -- stocked unit cost; the read above still feeds the dimension inserts below)
-  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
-    v_new_per_unit_cost := v_accumulated_wip_cost / v_quantity_received_to_inventory;
-
-    IF v_costing_method = 'Average' THEN
-      SELECT COALESCE(SUM(quantity), 0)
-      INTO v_total_qty_on_hand
-      FROM "itemLedger"
-      WHERE "itemId" = v_item_id
-        AND "companyId" = p_company_id;
-
-      -- A prior issue can put on-hand below zero. Only actual stock carries
-      -- the old average, as in movingAverageUnitCost.
-      v_prior_qty := GREATEST(v_total_qty_on_hand - v_quantity_received_to_inventory, 0);
-      v_prior_value := v_prior_qty * COALESCE(v_existing_unit_cost, 0);
-
-      IF v_total_qty_on_hand > 0 THEN
-        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost)
-          / (v_prior_qty + v_quantity_received_to_inventory);
-        UPDATE "itemCost"
-        SET "unitCost" = v_new_unit_cost
-        WHERE "itemId" = v_item_id
-          AND "companyId" = p_company_id;
-      END IF;
-
-    ELSIF v_costing_method IN ('FIFO', 'LIFO') THEN
-      UPDATE "itemCost"
-      SET "unitCost" = v_new_per_unit_cost
-      WHERE "itemId" = v_item_id
-        AND "companyId" = p_company_id;
-    END IF;
-  END IF;
-
-  -- There is no WIP journal or capitalization to post at zero value.
-  IF v_accumulated_wip_cost = 0 THEN
-    RETURN;
   END IF;
 
   -- Make to Asset: the swept WIP lands on the target class's asset account as
@@ -1650,6 +1563,74 @@ BEGIN
 
   v_jl_ids := v_jl_ids || v_labor_jl_id;
 
+  -- Write costLedger entry for finished good (skipped for Non-Inventory: no
+  -- output layer exists for a service — its cost went straight to COGS above)
+  -- One Output layer per stripe of the receipt rows above, each at the job's
+  -- unit cost; the last stripe takes the rounding rest. The unit cost already
+  -- carries the scrap cost, so scrap spreads over the stripes by quantity.
+  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
+    v_layer_cost_left := v_accumulated_wip_cost;
+    FOR v_stripe_index IN 1..array_length(v_stripe_project_ids, 1) LOOP
+      v_layer_cost := CASE
+        WHEN v_stripe_index = array_length(v_stripe_project_ids, 1) THEN v_layer_cost_left
+        ELSE ROUND(v_accumulated_wip_cost * v_stripe_quantities[v_stripe_index] / v_quantity_received_to_inventory, 5)
+      END;
+      v_layer_cost_left := v_layer_cost_left - v_layer_cost;
+
+      INSERT INTO "costLedger" (
+        "postingDate", "itemLedgerType", "costLedgerType", adjustment,
+        "documentType", "documentId", "itemId",
+        quantity, cost, "remainingQuantity", "projectId", "companyId"
+      ) VALUES (
+        v_company_today, 'Output', 'Direct Cost', false,
+        'Job Receipt', p_job_id, v_item_id,
+        v_stripe_quantities[v_stripe_index], v_layer_cost,
+        -- Units issued before the receipt are already gone: only the rest can
+        -- still be consumed from this layer.
+        v_stripe_quantities[v_stripe_index] - COALESCE(v_stripe_issued_units[v_stripe_index], 0),
+        v_stripe_project_ids[v_stripe_index], p_company_id
+      );
+    END LOOP;
+  END IF;
+
+  -- Update item cost
+  SELECT "costingMethod", "unitCost", "itemPostingGroupId"
+  INTO v_costing_method, v_existing_unit_cost, v_item_posting_group_id
+  FROM "itemCost"
+  WHERE "itemId" = v_item_id
+    AND "companyId" = p_company_id;
+
+  -- Update itemCost.unitCost (skipped for Non-Inventory: a service has no
+  -- stocked unit cost; the read above still feeds the dimension inserts below)
+  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
+    v_new_per_unit_cost := v_accumulated_wip_cost / v_quantity_received_to_inventory;
+
+    IF v_costing_method = 'Average' THEN
+      SELECT COALESCE(SUM(quantity), 0)
+      INTO v_total_qty_on_hand
+      FROM "itemLedger"
+      WHERE "itemId" = v_item_id
+        AND "companyId" = p_company_id;
+
+      v_prior_qty := v_total_qty_on_hand - v_quantity_received_to_inventory;
+      v_prior_value := v_prior_qty * COALESCE(v_existing_unit_cost, 0);
+
+      IF v_total_qty_on_hand > 0 THEN
+        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost) / v_total_qty_on_hand;
+        UPDATE "itemCost"
+        SET "unitCost" = v_new_unit_cost
+        WHERE "itemId" = v_item_id
+          AND "companyId" = p_company_id;
+      END IF;
+
+    ELSIF v_costing_method IN ('FIFO', 'LIFO') THEN
+      UPDATE "itemCost"
+      SET "unitCost" = v_new_per_unit_cost
+      WHERE "itemId" = v_item_id
+        AND "companyId" = p_company_id;
+    END IF;
+  END IF;
+
   -- Make to Asset: price the assets created above from the swept WIP and link
   -- their transfers to the journal. A Construction in Progress target takes the
   -- whole cost as one CIP cost row and one transfer.
@@ -1747,3 +1728,5 @@ BEGIN
   END IF;
 END;
 $function$;
+
+NOTIFY pgrst, 'reload schema';

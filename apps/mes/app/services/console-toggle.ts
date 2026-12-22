@@ -18,7 +18,7 @@ export const forgetTerminal = {
 } as const;
 
 /** Why console mode may not be turned on. */
-export type EnterConsoleRefusal = "otherTerminal" | "noPin";
+export type EnterConsoleRefusal = "otherTerminal";
 
 /** Why console mode may not be left. */
 export type LeaveConsoleRefusal = "notStation";
@@ -32,28 +32,26 @@ export type ConsoleToggleRefusal =
 /** What console.toggle answers for each refusal, as it answers a wrong PIN. */
 export const CONSOLE_TOGGLE_REFUSALS: Record<ConsoleToggleRefusal, string> = {
   otherTerminal: "This browser is a console terminal for another company.",
-  noPin: "Set your console PIN in the ERP before you turn on console mode.",
   notStation: "Pin in as the station account to leave console mode.",
   notEnabled: "Console mode is not turned on for this company."
 };
 
 /**
  * Why this browser may not become a terminal (`null` when it may), once
- * `authorize` passed `consoleTogglePermission`. The station's own PIN is the
- * only way back out, and a browser is one company's terminal at a time.
+ * `authorize` passed `consoleTogglePermission`. A browser is one company's
+ * terminal at a time. A station with no console PIN may enter: it leaves by
+ * `forgetTerminal`, which ends its session, so nobody at the terminal becomes it.
  */
 export function enterConsoleRefusal({
   companyId,
-  terminalOf,
-  stationHasPin
+  terminalOf
 }: {
   companyId: string;
   /** The company this browser is already a terminal of (the device cookie), or `null`. */
   terminalOf: string | null;
-  stationHasPin: boolean;
 }): EnterConsoleRefusal | null {
   if (terminalOf !== null && terminalOf !== companyId) return "otherTerminal";
-  return stationHasPin ? null : "noPin";
+  return null;
 }
 
 /**

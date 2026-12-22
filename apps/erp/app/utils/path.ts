@@ -1789,6 +1789,8 @@ export const path = {
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
     jobProductionQuantities: (id: string) =>
       generatePath(`${x}/job/${id}/quantities`),
+    jobUnitTraceability: (jobId: string, trackedEntityId: string) =>
+      generatePath(`${x}/job/${jobId}/unit/${trackedEntityId}`),
     jobProductionRecord: (id: string) => generatePath(`${x}/job/${id}/record`),
     jobRecalculate: (id: string) => generatePath(`${x}/job/${id}/recalculate`),
     jobReceive: (id: string) => generatePath(`${x}/job/${id}/receive`),
@@ -2835,6 +2837,7 @@ export const path = {
     pauseReason: (id: string) =>
       generatePath(`${x}/production/pause-reasons/${id}`),
     pauseReasons: `${x}/production/pause-reasons`,
+    scrapApprovals: `${x}/production/scrap-approvals`,
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),
     scrapReasons: `${x}/production/scrap-reasons`,

@@ -40,7 +40,9 @@ const RAMP_SETTINGS_PATHS = [
   "pullBills",
   "pullReimbursements",
   "pushPurchaseOrders",
-  "pushInvoices"
+  "pushInvoices",
+  "codeBillsFromInvoice",
+  "billDefaultCoding"
 ] as const;
 
 type RampSettingsPath = (typeof RAMP_SETTINGS_PATHS)[number];
@@ -341,6 +343,9 @@ const RAMP_ENVIRONMENT_STATE = {
     // The entity filter names an entity of the old environment; convergence
     // refuses an id the new one does not have.
     "entityId",
+    // Names an option of the old environment's accounting fields. Ramp
+    // refuses a whole bill that selects an option it does not know.
+    "billDefaultCoding",
     "cursors",
     "accountingConnectionProvider",
     "grantedScopes"

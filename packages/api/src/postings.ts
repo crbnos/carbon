@@ -142,7 +142,11 @@ export const issueInput = z.discriminatedUnion("type", [
     materialId: z.string(),
     parentTrackedEntityId: z.string(),
     scrapReasonId: z.string(),
-    makeReplacement: z.boolean().optional()
+    makeReplacement: z.boolean().optional(),
+    // The quantity a scrap approval valued: the posting refuses (409) an
+    // entity whose quantity is no longer this. Left out, it scraps whatever
+    // the entity holds.
+    expectedQuantity: z.number().optional()
   }),
   // Scrap parts at an operation (a material's own part, parts inside a kit,
   // or the serials and batches used) and have them replaced. Retried with the

@@ -10,12 +10,14 @@ import { flash } from "@carbon/auth/session.server";
 import {
   holdsGate,
   type PageGate,
+  Permissions,
   refusalReason,
-  userActor,
-  Permissions
+  userActor
 } from "@carbon/database/access";
+import { describeCause } from "@carbon/database/error-reason";
 import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
+import { hasEnabledScrapRule } from "@carbon/ee/approvals/scrap.server";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -23,7 +25,8 @@ import { getDatabaseClient } from "#/services/database.server";
 import { erpPosting } from "#/services/erp";
 import {
   correctionIdOfTarget,
-  inspectionDispositionValidator
+  inspectionDispositionValidator,
+  scrapApproverValidator
 } from "#/services/models";
 import {
   abilityBlockRefusal,
@@ -39,6 +42,7 @@ import {
   postBulkCompletion,
   postSerialCompletions
 } from "#/services/quality.server";
+import { postScrapWithApproval } from "#/services/scrap-approval.server";
 import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
@@ -53,10 +57,8 @@ import { reworkGate } from "#/utils/rework";
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, permissions, role } = await authorize(
-    request,
-    Permissions.Quality.Inspections.Edit
-  );
+  const { client, companyId, userId, sessionUserId, permissions, role } =
+    await authorize(request, Permissions.Quality.Inspections.Edit);
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -67,6 +69,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (validation.error) {
     return validationError(validation.error);
   }
+  const approver = await validator(scrapApproverValidator).validate(formData);
   const {
     decision,
     operationId,
@@ -300,86 +303,157 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return fail(backflushCheck.error, backflushCheck.message!);
   }
 
-  // ---------------------------------------------------------------
-  // 2. Close the lot FIRST — the one-shot requireOpen update is the
-  //    serialization point; a concurrent second POST dies here before
-  //    any posting can re-run.
-  // ---------------------------------------------------------------
-  const dispositionResult = await dispositionInspection(getDatabaseClient(), {
-    id,
-    decision,
-    companyId,
-    dispositionedBy: userId,
-    serialAcceptance: acceptedUnitIds
-      ? { acceptedUnitIds, failedUnitIds: [...failedEntityIds] }
-      : undefined,
-    requireSource: "Job Operation",
-    requireOpen: true
-  });
-  if (dispositionResult.error) {
-    return fail(dispositionResult.error, "Failed to disposition lot");
-  }
-
-  // ---------------------------------------------------------------
-  // 3. Physical postings. Failures past this point leave the lot
-  //    closed with partial postings — surfaced loudly; the ERP's
-  //    productionQuantity records (and their links) self-heal the
-  //    arithmetic for whatever is re-posted manually.
-  // ---------------------------------------------------------------
-  const warnings: string[] = [];
-
-  if (completionQuantity > 0) {
-    if (state.requiresSerialTracking) {
-      const completions = await postSerialCompletions(serviceRole, {
-        candidates: completionCandidates,
-        jobOperationId: state.jobOperationId,
-        jobMakeMethodId: state.operation.jobMakeMethodId,
-        workCenterId: state.operation.workCenterId,
-        inspectionId: id,
-        eventIds,
-        client,
-        companyId,
-        userId
-      });
-      if (completions.error) {
-        return fail(
-          completions.error,
-          `Lot dispositioned, but completing units failed after ${completions.completed} of ${completionQuantity}`
-        );
-      }
-    } else {
-      const completion = await postBulkCompletion(serviceRole, client, state, {
-        quantity: completionQuantity,
-        eventIds,
-        companyId,
-        userId
-      });
-      if (completion.error) {
-        return fail(
-          completion.error,
-          `Lot dispositioned, but ${completion.message ?? "completing units failed"}`
-        );
-      }
-    }
-  }
-
+  // While a scrap rule is on, the database refuses a Scrap row from an API
+  // role. The row then goes in as the system, and the production permission
+  // its policy asks is checked here, before the lot closes. With no rule it is
+  // the caller's own write.
+  let scrapRuled = false;
   if (scrapping) {
-    const scrapResult = await insertScrapQuantity(client, {
-      jobOperationId: state.jobOperationId,
-      quantity: scrapTotal,
-      scrapReasonId,
-      inspectionId: id,
-      ...eventIds,
-      companyId,
-      createdBy: userId
-    });
-    if (scrapResult.error) {
+    try {
+      scrapRuled = await hasEnabledScrapRule(serviceRole, companyId);
+    } catch (err) {
       return fail(
-        scrapResult.error,
-        "Lot dispositioned, but recording scrap failed"
+        err,
+        "Could not check whether this scrap needs approval. Try again."
       );
     }
+  }
+  if (
+    scrapRuled &&
+    !holdsGate(permissions, Permissions.Production.Jobs.Create, companyId)
+  ) {
+    return fail(null, "You do not have permission to record scrap");
+  }
+  // A 4xx means no scrap row exists and removes the approval record; any other
+  // status may have committed, so the record stays unconfirmed. The cause's
+  // reason rides along, so the toast's second line still says why.
+  const refused = (cause: unknown, message: string, status = 422) => ({
+    data: null,
+    error: { message, status, cause, reason: describeCause(cause) ?? undefined }
+  });
 
+  // The close and every posting up to the scrap row, which an approval rule
+  // puts an approver's PIN in front of: a closed lot cannot ask again.
+  const closeAndPost = async () => {
+    // -------------------------------------------------------------
+    // 2. Close the lot FIRST — the one-shot requireOpen update is the
+    //    serialization point; a concurrent second POST dies here before
+    //    any posting can re-run.
+    // -------------------------------------------------------------
+    const dispositionResult = await dispositionInspection(getDatabaseClient(), {
+      id,
+      decision,
+      companyId,
+      dispositionedBy: userId,
+      serialAcceptance: acceptedUnitIds
+        ? { acceptedUnitIds, failedUnitIds: [...failedEntityIds] }
+        : undefined,
+      requireSource: "Job Operation",
+      requireOpen: true
+    });
+    if (dispositionResult.error) {
+      // The engine's refusal names the rule, for the operator and the
+      // approver who signed for the scrap.
+      return refused(dispositionResult.error, dispositionResult.error.message);
+    }
+
+    // -------------------------------------------------------------
+    // 3. Physical postings. Failures past this point leave the lot
+    //    closed with partial postings — surfaced loudly; the ERP's
+    //    productionQuantity records (and their links) self-heal the
+    //    arithmetic for whatever is re-posted manually.
+    // -------------------------------------------------------------
+    if (completionQuantity > 0) {
+      if (state.requiresSerialTracking) {
+        const completions = await postSerialCompletions(serviceRole, {
+          candidates: completionCandidates,
+          jobOperationId: state.jobOperationId,
+          jobMakeMethodId: state.operation.jobMakeMethodId,
+          workCenterId: state.operation.workCenterId,
+          inspectionId: id,
+          eventIds,
+          client,
+          companyId,
+          userId
+        });
+        if (completions.error) {
+          return refused(
+            completions.error,
+            `Lot dispositioned, but completing units failed after ${completions.completed} of ${completionQuantity}`
+          );
+        }
+      } else {
+        const completion = await postBulkCompletion(
+          serviceRole,
+          client,
+          state,
+          {
+            quantity: completionQuantity,
+            eventIds,
+            companyId,
+            userId
+          }
+        );
+        if (completion.error) {
+          return refused(
+            completion.error,
+            `Lot dispositioned, but ${completion.message ?? "completing units failed"}`
+          );
+        }
+      }
+    }
+
+    if (scrapping && scrapReasonId) {
+      const scrapClient = scrapRuled ? serviceRole : client;
+      const scrapResult = await insertScrapQuantity(scrapClient, {
+        jobOperationId: state.jobOperationId,
+        quantity: scrapTotal,
+        scrapReasonId,
+        inspectionId: id,
+        ...eventIds,
+        companyId,
+        createdBy: userId
+      });
+      if (scrapResult.error) {
+        return refused(
+          scrapResult.error,
+          "Lot dispositioned, but recording scrap failed",
+          scrapResult.status
+        );
+      }
+    }
+    return { data: null, error: null };
+  };
+
+  if (scrapping) {
+    const outcome = await postScrapWithApproval({
+      request,
+      companyId,
+      userId,
+      sessionUserId,
+      subject: {
+        type: "operation",
+        jobOperationId: state.jobOperationId,
+        quantity: scrapTotal,
+        scrapReasonId
+      },
+      approver: approver.error ? {} : approver.data,
+      post: closeAndPost
+    });
+    if (outcome.status === "approval-required") {
+      return { scrapApproval: outcome.prompt };
+    }
+    if (outcome.status === "refused") {
+      return fail(outcome.error ?? null, outcome.message);
+    }
+  } else {
+    const closed = await closeAndPost();
+    if (closed.error) return fail(closed.error, closed.error.message);
+  }
+
+  const warnings: string[] = [];
+
+  if (scrapping) {
     // Scrapped WIP serials leave the flow for good: Rejected keeps them out
     // of inventory and out of complete_job_to_inventory's release at the
     // last operation. Reworked units are NOT flipped — they continue through

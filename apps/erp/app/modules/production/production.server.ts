@@ -78,8 +78,14 @@ import { zfd } from "zod-form-data";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
 import {
   cancelOpenPickingListsForJob,
+  getUnitTraceability as readUnitTraceability,
+  getUnitTraceabilityInput,
   issueMaterial,
-  mergeTrackedEntities
+  linkPartToUnit as postPartLink,
+  linkPartToUnitInput,
+  mergeTrackedEntities,
+  reassignTrackedPart as postPartReassignment,
+  reassignTrackedPartInput
 } from "~/modules/inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
 import {
@@ -114,6 +120,7 @@ import {
   invokeCreate,
   invokePosting,
   outsideProcessingTargetsRefusal,
+  refuseUnlessOwned,
   setOperationWorkInstruction,
   withOperationStandards,
   updateSortOrder
@@ -4407,6 +4414,116 @@ export const issueTrackedJobMaterial = defineServiceFn({
 });
 
 /**
+ * Get the parts recorded into a job's serial unit, to correct them.
+ *
+ * @remarks
+ * The unit's tracked materials (`lines`) and every Consume and Unconsume
+ * recorded on them (`events`), newest first. Only an event that is
+ * `correctable` can be sent to `production_reassignTrackedPart`.
+ *
+ * @param trackedEntityId - The serial unit, by tracked entity id.
+ *
+ * @mcp
+ */
+export const getUnitTraceability = defineServiceFn({
+  input: getUnitTraceabilityInput,
+  permission: Permissions.Production.TraceabilityCorrections.View,
+
+  async run(ctx, input) {
+    return run(ctx, "get-unit-traceability", () =>
+      readUnitTraceability(ctx, input)
+    );
+  }
+});
+
+/**
+ * Link a tracked part into a job's serial unit after the fact.
+ *
+ * @remarks
+ * For a part that is in the unit but was never scanned. Works on a unit that
+ * is complete or received and on a Closed job, never on a Cancelled one or a
+ * scrapped unit. The part leaves stock as an issue takes it, so a quality
+ * hold, an expired lot or stock at another location refuses it. Its cost goes
+ * to WIP, or on a Closed job to production variance. The reason is kept on
+ * the lineage record and in the job's audit log. Returns the part's tracked
+ * entity id, a new one when only some of a lot is linked. To retry safely,
+ * send the same `idempotencyKey`: the first link is returned.
+ *
+ * @param trackedEntityId - The serial unit, by tracked entity id.
+ * @param materialId - The job material the part fills, a line of the unit's own make method.
+ * @param part - The part's lot or serial number, or its tracked entity id.
+ * @param reason - Why the history is corrected.
+ * @param idempotencyKey - Unique per link into the unit, up to 200 characters.
+ *
+ * @mcp
+ */
+export const linkPartToUnit = defineServiceFn({
+  input: linkPartToUnitInput,
+  permission: Permissions.Production.TraceabilityCorrections.Edit,
+
+  async run(ctx, input) {
+    const linked = await run(ctx, "link-part-to-unit", () =>
+      postPartLink(ctx, input)
+    );
+    if (linked instanceof Error) return linked;
+    const { replayed, ...link } = linked;
+    if (replayed) return link;
+    await service.auditTraceabilityCorrection(ctx, {
+      jobId: link.jobId,
+      materialId: input.materialId,
+      diff: {
+        linkedPart: { old: null, new: link.trackedEntityId },
+        unit: { old: null, new: input.trackedEntityId },
+        quantity: { old: null, new: input.quantity },
+        reason: { old: null, new: input.reason }
+      }
+    });
+    return link;
+  }
+});
+
+/**
+ * Move a recorded part to another material line of the same job.
+ *
+ * @remarks
+ * For a Consume or Unconsume that names the wrong line, or one deleted since.
+ * Both lines must be for the same item, and neither or both Make to Order.
+ * The record itself stays: two more take it back and book it on `materialId`,
+ * and both lines' issued quantities follow. Stock and cost do not change.
+ * Refused when a line would end below 0 issued, when the record is already
+ * corrected, and when the part was scrapped out of the unit.
+ *
+ * @param trackedActivityId - The record, from `production_getUnitTraceability`.
+ * @param trackedEntityId - The part on that record, by tracked entity id.
+ * @param materialId - The job material it belongs to.
+ * @param reason - Why the history is corrected.
+ *
+ * @mcp
+ */
+export const reassignTrackedPart = defineServiceFn({
+  input: reassignTrackedPartInput,
+  permission: Permissions.Production.TraceabilityCorrections.Edit,
+
+  async run(ctx, input) {
+    const moved = await run(ctx, "reassign-tracked-part", () =>
+      postPartReassignment(ctx, input)
+    );
+    if (moved instanceof Error) return moved;
+    await service.auditTraceabilityCorrection(ctx, {
+      jobId: moved.jobId,
+      materialId: input.materialId,
+      diff: {
+        jobMaterialId: { old: moved.fromMaterialId, new: input.materialId },
+        part: { old: null, new: input.trackedEntityId },
+        unit: { old: null, new: moved.unitId },
+        reason: { old: null, new: input.reason }
+      }
+    });
+    return moved;
+  }
+});
+
+/**
  * Suggest the lots to issue a serial or batch tracked material from.
  *
  * @remarks
@@ -6478,8 +6595,11 @@ export const assignProductionPlanningActions = defineServiceFn({
  * Refused when the operation's job is locked (Completed, Closed or
  * Cancelled), and a good or rework quantity is refused while a direct
  * predecessor is unfinished under step order Block, since reaching the target
- * sets the operation Done. A scrap reason is kept only on Scrap. A back-office entry: the
- * work event says it came from the ERP, not the shop floor.
+ * sets the operation Done. A scrap reason is kept only on Scrap. When a scrap
+ * approval rule applies to the scrap's estimated value, only an approver at
+ * that tier may record it, and the approval is recorded with it. A
+ * back-office entry: the work event says it came from the ERP, not the shop
+ * floor.
  *
  * @mcp
  */
@@ -6516,15 +6636,45 @@ export const createProductionQuantity = defineServiceFn({
 
     const scrapReasonId =
       quantity.type === "Scrap" ? quantity.scrapReasonId : undefined;
-    const insert = await service.upsertProductionQuantity(
-      ctx.asCaller.supabase,
-      {
-        ...quantity,
-        // The form names the employee who produced it; else the caller.
-        createdBy: quantity.createdBy || ctx.auditUserId,
-        scrapReasonId,
-        companyId
-      }
+    // A Scrap row can go in as the system, and the reason's foreign key
+    // accepts another company's reason.
+    const reasonRefusal = scrapReasonId
+      ? await refuseUnlessOwned(ctx, "scrapReason", { id: scrapReasonId })
+      : null;
+    if (reasonRefusal) return reasonRefusal;
+    // Read first: a failed read must not leave an approval behind.
+    const writer =
+      quantity.type === "Scrap"
+        ? (await service.scrapQuantityWriter(ctx)).client
+        : ctx.asCaller.supabase;
+    // A scrap approval rule: only an approver at the scrap's tier records it.
+    const approval =
+      quantity.type === "Scrap"
+        ? await service.approveErpScrap(ctx, {
+            type: "operation",
+            jobOperationId: quantity.jobOperationId,
+            quantity: quantity.quantity,
+            scrapReasonId,
+            notes: quantity.notes
+          })
+        : { scrapRequestId: null };
+    if (isServiceError(approval)) return approval;
+
+    const insert = await service.upsertProductionQuantity(writer, {
+      ...quantity,
+      // The form names the employee who produced it; else the caller.
+      createdBy: quantity.createdBy || ctx.auditUserId,
+      scrapReasonId,
+      companyId
+    });
+    await service.settleErpScrapApproval(
+      ctx,
+      approval.scrapRequestId,
+      insert.error
+        ? { error: { status: insert.status, code: insert.error.code } }
+        : insert.data?.id
+          ? "written"
+          : { error: null }
     );
     if (insert.error || !insert.data?.id) {
       return new InternalError({
@@ -6560,28 +6710,109 @@ export const createProductionQuantity = defineServiceFn({
  *
  * @remarks
  * Needs Edit on the job's quantities (Production → Jobs). A scrap reason is
- * kept only on Scrap.
+ * kept only on Scrap. Scrap the correction adds meets the scrap approval rules,
+ * as in `createProductionQuantity`.
  */
 export const updateProductionQuantity = defineServiceFn({
   input: productionQuantityValidator.safeExtend({ id: z.string() }),
   permission: productionQuantityEditGate,
 
   async run(ctx, { id, ...quantity }) {
+    const scrapReasonId =
+      quantity.type === "Scrap" ? quantity.scrapReasonId : undefined;
+    // Scrap added by a correction meets the scrap approval rules for the
+    // added quantity: raised, turned into scrap, or moved to an operation.
+    let approval: { scrapRequestId: string | null } = { scrapRequestId: null };
+    let writer = {
+      ruled: false,
+      client: ctx.asCaller.supabase
+    };
+    // What the row held when the added scrap was valued.
+    let expected:
+      | { type: string; quantity: number; jobOperationId: string }
+      | undefined;
+    if (quantity.type === "Scrap") {
+      // Nor does the reason's foreign key check its company.
+      const reasonRefusal = scrapReasonId
+        ? await refuseUnlessOwned(ctx, "scrapReason", { id: scrapReasonId })
+        : null;
+      if (reasonRefusal) return reasonRefusal;
+      writer = await service.scrapQuantityWriter(ctx);
+    }
+    if (writer.ruled) {
+      const current = await ctx.asCaller.supabase
+        .from("productionQuantity")
+        .select("type, quantity, jobOperationId")
+        .eq("id", id)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return new InternalError({
+          message: "Failed to read the production quantity",
+          cause: current.error
+        });
+      }
+      if (!current.data) {
+        return new NotFoundError({
+          message: "Production quantity not found"
+        });
+      }
+      expected = {
+        type: current.data.type,
+        quantity: Number(current.data.quantity),
+        jobOperationId: current.data.jobOperationId
+      };
+      // Scrap moved to another operation is new scrap there, at its value.
+      const alreadyScrapped =
+        current.data.type === "Scrap" &&
+        current.data.jobOperationId === quantity.jobOperationId
+          ? Number(current.data.quantity)
+          : 0;
+      const added = quantity.quantity - alreadyScrapped;
+      if (added > 0) {
+        const approved = await service.approveErpScrap(ctx, {
+          type: "operation",
+          jobOperationId: quantity.jobOperationId,
+          quantity: added,
+          scrapReasonId,
+          notes: quantity.notes
+        });
+        if (isServiceError(approved)) return approved;
+        approval = approved;
+      }
+    }
+
     const update = await service.upsertProductionQuantity(
-      ctx.asCaller.supabase,
+      writer.client,
       {
         ...quantity,
         id,
-        scrapReasonId:
-          quantity.type === "Scrap" ? quantity.scrapReasonId : undefined,
+        scrapReasonId,
         companyId: ctx.company.id,
         updatedBy: ctx.auditUserId
-      }
+      },
+      expected
+    );
+    const changed = !update.error && !update.data;
+    await service.settleErpScrapApproval(
+      ctx,
+      approval.scrapRequestId,
+      update.error
+        ? { error: { status: update.status, code: update.error.code } }
+        : changed
+          ? "refused"
+          : "written"
     );
     if (update.error) {
       return new InternalError({
         message: "Failed to update production quantity",
         cause: update.error
+      });
+    }
+    if (changed) {
+      return new ConflictError({
+        message:
+          "This quantity changed while you were editing it. Reload it and save again."
       });
     }
     return { id };

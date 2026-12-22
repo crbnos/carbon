@@ -1,9 +1,126 @@
--- A company can leave the outstanding units' share of WIP on an open job.
--- Existing companies and ordinary job completions keep the full transfer.
-ALTER TABLE public."companySettings"
-  ADD COLUMN IF NOT EXISTS "proportionalJobReceiptCost" boolean NOT NULL DEFAULT false;
+-- An open manual inspection owns its serial until Quality dispositions or
+-- cancels the lot, regardless of the company's setting for open issues.
+-- Keep the NCR view specific to issues. Receipts and their previews need both.
+CREATE OR REPLACE VIEW util.job_receipt_holds WITH (security_invoker = true) AS
+SELECT h."companyId", h."trackedEntityId", h."issueNumber", h.disposition,
+       h.status <> 'Closed' AS "isOpen"
+FROM public."unitQualityHold" h
+UNION ALL
+SELECT link."companyId", link."trackedEntityId", lot."inspectionId",
+       NULL::public.disposition, true
+FROM public."inspectionTrackedEntity" link
+JOIN public.inspection lot ON lot.id = link."inspectionId" AND lot."companyId" = link."companyId"
+WHERE lot."sourceDocument" = 'Manual' AND lot.status IN ('Pending', 'In Progress');
 
--- Forked from 20261221190512_partial-job-receipt.sql.
+-- Forked from 20261222161000_partial-job-receipt.sql.
+CREATE OR REPLACE FUNCTION util.job_serial_receipt_capacity(
+  p_job_id text, p_company_id text, p_make_method_id text, p_item_id text,
+  p_asset_target text, p_blocked_unit_ids text[], p_open_held_unit_ids text[] DEFAULT NULL
+) RETURNS TABLE(held numeric, open_held numeric, receivable numeric)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
+AS $function$
+  -- A held unit keeps its remaining units out. Stock can receive directly
+  -- against a seed; capitalization requires individual units and can split
+  -- only an untouched seed whose item has a serial sequence. Units no row
+  -- holds yet count when a seed or the sequence can create them: what is left
+  -- of the job quantity after util.job_represented_units.
+  WITH units AS (
+    SELECT te.*, te.id = ANY(p_blocked_unit_ids) AS blocked,
+      CASE WHEN p_open_held_unit_ids IS NOT NULL THEN te.id = ANY(p_open_held_unit_ids)
+        ELSE EXISTS (
+          SELECT 1 FROM util.job_receipt_holds h
+          WHERE h."trackedEntityId" = te.id AND h."companyId" = p_company_id AND h."isOpen"
+        ) END AS open_blocked,
+      GREATEST(te.quantity - COALESCE((
+        SELECT SUM(il.quantity) FROM "itemLedger" il
+        WHERE il."companyId" = p_company_id AND il."trackedEntityId" = te.id
+          AND il."documentType" = 'Job Receipt' AND il."documentId" = p_job_id
+      ), 0), 0) AS remaining,
+      te.status NOT IN ('Rejected', 'Consumed') OR (
+        p_asset_target IS NULL AND te.status = 'Consumed' AND te.quantity = 1 AND EXISTS (
+          SELECT 1 FROM "itemLedger" il
+          WHERE il."companyId" = p_company_id AND il."trackedEntityId" = te.id AND il.quantity < 0
+        )
+      ) AS receivable
+    FROM "trackedEntity" te
+    WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = p_make_method_id
+      AND te.status <> 'Scrapped'
+  ), sequence AS (
+    SELECT EXISTS (
+      SELECT 1 FROM "itemSerialSequence" iss WHERE iss."itemId" = p_item_id AND iss."companyId" = p_company_id
+    ) AS has_sequence
+  ), capacity AS (
+    SELECT COALESCE(SUM(u.remaining) FILTER (WHERE u.blocked AND NOT (u.attributes ? 'Fixed Asset')), 0) AS held,
+      COALESCE(SUM(u.remaining) FILTER (WHERE u.blocked AND u.open_blocked AND NOT (u.attributes ? 'Fixed Asset')), 0) AS open_held,
+      COALESCE(SUM(u.remaining) FILTER (WHERE NOT u.blocked AND u.receivable
+        AND NOT (u.attributes ? 'Fixed Asset')
+        AND (p_asset_target IS NULL OR u.quantity = 1 OR (s.has_sequence AND u.remaining = u.quantity))), 0) AS eligible,
+      bool_or(NOT u.blocked AND u.receivable AND u.quantity > 1 AND NOT (u.attributes ? 'Fixed Asset')) AS has_seed
+    FROM units u CROSS JOIN sequence s
+  )
+  SELECT c.held, c.open_held, c.eligible + CASE
+    WHEN (p_asset_target IS NULL AND c.has_seed) OR s.has_sequence
+      THEN GREATEST(j.quantity - util.job_represented_units(p_job_id, p_make_method_id, p_company_id), 0) ELSE 0 END
+  FROM capacity c CROSS JOIN sequence s CROSS JOIN "job" j
+  WHERE j.id = p_job_id AND j."companyId" = p_company_id
+$function$;
+
+-- Forked from 20261222161000_partial-job-receipt.sql.
+CREATE OR REPLACE FUNCTION util.job_receipt_preview_state(p_job_id text, p_company_id text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
+AS $function$
+  SELECT jsonb_build_object(
+    'jobId', j.id, 'itemId', j."itemId", 'itemTrackingType', item."itemTrackingType", 'quantity', j.quantity,
+    'salesOrderId', j."salesOrderId", 'salesOrderLineId', j."salesOrderLineId",
+    'locationId', j."locationId", 'storageUnitId', j."storageUnitId",
+    'projectId', j."projectId", 'projectElementId', j."projectElementId",
+    'receiveToProjectStock', j."receiveToProjectStock", 'planningGroupId', j."planningGroupId",
+    'quantityReceived', COALESCE(j."quantityReceivedToInventory", 0),
+    'methodId', m.id, 'requiresSerialTracking', m."requiresSerialTracking",
+    'requiresBatchTracking', m."requiresBatchTracking", 'sequenceId', seq.id,
+    'fixedAssetId', j."fixedAssetId", 'fixedAssetClassId', j."fixedAssetClassId",
+    'consumeToProject', j."consumeToProject",
+    -- What a completion can still receive and what holds keep out, computed
+    -- by the receipt's own function, so the dialog never re-derives it.
+    'serialReceiptCapacity', CASE WHEN m."requiresSerialTracking" THEN (
+      SELECT jsonb_build_object('held', c.held, 'receivable', c.receivable)
+        || jsonb_build_object('openHeld', c.open_held)
+      FROM util.job_serial_receipt_capacity(
+        j.id, j."companyId", m.id, j."itemId",
+        CASE WHEN j."fixedAssetId" IS NOT NULL THEN 'asset' WHEN j."fixedAssetClassId" IS NOT NULL THEN 'class' END,
+        ARRAY(SELECT DISTINCT h."trackedEntityId" FROM "trackedEntity" u
+              JOIN util.job_receipt_holds h ON h."trackedEntityId" = u.id AND h."companyId" = u."companyId"
+              WHERE u."companyId" = m."companyId" AND u.attributes->>'Job Make Method' = m.id)
+      ) c
+    ) END,
+    'trackedEntities', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', u.id, 'status', u.status, 'quantity', u.quantity, 'readableId', u."readableId",
+        'createdAt', u."createdAt" AT TIME ZONE 'UTC',
+        'fixedAsset', u.attributes ? 'Fixed Asset',
+        'held', m."requiresSerialTracking" AND EXISTS (SELECT 1 FROM util.job_receipt_holds h
+                        WHERE h."trackedEntityId" = u.id AND h."companyId" = u."companyId"),
+        'issued', u.status = 'Consumed' AND EXISTS (
+          SELECT 1 FROM "itemLedger" l
+          WHERE l."trackedEntityId" = u.id AND l."companyId" = u."companyId" AND l.quantity < 0),
+        'received', (SELECT SUM(l.quantity) FROM "itemLedger" l
+                     WHERE l."trackedEntityId" = u.id AND l."companyId" = u."companyId"
+                       AND l."documentType" = 'Job Receipt' AND l."documentId" = j.id)
+      ) ORDER BY u."readableId" NULLS LAST, u."createdAt", u.id)
+      FROM "trackedEntity" u
+      WHERE u."companyId" = m."companyId" AND u.attributes->>'Job Make Method' = m.id
+        AND (m."requiresSerialTracking" OR m."requiresBatchTracking")
+    ), '[]'::jsonb)
+  )
+  FROM "job" j
+  JOIN "item" item ON item.id = j."itemId" AND item."companyId" = j."companyId"
+  JOIN "jobMakeMethod" m ON m."jobId" = j.id AND m."companyId" = j."companyId"
+                         AND m."parentMaterialId" IS NULL
+  LEFT JOIN "itemSerialSequence" seq ON seq."itemId" = j."itemId" AND seq."companyId" = j."companyId"
+  WHERE j.id = p_job_id AND j."companyId" = p_company_id
+$function$;
+
+-- Forked from 20261222161100_proportional-job-receipt-cost.sql.
 CREATE OR REPLACE FUNCTION util.receive_job_output(p_job_id text, p_quantity_complete numeric, p_storage_unit_id text, p_location_id text, p_company_id text, p_user_id text, p_worked_unit_ids text[], p_complete_job boolean DEFAULT true)
  RETURNS void
  LANGUAGE plpgsql
@@ -20,7 +137,6 @@ DECLARE
   v_prior_quantity_received NUMERIC;
   v_unreceived_plan NUMERIC;
   v_quantity_received_to_inventory NUMERIC;
-  v_hold_units BOOLEAN := false;
   v_unidentified_prior NUMERIC;
   v_prior_other_units INTEGER;
   v_anonymous_quantity NUMERIC;
@@ -262,9 +378,8 @@ BEGIN
   END IF;
 
   -- Delta for this completion: drives the itemLedger/costLedger quantities and
-  -- the WIP-discharge journal. The job column itself stores the CUMULATIVE
-  -- quantity (get_inventory_quantities computes on-production supply as
-  -- production + scrap - received - shipped, which requires cumulative).
+  -- the WIP-discharge journal. The job stores the cumulative quantity so a
+  -- later receipt can take just the remaining units.
   v_quantity_received_to_inventory := p_quantity_complete - COALESCE(v_prior_quantity_received, 0);
 
   -- Fetch jobMakeMethod for the top-level (no parentMaterialId)
@@ -307,31 +422,20 @@ BEGIN
   -- operation by hand, the ERP's Complete and a batch completion name no unit,
   -- so this is where a unit on hold is kept out of stock.
   IF v_job_make_method."requiresSerialTracking" THEN
-    SELECT COALESCE(cs."holdUnitsWithOpenIssues", false)
-    INTO v_hold_units
-    FROM "companySettings" cs
-    WHERE cs.id = p_company_id;
-    v_hold_units := COALESCE(v_hold_units, false);
+    -- Creation and disposition of a manual inspection lock the units too.
+    -- Wait first, then read both kinds of hold in one fresh snapshot.
+    PERFORM te.id FROM "trackedEntity" te
+    WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id
+    ORDER BY te.id FOR UPDATE;
 
-    IF v_hold_units OR p_worked_unit_ids IS NOT NULL THEN
-      -- Quality's disposition posting locks the affected units. Wait for any
-      -- such posting, then read issue state in a new statement. Keep the ids
-      -- from that snapshot for the cap, seed splitting and both receipt paths.
-      PERFORM te.id FROM "trackedEntity" te
-      WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id
-      ORDER BY te.id FOR UPDATE;
+    SELECT COALESCE(array_agg(DISTINCT te.id), '{}'),
+           COALESCE(array_agg(DISTINCT te.id) FILTER (WHERE h."isOpen"), '{}')
+    INTO v_blocked_unit_ids, v_open_held_unit_ids
+    FROM "trackedEntity" te JOIN util.job_receipt_holds h
+      ON h."trackedEntityId" = te.id AND h."companyId" = te."companyId"
+    WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id;
 
-      v_blocked_unit_ids := ARRAY(
-        SELECT DISTINCT te.id FROM "trackedEntity" te JOIN "unitQualityHold" h
-          ON h."trackedEntityId" = te.id AND h."companyId" = te."companyId"
-        WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = v_job_make_method.id
-      );
-      v_open_held_unit_ids := ARRAY(
-        SELECT DISTINCT h."trackedEntityId" FROM "unitQualityHold" h
-        WHERE h."companyId" = p_company_id AND h."trackedEntityId" = ANY(v_blocked_unit_ids)
-          AND h.status <> 'Closed'
-      );
-
+    IF cardinality(v_blocked_unit_ids) > 0 OR p_worked_unit_ids IS NOT NULL THEN
       IF p_worked_unit_ids IS NOT NULL THEN
         -- A multi-unit receipt on a seed identifies one row. Its remaining
         -- quantity has already been received, but cannot be tied to a serial.
@@ -677,6 +781,12 @@ BEGIN
      AND v_asset_target IS NULL
      AND NOT v_consume_to_project
      AND v_quantity_received_to_inventory > 0 THEN
+  -- Serialize Average receipts with other stock postings before changing
+  -- on-hand. The later weighted average must include the prior poster's value.
+  PERFORM 1 FROM "itemCost"
+  WHERE "itemId" = v_item_id AND "companyId" = p_company_id AND "costingMethod" = 'Average'
+  FOR UPDATE;
+
   -- One stripe for every job but a grouped one: the output project (Receive
   -- to project stock) or common stock, with the whole delta.
   v_stripe_project_ids := ARRAY[v_output_project_id]::TEXT[];
@@ -1437,11 +1547,7 @@ BEGIN
 
   -- A negative balance (a returned outside processing receipt) is not moved
   -- to finished goods; it stays in WIP for the close.
-  v_accumulated_wip_cost := job_wip_balance(p_job_id, p_company_id);
-
-  IF v_accumulated_wip_cost <= 0 THEN
-    RETURN;
-  END IF;
+  v_accumulated_wip_cost := GREATEST(job_wip_balance(p_job_id, p_company_id), 0);
 
   -- A stocked re-completion at the quantity already received has no units to
   -- carry this cost. The catch-up WIP above stays in WIP and is discharged with
@@ -1460,6 +1566,82 @@ BEGIN
     v_accumulated_wip_cost := ROUND(
       v_accumulated_wip_cost * v_quantity_received_to_inventory / v_unreceived_plan, 5
     );
+  END IF;
+
+  -- A previous receipt may have taken all the WIP. Even at zero cost, new
+  -- stock needs its own layer for FIFO relief and its weight in Average.
+  -- One Output layer per stripe of the receipt rows above, each at the job's
+  -- unit cost; the last stripe takes the rounding rest. The unit cost already
+  -- carries the scrap cost, so scrap spreads over the stripes by quantity.
+  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
+    v_layer_cost_left := v_accumulated_wip_cost;
+    FOR v_stripe_index IN 1..array_length(v_stripe_project_ids, 1) LOOP
+      v_layer_cost := CASE
+        WHEN v_stripe_index = array_length(v_stripe_project_ids, 1) THEN v_layer_cost_left
+        ELSE ROUND(v_accumulated_wip_cost * v_stripe_quantities[v_stripe_index] / v_quantity_received_to_inventory, 5)
+      END;
+      v_layer_cost_left := v_layer_cost_left - v_layer_cost;
+
+      INSERT INTO "costLedger" (
+        "postingDate", "itemLedgerType", "costLedgerType", adjustment,
+        "documentType", "documentId", "itemId",
+        quantity, cost, "remainingQuantity", "projectId", "companyId"
+      ) VALUES (
+        v_company_today, 'Output', 'Direct Cost', false,
+        'Job Receipt', p_job_id, v_item_id,
+        v_stripe_quantities[v_stripe_index], v_layer_cost,
+        -- Units issued before the receipt are already gone: only the rest can
+        -- still be consumed from this layer.
+        v_stripe_quantities[v_stripe_index] - COALESCE(v_stripe_issued_units[v_stripe_index], 0),
+        v_stripe_project_ids[v_stripe_index], p_company_id
+      );
+    END LOOP;
+  END IF;
+
+  -- Update item cost
+  SELECT "costingMethod", "unitCost", "itemPostingGroupId"
+  INTO v_costing_method, v_existing_unit_cost, v_item_posting_group_id
+  FROM "itemCost"
+  WHERE "itemId" = v_item_id
+    AND "companyId" = p_company_id;
+
+  -- Update itemCost.unitCost (skipped for Non-Inventory: a service has no
+  -- stocked unit cost; the read above still feeds the dimension inserts below)
+  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
+    v_new_per_unit_cost := v_accumulated_wip_cost / v_quantity_received_to_inventory;
+
+    IF v_costing_method = 'Average' THEN
+      SELECT COALESCE(SUM(quantity), 0)
+      INTO v_total_qty_on_hand
+      FROM "itemLedger"
+      WHERE "itemId" = v_item_id
+        AND "companyId" = p_company_id;
+
+      -- A prior issue can put on-hand below zero. Only actual stock carries
+      -- the old average, as in movingAverageUnitCost.
+      v_prior_qty := GREATEST(v_total_qty_on_hand - v_quantity_received_to_inventory, 0);
+      v_prior_value := v_prior_qty * COALESCE(v_existing_unit_cost, 0);
+
+      IF v_total_qty_on_hand > 0 THEN
+        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost)
+          / (v_prior_qty + v_quantity_received_to_inventory);
+        UPDATE "itemCost"
+        SET "unitCost" = v_new_unit_cost
+        WHERE "itemId" = v_item_id
+          AND "companyId" = p_company_id;
+      END IF;
+
+    ELSIF v_costing_method IN ('FIFO', 'LIFO') THEN
+      UPDATE "itemCost"
+      SET "unitCost" = v_new_per_unit_cost
+      WHERE "itemId" = v_item_id
+        AND "companyId" = p_company_id;
+    END IF;
+  END IF;
+
+  -- There is no WIP journal or capitalization to post at zero value.
+  IF v_accumulated_wip_cost = 0 THEN
+    RETURN;
   END IF;
 
   -- Make to Asset: the swept WIP lands on the target class's asset account as
@@ -1563,74 +1745,6 @@ BEGIN
 
   v_jl_ids := v_jl_ids || v_labor_jl_id;
 
-  -- Write costLedger entry for finished good (skipped for Non-Inventory: no
-  -- output layer exists for a service — its cost went straight to COGS above)
-  -- One Output layer per stripe of the receipt rows above, each at the job's
-  -- unit cost; the last stripe takes the rounding rest. The unit cost already
-  -- carries the scrap cost, so scrap spreads over the stripes by quantity.
-  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
-    v_layer_cost_left := v_accumulated_wip_cost;
-    FOR v_stripe_index IN 1..array_length(v_stripe_project_ids, 1) LOOP
-      v_layer_cost := CASE
-        WHEN v_stripe_index = array_length(v_stripe_project_ids, 1) THEN v_layer_cost_left
-        ELSE ROUND(v_accumulated_wip_cost * v_stripe_quantities[v_stripe_index] / v_quantity_received_to_inventory, 5)
-      END;
-      v_layer_cost_left := v_layer_cost_left - v_layer_cost;
-
-      INSERT INTO "costLedger" (
-        "postingDate", "itemLedgerType", "costLedgerType", adjustment,
-        "documentType", "documentId", "itemId",
-        quantity, cost, "remainingQuantity", "projectId", "companyId"
-      ) VALUES (
-        v_company_today, 'Output', 'Direct Cost', false,
-        'Job Receipt', p_job_id, v_item_id,
-        v_stripe_quantities[v_stripe_index], v_layer_cost,
-        -- Units issued before the receipt are already gone: only the rest can
-        -- still be consumed from this layer.
-        v_stripe_quantities[v_stripe_index] - COALESCE(v_stripe_issued_units[v_stripe_index], 0),
-        v_stripe_project_ids[v_stripe_index], p_company_id
-      );
-    END LOOP;
-  END IF;
-
-  -- Update item cost
-  SELECT "costingMethod", "unitCost", "itemPostingGroupId"
-  INTO v_costing_method, v_existing_unit_cost, v_item_posting_group_id
-  FROM "itemCost"
-  WHERE "itemId" = v_item_id
-    AND "companyId" = p_company_id;
-
-  -- Update itemCost.unitCost (skipped for Non-Inventory: a service has no
-  -- stocked unit cost; the read above still feeds the dimension inserts below)
-  IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory' AND v_asset_target IS NULL THEN
-    v_new_per_unit_cost := v_accumulated_wip_cost / v_quantity_received_to_inventory;
-
-    IF v_costing_method = 'Average' THEN
-      SELECT COALESCE(SUM(quantity), 0)
-      INTO v_total_qty_on_hand
-      FROM "itemLedger"
-      WHERE "itemId" = v_item_id
-        AND "companyId" = p_company_id;
-
-      v_prior_qty := v_total_qty_on_hand - v_quantity_received_to_inventory;
-      v_prior_value := v_prior_qty * COALESCE(v_existing_unit_cost, 0);
-
-      IF v_total_qty_on_hand > 0 THEN
-        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost) / v_total_qty_on_hand;
-        UPDATE "itemCost"
-        SET "unitCost" = v_new_unit_cost
-        WHERE "itemId" = v_item_id
-          AND "companyId" = p_company_id;
-      END IF;
-
-    ELSIF v_costing_method IN ('FIFO', 'LIFO') THEN
-      UPDATE "itemCost"
-      SET "unitCost" = v_new_per_unit_cost
-      WHERE "itemId" = v_item_id
-        AND "companyId" = p_company_id;
-    END IF;
-  END IF;
-
   -- Make to Asset: price the assets created above from the swept WIP and link
   -- their transfers to the journal. A Construction in Progress target takes the
   -- whole cost as one CIP cost row and one transfer.
@@ -1725,6 +1839,234 @@ BEGIN
         );
       END IF;
     END LOOP;
+  END IF;
+END;
+$function$;
+
+-- Forked from 20261222161000_partial-job-receipt.sql.
+CREATE OR REPLACE FUNCTION public.receive_finished_job_output(
+  p_job_id text,
+  p_quantity_complete numeric,
+  p_company_id text,
+  p_user_id text,
+  p_expected_preview text DEFAULT NULL,
+  p_expected_unit_ids text[] DEFAULT NULL,
+  p_storage_unit_id text DEFAULT NULL,
+  p_location_id text DEFAULT NULL
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_stale CONSTANT text := 'The finished units available for this receipt changed. Reopen the Receive finished units dialog and review the units.';
+  v_job_id_readable text;
+  v_job_status "jobStatus";
+  v_item_id text;
+  v_item_tracking_type text;
+  v_asset_target boolean;
+  v_consume_to_project boolean;
+  v_prior numeric;
+  v_job_quantity numeric;
+  v_method_id text;
+  v_serial boolean;
+  v_batch boolean;
+  v_state jsonb;
+  v_delta numeric;
+  v_unissued text;
+  v_reported numeric;
+  v_finished_ids text[];
+  v_inconsistent boolean;
+  v_eligible_ids text[];
+  v_selected_ids text[];
+  v_before text[];
+  v_actual text[];
+BEGIN
+  -- A receipt moves stock and posts cost. The API can call this function
+  -- without the operation, so the permission is checked here too.
+  PERFORM assert_company_access(p_company_id, 'production.jobs_update');
+
+  -- SECURITY DEFINER bypasses RLS: the company filter binds the call to the
+  -- caller's own job.
+  SELECT j."jobId", j.status, j."itemId",
+         j."fixedAssetId" IS NOT NULL OR j."fixedAssetClassId" IS NOT NULL,
+         COALESCE(j."consumeToProject", false), COALESCE(j."quantityReceivedToInventory", 0),
+         COALESCE(j.quantity, 0)
+  INTO v_job_id_readable, v_job_status, v_item_id, v_asset_target, v_consume_to_project, v_prior,
+       v_job_quantity
+  FROM "job" j
+  WHERE j.id = p_job_id AND j."companyId" = p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Job % does not belong to company %', p_job_id, COALESCE(p_company_id, '<null>');
+  END IF;
+
+  PERFORM u.id FROM "jobMakeMethod" m
+    JOIN "trackedEntity" u ON u."companyId" = m."companyId" AND u.attributes->>'Job Make Method' = m.id
+    WHERE m."jobId" = p_job_id AND m."companyId" = p_company_id AND m."parentMaterialId" IS NULL
+    ORDER BY u.id FOR UPDATE OF u;
+
+  -- The early receipt's own snapshot, not the Complete dialog's.
+  IF p_expected_preview IS NOT NULL THEN
+    v_state := util.job_early_receipt_preview_state(p_job_id, p_company_id);
+    IF v_state IS NULL OR p_expected_preview IS DISTINCT FROM md5(v_state::text) THEN
+      RAISE EXCEPTION '%', v_stale;
+    END IF;
+  END IF;
+
+  IF v_job_status NOT IN ('Ready', 'In Progress', 'Paused') THEN
+    RAISE EXCEPTION 'Job % is %, so its finished units cannot be received while it stays open',
+      v_job_id_readable, v_job_status;
+  END IF;
+
+  SELECT i."itemTrackingType" INTO v_item_tracking_type
+  FROM "item" i WHERE i.id = v_item_id AND i."companyId" = p_company_id;
+  SELECT m.id, m."requiresSerialTracking", m."requiresBatchTracking"
+  INTO STRICT v_method_id, v_serial, v_batch
+  FROM "jobMakeMethod" m
+  WHERE m."jobId" = p_job_id AND m."companyId" = p_company_id AND m."parentMaterialId" IS NULL;
+
+  IF v_asset_target THEN
+    RAISE EXCEPTION 'Job % completes to a fixed asset. Complete the job instead.', v_job_id_readable;
+  END IF;
+  IF v_consume_to_project THEN
+    RAISE EXCEPTION 'Job % consumes to a project. Complete the job instead.', v_job_id_readable;
+  END IF;
+  IF v_item_tracking_type = 'Non-Inventory' THEN
+    RAISE EXCEPTION 'Job % makes an item that is not stocked. Complete the job instead.', v_job_id_readable;
+  END IF;
+  IF v_batch THEN
+    RAISE EXCEPTION 'Early receipt is not supported for batch-tracked jobs. Complete the job instead.';
+  END IF;
+
+  IF COALESCE(p_quantity_complete, 0) <= 0 THEN
+    RAISE EXCEPTION 'Quantity completed must be greater than 0 for job %', v_job_id_readable;
+  END IF;
+  IF p_quantity_complete < v_prior THEN
+    RAISE EXCEPTION 'Quantity completed cannot be lower than the % already received for job %',
+      v_prior, v_job_id_readable;
+  END IF;
+
+  v_delta := p_quantity_complete - v_prior;
+  IF v_delta = 0 THEN
+    -- A dialog that named units to receive saw units another call has taken.
+    IF cardinality(p_expected_unit_ids) > 0 THEN
+      RAISE EXCEPTION '%', v_stale;
+    END IF;
+    RETURN;
+  END IF;
+
+  -- The backflush takes no serial or batch part: the units received must
+  -- already have theirs issued. The operation refuses the same receipt first
+  -- (getJobCompletionScanShortfall); this holds for a caller that reaches the
+  -- function without it. Change the two together.
+  IF v_job_quantity > 0 AND (
+    SELECT cs."requireTrackedMaterialsIssued" FROM "companySettings" cs WHERE cs.id = p_company_id
+  ) THEN
+    SELECT string_agg(format('%s (%s of %s)', short.part, short.issued, short.required), ', ' ORDER BY short.id)
+    INTO v_unissued
+    FROM (
+      SELECT jm.id,
+             COALESCE(i."readableIdWithRevision", i."readableId", jm."itemId") AS part,
+             trim_scale(round(COALESCE(jm."quantityIssued", 0), 5)) AS issued,
+             trim_scale(round(COALESCE(jm."estimatedQuantity", 0) * p_quantity_complete / v_job_quantity, 5)) AS required
+      FROM "jobMaterial" jm
+      LEFT JOIN "item" i ON i.id = jm."itemId" AND i."companyId" = jm."companyId"
+      WHERE jm."jobId" = p_job_id AND jm."companyId" = p_company_id
+        AND jm."itemType" IN ('Material', 'Part', 'Consumable')
+        AND jm."methodType" != 'Make to Order'
+        AND (jm."requiresSerialTracking" OR jm."requiresBatchTracking")
+    ) short
+    WHERE short.issued < short.required;
+    IF v_unissued IS NOT NULL THEN
+      RAISE EXCEPTION 'Scan in these parts first: %', v_unissued;
+    END IF;
+  END IF;
+
+  IF NOT v_serial THEN
+    IF cardinality(p_expected_unit_ids) > 0 THEN
+      RAISE EXCEPTION '%', v_stale;
+    END IF;
+
+    v_reported := util.job_reported_finished_quantity(p_job_id, p_company_id);
+    IF p_quantity_complete > v_reported THEN
+      RAISE EXCEPTION 'Only % finished unit(s) are ready to receive for job %',
+        GREATEST(v_reported - v_prior, 0), v_job_id_readable;
+    END IF;
+
+    PERFORM util.receive_job_output(p_job_id, p_quantity_complete, p_storage_unit_id, p_location_id,
+                                    p_company_id, p_user_id, NULL, false);
+    RETURN;
+  END IF;
+
+  IF p_quantity_complete <> trunc(p_quantity_complete) THEN
+    RAISE EXCEPTION 'Quantity completed must be a whole number for serial-tracked job %', v_job_id_readable;
+  END IF;
+
+  -- A receipt against a multi-unit seed names no serial. What is left of it
+  -- cannot be told from a finished serial, so naming serials now could receive
+  -- a unit twice.
+  IF v_prior > (SELECT count(*) FROM util.received_job_serials(p_job_id, p_company_id)) THEN
+    RAISE EXCEPTION 'Job % has grouped prior receipts that cannot be matched to individual serials. Complete the job instead.',
+      v_job_id_readable;
+  END IF;
+
+  SELECT fs.unit_ids, fs.inconsistent INTO v_finished_ids, v_inconsistent
+  FROM util.job_finished_serial_state(p_job_id, p_company_id) fs;
+  IF v_inconsistent THEN
+    RAISE EXCEPTION 'The final operations do not identify the serials for every completed unit';
+  END IF;
+
+  -- The finished serials the receipt would take, in the receipt's own order.
+  v_eligible_ids := ARRAY(
+    SELECT te.id
+    FROM "trackedEntity" te
+    WHERE te."companyId" = p_company_id
+      AND te.attributes->>'Job Make Method' = v_method_id
+      AND te.id = ANY(v_finished_ids)
+      AND te.quantity = 1
+      AND (
+        te.status NOT IN ('Consumed', 'Rejected', 'Scrapped')
+        OR (te.status = 'Consumed' AND EXISTS (
+          SELECT 1 FROM "itemLedger" il
+          WHERE il."trackedEntityId" = te.id AND il."companyId" = p_company_id AND il.quantity < 0
+        ))
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM util.received_job_serials(p_job_id, p_company_id) prior(unit_id)
+        WHERE prior.unit_id = te.id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM util.job_receipt_holds h
+        WHERE h."trackedEntityId" = te.id AND h."companyId" = te."companyId"
+      )
+    ORDER BY
+      CASE te.status WHEN 'Available' THEN 0 WHEN 'Consumed' THEN 0 WHEN 'Reserved' THEN 1 ELSE 2 END,
+      te."readableId" NULLS LAST,
+      te."createdAt",
+      te.id
+  );
+  IF v_delta > cardinality(v_eligible_ids) THEN
+    RAISE EXCEPTION 'Only % finished serial unit(s) are ready to receive for job %',
+      cardinality(v_eligible_ids), v_job_id_readable;
+  END IF;
+  v_selected_ids := ARRAY(SELECT id FROM unnest(v_eligible_ids[1:v_delta::INTEGER]) id ORDER BY id);
+
+  -- The dialog commits only the selection the operator saw.
+  IF p_expected_unit_ids IS NOT NULL
+     AND (cardinality(p_expected_unit_ids) <> cardinality(v_selected_ids)
+          OR ARRAY(SELECT DISTINCT id FROM unnest(p_expected_unit_ids) id ORDER BY id) IS DISTINCT FROM v_selected_ids) THEN
+    RAISE EXCEPTION '%', v_stale;
+  END IF;
+
+  v_before := ARRAY(SELECT * FROM util.received_job_serials(p_job_id, p_company_id));
+  PERFORM util.receive_job_output(p_job_id, p_quantity_complete, p_storage_unit_id, p_location_id,
+                                  p_company_id, p_user_id, v_selected_ids, false);
+  v_actual := ARRAY(SELECT id FROM util.received_job_serials(p_job_id, p_company_id) id
+                    WHERE NOT (id = ANY(v_before)) ORDER BY id);
+  -- The receipt posts the serials chosen here, or nothing.
+  IF v_actual IS DISTINCT FROM v_selected_ids THEN
+    RAISE EXCEPTION '%', v_stale;
   END IF;
 END;
 $function$;

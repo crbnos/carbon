@@ -17,6 +17,13 @@ export type RequiredScanMaterial = {
   quantityIssued: number | null;
 };
 
+/** No scan can fill a line that needs 0, so it is never short, even when a
+ *  wrong give-back left its issued quantity below 0. */
+function isShort(issued: number, required: number): boolean {
+  if (required <= 0) return false;
+  return issued < required;
+}
+
 /**
  * The serial and batch materials an operation consumes that are not yet
  * issued for the units it will have completed. A material with no
@@ -50,8 +57,8 @@ export function unissuedTrackedMaterials<T extends RequiredScanMaterial>(args: {
 
     // At the internal quantity scale: 0.1 × 3 units is 0.30000000000000004
     // in floating point, which would refuse a fully issued 0.3.
-    return (
-      round(material.quantityIssued ?? 0) <
+    return isShort(
+      round(material.quantityIssued ?? 0),
       round((material.quantity ?? 0) * unitsAfterCompletion)
     );
   });
@@ -94,7 +101,9 @@ export function firstOpenOperationIds(
  * The inputs still inside a unit: what was consumed into it (`inputs`, the
  * strict descendants), less a Scrapped input and less an input given back by
  * an Unconsume (it appears in `outputs`, the strict ancestors, as often as in
- * `inputs`). With no outputs every live input counts.
+ * `inputs`). With no outputs every live input counts. `inputs` are newest
+ * first, as the lineage RPCs return them: an input consumed, given back and
+ * consumed again counts under its last consume.
  */
 export function netTrackedInputs<
   T extends { id: string; status?: string | null }
@@ -272,6 +281,6 @@ export function jobCompletionScanShortfall<
   return materials.flatMap((material) => {
     const issued = round(material.quantityIssued ?? 0);
     const required = round((material.estimatedQuantity ?? 0) * ratio);
-    return issued < required ? [{ material, issued, required }] : [];
+    return isShort(issued, required) ? [{ material, issued, required }] : [];
   });
 }
