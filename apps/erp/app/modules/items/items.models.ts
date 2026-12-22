@@ -461,6 +461,19 @@ export const getMethodValidator = z.object({
   workInstructions: zfd.checkbox()
 });
 
+/**
+ * The `revisions` of an item list view row (parts, materials, tools…): each
+ * item revision of the item. The columns are nullable, as the item's are.
+ */
+export const itemRevisionsValidator = z.array(
+  z.object({
+    id: z.string(),
+    revision: z.string().nullable(),
+    methodType: z.string().nullable(),
+    type: z.string()
+  })
+);
+
 export const makeMethodVersionValidator = z.object({
   copyFromId: z.string().min(1, { message: "Please select a source method" }),
   activeVersionId: zfd.text(z.string().optional()),

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Badge } from "@carbon/react";
+import { isInitialRevision } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
 
 export function ItemWithRevision({
@@ -19,7 +20,7 @@ export function ItemWithRevision({
   return (
     <div className="flex items-center gap-1">
       <span>{readableId}</span>
-      {revision && revision !== "0" && (
+      {!isInitialRevision(revision) && (
         <Badge variant="outline" className="font-mono">
           <Trans>Rev {revision}</Trans>
         </Badge>

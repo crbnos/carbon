@@ -39,11 +39,11 @@ import {
   LuCheck,
   LuExpand,
   LuFactory,
-  LuGitPullRequestArrow,
   LuGlassWater,
   LuGroup,
   LuPaintBucket,
   LuPencil,
+  LuProportions,
   LuPuzzle,
   LuRuler,
   LuShapes,
@@ -79,8 +79,15 @@ import { usePermissions } from "~/hooks";
 import { useBulkFormAction } from "~/hooks/useBulkAction";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { itemTrackingTypes } from "~/modules/items/items.models";
+import {
+  getMaterialItems,
+  getMaterialSizes
+} from "~/modules/items/items.utils";
 import type { MaterialListItem } from "~/modules/items/types";
-import { ITEM_LIST_EXPORT_VALUES } from "~/modules/items/ui/item-list-export";
+import {
+  ITEM_LIST_EXPORT_VALUES,
+  MATERIAL_LIST_EXPORT_VALUES
+} from "~/modules/items/ui/item-list-export";
 import { methodType } from "~/modules/shared/shared.models";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
@@ -169,7 +176,7 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
           icon: <LuBookMarked />,
           // The accessor is the raw item id — export the readable id
           // the cell shows instead of a UUID.
-          exportValue: ITEM_LIST_EXPORT_VALUES.id
+          exportValue: MATERIAL_LIST_EXPORT_VALUES.id
         }
       },
       exportOnlyColumn<MaterialListItem>({
@@ -277,6 +284,40 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
                 label: name
               })) ?? []
           }
+        }
+      },
+      {
+        // One row per material, but its other columns are one item's: the
+        // size the view picked (`materials`). The cell sets that size in bold
+        // and links every size to its own item; the title lists the sizes the
+        // column is too narrow to show.
+        id: "sizes",
+        header: t`Sizes`,
+        cell: ({ row }) => {
+          const sizes = getMaterialSizes(row.original.revisions);
+          return (
+            <HStack
+              spacing={0}
+              className="max-w-[320px] gap-2 overflow-hidden"
+              title={sizes.map(({ size }) => size).join("; ")}
+            >
+              {sizes.map(({ id, size }) => (
+                <Hyperlink
+                  key={id}
+                  to={path.to.material(id)}
+                  className={
+                    id === row.original.id ? "font-semibold" : "font-normal"
+                  }
+                >
+                  {size}
+                </Hyperlink>
+              ))}
+            </HStack>
+          );
+        },
+        meta: {
+          icon: <LuProportions />,
+          exportValue: MATERIAL_LIST_EXPORT_VALUES.sizes
         }
       },
       {
@@ -701,11 +742,7 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
 
   const renderContextMenu = useMemo(() => {
     return (row: MaterialListItem) => {
-      const revisions =
-        (row.revisions as {
-          id: string;
-          revision: number;
-        }[]) ?? [];
+      const materialItems = getMaterialItems(row.revisions);
       return (
         <>
           <MenuItem
@@ -715,20 +752,20 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
             <MenuIcon icon={<LuPencil />} />
             <Trans>Edit Material</Trans>
           </MenuItem>
-          {revisions && revisions.length > 1 && (
+          {materialItems.length > 1 && (
             <MenuSub>
               <MenuSubTrigger>
-                <MenuIcon icon={<LuGitPullRequestArrow />} />
-                <Trans>Revisions</Trans>
+                <MenuIcon icon={<LuProportions />} />
+                <Trans>Sizes</Trans>
               </MenuSubTrigger>
               <MenuSubContent>
-                {revisions.map((revision) => (
+                {materialItems.map(({ id, size }) => (
                   <MenuItem
-                    key={revision.id}
-                    onClick={() => navigate(path.to.material(revision.id))}
+                    key={id}
+                    onClick={() => navigate(path.to.material(id))}
                   >
                     <MenuIcon icon={<LuTag />} />
-                    <Trans>Revision {revision.revision}</Trans>
+                    {size ?? row.readableId}
                   </MenuItem>
                 ))}
               </MenuSubContent>
