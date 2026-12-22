@@ -41,7 +41,6 @@ export const pdfResolvesTemplate = defineCheck({
       "ProductLabelPDF"
     ]);
     const pending = new Set([
-      "ServiceJobEstimatePDF",
       "ContractFinancingRequestPDF",
       "BatchListPDF",
       "ProjectReaderPDF"
