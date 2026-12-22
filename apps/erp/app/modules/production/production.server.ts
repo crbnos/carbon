@@ -46,6 +46,7 @@ import {
   quantityStepOrderRefusal,
   setJobOperationStatus as setOperationStatus
 } from "@carbon/lib/production/operation-status";
+import { reworkCompletionRefusal } from "@carbon/lib/production/required-scans";
 import {
   getJobCompletionScanShortfall,
   getRequiredScanShortfall
@@ -1328,6 +1329,31 @@ export const completeJob = defineServiceFn({
   ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+
+    // A rework job completes the units it issued and still holds.
+    const reworkJob = await ctx.asSystem.pg
+      .selectFrom("job")
+      .select("reworkFromStock")
+      .where("id", "=", jobId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (reworkJob?.reworkFromStock) {
+      const units = await ctx.asSystem.pg
+        .selectFrom("jobReworkUnit")
+        .select(["quantity", "quantityIssued", "quantityScrapped"])
+        .where("jobId", "=", jobId)
+        .where("companyId", "=", companyId)
+        .execute();
+      const refusal = reworkCompletionRefusal({
+        units: units.map((unit) => ({
+          quantity: Number(unit.quantity),
+          quantityIssued: Number(unit.quantityIssued),
+          quantityScrapped: Number(unit.quantityScrapped)
+        })),
+        quantityComplete
+      });
+      if (refusal) return new RuleError({ message: refusal });
+    }
 
     const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
       companyId,

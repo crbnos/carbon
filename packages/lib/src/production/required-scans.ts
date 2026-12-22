@@ -282,3 +282,40 @@ export function jobCompletionScanShortfall<
     return isShort(issued, required) ? [{ material, issued, required }] : [];
   });
 }
+
+export type ReworkCompletionUnit = {
+  quantity: number;
+  quantityIssued: number;
+  quantityScrapped: number;
+};
+
+/**
+ * Why a rework job cannot complete `quantityComplete` yet, or null. Its units
+ * must all be issued (the release issues them), and it cannot complete more
+ * than the units it still has: those issued and not scrapped. The completion
+ * itself receives them.
+ */
+export function reworkCompletionRefusal(args: {
+  units: ReworkCompletionUnit[];
+  quantityComplete: number;
+}): string | null {
+  const { units, quantityComplete } = args;
+  if (units.length === 0) return "The rework job has no units";
+  if (
+    units.some((unit) =>
+      isShort(round(unit.quantityIssued), round(unit.quantity))
+    )
+  ) {
+    return "Release the rework job first: its units are not issued";
+  }
+  const held = round(
+    units.reduce(
+      (sum, unit) => sum + unit.quantityIssued - unit.quantityScrapped,
+      0
+    )
+  );
+  if (isShort(held, round(quantityComplete))) {
+    return `The rework job has only ${held} units to complete`;
+  }
+  return null;
+}
