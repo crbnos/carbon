@@ -25,6 +25,7 @@ import type { IssueAssociationNode } from "~/modules/quality/types";
 import {
   ActionTasksList,
   AssociatedItemsList,
+  CreateReworkJob,
   CreateSupplierReturn,
   IssueContent,
   ReviewersList
@@ -192,6 +193,10 @@ export default function IssueDetailsRoute() {
                   (item: { disposition?: string | null }) =>
                     item.disposition === "Return to Supplier"
                 )}
+                isDisabled={isIssueLocked(nonConformance?.status)}
+              />
+              <CreateReworkJob
+                lines={resolvedAssociations?.items ?? []}
                 isDisabled={isIssueLocked(nonConformance?.status)}
               />
             </>

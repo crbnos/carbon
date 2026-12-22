@@ -40,7 +40,7 @@ import { UnitOfMeasure } from "./records/items/unit-of-measure.ts";
 import { setUpCompany, signIn, signUp } from "./records/onboarding.ts";
 import { assemblyInstructions } from "./records/production/assembly-instruction.ts";
 import { DemandForecast } from "./records/production/demand-forecast.ts";
-import { BulkJobs, Job } from "./records/production/job.ts";
+import { BulkJobs, Job, ReworkJob } from "./records/production/job.ts";
 import { machineTime } from "./records/production/machine-time.ts";
 import { OperationBatch } from "./records/production/operation-batch.ts";
 import { Operation } from "./records/production/operation.ts";
@@ -83,6 +83,7 @@ function bindRecords(context: Context) {
     assemblyInstructions: assemblyInstructions(context),
     apiKey: bindCreate(ApiKey, context),
     bulkJobs: bindCreate(BulkJobs, context),
+    reworkJob: bindCreate(ReworkJob, context),
     changeNotice: bindCreate(ChangeNotice, context),
     contract: bindCreate(Contract, context),
     customer: bindCreate(Customer, context),

@@ -85,7 +85,7 @@ async function lineages(makeMethodId: string) {
     .orderBy("order")
     .execute();
   const operationIds = operations.map((operation) => operation.id);
-  const named = (rows: { name: string; lineageId: string }[]) =>
+  const named = (rows: { name: string; lineageId: string | null }[]) =>
     Object.fromEntries(rows.map((row) => [row.name, row.lineageId]));
   return {
     operations: named(

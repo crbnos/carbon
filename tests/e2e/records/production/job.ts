@@ -225,3 +225,35 @@ export class BulkJobs extends TestRecord<Made<typeof createBulkJobs>> {
     }
   };
 }
+
+async function createReworkJob(
+  { app, ui }: RecordContext,
+  { part, serial }: { part: { readableId: string }; serial: string }
+) {
+  await app.goto("/x/job/new");
+  await ui.press("Rework");
+  const rework = ui.form("job.rework");
+  await rework.choose("Item", part.readableId);
+  await rework.press("Add unit");
+  await rework.choose("Serial or lot", serial);
+  await rework.submit();
+  return {
+    id: await ui.recordId("job"),
+    readableId: await ui.title(),
+    serial
+  };
+}
+
+/** A job that reworks a serial already in stock. */
+export class ReworkJob extends TestRecord<Made<typeof createReworkJob>> {
+  static readonly recordName = "reworkJob";
+  static readonly create = createReworkJob;
+
+  readonly assert = {
+    /** Its page marks it a rework job and lists the serial it takes. */
+    reworks: async () => {
+      await this.app.goto(`/x/job/${this.made.id}/details`);
+      await this.ui.sees("Rework", "Units to rework", this.made.serial);
+    }
+  };
+}

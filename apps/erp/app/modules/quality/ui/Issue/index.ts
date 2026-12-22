@@ -4,6 +4,7 @@
 
 export * from "./ActionTasksList";
 export * from "./AssociatedItemsList";
+export * from "./CreateReworkJob";
 export * from "./CreateSupplierReturn";
 export * from "./IssueAssociations";
 export * from "./IssueContent";

@@ -15,6 +15,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -145,6 +146,7 @@ const ReworkJobForm = ({ initialValues }: ReworkJobFormProps) => {
   return (
     <Card>
       <ValidatedForm
+        data-testid={getTestId("form", "job.rework")}
         method="post"
         action={path.to.newReworkJob}
         validator={reworkJobValidator}

@@ -11,11 +11,15 @@ import { systemServiceOf } from "@tests/helpers/handles";
 import { setMethod } from "@tests/helpers/method";
 import { reworkStock } from "@tests/helpers/rework";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import {
   createReworkJob,
   setJobReworkUnits
 } from "~/modules/production/production.server";
-import { getMethod } from "~/modules/production/production.service";
+import {
+  getMethod,
+  type ReworkUnitInput
+} from "~/modules/production/production.service";
 
 /** "Strip and rebuild" on the item's active method: one operation with a
  *  step and a part. */
@@ -79,7 +83,7 @@ async function stripAndRebuild(f: Company, itemId: string) {
 const reworkJob = (
   f: Company,
   itemId: string,
-  units: object[],
+  units: ReworkUnitInput[],
   quantity: number,
   extra: Record<string, unknown> = {}
 ) => ({
@@ -91,7 +95,7 @@ const reworkJob = (
   unitOfMeasureCode: "EA",
   locationId: f.locationId,
   deadlineType: "No Deadline" as const,
-  units: JSON.stringify(units),
+  units,
   ...extra
 });
 
@@ -144,7 +148,7 @@ test("a rework job is made with its units and no seed unit", async ({
   const seeds = await db
     .selectFrom("trackedEntity")
     .select("id")
-    .where((eb) => eb(eb.ref("attributes", "->>").key("Job"), "=", jobId))
+    .where(sql<string>`"attributes"->>'Job'`, "=", jobId)
     .execute();
   expect(seeds).toEqual([]);
   // No make method: the item's routing and bill of materials stay off.
@@ -268,9 +272,9 @@ test("the units of a released rework job cannot change", async ({
       )
     )
   ).unwrap()!;
-  const units = JSON.stringify([
+  const units: ReworkUnitInput[] = [
     { trackedEntityId: stock.serial2, locationId: f.locationId, quantity: 1 }
-  ]);
+  ];
   expect(await setJobReworkUnits(as.system(), { jobId, units })).toBeOk();
 
   await f.db
@@ -305,10 +309,10 @@ test("saving a rework job's units makes its quantity their total", async ({
       )
     )
   ).unwrap()!;
-  const units = JSON.stringify([
+  const units: ReworkUnitInput[] = [
     { trackedEntityId: stock.serial1, locationId: f.locationId, quantity: 1 },
     { trackedEntityId: stock.serial2, locationId: f.locationId, quantity: 1 }
-  ]);
+  ];
   expect(await setJobReworkUnits(as.system(), { jobId, units })).toBeOk();
 
   const job = await f.db

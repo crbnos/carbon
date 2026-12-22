@@ -83,6 +83,7 @@ export const TestRegistry = {
     "itemPostingGroup",
     "job",
     "job.bulk",
+    "job.rework",
     "job.complete",
     "kanban",
     "lease",

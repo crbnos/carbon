@@ -22,7 +22,8 @@ import {
   LuCopy,
   LuExternalLink,
   LuGitPullRequestArrow,
-  LuLink
+  LuLink,
+  LuRotateCcw
 } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { usePermissions } from "~/hooks";
@@ -124,7 +125,9 @@ export function TraceabilitySidebar({
   const sourceHref = sourceLinkHref(sourceDoc, sourceDocId);
 
   // A unit a job makes: its parts are corrected on the job's page for it.
-  const canCorrect = usePermissions().has(
+  const permissions = usePermissions();
+  const canCreateJob = permissions.has(Permissions.Production.Jobs.Create);
+  const canCorrect = permissions.has(
     Permissions.Production.TraceabilityCorrections.View
   );
   const unitJobId =
@@ -414,6 +417,31 @@ export function TraceabilitySidebar({
             ) : null}
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
+            {/* A unit in stock can be reworked: an open issue holds it On
+                Hold until its rework job takes it. */}
+            {entity &&
+              canCreateJob &&
+              (entity.status === "Available" || entity.status === "On Hold") &&
+              Number(entity.quantity) > 0 && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      asChild
+                      variant="ghost"
+                      aria-label={t`Rework this unit`}
+                      size="sm"
+                      className="p-1 h-7 w-7"
+                    >
+                      <Link
+                        to={`${path.to.newJob}?trackedEntityId=${encodeURIComponent(entity.id)}`}
+                      >
+                        <LuRotateCcw className="w-3.5 h-3.5" />
+                      </Link>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t`Rework this unit`}</TooltipContent>
+                </Tooltip>
+              )}
             {entity && unitJobId && (
               <Tooltip>
                 <TooltipTrigger asChild>

@@ -39,6 +39,7 @@ import {
   LuFileInput,
   LuGitCompare,
   LuReceipt,
+  LuRotateCcw,
   LuTrash,
   LuTruck,
   LuWrench
@@ -357,6 +358,8 @@ function SalesReturnOrderLineItem({
   const isUnitOut =
     Number(line.quantityShipped ?? 0) > 0 || line.disposition === "Scrap";
   const canDispose = !isServiceLine && isReceived;
+  // A received unit back in stock can be reworked by a rework job.
+  const canRework = canDispose && !isUnitOut;
   const canShipBack = isServiceLine && isReceived && isJobDone && !isUnitOut;
   const canReplace =
     line.returnType === "Return for Warranty" &&
@@ -558,6 +561,22 @@ function SalesReturnOrderLineItem({
                     <Trans>No-charge Replacement</Trans>
                   </DropdownMenuItem>
                 )}
+                {canRework && (
+                  <DropdownMenuItem
+                    asChild
+                    disabled={
+                      !permissions.has(Permissions.Production.Jobs.Create)
+                    }
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Link
+                      to={`${path.to.newJob}?salesReturnOrderLineId=${line.id}`}
+                    >
+                      <DropdownMenuIcon icon={<LuRotateCcw />} />
+                      <Trans>Create Rework Job</Trans>
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 {canShipBack && (
                   <DropdownMenuItem
                     destructive
@@ -591,6 +610,7 @@ function SalesReturnOrderLineItem({
                   </DropdownMenuItem>
                 )}
                 {(canDispose ||
+                  canRework ||
                   canShipBack ||
                   canReplace ||
                   canChangeToService) && <DropdownMenuSeparator />}

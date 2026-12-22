@@ -9,6 +9,7 @@
 import { createJob, USER } from "@tests/helpers/company";
 import { insertReworkJob, reworkStock } from "@tests/helpers/rework";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 
 const unit = (
   f: { companyId: string; locationId: string },
@@ -36,11 +37,9 @@ test("a rework job has no seed unit, and a job that makes has one", async ({
 
   const seeds = await db
     .selectFrom("trackedEntity")
-    .select((eb) => eb.ref("attributes", "->>").key("Job").as("jobId"))
+    .select(sql<string>`"attributes"->>'Job'`.as("jobId"))
     .where("companyId", "=", f.companyId)
-    .where((eb) =>
-      eb(eb.ref("attributes", "->>").key("Job"), "in", [rework, making.jobId])
-    )
+    .where(sql<string>`"attributes"->>'Job'`, "in", [rework, making.jobId])
     .execute();
   expect(seeds).toEqual([{ jobId: making.jobId }]);
 });
