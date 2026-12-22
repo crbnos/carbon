@@ -1235,7 +1235,9 @@ export const manifest = {
     delete: false
   }),
   part: company({ read: "employee" }),
-  // Any operator tags what they log. Only the server voids a tag.
+  // Any operator tags what they log. Only the server voids a tag, and no API
+  // caller deletes one: a wrong tag is voided, so its number and history stay.
+  // Deleting the job still removes its tags (a foreign key cascade skips RLS).
   partialIdTag: company({
     read: "employee",
     create: and(
@@ -1246,7 +1248,8 @@ export const manifest = {
       isNull("voidedAt"),
       partialIdTagReferences
     ),
-    update: false
+    update: false,
+    delete: false
   }),
   // Who printed a tag: the print task and the MES downloads write it as the
   // service role, and no API caller changes the record.

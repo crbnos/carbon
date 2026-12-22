@@ -10,7 +10,7 @@ cd tests && pnpm exec vitest list integration/mes/partial-id-tag integration/mes
 cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 ```
 
-- Who may save and read a tag, that no API caller updates one, and that only the server records a print: `tests/integration/sql/partial-id-tag-policies.test.sql`.
+- Who may save and read a tag, that no API caller updates or deletes one, and that only the server records a print: `tests/integration/sql/partial-id-tag-policies.test.sql`.
 - There are no browser tests for the MES.
 
 ## Rules no test proves yet
@@ -34,7 +34,7 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 
 ## Domain terms
 
-- Partial ID tag — one `partialIdTag` row per container, numbered by the company's `partialIdTag` sequence (PT000001) and "n of N". It names the job, the operation, the operation's part (a sub-assembly operation tags its own part) and, for a batch part, the open lot. A tag is never edited: its only change is a void.
+- Partial ID tag — one `partialIdTag` row per container, numbered by the company's `partialIdTag` sequence (PT000001) and "n of N". It names the job, the operation, the operation's part (a sub-assembly operation tags its own part) and, for a batch part, the open lot. A tag is never edited or deleted through the API: its only change is a void. Deleting its job removes it.
 - Void — Active to Void (`partialIdTagStatus`), with `voidedBy` and `voidedAt`. Any operator voids a tag from the list. The void route writes as the service role, because no API caller may update a tag. A Void tag stays in the list, and a new print of it fails (`resolvePartialIdTagData`).
 - The second request — the tags save in their own request, after the log. A failed save keeps the logged quantity, and Try again sends only the tags.
 - Download — the printer choice that queues nothing. The dialog then links one PDF and one ZPL file of the new tags.

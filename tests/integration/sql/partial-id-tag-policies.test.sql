@@ -1,6 +1,7 @@
 -- The partialIdTag policies (packages/database/src/authz/manifest.ts): any
 -- employee tags what they log, as its author, Active and naming rows of their
--- own company only; no API caller voids a tag, and another company reads none.
+-- own company only; no API caller voids or deletes a tag, and another company
+-- reads none.
 -- Who printed a tag (partialIdTagPrint) is read by any employee of the company
 -- and written by the server only.
 -- Run from the repository root against an existing local database:
@@ -23,6 +24,7 @@ DECLARE
   group_a text; group_b text; company_a text; company_b text;
   w text := gen_random_uuid()::text;  -- plain employee of A, no permissions at all
   v text := gen_random_uuid()::text;  -- employee of B only
+  d text := gen_random_uuid()::text;  -- employee of A with Production > Jobs Full
   loc_a text; loc_b text; item_a text; item_b text; job_a text; job_b text;
   tag_id text; tag_number text; print_id text; n int;
 BEGIN
@@ -155,6 +157,22 @@ BEGIN
   ASSERT n = 0, 'an employee of another company read who printed the tag';
   RESET ROLE;
   RAISE NOTICE 'PASS another company reads no print record of A';
+
+  -- 10. Not even a Jobs Delete holder deletes a tag through the API: a wrong
+  -- tag is voided, so its number and who printed it stay.
+  INSERT INTO "user" (id, email) VALUES (d, d || '@authz.invalid');
+  INSERT INTO "userToCompany" ("userId", "companyId", role) VALUES (d, company_a, 'employee');
+  INSERT INTO permission ("companyId", "userId", module, page, level, "createdBy") VALUES
+    (company_a, d, 'Production', 'production.jobs', 'Full', 'system');
+  PERFORM pg_temp.act_as(d);
+  SET LOCAL ROLE authenticated;
+  DELETE FROM "partialIdTag" WHERE id = tag_id AND "companyId" = company_a;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  ASSERT n = 0, 'a Jobs Delete holder deleted a tag through the API';
+  RESET ROLE;
+  SELECT count(*) INTO n FROM "partialIdTag" WHERE id = tag_id;
+  ASSERT n = 1, 'the tag is gone after a refused delete';
+  RAISE NOTICE 'PASS no API caller deletes a tag';
 END
 $proof$;
 
