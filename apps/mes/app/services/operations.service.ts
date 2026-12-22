@@ -278,25 +278,50 @@ export async function getTrackedEntitiesByJobMakeMethodIds(
   companyId: string
 ) {
   if (jobMakeMethodIds.length === 0) return {};
-  const result = await client
-    .from("trackedEntity")
-    .select("readableId, attributes")
-    .in("attributes->>Job Make Method", jobMakeMethodIds)
-    .eq("companyId", companyId);
+  const [result, rework] = await Promise.all([
+    client
+      .from("trackedEntity")
+      .select("readableId, attributes")
+      .in("attributes->>Job Make Method", jobMakeMethodIds)
+      .eq("companyId", companyId),
+    // A rework job's units are the ones it took from stock.
+    client
+      .from("jobMakeMethod")
+      .select(
+        "id, job!inner(reworkFromStock, jobReworkUnit(id, trackedEntity(readableId)))"
+      )
+      .in("id", jobMakeMethodIds)
+      .is("parentMaterialId", null)
+      .eq("job.reworkFromStock", true)
+      .eq("companyId", companyId)
+  ]);
 
-  if (!result.data) return {};
+  const reworkUnits: Record<string, string> = {};
+  for (const method of rework.data ?? []) {
+    const readableIds = [...(method.job?.jobReworkUnit ?? [])]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .flatMap((unit) =>
+        unit.trackedEntity?.readableId ? [unit.trackedEntity.readableId] : []
+      );
+    if (readableIds.length > 0) reworkUnits[method.id] = readableIds.join(", ");
+  }
 
-  return result.data.reduce<Record<string, string>>((acc, curr) => {
-    if (
-      curr.attributes !== null &&
-      typeof curr.attributes === "object" &&
-      "Job Make Method" in curr.attributes &&
-      curr.readableId
-    ) {
-      acc[curr.attributes["Job Make Method"] as string] = curr.readableId;
-    }
-    return acc;
-  }, {});
+  if (!result.data) return reworkUnits;
+
+  return result.data.reduce<Record<string, string>>(
+    (acc, curr) => {
+      if (
+        curr.attributes !== null &&
+        typeof curr.attributes === "object" &&
+        "Job Make Method" in curr.attributes &&
+        curr.readableId
+      ) {
+        acc[curr.attributes["Job Make Method"] as string] = curr.readableId;
+      }
+      return acc;
+    },
+    { ...reworkUnits }
+  );
 }
 
 export async function getJobOperations(

@@ -31,7 +31,7 @@ import {
   type StepFileToStore,
   submittedStepFiles
 } from "@carbon/utils/photo-captures";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import {
   deleteUnitInspectionResults,
   inspectionResultLockKey
@@ -275,7 +275,34 @@ export async function getTrackedEntitiesByMakeMethodId(
   client: SupabaseClient<Database>,
   jobMakeMethodId: string,
   companyId: string
-) {
+): Promise<{
+  data: Database["public"]["Tables"]["trackedEntity"]["Row"][] | null;
+  error: PostgrestError | null;
+}> {
+  // A rework job's units are the ones it took from stock, in its own order.
+  const method = await client
+    .from("jobMakeMethod")
+    .select("jobId, parentMaterialId, job!inner(reworkFromStock)")
+    .eq("id", jobMakeMethodId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (method.error) return { data: null, error: method.error };
+  if (method.data?.job?.reworkFromStock && !method.data.parentMaterialId) {
+    const units = await client
+      .from("jobReworkUnit")
+      .select("trackedEntity(*)")
+      .eq("jobId", method.data.jobId)
+      .eq("companyId", companyId)
+      .not("trackedEntityId", "is", null)
+      .order("id", { ascending: true });
+    return {
+      data:
+        units.data?.flatMap((unit) =>
+          unit.trackedEntity ? [unit.trackedEntity] : []
+        ) ?? null,
+      error: units.error
+    };
+  }
   return client
     .from("trackedEntity")
     .select("*")

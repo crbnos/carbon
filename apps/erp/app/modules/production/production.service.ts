@@ -37332,6 +37332,39 @@ export async function getLiveMakeMethodUnits(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; jobMakeMethodId: string }
 ): Promise<string[]> {
+  // A rework job's units are the ones it took from stock and still holds;
+  // they are Consumed while the job has them.
+  const method = await db
+    .selectFrom("jobMakeMethod")
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "jobMakeMethod.jobId")
+        .onRef("job.companyId", "=", "jobMakeMethod.companyId")
+    )
+    .select([
+      "job.id as jobId",
+      "job.reworkFromStock",
+      "jobMakeMethod.parentMaterialId"
+    ])
+    .where("jobMakeMethod.id", "=", args.jobMakeMethodId)
+    .where("jobMakeMethod.companyId", "=", args.companyId)
+    .executeTakeFirst();
+  if (method?.reworkFromStock && !method.parentMaterialId) {
+    const units = await db
+      .selectFrom("jobReworkUnit")
+      .select("trackedEntityId")
+      .where("jobId", "=", method.jobId)
+      .where("companyId", "=", args.companyId)
+      .where("trackedEntityId", "is not", null)
+      .where(
+        sql<boolean>`"quantityIssued" - "quantityReceived" - "quantityScrapped" > 0`
+      )
+      .orderBy("id")
+      .execute();
+    return units.flatMap((unit) =>
+      unit.trackedEntityId ? [unit.trackedEntityId] : []
+    );
+  }
   const rows = await db
     .selectFrom("trackedEntity")
     .select("id")
