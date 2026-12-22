@@ -4,7 +4,6 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { getLogger } from "@carbon/logger";
-import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { rampHosts } from "../hosts";
 import { RAMP_SCOPES } from "../scopes";
@@ -920,29 +919,25 @@ export class RampClient {
   /**
    * The request behind a purchase order, which is where Ramp keeps the order's
    * files; null when the order is gone (archived). Ramp has no lookup for it:
-   * the order's `spend_request_id` is not its id (verified live), so the list
-   * is searched for the order around the time both were created.
+   * the order's `spend_request_id` is not its id (verified live), so every
+   * order request is searched. Not by creation time: Ramp's `from_created_at`
+   * and `to_created_at` leave out a request with no `submitted_at`, which is
+   * every request made through the API, Carbon's orders included (verified
+   * live).
    *
    * @throws When the order exists and Ramp lists no request for it.
    */
   async findPurchaseOrderRequestId(
     rampOrderId: string
   ): Promise<string | null> {
-    let order: { created_at: string };
     try {
-      order = await this.request(
-        "GET",
-        `/developer/v1/purchase-orders/${rampOrderId}`
-      );
+      await this.request("GET", `/developer/v1/purchase-orders/${rampOrderId}`);
     } catch (err) {
       if (err instanceof RampApiError && err.status === 404) return null;
       throw err;
     }
-    const created = parseAbsolute(order.created_at, "UTC");
     const search = {
       unified_spend_request_types: "PURCHASE_ORDER",
-      from_created_at: created.subtract({ days: 1 }).toAbsoluteString(),
-      to_created_at: created.add({ days: 1 }).toAbsoluteString(),
       page_size: RAMP_PAGE_SIZE
     };
     type Row = {
