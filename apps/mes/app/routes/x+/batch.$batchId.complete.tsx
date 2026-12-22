@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { isServiceError, type ServiceError } from "@carbon/api/refusal";
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -11,6 +11,7 @@ import {
   batchScrapPostedDespiteError,
   findBatchScrapApproval
 } from "@carbon/ee/approvals/scrap.server";
+import { isServiceError, type ServiceError } from "@carbon/errors";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -62,9 +63,10 @@ async function getPlannedMergeLots(
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId, sessionUserId } = await authorize(request, {
-    "production.batches": "Edit"
-  });
+  const { client, companyId, userId, sessionUserId } = await authorize(
+    request,
+    postingGate("batch-operations")
+  );
   const { batchId } = params;
   if (!batchId) throw new Error("Batch ID is required");
 
@@ -203,7 +205,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const complete = () =>
     erpPosting(
       "batch-operations",
-      { companyId, userId },
+      { companyId, userId, client },
       { type: "complete", batchId, members }
     );
 
@@ -311,9 +313,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
   if (mergeLots && mergeLots.length >= 2) {
+    // The planned merge is part of the batch's completion, which the route's
+    // gate covers: the system combines the lots.
     const mergeResult = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client: serviceRole },
       {
         type: "mergeTrackedEntities",
         trackedEntityIds: mergeLots,

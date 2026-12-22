@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   HStack,
   MENU_ITEM_SHORTCUTS,
@@ -398,7 +399,7 @@ const PurchaseInvoicesTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             disabled={
-              !permissions.has({ "invoicing.purchaseInvoices": "View" })
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.View)
             }
             onClick={() => navigate(path.to.purchaseInvoice(row.id!))}
           >
@@ -409,7 +410,7 @@ const PurchaseInvoicesTable = memo(
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
               row.status !== "Draft" ||
-              !permissions.has({ "invoicing.purchaseInvoices": "Full" })
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.Full)
             }
             destructive
             onClick={() => {
@@ -458,7 +459,7 @@ const PurchaseInvoicesTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.has({ "invoicing.purchaseInvoices": "Create" }) && (
+            permissions.has(Permissions.Invoicing.PurchaseInvoices.Create) && (
               <New
                 label={t`Purchase Invoice`}
                 to={path.to.newPurchaseInvoice}

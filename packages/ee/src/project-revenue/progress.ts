@@ -3,9 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 // Percent Complete revenue and the contract loss provision (`PROJECT_REVENUE`).
-// Pure and client-safe, so the synthesizer and its tests agree. Spec:
-// `.ai/specs/implemented/2026-10-09-project-billing.md` (*Revenue and WIP relief*), plan
-// `.ai/plans/2026-10-09-project-billing-phase-4b.md` (decision R8).
+// Pure and client-safe, so the synthesizer and its tests agree.
 
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
@@ -17,7 +15,7 @@ type ContractBillingMethod =
  * The transaction price a Percent Complete line recognizes against:
  * - Fixed: the line's scheduled total (its contract value);
  * - Cost Plus: the estimate at completion × (1 + fee), capped at the ceiling.
- * A Time & Materials line never uses Percent Complete (decision P6).
+ * A Time & Materials line never uses Percent Complete.
  */
 export function percentCompletePrice(args: {
   billingMethod: ContractBillingMethod;

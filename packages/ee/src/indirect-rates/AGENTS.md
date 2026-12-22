@@ -66,7 +66,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- Spec: `.ai/specs/implemented/2026-10-09-government-contracting.md` (Phase 5b, decisions B1–B15)
 - Cost objectives, unallowable cost, timekeeping: `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Project ledger and Cost Plus billing: `apps/erp/app/modules/projects/docs/projects-system.md`, `apps/erp/app/modules/projects/docs/project-billing.md`
 - Module guides: `apps/erp/app/modules/projects/AGENTS.md`, `packages/ee/AGENTS.md`

@@ -37,7 +37,9 @@ cd packages/utils && pnpm exec vitest list
 - `redirect` — goes to a path on this origin only; anything else lands on the home page. `redirectExternal` leaves the origin with a URL the server built. `safePath` is for a destination that is stored, not redirected to.
 - Stored names — a theme preset name (`THEME_PRESETS`) and an avatar style (`GENERATED_AVATAR_STYLES`) are stored in browsers and user rows. Only add; a rename or a removal drops what users chose.
 - `Operator` — the condition vocabulary of `src/rules.ts`. Storage rules, sales rules and workflows share it, and the evaluator gates real inventory transactions and sales lines.
+- Field-to-field condition — a `Condition` with `valueField` compares its field with another field of the context, not a fixed `value`. An empty compared field leaves the condition out of the rule (`all`, `any` and `none` alike; a rule left with nothing to judge passes), so the bin's field goes in `field` and the item's in `valueField`; `canCompareFields` is that rule, and the AST schema refuses any other pair or an operator other than `eq`/`neq`. Only storage rules offer it: `item.storageTypeId`, which the storage evaluator reads from `itemStorage` (`packages/ee/src/rules/storage/server.ts`), is left out of `getFieldsForSalesRules`.
 - Planning sizing — `computePlanningOrders` takes `todayDate` as input and reads no clock. The MRP engine and the item planning tab size an order through it, and it must match the SQL `calculate_quantity_to_order`.
+- `needsAccess` — the reason a refused gate carries: `pages: [{ page, level }]` and `match: "all" | "any"` (`NeedsAccessReason`). Every other code is a `ValueReason` of names. Only `needs-access` reads the page registry at run time, so `error-reason` stays light.
 - `requireAffected` — a single-record write that changed no row is an error with `NOT_APPLIED_CODE`, not a silent success.
 
 ## Never
@@ -54,7 +56,7 @@ cd packages/utils && pnpm exec vitest list
 - @carbon/env — depends on this package, so code here reads `process.env` itself when it must (`TRUSTED_PROXIES`).
 - @carbon/react — holds the browser half of mode, theme and text size (`useMode`, `useThemeValue`, `useUiScale`). This package holds the cookie and color math.
 - @carbon/ee — the workflow definition types import `Operator`.
-- erp, mes — register Vercel's `waitUntil` with `onBackground` in `entry.server.tsx`. The checks `no-raw-redirect`, `no-raw-forwarded-headers` and `no-raw-rounding` send app code to the helpers here.
+- erp, mes — register Vercel's `waitUntil` with `onBackground` in `entry.server.tsx`. Lint (`no-restricted-imports` for `redirect`, `carbon/no-raw-forwarded-headers`) and the `no-raw-rounding` check send app code to the helpers here.
 
 ## Typecheck
 
@@ -66,8 +68,6 @@ pnpm exec turbo run typecheck --filter=@carbon/utils
 
 - Numeric precision: `.claude/rules/numeric-precision.md`
 - Dates: `.claude/rules/date-handling.md`
-- Inspection photos: `.ai/specs/implemented/2026-12-01-inspection-photo-capture.md`
-- Theme colors: `.ai/specs/implemented/2026-11-03-theme-colors.md`
 - Themes and seasons: Theme system, below.
 
 ## Theme system

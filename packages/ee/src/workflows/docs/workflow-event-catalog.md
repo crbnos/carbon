@@ -29,7 +29,6 @@ cd packages/jobs && pnpm exec vitest list src/workflows/event-ids
 ```bash
 pnpm run generate:workflow-catalog   # writes the *.generated.ts files, then lints and formats them
 pnpm run check:workflow-catalog
-pnpm run lingui:extract && pnpm run lingui:clean   # after a label changed
 ```
 
 ## Domain terms
@@ -70,8 +69,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- `.ai/specs/implemented/2026-07-30-workflows-event-catalog.md`
-- `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
 
 ## Code outside this folder

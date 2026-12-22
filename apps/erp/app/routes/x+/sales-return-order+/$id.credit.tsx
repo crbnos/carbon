@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -24,7 +25,7 @@ const logger = getLogger("erp", "sales-return-order");
  * credited over non-voided memos) with the pricing needed for the preview.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.returns": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Returns.View);
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -45,7 +46,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, companyGroupId, userId } = await authorize(
     request,
-    { "invoicing.creditMemos": "Create", "sales.returns": "View" }
+    Permissions.all(
+      Permissions.Invoicing.CreditMemos.Create,
+      Permissions.Sales.Returns.View
+    )
   );
 
   const { id } = params;

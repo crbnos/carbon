@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { serviceErrorMessage } from "@carbon/query";
 import { cn, Table, Tbody, Td, Th, Thead, Tr, toast } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
@@ -31,11 +32,11 @@ import {
   STICKY_FIRST_COL,
   STICKY_HEADER
 } from "~/modules/production/ui/Schedule/People/peopleShared";
-import { path } from "~/utils/path";
 import type {
   ServiceJobPriority,
   ServiceJobStatus
-} from "../../service.models";
+} from "~/modules/service/service.models";
+import { path } from "~/utils/path";
 import { AssignmentBlock, AssignmentModal } from "./AssignmentBlock";
 import {
   BACKLOG_CHIP_PREFIX,
@@ -143,8 +144,8 @@ export function ServiceSchedule({
   const permissions = usePermissions();
   const submit = useSubmit();
   useScheduleFeedback();
-  const canEdit = permissions.has({ "service.schedule": "Edit" });
-  const canUnassign = permissions.has({ "service.schedule": "Full" });
+  const canEdit = permissions.has(Permissions.Service.Schedule.Edit);
+  const canUnassign = permissions.has(Permissions.Service.Schedule.Full);
   const assignmentDialog = useDrawerItem<string>();
 
   const today = calendarToday(

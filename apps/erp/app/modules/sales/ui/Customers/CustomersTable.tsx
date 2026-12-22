@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -57,10 +58,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { useCompanySettings, usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { CustomerListItem, CustomerStatus } from "~/modules/sales/types";
 import type { action } from "~/routes/x+/customer+/update";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import type { CustomerListItem, CustomerStatus } from "../../types";
 
 type CustomersTableProps = {
   data: CustomerListItem[];
@@ -382,7 +383,7 @@ const CustomersTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "sales.customers": "Full" })}
+            disabled={!permissions.has(Permissions.Sales.Customers.Full)}
             onClick={() => {
               setSelectedCustomer(row);
               deleteModal.onOpen();
@@ -428,7 +429,7 @@ const CustomersTable = memo(
             }
           ]}
           primaryAction={
-            permissions.has({ "sales.customers": "Create" }) && (
+            permissions.has(Permissions.Sales.Customers.Create) && (
               <div className="flex items-center gap-2">
                 <Button
                   className="hidden md:inline-flex"

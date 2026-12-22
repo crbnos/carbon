@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import {
   type ApprovalDocumentType,
   type ApprovalRule,
@@ -97,9 +98,9 @@ const ApprovalRuleCard = memo(
     };
     const documentTypeLabel = documentTypeLabels[documentType];
 
-    const canEdit = permissions.has({ "settings.approvalRules": "Edit" });
+    const canEdit = permissions.has(Permissions.Settings.ApprovalRules.Edit);
     // The delete route needs settings delete; offer it only to those who hold it.
-    const canDelete = permissions.has({ "settings.approvalRules": "Full" });
+    const canDelete = permissions.has(Permissions.Settings.ApprovalRules.Full);
 
     const handleEdit = useCallback(() => {
       if (!rule.id) return;

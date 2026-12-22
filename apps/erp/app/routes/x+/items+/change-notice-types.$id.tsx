@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,9 +17,10 @@ import { ChangeNoticeTypeForm } from "~/modules/items/ui/ChangeNoticeTypes";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "parts.changeNoticeTypes": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Parts.ChangeNoticeTypes.View
+  );
 
   const { id } = params;
   if (!id) throw notFound("id not found");
@@ -42,9 +44,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "parts.changeNoticeTypes": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Parts.ChangeNoticeTypes.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(changeNoticeTypeValidator).validate(

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { downloadText } from "@carbon/files";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { VStack } from "@carbon/react";
@@ -105,9 +106,10 @@ function parsePurchaseUrlParams(
 export const shouldRevalidate = revalidateIgnoringPivotDisplay;
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const url = new URL(request.url);
 
@@ -280,7 +282,7 @@ export default function PurchasesReportRoute() {
     }
 
     setDrillTitle(titleParts.join(" · "));
-    linesFetcher.load(
+    void linesFetcher.load(
       `${path.to.api.purchasesReportLines}?${searchParams.toString()}`
     );
   };

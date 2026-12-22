@@ -5,8 +5,12 @@
 import { SUPABASE_URL } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { fetchAllByIds, fetchAllRecords } from "@carbon/database";
-import type { PageGate } from "@carbon/database/access";
+import { pickingListStatus } from "@carbon/database/lifecycle";
 import { materialRequestDelivery } from "@carbon/database/material-request";
+import {
+  type SuggestedAllocationLot,
+  sortLotsByPickMethod
+} from "@carbon/database/pick-order";
 import { round } from "@carbon/database/precision";
 import type {
   DocumentTemplate,
@@ -15,7 +19,7 @@ import type {
 import { toDocumentTemplate } from "@carbon/documents/template";
 import {
   getJobOperationIssueScope,
-  type SuggestedAllocationLot
+  getPickOrder
 } from "@carbon/lib/production/material-issue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -29,12 +33,11 @@ import {
   summarizeLanes
 } from "#/services/line-feed";
 
+export type { SuggestedAllocationLot };
 export {
   getAvailableTrackedEntities,
   getJobOperationIssueScope,
-  getPickOrder,
-  getSuggestedAllocationForMaterial,
-  type SuggestedAllocationLot
+  getPickOrder
 } from "@carbon/lib/production/material-issue";
 
 /**
@@ -106,6 +109,7 @@ export async function getIssueLotStock(
     trackedEntityId: string;
     storageUnitName: string | null;
     availableQuantity: number;
+    projectId: string | null;
   }>(() => {
     const query = client.rpc("get_issue_tracked_entity_stock", {
       p_company_id: args.companyId,
@@ -137,11 +141,15 @@ type IssueLot = {
  * The serial or batch lots of an item a job operation can issue: Available
  * stock in nettable bins at the job's own location, in the job's stripes
  * (`issue` refuses any other lot). The operator cannot pick what is at another
- * location, so those lots are never offered. Ordered expiring soonest first
- * (FEFO, no expiry last), then oldest first (FIFO).
+ * location, so those lots are never offered. Ordered by the item's pick
+ * method at the location, the ranking the suggested batches use.
+ *
+ * @param serviceRole - Reads the pick method, which only Parts viewers may
+ *   read: the suggestion ranks by it for every operator, so the list must too.
  */
 export async function getIssueLotsForItem(
   client: SupabaseClient<Database>,
+  serviceRole: SupabaseClient<Database>,
   args: { itemId: string; companyId: string; jobOperationId: string }
 ): Promise<{
   data: Array<IssueLot & { storageUnitName: string | null }> | null;
@@ -153,29 +161,52 @@ export async function getIssueLotsForItem(
   ]);
   if (!scope.locationId) return { data: [], error: null };
 
-  const stock = await getIssueLotStock(client, {
-    companyId: args.companyId,
-    locationId: scope.locationId,
-    itemIds,
-    stripes: scope.stripes
-  });
+  const [stock, sortMethod] = await Promise.all([
+    getIssueLotStock(client, {
+      companyId: args.companyId,
+      locationId: scope.locationId,
+      itemIds,
+      stripes: scope.stripes
+    }),
+    getPickOrder(serviceRole, {
+      itemId: args.itemId,
+      locationId: scope.locationId,
+      companyId: args.companyId
+    })
+  ]);
   if (stock.error) return { data: null, error: stock.error };
 
-  const stockByLot = new Map<string, { quantity: number; bins: Set<string> }>();
+  // A lot in two stripes is drawn from the first in draw order, as the pool ranks it.
+  const stripeIndex = (projectId: string | null) => {
+    const index = scope.stripes.indexOf(projectId);
+    return index === -1 ? scope.stripes.length : index;
+  };
+  const stockByLot = new Map<
+    string,
+    { quantity: number; bins: Set<string>; projectId: string | null }
+  >();
   for (const row of stock.data ?? []) {
     const current = stockByLot.get(row.trackedEntityId) ?? {
       quantity: 0,
-      bins: new Set<string>()
+      bins: new Set<string>(),
+      projectId: row.projectId
     };
     current.quantity += row.availableQuantity ?? 0;
     if (row.storageUnitName) current.bins.add(row.storageUnitName);
+    if (stripeIndex(row.projectId) < stripeIndex(current.projectId)) {
+      current.projectId = row.projectId;
+    }
     stockByLot.set(row.trackedEntityId, current);
   }
 
-  const lots = await fetchAllByIds<IssueLot>([...stockByLot.keys()], (batch) =>
+  const lots = await fetchAllByIds<
+    IssueLot & { splitFromEntityId: string | null }
+  >([...stockByLot.keys()], (batch) =>
     client
       .from("trackedEntity")
-      .select("id, readableId, quantity, status, expirationDate, createdAt")
+      .select(
+        'id, readableId, quantity, status, expirationDate, createdAt, splitFromEntityId:attributes->>"Split From Entity ID"'
+      )
       .in("id", batch)
       .eq("companyId", args.companyId)
       .gt("quantity", 0)
@@ -183,64 +214,26 @@ export async function getIssueLotsForItem(
   );
   if (lots.error) return { data: null, error: lots.error };
 
+  const ranked = sortLotsByPickMethod(
+    lots.data.map((lot) => ({
+      ...lot,
+      projectId: stockByLot.get(lot.id)!.projectId
+    })),
+    sortMethod,
+    scope.stripes
+  );
   return {
     error: null,
-    data: lots.data
-      .sort(
-        (a, b) =>
-          (a.expirationDate ?? "9999").localeCompare(
-            b.expirationDate ?? "9999"
-          ) || a.createdAt.localeCompare(b.createdAt)
-      )
-      .map((lot) => {
+    data: ranked.map(
+      ({ projectId: _stripe, splitFromEntityId: _parent, ...lot }) => {
         const held = stockByLot.get(lot.id)!;
         return {
           ...lot,
           quantity: Math.min(lot.quantity, held.quantity),
           storageUnitName: [...held.bins].join(", ") || null
         };
-      })
-  };
-}
-
-/**
- * The tracking type a traveler label prints for each unit, from its item's
- * tracking type (Serial or Batch) — never from the unit's quantity, since a
- * batch lot can hold 1 or 0.5. A unit's item is `itemId`, else its
- * `sourceDocumentId` (as the print job resolves it). One paged read.
- */
-export async function getLabelTrackingTypes(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  units: { id: string; itemId: string | null; sourceDocumentId: string }[]
-): Promise<
-  | { data: Map<string, "Serial" | "Batch">; error: null }
-  | { data: null; error: unknown }
-> {
-  const itemIdOf = (unit: (typeof units)[number]) =>
-    unit.itemId ?? unit.sourceDocumentId;
-  const items = await fetchAllByIds(
-    [...new Set(units.map(itemIdOf))],
-    (batch) =>
-      client
-        .from("item")
-        .select("id, itemTrackingType")
-        .in("id", batch)
-        .eq("companyId", companyId)
-        .order("id")
-  );
-  if (items.error) return { data: null, error: items.error };
-  const typeByItem = new Map(
-    items.data.map((item) => [item.id, item.itemTrackingType])
-  );
-  return {
-    data: new Map(
-      units.map((unit) => [
-        unit.id,
-        typeByItem.get(itemIdOf(unit)) === "Batch" ? "Batch" : "Serial"
-      ])
-    ),
-    error: null
+      }
+    )
   };
 }
 
@@ -404,7 +397,7 @@ export async function getPickedQuantitiesByJobMaterial(
     )
     .in("jobMaterialId", jobMaterialIds)
     .neq("status", "Cancelled")
-    .in("pickingList.status", ["In Progress", "Completed", "Partial"]);
+    .in("pickingList.status", pickingListStatus.sets.picked);
 
   if (error || !data) return picked;
 
@@ -469,7 +462,7 @@ export async function getPickedTrackedEntitiesForMaterial(
     .eq("jobMaterialId", args.jobMaterialId)
     .eq("companyId", args.companyId)
     .neq("status", "Cancelled")
-    .in("pickingList.status", ["In Progress", "Completed", "Partial"]);
+    .in("pickingList.status", pickingListStatus.sets.picked);
 
   if (error || !data) return [];
 
@@ -503,14 +496,6 @@ export async function getPickedTrackedEntitiesForMaterial(
 
   return [...byEntity.values()];
 }
-
-/**
- * Who may add or remove stock from the MES: the ERP's own rule for the
- * adjustment posting (`postInventoryAdjustmentPermission`).
- */
-export const ADJUST_INVENTORY_GATE = {
-  "inventory.quantities": "Edit"
-} as const satisfies PageGate;
 
 /**
  * Thin wrapper over the post-inventory-adjustment operation — the same

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -23,8 +24,8 @@ import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import BadgeColor from "~/components/Form/BadgeColor";
 import { usePermissions } from "~/hooks";
+import { supplierStageValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
-import { supplierStageValidator } from "../../purchasing.models";
 
 type SupplierStageFormProps = {
   initialValues: z.infer<typeof supplierStageValidator>;
@@ -58,8 +59,8 @@ const SupplierStageForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "purchasing.supplierStages": "Edit" })
-    : !permissions.has({ "purchasing.supplierStages": "Create" });
+    ? !permissions.has(Permissions.Purchasing.SupplierStages.Edit)
+    : !permissions.has(Permissions.Purchasing.SupplierStages.Create);
 
   return (
     <ModalDrawerProvider type={type}>

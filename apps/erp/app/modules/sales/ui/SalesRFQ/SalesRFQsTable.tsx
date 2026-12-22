@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   HStack,
   MENU_ITEM_SHORTCUTS,
@@ -38,11 +39,11 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { salesRFQStatusType } from "~/modules/sales/sales.models";
+import type { SalesRFQ } from "~/modules/sales/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
 import { SalesRFQStatus } from ".";
-import { salesRFQStatusType } from "../../sales.models";
-import type { SalesRFQ } from "../../types";
 
 type SalesRFQsTableProps = {
   data: SalesRFQ[];
@@ -262,7 +263,7 @@ const SalesRFQsTable = memo((props: SalesRFQsTableProps) => {
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
-          disabled={!permissions.has({ "sales.rfqs": "Full" })}
+          disabled={!permissions.has(Permissions.Sales.Rfqs.Full)}
           onClick={() => {
             setSelectedSalesRFQ(row);
             deleteSalesRFQModal.onOpen();
@@ -294,7 +295,7 @@ const SalesRFQsTable = memo((props: SalesRFQsTableProps) => {
           updatedBy: false
         }}
         primaryAction={
-          permissions.has({ "sales.rfqs": "Create" }) && (
+          permissions.has(Permissions.Sales.Rfqs.Create) && (
             <New label={t`RFQ`} to={path.to.newSalesRFQ} />
           )
         }

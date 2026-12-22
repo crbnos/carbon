@@ -14,17 +14,21 @@ import {
 import { setEmployeePin, verifyEmployeePin } from "@carbon/ee/console.server";
 import { redis } from "@carbon/kv";
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed as write, USER } from "@tests/helpers/company";
+import { type Company, type seed as write, USER } from "@tests/helpers/company";
+import { withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { sql } from "kysely";
 
 type Role = "employee" | "customer" | "supplier";
 
 /** Rows as they are, without the groups the triggers would add for them. */
-const seed: typeof write = (f, fn) =>
-  write(f, async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    return fn(trx);
+const seed: typeof write = ({ db }, fn) => withoutTriggers(db, fn);
+
+/** Takes `id` out of `company` as the system. */
+const deactivate = (company: Company, id: string) =>
+  deactivateUser(company.db, {
+    userId: id,
+    companyId: company.companyId,
+    actorId: USER
   });
 
 /** A person with `role` in both companies, each having given them the same. */
@@ -267,7 +271,6 @@ const TAKEN: Record<Role, Record<string, unknown>> = {
 
 for (const role of ["employee", "customer", "supplier"] as const) {
   test(`deactivating a ${role} takes what our company gave them and nothing of another's`, async ({
-    client,
     companies,
     company,
     otherCompany
@@ -305,9 +308,9 @@ for (const role of ["employee", "customer", "supplier"] as const) {
       portalKeys: ["sales_view", "sales_update"]
     });
 
-    const result = await deactivateUser(client, id, company.companyId, USER);
+    const result = await deactivate(company, id);
 
-    expect(result.success).toBe(true);
+    expect(result).toBeOk();
     expect(await held(company, id)).toEqual(TAKEN[role]);
     expect(await held(otherCompany, id)).toEqual({
       ...HELD[role],
@@ -327,7 +330,6 @@ for (const role of ["employee", "customer", "supplier"] as const) {
 // A console PIN signs in as its person. Kept through deactivation, it would
 // come back with a re-invite, however old or widely known it had become.
 test("deactivating an employee removes their console PIN in our company only", async ({
-  client,
   companies,
   company,
   otherCompany
@@ -342,9 +344,9 @@ test("deactivating an employee removes their console PIN in our company only", a
     });
   }
 
-  const result = await deactivateUser(client, id, company.companyId, USER);
+  const result = await deactivate(company, id);
 
-  expect(result.success).toBe(true);
+  expect(result).toBeOk();
   expect({
     ours: await verifyEmployeePin(company.db, {
       employeeId: id,
@@ -363,20 +365,23 @@ test("deactivating an employee removes their console PIN in our company only", a
 });
 
 // The create*Account rollbacks call these directly, not `deactivateUser`.
-for (const [role, deactivate] of [
-  ["employee", deactivateEmployee],
-  ["customer", deactivateCustomer],
-  ["supplier", deactivateSupplier]
-] as const) {
+for (const role of ["employee", "customer", "supplier"] as const) {
   test(`rolling back a ${role} account takes their access and leaves their invite open`, async ({
-    client,
     companies,
     company,
     otherCompany
   }) => {
     const id = await member(companies, role);
-    const result = await deactivate(client, id, company.companyId);
-    expect(result.success).toBe(true);
+    const rollback = {
+      employee: deactivateEmployee,
+      customer: deactivateCustomer,
+      supplier: deactivateSupplier
+    }[role];
+    const result = await rollback(company.db, {
+      userId: id,
+      companyId: company.companyId
+    });
+    expect(result).toBeOk();
     expect(await held(company, id)).toEqual({
       ...TAKEN[role],
       openInvites: 1
@@ -389,7 +394,6 @@ for (const [role, deactivate] of [
 }
 
 test("an invite already revoked keeps the moment it was revoked", async ({
-  client,
   companies,
   company
 }) => {
@@ -408,12 +412,11 @@ test("an invite already revoked keeps the moment it was revoked", async ({
     .where("companyId", "=", company.companyId)
     .execute();
   const before = await invite();
-  await deactivateUser(client, id, company.companyId, USER);
+  await deactivate(company, id);
   expect(await invite()).toEqual(before);
 });
 
 test("a person who never joined is deactivated by their own company's invite only", async ({
-  client,
   companies,
   company
 }) => {
@@ -429,13 +432,10 @@ test("a person who never joined is deactivated by their own company's invite onl
       .execute()
   );
 
-  const result = await deactivateUser(client, id, company.companyId, USER);
+  const result = await deactivate(company, id);
 
   // Another company's invite says nothing about ours.
-  expect(result).toEqual({
-    success: true,
-    message: "User already deactivated"
-  });
+  expect(result).toBeOk({ message: "User already deactivated" });
   expect(await held(company, id)).toMatchObject({
     grants: ["Inventory"],
     employee: [{ active: true }]
@@ -443,7 +443,6 @@ test("a person who never joined is deactivated by their own company's invite onl
 });
 
 test("a person of two companies with no invite is deactivated in the one that asks", async ({
-  client,
   companies,
   company,
   otherCompany
@@ -454,16 +453,15 @@ test("a person of two companies with no invite is deactivated in the one that as
     .where("email", "=", `${id}@example.com`)
     .execute();
 
-  const result = await deactivateUser(client, id, company.companyId, USER);
+  const result = await deactivate(company, id);
 
-  expect(result.success).toBe(true);
+  expect(result).toBeOk();
   expect((await held(company, id)).membership).toEqual([]);
   expect((await held(otherCompany, id)).membership).toEqual(["employee"]);
 });
 
-// requirePermissions reads this cache before the database for an hour.
+// authorize reads this cache before the database for an hour.
 test("deactivating an employee clears their cached claims, in every company", async ({
-  client,
   companies,
   company,
   otherCompany
@@ -474,9 +472,12 @@ test("deactivating an employee clears their cached claims, in every company", as
     await redis.hset(getPermissionCacheKey(id), companyId, "{}");
   await redis.hset(getPermissionCacheKey(bystander), company.companyId, "{}");
 
-  const result = await deactivateEmployee(client, id, company.companyId);
+  const result = await deactivateEmployee(company.db, {
+    userId: id,
+    companyId: company.companyId
+  });
 
-  expect(result.success).toBe(true);
+  expect(result).toBeOk();
   expect(await redis.exists(getPermissionCacheKey(id))).toBe(0);
   expect(
     await redis.hget(getPermissionCacheKey(bystander), company.companyId)

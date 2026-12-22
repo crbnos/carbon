@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -16,7 +17,10 @@ import { CustomFieldsTableDetail } from "~/modules/settings/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "settings.customFields": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Settings.CustomFields.View
+  );
 
   const { table } = params;
   if (!table) throw notFound("Invalid table");
@@ -41,9 +45,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "settings.customFields": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Settings.CustomFields.Edit
+  );
 
   const updateMap = (await request.formData()).get("updates") as string;
   if (!updateMap) {

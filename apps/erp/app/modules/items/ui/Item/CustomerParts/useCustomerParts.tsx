@@ -6,7 +6,7 @@ import { useCarbon } from "@carbon/auth";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { useCallback } from "react";
 import { usePermissions } from "~/hooks";
-import type { CustomerPart } from "../../../types";
+import type { CustomerPart } from "~/modules/items/types";
 
 export default function useCustomerParts() {
   const { carbon } = useCarbon();

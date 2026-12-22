@@ -29,6 +29,11 @@ export {
   parseCustomFieldEventId,
   resolveCustomFieldEvent
 } from "./custom-fields";
+export {
+  isInternalColumn,
+  isReadableIdColumn,
+  pickableProperties
+} from "./columns";
 export { REGISTRY_ENTRIES, WORKFLOW_ENTITY_REGISTRY } from "./entities";
 // `labels.generated` is not re-exported: `msg` is a build-time macro, so only a
 // Vite-built consumer may import it, via the `@carbon/workflows/labels` subpath.

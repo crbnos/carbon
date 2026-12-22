@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { JOB_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
-import type { jobStatus } from "../../production.models";
+import type { jobStatus } from "~/modules/production/production.models";
 
 export { JOB_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 

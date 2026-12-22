@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenu,
@@ -166,9 +167,9 @@ const PeopleBoard = ({
   const { locale } = useLocale();
   const permissions = usePermissions();
   const submit = useSubmit();
-  const isDisabled = !permissions.has({
-    "production.resourcePlanning": "Edit"
-  });
+  const isDisabled = !permissions.has(
+    Permissions.Production.ResourcePlanning.Edit
+  );
 
   // one picker open at a time: a station's people, a person's stations, or
   // where to move an assigned card

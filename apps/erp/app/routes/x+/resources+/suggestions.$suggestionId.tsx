@@ -5,6 +5,7 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -13,7 +14,10 @@ import { SuggestionDetails } from "~/modules/resources/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "resources.suggestions": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Resources.Suggestions.View
+  );
 
   const { suggestionId } = params;
   if (!suggestionId) throw notFound("suggestionId was not found");
@@ -37,9 +41,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "resources.suggestions": "Edit"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Resources.Suggestions.Edit
+  );
 
   const { suggestionId } = params;
   if (!suggestionId) throw notFound("suggestionId was not found");

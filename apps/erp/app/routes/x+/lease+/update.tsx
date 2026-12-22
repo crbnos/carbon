@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { getErrorMessage } from "@carbon/utils/errors";
@@ -65,9 +66,10 @@ const isDetailField = (field: string): field is LeaseDetailField =>
  * measured from changes with Modify.
  */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "purchasing.leases": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.Edit
+  );
 
   const formData = await request.formData();
   const id = formData.get("id");

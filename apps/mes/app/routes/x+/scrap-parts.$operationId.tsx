@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
@@ -32,7 +33,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { companyId, userId, sessionUserId } = await authorize(request, {});
+  const { client, companyId, userId, sessionUserId } = await authorize(
+    request,
+    postingGate("issue", "scrapJobPart")
+  );
   const { operationId } = params;
   if (!operationId) throw new Response("Missing operation", { status: 400 });
 
@@ -70,7 +74,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     post: () =>
       erpPosting(
         "issue",
-        { companyId, userId },
+        { companyId, userId, client },
         {
           type: "scrapJobPart",
           ...validation.data,

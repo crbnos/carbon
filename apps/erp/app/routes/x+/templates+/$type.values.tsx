@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { DOCUMENT_PDFS } from "@carbon/documents/pdf";
 import { collectValues, resolveTemplate } from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
@@ -24,9 +25,10 @@ const logger = getLogger("erp", "templates", "values");
  * do.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.documentTemplates": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.DocumentTemplates.View
+  );
   const documentType = requireTemplateType(params);
   const previewId = new URL(request.url).searchParams.get("previewId");
   const template = resolveTemplate(documentType, null);

@@ -36,10 +36,13 @@ import type {
   AnalyticsReportKey,
   PivotMeasure,
   PivotState
-} from "../../accounting.models";
-import { financialReportColumns, pivotMeasures } from "../../accounting.models";
-import type { getActiveDimensionsWithValues } from "../../accounting.service";
-import type { ReportView } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import {
+  financialReportColumns,
+  pivotMeasures
+} from "~/modules/accounting/accounting.models";
+import type { getActiveDimensionsWithValues } from "~/modules/accounting/accounting.service";
+import type { ReportView } from "~/modules/accounting/types";
 import ReportViewMenu from "./ReportViewMenu";
 
 export type PivotDimension = NonNullable<

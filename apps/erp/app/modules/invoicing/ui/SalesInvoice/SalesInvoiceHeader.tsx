@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { usePrinting } from "@carbon/printing/ui";
 import { useAction } from "@carbon/query";
@@ -303,7 +304,7 @@ const SalesInvoiceHeader = () => {
   // invoice is fully settled, voided, or pre-posting.
   const canReceivePayment =
     isInvoicePayable(salesInvoice.status, salesInvoice.balance) &&
-    permissions.has({ "invoicing.salesInvoices": "Create" });
+    permissions.has(Permissions.Invoicing.SalesInvoices.Create);
   const receivePaymentHref = getPayInvoiceHref({
     side: "ar",
     partyId: salesInvoice.customerId,
@@ -320,7 +321,7 @@ const SalesInvoiceHeader = () => {
           <DropdownMenuItem
             disabled={
               isVoided ||
-              !permissions.has({ "invoicing.salesInvoices": "Edit" })
+              !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
             }
             destructive
             onClick={voidModal.onOpen}
@@ -335,7 +336,7 @@ const SalesInvoiceHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           salesInvoice.status !== "Draft" ||
-          !permissions.has({ "invoicing.salesInvoices": "Full" }) ||
+          !permissions.has(Permissions.Invoicing.SalesInvoices.Full) ||
           !permissions.is("employee")
         }
         destructive
@@ -480,7 +481,7 @@ const SalesInvoiceHeader = () => {
                   isLoading={sendFetcher.state !== "idle"}
                   isDisabled={
                     sendFetcher.state !== "idle" ||
-                    !permissions.has({ "invoicing.salesInvoices": "Edit" })
+                    !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
                   }
                   onClick={
                     sendsViaStripe
@@ -554,7 +555,7 @@ const SalesInvoiceHeader = () => {
                   postFetcher.state !== "idle" ||
                   isPosted ||
                   routeData?.salesInvoiceLines?.length === 0 ||
-                  !permissions.has({ "invoicing.salesInvoices": "Edit" })
+                  !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
                 }
               >
                 <Trans>Post</Trans>

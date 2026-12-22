@@ -14,7 +14,7 @@ Each entry says what is held outside, how to change it, and what checks it. "Not
 
 - Held outside: the name, input and response of every `defineServiceFn` const tagged `@mcp` in a `<module>.server.ts`. The const is the MCP tool `<module>_<name>` and `POST /api/v1/<module>/<name>`.
 - To change: add an optional input freely. A rename, a removed input or a changed response breaks callers, and a name has no alias. List it in the changelog.
-- Checked: CI regenerates `apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json` and fails when the committed copy is stale (`.github/workflows/check.yml`, Manifest digest). The digest diff shows a reviewer each changed name, input hash, response hash and permission.
+- Checked: CI generates the operations' digest (`pnpm generate:mcp`, `tool-manifest.digest.json`) for the pull request and its base, and writes each changed name, input hash, response hash and permission to the Lint job's summary (`.github/workflows/check.yml`, API contract changes).
 - Not checked: that a break is in the changelog. The digest records a break; it does not refuse one.
 
 ### Database schema

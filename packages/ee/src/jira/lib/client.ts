@@ -445,7 +445,7 @@ export class JiraClient {
         }
       );
 
-      return this.getIssue(companyId, response.key);
+      return await this.getIssue(companyId, response.key);
     } catch (e) {
       logger.error("Error creating Jira issue", { error: e });
       return null;

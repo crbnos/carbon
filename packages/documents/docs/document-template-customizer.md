@@ -55,6 +55,8 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Terms (`content`), Rich Text, Key Value, Field, Custom Field), numbers included.
 - Part number display — `partNumberDisplay` on a draft edit sets how each line prints its part number. `documentEdit` has no column for it. A save writes it to the document's lines.
 - Label size — not in the template: a print-time choice (`labelSizes`).
+- Item custom field variable — `{line.custom.<id>}` in a packing slip `line` row, `{item.custom.<id>}` anywhere on the tracking label, keyed by field id across the five item type tables. `itemCustomFieldToken` is the one placement rule: the menu and the label and packing slip variables build tokens with it, and `validateTemplateText` reads one back with `itemCustomFieldId` (ids are `id()` base58, with capitals). The validator also refuses an id the company does not offer, so a template that still holds a deleted field cannot be saved until that token is removed; it prints blank there meanwhile. `DOCUMENT_CUSTOM_FIELD_TABLES` (`apps/erp/app/modules/settings/settings.utils.ts`) names the tables a document's header block and rows offer. The values come formatted from `@carbon/lib/item-print-facts.server`.
+- Expiry — the packing slip prints `{line.expirationDate}` under each batch with an expiry (`serialBatchExpiryCell`), in the document's date format. The label's `{label.expirationDate}` prints `YYYY-MM-DD`: labels have no locale.
 
 ## Never
 
@@ -86,9 +88,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Editable texts: `.ai/specs/implemented/2026-11-04-editable-block-content.md`
-- One document's edits: `.ai/specs/implemented/2026-11-04-per-document-edits.md`
-- Approval signatures: `.ai/specs/implemented/2026-10-28-approval-signatures.md`
 - The package: `packages/documents/AGENTS.md`
 
 ## Code outside this folder

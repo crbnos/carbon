@@ -6,6 +6,7 @@ import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -22,7 +23,7 @@ import { getDatabaseClient } from "~/services/database.server";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.priceLists": "View" });
+  const { api } = await authorize(request, Permissions.Sales.PriceLists.View);
 
   const { overrideId } = params;
   if (!overrideId) throw notFound("overrideId not found");
@@ -36,9 +37,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "sales.priceLists": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.PriceLists.Edit
+  );
 
   const { overrideId } = params;
   if (!overrideId) throw notFound("overrideId not found");

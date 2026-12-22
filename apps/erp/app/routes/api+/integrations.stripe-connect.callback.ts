@@ -5,6 +5,7 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getConnectAccountStatus } from "@carbon/stripe/connect.server";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
@@ -12,9 +13,10 @@ import { upsertCompanyIntegration } from "~/modules/settings/settings.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const url = new URL(request.url);
   const statusParam = url.searchParams.get("status");

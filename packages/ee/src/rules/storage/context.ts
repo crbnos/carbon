@@ -52,6 +52,19 @@ export const itemPostingGroupIdFromEmbed = (
       ?.itemPostingGroupId ?? null
   );
 };
+/**
+ * The item's storage type off the 1:1 `itemStorage` embed, an object or a
+ * one-element array. Undefined when the item has none.
+ */
+export const itemStorageTypeIdFromEmbed = (
+  itemStorage: unknown
+): string | undefined => {
+  const row = Array.isArray(itemStorage) ? itemStorage[0] : itemStorage;
+  return (
+    (row as { storageTypeId?: string | null } | undefined)?.storageTypeId ??
+    undefined
+  );
+};
 export type StorageUnitCtxRow = Record<string, unknown> & {
   locationId?: string | null;
 };

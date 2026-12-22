@@ -30,8 +30,8 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
 import { path } from "~/utils/path";
-import type { SalesInvoice, SalesInvoiceLine } from "../../types";
 import { useRentalLineTypeLabel } from "./useRentalLineTypeLabel";
 
 /**

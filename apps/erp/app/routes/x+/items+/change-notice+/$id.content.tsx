@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import {
   requireEditableChangeNoticeRoute,
@@ -19,9 +20,10 @@ type ContentField = (typeof CONTENT_FIELDS)[number];
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "parts.changeNotices": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Parts.ChangeNotices.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

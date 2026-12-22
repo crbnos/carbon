@@ -10,11 +10,11 @@
 // entry, which only an approver may use. Approval rules are a commercial
 // feature, off in the community edition.
 
-import type { ServiceError } from "@carbon/api/refusal";
 import type { Actor } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Result } from "@carbon/database/postgrest";
 import * as scrapApproval from "@carbon/ee/approvals/scrap.server";
+import type { ServiceError } from "@carbon/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {

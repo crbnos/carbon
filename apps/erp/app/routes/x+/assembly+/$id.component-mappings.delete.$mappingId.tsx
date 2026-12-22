@@ -5,14 +5,16 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { deleteAssemblyComponentMapping } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "production.assemblies": "Edit"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Production.Assemblies.Edit
+  );
 
   const { mappingId } = params;
   if (!mappingId) throw new Error("mappingId is not found");

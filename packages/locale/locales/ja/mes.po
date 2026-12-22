@@ -46,6 +46,14 @@ msgstr "「{column}」は必須です。"
 msgid "(Inactive)"
 msgstr "(無効)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {#個の選択されたバッチは有効期限を過ぎています。} other {#個の選択されたバッチは有効期限を過ぎています。}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {#個の選択されたシリアルは有効期限を過ぎています。} other {#個の選択されたシリアルは有効期限を過ぎています。}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {さらに# 件のビンを表示} other {さらに# 件のビンを表示}}"
@@ -545,26 +553,8 @@ msgstr "外観"
 msgid "Apply link"
 msgstr "リンクを適用"
 
-msgid "Approval needed"
-msgstr "承認が必要"
-
 msgid "Approvals"
 msgstr "承認"
-
-msgid "Approve and Complete"
-msgstr "承認して完了する"
-
-msgid "Approve and Log Scrap"
-msgstr "承認してスクラップを記録"
-
-msgid "Approve and Record Partial"
-msgstr "承認して一部を記録"
-
-msgid "Approve and Reject Lot"
-msgstr "承認してロットを却下"
-
-msgid "Approve and Scrap"
-msgstr "承認してスクラップする"
 
 msgid "AQL"
 msgstr "AQL"
@@ -875,6 +865,9 @@ msgstr "Carbon があなたに連絡する方法を選択します。"
 
 msgid "Choose Pass or Fail"
 msgstr "合格または不合格を選択"
+
+msgid "Choose stock that has not expired."
+msgstr "期限切れではない在庫を選択してください。"
 
 msgid "Choose the operation to open for this unit"
 msgstr "このユニットを開く工程を選択してください"
@@ -1353,10 +1346,12 @@ msgstr "作業区が空です"
 msgid "End Operations"
 msgstr "工程を終了"
 
+msgid "Enter a reason below to record the override."
+msgstr "上書きを記録するには、下に理由を入力してください。"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "各製造指図の値を入力するか、最初の行からすべての製造指図を一度に入力します。空の行はスキップされます。"
 
-#. placeholder {0}: approver.name
 #. placeholder {0}: selectedPerson.name
 msgid "Enter PIN for {0}"
 msgstr "{0} のPINを入力"
@@ -1391,6 +1386,9 @@ msgstr "期限切れ"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "期限切れ {0}"
+
+msgid "Expired stock selected"
+msgstr "期限切れの在庫が選択されています"
 
 msgid "Expires <0/>"
 msgstr "有効期限：<0/>"
@@ -1762,6 +1760,9 @@ msgstr "{partName}を出庫"
 
 msgid "Issue another material"
 msgstr "別の材料を出庫"
+
+msgid "Issue anyway"
+msgstr "それでも出庫"
 
 msgid "Issue Material"
 msgstr "材料払出"
@@ -2233,9 +2234,6 @@ msgstr "アクティブな工程はありません"
 msgid "No active work centers at this location."
 msgstr "この拠点には有効な作業区がありません。"
 
-msgid "No approver available"
-msgstr "利用可能な承認者がいません"
-
 msgid "No assigned operations"
 msgstr "割り当てられた工程はありません"
 
@@ -2338,9 +2336,6 @@ msgstr "このバッチに材料がありません。"
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "共有されている MES 画面はありません。管理者にアクセスを依頼してください。"
-
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "このスクラップを承認できる人は、コンソールPINを設定していません。管理者に承認者のPINを設定するよう依頼してください。"
 
 msgid "No open inspections"
 msgstr "オープン中の検査はありません"
@@ -2577,6 +2572,9 @@ msgstr "この作業区には予定がありません。"
 msgid "Nothing to scrap"
 msgstr "スクラップするものがない"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "何も出庫されませんでした。部品を交換する場合のみ追加出庫してください。"
+
 msgid "Notifications"
 msgstr "通知"
 
@@ -2755,6 +2753,9 @@ msgstr "期限超過"
 
 msgid "Overdue PMs?"
 msgstr "期限超過のPM?"
+
+msgid "Override required"
+msgstr "上書きが必要です"
 
 msgid "Parameters"
 msgstr "パラメーター"
@@ -3856,11 +3857,20 @@ msgstr "修正を開始"
 msgid "Start Job"
 msgstr "製造指図を開始"
 
+msgid "Start Labor"
+msgstr "労務を開始"
+
+msgid "Start Machine"
+msgstr "機械を開始"
+
 msgid "Start maintenance"
 msgstr "保全を開始"
 
 msgid "Start or pause the operation"
 msgstr "工程を開始 / 一時停止"
+
+msgid "Start Setup"
+msgstr "段取りを開始"
 
 msgid "Start work"
 msgstr "作業開始"
@@ -4081,6 +4091,9 @@ msgstr "検査は合格とされ、個体は利用可能に振り替えられま
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "検査は合格とされます。個体は、サンプルで不合格となった{fails}個を除き利用可能に振り替えられます。その{fails}個は却下済のまま残ります。"
 
+msgid "The issue will go through with a warning."
+msgstr "警告付きで出庫されます。"
+
 msgid "the job"
 msgstr "製造指図"
 
@@ -4237,9 +4250,6 @@ msgstr "開いていた間に、この依頼はクローズされました。"
 
 msgid "This sample was removed"
 msgstr "このサンプルは削除されました"
-
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "このスクラップの材料価値は約<0>{value}</0>です。記録する前に、承認者がPINを入力する必要があります。"
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "これはクロックを停止して、製造指図の時間を転記します。製造指図は変更できなくなります。"
@@ -4505,9 +4515,9 @@ msgstr "署名がアップロードされました"
 msgid "Uploaded: {0}"
 msgstr "アップロード完了: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} をアップロード中"
 

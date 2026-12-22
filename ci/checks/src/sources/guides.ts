@@ -40,24 +40,20 @@ export function isContractDoc(path: string): boolean {
 }
 
 /**
- * A README beside code, or one of `.ai`'s own docs. Nothing loads one into
- * an agent's context, but people and agents read them for commands and
- * paths, so the path, name and command checks cover them too. A README in an
+ * A README beside code. Nothing loads one into an agent's context, but
+ * people and agents read them for commands and paths, so the path, name and command checks cover them too. A README in an
  * example app or a deployment recipe is written for outside readers, with
  * paths relative to itself, and is left out.
  */
 export function isReadme(path: string): boolean {
-  return (
-    /^(?:apps|packages|tests|ci)\/(?:.+\/)?README\.md$/.test(path) ||
-    /^\.ai\/(?:docs\/[^/]+|README)\.md$/.test(path)
-  );
+  return /^(?:apps|packages|tests|ci)\/(?:.+\/)?README\.md$/.test(path);
 }
 
 /**
  * A feature doc: `<folder>/docs/<name>.md` under `apps/`, `packages/`,
  * `contrib/` or `crates/`. It holds what one feature needs, beside its code,
  * and is read on demand: the nearest `AGENTS.md` at or above `<folder>` names
- * it. The top-level `docs/` site and `.ai/docs/` are not feature docs.
+ * it. The top-level `docs/` site is not a feature doc.
  */
 export function isFeatureDoc(path: string): boolean {
   return /^(?:apps|packages|contrib|crates)\/(?:.+\/)?docs\/[^/]+\.md$/.test(

@@ -15,7 +15,7 @@ import {
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { LuX } from "react-icons/lu";
-import useUserSelectContext from "../provider";
+import useUserSelectContext from "~/components/Selectors/UserSelect/provider";
 
 const Input = () => {
   const { t } = useLingui();

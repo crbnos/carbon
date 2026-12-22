@@ -46,6 +46,14 @@ msgstr "«{column}»은(는) 필수입니다."
 msgid "(Inactive)"
 msgstr "(비활성)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 배치 #개가 만료일이 지났습니다.} other {선택한 배치 #개가 만료일이 지났습니다.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 시리얼 #개가 만료일이 지났습니다.} other {선택한 시리얼 #개가 만료일이 지났습니다.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {빈 #개 더 보기} other {빈 #개 더 보기}}"
@@ -545,26 +553,8 @@ msgstr "모양"
 msgid "Apply link"
 msgstr "링크 적용"
 
-msgid "Approval needed"
-msgstr "승인 필요"
-
 msgid "Approvals"
 msgstr "승인"
-
-msgid "Approve and Complete"
-msgstr "승인 후 완료 처리"
-
-msgid "Approve and Log Scrap"
-msgstr "승인 후 스크랩 기록"
-
-msgid "Approve and Record Partial"
-msgstr "승인 후 부분 기록"
-
-msgid "Approve and Reject Lot"
-msgstr "승인 후 로트 거부"
-
-msgid "Approve and Scrap"
-msgstr "승인 후 스크랩"
 
 msgid "AQL"
 msgstr "AQL"
@@ -875,6 +865,9 @@ msgstr "Carbon과의 소통 방식을 선택하세요."
 
 msgid "Choose Pass or Fail"
 msgstr "합격 또는 불합격 선택"
+
+msgid "Choose stock that has not expired."
+msgstr "만료되지 않은 재고를 선택하세요."
 
 msgid "Choose the operation to open for this unit"
 msgstr "이 유닛에 대해 열 공정을 선택하세요"
@@ -1353,10 +1346,12 @@ msgstr "빈 작업장"
 msgid "End Operations"
 msgstr "공정작업 종료"
 
+msgid "Enter a reason below to record the override."
+msgstr "재정의를 기록하려면 아래에 사유를 입력하세요."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "각 작업 지시의 값을 입력하거나, 첫 번째 행에서 모든 작업 지시를 한 번에 채우세요. 빈 행은 건너뜁니다."
 
-#. placeholder {0}: approver.name
 #. placeholder {0}: selectedPerson.name
 msgid "Enter PIN for {0}"
 msgstr "{0}의 PIN 입력"
@@ -1391,6 +1386,9 @@ msgstr "만료됨"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "만료됨 {0}"
+
+msgid "Expired stock selected"
+msgstr "만료된 재고 선택됨"
 
 msgid "Expires <0/>"
 msgstr "만료 <0/>"
@@ -1762,6 +1760,9 @@ msgstr "{partName} 불출"
 
 msgid "Issue another material"
 msgstr "다른 자재 불출"
+
+msgid "Issue anyway"
+msgstr "그대로 불출"
 
 msgid "Issue Material"
 msgstr "자재 출고"
@@ -2233,9 +2234,6 @@ msgstr "진행 중인 공정작업이 없습니다"
 msgid "No active work centers at this location."
 msgstr "이 사업장에는 운영 중인 작업장이 없습니다."
 
-msgid "No approver available"
-msgstr "사용 가능한 승인자가 없음"
-
 msgid "No assigned operations"
 msgstr "배정된 공정작업이 없습니다"
 
@@ -2338,9 +2336,6 @@ msgstr "이 배치에 자재가 없습니다."
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "공유된 MES 화면이 없습니다. 관리자에게 액세스를 요청하세요."
-
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "이 스크랩을 승인할 수 있는 사람 중 콘솔 PIN이 설정된 사람이 없습니다. 관리자에게 승인자용 PIN 설정을 요청하세요."
 
 msgid "No open inspections"
 msgstr "미결 검사가 없습니다"
@@ -2577,6 +2572,9 @@ msgstr "이 작업장에 예정된 작업이 없습니다"
 msgid "Nothing to scrap"
 msgstr "스크랩할 것이 없습니다"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "불출된 것이 없습니다. 부품을 교체할 때만 추가로 불출하세요."
+
 msgid "Notifications"
 msgstr "알림"
 
@@ -2755,6 +2753,9 @@ msgstr "기한 초과"
 
 msgid "Overdue PMs?"
 msgstr "기한 초과된 PM이 있나요?"
+
+msgid "Override required"
+msgstr "재정의 필요"
 
 msgid "Parameters"
 msgstr "파라미터"
@@ -3856,11 +3857,20 @@ msgstr "보정 시작"
 msgid "Start Job"
 msgstr "작업 지시 시작"
 
+msgid "Start Labor"
+msgstr "노무 시작"
+
+msgid "Start Machine"
+msgstr "기계 시작"
+
 msgid "Start maintenance"
 msgstr "유지보수 시작"
 
 msgid "Start or pause the operation"
 msgstr "공정을 시작하거나 일시 중지"
+
+msgid "Start Setup"
+msgstr "설정 시작"
 
 msgid "Start work"
 msgstr "작업 시작"
@@ -4081,6 +4091,9 @@ msgstr "검사가 통과 상태로 표시되고, 해당 단위는 가용 상태�
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "검사가 통과 상태로 표시됩니다. 샘플 검사에 실패한 {fails}개 단위를 제외한 나머지 단위는 가용 상태로 전환되며, 해당 {fails}개 단위는 거부됨 상태로 유지됩니다."
 
+msgid "The issue will go through with a warning."
+msgstr "경고가 표시된 상태로 불출이 진행됩니다."
+
 msgid "the job"
 msgstr "작업 지시"
 
@@ -4237,9 +4250,6 @@ msgstr "이 요청은 열어 두신 동안 마감되었습니다."
 
 msgid "This sample was removed"
 msgstr "이 샘플은 삭제되었습니다"
-
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "이 스크랩의 자재 가치는 약 <0>{value}</0>입니다. 기록되기 전에 승인자가 PIN을 입력해야 합니다."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "이는 시계를 중지하고 작업 지시의 시간을 전기합니다. 작업 지시는 더 이상 변경할 수 없습니다."
@@ -4505,9 +4515,9 @@ msgstr "서명 업로드됨"
 msgid "Uploaded: {0}"
 msgstr "업로드됨: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} 업로드 중"
 

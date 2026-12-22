@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -54,7 +55,7 @@ export default function RentalAgreementExplorer() {
   const lines = routeData?.lines ?? [];
   const isDraft = rentalAgreement?.status === "Draft";
   const canAdd =
-    isDraft && permissions.has({ "sales.rentalAgreements": "Create" });
+    isDraft && permissions.has(Permissions.Sales.RentalAgreements.Create);
 
   if (!rentalAgreement) return null;
 

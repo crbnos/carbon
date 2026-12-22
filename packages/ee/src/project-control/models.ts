@@ -7,8 +7,6 @@ import { z } from "zod";
 import { zfd } from "zod-form-data";
 
 // Government Contracting Phase 5c: budget control, earned value and stop-work orders.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Phase 5c)
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5c.md
 
 export type BudgetControl = Database["public"]["Enums"]["budgetControl"];
 export type EarnedValueTechnique =
@@ -18,12 +16,12 @@ export const budgetControls = Constants.public.Enums.budgetControl;
 export const earnedValueTechniques =
   Constants.public.Enums.earnedValueTechnique;
 
-/** The material point of measurement (EIA-748 E14, decision C12). */
+/** The material point of measurement (EIA-748 E14). */
 export const MATERIAL_MEASUREMENT_POINTS = ["Receipt", "Issue"] as const;
 export type MaterialMeasurementPoint =
   (typeof MATERIAL_MEASUREMENT_POINTS)[number];
 
-/** The elements of cost of the ACWP (decision C11). */
+/** The elements of cost of the ACWP. */
 export const ACWP_ELEMENTS = [
   "Labor",
   "Material",
@@ -97,14 +95,14 @@ export const stopWorkValidator = z.object({
     .regex(ISO_DATE, { message: "Order date must be YYYY-MM-DD" })
 });
 
-// ── Budget availability (decisions C2–C5) ──────────────────────────────────
+// ── Budget availability ──────────────────────────────────
 
 /** One amount a document charges to a project element. */
 export type BudgetCharge = {
   projectId: string;
   projectElementId: string | null;
   amount: number;
-  /** The saved PO lines the charge replaces, so their commitment is not counted twice (C2). */
+  /** The saved PO lines the charge replaces, so their commitment is not counted twice. */
   excludePurchaseOrderLineIds?: string[];
 };
 

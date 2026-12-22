@@ -35,6 +35,8 @@ import {
 } from "~/modules/production/production.models";
 import type { DrawerPlannedOrder } from "~/modules/production/production.utils";
 import type { PlanningAction } from "~/modules/production/types";
+import type { ProductionPlanningItem } from "~/modules/production/types";
+import { JobStatus } from "~/modules/production/ui/Jobs";
 import { DrawerPlannedOrders } from "~/modules/production/ui/Planning/DrawerPlannedOrders";
 import {
   type OpenOrderField,
@@ -65,8 +67,6 @@ import { usePastStartToast } from "~/modules/production/ui/Planning/usePastStart
 import type { loader as openJobsLoader } from "~/routes/api+/production.planning-open-jobs";
 import type { action as bulkUpdateAction } from "~/routes/x+/production+/planning.update";
 import { path } from "~/utils/path";
-import type { ProductionPlanningItem } from "../../types";
-import { JobStatus } from "../Jobs";
 
 /** An existing job in the planned-order shape the chart reads, plus the
  *  quantity it was read at (so the chart can tell a planner's edit from the

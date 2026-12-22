@@ -2,11 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
-import { holdsGate } from "@carbon/database/access";
+import {
+  holdsGate,
+  type PageGate,
+  Permissions,
+  refusalReason,
+  userActor
+} from "@carbon/database/access";
 import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
 import { hasEnabledScrapRule } from "@carbon/ee/approvals/scrap.server";
@@ -28,6 +35,7 @@ import {
 import {
   checkRequiredScans,
   checkStrictBackflush,
+  completionIssueType,
   createInspectionRejectionIssue,
   getInspectionOutcomeState,
   postBulkCompletion,
@@ -37,6 +45,7 @@ import { postScrapWithApproval } from "#/services/scrap-approval.server";
 import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { reworkGate } from "#/utils/rework";
 
 /**
  * One decision surface: the quality verdict carries its physical outcome.
@@ -47,10 +56,8 @@ import { path } from "#/utils/path";
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, sessionUserId, permissions } =
-    await authorize(request, {
-      "quality.inspections": "Edit"
-    });
+  const { client, companyId, userId, sessionUserId, permissions, role } =
+    await authorize(request, Permissions.Quality.Inspections.Edit);
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -238,6 +245,36 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  // The postings below run after the lot closes, which cannot be undone.
+  // Refuse before the close an operator who may not make every one of them:
+  // the gate is built from the postings' own rules (`postingGate`).
+  const scrapping = scrapTotal > 0 && !!scrapReasonId;
+  const reworking = reworkTotal > 0 && !!targetOperationId && !!reworkReason;
+  const gates: PageGate[] = [
+    ...(completionQuantity > 0 || scrapping
+      ? [postingGate("issue", "jobOperationDryRun")]
+      : []),
+    ...(completionQuantity > 0
+      ? [postingGate("issue", completionIssueType(state))]
+      : []),
+    ...(scrapping ? [postingGate("issue", "jobOperation")] : []),
+    ...(reworking ? [reworkGate(targetOperationId!)] : [])
+  ];
+  const postingsGate = Permissions.all(...gates);
+  if (!holdsGate(permissions, postingsGate, companyId)) {
+    // What `authorize` flashes when it refuses a gate.
+    return fail(
+      {
+        reason: refusalReason(
+          postingsGate,
+          userActor({ role, permissions }),
+          companyId
+        )
+      },
+      "Access Denied"
+    );
+  }
+
   // Required scans: the units this decision completes must hold their
   // tracked parts. Refuse before the lot closes; a closed lot cannot be
   // dispositioned again.
@@ -258,19 +295,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
     jobOperationId: state.jobOperationId,
     quantity: completionQuantity + (scrapReasonId ? scrapTotal : 0),
     companyId,
-    userId
+    userId,
+    client
   });
   if (backflushCheck.error) {
     return fail(backflushCheck.error, backflushCheck.message!);
   }
 
-  const postsScrap = scrapTotal > 0 && Boolean(scrapReasonId);
   // While a scrap rule is on, the database refuses a Scrap row from an API
   // role. The row then goes in as the system, and the production permission
   // its policy asks is checked here, before the lot closes. With no rule it is
   // the caller's own write.
   let scrapRuled = false;
-  if (postsScrap) {
+  if (scrapping) {
     try {
       scrapRuled = await hasEnabledScrapRule(serviceRole, companyId);
     } catch (err) {
@@ -282,7 +319,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
   if (
     scrapRuled &&
-    !holdsGate(permissions, { "production.jobs": "Create" }, companyId)
+    !holdsGate(permissions, Permissions.Production.Jobs.Create, companyId)
   ) {
     return fail(null, "You do not have permission to record scrap");
   }
@@ -331,6 +368,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           workCenterId: state.operation.workCenterId,
           inspectionId: id,
           eventIds,
+          client,
           companyId,
           userId
         });
@@ -361,7 +399,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       }
     }
 
-    if (postsScrap && scrapReasonId) {
+    if (scrapping && scrapReasonId) {
       const scrapClient = scrapRuled ? serviceRole : client;
       const scrapResult = await insertScrapQuantity(scrapClient, {
         jobOperationId: state.jobOperationId,
@@ -383,7 +421,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return { data: null, error: null };
   };
 
-  if (postsScrap) {
+  if (scrapping) {
     const outcome = await postScrapWithApproval({
       request,
       companyId,
@@ -411,7 +449,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const warnings: string[] = [];
 
-  if (postsScrap) {
+  if (scrapping) {
     // Scrapped WIP serials leave the flow for good: Rejected keeps them out
     // of inventory and out of complete_job_to_inventory's release at the
     // last operation. Reworked units are NOT flipped — they continue through
@@ -430,7 +468,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const backflush = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         id: state.jobOperationId,
         type: "jobOperation",
@@ -442,7 +480,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   }
 
-  if (reworkTotal > 0 && targetOperationId && reworkReason) {
+  if (reworking) {
     // The target is an earlier operation, or one of the part's corrections.
     const jobCorrectionId = correctionIdOfTarget(targetOperationId);
     const shared = {
@@ -458,12 +496,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const rework = jobCorrectionId
       ? await erpPosting(
           "trigger-correction",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, jobCorrectionId }
         )
       : await erpPosting(
           "trigger-rework",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, targetJobOperationId: targetOperationId }
         );
     if (rework.error) {
@@ -475,7 +513,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const recalculated = await erpPosting(
       "recalculate",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         type: "jobRequirements",
         id: state.jobId

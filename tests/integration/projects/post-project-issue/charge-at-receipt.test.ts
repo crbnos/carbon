@@ -6,7 +6,7 @@
 // while the goods enter its stock, so the later issue charges nothing again.
 // It moves the receipt's cost from inventory to the project account with a
 // zero-net pair of rows, which bills nothing and gives the revenue run a
-// Project WIP row to relieve. Audit `.ai/runs/2026-10-22-project-accounting-audit.md` (C2).
+// Project WIP row to relieve.
 
 import { datetime } from "@carbon/utils/datetime";
 import { callersOf } from "@tests/helpers/callers";

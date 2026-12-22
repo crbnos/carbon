@@ -16,8 +16,8 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
+import { pickQuantityValidator } from "~/modules/inventory/inventory.models";
 import { path } from "~/utils/path";
-import { pickQuantityValidator } from "../../inventory.models";
 
 type ShortPickModalProps = {
   pickingListId: string;

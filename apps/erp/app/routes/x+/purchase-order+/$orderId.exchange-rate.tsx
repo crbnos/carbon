@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { getExchangeRate } from "~/modules/accounting/accounting.service";
@@ -16,9 +17,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   // One authentication for the reads and the operation: an API key's rate
   // limit counts each one. Edit, as the operation requires.
-  const { client, companyId, api } = await authorize(request, {
-    "purchasing.purchaseOrders": "Edit"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.Edit
+  );
 
   const { orderId } = params;
   if (!orderId) throw new Error("Could not find orderId");

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -103,7 +104,7 @@ export default function MaintenanceDispatchEventsRoute() {
     <VStack spacing={4}>
       <HStack className="justify-between w-full">
         <h2 className="text-lg font-semibold">Time Events</h2>
-        {permissions.has({ "resources.dispatches": "Edit" }) &&
+        {permissions.has(Permissions.Resources.Dispatches.Edit) &&
           (activeEvent ? (
             <stop.Form method="post">
               <input type="hidden" name="intent" value="stop" />

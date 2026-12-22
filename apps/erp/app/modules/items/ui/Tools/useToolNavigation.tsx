@@ -14,11 +14,11 @@ import {
 } from "react-icons/lu";
 import { useParams } from "react-router";
 import { usePermissions, useRouteData } from "~/hooks";
+import type { ToolSummary } from "~/modules/items/types";
+import { ITEM_TAB_GATES } from "~/modules/items/ui/itemTabGates";
 import { DETAIL_TAB_SHORTCUTS } from "~/shortcuts";
 import { visibleRoutes } from "~/utils/nav";
 import { path } from "~/utils/path";
-import type { ToolSummary } from "../../types";
-import { ITEM_TAB_GATES } from "../itemTabGates";
 
 export function useToolNavigation() {
   const { t } = useLingui();

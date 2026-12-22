@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -25,8 +26,8 @@ import { Hidden, Input, InputControlled, Submit } from "~/components/Form";
 import Shape from "~/components/Form/Shape";
 import Substance from "~/components/Form/Substance";
 import { usePermissions } from "~/hooks";
+import { materialTypeValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { materialTypeValidator } from "../../items.models";
 
 type MaterialTypeFormProps = {
   initialValues: z.infer<typeof materialTypeValidator>;
@@ -47,8 +48,8 @@ const MaterialTypeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "parts.types": "Edit" })
-    : !permissions.has({ "parts.types": "Create" });
+    ? !permissions.has(Permissions.Parts.Types.Edit)
+    : !permissions.has(Permissions.Parts.Types.Create);
 
   // Only a modal reacts here: the page form's route handles its own result.
   // A modal closed by hand mid-save already ran onClose: skip it and the toast.

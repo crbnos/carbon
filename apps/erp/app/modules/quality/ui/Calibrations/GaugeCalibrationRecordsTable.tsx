@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -48,10 +49,10 @@ import {
   useUrlParams
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { GaugeCalibrationRecord } from "~/modules/quality/types";
 import { usePeople, useSuppliers } from "~/stores";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import type { GaugeCalibrationRecord } from "../../types";
 import { GaugeCalibrationRecordStatus } from "./GaugeCalibrationRecordStatus";
 
 type GaugeCalibrationRecordsTableProps = {
@@ -379,7 +380,7 @@ const GaugeCalibrationRecordsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.has({ "quality.records": "Edit" })}
+              disabled={!permissions.has(Permissions.Quality.Records.Edit)}
               onClick={() => {
                 navigate(
                   `${path.to.gaugeCalibrationRecord(
@@ -394,7 +395,7 @@ const GaugeCalibrationRecordsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "quality.records": "Full" })}
+              disabled={!permissions.has(Permissions.Quality.Records.Full)}
               onClick={() => {
                 flushSync(() => {
                   setSelectedGaugeCalibrationRecord(row);
@@ -420,7 +421,7 @@ const GaugeCalibrationRecordsTable = memo(
           count={count}
           defaultColumnVisibility={defaultColumnVisibility}
           primaryAction={
-            permissions.has({ "quality.records": "Create" }) && (
+            permissions.has(Permissions.Quality.Records.Create) && (
               <New
                 label={t`Record`}
                 to={`${

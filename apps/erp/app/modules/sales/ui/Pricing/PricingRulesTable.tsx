@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   HStack,
@@ -43,11 +44,11 @@ import {
   useUrlParams,
   useBaseCurrency
 } from "~/hooks";
+import { pricingRuleTypes } from "~/modules/sales/sales.models";
+import type { PricingRule } from "~/modules/sales/types";
 import { useCustomers } from "~/stores/customers";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import { pricingRuleTypes } from "../../sales.models";
-import type { PricingRule } from "../../types";
 
 type PricingRulesTableProps = {
   data: PricingRule[];
@@ -69,9 +70,9 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const { formatDate } = useDateFormatter();
-  const canCreate = permissions.has({ "sales.pricingRules": "Create" });
-  const canUpdate = permissions.has({ "sales.pricingRules": "Edit" });
-  const canDelete = permissions.has({ "sales.pricingRules": "Full" });
+  const canCreate = permissions.has(Permissions.Sales.PricingRules.Create);
+  const canUpdate = permissions.has(Permissions.Sales.PricingRules.Edit);
+  const canDelete = permissions.has(Permissions.Sales.PricingRules.Full);
   const baseCurrency = useBaseCurrency();
   const percentFormatter = usePercentFormatter();
   const fetcher = useFetcher();

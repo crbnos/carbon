@@ -203,6 +203,22 @@ describe("tracked issue requirement", () => {
     expect(await job.state()).toEqual({ issued: 1, leftInLot: 4 });
   });
 
+  // A typo in the quantity would otherwise post silently while the job still
+  // needs part of the material.
+  test("more kits than the job still needs ask for a confirmation from the Issue dialog", async () => {
+    const job = await jobNeedingOneKit("beyond");
+
+    const refused = await job.issueKits(3);
+    expect(refused.error).toMatchObject({
+      overIssue: true,
+      message: "This job needs only 1 EA more Station kit"
+    });
+    expect(await job.state()).toEqual({ issued: 0, leftInLot: 5 });
+
+    expect((await job.issueKits(3, true)).error).toBeNull();
+    expect(await job.state()).toEqual({ issued: 3, leftInLot: 2 });
+  });
+
   test("a replacement for a scrapped kit is issued without a confirmation", async () => {
     const job = await jobNeedingOneKit("scrapped");
 

@@ -7,9 +7,9 @@ import { Combobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
+import Avatar from "~/components/Avatar";
 import type { getLocationEmployees } from "~/modules/production/production.service";
 import { path } from "~/utils/path";
-import Avatar from "../Avatar";
 import { useEmptyState } from "./emptyStates";
 
 type LocationEmployeeSelectProps = Omit<ComboboxProps, "options"> & {

@@ -58,7 +58,7 @@ export async function hasScrapApprovalRules(
   companyId: string
 ): Promise<boolean> {
   if (
-    !(await companyHasFeatureOrThrow(serviceRole, companyId, {
+    !(await companyHasFeatureOrThrow(companyId, {
       feature: "APPROVAL_RULES"
     }))
   ) {
@@ -859,7 +859,7 @@ export async function getScrapApprovals(
   // No rows without the feature: the page shows the upgrade overlay, so the
   // loader must not throw, and the records stay behind the entitlement.
   if (
-    !(await companyHasFeature(serviceRole, companyId, {
+    !(await companyHasFeature(companyId, {
       feature: "APPROVAL_RULES"
     }))
   ) {

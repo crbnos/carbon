@@ -5,10 +5,10 @@
 // The item writes that land in one transaction
 // or not at all, read back from the rows.
 
-import { SERVICE_RULE_ERROR_CODE } from "@carbon/api";
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { SERVICE_RULE_ERROR_CODE } from "@carbon/errors/rule-error";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { insertCompany, locationOf, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
@@ -222,6 +222,75 @@ const groupExists = async (id: string) =>
     .select("id")
     .where("id", "=", id)
     .executeTakeFirst()) !== undefined;
+
+async function storageTypes(key: string) {
+  const ours = `${prefix}-${key}-frozen`;
+  const theirs = `${prefix}-${key}-other`;
+  await db
+    .insertInto("storageType")
+    .values([
+      { id: ours, name: "Frozen", companyId: ids.company, createdBy: "system" },
+      {
+        id: theirs,
+        name: "Frozen",
+        companyId: ids.otherCompany,
+        createdBy: "system"
+      }
+    ])
+    .execute();
+  return { ours, theirs };
+}
+
+// Direct writes bypass the inventory card's check. The database must refuse them too.
+test("an item cannot be assigned another company's storage type by insert or update", async () => {
+  const { ours, theirs } = await storageTypes("direct");
+  const link = {
+    itemId: ids.part,
+    companyId: ids.company,
+    createdBy: "system"
+  };
+  const assign = (storageTypeId: string) =>
+    db
+      .insertInto("itemStorage")
+      .values({ ...link, storageTypeId })
+      .execute();
+  const foreignType = {
+    code: "23503",
+    cause: { constraint: "itemStorage_storageTypeId_fkey" }
+  };
+  await expect(assign(theirs)).rejects.toMatchObject(foreignType);
+  await assign(ours);
+  await expect(
+    db
+      .updateTable("itemStorage")
+      .set({ storageTypeId: theirs })
+      .where("itemId", "=", link.itemId)
+      .where("companyId", "=", link.companyId)
+      .execute()
+  ).rejects.toMatchObject(foreignType);
+  await expect(
+    db
+      .updateTable("storageType")
+      .set({ companyId: ids.otherCompany })
+      .where("id", "=", ours)
+      .where("companyId", "=", ids.company)
+      .execute()
+  ).rejects.toMatchObject(foreignType);
+  await db
+    .deleteFrom("storageType")
+    .where("id", "=", ours)
+    .where("companyId", "=", ids.company)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  expect(
+    await db
+      .selectFrom("itemStorage")
+      .select("storageTypeId")
+      .where("itemId", "=", link.itemId)
+      .where("companyId", "=", link.companyId)
+      .execute()
+  ).toEqual([]);
+});
 
 describe("deleting a configuration parameter group", () => {
   test("refuses the Ungrouped group", async () => {
@@ -795,6 +864,47 @@ describe("creating a material", () => {
 
     await card({ mode: "NotManaged" });
     expect(await policy()).toBeUndefined();
+  });
+
+  test("saves an item's storage type from the inventory card, refuses another company's, and clears it", async () => {
+    const readableId = `${prefix}-MAT-CARD-STORAGE`;
+    const created = await items.createMaterial(ctx(), material(readableId));
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
+    // Opening the inventory card initializes the pick method before the first save.
+    const initialized = await itemsService.initializePickMethod(client, {
+      itemId,
+      companyId: ids.company,
+      locationId: ids.location,
+      createdBy: "system"
+    });
+    expect(initialized.error).toBeNull();
+    const { ours, theirs } = await storageTypes("card");
+    const card = (storageTypeId: string | null) =>
+      itemsService.upsertPickMethodWithShelfLife(db, {
+        itemId,
+        locationId: ids.location,
+        companyId: ids.company,
+        userId: "system",
+        shelfLife: { mode: "NotManaged" },
+        storageTypeId
+      });
+    const storageType = () =>
+      db
+        .selectFrom("itemStorage")
+        .select("storageTypeId")
+        .where("itemId", "=", itemId)
+        .where("companyId", "=", ids.company)
+        .executeTakeFirst();
+
+    await card(ours);
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await expect(card(theirs)).rejects.toThrow("Storage type not found");
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await card(null);
+    expect(await storageType()).toBeUndefined();
   });
 
   test("rolls the whole create back when the shelf life is refused, and the ID stays free", async () => {

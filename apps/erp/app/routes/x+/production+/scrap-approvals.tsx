@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getScrapApprovals } from "@carbon/ee/approvals/scrap.server";
 import { VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -25,9 +26,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
 
   // The decision lives on `approvalRequest`, which has no API-role policy,
   // so the list reads with the service role, scoped to the company. A

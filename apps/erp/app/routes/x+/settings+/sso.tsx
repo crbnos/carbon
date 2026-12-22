@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   addSsoDomain,
   deactivateSsoConnection,
@@ -36,9 +37,10 @@ export async function loader() {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "settings.security": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.Security.Edit
+  );
 
   // Defense in depth on top of the ee module's self-gating: a non-Enterprise
   // deployment (or one without `sso` in AUTH_PROVIDERS) refuses the whole

@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import type {
   ProjectContractGap,
   ProjectContractGapInput
-} from "../../sales.models";
-import { projectContractGaps } from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { projectContractGaps } from "~/modules/sales/sales.models";
+import { path } from "~/utils/path";
 import type { ContractRouteData } from "./types";
 
 /** What the Review step's loader reads for a project contract: the facts a

@@ -46,6 +46,14 @@ msgstr "\"{column}\" è obbligatorio."
 msgid "(Inactive)"
 msgstr "(Inattivo)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lotto di produzione selezionato ha superato la data di scadenza.} other {# lotti di produzione selezionati hanno superato la data di scadenza.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# matricola selezionata ha superato la data di scadenza.} other {# matricole selezionate hanno superato la data di scadenza.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Mostra # altro contenitore} other {Mostra altri # contenitori}}"
@@ -545,26 +553,8 @@ msgstr "Aspetto"
 msgid "Apply link"
 msgstr "Applica collegamento"
 
-msgid "Approval needed"
-msgstr "Approvazione richiesta"
-
 msgid "Approvals"
 msgstr "Approvazioni"
-
-msgid "Approve and Complete"
-msgstr "Approva e completa"
-
-msgid "Approve and Log Scrap"
-msgstr "Approva e registra lo scarto"
-
-msgid "Approve and Record Partial"
-msgstr "Approva e registra parziale"
-
-msgid "Approve and Reject Lot"
-msgstr "Approva e rifiuta lotto"
-
-msgid "Approve and Scrap"
-msgstr "Approva e scarta"
 
 msgid "AQL"
 msgstr "AQL"
@@ -875,6 +865,9 @@ msgstr "Scegli come Carbon ti raggiunge."
 
 msgid "Choose Pass or Fail"
 msgstr "Scegli Conforme o Non conforme"
+
+msgid "Choose stock that has not expired."
+msgstr "Scegli giacenza non scaduta."
 
 msgid "Choose the operation to open for this unit"
 msgstr "Scegli l'operazione da aprire per questa unità"
@@ -1353,10 +1346,12 @@ msgstr "Centri di lavoro vuoti"
 msgid "End Operations"
 msgstr "Termina Operazioni"
 
+msgid "Enter a reason below to record the override."
+msgstr "Inserisci un motivo qui sotto per registrare la forzatura."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Inserisci il valore di ogni ordine di produzione, o compila ogni ordine di produzione tutto insieme dalla prima riga. Le righe vuote vengono saltate."
 
-#. placeholder {0}: approver.name
 #. placeholder {0}: selectedPerson.name
 msgid "Enter PIN for {0}"
 msgstr "Inserisci il PIN per {0}"
@@ -1391,6 +1386,9 @@ msgstr "Scaduto"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Scaduto {0}"
+
+msgid "Expired stock selected"
+msgstr "Giacenza scaduta selezionata"
 
 msgid "Expires <0/>"
 msgstr "Scade <0/>"
@@ -1762,6 +1760,9 @@ msgstr "Scarico {partName}"
 
 msgid "Issue another material"
 msgstr "Registra un altro scarico di materiale"
+
+msgid "Issue anyway"
+msgstr "Scarica comunque"
 
 msgid "Issue Material"
 msgstr "Preleva Materiale"
@@ -2233,9 +2234,6 @@ msgstr "Nessuna operazione attiva"
 msgid "No active work centers at this location."
 msgstr "Nessun centro di lavoro attivo in questa posizione."
 
-msgid "No approver available"
-msgstr "Nessun approvatore disponibile"
-
 msgid "No assigned operations"
 msgstr "Nessuna operazione assegnata"
 
@@ -2338,9 +2336,6 @@ msgstr "Nessun materiale in questo Lotto di produzione."
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "Nessuna schermata MES è condivisa con te. Chiedi l'accesso al tuo amministratore."
-
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "Nessuno tra chi può approvare questo scarto ha un PIN console. Chiedi a un amministratore di impostarne uno per un approvatore."
 
 msgid "No open inspections"
 msgstr "Nessun controllo Aperto"
@@ -2577,6 +2572,9 @@ msgstr "Niente pianificato in questo centro di lavoro"
 msgid "Nothing to scrap"
 msgstr "Nulla da scartare"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Non è stato effettuato alcuno scarico. Scarica di più solo per sostituire un componente."
+
 msgid "Notifications"
 msgstr "Notifiche"
 
@@ -2755,6 +2753,9 @@ msgstr "In ritardo"
 
 msgid "Overdue PMs?"
 msgstr "Manutenzioni preventive in ritardo?"
+
+msgid "Override required"
+msgstr "Forzatura richiesta"
 
 msgid "Parameters"
 msgstr "Parametri"
@@ -3856,11 +3857,20 @@ msgstr "Avvia correzione"
 msgid "Start Job"
 msgstr "Avvia ordine di produzione"
 
+msgid "Start Labor"
+msgstr "Avvia manodopera"
+
+msgid "Start Machine"
+msgstr "Avvia macchina"
+
 msgid "Start maintenance"
 msgstr "Avvia manutenzione"
 
 msgid "Start or pause the operation"
 msgstr "Avvia o sospendi l'operazione"
+
+msgid "Start Setup"
+msgstr "Avvia attrezzaggio"
 
 msgid "Start work"
 msgstr "Inizia lavoro"
@@ -4081,6 +4091,9 @@ msgstr "Il controllo sarà contrassegnato come Superato e le sue unità saranno 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Il controllo sarà contrassegnato come Superato. Le sue unità vengono rese Disponibili, tranne le {fails} che non hanno superato un campione, che restano Rifiutate."
 
+msgid "The issue will go through with a warning."
+msgstr "Lo scarico procederà con un avviso."
+
 msgid "the job"
 msgstr "l'ordine di produzione"
 
@@ -4237,9 +4250,6 @@ msgstr "Questa richiesta è stata chiusa mentre la avevi aperta."
 
 msgid "This sample was removed"
 msgstr "Questo campione è stato rimosso"
-
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "Questo scarto vale circa <0>{value}</0> di materiale. Un approvatore deve inserire il proprio PIN prima che lo scarto venga registrato."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Questo ferma il tuo orologio e registra il tempo dell'ordine di produzione. L'ordine non può più cambiare."
@@ -4505,9 +4515,9 @@ msgstr "Firma caricata"
 msgid "Uploaded: {0}"
 msgstr "Caricato: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Caricamento di {0}"
 

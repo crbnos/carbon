@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { Spinner, VStack } from "@carbon/react";
@@ -36,7 +37,7 @@ import { path } from "~/utils/path";
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, api, companyId } = await authorize(
     request,
-    { "quality.issues": "View" },
+    Permissions.Quality.Issues.View,
     { bypassRls: true }
   );
 
@@ -69,16 +70,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "quality.issues": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Quality.Issues.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const { client: viewClient } = await authorize(request, {
-    "quality.issues": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Quality.Issues.View
+  );
   const issue = await getIssue(viewClient, id);
   await requireUnlocked({
     request,

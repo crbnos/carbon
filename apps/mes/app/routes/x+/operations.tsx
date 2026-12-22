@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLocationTimeZone } from "@carbon/database";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import {
   nextJobAllows,
   nextUpByWorkCenter,
@@ -137,7 +137,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const serviceRole = getCarbonServiceRole();
   const canPickAnyJob = holdsGate(
     permissions,
-    { "production.priorities": "Edit" },
+    Permissions.Production.Priorities.Edit,
     companyId
   );
 
@@ -928,7 +928,7 @@ function useProgressByOperation(
           : initial.progress;
       const result = applyProductionEventChange(base, change);
       if (result.resync) {
-        revalidate();
+        void revalidate();
         return;
       }
       latest.current = { seed: initial.progress, progress: result.progress };

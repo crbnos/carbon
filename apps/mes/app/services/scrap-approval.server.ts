@@ -19,15 +19,17 @@ import {
 import { verifyEmployeePin } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import { getClientIp } from "@carbon/utils/headers";
-import { getDatabaseClient } from "#/services/database.server";
 import {
+  countTerminalAttempt,
   GENERIC_PIN_ERROR,
   LOCKED_PIN_ERROR,
   pinLockout,
   pinLockoutKey,
   pinTerminalKey,
-  terminalRatelimit
-} from "#/services/pin-limits.server";
+  refundTerminal,
+  UNAVAILABLE_PIN_ERROR
+} from "#/services/console-pin.server";
+import { getDatabaseClient } from "#/services/database.server";
 
 const logger = getLogger("mes", "scrap-approval");
 
@@ -146,10 +148,10 @@ export async function postScrapWithApproval<T>(args: {
       ? await args.alreadyApproved()
       : null;
     if (approvedBefore) {
-      return postApprovedBefore(approvedBefore.scrapRequestId);
+      return await postApprovedBefore(approvedBefore.scrapRequestId);
     }
     if (!(await hasScrapApprovalRules(serviceRole, companyId))) {
-      return postAsBefore();
+      return await postAsBefore();
     }
     scraps = await describeScraps(db, companyId, args.subject);
     requirement = await getScrapApprovalRequirement(serviceRole, db, {
@@ -328,8 +330,8 @@ export async function postScrapWithApproval<T>(args: {
 
 /**
  * The approver's PIN, under the same per-person lockout and per-terminal
- * budget as console pin-in. Returns the message to show, or null when the PIN
- * is right.
+ * budgets as console pin-in, which refuse while Redis cannot count. Returns
+ * the message to show, or null when the PIN is right.
  */
 async function checkApproverPin(args: {
   request: Request;
@@ -343,8 +345,14 @@ async function checkApproverPin(args: {
   const lockoutKey = pinLockoutKey(companyId, approverId);
   const terminalKey = pinTerminalKey(companyId, args.sessionUserId);
 
-  const terminal = await terminalRatelimit.limit(terminalKey);
-  if (!terminal.success) {
+  const terminal = await countTerminalAttempt(terminalKey);
+  if (terminal === "unavailable") {
+    logger.error("Redis is unavailable: refusing scrap approver PIN checks", {
+      companyId
+    });
+    return UNAVAILABLE_PIN_ERROR;
+  }
+  if (terminal === "limited") {
     logAuthEvent("login_rate_limited", {
       userId: args.sessionUserId,
       companyId,
@@ -355,8 +363,15 @@ async function checkApproverPin(args: {
   }
 
   const attempt = await pinLockout.recordFailure(lockoutKey);
+  if (attempt.unavailable) {
+    await refundTerminal(terminalKey);
+    logger.error("Redis is unavailable: refusing scrap approver PIN checks", {
+      companyId
+    });
+    return UNAVAILABLE_PIN_ERROR;
+  }
   if (attempt.locked) {
-    await terminalRatelimit.refund(terminalKey);
+    await refundTerminal(terminalKey);
     logAuthEvent("login_locked", {
       userId: approverId,
       companyId,
@@ -376,7 +391,7 @@ async function checkApproverPin(args: {
   }).catch(async (error: unknown) => {
     await Promise.all([
       pinLockout.refund(lockoutKey),
-      terminalRatelimit.refund(terminalKey)
+      refundTerminal(terminalKey)
     ]);
     throw error;
   });
@@ -384,7 +399,7 @@ async function checkApproverPin(args: {
   if (!check.hasPin) {
     await Promise.all([
       pinLockout.reset(lockoutKey),
-      terminalRatelimit.refund(terminalKey)
+      refundTerminal(terminalKey)
     ]);
     return "This approver has no PIN. Ask an admin to set a console PIN for them.";
   }
@@ -402,7 +417,7 @@ async function checkApproverPin(args: {
 
   await Promise.all([
     pinLockout.reset(lockoutKey),
-    terminalRatelimit.refund(terminalKey)
+    refundTerminal(terminalKey)
   ]);
   return null;
 }

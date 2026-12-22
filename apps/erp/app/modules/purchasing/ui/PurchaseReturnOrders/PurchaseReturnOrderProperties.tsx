@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Combobox as ComboboxField,
   DatePicker,
@@ -52,9 +53,9 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isPurchaseReturnOrderLocked } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isPurchaseReturnOrderLocked } from "../../purchasing.models";
 import type { PurchaseReturnOrder } from "./types";
 
 // The static `update` route segment outranks the `$id` param, so this
@@ -213,7 +214,7 @@ const PurchaseReturnOrderProperties = () => {
       ? optimisticAssignment
       : routeData?.purchaseReturnOrder?.assignee;
 
-  const canUpdate = permissions.has({ "purchasing.returns": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.Returns.Edit);
   const isLocked = isPurchaseReturnOrderLocked(
     routeData?.purchaseReturnOrder?.status
   );

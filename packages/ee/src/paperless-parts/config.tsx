@@ -86,7 +86,7 @@ export const PaperlessParts = defineIntegration({
         if (v === "false") return false;
         return v;
       }, z.boolean())
-      .default(false)
+      .prefault(false)
   })
 });
 

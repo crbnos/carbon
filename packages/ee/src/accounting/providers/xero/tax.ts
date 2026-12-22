@@ -27,7 +27,6 @@ import { toXeroTaxRateOptions, type XeroProvider } from "./provider";
  * line's tax into a Xero `TaxType`. Each syncer owns one
  * `XeroTaxContextLoader`; the catalog is read only when a document has a line
  * that needs a mapped rate.
- * See .ai/specs/2026-10-16-multi-jurisdiction-tax.md (grills 8 and 9).
  */
 export type XeroTaxContext = ProviderTaxCodeFacts & {
   /** False when no line of the document needs a mapped rate: the catalog,

@@ -33,20 +33,14 @@ import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { useCompanySettings, useRouteData } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
-import { methodType } from "~/modules/shared/shared.models";
-import type { action } from "~/routes/x+/items+/update";
-import { useSuppliers } from "~/stores";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
-import { itemTrackingTypes } from "../../items.models";
-import type { ItemUsedIn } from "../../items.service";
+import { itemTrackingTypes } from "~/modules/items/items.models";
+import type { ItemUsedIn } from "~/modules/items/items.service";
 import type {
   ConsumableSummary,
   ItemFile,
   PickMethod,
   SupplierPart
-} from "../../types";
+} from "~/modules/items/types";
 import {
   FileBadge,
   ItemDescription,
@@ -54,7 +48,13 @@ import {
   ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
-} from "../Item";
+} from "~/modules/items/ui/Item";
+import { methodType } from "~/modules/shared/shared.models";
+import type { action } from "~/routes/x+/items+/update";
+import { useSuppliers } from "~/stores";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 
 type ConsumablePropertiesProps = {
   data?: {

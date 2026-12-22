@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { BatchRules } from "@carbon/utils/batch-compatibility";
@@ -21,7 +22,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "resources.processes": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Resources.Processes.View
+  );
 
   const { processId } = params;
   if (!processId) throw notFound("processId was not found");

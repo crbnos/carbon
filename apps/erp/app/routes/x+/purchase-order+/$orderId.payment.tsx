@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { purchaseOrderPaymentValidator } from "~/modules/purchasing/purchasing.models";
@@ -27,9 +28,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   // The operation refuses an order in approval or finished.
-  const { api } = await authorize(request, {
-    "purchasing.purchaseOrders": "Edit"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.Edit
+  );
   const result = await api.purchasing.upsertPurchaseOrderPayment({
     ...validation.data,
     id: orderId,

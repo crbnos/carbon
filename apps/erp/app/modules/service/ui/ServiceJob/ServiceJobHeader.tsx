@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -40,6 +41,14 @@ import {
 import { Link, useParams } from "react-router";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import { usePermissions, useRouteData } from "~/hooks";
+import type { ServiceJobStatusAction } from "~/modules/service/service.models";
+import { SERVICE_JOB_STATUS_TRANSITIONS } from "~/modules/service/service.models";
+import type {
+  ServiceJobDetail,
+  ServiceJobEstimateLine,
+  ServiceJobItem,
+  ServiceJobTime
+} from "~/modules/service/types";
 import type { action as completeAction } from "~/routes/x+/service-job+/$jobId.complete";
 import type { action as estimateReopenAction } from "~/routes/x+/service-job+/$jobId.estimate.reopen";
 import type { action as responseAction } from "~/routes/x+/service-job+/$jobId.estimate.response";
@@ -47,14 +56,6 @@ import type { action as reopenAction } from "~/routes/x+/service-job+/$jobId.reo
 import type { action as statusAction } from "~/routes/x+/service-job+/$jobId.status";
 import type { action as stopClockAction } from "~/routes/x+/service-job+/$jobId.stop-clock";
 import { path } from "~/utils/path";
-import type { ServiceJobStatusAction } from "../../service.models";
-import { SERVICE_JOB_STATUS_TRANSITIONS } from "../../service.models";
-import type {
-  ServiceJobDetail,
-  ServiceJobEstimateLine,
-  ServiceJobItem,
-  ServiceJobTime
-} from "../../types";
 import CoverageBadge from "./CoverageBadge";
 import EstimateSendModal from "./EstimateSendModal";
 import ServiceJobActionModal from "./ServiceJobActionModal";
@@ -88,7 +89,7 @@ const ServiceJobHeader = () => {
     job?.billingMethod === "Fixed Price" && job?.fixedPrice === null;
 
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "service.jobs": "Edit" });
+  const canUpdate = permissions.has(Permissions.Service.Jobs.Edit);
   const cancelModal = useDisclosure();
   const sendModal = useDisclosure();
   const completeModal = useDisclosure();
@@ -179,10 +180,12 @@ const ServiceJobHeader = () => {
     !isBusy &&
     (status === "Open" || status === "In Progress" || status === "On Hold");
   const canInvoice =
-    permissions.has({
-      "service.jobs": "Edit",
-      "invoicing.salesInvoices": "Create"
-    }) &&
+    permissions.has(
+      Permissions.all(
+        Permissions.Service.Jobs.Edit,
+        Permissions.Invoicing.SalesInvoices.Create
+      )
+    ) &&
     !isBusy &&
     status === "Completed" &&
     job?.coverage === "Billable";

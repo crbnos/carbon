@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ItemRef, VariableRef } from "@carbon/ee/workflows";
-import { nodeNameLabel, outputLabel } from "../labelKeys";
+import {
+  nodeNameLabel,
+  outputLabel
+} from "~/modules/workflows/ui/Builder/labelKeys";
 
 /** The two template parts that are not plain text. */
 export type RefPart = VariableRef | ItemRef;

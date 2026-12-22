@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Avatar,
   AvatarGroup,
@@ -361,7 +362,7 @@ const ProcessesTable = memo((props: ProcessesTableProps) => {
           </MenuItem>
           {row.active ? (
             <MenuItem
-              disabled={!permissions.has({ "resources.processes": "Full" })}
+              disabled={!permissions.has(Permissions.Resources.Processes.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.processDeactivate(row.id!)}?${params.toString()}`
@@ -373,7 +374,7 @@ const ProcessesTable = memo((props: ProcessesTableProps) => {
             </MenuItem>
           ) : (
             <MenuItem
-              disabled={!permissions.has({ "resources.processes": "Full" })}
+              disabled={!permissions.has(Permissions.Resources.Processes.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.processActivate(row.id!)}?${params.toString()}`
@@ -387,7 +388,7 @@ const ProcessesTable = memo((props: ProcessesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "resources.processes": "Full" })}
+            disabled={!permissions.has(Permissions.Resources.Processes.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteProcess(row.id!)}?${params.toString()}`
@@ -417,7 +418,7 @@ const ProcessesTable = memo((props: ProcessesTableProps) => {
         }
       ]}
       primaryAction={
-        permissions.has({ "resources.processes": "Create" }) && (
+        permissions.has(Permissions.Resources.Processes.Create) && (
           <New label={t`Process`} to={`new?${params.toString()}`} />
         )
       }

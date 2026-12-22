@@ -10,7 +10,7 @@
  *
  * Every function takes a Kysely client as its first argument (each app passes
  * its own `getDatabaseClient()` singleton). Kysely bypasses RLS — the calling
- * route's `requirePermissions` is the auth gate.
+ * route's `authorize` is the auth gate.
  */
 import type { NotNull, Selectable, Transaction } from "kysely";
 import { sql } from "kysely";

@@ -63,21 +63,20 @@ const carbonOwnedCacheKey = (companyId: string) => `carbonOwned:${companyId}`;
  * A failed read returns null without being cached. Callers treat null as the
  * lowest plan, so a transient failure must not stick for the whole TTL.
  */
-export function getCompanyPlanId(companyId: string): Promise<string | null> {
-  return oncePerRead(`companyPlan:${companyId}`, () =>
-    loadCompanyPlanId(companyId, false)
-  );
-}
-
-/**
- * `getCompanyPlanId` for a check that must fail closed: a failed read throws
- * instead of reading as no plan row.
- */
-export function getCompanyPlanIdOrThrow(
+export async function getCompanyPlanId(
   companyId: string
 ): Promise<string | null> {
-  return oncePerRead(`companyPlanOrThrow:${companyId}`, () =>
-    loadCompanyPlanId(companyId, true)
+  const plan = await readCompanyPlanId(companyId);
+  return plan.ok ? plan.planId : null;
+}
+
+/** A company's plan as read: `ok: false` when the read failed, never "no plan". */
+export type PlanRead = { ok: true; planId: string | null } | { ok: false };
+
+/** The plan read itself: `ok: false` when it failed (logged), not "no plan". */
+export function readCompanyPlanId(companyId: string): Promise<PlanRead> {
+  return oncePerRead(`companyPlan:${companyId}`, () =>
+    loadCompanyPlanId(companyId)
   );
 }
 
@@ -92,32 +91,37 @@ export function planIdFromCache(
   return cached || null;
 }
 
-async function loadCompanyPlanId(
-  companyId: string,
-  failClosed: boolean
-): Promise<string | null> {
+async function loadCompanyPlanId(companyId: string): Promise<PlanRead> {
   const cacheKey = companyPlanCacheKey(companyId);
   const cached = planIdFromCache(await redis.get(cacheKey));
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) return { ok: true, planId: cached };
 
-  const { data, error } = await getCarbonServiceRole()
+  const result = await getCarbonServiceRole()
     .from("companyPlan")
     .select("planId")
     .eq("id", companyId)
     .maybeSingle();
 
-  if (error) {
-    // A caller that fails closed handles, and logs, the failure itself.
-    if (failClosed) {
-      throw new Error("Failed to read company plan", { cause: error });
-    }
-    logger.error("Failed to read company plan", { companyId, error });
-    return null;
+  const plan = toPlanRead(result);
+  if (!plan.ok) {
+    logger.error("Failed to read company plan", {
+      companyId,
+      error: result.error
+    });
+    return plan;
   }
 
-  const planId = data?.planId ?? null;
-  await redis.set(cacheKey, planId ?? "", "EX", PLAN_CACHE_TTL_SECONDS);
-  return planId;
+  await redis.set(cacheKey, plan.planId ?? "", "EX", PLAN_CACHE_TTL_SECONDS);
+  return plan;
+}
+
+/** A `companyPlan` read as a plan: `ok: false` when it failed, never "no plan". */
+export function toPlanRead(result: {
+  data: { planId: string | null } | null;
+  error: unknown;
+}): PlanRead {
+  if (result.error) return { ok: false };
+  return { ok: true, planId: result.data?.planId ?? null };
 }
 
 /**
@@ -178,36 +182,17 @@ export async function requireCompanyOwner(auth: {
  */
 export function isCarbonOwnedCompany(companyId: string): Promise<boolean> {
   return oncePerRead(`carbonOwned:${companyId}`, () =>
-    loadIsCarbonOwnedCompany(companyId, false)
+    loadIsCarbonOwnedCompany(companyId)
   );
 }
 
-/**
- * `isCarbonOwnedCompany` for a check that must fail closed: a failed owner
- * read throws instead of reading as not Carbon-owned.
- */
-export function isCarbonOwnedCompanyOrThrow(
-  companyId: string
-): Promise<boolean> {
-  return oncePerRead(`carbonOwnedOrThrow:${companyId}`, () =>
-    loadIsCarbonOwnedCompany(companyId, true)
-  );
-}
-
-async function loadIsCarbonOwnedCompany(
-  companyId: string,
-  failClosed: boolean
-): Promise<boolean> {
+async function loadIsCarbonOwnedCompany(companyId: string): Promise<boolean> {
   const cacheKey = carbonOwnedCacheKey(companyId);
   const cached = await redis.get(cacheKey);
   if (cached === "1" || cached === "0") return cached === "1";
 
   const company = await readCompanyOwnerId(companyId);
-  if (!company.ok) {
-    // readCompanyOwnerId logged it; a caller that fails closed refuses.
-    if (failClosed) throw new Error("Failed to read company owner");
-    return false;
-  }
+  if (!company.ok) return false;
 
   let owned = false;
   const { ownerId } = company;
@@ -218,11 +203,6 @@ async function loadIsCarbonOwnedCompany(
       .eq("id", ownerId)
       .maybeSingle();
     if (owner.error) {
-      if (failClosed) {
-        throw new Error("Failed to read company owner email", {
-          cause: owner.error
-        });
-      }
       logger.error("Failed to read company owner email", {
         companyId,
         error: owner.error

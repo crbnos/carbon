@@ -46,6 +46,14 @@ msgstr "\"{column}\" is required."
 msgid "(Inactive)"
 msgstr "(Inactive)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Show # more bin} other {Show # more bins}}"
@@ -545,26 +553,8 @@ msgstr "Appearance"
 msgid "Apply link"
 msgstr "Apply link"
 
-msgid "Approval needed"
-msgstr "Approval needed"
-
 msgid "Approvals"
 msgstr "Approvals"
-
-msgid "Approve and Complete"
-msgstr "Approve and Complete"
-
-msgid "Approve and Log Scrap"
-msgstr "Approve and Log Scrap"
-
-msgid "Approve and Record Partial"
-msgstr "Approve and Record Partial"
-
-msgid "Approve and Reject Lot"
-msgstr "Approve and Reject Lot"
-
-msgid "Approve and Scrap"
-msgstr "Approve and Scrap"
 
 msgid "AQL"
 msgstr "AQL"
@@ -875,6 +865,9 @@ msgstr "Choose how Carbon reaches you."
 
 msgid "Choose Pass or Fail"
 msgstr "Choose Pass or Fail"
+
+msgid "Choose stock that has not expired."
+msgstr "Choose stock that has not expired."
 
 msgid "Choose the operation to open for this unit"
 msgstr "Choose the operation to open for this unit"
@@ -1353,10 +1346,12 @@ msgstr "Empty work centers"
 msgid "End Operations"
 msgstr "End Operations"
 
+msgid "Enter a reason below to record the override."
+msgstr "Enter a reason below to record the override."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 
-#. placeholder {0}: approver.name
 #. placeholder {0}: selectedPerson.name
 msgid "Enter PIN for {0}"
 msgstr "Enter PIN for {0}"
@@ -1391,6 +1386,9 @@ msgstr "Expired"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Expired {0}"
+
+msgid "Expired stock selected"
+msgstr "Expired stock selected"
 
 msgid "Expires <0/>"
 msgstr "Expires <0/>"
@@ -1762,6 +1760,9 @@ msgstr "Issue {partName}"
 
 msgid "Issue another material"
 msgstr "Issue another material"
+
+msgid "Issue anyway"
+msgstr "Issue anyway"
 
 msgid "Issue Material"
 msgstr "Issue Material"
@@ -2233,9 +2234,6 @@ msgstr "No active operations"
 msgid "No active work centers at this location."
 msgstr "No active work centers at this location."
 
-msgid "No approver available"
-msgstr "No approver available"
-
 msgid "No assigned operations"
 msgstr "No assigned operations"
 
@@ -2338,9 +2336,6 @@ msgstr "No materials on this batch."
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "No MES screens are shared with you. Ask your admin for access."
-
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 
 msgid "No open inspections"
 msgstr "No open inspections"
@@ -2577,6 +2572,9 @@ msgstr "Nothing scheduled at this work center"
 msgid "Nothing to scrap"
 msgstr "Nothing to scrap"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Nothing was issued. Issue more only to replace a part."
+
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -2755,6 +2753,9 @@ msgstr "Overdue"
 
 msgid "Overdue PMs?"
 msgstr "Overdue PMs?"
+
+msgid "Override required"
+msgstr "Override required"
 
 msgid "Parameters"
 msgstr "Parameters"
@@ -3856,11 +3857,20 @@ msgstr "Start correction"
 msgid "Start Job"
 msgstr "Start Job"
 
+msgid "Start Labor"
+msgstr "Start Labor"
+
+msgid "Start Machine"
+msgstr "Start Machine"
+
 msgid "Start maintenance"
 msgstr "Start maintenance"
 
 msgid "Start or pause the operation"
 msgstr "Start or pause the operation"
+
+msgid "Start Setup"
+msgstr "Start Setup"
 
 msgid "Start work"
 msgstr "Start work"
@@ -4081,6 +4091,9 @@ msgstr "The inspection will be marked Passed and its units released to Available
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 
+msgid "The issue will go through with a warning."
+msgstr "The issue will go through with a warning."
+
 msgid "the job"
 msgstr "the job"
 
@@ -4237,9 +4250,6 @@ msgstr "This request was closed while you had it open."
 
 msgid "This sample was removed"
 msgstr "This sample was removed"
-
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "This stops your clock and posts the job's time. The job can no longer change."
@@ -4505,9 +4515,9 @@ msgstr "Uploaded signature"
 msgid "Uploaded: {0}"
 msgstr "Uploaded: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Uploading {0}"
 

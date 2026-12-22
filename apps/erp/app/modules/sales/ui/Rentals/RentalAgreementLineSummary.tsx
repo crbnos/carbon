@@ -23,8 +23,8 @@ import {
 import { Link } from "react-router";
 import { DateTime } from "~/components";
 import { useRouteData } from "~/hooks";
+import { rentalLineDocuments } from "~/modules/sales/sales.utils";
 import { path } from "~/utils/path";
-import { rentalLineDocuments } from "../../sales.utils";
 import { LeaseClassificationBadge } from "./RentalLeaseClassification";
 import RentalStatus from "./RentalStatus";
 import type {

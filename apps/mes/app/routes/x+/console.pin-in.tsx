@@ -3,29 +3,20 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { authorize, logAuthEvent } from "@carbon/auth/auth.server";
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { setConsolePinIn } from "@carbon/auth/console-pin.server";
-import { verifyEmployeePin } from "@carbon/ee/console.server";
-import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { userContext } from "#/context";
-import { getDatabaseClient } from "#/services/database.server";
-import {
-  GENERIC_PIN_ERROR,
-  LOCKED_PIN_ERROR,
-  pinLockout,
-  pinLockoutKey,
-  pinTerminalKey,
-  terminalRatelimit
-} from "#/services/pin-limits.server";
+import { verifyConsolePin } from "#/services/console-pin.server";
 
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
+  const formData = await request.formData();
   const { companyId, sessionUserId, consoleMode } = await authorize(
     request,
-    {}
+    {},
+    { allowUnpinnedConsole: true }
   );
 
   // `userMiddleware` already asked the console gate (flag AND entitlement) for
@@ -35,7 +26,6 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return data({ error: "Console mode is not enabled" }, { status: 403 });
   }
 
-  const formData = await request.formData();
   const userId = formData.get("userId");
   const pin = formData.get("pin");
 
@@ -43,107 +33,15 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return data({ error: "userId is required" }, { status: 400 });
   }
 
-  const ip = getClientIp(request) ?? undefined;
-  const lockoutKey = pinLockoutKey(companyId, userId);
-  const terminalKey = pinTerminalKey(companyId, sessionUserId);
-
-  // The Lua script counts and refuses in one step, so of N concurrent requests
-  // at most the remaining budget get past here. Redis down → fails open, like
-  // login.
-  const terminal = await terminalRatelimit.limit(terminalKey);
-  if (!terminal.success) {
-    logAuthEvent("login_rate_limited", {
-      userId: sessionUserId,
-      companyId,
-      ip,
-      reason: "console pin-in terminal rate limit"
-    });
-    return data({ error: LOCKED_PIN_ERROR }, { status: 429 });
-  }
-
-  const serviceRole = getCarbonServiceRole();
-
-  // `employees` only lists users whose `user.active` is true; `employee.active`
-  // is false once the person is deactivated in this company.
-  const employee = await serviceRole
-    .from("employees")
-    .select("id, name, avatarUrl")
-    .eq("id", userId)
-    .eq("companyId", companyId)
-    .eq("active", true)
-    .maybeSingle();
-
-  if (employee.error || !employee.data) {
-    // Not a PIN guess: give the terminal's attempt back.
-    await terminalRatelimit.refund(terminalKey);
-    return data(
-      { error: "Employee not found in this company" },
-      { status: 400 }
-    );
-  }
-
-  // Counts this attempt against the operator. Same atomic window, so a burst
-  // gets at most `maxAttempts` PIN checks; the one after engages the lock.
-  const attempt = await pinLockout.recordFailure(lockoutKey);
-  if (attempt.locked) {
-    await terminalRatelimit.refund(terminalKey);
-    logAuthEvent("login_locked", {
-      userId,
-      companyId,
-      ip,
-      reason: "console pin-in locked",
-      retryAfterSeconds: attempt.retryAfterSeconds,
-      terminalUserId: sessionUserId
-    });
-    return data({ error: LOCKED_PIN_ERROR }, { status: 429 });
-  }
-
-  // PINs are bcrypt hashes in `employeePin`, which no API role can read — the
-  // check runs in the database over the server's direct connection.
-  const pinCheck = await verifyEmployeePin(getDatabaseClient(), {
-    employeeId: userId,
+  const checked = await verifyConsolePin(request, {
     companyId,
+    sessionUserId,
+    userId,
     pin: typeof pin === "string" ? pin : ""
   });
-
-  if (!pinCheck.hasPin) {
-    // Nothing to guess: give both attempts back.
-    await Promise.all([
-      pinLockout.reset(lockoutKey),
-      terminalRatelimit.refund(terminalKey)
-    ]);
-    return data(
-      {
-        error: "No PIN set. Ask an admin to set a console PIN for you."
-      },
-      { status: 400 }
-    );
+  if (!checked.ok) {
+    return data({ error: checked.error }, { status: checked.status });
   }
-
-  if (!pinCheck.valid) {
-    // Both attempts were already counted above; a wrong PIN keeps them.
-    logAuthEvent("login_failed", {
-      userId,
-      companyId,
-      ip,
-      reason: "console pin-in: incorrect PIN",
-      terminalUserId: sessionUserId
-    });
-    return data({ error: GENERIC_PIN_ERROR }, { status: 400 });
-  }
-
-  // A correct PIN counts against neither budget.
-  await Promise.all([
-    pinLockout.reset(lockoutKey),
-    terminalRatelimit.refund(terminalKey)
-  ]);
-  logAuthEvent("login_success", {
-    userId,
-    companyId,
-    ip,
-    method: "console-pin",
-    terminalUserId: sessionUserId
-  });
 
   // Return data (not a redirect) so the caller's fetcher revalidates the shell
   // loader — the `_layout` shouldRevalidate has an explicit case for this
@@ -156,8 +54,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
           userId,
           // From the database, never the form: the cookie is signed, so what it
           // says about the operator must be what we looked up.
-          name: employee.data.name ?? "",
-          avatarUrl: employee.data.avatarUrl ?? null,
+          name: checked.person.name,
+          avatarUrl: checked.person.avatarUrl,
           pinnedAt: Date.now()
         })
       }

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, Select, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -52,10 +53,10 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { gaugeRole, gaugeValidator } from "~/modules/quality/quality.models";
+import type { GaugeCalibrationRecord } from "~/modules/quality/types";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import { gaugeRole, gaugeValidator } from "../../quality.models";
-import type { GaugeCalibrationRecord } from "../../types";
 import { GaugeRole } from "./GaugeStatus";
 
 type GaugeFormValues = z.infer<typeof gaugeValidator>;
@@ -84,8 +85,8 @@ const GaugeForm = ({
   const isEditing = initialValues.id !== undefined;
 
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.gauges": "Edit" })
-    : !permissions.has({ "quality.gauges": "Create" });
+    ? !permissions.has(Permissions.Quality.Gauges.Edit)
+    : !permissions.has(Permissions.Quality.Gauges.Create);
 
   const [calibrationInterval, setCalibrationInterval] = useState({
     lastCalibrationDate: initialValues.lastCalibrationDate,

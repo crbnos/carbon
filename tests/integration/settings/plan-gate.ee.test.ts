@@ -80,10 +80,9 @@ test("companyHasFeature and companyHasFeatureOrThrow answer by each company's ow
     ])
     .execute();
 
-  // An API key's client cannot read the plan row: the gate must not ask it.
-  const callerThatReadsNothing = {} as never;
+  // The gate takes no client: an API key's client cannot read the plan row.
   const hasMcp = (f: { companyId: string }) =>
-    companyHasFeature(callerThatReadsNothing, f.companyId, {
+    companyHasFeature(f.companyId, {
       feature: "MCP"
     });
   expect(
@@ -91,7 +90,7 @@ test("companyHasFeature and companyHasFeatureOrThrow answer by each company's ow
   ).toEqual([true, false, false, true]);
   // The fail-closed gate answers alike when its reads succeed.
   const hasMcpOrThrow = (f: { companyId: string }) =>
-    companyHasFeatureOrThrow(callerThatReadsNothing, f.companyId, {
+    companyHasFeatureOrThrow(f.companyId, {
       feature: "MCP"
     });
   expect(

@@ -6,12 +6,12 @@ import { RefreshRate, useLoaderQuery } from "@carbon/query";
 import { useDebounce } from "@carbon/react";
 import { useEffect, useState } from "react";
 import { useSpinDelay } from "spin-delay";
-import type { loader } from "~/routes/api+/quote.$quoteId.delivery-date";
-import { path } from "~/utils/path";
 import {
   CHECK_DEBOUNCE_MS,
   SPINNER_DELAY_MS
-} from "../SalesOrder/useDeliveryDateCheck";
+} from "~/modules/sales/ui/SalesOrder/useDeliveryDateCheck";
+import type { loader } from "~/routes/api+/quote.$quoteId.delivery-date";
+import { path } from "~/utils/path";
 
 export type QuoteDeliveryDateEntry = {
   quoteLineId: string;

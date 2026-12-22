@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuKeyRound, LuUndo2 } from "react-icons/lu";
@@ -14,14 +15,14 @@ import {
   RelatedDocumentSkeleton
 } from "~/components/DocumentPage";
 import { usePermissions, useRouteData } from "~/hooks";
-import PurchaseReturnOrderStatus from "~/modules/purchasing/ui/PurchaseReturnOrders/PurchaseReturnOrderStatus";
-import SalesReturnOrderStatus from "~/modules/sales/ui/SalesReturnOrders/SalesReturnOrderStatus";
-import { path } from "~/utils/path";
 import {
   type SettlementRelatedItems,
   useCounterparty,
   useSettlementRows
-} from "../Payment/useSettlementDocuments";
+} from "~/modules/invoicing/ui/Payment/useSettlementDocuments";
+import PurchaseReturnOrderStatus from "~/modules/purchasing/ui/PurchaseReturnOrders/PurchaseReturnOrderStatus";
+import SalesReturnOrderStatus from "~/modules/sales/ui/SalesReturnOrders/SalesReturnOrderStatus";
+import { path } from "~/utils/path";
 
 type Memo = Database["public"]["Tables"]["memo"]["Row"];
 
@@ -70,18 +71,18 @@ function MemoDocumentList({
   const settlementRows = useSettlementRows(related);
 
   const salesReturn =
-    related?.salesReturnOrder && permissions.has({ "sales.returns": "View" })
+    related?.salesReturnOrder && permissions.has(Permissions.Sales.Returns.View)
       ? related.salesReturnOrder
       : null;
   const purchaseReturn =
     related?.purchaseReturnOrder &&
-    permissions.has({ "purchasing.returns": "View" })
+    permissions.has(Permissions.Purchasing.Returns.View)
       ? related.purchaseReturnOrder
       : null;
 
   const rentalAgreement =
     related?.rentalAgreement &&
-    permissions.has({ "sales.rentalAgreements": "View" })
+    permissions.has(Permissions.Sales.RentalAgreements.View)
       ? related.rentalAgreement
       : null;
 

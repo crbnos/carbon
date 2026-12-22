@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validationError, validator } from "@carbon/form";
@@ -22,7 +23,7 @@ import { resolveWorkUnit } from "#/services/work-unit.server";
 export async function action({ request, params }: ActionFunctionArgs) {
   const { client, companyId, userId, sessionUserId } = await authorize(
     request,
-    {}
+    postingGate("issue", "scrapTrackedEntity")
   );
 
   const { trackedEntityId, materialId } = params;
@@ -111,7 +112,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     post: (valued) =>
       erpPosting(
         "issue",
-        { companyId, userId },
+        { companyId, userId, client },
         {
           trackedEntityId,
           materialId,

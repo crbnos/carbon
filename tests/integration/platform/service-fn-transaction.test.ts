@@ -3,12 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-import { ConflictRefusal, RuleRefusal } from "@carbon/api/refusal";
 import {
+  type Actor,
   createServiceContext,
   defineServiceFn
 } from "@carbon/api/service-fn.server";
+import { Permissions } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { ConflictError, RuleError } from "@carbon/errors";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -22,9 +25,12 @@ const unavailable = () => {
 
 const origin = { ip: "203.0.113.9", city: "Oslo", userAgent: "agent/1.0" };
 
-const contextOn = (pg: Kysely<KyselyDatabase>) =>
+const contextOn = (
+  pg: Kysely<KyselyDatabase>,
+  actor: Actor = { type: "system", onBehalfOf: "system" }
+) =>
   createServiceContext({
-    actor: { type: "system", onBehalfOf: "system" },
+    actor,
     company: { id: "c1", groupId: "g1" },
     origin,
     caller: unavailable as never,
@@ -42,10 +48,43 @@ const writeThenRefuse = defineServiceFn({
       ctx.asSystem.pg
     );
     return refuse
-      ? new RuleRefusal({ message: "Refused after writing" })
+      ? new RuleError({ message: "Refused after writing" })
       : { id };
   }
 });
+
+// Writes in a transaction, then finds the caller lacks a page the data decides.
+const writeThenRequire = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+  async run(ctx, { id }) {
+    const settled = await ctx.transaction(async (tx) => {
+      await sql`INSERT INTO service_fn_tx_probe (id) VALUES (${id})`.execute(
+        tx.asSystem.pg
+      );
+      const lacking = tx.lacks(Permissions.Accounting.JournalEntries.Edit);
+      if (lacking) return lacking;
+      return { id };
+    });
+    if (settled.isErr()) return settled.error;
+    return settled.value;
+  }
+});
+
+/** An employee who views journal entries and edits nothing. */
+const journalViewer: Actor = {
+  type: "user",
+  role: "employee",
+  userId: "u1",
+  permissions: {
+    "accounting.journalEntries": {
+      view: ["c1"],
+      create: [],
+      update: [],
+      delete: []
+    }
+  }
+};
 
 const written = async (id: string) =>
   (
@@ -118,7 +157,7 @@ describe("ctx.transaction with a composed service function", () => {
     const id = crypto.randomUUID();
     const result = await contextOn(db).transaction(async (tx) => {
       await writeThenRefuse(tx, { id, refuse: false });
-      return new ConflictRefusal({ message: "Job unavailable" });
+      return new ConflictError({ message: "Job unavailable" });
     });
     expect(result).toBeRefused({
       category: "conflict",
@@ -134,6 +173,17 @@ describe("ctx.transaction with a composed service function", () => {
     );
     expect(result).toBeOk();
     expect(await written(id)).toBe(1);
+  });
+
+  test("rolls back what it wrote when the ctx.lacks refusal is returned, and names the page", async () => {
+    const id = crypto.randomUUID();
+    const result = await writeThenRequire(contextOn(db, journalViewer), { id });
+    expect(result).toBeRefused({
+      category: "forbidden",
+      status: 403,
+      reason: needsAccess("accounting.journalEntries", "Edit")
+    });
+    expect(await written(id)).toBe(0);
   });
 
   // It runs as the caller, on another connection: its writes would stay.

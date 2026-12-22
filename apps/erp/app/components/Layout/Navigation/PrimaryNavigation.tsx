@@ -31,6 +31,7 @@ import { useLingui } from "@lingui/react/macro";
 import { memo, useMemo, useState } from "react";
 import { LuSearch, LuSettings2 } from "react-icons/lu";
 import { useLocation, useMatches, useNavigate } from "react-router";
+import { SearchModal } from "~/components/Layout/Topbar/Search";
 import {
   useOptimisticLocation,
   usePermissions,
@@ -55,7 +56,6 @@ import type { Authenticated, NavItem } from "~/types";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { moduleOfMatches } from "~/utils/nav";
 import { getModule } from "~/utils/submodule-visibility";
-import { SearchModal } from "../Topbar/Search";
 import CompanySwitcher from "./CompanySwitcher";
 import { HiddenModulesPopover } from "./HiddenModulesPopover";
 import { NavigationEditBar } from "./NavigationEditBar";

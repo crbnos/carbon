@@ -42,29 +42,23 @@ import { ReplenishmentSystemIcon } from "~/components/Icons";
 import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { useCompanySettings, useRouteData } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
-import { methodType } from "~/modules/shared/shared.models";
-import type { action } from "~/routes/x+/items+/update";
-import { useSuppliers } from "~/stores";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   type ChangeNoticeChangeType,
   itemReplenishmentSystems,
   itemTrackingTypes
-} from "../../items.models";
+} from "~/modules/items/items.models";
 import type {
   ItemUsedIn,
   UnreleasedChangeOrderItem
-} from "../../items.service";
+} from "~/modules/items/items.service";
 import type {
   ItemFile,
   MakeMethod,
   PartSummary,
   PickMethod,
   SupplierPart
-} from "../../types";
-import { ItemChangeNoticeLock } from "../ChangeNotice/ItemChangeNoticeLock";
+} from "~/modules/items/types";
+import { ItemChangeNoticeLock } from "~/modules/items/ui/ChangeNotice/ItemChangeNoticeLock";
 import {
   FileBadge,
   ItemDescription,
@@ -72,7 +66,13 @@ import {
   ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
-} from "../Item";
+} from "~/modules/items/ui/Item";
+import { methodType } from "~/modules/shared/shared.models";
+import type { action } from "~/routes/x+/items+/update";
+import { useSuppliers } from "~/stores";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 
 export type PartPropertiesData = {
   itemId: string;
