@@ -19,6 +19,7 @@ export * from "./quote";
 export * from "./salesInvoice";
 export * from "./salesOrder";
 export * from "./salesReturnOrder";
+export * from "./serviceJobEstimate";
 export * from "./shared";
 export * from "./stockTransfer";
 export * from "./trackingLabel";
