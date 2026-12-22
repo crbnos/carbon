@@ -136,14 +136,20 @@ describe("what each Ramp save owns", () => {
         "2026-09-11T15:00:00.000Z"
       );
       await patchRampSettings(client, ours.companyId, {
-        metadata: { entityId: "entity-1", cashbackIncomeAccountId: "cash" },
+        metadata: {
+          entityId: "entity-1",
+          cashbackIncomeAccountId: "cash",
+          billDefaultCoding: JSON.stringify(["dept", "mfg"])
+        },
         active: true
       });
-      // A form posts back all it was given, some of it stale by now.
+      // A form posts back all it was given, some of it stale by now. A blank
+      // (the Default coding's None) removes what was stored.
       await patchRampSettings(client, ours.companyId, {
         metadata: {
           cardLiabilityAccountId: "card",
           entityId: "",
+          billDefaultCoding: "",
           cashbackIncomeAccountId: null,
           pullTransactions: "false",
           connectionId: "stale",

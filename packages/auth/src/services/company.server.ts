@@ -180,19 +180,42 @@ export async function requireCompanyOwner(auth: {
  * the `STRIPE_BYPASS_COMPANY_IDS` list, keyed on owner identity instead of a
  * hardcoded id. Use only as a fallback after the normal plan check.
  */
-export function isCarbonOwnedCompany(companyId: string): Promise<boolean> {
+export async function isCarbonOwnedCompany(
+  companyId: string
+): Promise<boolean> {
+  return (await carbonOwnedState(companyId)) ?? false;
+}
+
+/**
+ * `isCarbonOwnedCompany` for enforcement that must fail closed: a failed owner
+ * read throws instead of reading as not Carbon-owned.
+ *
+ * @throws Error when the company or its owner cannot be read.
+ */
+export async function isCarbonOwnedCompanyOrThrow(
+  companyId: string
+): Promise<boolean> {
+  const owned = await carbonOwnedState(companyId);
+  if (owned === null) throw new Error("Failed to read company owner");
+  return owned;
+}
+
+function carbonOwnedState(companyId: string): Promise<boolean | null> {
   return oncePerRead(`carbonOwned:${companyId}`, () =>
-    loadIsCarbonOwnedCompany(companyId)
+    loadCarbonOwnedState(companyId)
   );
 }
 
-async function loadIsCarbonOwnedCompany(companyId: string): Promise<boolean> {
+/** Null when the company or its owner could not be read. */
+async function loadCarbonOwnedState(
+  companyId: string
+): Promise<boolean | null> {
   const cacheKey = carbonOwnedCacheKey(companyId);
   const cached = await redis.get(cacheKey);
   if (cached === "1" || cached === "0") return cached === "1";
 
   const company = await readCompanyOwnerId(companyId);
-  if (!company.ok) return false;
+  if (!company.ok) return null;
 
   let owned = false;
   const { ownerId } = company;
@@ -207,7 +230,7 @@ async function loadIsCarbonOwnedCompany(companyId: string): Promise<boolean> {
         companyId,
         error: owner.error
       });
-      return false;
+      return null;
     }
     owned = isInternalEmail(owner.data?.email);
   }
