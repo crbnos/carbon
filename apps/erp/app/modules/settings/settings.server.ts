@@ -3570,8 +3570,9 @@ export const updateDimensionSync = defineServiceFn({
  * or clear their mappings. A cleared value reads as unmapped: a journal
  * carrying it waits or goes without it, as the company's settings say, or,
  * with the slot's auto-create on, creates a provider value of its name, which
- * the provider can refuse while one of that name exists. A clear names the provider value it was read as and
- * is refused, with nothing cleared, when the mapping changed since.
+ * the provider can refuse while one of that name exists. A clear names the
+ * provider value it was read as and is refused, with nothing cleared, when the
+ * mapping changed since.
  */
 export const saveDimensionValueMappings = defineServiceFn({
   input: z
@@ -3649,8 +3650,8 @@ export const saveDimensionValueMappings = defineServiceFn({
  * `clear` removes mappings: a document that uses a cleared code and direction
  * stops with a warning until it is mapped and the document retried; lines
  * with no tax code go untaxed while the No tax code row is unmapped. Each
- * clear names the rate it was read as,
- * and the save is refused when a mapping changed since. Written all or none.
+ * clear names the rate it was read as, and the save is refused when a mapping
+ * changed since. Written all or none.
  */
 export const saveTaxCodeMappings = defineServiceFn({
   input: z

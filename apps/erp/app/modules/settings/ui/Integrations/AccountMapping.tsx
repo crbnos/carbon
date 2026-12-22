@@ -652,7 +652,7 @@ function AccountMappingRow({
 
 /**
  * The toast for cleared account mappings: a warning when a required account
- * is among them, since what posts to it now waits.
+ * is among them, since a record that posts to it no longer syncs.
  */
 function useAccountMappingsClearedToast() {
   const { t } = useLingui();
