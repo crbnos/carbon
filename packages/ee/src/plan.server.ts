@@ -5,6 +5,7 @@
 import {
   getCompanyPlanId,
   isCarbonOwnedCompany,
+  isCarbonOwnedCompanyOrThrow,
   readCompanyPlanId
 } from "@carbon/auth/company.server";
 import { flash } from "@carbon/auth/session.server";
@@ -104,7 +105,8 @@ export async function getPlan(companyId: string): Promise<string | null> {
  */
 async function companyPlanState(
   companyId: string,
-  spec: GateSpec
+  spec: GateSpec,
+  isCarbonOwned: (companyId: string) => Promise<boolean> = isCarbonOwnedCompany
 ): Promise<boolean | null> {
   if (CarbonEdition !== Edition.Cloud) return true;
   if (isBypassCompany(companyId)) return true;
@@ -112,7 +114,7 @@ async function companyPlanState(
   const plan = await readCompanyPlanId(companyId);
   const current = normalizePlanId(plan.ok ? plan.planId : null);
   if (planMeetsRequirement(current, resolveRequirement(spec))) return true;
-  return planGateState(await isCarbonOwnedCompany(companyId), plan.ok);
+  return planGateState(await isCarbonOwned(companyId), plan.ok);
 }
 
 type RequirePlanArgs = {
@@ -182,15 +184,22 @@ export async function companyFeatureState(
 }
 
 /**
- * `companyHasFeature` for enforcement that must fail closed: a failed plan read
- * throws instead of reading as the lowest plan, which would turn the feature's
- * rules off.
+ * `companyHasFeature` for enforcement that must fail closed: a failed plan or
+ * Carbon-owner read throws instead of reading as the lowest plan, which would
+ * turn the feature's rules off.
+ *
+ * @throws Error when the plan or the company's owner cannot be read.
  */
 export async function companyHasFeatureOrThrow(
   companyId: string,
   spec: GateSpec
 ): Promise<boolean> {
-  const state = await companyFeatureState(companyId, spec);
+  if (CarbonEdition === Edition.Community) return false;
+  const state = await companyPlanState(
+    companyId,
+    spec,
+    isCarbonOwnedCompanyOrThrow
+  );
   if (state === null) throw new Error("Failed to read company plan");
   return state;
 }
