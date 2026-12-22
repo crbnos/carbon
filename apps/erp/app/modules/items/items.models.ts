@@ -1830,7 +1830,9 @@ export const itemSearchValidator = z.object({
     .int()
     .default(20)
     .transform((limit) => Math.min(50, Math.max(1, limit))),
-  after: z.string().min(1).max(2000).optional()
+  after: z.string().min(1).max(2000).optional(),
+  /** The change notice whose Draft is edited: its own items, still inactive, are listed too. */
+  changeNoticeId: z.string().min(1).max(100).optional()
 });
 
 /** The message the method editor's review asks for before it commits. */

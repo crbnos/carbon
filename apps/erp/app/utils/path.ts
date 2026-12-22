@@ -248,12 +248,16 @@ export const path = {
         types?: string[];
         limit?: number;
         after?: string | null;
+        changeNoticeId?: string | null;
       }) =>
         `${api}/items/search?${new URLSearchParams({
           q: search.q,
           ...(search.types?.length ? { types: search.types.join(",") } : {}),
           ...(search.limit ? { limit: String(search.limit) } : {}),
-          ...(search.after ? { after: search.after } : {})
+          ...(search.after ? { after: search.after } : {}),
+          ...(search.changeNoticeId
+            ? { changeNoticeId: search.changeNoticeId }
+            : {})
         })}`,
       itemSerialCosts: (itemId: string, locationId: string) =>
         `${generatePath(`${api}/items/${itemId}/serial-costs`)}?${new URLSearchParams(

@@ -19,7 +19,13 @@ import {
   ModalTitle
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useDeferredValue, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useDeferredValue,
+  useState
+} from "react";
 import type { loader as itemSearchLoader } from "~/routes/api+/items.search";
 import { path } from "~/utils/path";
 import { useLabels, useMethodEditorStore } from "./state/hooks";
@@ -36,6 +42,26 @@ export type SearchedItem = {
 
 export const PART_TYPES = ["Part", "Material", "Consumable"] as const;
 export const TOOL_TYPES = ["Tool"] as const;
+
+const ChangeNoticeContext = createContext<string | null>(null);
+
+/**
+ * The change notice that owns the method edited: its searches also list the
+ * notice's own items, which stay inactive until it is released.
+ */
+export function ItemSearchChangeNotice({
+  changeNoticeId,
+  children
+}: {
+  changeNoticeId: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <ChangeNoticeContext.Provider value={changeNoticeId}>
+      {children}
+    </ChangeNoticeContext.Provider>
+  );
+}
 
 /**
  * Finds an item by id or name on the server, a page at a time, so the editor
@@ -80,10 +106,11 @@ export function ItemResults({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
+  const changeNoticeId = useContext(ChangeNoticeContext);
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query.trim());
   const result = useLoaderQuery<typeof itemSearchLoader>(
-    path.to.api.itemSearch({ q, types: [...types], limit: 20 }),
+    path.to.api.itemSearch({ q, types: [...types], limit: 20, changeNoticeId }),
     { keepPreviousData: true }
   );
   const items = result.data?.data ?? [];

@@ -4105,6 +4105,9 @@ export const getMaterialSubstancesList = defineServiceFn({
  * @param types - Only items of these types. Empty: every type.
  * @param limit - Items per page, from 1 to 50. Default 20.
  * @param after - The `next` of the page before.
+ * @param changeNoticeId - A change notice whose Draft the item is picked for:
+ *   its affected items are listed even while inactive, as a new part is
+ *   until the notice is released.
  *
  * @mcp read
  */

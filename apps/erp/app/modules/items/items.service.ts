@@ -2479,6 +2479,9 @@ export const ITEM_SEARCH_ORDER: KeysetSort[] = [
 /**
  * One page of the company's active items whose ID or name holds `q`, in
  * `ITEM_SEARCH_ORDER` after `after`, and one row more when a next page exists.
+ * With `changeNoticeId`, that notice's affected items are listed even while
+ * inactive: a new part stays inactive until the notice releases it, and only
+ * the notice's own Drafts may use it before then.
  */
 export async function searchItems(
   client: SupabaseClient<Database>,
@@ -2488,15 +2491,33 @@ export async function searchItems(
     types: Database["public"]["Enums"]["itemType"][];
     limit: number;
     after: Cursor | null;
+    changeNoticeId?: string;
   }
 ) {
+  let noticeItemIds: string[] = [];
+  if (args.changeNoticeId) {
+    const affected = await client
+      .from("changeOrderAffectedItem")
+      .select("itemId, newItemId")
+      .eq("changeOrderId", args.changeNoticeId)
+      .eq("companyId", companyId);
+    if (affected.error) return { data: null, error: affected.error };
+    noticeItemIds = affected.data.flatMap((a) =>
+      a.newItemId ? [a.itemId, a.newItemId] : [a.itemId]
+    );
+  }
   let query = client
     .from("item")
     .select(
       "id, readableIdWithRevision, name, type, unitOfMeasureCode, itemTrackingType, looseKit"
     )
-    .eq("companyId", companyId)
-    .eq("active", true);
+    .eq("companyId", companyId);
+  query =
+    noticeItemIds.length > 0
+      ? query.or(
+          `active.eq.true,id.in.(${noticeItemIds.map((id) => `"${id}"`).join(",")})`
+        )
+      : query.eq("active", true);
   if (args.q) query = query.or(searchFilter(["readableId", "name"], args.q));
   if (args.types.length > 0) query = query.in("type", args.types);
   if (args.after) {

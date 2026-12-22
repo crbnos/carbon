@@ -44,6 +44,7 @@ import {
   type MethodConfiguration,
   MethodConfigurationProvider
 } from "~/modules/items/ui/MethodEditor/InspectorRules";
+import { ItemSearchChangeNotice } from "~/modules/items/ui/MethodEditor/ItemSearch";
 import { useMethodRelease } from "~/modules/items/ui/MethodEditor/release-requests";
 import {
   ReleaseLockBar,
@@ -363,72 +364,74 @@ export default function MethodRoute() {
       persist={!approval.resubmit}
     >
       <MethodConfigurationProvider value={rules}>
-        <Workspace
-          title={
-            head.itemName
-              ? `${head.readableId} · ${head.itemName}`
-              : head.readableId
-          }
-          status={
-            versions.length > 0 ? (
-              <span className="flex items-center gap-1">
-                <VersionPicker versions={versions} current={root.id} />
-                <VersionActions
-                  itemId={head.itemId}
-                  type={head.itemType as ItemType}
-                  versions={versions}
-                  current={root.id}
-                  changeNoticeLock={{
-                    changeNotices: openChangeNotices,
-                    isLocked:
-                      openChangeNotices.length > 0 || changeNoticesUnavailable
-                  }}
-                />
-              </span>
-            ) : (
-              <Badge variant="secondary">{head.status}</Badge>
-            )
-          }
-          panels={jobLive ? jobMethodPanels : undefined}
-          isDisabled={reason !== null}
-          lockReason={reason ?? undefined}
-          notice={
-            owner && !noticeLock ? (
-              <ChangeNoticeOwner notice={owner} />
-            ) : undefined
-          }
-          layout={layout}
-          approval={approval.required ? approval : undefined}
-          actions={
-            <>
-              {root.type === "make"
-                ? (release.data?.approval.required || releasePending) && (
-                    <ReleaseRequestsButton itemId={head.itemId} />
-                  )
-                : approval.required && <RequestsButton approval={approval} />}
-              <HistoryButton />
-            </>
-          }
-          back={
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  isIcon
-                  aria-label={t`Back to ${head.readableId}`}
-                  asChild
-                >
-                  <Link to={backTo(root, head)}>
-                    <LuArrowLeft className="size-4" aria-hidden />
-                  </Link>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <Trans>Back to {head.readableId}</Trans>
-              </TooltipContent>
-            </Tooltip>
-          }
-        />
+        <ItemSearchChangeNotice changeNoticeId={owner?.id ?? null}>
+          <Workspace
+            title={
+              head.itemName
+                ? `${head.readableId} · ${head.itemName}`
+                : head.readableId
+            }
+            status={
+              versions.length > 0 ? (
+                <span className="flex items-center gap-1">
+                  <VersionPicker versions={versions} current={root.id} />
+                  <VersionActions
+                    itemId={head.itemId}
+                    type={head.itemType as ItemType}
+                    versions={versions}
+                    current={root.id}
+                    changeNoticeLock={{
+                      changeNotices: openChangeNotices,
+                      isLocked:
+                        openChangeNotices.length > 0 || changeNoticesUnavailable
+                    }}
+                  />
+                </span>
+              ) : (
+                <Badge variant="secondary">{head.status}</Badge>
+              )
+            }
+            panels={jobLive ? jobMethodPanels : undefined}
+            isDisabled={reason !== null}
+            lockReason={reason ?? undefined}
+            notice={
+              owner && !noticeLock ? (
+                <ChangeNoticeOwner notice={owner} />
+              ) : undefined
+            }
+            layout={layout}
+            approval={approval.required ? approval : undefined}
+            actions={
+              <>
+                {root.type === "make"
+                  ? (release.data?.approval.required || releasePending) && (
+                      <ReleaseRequestsButton itemId={head.itemId} />
+                    )
+                  : approval.required && <RequestsButton approval={approval} />}
+                <HistoryButton />
+              </>
+            }
+            back={
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    isIcon
+                    aria-label={t`Back to ${head.readableId}`}
+                    asChild
+                  >
+                    <Link to={backTo(root, head)}>
+                      <LuArrowLeft className="size-4" aria-hidden />
+                    </Link>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <Trans>Back to {head.readableId}</Trans>
+                </TooltipContent>
+              </Tooltip>
+            }
+          />
+        </ItemSearchChangeNotice>
       </MethodConfigurationProvider>
     </MethodEditorStoreProvider>
   );
