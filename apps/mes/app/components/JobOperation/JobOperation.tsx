@@ -134,6 +134,7 @@ import {
   kanbanCompleteTarget,
   soleUnitId
 } from "#/utils/kanban";
+import { kitPartsByStep } from "#/utils/kitParts";
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
@@ -426,6 +427,22 @@ export const JobOperation = ({
   } = useUser();
 
   const [items] = useItems();
+  // The steps wait for the kit parts they use, so a step never shows without
+  // them. A failed read shows the steps without kit parts.
+  const procedureWithKitParts = useMemo(
+    () =>
+      Promise.all([
+        procedure,
+        materials.then(
+          (resolved) => resolved.kitPartsUsedHere ?? [],
+          () => [] as KitPartUsedHere[]
+        )
+      ]).then(([resolved, kitPartsUsedHere]) => ({
+        ...resolved,
+        kitPartsUsedHere
+      })),
+    [procedure, materials]
+  );
   const { downloadFile, downloadModel, getFilePath } = useFiles(job);
 
   const attributeRecordModal = useDisclosure();
@@ -1088,7 +1105,7 @@ export const JobOperation = ({
 
   // The steps as the screen shows them, in order, with the record set they
   // show and how they record.
-  const procedureFor = (resolved: Awaited<typeof procedure>) => {
+  const procedureFor = (resolved: Awaited<typeof procedureWithKitParts>) => {
     const steps = shownSteps(resolved.attributes).toSorted(
       (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
     );
@@ -1139,7 +1156,15 @@ export const JobOperation = ({
     return {
       steps,
       parameters: resolved.parameters,
-      instructions: stepListConfig(steps),
+      instructions: {
+        ...stepListConfig(steps),
+        // Serial work is one unit at a time; other work covers the operation.
+        kitParts: kitPartsByStep(
+          resolved.kitPartsUsedHere,
+          items,
+          parentIsSerial ? undefined : operation.operationQuantity
+        )
+      },
       recordSet
     };
   };
@@ -1148,7 +1173,7 @@ export const JobOperation = ({
     fallback
   ) => (
     <Suspense key={`procedure-${operationId}`} fallback={fallback}>
-      <Await resolve={procedure}>
+      <Await resolve={procedureWithKitParts}>
         {(resolved) => render(procedureFor(resolved))}
       </Await>
     </Suspense>

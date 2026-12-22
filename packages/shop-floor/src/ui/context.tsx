@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import { createContext, useContext, useMemo } from "react";
 import type { InstructionStep, StepRecord } from "../types";
+import type { AssemblyRunKitPart } from "./assembly/AssemblyRun";
 import type { RenderMention } from "./MentionLinks";
 
 /**
@@ -38,6 +39,11 @@ export type InstructionsConfig<
   renderMention?: RenderMention;
   /** The results beside an Inspection step that records results (`inspectionSpec`). */
   renderResults?: (step: TStep) => ReactNode;
+  /**
+   * By step id: the kit parts the step uses, issued with their kit at its own
+   * operation. Listed under the step for reference; they never hold it.
+   */
+  kitParts?: ReadonlyMap<string, readonly AssemblyRunKitPart[]>;
 };
 
 type InstructionsContextValue = {
@@ -48,7 +54,11 @@ type InstructionsContextValue = {
   actions: Pick<InstructionsConfig, "onRecord" | "onComplete" | "onDelete">;
   meta: Pick<
     InstructionsConfig,
-    "resolveImageUrl" | "renderMentions" | "renderMention" | "renderResults"
+    | "resolveImageUrl"
+    | "renderMentions"
+    | "renderMention"
+    | "renderResults"
+    | "kitParts"
   >;
 };
 
@@ -69,7 +79,8 @@ export function InstructionsProvider<TStep extends InstructionStep>({
   resolveImageUrl,
   renderMentions,
   renderMention,
-  renderResults
+  renderResults,
+  kitParts
 }: InstructionsConfig<TStep> & { children: ReactNode }) {
   const value = useMemo<InstructionsContextValue>(
     () => ({
@@ -86,7 +97,8 @@ export function InstructionsProvider<TStep extends InstructionStep>({
         renderMentions,
         renderMention,
         renderResults:
-          renderResults as InstructionsContextValue["meta"]["renderResults"]
+          renderResults as InstructionsContextValue["meta"]["renderResults"],
+        kitParts
       }
     }),
     [
@@ -101,7 +113,8 @@ export function InstructionsProvider<TStep extends InstructionStep>({
       resolveImageUrl,
       renderMentions,
       renderMention,
-      renderResults
+      renderResults,
+      kitParts
     ]
   );
   return (

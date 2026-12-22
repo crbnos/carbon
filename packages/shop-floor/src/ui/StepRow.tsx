@@ -17,6 +17,7 @@ import {
 import { hasStepDescription, stepHasMedia } from "../description";
 import { measurementInRange } from "../measurement";
 import type { InstructionStep } from "../types";
+import { AssemblyKitPartRow } from "./assembly/AssemblyParts";
 import { useInstructions } from "./context";
 import { StepMedia } from "./StepMedia";
 import { useMeasurementLimits } from "./useMeasurementLimits";
@@ -259,6 +260,42 @@ function StepActions({
   );
 }
 
+/**
+ * The kit parts a step uses, issued with their kit at its own operation:
+ * read only, as the assembly screen lists them.
+ */
+function StepKitParts({
+  stepId,
+  className
+}: {
+  stepId: string;
+  className?: string;
+}) {
+  const {
+    meta: { kitParts }
+  } = useInstructions();
+  const parts = kitParts?.get(stepId);
+  if (!parts?.length) return null;
+  return (
+    <div className={cn("mt-2 flex flex-col gap-1.5", className)}>
+      <h4 className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+        <Trans>From kit</Trans>
+      </h4>
+      {parts.map((part) => (
+        <AssemblyKitPartRow
+          key={part.key}
+          name={part.name}
+          readableId={part.readableId}
+          quantity={part.quantity}
+          kitReadableId={part.kitReadableId}
+          kitOperationOrder={part.kitOperationOrder}
+          units={part.units}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** One step of the operator's checklist: its mark, name, limits, record action and reference material. */
 export function StepRow({
   step,
@@ -352,6 +389,10 @@ export function StepRow({
           {recordsResults(step.inspectionSpec)
             ? renderResults?.(step)
             : children}
+          <StepKitParts
+            stepId={step.id}
+            className={cn(focusPane && "md:hidden")}
+          />
           <div className={cn(focusPane && "md:hidden")}>
             <StepMedia
               description={description}
@@ -438,6 +479,7 @@ export function StepFocus({
           {recordsResults(step.inspectionSpec)
             ? renderResults?.(step)
             : children}
+          <StepKitParts stepId={step.id} />
           {/* Under the title, so a long name keeps the width. */}
           <div className="mt-2 flex items-center gap-1 [&>button:first-child]:min-w-40">
             <StepActions step={step} stepNumber={stepNumber} isNext={isNext} />

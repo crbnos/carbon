@@ -247,7 +247,8 @@ export function AssemblyKitPartRow({
   readableId,
   quantity,
   kitReadableId,
-  kitOperationOrder
+  kitOperationOrder,
+  units
 }: {
   name?: string | null;
   readableId?: string | null;
@@ -256,7 +257,10 @@ export function AssemblyKitPartRow({
   kitReadableId: string;
   /** The order of the operation the kit is issued at. */
   kitOperationOrder?: number | null;
+  /** The units the shown work covers. From 2 the row also shows their total. */
+  units?: number;
 }) {
+  const total = units !== undefined && units > 1 ? quantity * units : null;
   return (
     <div className="flex w-full items-start gap-2.5 rounded-lg border border-dashed border-border px-3 py-2.5 text-left">
       <LuPackageOpen className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
@@ -279,10 +283,21 @@ export function AssemblyKitPartRow({
           )}
         </span>
       </div>
-      <div className="flex h-5 shrink-0 items-center">
-        <span className="text-xs tabular-nums text-muted-foreground">
-          ×{quantity}
+      <div className="flex shrink-0 flex-col items-end">
+        <span className="flex h-5 items-center text-xs tabular-nums text-muted-foreground">
+          {total === null ? (
+            <>×{quantity}</>
+          ) : (
+            <Trans>×{quantity} per unit</Trans>
+          )}
         </span>
+        {total !== null && (
+          <span className="text-xs font-medium tabular-nums text-foreground">
+            <Trans>
+              {total} for {units}
+            </Trans>
+          </span>
+        )}
       </div>
     </div>
   );

@@ -123,6 +123,8 @@ export type AssemblyRunKitPart = {
   kitReadableId: string;
   /** The order of the operation the kit is issued at. */
   kitOperationOrder?: number | null;
+  /** The units the shown work covers. From 2 the row also shows their total. */
+  units?: number;
 };
 
 /** A tool of the step on screen. `itemId` ties it to the picture's pins. */

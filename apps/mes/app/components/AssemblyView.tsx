@@ -115,6 +115,7 @@ import {
   kanbanCompleteTarget,
   soleUnitId
 } from "#/utils/kanban";
+import { kitPartsByStep } from "#/utils/kitParts";
 import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
 import {
@@ -715,21 +716,12 @@ export function AssemblyView({
   // operation). Read only: they never join the issue state or the scan gate
   // below, so they cannot hold the step.
   const [items] = useItems();
-  const stepKitParts = (materials?.kitPartsUsedHere ?? []).flatMap((part) => {
-    const quantity = step?.id != null ? part.perStep[step.id] : undefined;
-    if (quantity === undefined) return [];
-    const item = items.find((i) => i.id === part.itemId);
-    return [
-      {
-        key: `${part.via.kitMaterialId}:${part.itemId}`,
-        name: item?.name,
-        readableId: item?.readableIdWithRevision,
-        quantity,
-        kitReadableId: part.via.kitReadableId,
-        kitOperationOrder: part.via.kitOperationOrder
-      }
-    ];
-  });
+  const stepKitParts =
+    step?.id != null
+      ? (kitPartsByStep(materials?.kitPartsUsedHere ?? [], items).get(
+          step.id
+        ) ?? [])
+      : [];
 
   // Phase 2 (tool ↔ step, many-to-many): show only the tools involved in the current step —
   // a tool scoped to steps (jobOperationStepIds) appears on those steps; operation-level tools
