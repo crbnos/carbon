@@ -16,8 +16,8 @@ import { Link } from "react-router";
 import Activity from "~/components/Activity";
 import { useQuantityFormatter } from "~/hooks";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
+import type { ItemLedger } from "~/modules/inventory/types";
 import { path } from "~/utils/path";
-import type { ItemLedger } from "../../types";
 import type { CollapsedItemLedger } from "./ledgerFeed";
 
 const getActivityText = (

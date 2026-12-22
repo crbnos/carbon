@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardContent,
@@ -51,9 +52,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.run?.depreciationRunId, "Depreciation Run");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "accounting.depreciation": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.Depreciation.View
+  );
 
   const { depreciationRunId } = params;
   if (!depreciationRunId) throw new Error("Could not find depreciationRunId");

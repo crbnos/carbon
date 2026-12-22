@@ -88,7 +88,7 @@ export async function upsertEnforcementRule(
   companyId: string,
   rule: EnforcementRuleInsert | EnforcementRuleUpdate
 ) {
-  await requireEntitlement(client, companyId, featureForFamily(family));
+  await requireEntitlement(companyId, featureForFamily(family));
 
   if ("createdBy" in rule) {
     return client
@@ -122,7 +122,7 @@ export async function deleteEnforcementRule(
   id: string,
   companyId: string
 ) {
-  await requireEntitlement(client, companyId, featureForFamily(family));
+  await requireEntitlement(companyId, featureForFamily(family));
 
   return client
     .from("enforcementRule")
@@ -140,7 +140,7 @@ export async function assignSalesRule(
   client: SupabaseClient<Database>,
   args: { itemId: string; ruleId: string; companyId: string; createdBy: string }
 ) {
-  await requireEntitlement(client, args.companyId, "SALES_RULES");
+  await requireEntitlement(args.companyId, "SALES_RULES");
 
   // Preflight: rule must exist in this company. Without this, callers could
   // insert a foreign rule id; the evaluator filters defensively but the
@@ -175,7 +175,7 @@ export async function unassignSalesRule(
   client: SupabaseClient<Database>,
   args: { itemId: string; ruleId: string; companyId: string }
 ) {
-  await requireEntitlement(client, args.companyId, "SALES_RULES");
+  await requireEntitlement(args.companyId, "SALES_RULES");
 
   return client
     .from("enforcementRuleItemAssignment")
@@ -199,7 +199,7 @@ export async function assignStorageRule(
     userId: string;
   }
 ) {
-  await requireEntitlement(client, args.companyId, "STORAGE_RULES");
+  await requireEntitlement(args.companyId, "STORAGE_RULES");
 
   // Preflight: rule must exist in this company, belong to the storage family,
   // and its targetType must match the assignment table. Without this, callers
@@ -258,7 +258,7 @@ export async function unassignStorageRule(
     companyId: string;
   }
 ) {
-  await requireEntitlement(client, args.companyId, "STORAGE_RULES");
+  await requireEntitlement(args.companyId, "STORAGE_RULES");
 
   if (args.targetType === "item") {
     return client

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getMountIntegration,
   getMountNcOverview,
@@ -19,9 +20,10 @@ const logger = getLogger("erp", "integrations-mount-nc-overview");
  * a closure disposition, and when the loop started sending and last read Mount.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.integrations": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.View
+  );
   const [overview, integration] = await Promise.all([
     getMountNcOverview(client, companyId),
     getMountIntegration(client, companyId)

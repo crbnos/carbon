@@ -4,6 +4,7 @@
 
 import { getLogger } from "@carbon/logger";
 import { VStack } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type {
@@ -22,7 +23,10 @@ import {
 import CloseReportBar, {
   TieOutStatus
 } from "~/modules/accounting/ui/Reports/CloseReports/CloseReportBar";
-import { useCloseReportLink } from "~/modules/accounting/ui/Reports/CloseReports/closeReportLinks";
+import {
+  closeReportPath,
+  useCloseReportLink
+} from "~/modules/accounting/ui/Reports/CloseReports/closeReportLinks";
 import ProductionExceptionsTable from "~/modules/accounting/ui/Reports/CloseReports/ProductionExceptionsTable";
 import ProductionItemsTable from "~/modules/accounting/ui/Reports/CloseReports/ProductionItemsTable";
 import ProductionJobsTable from "~/modules/accounting/ui/Reports/CloseReports/ProductionJobsTable";
@@ -32,6 +36,7 @@ import ProductionTieOutPanel from "~/modules/accounting/ui/Reports/CloseReports/
 import ReportNotice from "~/modules/accounting/ui/Reports/CloseReports/ReportNotice";
 import ReportTotals from "~/modules/accounting/ui/Reports/CloseReports/ReportTotals";
 import { useWipMovementLabels } from "~/modules/accounting/ui/Reports/CloseReports/useWipMovementLabels";
+import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
 import type { Handle } from "~/utils/handle";
 import { listErrorPage } from "~/utils/list-registry/list-error";
 import { PAGE_SIZE } from "~/utils/pagination";
@@ -93,6 +98,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     api.accounting.getProductionReportTab(args),
     closeReportFrame(report, "production")
   ]);
+  // The Lines tab lists journal lines. A link or saved view to it opens the
+  // Summary for a person without Journal Entries: a refusal would replace the page.
+  if (tab === "lines" && data.error?.category === "forbidden") {
+    throw redirect(
+      closeReportPath("production", {}, new URL(request.url).searchParams)
+    );
+  }
   const list = reportData(data);
   return {
     ...frame,
@@ -118,6 +130,7 @@ export default function ProductionReportRoute() {
   const linkTo = useCloseReportLink("production");
   const movementLabels = useWipMovementLabels();
   const { accountingCutoverDate } = useSettings();
+  const canReadLines = useCanReadLedger();
   const views = {
     reportKey: "production",
     tab: report.tab,
@@ -138,7 +151,7 @@ export default function ProductionReportRoute() {
           { key: "summary", name: t`Summary` },
           { key: "jobs", name: t`By Job` },
           { key: "items", name: t`By Item` },
-          { key: "lines", name: t`Lines` },
+          ...(canReadLines ? [{ key: "lines" as const, name: t`Lines` }] : []),
           { key: "exceptions", name: t`Exceptions` },
           { key: "tie-out", name: t`Tie-Out` }
         ]}

@@ -39,13 +39,17 @@ import { useImageUpload } from "~/hooks";
 import type {
   ProjectElementPriority,
   ProjectElementType
-} from "../../projects.models";
-import type { ProjectElementListItem } from "../../projects.service";
-import type { ProjectLabel, ProjectMilestone, ProjectState } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementListItem } from "~/modules/projects/projects.service";
+import type {
+  ProjectLabel,
+  ProjectMilestone,
+  ProjectState
+} from "~/modules/projects/types";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
 import {
   DateControl,
   defaultElementState,

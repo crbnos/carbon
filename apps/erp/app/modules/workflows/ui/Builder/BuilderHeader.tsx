@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { WorkflowIssue } from "@carbon/ee/workflows";
 import {
   Button,
@@ -29,12 +30,12 @@ import {
   RecordPhoneChrome
 } from "~/components/Layout/RecordHeader";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
+import { ConfirmUnpublishWorkflow } from "~/modules/workflows/ui/ConfirmUnpublishWorkflow";
 import type {
   WorkflowDetail,
   WorkflowVersionSummary
-} from "../../workflows.service";
-import { ConfirmUnpublishWorkflow } from "../ConfirmUnpublishWorkflow";
+} from "~/modules/workflows/workflows.service";
+import { path } from "~/utils/path";
 import { useBuilderStore, useBuilderStoreApi } from "./context";
 import { WorkflowVersionStatus } from "./WorkflowVersionStatus";
 
@@ -106,7 +107,7 @@ function WorkflowTitle({
     });
   }
 
-  if (!permissions.has({ "workflows.workflows": "Edit" })) {
+  if (!permissions.has(Permissions.Workflows.Workflows.Edit)) {
     return <Heading className={headingClassName}>{name}</Heading>;
   }
 
@@ -272,7 +273,7 @@ export function BuilderHeader({
                 />
               )}
               onNewVersion={
-                permissions.has({ "workflows.workflows": "Create" })
+                permissions.has(Permissions.Workflows.Workflows.Create)
                   ? () => {
                       const formData = new FormData();
                       formData.set("copyFromVersionId", versionId);
@@ -289,7 +290,9 @@ export function BuilderHeader({
             <RecordAction slot="primary">
               <Button
                 variant="secondary"
-                isDisabled={!permissions.has({ "workflows.workflows": "Edit" })}
+                isDisabled={
+                  !permissions.has(Permissions.Workflows.Workflows.Edit)
+                }
                 onClick={confirmUnpublish.onOpen}
               >
                 <Trans>Unpublish</Trans>
@@ -299,7 +302,7 @@ export function BuilderHeader({
             <RecordAction slot="primary">
               <Button
                 isDisabled={
-                  !permissions.has({ "workflows.workflows": "Edit" }) ||
+                  !permissions.has(Permissions.Workflows.Workflows.Edit) ||
                   !isOwner ||
                   publishFetcher.state !== "idle"
                 }

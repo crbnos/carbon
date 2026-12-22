@@ -266,7 +266,9 @@ export async function setPickingListLineQuantity(
     markShort?: boolean;
     userId: string;
     companyId: string;
-  }
+  },
+  /** The operator's client: the posting runs as them. */
+  operator: SupabaseClient<Database>
 ) {
   const lineResult = await client
     .from("pickingListLine")
@@ -339,7 +341,7 @@ export async function setPickingListLineQuantity(
 
     const result = await erpPosting(
       "post-picking",
-      { client, companyId: args.companyId, userId: args.userId },
+      { companyId: args.companyId, userId: args.userId, client: operator },
       input
     );
 
@@ -394,7 +396,9 @@ export async function setPickingListLineTrackedEntity(
     unpick?: boolean;
     userId: string;
     companyId: string;
-  }
+  },
+  /** The operator's client: the posting runs as them. */
+  operator: SupabaseClient<Database>
 ) {
   const lineResult = await client
     .from("pickingListLine")
@@ -455,7 +459,7 @@ export async function setPickingListLineTrackedEntity(
 
   const result = await erpPosting(
     "post-picking",
-    { client, companyId: args.companyId, userId: args.userId },
+    { companyId: args.companyId, userId: args.userId, client: operator },
     input
   );
   if (result.error) {

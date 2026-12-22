@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import {
   loadSalesInvoiceDocument,
   renderSalesInvoicePdf
@@ -11,9 +12,10 @@ import {
 import type { LoaderFunctionArgs } from "react-router";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await authorize(request, {
-    "invoicing.salesInvoices": "View"
-  });
+  const { client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

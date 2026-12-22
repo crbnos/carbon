@@ -9,6 +9,7 @@ import {
   type Caller
 } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -20,9 +21,10 @@ import { CustomerTaxForm } from "~/modules/sales/ui/Customer";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "sales.customers": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Sales.Customers.View
+  );
 
   const { customerId } = params;
   if (!customerId) throw new Error("Could not find customerId");
@@ -81,9 +83,10 @@ async function getSuggestedTaxCode(
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "sales.customers": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.Customers.Edit
+  );
 
   const { customerId } = params;
   if (!customerId) throw new Error("Could not find customerId");

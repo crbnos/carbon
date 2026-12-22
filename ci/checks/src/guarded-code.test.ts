@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +13,9 @@ import {
   parseRegistry,
   touchedGuards
 } from "./guarded-code";
+import { blankComments } from "./sources/comments";
+import { repoRoot } from "./sources/migrations";
+import { topLevelRegions } from "./sources/row-writes";
 
 // Lines numbered as the hunks below refer to them.
 const SOURCE = [
@@ -178,5 +181,30 @@ describe("guarded-code.json", () => {
         '{"guarded":[{"file":"a.ts","functions":["f"],"tests":[]}]}'
       )
     ).toThrow("names no test that proves its fix");
+  });
+
+  // A moved test or a renamed function leaves the warning silent, or pointing
+  // authors at a test that no longer runs.
+  it("names only files, functions, markers and tests that exist on this branch", () => {
+    const root = repoRoot();
+    const missing = parseRegistry(
+      readFileSync(join(__dirname, "../guarded-code.json"), "utf8")
+    ).flatMap((entry) => {
+      const tests = entry.tests.filter((test) => !existsSync(join(root, test)));
+      const path = join(root, entry.file);
+      if (!existsSync(path)) return [entry.file, ...tests];
+      const source = readFileSync(path, "utf8");
+      const declared = new Set(
+        topLevelRegions(blankComments(source)).map((region) => region.name)
+      );
+      return [
+        ...[
+          ...(entry.functions ?? []).filter((name) => !declared.has(name)),
+          ...(entry.markers ?? []).filter((marker) => !source.includes(marker))
+        ].map((name) => `${entry.file}: ${name}`),
+        ...tests
+      ];
+    });
+    expect(missing).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { upsertInspectionSample } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -19,9 +20,10 @@ const logger = getLogger("mes", "inspection-lot-sample");
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "quality.inspections": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Quality.Inspections.Edit
+  );
   const { id } = params;
   if (!id) throw new Error("id is required");
 

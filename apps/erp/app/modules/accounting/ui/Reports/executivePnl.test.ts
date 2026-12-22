@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import type { ChartPeriodSeries } from "../../types";
+import type { ChartPeriodSeries } from "~/modules/accounting/types";
 import { computeExecutivePnl, type ExecutivePnlRowKey } from "./executivePnl";
 
 // Minimal leaf-account factory — only the fields computeExecutivePnl reads.

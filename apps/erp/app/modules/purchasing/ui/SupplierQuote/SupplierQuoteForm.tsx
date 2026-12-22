@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Select, ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -34,14 +35,14 @@ import {
 } from "~/components/Form";
 import ExchangeRate from "~/components/Form/ExchangeRate";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isSupplierQuoteLocked,
   purchaseOrderTypeType,
   supplierQuoteValidator
-} from "../../purchasing.models";
-import type { SupplierQuote } from "../../types";
-import { useSupplierAutofill } from "../Supplier/useSupplierAutofill";
+} from "~/modules/purchasing/purchasing.models";
+import type { SupplierQuote } from "~/modules/purchasing/types";
+import { useSupplierAutofill } from "~/modules/purchasing/ui/Supplier/useSupplierAutofill";
+import { path } from "~/utils/path";
 
 type SupplierQuoteFormValues = z.infer<typeof supplierQuoteValidator>;
 
@@ -216,8 +217,10 @@ const SupplierQuoteForm = ({ initialValues }: SupplierQuoteFormProps) => {
             isDisabled={
               (isEditing && isLocked) ||
               (isEditing
-                ? !permissions.has({ "purchasing.supplierQuotes": "Edit" })
-                : !permissions.has({ "purchasing.supplierQuotes": "Create" }))
+                ? !permissions.has(Permissions.Purchasing.SupplierQuotes.Edit)
+                : !permissions.has(
+                    Permissions.Purchasing.SupplierQuotes.Create
+                  ))
             }
           >
             <Trans>Save</Trans>

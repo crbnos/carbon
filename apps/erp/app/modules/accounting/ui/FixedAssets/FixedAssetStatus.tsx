@@ -5,7 +5,7 @@
 import { Status } from "@carbon/react";
 import { FIXED_ASSET_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
-import type { fixedAssetStatuses } from "../../accounting.models";
+import type { fixedAssetStatuses } from "~/modules/accounting/accounting.models";
 
 type FixedAssetStatusProps = {
   status?: (typeof fixedAssetStatuses)[number] | null;

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -20,7 +21,7 @@ import { useFetcher } from "react-router";
 import { DatePicker, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { fixedAssetDisposalValidator } from "../../accounting.models";
+import { fixedAssetDisposalValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetDisposalFormProps = {
   currentNBV: number;
@@ -86,7 +87,9 @@ const FixedAssetDisposalForm = ({
             <ModalDrawerFooter>
               <HStack>
                 <Submit
-                  isDisabled={!permissions.has({ "accounting.assets": "Edit" })}
+                  isDisabled={
+                    !permissions.has(Permissions.Accounting.Assets.Edit)
+                  }
                 >
                   <Trans>Dispose</Trans>
                 </Submit>

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type {
   IntegrationAction,
   IntegrationSetting,
@@ -418,7 +419,10 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
  */
 function CardSelector({ setting }: { setting: IntegrationSetting }) {
   const [value, setValue] = useControlField<string>(setting.name);
-  const options = (setting.listOptions ?? []).map(normalizeOption);
+  const options = [
+    ...(setting.noneLabel ? [{ value: "", label: setting.noneLabel }] : []),
+    ...(setting.listOptions ?? [])
+  ].map(normalizeOption);
   const current = value == null ? "" : String(value);
 
   return (
@@ -687,7 +691,7 @@ export function IntegrationForm({
 }: IntegrationFormProps) {
   const { t, i18n } = useLingui();
   const permissions = usePermissions();
-  const isDisabled = !permissions.has({ "settings.integrations": "Edit" });
+  const isDisabled = !permissions.has(Permissions.Settings.Integrations.Edit);
   const {
     company: { id: companyId }
   } = useUser();

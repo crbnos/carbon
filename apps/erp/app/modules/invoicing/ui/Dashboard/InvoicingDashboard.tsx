@@ -24,9 +24,9 @@ import { DateTime, MetricCard } from "~/components";
 import HeadlineMoney from "~/components/HeadlineMoney";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
+import PaymentStatus from "~/modules/invoicing/ui/Payment/PaymentStatus";
 import { useCustomers, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import PaymentStatus from "../Payment/PaymentStatus";
 
 export type AgingTotals = {
   current: number;

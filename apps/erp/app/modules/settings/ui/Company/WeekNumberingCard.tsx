@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { WeekNumbering } from "@carbon/database/sequence-tokens";
 import { useControlField, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -22,8 +23,8 @@ import { LuCalendar, LuCalendarDays, LuTriangleAlert } from "react-icons/lu";
 import { Hidden, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import { sequenceWeekNumberingValidator } from "~/modules/settings/settings.models";
+import { useWeekNumberingLabels } from "~/modules/settings/ui/Sequences/SequenceTokens";
 import { path } from "~/utils/path";
-import { useWeekNumberingLabels } from "../Sequences/SequenceTokens";
 
 type SavedSequenceSettings = {
   data: { sequenceWeekNumbering?: WeekNumbering } | null;
@@ -73,7 +74,9 @@ export function WeekNumberingCard({
           </div>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.has({ "settings.company": "Edit" })}>
+          <Submit
+            isDisabled={!permissions.has(Permissions.Settings.Company.Edit)}
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

@@ -14,7 +14,7 @@ import {
 import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuCircleCheck } from "react-icons/lu";
-import { UsedInItem, type UsedInNode } from "../Item/UsedIn";
+import { UsedInItem, type UsedInNode } from "~/modules/items/ui/Item/UsedIn";
 
 type UsedInChild = UsedInNode["children"][number];
 

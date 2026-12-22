@@ -8,7 +8,7 @@ import type {
   RdActivityRole,
   RdComponentType,
   RdSoftwareType
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 
 /** The translated name of each research role (R&D tax). */
 export function useRdActivityRoleLabels() {

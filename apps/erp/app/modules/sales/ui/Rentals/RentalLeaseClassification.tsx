@@ -43,21 +43,21 @@ import { LuCircleCheck, LuCircleMinus, LuTriangleAlert } from "react-icons/lu";
 import { Select, Submit, TextArea } from "~/components/Form";
 import Money from "~/components/Money";
 import { useCompanyToday, useCurrencyDecimals, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   lessorClassificationOverrides,
   rentalAgreementLineClassificationValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 import type {
   LeaseClassificationRecord,
   LeaseClassificationTests,
   LeasePolicy
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
 import {
   leaseCommencementPreview,
   previewLeaseClassification,
   readLeaseClassification
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 import type {
   RentalAgreement,
   RentalAgreementLine,

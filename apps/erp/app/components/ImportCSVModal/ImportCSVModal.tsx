@@ -8,6 +8,7 @@ import { Modal, ModalContent, toast } from "@carbon/react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
+import { AnimatedSizeContainer } from "~/components/AnimatedSizeContainer";
 import {
   type fieldMappings,
   importSchemas
@@ -15,7 +16,6 @@ import {
 import type { MethodRowsAdded } from "~/modules/shared/types";
 import type { action } from "~/routes/x+/shared+/import.$tableId";
 import { path } from "~/utils/path";
-import { AnimatedSizeContainer } from "../AnimatedSizeContainer";
 import { ConfirmDiscardImport } from "./ConfirmDiscardImport";
 import { FieldMapping } from "./FieldMappings";
 import { ImportResultsModal } from "./ImportResultsModal";

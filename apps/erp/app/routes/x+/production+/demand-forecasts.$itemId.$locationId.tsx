@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
@@ -24,9 +25,10 @@ import { path } from "~/utils/path";
 const WEEKS_TO_PROJECT = 52;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "production.demandForecasts": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Production.DemandForecasts.View
+  );
 
   const { itemId, locationId } = params;
 

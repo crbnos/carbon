@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardContent,
@@ -72,9 +73,10 @@ const paramsValidator = z.object({
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
   const params = paramsValidator.parse(
     Object.fromEntries(new URL(request.url).searchParams)
   );

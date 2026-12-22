@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { convertKbToString } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { ValidatedForm } from "@carbon/form";
@@ -61,13 +62,13 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   itemReplenishmentSystems,
   itemTrackingTypes,
   partValidator
-} from "../../items.models";
-import ItemStorageFields from "../Item/ItemStorageFields";
+} from "~/modules/items/items.models";
+import ItemStorageFields from "~/modules/items/ui/Item/ItemStorageFields";
+import { path } from "~/utils/path";
 
 type PartFormProps = {
   initialValues: z.infer<typeof partValidator> & { tags?: string[] };
@@ -461,8 +462,8 @@ const PartForm = ({
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={
                   isEditing
-                    ? !permissions.has({ "parts.parts": "Edit" })
-                    : !permissions.has({ "parts.parts": "Create" })
+                    ? !permissions.has(Permissions.Parts.Parts.Edit)
+                    : !permissions.has(Permissions.Parts.Parts.Create)
                 }
               >
                 <Trans>Save</Trans>

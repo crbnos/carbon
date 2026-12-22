@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -12,9 +13,10 @@ import { updateQuoteFavorite } from "~/modules/sales/sales.service";
 import { favoriteSchema } from "~/types/validators";
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, userId } = await authorize(request, {
-    "sales.quotes": "View"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.Quotes.View
+  );
 
   const validation = await validator(favoriteSchema).validate(
     await request.formData()

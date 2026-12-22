@@ -21,7 +21,7 @@ import {
   LuTrash2
 } from "react-icons/lu";
 import type { Country } from "react-phone-number-input";
-import type { Company } from "../../types";
+import type { Company } from "~/modules/settings/types";
 
 interface CompaniesListViewProps {
   companies: Company[];

@@ -71,9 +71,7 @@ async function readCompanyAdminIds(
 ) {
   let query = client
     .from("employee")
-    .select(
-      "id, employeeType!employee_employeeTypeId_fkey(systemType, companyId)"
-    )
+    .select("id, employeeType(systemType, companyId)")
     .eq("companyId", companyId)
     .eq("active", true);
   if (userId) query = query.eq("id", userId);
@@ -617,7 +615,7 @@ export async function deleteApprovalRule(
   id: string,
   companyId: string
 ) {
-  await requireEntitlement(client, companyId, "APPROVAL_RULES");
+  await requireEntitlement(companyId, "APPROVAL_RULES");
   return client
     .from("approvalRule")
     .delete()
@@ -674,9 +672,7 @@ export async function getApprovalRuleByAmount(
   companyId: string,
   amount?: number
 ) {
-  if (
-    !(await companyHasFeature(client, companyId, { feature: "APPROVAL_RULES" }))
-  ) {
+  if (!(await companyHasFeature(companyId, { feature: "APPROVAL_RULES" }))) {
     return { data: null, error: null };
   }
 
@@ -1063,7 +1059,7 @@ export async function getPendingApprovalsForApprover(
   // route (canApproveRequest, which does not degrade) can still approve them.
   // Fall back to canApproveRequest when the feature is unavailable so existing
   // approvals stay discoverable; entitled companies keep the exact window check.
-  const approvalRulesEnabled = await companyHasFeature(client, companyId, {
+  const approvalRulesEnabled = await companyHasFeature(companyId, {
     feature: "APPROVAL_RULES"
   });
   const canApprovePromises = pendingWithReadableFields.map(async (approval) => {
@@ -1433,7 +1429,7 @@ export async function upsertApprovalRule(
       };
     }
 
-    await requireEntitlement(client, existing.data.companyId, "APPROVAL_RULES");
+    await requireEntitlement(existing.data.companyId, "APPROVAL_RULES");
 
     const refusal = await refuseRuleApprovers(
       client,
@@ -1451,7 +1447,7 @@ export async function upsertApprovalRule(
       .single();
   }
 
-  await requireEntitlement(client, rule.companyId, "APPROVAL_RULES");
+  await requireEntitlement(rule.companyId, "APPROVAL_RULES");
 
   const refusal = await refuseRuleApprovers(client, rule.companyId, rule);
   if (refusal) return { data: null, error: refusal };

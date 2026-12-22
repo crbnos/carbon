@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   HStack,
@@ -133,7 +134,7 @@ const AbilityEmployeesTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "resources.abilities": "Edit" })}
+            disabled={!permissions.has(Permissions.Resources.Abilities.Edit)}
             onClick={() => {
               navigate(path.to.employeeAbility(ability.id, row.id));
             }}
@@ -143,7 +144,7 @@ const AbilityEmployeesTable = memo(
           </MenuItem>
           <MenuItem
             destructive
-            disabled={!permissions.has({ "resources.abilities": "Edit" })}
+            disabled={!permissions.has(Permissions.Resources.Abilities.Edit)}
             onClick={() => {
               navigate(path.to.deleteEmployeeAbility(ability.id, row.id));
             }}
@@ -171,7 +172,7 @@ const AbilityEmployeesTable = memo(
             >
               <Trans>Edit Ability</Trans>
             </Button>
-            {permissions.has({ "resources.abilities": "Edit" }) && (
+            {permissions.has(Permissions.Resources.Abilities.Edit) && (
               <New
                 label={t`Employee`}
                 to={path.to.newEmployeeAbility(ability.id)}

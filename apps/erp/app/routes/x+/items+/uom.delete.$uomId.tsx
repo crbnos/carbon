@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { database } from "@carbon/database/postgrest";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -30,7 +31,7 @@ function describeUsage(usage: { tableName: string; count: number }[]) {
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.units": "View" });
+  const { api } = await authorize(request, Permissions.Parts.Units.View);
 
   const { uomId } = params;
   if (!uomId) throw notFound("uomId not found");
@@ -65,7 +66,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, { "parts.units": "Full" });
+  const { client } = await authorize(request, Permissions.Parts.Units.Full);
 
   const { uomId } = params;
   if (!uomId) {

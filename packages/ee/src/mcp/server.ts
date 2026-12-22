@@ -126,7 +126,7 @@ export async function serveMcpRequest<Ctx extends McpContext>(
   today: string,
   deps: McpServerDeps<Ctx>
 ): Promise<Response> {
-  await requireEntitlement(ctx.client, ctx.companyId, "MCP");
+  await requireEntitlement(ctx.companyId, "MCP");
   const parsedBody = await parseBody(request);
   const legacyCallTool = callsLegacyCallTool(parsedBody);
   const factory = () => buildMcpServer(ctx, today, deps, legacyCallTool);

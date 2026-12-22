@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getSalesRuleAssignmentsForItem,
   getSalesRulesList
@@ -35,9 +36,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "parts.parts": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Parts.Parts.View
+  );
 
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");
@@ -91,9 +93,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "parts.parts": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Parts.Parts.Edit
+  );
 
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");
@@ -103,7 +106,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (formData.get("intent") === "rentalRate") {
     // itemRentalRate is a sales table (its RLS asks for the sales
     // permissions), and the upsert may insert or update.
-    await authorize(request, { "sales.rentalAgreements": "Edit" });
+    await authorize(request, Permissions.Sales.RentalAgreements.Edit);
     const rentalValidation = await validator(itemRentalRateValidator).validate(
       formData
     );

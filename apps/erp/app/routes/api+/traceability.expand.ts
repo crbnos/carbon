@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   enrichLineagePayload,
@@ -14,7 +15,7 @@ import { requireCompanyRecord } from "~/modules/shared/shared.service";
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
-    { "inventory.traceability": "View" },
+    Permissions.Inventory.Traceability.View,
     { bypassRls: true }
   );
 

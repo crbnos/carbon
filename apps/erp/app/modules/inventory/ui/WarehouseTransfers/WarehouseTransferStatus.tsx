@@ -4,7 +4,7 @@
 
 import { Badge } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import type { warehouseTransferStatusType } from "../../inventory.models";
+import type { warehouseTransferStatusType } from "~/modules/inventory/inventory.models";
 
 type Props = {
   status: (typeof warehouseTransferStatusType)[number];

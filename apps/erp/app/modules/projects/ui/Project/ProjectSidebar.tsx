@@ -2,17 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuHistory } from "react-icons/lu";
 import { Link, useParams } from "react-router";
 import { DetailSidebar } from "~/components/Layout";
 import { useOptimisticLocation, usePermissions, useRouteData } from "~/hooks";
+import { isProjectPlanLocked } from "~/modules/projects/projects.models";
+import type { Project } from "~/modules/projects/types";
+import type { ActiveChangeRequest } from "~/modules/projects/ui/ChangeRequests/ChangeRequestBanner";
+import { ChangeRequestPicker } from "~/modules/projects/ui/ChangeRequests/ChangeRequestPicker";
 import { path } from "~/utils/path";
-import { isProjectPlanLocked } from "../../projects.models";
-import type { Project } from "../../types";
-import type { ActiveChangeRequest } from "../ChangeRequests/ChangeRequestBanner";
-import { ChangeRequestPicker } from "../ChangeRequests/ChangeRequestPicker";
 import type { ProjectTreeElement } from "./ProjectElementTree";
 import { ProjectElementTree } from "./ProjectElementTree";
 import { useProjectSidebarLinks } from "./useProjectNavigation";
@@ -58,7 +59,7 @@ export function ProjectSidebar() {
     (milestone) => milestone.id === project.lockPlanAfterMilestoneId
   );
   const canMoveElements =
-    permissions.has({ "projects.projects": "Edit" }) &&
+    permissions.has(Permissions.Projects.Projects.Edit) &&
     !isClosed &&
     (data.activeChangeRequest
       ? data.activeChangeRequest.status === "Draft"
@@ -75,7 +76,7 @@ export function ProjectSidebar() {
           changeRequests={data.openChangeRequests}
           active={data.activeChangeRequest}
           canCreate={
-            permissions.has({ "projects.projects": "Edit" }) && !isClosed
+            permissions.has(Permissions.Projects.Projects.Edit) && !isClosed
           }
           className="min-w-0 max-w-none flex-1"
         />

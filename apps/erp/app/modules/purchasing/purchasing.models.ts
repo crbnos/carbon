@@ -4,6 +4,7 @@
 
 import type { Database, WeekStartDay } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   purchaseOrderStatus,
   purchaseReturnOrderStatus,
@@ -54,14 +55,6 @@ import {
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
-  address,
-  contact,
-  contactEmailRequiredMessage,
-  contactNameOrEmailMessage,
-  hasContactEmail,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import {
   FORCE_DELETE_MIN_REASON_LENGTH,
   forceDeleteApprovalRefusal,
   forceDeleteWithdrawRefusal,
@@ -69,7 +62,15 @@ import {
   isForceDeleteConfirmed,
   itemType,
   taxExemptionReasons
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
+import {
+  address,
+  contact,
+  contactEmailRequiredMessage,
+  contactNameOrEmailMessage,
+  hasContactEmail,
+  hasContactNameOrEmail
+} from "~/types/validators";
 
 /**
  * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
@@ -78,27 +79,27 @@ export const KPIs = [
   {
     key: "supplierQuoteCount",
     label: "Supplier Quotes",
-    gate: { "purchasing.supplierQuotes": "View" }
+    gate: Permissions.Purchasing.SupplierQuotes.View
   },
   {
     key: "purchaseOrderCount",
     label: "Purchase Orders",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceCount",
     label: "Purchase Invoices",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   },
   {
     key: "purchaseOrderAmount",
     label: "Purchase Order Amount",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceAmount",
     label: "Purchase Invoice Amount",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   }
   // {
   //   key: "turnaroundTime",
@@ -3074,10 +3075,10 @@ export function purchaseOrderStatusAfterReversal(
 }
 
 /** `purchasing.finalizePurchasingRfqAndNotify`: the posting writes the supplier quotes as the system. */
-export const finalizePurchasingRfqAndNotifyPermission = {
-  "purchasing.rfqs": "Edit",
-  "purchasing.supplierQuotes": "Create"
-} satisfies PageGate;
+export const finalizePurchasingRfqAndNotifyPermission = Permissions.all(
+  Permissions.Purchasing.Rfqs.Edit,
+  Permissions.Purchasing.SupplierQuotes.Create
+) satisfies PageGate;
 
 /** A purchase requisition: anyone asks purchasing to buy a quantity of a part. */
 export const purchaseRequisitionValidator = z.object({

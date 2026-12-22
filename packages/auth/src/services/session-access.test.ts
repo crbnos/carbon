@@ -2,11 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { userActor, Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
-import { type SessionClaims, sessionAccess } from "./session-access";
+import {
+  refusalOutcome,
+  routeRefusalReason,
+  type SessionClaims,
+  sessionAccess,
+  refusesUnpinnedConsole
+} from "./session-access";
 
 const COMPANY = "cmp_1";
-const JOBS_FULL = { "production.jobs": "Full" } as const;
+const JOBS_FULL = Permissions.Production.Jobs.Full;
 
 const claims = (
   role: SessionClaims["role"],
@@ -57,5 +64,75 @@ describe("sessionAccess", () => {
       claims: manager,
       refusedBy: gone
     });
+  });
+});
+
+describe("refusesUnpinnedConsole", () => {
+  const base = { consoleMode: true, pinnedIn: false, optedIn: false };
+
+  it("refuses a console terminal with nobody pinned in", () => {
+    expect(refusesUnpinnedConsole(base)).toBe(true);
+  });
+
+  it("admits the routes that keep the terminal running", () => {
+    expect(refusesUnpinnedConsole({ ...base, optedIn: true })).toBe(false);
+  });
+});
+
+describe("refusalOutcome", () => {
+  const page = "https://erp.test/x/part/p_1";
+  const request = (method: string, referer?: string) =>
+    new Request("https://erp.test/x/part/p_1/details", {
+      method,
+      headers: referer ? { Referer: referer } : {}
+    });
+
+  it("answers an ERP loader with a 403 on the same URL", () => {
+    expect(refusalOutcome(request("GET", page), true)).toEqual({
+      kind: "in-place-403"
+    });
+  });
+
+  // A dialog's fetcher posts to another route: going home lost the operator's screen.
+  it("sends a save back to the page it came from, whichever route it posted to", () => {
+    expect(refusalOutcome(request("POST", page), true)).toEqual({
+      kind: "back-to-page",
+      page: new URL(page)
+    });
+  });
+
+  it("redirects a MES loader home", () => {
+    expect(refusalOutcome(request("GET", page), false)).toEqual({
+      kind: "redirect"
+    });
+  });
+});
+
+describe("routeRefusalReason", () => {
+  const nothing = userActor({ role: "employee", permissions: {} });
+  const forbidden = { code: "forbidden", values: {} };
+
+  it("names the pages of the gate", () => {
+    expect(
+      routeRefusalReason(Permissions.Parts.Parts.View, nothing, COMPANY, {
+        refusedTerminalAccount: false
+      })
+    ).toEqual({
+      code: "needsAccess",
+      values: { pages: [{ page: "parts.parts", level: "View" }], match: "all" }
+    });
+  });
+
+  it("keeps the plain reason for the terminal account and for {}", () => {
+    expect(
+      routeRefusalReason(Permissions.Parts.Parts.View, nothing, COMPANY, {
+        refusedTerminalAccount: true
+      })
+    ).toEqual(forbidden);
+    expect(
+      routeRefusalReason({}, nothing, COMPANY, {
+        refusedTerminalAccount: false
+      })
+    ).toEqual(forbidden);
   });
 });

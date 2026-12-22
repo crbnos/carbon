@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Hidden, Number, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import { Badge, HStack, IconButton, Subheading, VStack } from "@carbon/react";
@@ -10,9 +11,9 @@ import { LuCirclePlus, LuTrash } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Tool } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { assemblyStepToolValidator } from "~/modules/production/production.models";
+import type { AssemblyStepTool } from "~/modules/production/types";
 import { path } from "~/utils/path";
-import { assemblyStepToolValidator } from "../../production.models";
-import type { AssemblyStepTool } from "../../types";
 
 type AssemblyStepToolsProps = {
   stepId: string;
@@ -62,7 +63,7 @@ export default function AssemblyStepTools({
         </ul>
       )}
       {!isDisabled &&
-        permissions.has({ "production.assemblies": "Create" }) && (
+        permissions.has(Permissions.Production.Assemblies.Create) && (
           <ValidatedForm
             key={formKey}
             validator={assemblyStepToolValidator}
@@ -133,20 +134,21 @@ function ToolRow({
       <Badge variant="secondary" className="tabular-nums">
         ×{tool.quantity}
       </Badge>
-      {!isDisabled && permissions.has({ "production.assemblies": "Full" }) && (
-        <IconButton
-          aria-label={`Delete ${tool.item?.name ?? "tool"}`}
-          icon={<LuTrash />}
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            deleteFetcher.submit(new FormData(), {
-              method: "post",
-              action: path.to.deleteAssemblyStepTool(instructionId, tool.id)
-            });
-          }}
-        />
-      )}
+      {!isDisabled &&
+        permissions.has(Permissions.Production.Assemblies.Full) && (
+          <IconButton
+            aria-label={`Delete ${tool.item?.name ?? "tool"}`}
+            icon={<LuTrash />}
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              deleteFetcher.submit(new FormData(), {
+                method: "post",
+                action: path.to.deleteAssemblyStepTool(instructionId, tool.id)
+              });
+            }}
+          />
+        )}
     </li>
   );
 }

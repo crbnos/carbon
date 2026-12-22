@@ -4,6 +4,7 @@
 
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import {
   Badge,
@@ -49,7 +50,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   }
 
   // Require authentication - this is an internal preview
-  const { api } = await authorize(request, { "purchasing.rfqs": "View" });
+  const { api } = await authorize(request, Permissions.Purchasing.Rfqs.View);
 
   const [rfqResult, linesResult, company] = await Promise.all([
     api.purchasing.getPurchasingRFQ({ id }),

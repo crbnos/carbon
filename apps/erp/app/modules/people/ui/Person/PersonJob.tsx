@@ -22,8 +22,11 @@ import {
   Submit
 } from "~/components/Form";
 import { useSettings } from "~/hooks";
-import { employeeJobValidator, flsaStatuses } from "../../people.models";
-import { employeeJobHiddenFields } from "../../people.utils";
+import {
+  employeeJobValidator,
+  flsaStatuses
+} from "~/modules/people/people.models";
+import { employeeJobHiddenFields } from "~/modules/people/people.utils";
 
 type PersonJobProps = {
   initialValues: z.infer<typeof employeeJobValidator>;

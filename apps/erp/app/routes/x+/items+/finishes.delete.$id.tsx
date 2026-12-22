@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -15,7 +16,7 @@ import { deleteMaterialFinish } from "~/modules/items/items.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.finishes": "View" });
+  const { api } = await authorize(request, Permissions.Parts.Finishes.View);
   const { id } = params;
   if (!id) throw notFound("id not found");
 
@@ -34,7 +35,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, { "parts.finishes": "Full" });
+  const { client } = await authorize(request, Permissions.Parts.Finishes.Full);
 
   const { id } = params;
   if (!id) {

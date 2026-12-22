@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { mustConfirmScan } from "@carbon/auth/middleware/security.server";
@@ -16,13 +17,15 @@ import type {
 import { useLoaderData } from "react-router";
 import { ScannedOperationConfirmation } from "#/components/ScannedOperationConfirmation";
 import { getDatabaseClient } from "#/services/database.server";
-import { erpPosting } from "#/services/erp";
 import {
   scannedOperationConfirmation,
   scanStartType,
   startOperationByScan
 } from "#/services/kanban-scan.server";
 import { recordMeta } from "#/utils/meta";
+
+// Starts a timer past RLS, as `x+/event.tsx` does.
+const startGate = postingGate("operation-timer", "Start");
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(
@@ -31,14 +34,14 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 async function start(request: Request, operationId: string): Promise<never> {
-  const { userId, companyId, permissions } = await authorize(request, {});
+  const { userId, companyId, permissions } = await authorize(
+    request,
+    startGate
+  );
   return startOperationByScan(
     {
-      client: getCarbonServiceRole(),
+      serviceRole: getCarbonServiceRole(),
       db: getDatabaseClient,
-      post: erpPosting,
-      requireMachinePermission: () =>
-        authorize(request, { "production.jobs": "Create" }),
       permitted: (gate) => holdsGate(permissions, gate, companyId)
     },
     { request, companyId, userId, operationId }
@@ -52,7 +55,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // Writes on GET. A camera app's scan writes nothing: the operator confirms
   // from this page.
   if (mustConfirmScan(request)) {
-    const { companyId } = await authorize(request, {});
+    const { companyId } = await authorize(request, startGate);
     const operation = await scannedOperationConfirmation(
       getCarbonServiceRole(),
       { request, companyId, operationId }

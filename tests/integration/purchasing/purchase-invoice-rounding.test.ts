@@ -8,6 +8,7 @@
 // is also posted, so payables and the invoice balance follow it.
 
 import { round } from "@carbon/database/precision";
+import { isServiceError } from "@carbon/errors";
 import {
   type Company,
   stampCutover,
@@ -251,6 +252,8 @@ describe("adjustPurchaseInvoiceRounding", () => {
       invoiceId,
       targetTotal: 93.47
     });
+    // The system holds every page: never the refusal `ctx.lacks` returns.
+    if (isServiceError(result)) throw result;
     expect(result.amount).toBe(0.01);
     expect(await documentTotals(company, invoiceId)).toEqual({
       payables: 93.47,

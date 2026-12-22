@@ -34,13 +34,17 @@ import {
   useTree
 } from "~/components/TreeView";
 import { useRealtime, useSettings, useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
-import { hasAccountingCutover } from "../../accounting.utils";
-import type { Chart } from "../../types";
+import {
+  hasAccountingCutover,
+  type LedgerPath
+} from "~/modules/accounting/accounting.utils";
+import type { Chart } from "~/modules/accounting/types";
 
 type ChartOfAccountsTreeProps = {
   data: Chart[];
   search: string;
+  /** Unset, an account opens no ledger drawer. */
+  ledgerPath?: LedgerPath;
 };
 
 function accountsToFlatTree(accounts: Chart[]): FlatTree<Chart> {
@@ -113,7 +117,7 @@ function formatCurrency(value: number): string {
 }
 
 const ChartOfAccountsTree = memo(
-  ({ data, search }: ChartOfAccountsTreeProps) => {
+  ({ data, search, ledgerPath }: ChartOfAccountsTreeProps) => {
     const { t } = useLingui();
     useRealtime("journal");
     const settings = useSettings();
@@ -123,8 +127,9 @@ const ChartOfAccountsTree = memo(
     const [params] = useUrlParams();
 
     const openLedger = (accountId: string) => {
+      if (!ledgerPath) return;
       const qs = params.toString();
-      const to = path.to.chartOfAccountsLedger(accountId);
+      const to = ledgerPath(accountId);
       navigate(qs ? `${to}?${qs}` : to);
     };
 
@@ -307,7 +312,7 @@ const ChartOfAccountsTree = memo(
 
                 {/* Balance */}
                 {showBalances &&
-                  (isGroup ? (
+                  (isGroup || !ledgerPath ? (
                     <span className="w-32 text-right tabular-nums shrink-0 text-muted-foreground max-md:w-24">
                       {formatCurrency(balance)}
                     </span>

@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
@@ -14,9 +15,10 @@ const logger = getLogger("erp", "itemid-rule");
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "parts.parts": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Parts.Parts.Edit
+  );
 
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");

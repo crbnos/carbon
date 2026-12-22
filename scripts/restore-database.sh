@@ -609,7 +609,7 @@ BEGIN
 END $$;
 SQL
 echo "  ✓ webhooks, integrations, printer routes/jobs deactivated; vault secrets cleared; events → local Inngest"
-# Flush cached permission claims: requirePermissions serves claims from Redis
+# Flush cached permission claims: authorize serves claims from Redis
 # (permissions:<userId>), so anyone logged in before the restore would keep
 # their PRE-restore permissions silently. Same failure shape as the stale
 # config row — the DB is right but a side channel serves old data.

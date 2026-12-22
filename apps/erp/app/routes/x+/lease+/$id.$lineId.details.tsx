@@ -5,6 +5,7 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useParams } from "react-router";
@@ -22,9 +23,10 @@ import { path } from "~/utils/path";
 /** A Draft's assets are edited in its setup, so an editor is sent there, as
  *  from the lease page. An asset of another lease goes back to this one. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, permissions } = await authorize(request, {
-    "purchasing.leases": "View"
-  });
+  const { client, companyId, permissions } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.View
+  );
   const { id, lineId } = params;
   if (!id) throw notFound("id not found");
   if (!lineId) throw notFound("lineId not found");

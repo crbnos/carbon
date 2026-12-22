@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -98,7 +99,7 @@ const ReturnReasonsTable = memo((props: ReturnReasonsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "sales.returnReasons": "Full" })}
+            disabled={!permissions.has(Permissions.Sales.ReturnReasons.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteReturnReason(row.id)}?${params.toString()}`
@@ -121,7 +122,7 @@ const ReturnReasonsTable = memo((props: ReturnReasonsTableProps) => {
       count={count}
       infinite={infinite}
       primaryAction={
-        permissions.has({ "sales.returnReasons": "Create" }) && (
+        permissions.has(Permissions.Sales.ReturnReasons.Create) && (
           <New
             label={t`Reason`}
             to={`${path.to.newReturnReason}?${params.toString()}`}

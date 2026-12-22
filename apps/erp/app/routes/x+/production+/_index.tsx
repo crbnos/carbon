@@ -5,7 +5,12 @@
 import { useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { activeJobStatuses } from "@carbon/database";
-import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import {
+  anyOf,
+  holdsGate,
+  pagesOf,
+  Permissions
+} from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { useChangedRows, useLoaderQuery } from "@carbon/query";
 import {
@@ -118,8 +123,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   // RLS reads the whole module, so each section checks its own page.
   const can = {
-    jobs: holdsGate(permissions, { "production.jobs": "View" }, companyId),
-    batches: holdsGate(permissions, { "production.batches": "View" }, companyId)
+    jobs: holdsGate(permissions, Permissions.Production.Jobs.View, companyId),
+    batches: holdsGate(
+      permissions,
+      Permissions.Production.Batches.View,
+      companyId
+    )
   };
   const none = { data: [], count: 0 } as const;
 

@@ -52,12 +52,12 @@ import {
 } from "~/components";
 import DocumentIcon from "~/components/DocumentIcon";
 import { useFileUpload, usePermissions, useUser } from "~/hooks";
+import type { ItemFile } from "~/modules/items/types";
 import type { ItemType, OptimisticFileObject } from "~/modules/shared/types";
 import type { ModelUpload } from "~/types";
 import { downloadModelFile } from "~/utils/download";
 import { path } from "~/utils/path";
 import { stripSpecialCharacters } from "~/utils/string";
-import type { ItemFile } from "../../types";
 
 const logger = getLogger("erp", "itemdocuments");
 

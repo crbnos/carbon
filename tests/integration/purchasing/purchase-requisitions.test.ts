@@ -397,16 +397,16 @@ test("a material request's requisition, once ordered or received, is still its o
     userId: USER,
     materialRequestId
   };
-  const first = await requestPurchaseForMaterialRequest(company.db, args);
-  expect(first).toMatchObject({ ok: true, created: true });
-  const id = (first as { id: string }).id;
+  const first = unwrap(
+    await requestPurchaseForMaterialRequest(company.db, args)
+  );
+  expect(first.created).toBe(true);
+  const { id } = first;
   unwrap(await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] }));
 
-  expect(await requestPurchaseForMaterialRequest(company.db, args)).toEqual({
-    ok: true,
-    id,
-    created: false
-  });
+  expect(
+    unwrap(await requestPurchaseForMaterialRequest(company.db, args))
+  ).toEqual({ id, created: false });
   expect(
     await hasOpenPurchaseRequisition(company.db, {
       companyId: company.companyId,
@@ -420,11 +420,9 @@ test("a material request's requisition, once ordered or received, is still its o
     .set({ status: "Received" })
     .where("id", "=", id)
     .execute();
-  expect(await requestPurchaseForMaterialRequest(company.db, args)).toEqual({
-    ok: true,
-    id,
-    created: false
-  });
+  expect(
+    unwrap(await requestPurchaseForMaterialRequest(company.db, args))
+  ).toEqual({ id, created: false });
 });
 
 test("a requisition with no supplier is refused, and ordering it later works once one is chosen", async ({

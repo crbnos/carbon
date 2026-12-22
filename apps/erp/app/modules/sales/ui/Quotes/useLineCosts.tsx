@@ -5,15 +5,15 @@
 import { useCallback, useMemo } from "react";
 import { useParams } from "react-router";
 import type { Tree } from "~/components/TreeView";
-import type { SupplierPriceMap } from "~/modules/shared/shared.models";
-import { resolveBuyUnitCost } from "~/modules/shared/shared.utils";
 import type {
   CostEffects,
   Costs,
   QuotationLine,
   QuotationOperation,
   QuoteMethod
-} from "../../types";
+} from "~/modules/sales/types";
+import type { SupplierPriceMap } from "~/modules/shared/shared.models";
+import { resolveBuyUnitCost } from "~/modules/shared/shared.utils";
 
 const defaultEffects: CostEffects = {
   consumableCost: [],

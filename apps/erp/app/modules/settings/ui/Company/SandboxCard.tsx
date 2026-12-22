@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useField, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -127,7 +128,9 @@ function SandboxRecipientsCard({ recipients }: { recipients: string[] }) {
           </div>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.has({ "settings.company": "Edit" })}>
+          <Submit
+            isDisabled={!permissions.has(Permissions.Settings.Company.Edit)}
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

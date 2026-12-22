@@ -5,7 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { unassignStorageRule } from "@carbon/ee/rules.server";
 import { redirect } from "@carbon/utils/redirect";
@@ -17,12 +17,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
     // The work center's page or Storage Rules: both write the assignment.
-    anyOf(["resources.workCenters", "inventory.storageRules"], "Full")
+    Permissions.some(
+      Permissions.Resources.WorkCenters.Full,
+      Permissions.Inventory.StorageRules.Full
+    )
   );
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "STORAGE_RULES",
     redirectTo: path.to.storageRules

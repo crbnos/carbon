@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { SelectControlled, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -74,8 +75,8 @@ const CustomFieldForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "settings.customFields": "Edit" })
-    : !permissions.has({ "settings.customFields": "Create" });
+    ? !permissions.has(Permissions.Settings.CustomFields.Edit)
+    : !permissions.has(Permissions.Settings.CustomFields.Create);
 
   const [dataType, setDataType] = useState<string>(
     initialValues.dataTypeId.toString()

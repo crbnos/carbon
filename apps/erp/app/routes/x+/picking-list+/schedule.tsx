@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, useLocalStorage, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -33,9 +34,10 @@ export const handle: Handle = {
 const DISPLAY_SETTINGS_KEY = "picking-schedule-display-settings";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "inventory.pickingLists": "View"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Inventory.PickingLists.View
+  );
 
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);

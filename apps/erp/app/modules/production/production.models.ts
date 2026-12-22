@@ -4,6 +4,7 @@
 
 import type { Database, WeekStartDay } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
+import { Permissions } from "@carbon/database/access";
 import * as lifecycle from "@carbon/database/lifecycle";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { groupBy } from "@carbon/utils/object";
@@ -17,7 +18,7 @@ import { zfd } from "zod-form-data";
 import {
   isIsoDate,
   plannedOrderValidator
-} from "../purchasing/purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 import {
   jsonInput,
   methodItemType,
@@ -31,7 +32,7 @@ import {
   stepKeyInput,
   stepPhotoCapturesInput,
   toTiptapDoc
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
 import type {
   ItemOrderStatus,
   JobOrderStatusCategory,
@@ -47,7 +48,7 @@ export const KPIs = [
     key: "utilization",
     label: "Work Center Utilization",
     emptyMessage: "No work center utilization data within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: false
   },
   {
@@ -55,14 +56,14 @@ export const KPIs = [
     key: "estimatesVsActuals",
     label: "Estimates vs Actuals",
     emptyMessage: "No completed jobs within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: true
   },
   {
     key: "completionTime",
     label: "Completion Time",
     emptyMessage: "No completed jobs within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: true
   }
 ] as const;
@@ -1392,6 +1393,9 @@ export const productionQuantityValidator = z
     path: ["scrapReasonId"]
   });
 
+/** Who corrects a production quantity; the server and the menu read this one literal. */
+export const productionQuantityEditGate = Permissions.Production.Jobs.Edit;
+
 export const scheduleOperationUpdateValidator = z.object({
   id: z.string().min(1, { message: "ID is required" }),
   columnId: z.string().min(1, { message: "Column is required" }),
@@ -2395,3 +2399,28 @@ export const productionRecordActionValidator = z
 export const floorOperatorInput = {
   employeeId: z.string().min(1).optional()
 };
+
+const correctionReason = z
+  .string()
+  .trim()
+  .min(1, { message: "Reason is required" })
+  .max(500);
+
+/** The two forms of a unit's traceability page. */
+export const traceabilityCorrectionValidator = z.discriminatedUnion("intent", [
+  z.object({
+    intent: z.literal("link"),
+    materialId: z.string().min(1, { message: "Material is required" }),
+    part: z.string().min(1, { message: "Lot or serial number is required" }),
+    quantity: zfd.numeric(z.number().positive()),
+    reason: correctionReason,
+    idempotencyKey: z.string().min(1).max(200)
+  }),
+  z.object({
+    intent: z.literal("reassign"),
+    trackedActivityId: z.string().min(1),
+    trackedEntityId: z.string().min(1),
+    materialId: z.string().min(1, { message: "Material is required" }),
+    reason: correctionReason
+  })
+]);
