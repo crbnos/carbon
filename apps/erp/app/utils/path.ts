@@ -1794,6 +1794,9 @@ export const path = {
     jobMaterial: (jobId: string, id: string) =>
       generatePath(`${x}/job/methods/${jobId}/material/${id}`),
     jobMaterials: (id: string) => generatePath(`${x}/job/${id}/materials`),
+    jobReworkUnits: (id: string) => generatePath(`${x}/job/${id}/rework-units`),
+    jobReworkUnitScrap: (id: string, unitId: string) =>
+      generatePath(`${x}/job/${id}/rework-units/${unitId}/scrap`),
     jobMethod: (jobId: string, methodId: string) =>
       generatePath(`${x}/job/${jobId}/method/${methodId}`),
     jobMethodGet: `${x}/job/methods/get`,

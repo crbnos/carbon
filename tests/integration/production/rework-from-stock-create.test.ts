@@ -283,6 +283,42 @@ test("the units of a released rework job cannot change", async ({
   });
 });
 
+test("saving a rework job's units makes its quantity their total", async ({
+  as,
+  company: f
+}) => {
+  const stock = await reworkStock(f);
+  const { jobId } = (
+    await createReworkJob(
+      as.system(),
+      reworkJob(
+        f,
+        stock.serialItemId,
+        [
+          {
+            trackedEntityId: stock.serial1,
+            locationId: f.locationId,
+            quantity: 1
+          }
+        ],
+        1
+      )
+    )
+  ).unwrap()!;
+  const units = JSON.stringify([
+    { trackedEntityId: stock.serial1, locationId: f.locationId, quantity: 1 },
+    { trackedEntityId: stock.serial2, locationId: f.locationId, quantity: 1 }
+  ]);
+  expect(await setJobReworkUnits(as.system(), { jobId, units })).toBeOk();
+
+  const job = await f.db
+    .selectFrom("job")
+    .select("quantity")
+    .where("id", "=", jobId)
+    .executeTakeFirstOrThrow();
+  expect(Number(job.quantity)).toBe(2);
+});
+
 test("Get Method on a rework job is refused", async ({ as, company: f }) => {
   const stock = await reworkStock(f);
   await setMethod(f, stock.serialItemId, {

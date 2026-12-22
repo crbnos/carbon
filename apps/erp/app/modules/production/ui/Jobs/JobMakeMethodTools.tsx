@@ -335,17 +335,21 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
         <Menubar className={cn(!hasPrintLabel && "max-md:hidden")}>
           <HStack className="w-full justify-start">
             <HStack spacing={0}>
-              <RecordAction slot="overflow">
-                <MenubarItem
-                  className="rounded-md"
-                  isLoading={isGetMethodLoading}
-                  isDisabled={isDisabled || isGetMethodLoading}
-                  leftIcon={<LuGitBranch />}
-                  onClick={openGetMethod}
-                >
-                  <Trans>Get Method</Trans>
-                </MenubarItem>
-              </RecordAction>
+              {/* A rework job has no make method to get: its units come
+                  from stock and its routing from a correction. */}
+              {!routeData?.job?.reworkFromStock && (
+                <RecordAction slot="overflow">
+                  <MenubarItem
+                    className="rounded-md"
+                    isLoading={isGetMethodLoading}
+                    isDisabled={isDisabled || isGetMethodLoading}
+                    leftIcon={<LuGitBranch />}
+                    onClick={openGetMethod}
+                  >
+                    <Trans>Get Method</Trans>
+                  </MenubarItem>
+                </RecordAction>
+              )}
               <RecordAction slot="overflow">
                 <MenubarItem
                   className="rounded-md"

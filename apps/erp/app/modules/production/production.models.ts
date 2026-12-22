@@ -624,6 +624,16 @@ export const reworkUnitsInput = jsonInput(
   z.array(reworkUnitValidator).min(1, { message: "Pick the units to rework" })
 );
 
+/** The units of a Draft or Planned rework job, as its units card saves them. */
+export const jobReworkUnitsValidator = z.object({ units: reworkUnitsInput });
+
+/** How much of a held rework unit to scrap. */
+export const scrapReworkUnitValidator = z.object({
+  quantity: zfd.numeric(
+    z.number().positive({ message: "Quantity must be greater than zero" })
+  )
+});
+
 /**
  * A job that reworks units already in stock. Its quantity is its units' total,
  * and it returns them to stock: it completes to no fixed asset or project.

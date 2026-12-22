@@ -102410,6 +102410,7 @@ export type Database = {
           quoteReadableId: string | null;
           releasedDate: string | null;
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
+          reworkFromStock: boolean;
           salesOrderId: string | null;
           salesOrderLineId: string | null;
           salesOrderReadableId: string | null;

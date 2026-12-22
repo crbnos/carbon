@@ -28725,6 +28725,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobs.quoteReadableId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobs.reworkFromStock"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -164226,6 +164229,10 @@ export default {
         quoteReadableId: {
           format: "text",
           type: "string"
+        },
+        reworkFromStock: {
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -227736,6 +227743,12 @@ export default {
     },
     "rowFilter.jobs.quoteReadableId": {
       name: "quoteReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobs.reworkFromStock": {
+      name: "reworkFromStock",
       required: false,
       in: "query",
       type: "string"

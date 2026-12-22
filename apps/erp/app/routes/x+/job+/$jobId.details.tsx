@@ -42,7 +42,10 @@ import {
   jobFormRefusalField,
   jobValidator
 } from "~/modules/production/production.models";
-import { getJobCorrections } from "~/modules/production/production.service";
+import {
+  getJobCorrections,
+  getJobReworkUnits
+} from "~/modules/production/production.service";
 import type { Job, JobPurchaseOrderLine } from "~/modules/production/types";
 import {
   JobDocuments,
@@ -56,6 +59,7 @@ import {
   JobLiveProvider,
   JobOperationSummary
 } from "~/modules/production/ui/Jobs/JobMethodPanels";
+import JobReworkUnits from "~/modules/production/ui/Jobs/JobReworkUnits";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { useItems } from "~/stores";
@@ -89,8 +93,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  const reworkUnits = job.data.reworkFromStock
+    ? await getJobReworkUnits(client, jobId, companyId)
+    : null;
+  if (reworkUnits?.error) {
+    throw redirect(
+      path.to.jobs,
+      await flash(request, error(reworkUnits.error, "Failed to load units"))
+    );
+  }
+
   if (rootMethod.error) {
     return {
+      reworkUnits: reworkUnits?.data ?? null,
       notes: (job.data?.notes ?? {}) as JSONContent,
       purchaseOrderLines: api.production.getJobPurchaseOrderLines({ jobId }),
       materials: [],
@@ -127,6 +142,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   return {
+    reworkUnits: reworkUnits?.data ?? null,
     notes: (job.data?.notes ?? {}) as JSONContent,
     purchaseOrderLines: api.production.getJobPurchaseOrderLines({ jobId }),
     materials:
@@ -209,7 +225,8 @@ export default function JobDetailsRoute() {
     productionData,
     files,
     corrections,
-    methodSummary
+    methodSummary,
+    reworkUnits
   } = useLoaderData<typeof loader>();
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
@@ -240,6 +257,18 @@ export default function JobDetailsRoute() {
           subTitle={jobData?.job.itemReadableIdWithRevision ?? ""}
           notes={notes}
         />
+
+        {reworkUnits && (
+          <JobReworkUnits
+            jobId={jobId}
+            itemId={jobData.job.itemId ?? ""}
+            locationId={jobData.job.locationId ?? ""}
+            trackingType={jobData.job.itemTrackingType ?? null}
+            status={jobData.job.status ?? ""}
+            units={reworkUnits}
+            canEdit={permissions.has(Permissions.Production.Jobs.Edit)}
+          />
+        )}
 
         {methodId && (
           <>

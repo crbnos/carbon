@@ -37555,3 +37555,19 @@ export async function getReworkPrefill(
 
   return empty;
 }
+
+/** A rework job's units, in the job's order, with their serial or lot and shelf. */
+export async function getJobReworkUnits(
+  client: SupabaseClient<Database>,
+  jobId: string,
+  companyId: string
+) {
+  return client
+    .from("jobReworkUnit")
+    .select(
+      "id, trackedEntityId, locationId, storageUnitId, quantity, quantityIssued, quantityReceived, quantityScrapped, nonConformanceItemId, salesReturnOrderLineId, trackedEntity(readableId), storageUnit(name)"
+    )
+    .eq("jobId", jobId)
+    .eq("companyId", companyId)
+    .order("id");
+}

@@ -3283,15 +3283,26 @@ export const setJobReworkUnits = defineServiceFn({
     }
     const saved = await Result.tryPromise({
       try: () =>
-        ctx.asSystem.pg.transaction().execute((trx) =>
-          service.replaceReworkUnits(trx, {
+        ctx.asSystem.pg.transaction().execute(async (trx) => {
+          await service.replaceReworkUnits(trx, {
             jobId,
             itemId: job.itemId,
             units,
             companyId,
             userId: ctx.auditUserId
-          })
-        ),
+          });
+          // A rework job's quantity is its units' total.
+          await trx
+            .updateTable("job")
+            .set({
+              quantity: units.reduce((sum, unit) => sum + unit.quantity, 0),
+              updatedBy: ctx.auditUserId,
+              updatedAt: sql`now()`
+            })
+            .where("id", "=", jobId)
+            .where("companyId", "=", companyId)
+            .execute();
+        }),
       catch: (error) => error
     });
     if (saved.isErr()) {

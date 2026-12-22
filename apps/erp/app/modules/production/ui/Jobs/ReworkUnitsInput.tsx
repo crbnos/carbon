@@ -27,6 +27,8 @@ export type ItemTrackingType =
 /** A unit the page opens with: from a serial, an NCR line or a return line. */
 export type PrefilledReworkUnit = {
   trackedEntityId?: string;
+  /** Known for a saved unit; otherwise the shelf that holds the serial or lot. */
+  storageUnitId?: string;
   quantity: number;
   nonConformanceItemId?: string;
   salesReturnOrderLineId?: string;
@@ -51,6 +53,7 @@ type Row = {
   quantity: number;
   /** A prefilled serial or lot whose shelf is not known until stock loads. */
   trackedEntityId?: string;
+  storageUnitId?: string;
   nonConformanceItemId?: string;
   salesReturnOrderLineId?: string;
 };
@@ -98,6 +101,7 @@ const ReworkUnitsInput = ({
       stockKey: "",
       quantity: unit.quantity,
       trackedEntityId: unit.trackedEntityId,
+      storageUnitId: unit.storageUnitId,
       nonConformanceItemId: unit.nonConformanceItemId,
       salesReturnOrderLineId: unit.salesReturnOrderLineId
     }))
@@ -187,10 +191,21 @@ const ReworkUnitsInput = ({
       // A prefilled serial or lot takes the shelf that holds it.
       setRows((current) =>
         current.map((row) => {
-          if (row.stockKey || !row.trackedEntityId) return row;
-          const found = next.find(
-            (s) => s.trackedEntityId === row.trackedEntityId
-          );
+          if (row.stockKey) return row;
+          // A saved unit names its shelf; a serial or lot from elsewhere
+          // takes the shelf that holds it.
+          const found = row.storageUnitId
+            ? next.find(
+                (s) =>
+                  s.key ===
+                  stockKey(
+                    row.trackedEntityId ?? null,
+                    row.storageUnitId ?? null
+                  )
+              )
+            : row.trackedEntityId
+              ? next.find((s) => s.trackedEntityId === row.trackedEntityId)
+              : undefined;
           return found
             ? {
                 ...row,
