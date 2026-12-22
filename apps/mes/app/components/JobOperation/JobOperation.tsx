@@ -166,6 +166,7 @@ import {
 } from "#/utils/kanban";
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
+import type { PrinterPlace } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 import {
   autoStartAllowed,
@@ -799,6 +800,11 @@ export const JobOperation = ({
     path.to.authenticatedRoot
   );
   const locationId = layoutData?.location;
+  // Where a partial ID tag's printer is picked, for Log Completed and the list.
+  const tagPrinterPlace: PrinterPlace = {
+    locationId,
+    workCenterId: operation.workCenterId ?? undefined
+  };
 
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
@@ -3326,10 +3332,7 @@ export const JobOperation = ({
                 <QuantityModal
                   open={completeModal.isOpen}
                   type="complete"
-                  partialIdTags={{
-                    locationId,
-                    workCenterId: operation.workCenterId ?? undefined
-                  }}
+                  partialIdTags={tagPrinterPlace}
                   laborProductionEvent={laborProductionEvent}
                   machineProductionEvent={machineProductionEvent}
                   materials={resolvedMaterials.materials}
@@ -3452,8 +3455,7 @@ export const JobOperation = ({
 
       <PartialIdTagsModal
         jobId={job.id!}
-        locationId={locationId}
-        workCenterId={operation.workCenterId ?? undefined}
+        place={tagPrinterPlace}
         open={partialIdTagsModal.isOpen}
         onClose={partialIdTagsModal.onClose}
       />

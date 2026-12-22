@@ -122,7 +122,13 @@ async function createOperation(f: Company, tracking: Tracking) {
   };
 }
 
-async function setUp(client: Client, company: Company, tracking: Tracking) {
+async function setUp(
+  client: Client,
+  company: Company,
+  tracking: Tracking,
+  /** The ERP refuses the operation's material issue with this message. */
+  { issueError }: { issueError?: string } = {}
+) {
   const posts: { name: string; input: Record<string, unknown> }[] = [];
   const post = async (
     name: string,
@@ -130,6 +136,9 @@ async function setUp(client: Client, company: Company, tracking: Tracking) {
     input: Record<string, unknown>
   ) => {
     posts.push({ name, input });
+    if (issueError && input.type === "jobOperation") {
+      return { data: null, error: { message: issueError } };
+    }
     return { data: {}, error: null };
   };
   const operation = await createOperation(company, tracking);
@@ -231,7 +240,11 @@ test.for(["untracked", "batch"] as const)(
     const answer = await complete({ ...ON, quantity: "1" });
 
     expect(location(answer)).toBeNull();
-    expect(body(answer)).toEqual({ completed: true, redirectTo: null });
+    expect(body(answer)).toEqual({
+      completed: true,
+      redirectTo: null,
+      warning: null
+    });
   }
 );
 
@@ -243,7 +256,11 @@ test.for(["untracked", "batch"] as const)(
     const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
 
     expect(location(answer)).toBeNull();
-    expect(body(answer)).toEqual({ completed: true, redirectTo: "/x/active" });
+    expect(body(answer)).toEqual({
+      completed: true,
+      redirectTo: "/x/active",
+      warning: null
+    });
     expect(await toast(answer)).toBe("Operation finished successfully");
   }
 );
@@ -270,6 +287,32 @@ test("with the flag, a log that finishes keeps the operation and assembly pages 
   expect(
     reloads(path.to.partialIdTagsNew, { success: true, tags: [] })
   ).toEqual([false, false]);
+});
+
+// The quantity is recorded before the material issue runs. Read as a refused
+// log, the dialog would offer to log it again and count the parts twice.
+test("with the flag, a log whose material issue fails answers logged, with the failure as its warning", async ({
+  client,
+  company
+}) => {
+  const { operationId, complete } = await setUp(client, company, "untracked", {
+    issueError: "No stock to issue"
+  });
+
+  const answer = await complete({ ...ON, quantity: "1" });
+
+  expect(body(answer)).toEqual({
+    completed: true,
+    redirectTo: null,
+    warning: "Units completed, but No stock to issue"
+  });
+  const recorded = await company.db
+    .selectFrom("productionQuantity")
+    .select("quantity")
+    .where("jobOperationId", "=", operationId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(recorded.map((row) => Number(row.quantity))).toEqual([1]);
 });
 
 test("with the flag, a refused log answers success false with its message", async ({

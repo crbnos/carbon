@@ -80,9 +80,26 @@ export async function completeOperationQuantity(
   // its tags, so it needs the result, not a redirect. It shapes the answer
   // only, so no write or posting below sees it.
   const { returnResult, ...input } = validation.data;
+  // With the flag, the dialog reads every answer (`readCompletion`): a logged
+  // quantity, with the page to open next and any warning, or a failure.
+  const logged = (
+    redirectTo: string | null,
+    warning: string | null,
+    init?: ResponseInit
+  ) => data({ completed: true as const, redirectTo, warning }, init);
+  // Nothing is recorded.
   const fail = async (result: ReturnType<typeof error>) => {
     const init = await flash(request, { ...result, flash: "error" });
     return returnResult ? data(result, init) : data({}, init);
+  };
+  // The quantity is recorded, but a step after it failed (the material issue,
+  // the finish): the dialog says so and saves its tags, and never offers to
+  // log the quantity again.
+  const failedAfterRecord = async (result: ReturnType<typeof error>) => {
+    const init = await flash(request, { ...result, flash: "error" });
+    return returnResult
+      ? logged(null, result.message ?? null, init)
+      : data({}, init);
   };
   const finished = async () => {
     const to = origin ?? path.to.authenticatedRoot;
@@ -90,18 +107,15 @@ export async function completeOperationQuantity(
       ...success("Operation finished successfully"),
       flash: "success"
     });
-    return returnResult
-      ? data({ completed: true as const, redirectTo: to }, init)
-      : redirect(to, init);
+    return returnResult ? logged(to, null, init) : redirect(to, init);
   };
 
   // A failure's cause is logged by `error`; a refusal the operator caused has none.
-  const refused = (refusal: FloorRefusal) =>
-    fail(
-      error(refusal.cause ?? null, refusal.message, {
-        jobOperationId: validation.data.jobOperationId
-      })
-    );
+  const refusalError = (refusal: FloorRefusal) =>
+    error(refusal.cause ?? null, refusal.message, {
+      jobOperationId: validation.data.jobOperationId
+    });
+  const refused = (refusal: FloorRefusal) => fail(refusalError(refusal));
 
   const checked = await checkCompletion(serviceRole, {
     companyId,
@@ -120,12 +134,15 @@ export async function completeOperationQuantity(
   const { operation, trackingType, trackedEntityId } = checked;
 
   if (trackingType && trackedEntityId) {
+    // The posting records the quantity before the finish runs, so a refused
+    // finish comes after the record.
+    let finishRefused = false;
     const posted = await postTrackedCompletion(
       {
         post: (input) =>
           deps.post("issue", { companyId, userId, client: serviceRole }, input),
         finish: async (jobOperationId) => {
-          const finished = await finishJobOperation(
+          const done = await finishJobOperation(
             { client: serviceRole, db: deps.db },
             {
               jobOperationId,
@@ -133,11 +150,12 @@ export async function completeOperationQuantity(
               companyId
             }
           );
-          if (!finished.error) return { ok: true as const, warning: null };
-          return "status" in finished && finished.status === 422
-            ? floorRefusal("rule", finished.error.message)
+          if (!done.error) return { ok: true as const, warning: null };
+          finishRefused = true;
+          return "status" in done && done.status === 422
+            ? floorRefusal("rule", done.error.message)
             : floorRefusal("internal", "Failed to finish operation", {
-                cause: finished.error
+                cause: done.error
               });
         },
         // At the first or last operation (autoPrintOperationLabel decides).
@@ -155,7 +173,11 @@ export async function completeOperationQuantity(
       { ...checked, trackingType, trackedEntityId },
       input
     );
-    if (!posted.ok) return refused(posted);
+    if (!posted.ok) {
+      return finishRefused
+        ? failedAfterRecord(refusalError(posted))
+        : refused(posted);
+    }
 
     if (posted.done) return finished();
 
@@ -175,8 +197,7 @@ export async function completeOperationQuantity(
       );
     }
 
-    if (returnResult)
-      return data({ completed: true as const, redirectTo: null });
+    if (returnResult) return logged(null, null);
     const operationPath = path.to.operation(validation.data.jobOperationId);
     return redirect(withOrigin(operationPath, origin));
   } else {
@@ -265,7 +286,7 @@ export async function completeOperationQuantity(
     );
 
     if (issued.error) {
-      return fail(
+      return failedAfterRecord(
         error(
           issued.error,
           `Units completed, but ${issued.error.message || "failed to issue materials"}`
@@ -284,7 +305,7 @@ export async function completeOperationQuantity(
       );
 
       if (finishOperation.error) {
-        return fail(
+        return failedAfterRecord(
           "status" in finishOperation && finishOperation.status === 422
             ? error(null, finishOperation.error.message)
             : error(finishOperation.error, "Failed to finish operation")
@@ -299,7 +320,7 @@ export async function completeOperationQuantity(
       flash: "success"
     });
     return returnResult
-      ? data({ completed: true as const, redirectTo: null }, completed)
+      ? logged(null, null, completed)
       : data(recorded, completed);
   }
 }

@@ -14,6 +14,8 @@ import { savePartialIdTags } from "#/services/partial-id-tags.server";
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
+  // Any employee: an operator without the Jobs page tags what they log; RLS
+  // checks the author, the status and every reference.
   const { client, companyId, userId } = await authorize(request, {});
   return savePartialIdTags(client, { request, companyId, userId });
 }

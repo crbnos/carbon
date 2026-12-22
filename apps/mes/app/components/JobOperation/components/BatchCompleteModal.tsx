@@ -31,12 +31,7 @@ import { completeJobOperationBatchValidator } from "#/services/models";
 import type { JobOperationBatch } from "#/services/operations.service";
 import { decimalInput } from "#/utils/display";
 import { path } from "#/utils/path";
-
-// Spreadsheet-style numeric cell — a bare input (no react-aria stepper arrows),
-// full-cell, right-aligned monospace numerals, focus ring inset so it never
-// breaks the grid lines. Mirrors the MES inspection matrix.
-const cellInputClass =
-  "block h-full min-h-12 w-full bg-transparent px-3 text-right font-mono text-base tabular-nums outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
+import { GridCellInput } from "./GridCellInput";
 
 const toNumber = (value: string) => Number(value) || 0;
 
@@ -57,19 +52,13 @@ function CellInput({
 }) {
   const { error } = useField(name);
   return (
-    <input
-      type="text"
-      inputMode="decimal"
+    <GridCellInput
+      numeric
+      invalid={Boolean(error)}
       name={name}
       aria-label={ariaLabel}
-      aria-invalid={error ? true : undefined}
       value={value}
-      onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(
-        cellInputClass,
-        error && "ring-2 ring-inset ring-destructive"
-      )}
     />
   );
 }

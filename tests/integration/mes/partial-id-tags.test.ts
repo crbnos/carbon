@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The MES partial ID tag routes (ENG-424): the tag route saves one tag per
+// The MES partial ID tag routes: the tag route saves one tag per
 // line of a log and queues their prints (`savePartialIdTags`); a tag is voided
 // as the service role (`voidPartialIdTag`); its QR code opens its job
 // (`getPartialIdTagJobId`). Each test drives the function its route calls.

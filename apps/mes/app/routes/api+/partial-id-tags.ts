@@ -18,13 +18,21 @@ const partialIdTagsQuery = z.object({
 
 /** A job's partial ID tags, newest first, for the MES tag list. */
 export async function loader({ request }: LoaderFunctionArgs) {
+  // Any employee: an operator without the Jobs page lists the tags they made
+  // (RLS reads a tag for any employee of its company).
   const { client, companyId } = await authorize(request, {});
 
   const none: PartialIdTag[] = [];
   const query = partialIdTagsQuery.safeParse(
     Object.fromEntries(new URL(request.url).searchParams)
   );
-  if (!query.success) return data({ tags: none }, 400);
+  if (!query.success) {
+    logger.warning("Invalid partial ID tags query", {
+      companyId,
+      issues: query.error.issues
+    });
+    return data({ tags: none }, 400);
+  }
 
   const tags = await getJobPartialIdTags(client, {
     companyId,

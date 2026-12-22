@@ -55,14 +55,19 @@ export function linesMatch(
 }
 
 /** The shared remarks, on every line whose own remarks the operator has not typed. */
-export function fillRemarks(
-  lines: PartialIdTagLine[],
-  remarks: string
-): PartialIdTagLine[] {
+export function fillRemarks<
+  T extends Pick<PartialIdTagLine, "remarks" | "remarksEdited">
+>(lines: T[], remarks: string): T[] {
   return lines.map((line) =>
     line.remarksEdited ? line : { ...line, remarks }
   );
 }
+
+/** Where a tag's printer is picked: the work center's printer, else the location's. */
+export type PrinterPlace = {
+  locationId: string | undefined;
+  workCenterId: string | undefined;
+};
 
 /**
  * One tag save at a time. The router may render a save's busy state late, or
@@ -89,7 +94,12 @@ export function createTagSaveGate() {
 }
 
 export type CompletionResult =
-  | { status: "logged"; redirectTo: string | null }
+  | {
+      status: "logged";
+      redirectTo: string | null;
+      /** A step after the record failed; the quantity is logged all the same. */
+      warning: string | null;
+    }
   | { status: "failed"; message: string }
   | { status: "unknown" };
 
@@ -101,6 +111,7 @@ export function readCompletion(data: unknown): CompletionResult {
   const answer = data as {
     completed?: unknown;
     redirectTo?: unknown;
+    warning?: unknown;
     success?: unknown;
     message?: unknown;
   };
@@ -108,7 +119,8 @@ export function readCompletion(data: unknown): CompletionResult {
     return {
       status: "logged",
       redirectTo:
-        typeof answer.redirectTo === "string" ? answer.redirectTo : null
+        typeof answer.redirectTo === "string" ? answer.redirectTo : null,
+      warning: typeof answer.warning === "string" ? answer.warning : null
     };
   }
   if (answer.success === false) {
@@ -118,6 +130,39 @@ export function readCompletion(data: unknown): CompletionResult {
     };
   }
   return { status: "unknown" };
+}
+
+export type AfterLog =
+  | { next: "close" }
+  | { next: "saveTags"; redirectTo: string | null; warning: string | null }
+  | { next: "showFailure"; message: string }
+  | { next: "stay" };
+
+/**
+ * What Log Completed does once the complete action answers. Without tags the
+ * dialog closes, as it always has. With tags, a logged quantity saves them
+ * (never logging again, even when a step after the record failed), a refused
+ * log says so, and an answer the dialog cannot read keeps it open: a field
+ * error shows in the form, and closing would lose the tag lines.
+ */
+export function afterLog(
+  answer: unknown,
+  { tagsOn }: { tagsOn: boolean }
+): AfterLog {
+  if (!tagsOn) return { next: "close" };
+  const result = readCompletion(answer);
+  switch (result.status) {
+    case "logged":
+      return {
+        next: "saveTags",
+        redirectTo: result.redirectTo,
+        warning: result.warning
+      };
+    case "failed":
+      return { next: "showFailure", message: result.message };
+    case "unknown":
+      return { next: "stay" };
+  }
 }
 
 /**

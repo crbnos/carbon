@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  afterLog,
   containerCount,
   createTagSaveGate,
   fillRemarks,
@@ -90,11 +91,15 @@ describe("readCompletion", () => {
   it.each([
     [
       { completed: true, redirectTo: "/x/operations" },
-      { status: "logged", redirectTo: "/x/operations" }
+      { status: "logged", redirectTo: "/x/operations", warning: null }
     ],
     [
-      { completed: true, redirectTo: null },
-      { status: "logged", redirectTo: null }
+      { completed: true, redirectTo: null, warning: "Units completed, but x" },
+      {
+        status: "logged",
+        redirectTo: null,
+        warning: "Units completed, but x"
+      }
     ],
     [
       { success: false, message: "x" },
@@ -105,6 +110,41 @@ describe("readCompletion", () => {
     [[], { status: "unknown" }]
   ])("reads each answer of the complete action (%j)", (answer, expected) => {
     expect(readCompletion(answer)).toEqual(expected);
+  });
+});
+
+// A quantity logged before a later step failed must never be offered again:
+// logging it twice counts the parts twice.
+describe("afterLog", () => {
+  it.each([
+    [
+      "a logged quantity saves the tags",
+      { completed: true, redirectTo: null, warning: null },
+      { next: "saveTags", redirectTo: null, warning: null }
+    ],
+    [
+      "a quantity logged before a later step failed saves the tags and keeps the warning",
+      { completed: true, redirectTo: null, warning: "Units completed, but x" },
+      { next: "saveTags", redirectTo: null, warning: "Units completed, but x" }
+    ],
+    [
+      "a refused log says why",
+      { success: false, message: "Job operation not found" },
+      { next: "showFailure", message: "Job operation not found" }
+    ],
+    [
+      "an answer the dialog cannot read keeps it open",
+      { fieldErrors: { quantity: "Required" } },
+      { next: "stay" }
+    ]
+  ])("with tags on, %s", (_case, answer, expected) => {
+    expect(afterLog(answer, { tagsOn: true })).toEqual(expected);
+  });
+
+  it("without tags, closes on any answer, as it always has", () => {
+    expect(
+      afterLog({ success: false, message: "x" }, { tagsOn: false })
+    ).toEqual({ next: "close" });
   });
 });
 

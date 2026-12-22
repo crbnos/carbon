@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Partial ID tags (ENG-424): one row per container of a finished quantity.
+// Partial ID tags: one row per container of a finished quantity.
 // The operator's client saves them, so RLS checks each row; only the service
 // role voids one, because no API caller may update a tag.
 

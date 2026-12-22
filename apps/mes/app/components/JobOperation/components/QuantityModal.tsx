@@ -32,12 +32,10 @@ import { useNumberFormatter } from "@react-aria/i18n";
 import { type RefObject, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigate } from "react-router";
-import type { z } from "zod";
-import type { action as savePartialIdTagsAction } from "#/routes/x+/partial-id-tags.new";
+import { usePartialIdTagSave } from "#/components/JobOperation/hooks/usePartialIdTagSave";
 import {
   finishValidator,
   nonScrapQuantityValidator,
-  type partialIdTagsValidator,
   scrapQuantityValidator
 } from "#/services/models";
 import type {
@@ -47,18 +45,10 @@ import type {
   ProductionQuantity
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
-import {
-  createTagSaveGate,
-  linesMatch,
-  readCompletion
-} from "#/utils/partialIdTags";
+import { afterLog, linesMatch, type PrinterPlace } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
-import {
-  PartialIdTagFields,
-  PartialIdTagsOutcome,
-  type PartialIdTagsSave,
-  usePartialIdTagDraft
-} from "./PartialIdTagFields";
+import { PartialIdTagFields, usePartialIdTagDraft } from "./PartialIdTagFields";
+import { PartialIdTagsOutcome } from "./PartialIdTagsOutcome";
 import ScrapReason from "./ScrapReason";
 
 // Fractional quantities for weight/length UoMs, capped at the 2 decimals
@@ -111,10 +101,7 @@ export function QuantityModal({
    * tags: the location and work center that pick its printer. Unset, the
    * dialog shows no tags switch.
    */
-  partialIdTags?: {
-    locationId: string | undefined;
-    workCenterId: string | undefined;
-  };
+  partialIdTags?: PrinterPlace;
   // Where focus goes on close when the control that opened the modal is gone
   // (an item in a sheet that closed as the modal opened).
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -135,54 +122,35 @@ export function QuantityModal({
   const canTag =
     type === "complete" && !parentIsSerial && partialIdTags !== undefined;
   const [tagsOn, setTagsOn] = useState(false);
-  const [logged, setLogged] = useState<{ redirectTo: string | null } | null>(
-    null
-  );
-  const [logFailure, setLogFailure] = useState<string | null>(null);
-  // The tags of this log, taken as it is submitted: the save after the log
-  // and Try again send exactly these.
-  const [tagRequest, setTagRequest] = useState<{
-    body: z.infer<typeof partialIdTagsValidator>;
-    printerName: string | null;
+  const [logged, setLogged] = useState<{
+    redirectTo: string | null;
+    warning: string | null;
   } | null>(null);
-  // The second request: only the tags, never the quantity. The gate opens as
-  // it is sent, so a second tap saves nothing twice (`createTagSaveGate`).
-  const [tagSaveGate] = useState(createTagSaveGate);
-  const [isSavingTags, setIsSavingTags] = useState(false);
-  const tagsAction = useAction<typeof savePartialIdTagsAction>({
-    onSettled: () => {
-      tagSaveGate.settle();
-      setIsSavingTags(false);
-    }
-  });
-  const saveTags = () => {
-    if (!tagRequest || !tagSaveGate.open()) return;
-    setIsSavingTags(true);
-    tagsAction.submit(tagRequest.body, {
-      method: "post",
-      action: path.to.partialIdTagsNew,
-      encType: "application/json"
-    });
-  };
+  const [logFailure, setLogFailure] = useState<string | null>(null);
+  // The second request: only the tags, never the quantity.
+  const tagSave = usePartialIdTagSave();
   // The action's redirect keeps the page the operation was opened from. With
   // the tags switch on, the action answers its result instead and the dialog
-  // stays open.
+  // stays open (`afterLog`).
   const fetcher = useAction<ProductionQuantity>({
     onSettled: (answer) => {
       if (!submitted.current) return;
-      if (!tagsOn) {
-        onClose();
-        return;
-      }
-      const result = readCompletion(answer);
-      if (result.status === "logged") {
-        setLogged({ redirectTo: result.redirectTo });
-        saveTags();
-      } else if (result.status === "failed") {
-        submitted.current = false;
-        setLogFailure(result.message);
-      } else {
-        onClose();
+      const next = afterLog(answer, { tagsOn });
+      switch (next.next) {
+        case "close":
+          onClose();
+          return;
+        case "saveTags":
+          setLogged({ redirectTo: next.redirectTo, warning: next.warning });
+          tagSave.save();
+          return;
+        case "showFailure":
+          submitted.current = false;
+          setLogFailure(next.message);
+          return;
+        case "stay":
+          submitted.current = false;
+          return;
       }
     }
   });
@@ -190,7 +158,7 @@ export function QuantityModal({
   // action's redirect does with the switch off. While the tags are saving the
   // dialog stays: closing it would cut off the save it reports.
   const closeDialog = () => {
-    if (tagSaveGate.inFlight) return;
+    if (!tagSave.isSettled()) return;
     if (logged?.redirectTo) navigate(logged.redirectTo);
     onClose();
   };
@@ -201,27 +169,12 @@ export function QuantityModal({
     trackedEntityReadableId: selectedSerial
   }));
   const [quantity, setQuantity] = useState(parentIsSerial ? 1 : 0);
-  const draft = usePartialIdTagDraft({
-    total: quantity,
-    locationId: partialIdTags?.locationId,
-    workCenterId: partialIdTags?.workCenterId
-  });
+  const draft = usePartialIdTagDraft({ total: quantity, place: partialIdTags });
   // The tag lines follow the logged quantity, in the handler that changes it.
   const changeQuantity = (next: number) => {
     setQuantity(next);
     draft.rebuild(next);
   };
-  const tagsData = tagsAction.data;
-  const tagsSave: PartialIdTagsSave =
-    isSavingTags || !tagsData
-      ? { status: "saving" }
-      : tagsData.success
-        ? {
-            status: "saved",
-            ids: tagsData.tags.map((tag) => tag.id),
-            printFailed: tagsData.printFailed
-          }
-        : { status: "failed", message: tagsData.message };
   const [confirmedUnissued, setConfirmedUnissued] = useState(false);
   const submitted = useRef(false);
   const isSubmitting = fetcher.state !== "idle";
@@ -336,7 +289,7 @@ export function QuantityModal({
             submitted.current = true;
             setLogFailure(null);
             if (tagsOn) {
-              setTagRequest({
+              tagSave.take({
                 body: {
                   jobOperationId: operation.id,
                   // A batch log names its lot; the route checks it is open here.
@@ -535,11 +488,20 @@ export function QuantityModal({
                   formatOptions={QUANTITY_FORMAT_OPTIONS}
                 />
               )}
+              {logged?.warning && (
+                <Alert variant="warning">
+                  <LuTriangleAlert className="h-4 w-4" />
+                  <AlertTitle>
+                    <Trans>The quantity is logged</Trans>
+                  </AlertTitle>
+                  <AlertDescription>{logged.warning}</AlertDescription>
+                </Alert>
+              )}
               {logged !== null && (
                 <PartialIdTagsOutcome
-                  save={tagsSave}
-                  printerName={tagRequest?.printerName ?? null}
-                  onRetry={saveTags}
+                  save={tagSave.outcome}
+                  printerName={tagSave.printerName}
+                  onRetry={tagSave.save}
                 />
               )}
               {type === "scrap" ? (
@@ -594,7 +556,7 @@ export function QuantityModal({
             <Button
               variant="secondary"
               size="lg"
-              isDisabled={isSavingTags}
+              isDisabled={tagSave.isSaving}
               onClick={closeDialog}
             >
               {logged ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}

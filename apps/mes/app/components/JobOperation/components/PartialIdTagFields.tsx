@@ -5,27 +5,17 @@
 import { equals } from "@carbon/database/precision";
 import { NumberControlled } from "@carbon/form";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  Button,
   ChoiceCardGroup,
   cn,
   FormControl,
   FormLabel,
   Input,
-  Spinner,
   VStack
 } from "@carbon/react";
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { useId, useState } from "react";
-import {
-  LuCircleCheck,
-  LuDownload,
-  LuPrinter,
-  LuTriangleAlert
-} from "react-icons/lu";
+import { LuDownload, LuPrinter } from "react-icons/lu";
 import { usePrinting } from "#/hooks";
 import { decimalInput } from "#/utils/display";
 import {
@@ -35,64 +25,61 @@ import {
   linesTotal,
   MAX_PARTIAL_ID_TAGS,
   type PartialIdTagLine,
+  type PrinterPlace,
   splitIntoContainers
 } from "#/utils/partialIdTags";
-import { path } from "#/utils/path";
+import { GridCellInput } from "./GridCellInput";
 
 /** The printer choice that sends nothing and offers the files instead. */
 const DOWNLOAD = "download";
 
-// A bare cell input, as CellInput in BatchCompleteModal: no stepper chrome,
-// full cell, focus ring inset so it never breaks the grid lines.
-const cellInputClass =
-  "block h-full min-h-12 w-full bg-transparent px-3 font-mono text-base tabular-nums outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring";
+/** A line as the operator typed it: "12." stays on screen while it reads 12. */
+type DraftLine = Omit<PartialIdTagLine, "quantity"> & { text: string };
 
 /**
  * The tags of one Log completed: the quantity per container, the lines it
  * splits into, the shared remarks and the printer. Lines rebuild in the
- * handlers that change them, never in an effect.
+ * handlers that change them, never in an effect. Each line keeps the text
+ * typed; its quantity is read from it.
  */
 export function usePartialIdTagDraft({
   total,
-  locationId,
-  workCenterId
+  place
 }: {
   total: number;
-  locationId: string | undefined;
-  workCenterId: string | undefined;
+  place: PrinterPlace | undefined;
 }) {
   const { printerRoutes, resolvePrinterRoute } = usePrinting();
   const [perContainer, setPerContainerValue] = useState(0);
-  const [lines, setLines] = useState<PartialIdTagLine[]>([]);
-  // What the operator typed in each line's quantity, so "12." stays on screen
-  // while the number reads 12.
-  const [typed, setTyped] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<DraftLine[]>([]);
   const [remarks, setRemarksValue] = useState("");
   // The work center's printer, else the first printer, else Download: the
   // same preselection as PrintButton.
   const [printer, setPrinter] = useState(
     () =>
-      resolvePrinterRoute(locationId, "workCenter", workCenterId)?.id ??
+      resolvePrinterRoute(place?.locationId, "workCenter", place?.workCenterId)
+        ?.id ??
       printerRoutes[0]?.id ??
       DOWNLOAD
   );
 
   const split = (nextTotal: number, nextPerContainer: number) => {
-    const quantities = splitIntoContainers(nextTotal, nextPerContainer);
-    setLines(
-      quantities.map((quantity) => ({
-        quantity,
+    setDrafts(
+      splitIntoContainers(nextTotal, nextPerContainer).map((quantity) => ({
+        text: String(quantity),
         remarks,
         remarksEdited: false
       }))
     );
-    setTyped(quantities.map((quantity) => String(quantity)));
   };
 
   return {
     perContainer,
-    lines,
-    typed,
+    lines: drafts.map(({ text, ...line }): PartialIdTagLine => ({
+      ...line,
+      quantity: Number(text) || 0
+    })),
+    typed: drafts.map((line) => line.text),
     remarks,
     printer,
     printerRoutes,
@@ -108,19 +95,16 @@ export function usePartialIdTagDraft({
     rebuild: (nextTotal: number) => split(nextTotal, perContainer),
     setRemarks: (value: string) => {
       setRemarksValue(value);
-      setLines((current) => fillRemarks(current, value));
+      setDrafts((current) => fillRemarks(current, value));
     },
     setLineQuantity: (index: number, value: string) => {
       const text = decimalInput(value);
-      setTyped((current) => current.map((t, i) => (i === index ? text : t)));
-      setLines((current) =>
-        current.map((line, i) =>
-          i === index ? { ...line, quantity: Number(text) || 0 } : line
-        )
+      setDrafts((current) =>
+        current.map((line, i) => (i === index ? { ...line, text } : line))
       );
     },
     setLineRemarks: (index: number, value: string) =>
-      setLines((current) =>
+      setDrafts((current) =>
         current.map((line, i) =>
           i === index ? { ...line, remarks: value, remarksEdited: true } : line
         )
@@ -207,22 +191,14 @@ export function PartialIdTagFields({
                         !isLast && "border-b"
                       )}
                     >
-                      <input
-                        type="text"
-                        inputMode="decimal"
+                      <GridCellInput
+                        numeric
+                        invalid={!(line.quantity > 0)}
                         aria-label={t`Quantity of tag ${n}`}
-                        aria-invalid={line.quantity > 0 ? undefined : true}
                         value={draft.typed[index] ?? ""}
-                        onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) =>
                           draft.setLineQuantity(index, e.target.value)
                         }
-                        className={cn(
-                          cellInputClass,
-                          "text-right",
-                          !(line.quantity > 0) &&
-                            "ring-2 ring-inset ring-destructive"
-                        )}
                       />
                     </td>
                     <td
@@ -231,14 +207,12 @@ export function PartialIdTagFields({
                         !isLast && "border-b"
                       )}
                     >
-                      <input
-                        type="text"
+                      <GridCellInput
                         aria-label={t`Remarks of tag ${n}`}
                         value={line.remarks}
                         onChange={(e) =>
                           draft.setLineRemarks(index, e.target.value)
                         }
-                        className={cn(cellInputClass, "font-sans")}
                       />
                     </td>
                   </tr>
@@ -290,125 +264,5 @@ export function PartialIdTagFields({
         ]}
       />
     </VStack>
-  );
-}
-
-/** Where the tag save stands, after the quantity is logged. */
-export type PartialIdTagsSave =
-  | { status: "saving" }
-  | { status: "saved"; ids: string[]; printFailed: boolean }
-  | { status: "failed"; message: string };
-
-/** What happened to the tags once the quantity is logged. */
-export function PartialIdTagsOutcome({
-  save,
-  printerName,
-  onRetry
-}: {
-  save: PartialIdTagsSave;
-  /** The printer the tags went to; null when the operator chose Download. */
-  printerName: string | null;
-  /** Sends the same tags again, without logging the quantity again. */
-  onRetry: () => void;
-}) {
-  const { t } = useLingui();
-
-  if (save.status === "saving") {
-    return (
-      <div className="flex w-full items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
-        <Spinner className="size-4" />
-        <Trans>Saving the partial ID tags...</Trans>
-      </div>
-    );
-  }
-
-  if (save.status === "failed") {
-    return (
-      <Alert variant="destructive">
-        <LuTriangleAlert className="h-4 w-4" />
-        <AlertTitle>
-          <Trans>The quantity is logged. The tags were not saved.</Trans>
-        </AlertTitle>
-        <AlertDescription>
-          <VStack spacing={2}>
-            {save.message && <span>{save.message}</span>}
-            <Button variant="secondary" size="lg" onClick={onRetry}>
-              <Trans>Try again</Trans>
-            </Button>
-          </VStack>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  const count = save.ids.length;
-  if (printerName === null) {
-    return (
-      <Alert variant="success">
-        <LuCircleCheck className="h-4 w-4" />
-        <AlertTitle>
-          <Plural value={count} one="Saved # tag" other="Saved # tags" />
-        </AlertTitle>
-        <AlertDescription>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button
-              asChild
-              variant="secondary"
-              size="lg"
-              leftIcon={<LuDownload />}
-            >
-              <a
-                href={path.to.file.partialIdTagLabelsPdf(save.ids)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t`Download PDF`}
-              </a>
-            </Button>
-            <Button
-              asChild
-              variant="secondary"
-              size="lg"
-              leftIcon={<LuDownload />}
-            >
-              <a
-                href={path.to.file.partialIdTagLabelsZpl(save.ids)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t`Download ZPL`}
-              </a>
-            </Button>
-          </div>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  if (save.printFailed) {
-    return (
-      <Alert variant="warning">
-        <LuTriangleAlert className="h-4 w-4" />
-        <AlertTitle>
-          <Trans>The tags are saved, but printing failed</Trans>
-        </AlertTitle>
-        <AlertDescription>
-          <Trans>Reprint them later from the job's Partial ID Tags.</Trans>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  return (
-    <Alert variant="success">
-      <LuCircleCheck className="h-4 w-4" />
-      <AlertTitle>
-        <Plural
-          value={count}
-          one={`Sent # tag to ${printerName}`}
-          other={`Sent # tags to ${printerName}`}
-        />
-      </AlertTitle>
-    </Alert>
   );
 }

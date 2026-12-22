@@ -20,6 +20,8 @@ const logger = getLogger("mes", "partial-id-tag-void");
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
+  // Any employee: any operator voids a wrong tag. The void is scoped to the
+  // company and names the status it moves from.
   const { companyId, userId } = await authorize(request, {});
   const { id } = params;
   if (!id) {

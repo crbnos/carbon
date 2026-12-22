@@ -18,17 +18,17 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 - The tag route does not check that the lines add up to the logged quantity: it cannot see it. Only the dialog holds the lines to the total (`linesMatch` disables Log).
 - The dialog saves the tags only after the log answers `completed`. A refused log saves no tag.
 - The download routes in `apps/mes/app/routes/file+/partial-id-tag+/` print at most `MAX_PARTIAL_ID_TAGS`, always at 4x6.
-- A tag prints at 4x6 whatever the printer's media size (`renderPartialIdTag`).
+- A tag prints at 4x6 whatever the printer's media size (`renderPartialIdTagLabels`).
 - A serial part shows no switch and no Partial ID Tags item. The assembly view saves tags, but only the operation view's More actions lists them.
 
 ## Where to start reading
 
-- The dialog: `PartialIdTagFields.tsx` (`usePartialIdTagDraft`, `PartialIdTagFields`, `PartialIdTagsOutcome`), under the switch in `QuantityModal.tsx`. The split and the line checks: `apps/mes/app/utils/partialIdTags.ts`.
-- The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed` and `redirectTo` instead of a redirect, so the dialog stays open to save its tags. The operation and assembly pages skip their reload after a log that finishes and after the tag save (`keepsPageForPartialIdTags`): a finished last operation completes the job, and the reload's floor rule would leave the page first.
+- The dialog: `PartialIdTagFields.tsx` (`usePartialIdTagDraft`, `PartialIdTagFields`), under the switch in `QuantityModal.tsx`; the save after the log, `usePartialIdTagSave` (`hooks/`), and its outcome, `PartialIdTagsOutcome.tsx`. What the dialog does with the log's answer: `afterLog`. The split and the line checks: `apps/mes/app/utils/partialIdTags.ts`.
+- The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed`, `redirectTo` and any `warning` instead of a redirect (a failure after the quantity is recorded, such as the material issue, is a logged quantity with a warning, never a refused log), so the dialog stays open to save its tags. The operation and assembly pages skip their reload after a log that finishes and after the tag save (`keepsPageForPartialIdTags`): a finished last operation completes the job, and the reload's floor rule would leave the page first.
 - The save: `savePartialIdTags` (`apps/mes/app/services/partial-id-tags.server.ts`), from `x+/partial-id-tags.new.tsx`. It inserts the rows as the operator, then queues one print job per tag.
 - The list, Reprint and Void: `PartialIdTagsModal.tsx`, from More actions in `JobOperation.tsx`. The void: `voidPartialIdTag` (`apps/mes/app/services/partial-id-tags.service.ts`).
-- The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `generatePartialIdTagZPL` or `PartialIdTagPDF` (`@carbon/documents`). Both read as the service role: the label prints the job's customer, which takes the Sales module to read. The downloads go through `readPartialIdTagDownload` (`partial-id-tags.server.ts`).
-- Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-label.server.ts`), from the print task's `recordPrint` and from `readPartialIdTagDownload`. The tag list and the ERP view read it with the tags.
+- The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `renderPartialIdTagLabels` (`packages/lib/src/partial-id-tag-render.server.ts`), which draws the one 4x6 layout (`partialIdTagLines`, `@carbon/documents`) as ZPL or PDF for the print queue and the downloads alike. Both read as the service role: the label prints the job's customer, which takes the Sales module to read. The downloads go through `readPartialIdTagDownload` (`partial-id-tags.server.ts`).
+- Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-print.server.ts`), from the print task's `recordPrint` and from `readPartialIdTagDownload`. The tag list and the ERP view read it with the tags.
 - The ERP view: `getJobPartialIdTags` (`apps/erp/app/modules/production/production.server.ts`), `PartialIdTagsTable.tsx`.
 - The access rules: `partialIdTag` and `partialIdTagPrint` in `packages/database/src/authz/manifest.ts`. The statuses: `partialIdTagStatus`.
 

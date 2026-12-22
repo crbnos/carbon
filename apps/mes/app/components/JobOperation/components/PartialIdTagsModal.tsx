@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { partialIdTagStatus } from "@carbon/database/lifecycle";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Badge,
@@ -26,20 +27,19 @@ import EmployeeAvatar from "#/components/EmployeeAvatar";
 import type { loader as partialIdTagsLoader } from "#/routes/api+/partial-id-tags";
 import type { action as voidPartialIdTagAction } from "#/routes/x+/partial-id-tag.$id.void";
 import type { PartialIdTag } from "#/services/types";
+import type { PrinterPlace } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 
 /** A job's partial ID tags: reprint an Active one, or void a wrong one. */
 export function PartialIdTagsModal({
   jobId,
-  locationId,
-  workCenterId,
+  place,
   open,
   onClose
 }: {
   jobId: string;
-  /** The location and work center that pick the Reprint printer. */
-  locationId: string | undefined;
-  workCenterId: string | undefined;
+  /** Where the Reprint printer is picked. */
+  place: PrinterPlace;
   open: boolean;
   onClose: () => void;
 }) {
@@ -60,11 +60,7 @@ export function PartialIdTagsModal({
           </ModalDescription>
         </ModalHeader>
         <ModalBody>
-          <PartialIdTagsBody
-            jobId={jobId}
-            locationId={locationId}
-            workCenterId={workCenterId}
-          />
+          <PartialIdTagsBody jobId={jobId} place={place} />
         </ModalBody>
         <ModalFooter>
           <Button variant="secondary" size="lg" onClick={onClose}>
@@ -78,12 +74,10 @@ export function PartialIdTagsModal({
 
 function PartialIdTagsBody({
   jobId,
-  locationId,
-  workCenterId
+  place
 }: {
   jobId: string;
-  locationId: string | undefined;
-  workCenterId: string | undefined;
+  place: PrinterPlace;
 }) {
   const { t } = useLingui();
   const query = useLoaderQuery<typeof partialIdTagsLoader>(
@@ -127,8 +121,7 @@ function PartialIdTagsBody({
         <PartialIdTagItem
           key={tag.id}
           tag={tag}
-          locationId={locationId}
-          workCenterId={workCenterId}
+          place={place}
           isConfirming={confirming === tag.id}
           isVoiding={
             voidTag.isPending &&
@@ -152,8 +145,7 @@ function PartialIdTagsBody({
 
 function PartialIdTagItem({
   tag,
-  locationId,
-  workCenterId,
+  place,
   isConfirming,
   isVoiding,
   isBusy,
@@ -162,8 +154,7 @@ function PartialIdTagItem({
   onConfirmVoid
 }: {
   tag: PartialIdTag;
-  locationId: string | undefined;
-  workCenterId: string | undefined;
+  place: PrinterPlace;
   isConfirming: boolean;
   isVoiding: boolean;
   isBusy: boolean;
@@ -178,6 +169,9 @@ function PartialIdTagItem({
   const count = tag.containerCount;
   const tagNumber = tag.partialIdTagId ?? tag.id;
   const isVoid = tag.status === "Void";
+  // A void tag never prints again (`resolvePartialIdTagData`).
+  const canReprint = tag.status === "Active";
+  const canVoid = partialIdTagStatus.can(tag.status, "Void");
 
   return (
     <li className="flex flex-col gap-2 p-3">
@@ -210,7 +204,7 @@ function PartialIdTagItem({
           </span>
           {tag.remarks && <span className="text-sm">{tag.remarks}</span>}
         </div>
-        {!isVoid && (
+        {(canReprint || canVoid) && (
           <div className="flex flex-wrap items-center gap-2">
             {isConfirming ? (
               <>
@@ -228,36 +222,40 @@ function PartialIdTagItem({
               </>
             ) : (
               <>
-                <PrintButton
-                  sourceDocument="PartialIdTag"
-                  sourceDocumentId={tag.id}
-                  locationId={locationId}
-                  context="workCenter"
-                  workCenterId={workCenterId}
-                  size="lg"
-                  // The tag's number names the button among the rows'.
-                  label={
-                    <>
-                      <Trans>Reprint</Trans>
-                      <span className="sr-only"> {tagNumber}</span>
-                    </>
-                  }
-                  fileRoutes={{
-                    pdf: (id) => path.to.file.partialIdTagLabelsPdf([id]),
-                    zpl: (id) => path.to.file.partialIdTagLabelsZpl([id])
-                  }}
-                />
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  leftIcon={<LuBan />}
-                  aria-label={t`Void ${tagNumber}`}
-                  isDisabled={isBusy}
-                  isLoading={isVoiding}
-                  onClick={onVoid}
-                >
-                  <Trans>Void</Trans>
-                </Button>
+                {canReprint && (
+                  <PrintButton
+                    sourceDocument="PartialIdTag"
+                    sourceDocumentId={tag.id}
+                    locationId={place.locationId}
+                    context="workCenter"
+                    workCenterId={place.workCenterId}
+                    size="lg"
+                    // The tag's number names the button among the rows'.
+                    label={
+                      <>
+                        <Trans>Reprint</Trans>
+                        <span className="sr-only"> {tagNumber}</span>
+                      </>
+                    }
+                    fileRoutes={{
+                      pdf: (id) => path.to.file.partialIdTagLabelsPdf([id]),
+                      zpl: (id) => path.to.file.partialIdTagLabelsZpl([id])
+                    }}
+                  />
+                )}
+                {canVoid && (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    leftIcon={<LuBan />}
+                    aria-label={t`Void ${tagNumber}`}
+                    isDisabled={isBusy}
+                    isLoading={isVoiding}
+                    onClick={onVoid}
+                  >
+                    <Trans>Void</Trans>
+                  </Button>
+                )}
               </>
             )}
           </div>

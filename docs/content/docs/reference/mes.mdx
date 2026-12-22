@@ -135,6 +135,8 @@ One log makes at most 200 tags. A serial-tracked part has no switch: each unit p
 
 <Callout type="note" title="The quantity is logged before the tags are saved.">
 The dialog stays open after the log to show the tags' result, such as **"Sent 4 tags to Zebra 4x6"** or the download links. If the tags fail to save, the quantity stays logged, and **"Try again"** saves only the tags.
+
+If the quantity is logged but a step after it fails, such as issuing the materials, the dialog says the quantity is logged and shows the error, then saves the tags. It never offers to log the same quantity again.
 </Callout>
 
 On the operation screen, **More actions** then **"Partial ID Tags"** lists the job's tags, newest first. **"Reprint"** prints a tag again with its first number, date, time and operator, for example after a print failed.
