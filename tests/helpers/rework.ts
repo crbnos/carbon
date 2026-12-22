@@ -6,7 +6,11 @@
 // 2 units, a batch item with one lot of 50 and an untracked item with 10, all
 // made in house, each unit in stock at 100 on its own cost layer.
 
+import { expect } from "vitest";
+import * as production from "~/modules/production/production.server";
 import { type Company, seedBatch, USER } from "./company";
+
+const JOBS = { "production.jobs": "all" } as const;
 
 export type ReworkStock = Awaited<ReturnType<typeof reworkStock>>;
 
@@ -160,4 +164,85 @@ export async function insertReworkJob(
       .execute();
   });
   return jobId;
+}
+
+type ReworkUnit = { trackedEntityId?: string; quantity: number };
+
+/** A Planned rework job of `itemId` with `units` at the stock's bin, released. */
+export async function releasedReworkJob(
+  as: {
+    employee: (
+      rules: typeof JOBS
+    ) => Parameters<typeof production.releaseCheckedJobs>[0];
+  },
+  f: Company,
+  stock: ReworkStock,
+  itemId: string,
+  key: string,
+  units: ReworkUnit[]
+) {
+  const quantity = units.reduce((sum, unit) => sum + unit.quantity, 0);
+  const jobId = await insertReworkJob(f, itemId, key, quantity);
+  await seedBatch(f, (trx) =>
+    trx
+      .insertInto("jobReworkUnit")
+      .values(
+        units.map((unit) => ({
+          jobId,
+          itemId,
+          locationId: f.locationId,
+          storageUnitId: stock.bin,
+          companyId: f.companyId,
+          createdBy: USER,
+          ...unit
+        }))
+      )
+      .execute()
+  );
+  const released = await production.releaseCheckedJobs(as.employee(JOBS), {
+    jobIds: [jobId],
+    purchaseOrdersBySupplierId: {}
+  });
+  expect(released.unwrap()?.failure).toBeNull();
+  return { jobId, quantity };
+}
+
+/** Rework labour: DR WIP, CR labour absorption, on the job. */
+export async function reworkLabour(f: Company, jobId: string, amount: number) {
+  await seedBatch(f, async (trx) => {
+    const accounts = await trx
+      .selectFrom("accountDefault")
+      .select(["workInProgressAccount", "laborAbsorptionAccount"])
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId: `${f.prefix}-labour-${jobId}`,
+        companyId: f.companyId,
+        status: "Provisional",
+        postingDate: f.today,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("journalLine")
+      .values(
+        [
+          { accountId: accounts.workInProgressAccount, amount },
+          { accountId: accounts.laborAbsorptionAccount, amount: -amount }
+        ].map((line) => ({
+          ...line,
+          description: "Rework labour",
+          quantity: 1,
+          documentType: "Production Event" as const,
+          documentId: jobId,
+          journalLineReference: `${f.prefix}-labour`,
+          journalId: journal.id,
+          companyId: f.companyId
+        }))
+      )
+      .execute();
+  });
 }
