@@ -20,8 +20,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Customer, CustomerType, Hidden } from "~/components/Form";
+import { duplicatePriceListValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { duplicatePriceListValidator } from "../../sales.models";
 
 type ScopeType = "customer" | "customerType";
 

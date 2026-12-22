@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { InputControlled, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { getTestId } from "@carbon/testing";
 import { parseDate } from "@internationalized/date";
@@ -22,11 +23,11 @@ import {
 } from "~/components/Form";
 import { SetupBody, SetupFooter, SetupSection } from "~/components/Setup";
 import { useDateFormatter, usePermissions, useUser } from "~/hooks";
-import { useCustomers } from "~/stores";
 import {
   customerContractValidator,
   projectContractTermDefaults
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { useCustomers } from "~/stores";
 import ContractProject from "./ContractProject";
 
 type ProjectContractDetailsValues = z.infer<typeof customerContractValidator>;
@@ -244,8 +245,8 @@ const ProjectContractDetailsForm = ({
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "sales.serviceContracts": "Edit" })
-                : !permissions.has({ "sales.serviceContracts": "Create" })
+                ? !permissions.has(Permissions.Sales.ServiceContracts.Edit)
+                : !permissions.has(Permissions.Sales.ServiceContracts.Create)
             }
           >
             <Trans>Next</Trans>

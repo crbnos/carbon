@@ -11,6 +11,7 @@ import {
   MenuItem
 } from "@carbon/react";
 
+import { Permissions } from "@carbon/database/access";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -152,7 +153,9 @@ const SuggestionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "resources.suggestions": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Resources.Suggestions.Full)
+              }
               onClick={() => {
                 navigate(
                   `${path.to.deleteSuggestion(row.id!)}?${params.toString()}`

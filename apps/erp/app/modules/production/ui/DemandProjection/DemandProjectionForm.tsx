@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   CardDescription,
@@ -46,9 +47,9 @@ import {
   usePermissions,
   useQuantityFormatter
 } from "~/hooks";
+import { demandProjectionValidator } from "~/modules/production/production.models";
 import { planningWeekNumber } from "~/modules/production/ui/Planning/planning-week-number";
 import { path } from "~/utils/path";
-import { demandProjectionValidator } from "../../production.models";
 
 type LoaderData = {
   periods?: Array<{ id: string; name?: string; startDate: string }>;
@@ -147,8 +148,8 @@ const DemandProjectionsForm = ({
     };
 
   const isDisabled = isEditing
-    ? !permissions.has({ "production.demandForecasts": "Edit" })
-    : !permissions.has({ "production.demandForecasts": "Create" });
+    ? !permissions.has(Permissions.Production.DemandForecasts.Edit)
+    : !permissions.has(Permissions.Production.DemandForecasts.Create);
 
   const companySettings = useCompanySettings();
   const useCalendarWeeks = companySettings?.useCalendarWeeks ?? false;

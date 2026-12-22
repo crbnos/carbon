@@ -19,9 +19,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { CustomerContact, Recipients } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import { serviceJobEstimateSendFormValidator } from "~/modules/service/service.models";
 import type { action as sendAction } from "~/routes/x+/service-job+/$jobId.estimate.send";
 import { path } from "~/utils/path";
-import { serviceJobEstimateSendFormValidator } from "../../service.models";
 
 type EstimateSendModalProps = {
   open?: boolean;

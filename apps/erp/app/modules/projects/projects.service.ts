@@ -13,14 +13,6 @@ import {
   submitTimesheetWeekInput
 } from "@carbon/api/postings";
 import type { PostProjectBurdenResult } from "@carbon/api/postings.server";
-import {
-  ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import {
   assertEntitiesInStripes,
@@ -36,7 +28,7 @@ import {
   type Json,
   journalReference
 } from "@carbon/database";
-import { holdsGate, type PageGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -82,6 +74,14 @@ import {
   checkTimesheetBudget,
   formatBudgetCheckMessage
 } from "@carbon/ee/project-control.server";
+import {
+  type ForbiddenError,
+  InternalError,
+  NotFoundError,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
@@ -149,6 +149,7 @@ import {
   CONTRACT_READ_GATE,
   withContractRead
 } from "~/modules/sales/sales.models";
+import { toTiptapDoc } from "~/modules/shared/shared.models";
 import {
   allocateJournalLineIds,
   assertCompanyRecords,
@@ -162,7 +163,6 @@ import {
   invokePosting,
   lockUntrackedDraws,
   planUntrackedDraw,
-  refuseKeyWithout,
   resolveAccountingPeriod,
   updateSortOrder
 } from "~/modules/shared/shared.service";
@@ -175,7 +175,6 @@ import {
   setGenericQueryFilters
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
-import { toTiptapDoc } from "../shared/shared.models";
 import {
   applyChangeRequestItems,
   apportionedBaseRefusal,
@@ -302,24 +301,6 @@ const CLOSED_PURCHASE_ORDER_STATUSES: Database["public"]["Enums"]["purchaseOrder
 
 /** Job statuses that no longer take charges. */
 const CLOSED_JOB_STATUSES = ["Completed", "Cancelled", "Closed"];
-
-/**
- * The refusal of a caller without `required`, for a write gated on
- * `"employee"` whose page level depends on the input: the grant an API key
- * lacks, named, or the generic forbidden error for a person. Null when the
- * caller holds it.
- */
-export function refuseWithout(
-  ctx: ServiceContext,
-  required: PageGate
-): ServiceError | null {
-  const keyRefused = refuseKeyWithout(ctx, required);
-  if (keyRefused) return keyRefused;
-  if (ctx.can(required)) return null;
-  return new ForbiddenRefusal({
-    message: "You do not have permission to do this"
-  });
-}
 
 // --- Projects ----------------------------------------------------------------
 
@@ -579,11 +560,10 @@ export async function updateProjectStatus(
  * checked its open purchase order lines and jobs. Refuses while a borrow the
  * project owes or lent is not paid back, while the project holds project
  * stock, and, for Capitalize, while one of its assets is still Under
- * Construction (spec `.ai/specs/2026-10-03-projects.md` → Lifecycle). A
- * Contract project then relieves its Project WIP that no progress contract
- * line owns to cost of goods sold, dated the company's day
- * (`relieveProjectWipAtClose`, audit D11). Returns the close journal, null
- * when there was nothing to relieve.
+ * Construction. A Contract project then relieves its Project WIP that no
+ * progress contract line owns to cost of goods sold, dated the company's day
+ * (`relieveProjectWipAtClose`). Returns the close journal, null when
+ * there was nothing to relieve.
  */
 export async function closeProject(
   db: Kysely<KyselyDatabase>,
@@ -5362,7 +5342,7 @@ export async function getLaborDistributionRows(
 
 /**
  * The `projectLedger` rows posted in the range to a business component or
- * its subtree, down to the next business component (decision D5), in one
+ * its subtree, down to the next business component, in one
  * query. Per row: the work country (D3: the timesheet entry's work location
  * for a Timesheet row, else the project's location), the research role (the
  * entry's, else its labor category's), the project's cost objective, and
@@ -5585,7 +5565,6 @@ export async function getCostByClin(
 // Submits one week of an employee's timesheet. Standard mode keeps Phase 1a
 // `submitTimesheetEntries`. DCAA mode adds the review check, the total-time
 // check against the timecards and the certification row.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Timekeeping).
 
 export const TIMESHEET_REVIEW_PENDING =
   "Review the changes to your timesheet first";
@@ -5595,7 +5574,7 @@ export const TIMESHEET_CERTIFICATION_MISSING =
   "Set the certification text in Settings → Time before you submit";
 
 /** A refusal the caller can fix: returned as a 422 with its message. */
-class TimesheetRefusal extends RuleRefusal {
+class TimesheetRefusal extends RuleError {
   constructor(message: string) {
     super({ message });
   }
@@ -5614,9 +5593,8 @@ function certificationTextHash(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-export const submitTimesheetWeekPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof submitTimesheetWeekInput>>;
+export const submitTimesheetWeekPermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<z.output<typeof submitTimesheetWeekInput>>;
 
 /**
  * Submits an employee's Draft entries in the ISO week that starts on
@@ -5764,7 +5742,6 @@ export async function submitTimesheetWeek(
 // behavior exactly. DCAA mode adds the entry window, the late reason, charge
 // restrictions, supervisor entry on a recorded absence, Pending Employee
 // Review and the correction trail.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Timekeeping).
 
 export const TIMESHEET_FUTURE_DATE = "Time cannot be entered for a future date";
 export const TIMESHEET_LATE_REASON_REQUIRED =
@@ -5835,9 +5812,8 @@ function currentEntry(rows: EntryRow[]): EntryRow | null {
   return null;
 }
 
-export const saveTimesheetEntryPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof saveTimesheetEntryInput>>;
+export const saveTimesheetEntryPermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<z.output<typeof saveTimesheetEntryInput>>;
 
 /**
  * Saves one cell of an employee's timesheet (employee, date, charge number,
@@ -6145,7 +6121,7 @@ async function assertProjectTakesTime(trx: Transaction<DB>, input: SaveInput) {
     .where("companyId", "=", input.companyId)
     .executeTakeFirst();
   if (!project)
-    throw new NotFoundRefusal({ message: "The project does not exist" });
+    throw new NotFoundError({ message: "The project does not exist" });
   const refusal = heldProjectRefusal(project, input.entryDate);
   if (refusal) throw new TimesheetRefusal(refusal);
 }
@@ -6182,9 +6158,9 @@ async function checkDcaaEntry(
     () => getCompanyTimeZone(trx, companyId)
   ]);
   if (!project)
-    throw new NotFoundRefusal({ message: "The project does not exist" });
+    throw new NotFoundError({ message: "The project does not exist" });
   if (input.projectElementId && !element) {
-    throw new NotFoundRefusal({ message: "The element does not exist" });
+    throw new NotFoundError({ message: "The element does not exist" });
   }
 
   // 1–2. The entry window.
@@ -6295,7 +6271,7 @@ async function addEntry(
 /**
  * Inserts one timesheet entry and runs no control: the caller has applied
  * them. `addEntry` calls it after the cell's controls; `post-production-event`
- * calls it for shop time on a consume-to-project job under DCAA (D38), whose
+ * calls it for shop time on a consume-to-project job under DCAA, whose
  * hours the shop floor recorded, so the employee certifies them with the week.
  * The entry is Draft unless `status` says otherwise. A work location or
  * research role left out takes its default (`resolveRdDefaults`).
@@ -6491,9 +6467,8 @@ async function writeRevision(
 // ---------------------------------------------------------------------------
 // post-timesheet
 
-export const postTimesheetPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof postTimesheetInput>>;
+export const postTimesheetPermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<z.output<typeof postTimesheetInput>>;
 
 /**
  * Posts Submitted or Approved timesheet entries: the cost (hours × the labor
@@ -7321,10 +7296,6 @@ export type PostProjectExpenseResult = {
   projectLedgerId: string | null;
 };
 
-export const postProjectExpensePermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof postProjectExpenseInput>>;
-
 /**
  * Posts a project expense entry (a cost with no invoice: mileage, a meal, a
  * part bought on a card): Dr the project account / Cr
@@ -7382,8 +7353,7 @@ export async function postProjectExpense(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!entry)
-      throw new NotFoundRefusal({ message: "Expense entry not found" });
+    if (!entry) throw new NotFoundError({ message: "Expense entry not found" });
 
     const alreadyPosted = await trx
       .selectFrom("projectLedger")
@@ -7412,7 +7382,7 @@ export async function postProjectExpense(
       projectPostingKey(entry.projectId, entry.projectElementId)
     );
     if (!context)
-      throw new NotFoundRefusal({ message: "Project element not found" });
+      throw new NotFoundError({ message: "Project element not found" });
     assertChargeable(context, isReversal ? "commitment" : "new");
 
     // The original's open ledger row: not reversed by a later row, with the
@@ -7600,10 +7570,6 @@ export type PostProjectIssueResult = {
   projectLedgerId: string | null;
 };
 
-export const postProjectIssuePermission = {
-  "inventory.quantities": "Edit"
-} satisfies PermissionRule<z.output<typeof postProjectIssueInput>>;
-
 /** One item ledger row of a project issue or return: its bin and stripe. */
 type ProjectIssueDraw = {
   stripe: string | null;
@@ -7640,7 +7606,7 @@ async function planProjectIssueDraw(
     stripes
   });
   if (args.refuseShort && planned.available < round(quantity)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `${args.itemLabel} has ${planned.available} on hand in the storage units it can be taken from, not ${quantity}. Prevent negative stock is on.`
     });
   }
@@ -7739,7 +7705,7 @@ export async function postProjectIssue(
   const isIssue = direction === "Issue";
   // A quantity that rounds to 0 books nothing.
   if (round(quantity) <= 0) {
-    throw new ValidationRefusal({ message: "Enter a quantity above 0" });
+    throw new ValidationError({ message: "Enter a quantity above 0" });
   }
 
   // The ids come from the caller: re-read them under companyId.
@@ -7853,7 +7819,7 @@ export async function postProjectIssue(
     itemResult.data.itemTrackingType === "Serial" ||
     itemResult.data.itemTrackingType === "Batch";
   if (isTracked && !trackedEntityId) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Select the ${itemResult.data.itemTrackingType === "Serial" ? "serial number" : "batch"} to ${isIssue ? "issue" : "return"}`
     });
   }
@@ -7913,7 +7879,7 @@ export async function postProjectIssue(
           );
     // A serial or batch is one real unit: it never goes below zero.
     if (round(quantity) > round(source?.quantity ?? 0)) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `${itemLabel} has ${round(source?.quantity ?? 0)} of this ${
           itemResult.data.itemTrackingType === "Serial" ? "serial" : "batch"
         } on hand, not ${quantity}`
@@ -7976,7 +7942,7 @@ export async function postProjectIssue(
         const onHand = round(
           available.reduce((sum, stripe) => sum + stripe.quantity, 0)
         );
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `${itemLabel} has ${onHand} on hand ${
             storageUnitId ? "in this storage unit" : "outside a storage unit"
           }, not ${quantity}. Prevent negative stock is on.`
@@ -8023,7 +7989,7 @@ export async function postProjectIssue(
       projectPostingKey(projectId, projectElementId)
     );
     if (!context)
-      throw new NotFoundRefusal({ message: "Project element not found" });
+      throw new NotFoundError({ message: "Project element not found" });
     assertChargeable(context, isIssue ? "new" : "commitment");
 
     const resolved = resolveProjectPostingAccount(context, postingDate);
@@ -8124,7 +8090,7 @@ export async function postProjectIssue(
       context.project.identifier || context.project.name || projectId
     }`;
 
-    // A Return books at the cost the issues it reverses charged (C3), so an
+    // A Return books at the cost the issues it reverses charged, so an
     // issue and its return net to 0 in the project and in WIP. With no
     // outstanding issue (a Statistical project writes no ledger row) it
     // books at the item's current cost.
@@ -8229,7 +8195,7 @@ export async function postProjectIssue(
       const stockAtZero =
         (costingMethod === "FIFO" || costingMethod === "LIFO") &&
         Number(unitCost ?? 0) > 0;
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: stockAtZero
           ? `${itemLabel} has no cost: its stock on hand came in at no cost and keeps that cost, even with a Unit Cost set.`
           : `${itemLabel} has no cost. Set Unit Cost on the item's Accounting tab (Costing & Posting), then issue it.`
@@ -8253,7 +8219,7 @@ export async function postProjectIssue(
         unallowable: isUnallowableCharge(context, accountId),
         createdBy: userId
       });
-      // Charge at receipt (C2): the units of the project's own stock its
+      // Charge at receipt: the units of the project's own stock its
       // receipts charged write a zero-net relocation pair, per stripe drawn;
       // what is left of every stripe stays one ordinary row.
       const split = await splitReceiptChargedDrafts(trx, {
@@ -8374,10 +8340,6 @@ export type PostProjectStockTransferResult = {
   journalId: string | null;
 };
 
-export const postProjectStockTransferPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof postProjectStockTransferInput>>;
-
 /**
  * Posts an Approved project stock transfer (Projects Phase 2a): stock moves
  * between stock stripes at the same bin, at cost.
@@ -8458,11 +8420,11 @@ export async function postProjectStockTransfer(
       .forUpdate()
       .executeTakeFirst();
     if (!header)
-      throw new NotFoundRefusal({
+      throw new NotFoundError({
         message: "Project stock transfer not found"
       });
     if (header.status !== "Approved") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Only an approved transfer can be posted; this one is ${header.status}`
       });
     }
@@ -8476,7 +8438,7 @@ export async function postProjectStockTransfer(
       .orderBy("id")
       .execute();
     if (lines.length === 0) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "Add a line before you post the transfer"
       });
     }
@@ -8492,9 +8454,9 @@ export async function postProjectStockTransfer(
         .where("id", "=", header.settlesBorrowId!)
         .where("companyId", "=", companyId)
         .executeTakeFirst();
-      if (!borrow) throw new NotFoundRefusal({ message: "Borrow not found" });
+      if (!borrow) throw new NotFoundError({ message: "Borrow not found" });
       if (borrow.status !== "Open") {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "The borrow is already paid back"
         });
       }
@@ -8503,7 +8465,7 @@ export async function postProjectStockTransfer(
           header.fromProjectId !== borrow.borrowerProjectId) ||
         (header.toProjectId && header.toProjectId !== borrow.lenderProjectId)
       ) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "A payback runs from the borrower back to the lender"
         });
       }
@@ -8511,7 +8473,7 @@ export async function postProjectStockTransfer(
       toProjectId = borrow.lenderProjectId;
     }
     if (fromProjectId === toProjectId) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "The transfer needs two different owners"
       });
     }
@@ -8543,7 +8505,7 @@ export async function postProjectStockTransfer(
         !fromProject.customerId ||
         toProject.customerId !== fromProject.customerId
       ) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `Government-furnished stock of project ${
             fromProject.identifier || fromProject.name
           } can only move to a project of the same customer`
@@ -8606,14 +8568,14 @@ export async function postProjectStockTransfer(
     for (const line of lines) {
       const item = itemById.get(line.itemId);
       if (!item || item.itemTrackingType === "Non-Inventory") {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "Only stocked items can be transferred"
         });
       }
       const tracked =
         item.itemTrackingType === "Serial" || item.itemTrackingType === "Batch";
       if (tracked && !line.trackedEntityId) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "Select the lot or serial number of every tracked line"
         });
       }
@@ -8626,7 +8588,7 @@ export async function postProjectStockTransfer(
     }
     for (const [key, quantity] of requested) {
       if (round(quantity) > round(available.get(key) ?? 0)) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `Insufficient quantity in the ${
             fromProject
               ? `stock of project ${fromProject.identifier || fromProject.name}`
@@ -9033,9 +8995,9 @@ export async function postProjectBurden(
       .forUpdate()
       .executeTakeFirst();
     if (!period)
-      throw new NotFoundRefusal({ message: "Accounting period not found" });
+      throw new NotFoundError({ message: "Accounting period not found" });
     if (period.closeStatus === "Closed" || period.closedAt !== null) {
-      throw new RuleRefusal({ message: ACCOUNTING_PERIOD_CLOSED });
+      throw new RuleError({ message: ACCOUNTING_PERIOD_CLOSED });
     }
 
     const run = await trx
@@ -9045,7 +9007,7 @@ export async function postProjectBurden(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!run)
-      throw new NotFoundRefusal({ message: "Indirect rate run not found" });
+      throw new NotFoundError({ message: "Indirect rate run not found" });
 
     if (rows.length === 0) {
       return { success: true, journalId: null, projectLedgerIds: [] };
@@ -9070,7 +9032,7 @@ export async function postProjectBurden(
           .execute()
     ]);
     if (pools.length !== poolIds.length) {
-      throw new NotFoundRefusal({ message: "Indirect pool not found" });
+      throw new NotFoundError({ message: "Indirect pool not found" });
     }
     const poolById = new Map(pools.map((pool) => [pool.id, pool]));
 
@@ -9082,7 +9044,7 @@ export async function postProjectBurden(
         projectPostingKey(row.projectId, row.projectElementId)
       );
       if (!context)
-        throw new NotFoundRefusal({ message: "Project element not found" });
+        throw new NotFoundError({ message: "Project element not found" });
       return context;
     };
 
@@ -9228,7 +9190,7 @@ async function postAppliedBurdenJournal(
   const accountType = (accountId: string) => {
     const accountClass = classById.get(accountId);
     if (!accountClass)
-      throw new NotFoundRefusal({ message: "Account not found" });
+      throw new NotFoundError({ message: "Account not found" });
     return accountTypeFromClass(accountClass);
   };
 
@@ -10775,20 +10737,20 @@ export async function planLineWriteRefusal(
     args.projectId
   );
   if (project.error || !project.data) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the project",
       cause: project.error
     });
   }
   if (project.data.status === "Closed") {
-    return new RuleRefusal({ message: "A Closed project cannot change" });
+    return new RuleError({ message: "A Closed project cannot change" });
   }
   const locked = await requireProjectPlanEditable(ctx.asCaller.supabase, {
     projectId: args.projectId,
     companyId: ctx.company.id,
     changeRequestId: args.changeRequestId
   });
-  return locked ? new RuleRefusal({ message: locked }) : null;
+  return locked ? new RuleError({ message: locked }) : null;
 }
 
 /**
@@ -10829,9 +10791,9 @@ export async function stagePlanLineChange(
     });
   } catch (err) {
     if (err instanceof ProjectChangeRequestError) {
-      return new RuleRefusal({ message: err.message });
+      return new RuleError({ message: err.message });
     }
-    return new InternalFailure({
+    return new InternalError({
       message: err instanceof Error ? err.message : fallback,
       cause: err
     });
@@ -11985,10 +11947,10 @@ export async function getJobChargeTarget(
 
 /**
  * A job for a part, charged to a project element: the one path behind a plan
- * line's Create Job and a CLIN's Build (spec section 10). An Expense or
+ * line's Create Job and a CLIN's Build. An Expense or
  * Contract project consumes the job; a Capitalize project builds the
  * element's asset under construction. A prototype job always consumes to the
- * project, whatever the CLIN's billing method (D30, D33), so the user sets no
+ * project, whatever the CLIN's billing method, so the user sets no
  * flag. With no `materialId` it adds the element's Make to Order plan line
  * first, which the job then reports to; that refuses on a locked plan. The
  * job and the plan line cannot share a transaction (`insertJob` writes
@@ -12023,7 +11985,7 @@ export async function createProjectJob(
     .eq("companyId", companyId)
     .maybeSingle();
   if (item.error || !item.data) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "The part could not be found",
       cause: item.error
     });
@@ -12035,10 +11997,10 @@ export async function createProjectJob(
     projectElementId: elementId
   });
   if (!target)
-    return new NotFoundRefusal({ message: "The project does not exist" });
+    return new NotFoundError({ message: "The project does not exist" });
   const isCapital = target.costTreatment === "Capitalize";
   if (isCapital && !target.fixedAssetId) {
-    return new RuleRefusal({
+    return new RuleError({
       message:
         "Release the project first: its assets under construction are created on release"
     });
@@ -12063,8 +12025,7 @@ export async function createProjectJob(
     projectElementId: elementId,
     consumeToProject
   });
-  if (chargeError)
-    return new ValidationRefusal({ message: chargeError.message });
+  if (chargeError) return new ValidationError({ message: chargeError.message });
 
   // Build adds the plan line the job reports to. The service role: making a
   // job needs no right to edit the plan, but a locked plan still refuses.
@@ -12076,7 +12037,7 @@ export async function createProjectJob(
       companyId,
       changeRequestId: null
     });
-    if (locked) return new RuleRefusal({ message: locked });
+    if (locked) return new RuleError({ message: locked });
     const cost = await serviceRole
       .from("itemCost")
       .select("unitCost")
@@ -12099,7 +12060,7 @@ export async function createProjectJob(
       createdBy: ctx.auditUserId
     });
     if (line.error || !line.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to add the plan line for the job",
         cause: line.error
       });
@@ -12144,7 +12105,7 @@ export async function createProjectJob(
         });
       }
     }
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create the job",
       cause: job.error
     });
@@ -13407,13 +13368,13 @@ export async function requireOpenProject(
     projectId
   );
   if (project.error || !project.data) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "Failed to load the project",
       cause: project.error
     });
   }
   if (project.data.status === "Closed")
-    return new RuleRefusal({ message: closedMessage });
+    return new RuleError({ message: closedMessage });
   return project.data;
 }
 
@@ -15042,14 +15003,13 @@ export async function getProjectPurchaseLineTarget(
  * Runs the budget availability check (Government Contracting 5c) and formats
  * its overruns in the company's base currency. Without `GOVERNMENT_CONTRACTING`
  * the ee check returns "ok", so the message is empty. Routes decide what a
- * `warn` or a `block` does (decision C4).
+ * `warn` or a `block` does.
  */
 export async function checkProjectBudget(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   input: BudgetCheckInput
 ): Promise<BudgetCheckResult & { message: string }> {
-  const result = await checkBudgetAvailability(db, client, input);
+  const result = await checkBudgetAvailability(db, input);
   return {
     ...result,
     message: await formatBudgetCheckMessage(db, input.companyId, result)
@@ -15064,7 +15024,6 @@ export async function checkProjectBudget(
  * failure is logged and returns null, so it never fails the entry.
  */
 export async function timesheetBudgetWarning(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -15076,7 +15035,7 @@ export async function timesheetBudgetWarning(
   }
 ): Promise<string | null> {
   try {
-    const budget = await checkTimesheetBudget(db, client, {
+    const budget = await checkTimesheetBudget(db, {
       ...args,
       projectElementId: args.projectElementId || null
     });
@@ -15501,10 +15460,15 @@ export async function moveActionPegsToSupply(
  * per service job the employee has time on or is assigned to that week, and
  * `serviceJobs` every open job in the company, which Add row offers: anyone
  * may log time on a job, not only its assignee. Service time never goes through submit or approval.
+ *
+ * @param clockInClient - Reads the clock-ins. `getTimesheetApprovalView`
+ * passes the system client, since RLS shows another person's time cards on
+ * the Timecards page only.
  */
 export async function getTimesheetWeekView(
   client: SupabaseClient<Database>,
-  args: { companyId: string; employeeId: string; weekOffset: number }
+  args: { companyId: string; employeeId: string; weekOffset: number },
+  clockInClient: SupabaseClient<Database> = client
 ) {
   const { companyId, employeeId } = args;
   const offset = Number.isFinite(args.weekOffset) ? args.weekOffset : 0;
@@ -15530,7 +15494,7 @@ export async function getTimesheetWeekView(
       from: weekStart,
       to: weekEnd
     }),
-    client
+    clockInClient
       .from("timeCardEntry")
       .select("clockIn, clockOut")
       .eq("employeeId", employeeId)
@@ -15678,6 +15642,54 @@ export async function getTimesheetWeekView(
 }
 
 /**
+ * Another employee's timesheet week as an approver sees it: the week view,
+ * the employee's name, and the days the employee is recorded absent (the only
+ * days an approver may add an entry under DCAA). The clock-ins and absences
+ * are read as the system, scoped to this company and employee: RLS shows them
+ * on the Timecards and People pages only. Gate it on Edit on Approvals
+ * (`getTimesheetApprovalView` in `projects.server.ts`). A failed name or
+ * absence read is logged and shows as empty.
+ */
+export async function getTimesheetApprovalView(
+  client: Client,
+  systemClient: Client,
+  args: { companyId: string; employeeId: string; weekOffset: number }
+) {
+  const [view, employee] = await Promise.all([
+    getTimesheetWeekView(client, args, systemClient),
+    client
+      .from("user")
+      .select("fullName")
+      .eq("id", args.employeeId)
+      .maybeSingle()
+  ]);
+  if (employee.error) {
+    logger.error("Failed to load the timesheet's employee", {
+      companyId: args.companyId,
+      error: employee.error
+    });
+  }
+  const absences = await systemClient
+    .from("peopleAbsence")
+    .select("date")
+    .eq("companyId", args.companyId)
+    .eq("employeeId", args.employeeId)
+    .gte("date", view.week.weekStart)
+    .lte("date", view.week.weekEnd);
+  if (absences.error) {
+    logger.error("Failed to load the timesheet's absences", {
+      companyId: args.companyId,
+      error: absences.error
+    });
+  }
+  return {
+    ...view,
+    employeeName: employee.data?.fullName ?? null,
+    absenceDays: (absences.data ?? []).map((absence) => absence.date)
+  };
+}
+
+/**
  * The count the Projects sidebar shows on Approvals: the Submitted timesheet
  * entries, for a user who may approve them (Edit on Approvals). Any other
  * user, or a failed read, gets 0, so the sidebar shows no count.
@@ -15688,7 +15700,7 @@ async function getApprovalCount(
 ): Promise<number> {
   const canApprove = holdsGate(
     args.permissions,
-    { "projects.approvals": "Edit" },
+    Permissions.Projects.Approvals.Edit,
     args.companyId
   );
   if (!canApprove) return 0;
@@ -15716,7 +15728,7 @@ async function getBillingReviewCount(
 ): Promise<number> {
   const canReview = holdsGate(
     args.permissions,
-    withContractRead({ "projects.approvals": "Edit" }),
+    withContractRead(Permissions.Projects.Approvals.Edit),
     args.companyId
   );
   if (!canReview) return 0;
@@ -15898,14 +15910,10 @@ export async function getProjectJobs(
 export function refuseContractBilling(
   ctx: ServiceContext,
   level: "View" | "Edit"
-) {
-  const allowed =
-    ctx.can({ "projects.approvals": level }) && ctx.can(CONTRACT_READ_GATE);
-  return allowed
-    ? null
-    : new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
+): ForbiddenError | null {
+  return (
+    ctx.lacks({ "projects.approvals": level }) ?? ctx.lacks(CONTRACT_READ_GATE)
+  );
 }
 
 // Peg transfer plan
@@ -16040,7 +16048,6 @@ export function pegMovesForSettledActions(
 // (resolveProjectPostingAccount). The poster also writes one
 // fixedAssetCipCost row per cost, and raises the asset's acquisitionCost.
 // Capitalization (post-asset-transfer `capitalizeCip`) sums these rows.
-// Spec: .ai/specs/2026-10-03-projects.md (Capital projects).
 
 export type ProjectCipSourceType =
   | "Timesheet"
@@ -16357,7 +16364,7 @@ export async function postProjectJournal(
 
 // Project close
 
-// Project WIP relief at close (accounting audit D11). Closing a Contract
+// Project WIP relief at close. Closing a Contract
 // project moves the Project WIP that no progress contract line owns to cost
 // of goods sold, in one journal: Dr cost of goods sold / Cr the account each
 // ledger row's journal line debited, grouped by that account. The rows are
@@ -16419,7 +16426,7 @@ export async function selectUnrelievedCloseCost(
     WHERE pl."companyId" = ${companyId}
       AND pl."postingDate" <= ${closeDate}::date
       AND pl."projectId" = ${projectId}
-      -- Cost still in stock is not WIP (C2), as in the run's cost relief.
+      -- Cost still in stock is not WIP, as in the run's cost relief.
       AND NOT ${onInventoryAccount("pl")}
       AND NOT EXISTS (
         SELECT 1 FROM "projectCostRelief" r
@@ -16579,7 +16586,7 @@ export function planBorrowMatching(
     0
   );
   if (round(quantity) > round(owed)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The payback of ${round(quantity)} is more than the ${round(owed)} still borrowed`
     });
   }
@@ -16622,7 +16629,6 @@ export function paybackVariance(
 // element accept the charge, and the projectLedger row it writes.
 // The SQL function `project_posting_account` (migration *_projects-functions.sql)
 // mirrors `resolveProjectPostingAccount` for the SQL posting paths.
-// Spec: .ai/specs/2026-10-03-projects.md (Cost treatment → posting account).
 
 export type ProjectPostingProject = {
   id: string;
@@ -17655,7 +17661,7 @@ export type StockMaterialDraft = {
 };
 
 /**
- * Charge at receipt (C2): the receipt of a project with project stock and
+ * Charge at receipt: the receipt of a project with project stock and
  * `chargeAtReceipt` already charged the project for the units it put in the
  * project's stock. A movement of those units between the project's own
  * stock and the project charges nothing again: it writes a zero-net
@@ -17934,7 +17940,6 @@ export function reverseBillableItem(
 }
 
 // ─── Contract billing: Time & Materials items at posting ─────────────────────
-// Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 8, P1, P8, P15).
 // Posting writes Time & Materials items only. Cost Plus items come only from
 // the commercial generator (`@carbon/ee/project-revenue.server`), so a Cost
 // Plus line bills nothing without commercial code.
@@ -17985,7 +17990,7 @@ type ContractLedgerRef = Pick<
  * The billing line a ledger row bills through: a line of the row's project
  * whose subtree holds the row's element and that is live on the row's posting
  * date (`startDate <= postingDate <= COALESCE(endDate, postingDate)`, P8).
- * Confirm refuses nested billing elements (P7), so at most one line matches.
+ * Confirm refuses nested billing elements, so at most one line matches.
  */
 export function contractLineForRow(
   context: ContractBillingContext,
@@ -18202,7 +18207,7 @@ export function buildContractBillableItem(args: {
   if (line.billingMethod !== "Time & Materials") return null;
   if (ledgerRow.unallowable) return null;
   // A Charge at receipt relocation pair moves cost the receipt already
-  // billed (C2): it bills nothing.
+  // billed: it bills nothing.
   if (ledgerRow.relocatesReceiptCharge) return null;
   // A dilution adjustment (Labor with 0 hours) changes the cost, never the
   // hours a Time & Materials line bills.
@@ -18388,7 +18393,7 @@ export async function insertProjectLedgerRows(
  * The T&M backfill of one line: items for the ledger rows of its billing
  * element subtree posted from the line's start through `through` that have
  * none yet (`selectRowsToBill`). Returns 0 when the line is not a live Time &
- * Materials line on `through` (P8). Confirm, an amend `add`, the line's
+ * Materials line on `through`. Confirm, an amend `add`, the line's
  * Generate billable items and the project billing invoice source call it;
  * the last one also catches rows the job-completion SQL writes, which skip
  * `insertProjectLedgerRows`.
@@ -18460,7 +18465,7 @@ export async function generateTimeAndMaterialsItems(
     .execute();
   const billed = new Set(withItem.map((item) => item.projectLedgerId));
   // Pair reversals over every row first, then bill only the rows the line
-  // is live for (P8). Posting gives no T&M item to a row dated before the
+  // is live for. Posting gives no T&M item to a row dated before the
   // line starts: an earlier line (Fixed Price, say) covered that cost. A
   // reversal dated after the start of such a row must not bill it either.
   const toBill = selectRowsToBill(rows, billed).filter(
@@ -18512,8 +18517,6 @@ export async function generateTimeAndMaterialsItems(
 // In DCAA mode an exempt employee's week is diluted (`planDilution`): each
 // entry costs hours × rate × the week's factor, and a later change to the
 // week re-dilutes its posted entries by posting the difference.
-// Spec: .ai/specs/2026-10-03-projects.md (Charging: the five entry points);
-// .ai/specs/implemented/2026-10-09-government-contracting.md (Dilution for exempt staff).
 
 export type TimesheetPostingEntry = {
   id: string;

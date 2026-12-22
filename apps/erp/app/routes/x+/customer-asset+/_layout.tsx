@@ -6,6 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { RecordOutlet } from "@carbon/react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
+import { Permissions } from "@carbon/database/access";
 import type { Handle } from "~/utils/handle";
 
 export { RouteErrorBoundary as ErrorBoundary } from "@carbon/react/ErrorBoundary";
@@ -25,7 +26,7 @@ export const handle: Handle = {};
  * children gate themselves.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "service.customerAssets": "View" });
+  await authorize(request, Permissions.Service.CustomerAssets.View);
 
   return {};
 }

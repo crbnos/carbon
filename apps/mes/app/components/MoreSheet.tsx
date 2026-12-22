@@ -40,6 +40,7 @@ import {
   LuUsers
 } from "react-icons/lu";
 import { Form, useLocation } from "react-router";
+import { ConsoleModeConfirm } from "#/components/ConsoleModeConfirm";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
@@ -179,7 +180,7 @@ export function MoreSheet({
   children,
   company,
   companies,
-  consoleEnabled,
+  canToggleConsoleMode,
   consoleMode,
   location,
   locations,
@@ -193,7 +194,7 @@ export function MoreSheet({
   children?: ReactNode;
   company: Company;
   companies: Company[];
-  consoleEnabled?: boolean;
+  canToggleConsoleMode?: boolean;
   consoleMode: boolean;
   location: string;
   locations: Location[];
@@ -393,7 +394,7 @@ export function MoreSheet({
                 )}
                 {!user.isOperatorPinnedIn && (
                   <>
-                    {consoleEnabled && (
+                    {canToggleConsoleMode && (
                       <label className="flex h-10 items-center gap-4 px-2 text-sm text-foreground/70">
                         <span className="flex size-6 shrink-0 items-center justify-center [&>svg]:size-4">
                           <LuMonitor />
@@ -481,6 +482,13 @@ export function MoreSheet({
       {CONTROLLED_ENVIRONMENT && (
         <ItarDisclosure disclosure={user.itarDisclosure} />
       )}
+      <ConsoleModeConfirm
+        open={user.consoleConfirm.isOpen}
+        onClose={user.consoleConfirm.onClose}
+        onConfirm={user.confirmConsoleMode}
+        isPending={user.consoleTogglePending}
+        canExitWithPin={user.canExitWithPin}
+      />
     </>
   );
 }

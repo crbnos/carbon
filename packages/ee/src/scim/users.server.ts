@@ -8,10 +8,7 @@
  */
 
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
-import {
-  getCarbonServiceRoleAs,
-  signUserAccessToken
-} from "@carbon/auth/client.server";
+import { signUserToken } from "@carbon/auth/client.server";
 import { deactivateUser } from "@carbon/auth/users.server";
 import { classify } from "@carbon/database/database-error";
 import { sql } from "kysely";
@@ -475,17 +472,17 @@ async function deactivateScimUser(
   row: ScimUserRecord
 ): Promise<boolean> {
   const { userId } = row;
-  // The labelled client makes the audit log show these changes as "SCIM".
-  const deactivated = await deactivateUser(
-    getCarbonServiceRoleAs(SCIM_ACTOR_LABEL),
+  // The label makes the audit log show these changes as "SCIM".
+  const deactivated = await deactivateUser(ctx.db, {
     userId,
-    ctx.companyId
-  );
-  if (!deactivated.success) {
+    companyId: ctx.companyId,
+    actorLabel: SCIM_ACTOR_LABEL
+  });
+  if (deactivated.isErr()) {
     logger.error("SCIM deactivation failed", {
       userId,
       companyId: ctx.companyId,
-      message: deactivated.message
+      error: deactivated.error
     });
     return false;
   }
@@ -504,7 +501,7 @@ async function deactivateScimUser(
   } else if ((remaining.count ?? 0) === 0) {
     try {
       const signedOut = await ctx.serviceRole.auth.admin.signOut(
-        await signUserAccessToken(userId),
+        await signUserToken(userId),
         "global"
       );
       if (signedOut.error) throw signedOut.error;

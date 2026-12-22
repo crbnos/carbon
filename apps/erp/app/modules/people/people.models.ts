@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -148,3 +149,7 @@ export const deleteTimeCardEntryValidator = z.object({
   intent: z.literal("deleteEntry"),
   entryId: z.string().min(1)
 });
+
+/** Reading time cards, and clocking a person in or out: the Timecards page,
+ *  in the database too. */
+export const timecardsViewGate = Permissions.People.Timecards.View;

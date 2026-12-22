@@ -2,23 +2,43 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import {
   claimsFor,
   isLegacyClaims,
   REGISTRY_HASH
 } from "@carbon/database/access";
+import {
+  ADMIN_TYPE_CHANGED_MESSAGE,
+  type AdminLock,
+  type AdminMove,
+  LAST_ADMIN_MESSAGE,
+  lastAdminBlock,
+  lockAdminsIfChanged
+} from "@carbon/database/access-write";
+import {
+  type Kysely,
+  type KyselyDatabase,
+  type KyselyTx,
+  withTransaction
+} from "@carbon/database/client";
+import { toJson } from "@carbon/database/json";
+import { Result } from "@carbon/database/postgrest";
+import {
+  ConflictError,
+  ForbiddenError,
+  InternalError,
+  type ServiceError
+} from "@carbon/errors";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { chunkArray } from "@carbon/utils/arrays";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCarbonServiceRole } from "../lib/supabase/client.server";
-import type { CompanyRole, Result } from "../types";
-import { error, success } from "../utils/result";
+import type { CompanyRole } from "../types";
 import { bustApiKeyCache } from "./api-key.server";
 import { type AuditGrant, logRoleChange } from "./auth-events.server";
 import type { SessionClaims } from "./session-access";
+import { removeCompanyFromKeys } from "./user-permission-keys";
 import { getClaims } from "./users";
 
 const log = getLogger("auth");
@@ -28,12 +48,14 @@ const log = getLogger("auth");
 // itself on expiry. 1 hour, matching the auth package's other short-lived keys.
 const PERMISSION_CACHE_TTL_SECONDS = 3600;
 
+const PERMISSION_CACHE_PREFIX = "permissions:";
+
 /**
  * A Redis hash of the user's claims, one field per company. Deleting it clears
  * every company; the registry hash retires entries a deploy changed the pages of.
  */
 export function getPermissionCacheKey(userId: string) {
-  return `permissions:${REGISTRY_HASH}:${userId}`;
+  return `${PERMISSION_CACHE_PREFIX}${REGISTRY_HASH}:${userId}`;
 }
 
 export async function getUserByEmail(email: string) {
@@ -47,7 +69,7 @@ export async function getUserByEmail(email: string) {
 /**
  * Claims for a user in a company, resolved once per read request.
  *
- * Every matched loader that calls `requirePermissions` — plus the app-shell
+ * Every matched loader that calls `authorize` — plus the app-shell
  * loaders that call this directly — otherwise repeated the same Redis GET.
  *
  * Read-gated deliberately: React Router runs an action and its loader
@@ -122,176 +144,255 @@ const CLEAR_CLAIMS_CHUNK = 500;
 /**
  * Drop the cached claims of each user, every company: for a write that changes
  * what many people hold (a role's grants, a restored company). One `DEL` per
- * 500 users, so a large company never sends one huge command.
+ * 500 users, so a large company never sends one huge command. Never throws: a
+ * `DEL` Redis did not answer is logged with its users, who keep their claims
+ * until the TTL.
  */
 export async function clearClaims(userIds: readonly string[]): Promise<void> {
   for (const batch of chunkArray([...userIds], CLEAR_CLAIMS_CHUNK)) {
-    await redis.del(...batch.map(getPermissionCacheKey));
+    // The fail-soft client answers null instead of throwing.
+    const deleted = await redis.del(...batch.map(getPermissionCacheKey));
+    if (deleted === null) {
+      log.error("Failed to clear cached claims", { userIds: batch });
+    }
   }
 }
 
-type Write = PromiseLike<{ error: unknown }>;
+/** How many keys one SCAN asks for and one UNLINK drops. */
+const FLUSH_CLAIMS_BATCH = 1000;
 
-/** What each role's deactivation removes beside the membership, with the error each answers. */
-const ROLE_WRITES: Record<
-  CompanyRole,
-  (
-    serviceRole: SupabaseClient<Database>,
-    userId: string,
-    companyId: string
-  ) => [Write, string][]
-> = {
-  customer: (serviceRole, userId, companyId) => [
-    [
-      serviceRole
-        .from("customerAccount")
-        .delete()
-        .eq("id", userId)
-        .eq("companyId", companyId),
-      "Failed to remove customer account"
-    ]
-  ],
-  supplier: (serviceRole, userId, companyId) => [
-    [
-      serviceRole
-        .from("supplierAccount")
-        .delete()
-        .eq("id", userId)
-        .eq("companyId", companyId),
-      "Failed to remove supplier account"
-    ]
-  ],
-  employee: (serviceRole, userId, companyId) => [
-    [
-      serviceRole
-        .from("employee")
-        .update({ active: false })
-        .eq("id", userId)
-        .eq("companyId", companyId),
-      "Failed to deactivate employee"
-    ],
-    // The person's own grants: a re-invite gives the role's access, and an
-    // old override must not come back with it.
-    [
-      serviceRole
-        .from("permission")
-        .delete()
-        .eq("userId", userId)
-        .eq("companyId", companyId),
-      "Failed to remove the employee's access"
-    ],
-    // A console PIN signs in as the person. A re-invite must not bring an old
-    // one back; an admin sets a new one.
-    [
-      serviceRole
-        .from("employeePin")
-        .delete()
-        .eq("employeeId", userId)
-        .eq("companyId", companyId),
-      "Failed to remove the employee's console PIN"
-    ]
-  ]
+/**
+ * Drop every user's cached claims, under every registry hash: a migration can
+ * change what anyone holds and cannot reach Redis, so the deploy runs this
+ * after it. SCAN the whole keyspace in batches, then UNLINK in batches; never
+ * KEYS or one huge DEL. Throws when Redis does not answer (the client fails
+ * soft), so the caller retries.
+ */
+export async function flushAllClaims(): Promise<number> {
+  const keys = new Set<string>();
+  let cursor = "0";
+  do {
+    const page = await redis.scan(
+      cursor,
+      "MATCH",
+      `${PERMISSION_CACHE_PREFIX}*`,
+      "COUNT",
+      FLUSH_CLAIMS_BATCH
+    );
+    if (!page) throw new Error("Redis did not answer SCAN");
+    for (const key of page[1]) keys.add(key);
+    cursor = page[0];
+  } while (cursor !== "0");
+
+  let flushed = 0;
+  for (const batch of chunkArray([...keys], FLUSH_CLAIMS_BATCH)) {
+    const unlinked = await redis.unlink(...batch);
+    if (unlinked === null) throw new Error("Redis did not answer UNLINK");
+    flushed += unlinked;
+  }
+  return flushed;
+}
+
+type PortalRole = Exclude<CompanyRole, "employee">;
+
+/** Who leaves which company; `actorId` and `ip` go on the audit event. */
+export type Deactivation = {
+  userId: string;
+  companyId: string;
+  actorId?: string;
+  ip?: string;
+  /**
+   * Who the audit log shows for a change with no person behind it ("SCIM").
+   * `dispatch_event_batch` reads it from `app.actor_label`.
+   */
+  actorLabel?: string;
 };
 
 /**
- * Remove the user from the company as `role`: the company is stripped from
- * their `userPermission` keys, and their membership, group memberships and
- * the role's own rows go. "employeeJob" is deliberately left in place. It
- * carries org placement (title, start date, department, shift, manager,
- * location, tags, custom fields), none of which grants access. Deleting it
- * made deactivation lossy: nothing in the re-invite path can reconstruct it.
- *
- * Clears the user's cached claims itself: the create*Account rollbacks call
- * the role functions directly, not through `deactivateUser`.
+ * A deactivation: what it did, or why the user keeps their access. The last
+ * active Admin is refused (`lastAdminRefusal`); a failed write is an
+ * `InternalError`, logged here because the account rollbacks that call these
+ * read nothing back.
+ */
+export type DeactivationResult = Result<{ message: string }, ServiceError>;
+
+function deactivationFailed(
+  cause: unknown,
+  message: string,
+  context: Record<string, unknown>
+): DeactivationResult {
+  log.error(message, { ...context, error: cause });
+  return Result.err(new InternalError({ message, cause }));
+}
+
+/**
+ * Why moving a person onto, off or out of Admin is refused (`lastAdminBlock`):
+ * they are the last active Admin, or their type changed meanwhile. A
+ * deactivation and `writeAccessGrants` both ask it.
+ */
+export async function lastAdminRefusal(
+  tx: KyselyTx,
+  companyId: string,
+  admins: AdminLock,
+  move: AdminMove
+): Promise<ForbiddenError | ConflictError | null> {
+  const block = await lastAdminBlock(tx, companyId, admins, move);
+  if (block === "lastAdmin") {
+    return new ForbiddenError({ message: LAST_ADMIN_MESSAGE });
+  }
+  if (block === "typeChanged") {
+    return new ConflictError({ message: ADMIN_TYPE_CHANGED_MESSAGE });
+  }
+  return null;
+}
+
+const PORTAL_ACCOUNT = {
+  customer: "customerAccount",
+  supplier: "supplierAccount"
+} as const satisfies Record<PortalRole, string>;
+
+/**
+ * Takes the user out of the company as `role` inside `tx`: the company leaves
+ * their `userPermission` keys, and their membership and group memberships go.
+ * A portal account's own row goes; an employee's row turns inactive, and their
+ * own grants and console PIN are deleted. The API keys they made in the
+ * company go too: a key authenticates as its creator and nothing re-checks the
+ * membership. Returns the keys before and after and the grants it deleted, for
+ * the audit, and the deleted keys' hashes, whose cached lookups the caller
+ * drops once this commits.
+ */
+async function removeFromCompany(
+  tx: KyselyTx,
+  role: CompanyRole,
+  { userId, companyId }: Deactivation
+) {
+  // The company is a value inside the user's key map, not a column.
+  const current = await tx
+    .selectFrom("userPermission")
+    .select("permissions")
+    .where("id", "=", userId)
+    .forUpdate()
+    .executeTakeFirst();
+  const before = (current?.permissions ?? {}) as Record<string, string[]>;
+  const after = removeCompanyFromKeys(before, companyId);
+  if (current) {
+    await tx
+      .updateTable("userPermission")
+      .set({ permissions: toJson(after) })
+      .where("id", "=", userId)
+      .execute();
+  }
+  await tx
+    .deleteFrom("userToCompany")
+    .where("userId", "=", userId)
+    .where("companyId", "=", companyId)
+    .execute();
+  await tx
+    .deleteFrom("membership")
+    .where("memberUserId", "=", userId)
+    .where("groupId", "in", (eb) =>
+      eb
+        .selectFrom("group")
+        .select("group.id")
+        .where("group.companyId", "=", companyId)
+    )
+    .execute();
+  const apiKeys = await tx
+    .deleteFrom("apiKey")
+    .where("createdBy", "=", userId)
+    .where("companyId", "=", companyId)
+    .returning("keyHash")
+    .execute();
+  const keyHashes = apiKeys.map((key) => key.keyHash);
+  if (role !== "employee") {
+    await tx
+      .deleteFrom(PORTAL_ACCOUNT[role])
+      .where("id", "=", userId)
+      .where("companyId", "=", companyId)
+      .execute();
+    return { before, after, grants: [], keyHashes };
+  }
+  await tx
+    .updateTable("employee")
+    .set({ active: false })
+    .where("id", "=", userId)
+    .where("companyId", "=", companyId)
+    .execute();
+  // The person's own grants: a re-invite gives the role's access, and an
+  // old override must not come back with it.
+  const grants: AuditGrant[] = await tx
+    .deleteFrom("permission")
+    .where("userId", "=", userId)
+    .where("companyId", "=", companyId)
+    .returning(["module", "page", "level"])
+    .execute();
+  // A console PIN signs in as the person. A re-invite must not bring an
+  // old one back; an admin sets a new one.
+  await tx
+    .deleteFrom("employeePin")
+    .where("employeeId", "=", userId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return { before, after, grants, keyHashes };
+}
+
+/**
+ * Takes the user out of the company as `role`, in one transaction
+ * (`removeFromCompany`), then audits it and clears their cached claims. An
+ * employee takes the Admin lock before their own row, the order
+ * `writeAccessGrants` uses, so the two never deadlock.
  */
 async function deactivateAs(
   role: CompanyRole,
-  serviceRole: SupabaseClient<Database>,
-  userId: string,
-  companyId: string,
-  actorId?: string,
-  ip?: string
-): Promise<Result> {
-  const currentPermissions = await serviceRole
-    .from("userPermission")
-    .select("*")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (currentPermissions.error) {
-    return error(currentPermissions.error, "Failed to get user permissions");
+  db: Kysely<KyselyDatabase>,
+  deactivation: Deactivation
+): Promise<DeactivationResult> {
+  const { userId, companyId, actorId, ip, actorLabel } = deactivation;
+  let outcome:
+    | { refused: ServiceError }
+    | Awaited<ReturnType<typeof removeFromCompany>>;
+  try {
+    outcome = await withTransaction(db, async (tx) => {
+      if (actorLabel) {
+        await tx
+          .selectNoFrom((eb) =>
+            eb
+              .fn("set_config", [
+                eb.val("app.actor_label"),
+                eb.val(actorLabel),
+                eb.val(true)
+              ])
+              .as("actorLabel")
+          )
+          .execute();
+      }
+      if (role === "employee") {
+        const admins = await lockAdminsIfChanged(tx, companyId, userId, null);
+        const employee = await tx
+          .selectFrom("employee")
+          .select("employeeTypeId")
+          .where("id", "=", userId)
+          .where("companyId", "=", companyId)
+          .forNoKeyUpdate()
+          .executeTakeFirst();
+        const refused = await lastAdminRefusal(tx, companyId, admins, {
+          userId,
+          from: employee?.employeeTypeId ?? null,
+          to: null
+        });
+        if (refused) return { refused };
+      }
+      return removeFromCompany(tx, role, deactivation);
+    });
+  } catch (cause) {
+    return deactivationFailed(cause, "Failed to deactivate a user", {
+      role,
+      userId,
+      companyId
+    });
   }
 
-  const before = (currentPermissions.data?.permissions ?? {}) as Record<
-    string,
-    string[]
-  >;
-  const permissions = Object.entries(before).reduce<Record<string, string[]>>(
-    (acc, [key, value]) => {
-      acc[key] = value.filter((id) => id !== companyId);
-      return acc;
-    },
-    {}
-  );
-
-  // An employee's access is their `permission` rows, which this deletes: the
-  // audit records them. A portal account's is its `userPermission` keys.
-  let personGrants: AuditGrant[] = [];
-  if (role === "employee") {
-    const grants = await serviceRole
-      .from("permission")
-      .select("module, page, level")
-      .eq("userId", userId)
-      .eq("companyId", companyId);
-    if (grants.error) {
-      return error(grants.error, "Failed to get the employee's access");
-    }
-    personGrants = grants.data ?? [];
-  }
-
-  const companyGroups = await serviceRole
-    .from("group")
-    .select("id")
-    .eq("companyId", companyId);
-
-  const groupIds = companyGroups.data?.map((g) => g.id) ?? [];
-
-  const writes: [Write, string][] = [
-    [
-      serviceRole
-        .from("userPermission")
-        .update({ permissions })
-        .eq("id", userId),
-      "Failed to update user permissions"
-    ],
-    [
-      serviceRole
-        .from("userToCompany")
-        .delete()
-        .eq("userId", userId)
-        .eq("companyId", companyId),
-      "Failed to remove user from company"
-    ],
-    ...ROLE_WRITES[role](serviceRole, userId, companyId)
-  ];
-
-  const results = await Promise.all([
-    ...writes.map(([write]) => write),
-    ...(groupIds.length > 0
-      ? [
-          serviceRole
-            .from("membership")
-            .delete()
-            .eq("memberUserId", userId)
-            .in("groupId", groupIds)
-        ]
-      : [])
-  ]);
-
-  for (const [index, [, message]] of writes.entries()) {
-    const failed = results[index]?.error;
-    if (failed) return error(failed, message);
-  }
+  if ("refused" in outcome) return Result.err(outcome.refused);
 
   logRoleChange({
     actor: actorId,
@@ -299,162 +400,100 @@ async function deactivateAs(
     companyId,
     beforeRole: role,
     afterRole: null,
+    // An employee's access is their own grants; a portal account's, its keys.
     ...(role === "employee"
-      ? { grantsBefore: personGrants, grantsAfter: [] }
-      : { before, after: permissions }),
+      ? { grantsBefore: outcome.grants, grantsAfter: [] }
+      : { before: outcome.before, after: outcome.after }),
     ip,
     reason: "deactivate"
   });
 
   await clearClaims([userId]);
+  // The key lookup is cached for 30 seconds; drop it so the keys stop now.
+  await Promise.all(outcome.keyHashes.map(bustApiKeyCache));
 
-  return success(`Sucessfully deactivated ${role}`);
+  return Result.ok({ message: `Successfully deactivated ${role}` });
 }
 
 /**
- * Delete a person's API keys in one company. A key authenticates as its
- * creator and nothing re-checks the membership, so a key that outlives the
- * membership keeps the person's access open.
+ * Deactivate an employee in the company. `db` is the caller's own Kysely
+ * handle: `ctx.asSystem.pg` in a service function. Keeps "employeeJob": it is
+ * org placement, grants no access, and no re-invite can rebuild it.
  */
-export async function deleteUserApiKeys(
-  serviceRole: SupabaseClient<Database>,
-  userId: string,
-  companyId: string
-): Promise<Result> {
-  const keys = await serviceRole
-    .from("apiKey")
-    .select("id, keyHash")
-    .eq("createdBy", userId)
-    .eq("companyId", companyId);
-  if (keys.error) {
-    return error(keys.error, "Failed to read the user's API keys", {
-      userId,
-      companyId
-    });
-  }
-  if (keys.data.length === 0) return success("No API keys to delete");
-
-  const removed = await serviceRole
-    .from("apiKey")
-    .delete()
-    .eq("companyId", companyId)
-    .in(
-      "id",
-      keys.data.map((key) => key.id)
-    );
-  if (removed.error) {
-    return error(removed.error, "Failed to delete the user's API keys", {
-      userId,
-      companyId
-    });
-  }
-  // The key lookup is cached for 30 seconds; drop it so the key stops now.
-  await Promise.all(
-    keys.data
-      .map((key) => key.keyHash)
-      .filter((hash): hash is string => Boolean(hash))
-      .map(bustApiKeyCache)
-  );
-  return success("Deleted the user's API keys");
-}
-
-export const deactivateCustomer = (
-  serviceRole: SupabaseClient<Database>,
-  userId: string,
-  companyId: string,
-  actorId?: string,
-  ip?: string
-) => deactivateAs("customer", serviceRole, userId, companyId, actorId, ip);
-
 export const deactivateEmployee = (
-  serviceRole: SupabaseClient<Database>,
-  userId: string,
-  companyId: string,
-  actorId?: string,
-  ip?: string
-) => deactivateAs("employee", serviceRole, userId, companyId, actorId, ip);
+  db: Kysely<KyselyDatabase>,
+  deactivation: Deactivation
+) => deactivateAs("employee", db, deactivation);
 
+/** Remove a customer portal account; the create*Account rollbacks call it directly. */
+export const deactivateCustomer = (
+  db: Kysely<KyselyDatabase>,
+  deactivation: Deactivation
+) => deactivateAs("customer", db, deactivation);
+
+/** Remove a supplier portal account; the create*Account rollbacks call it directly. */
 export const deactivateSupplier = (
-  serviceRole: SupabaseClient<Database>,
-  userId: string,
-  companyId: string,
-  actorId?: string,
-  ip?: string
-) => deactivateAs("supplier", serviceRole, userId, companyId, actorId, ip);
+  db: Kysely<KyselyDatabase>,
+  deactivation: Deactivation
+) => deactivateAs("supplier", db, deactivation);
 
+/**
+ * Deactivate the user as whatever they are in the company, or as their
+ * pending invite there says, then revoke their open invites to it. `db` is
+ * `ctx.asSystem.pg` in a service function.
+ */
 export async function deactivateUser(
-  serviceRole: SupabaseClient<Database>,
-  userId: string,
-  companyId: string,
-  actorId?: string,
-  ip?: string
-) {
-  // Keys first: if this fails nothing has changed yet, so a retry runs the
-  // whole deactivation again. After the membership is gone a retry finds the
-  // person "already deactivated" and would never reach the keys.
-  const keys = await deleteUserApiKeys(serviceRole, userId, companyId);
-  if (!keys.success) return keys;
-
-  const userToCompany = await serviceRole
-    .from("userToCompany")
-    .select("role")
-    .eq("userId", userId)
-    .eq("companyId", companyId)
-    .single();
-
-  let role: CompanyRole | undefined = userToCompany.data?.role;
-
-  if (userToCompany.error) {
-    // No userToCompany row — either pending invite, or already deactivated.
-    const user = await serviceRole
-      .from("user")
-      .select("*")
-      .eq("id", userId)
-      .single();
-    if (user.error) {
-      return error(user.error, "Failed to get user");
-    }
-
-    const invite = await serviceRole
-      .from("invite")
-      .select("*")
-      .eq("email", user.data?.email)
-      .eq("companyId", companyId)
-      .maybeSingle();
-
-    if (!invite.data) {
-      return success("User already deactivated");
-    }
-    role = invite.data.role;
+  db: Kysely<KyselyDatabase>,
+  deactivation: Deactivation
+): Promise<DeactivationResult> {
+  const { userId, companyId } = deactivation;
+  let user: { email: string; role: CompanyRole | null } | undefined;
+  try {
+    user = await db
+      .selectFrom("user")
+      .leftJoin("userToCompany", (join) =>
+        join
+          .onRef("userToCompany.userId", "=", "user.id")
+          .on("userToCompany.companyId", "=", companyId)
+      )
+      .leftJoin("invite", (join) =>
+        join
+          .onRef("invite.email", "=", "user.email")
+          .on("invite.companyId", "=", companyId)
+      )
+      // No membership: a pending invite, or already deactivated.
+      .select((eb) => [
+        "user.email",
+        eb.fn.coalesce("userToCompany.role", "invite.role").as("role")
+      ])
+      .where("user.id", "=", userId)
+      .executeTakeFirst();
+  } catch (cause) {
+    return deactivationFailed(cause, "Failed to get user", {
+      userId,
+      companyId
+    });
   }
+  if (!user) {
+    return deactivationFailed(null, "Failed to get user", {
+      userId,
+      companyId
+    });
+  }
+  if (!user.role) return Result.ok({ message: "User already deactivated" });
 
-  if (!role) throw new Error("Invalid user role");
-
-  const result = await deactivateAs(
-    role,
-    serviceRole,
-    userId,
-    companyId,
-    actorId,
-    ip
-  );
+  const result = await deactivateAs(user.role, db, deactivation);
 
   // Mark any invite for this user/company as revoked so the link cannot be
   // redeemed and the UI no longer surfaces resend/revoke actions on it.
-  if (result.success) {
-    const userRecord = await serviceRole
-      .from("user")
-      .select("email")
-      .eq("id", userId)
-      .single();
-    if (!userRecord.error && userRecord.data?.email) {
-      await serviceRole
-        .from("invite")
-        .update({ revokedAt: new Date().toISOString() })
-        .eq("email", userRecord.data.email)
-        .eq("companyId", companyId)
-        .is("revokedAt", null);
-    }
+  if (result.isOk()) {
+    await db
+      .updateTable("invite")
+      .set({ revokedAt: new Date().toISOString() })
+      .where("email", "=", user.email)
+      .where("companyId", "=", companyId)
+      .where("revokedAt", "is", null)
+      .execute();
   }
 
   return result;

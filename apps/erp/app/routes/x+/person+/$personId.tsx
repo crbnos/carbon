@@ -7,6 +7,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -41,9 +42,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.employeeSummary?.name, "Person");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "people.employees": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.People.Employees.View
+  );
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
@@ -74,9 +76,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "people.employees": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.People.Employees.Edit
+  );
   const { personId } = params;
   if (!personId) throw new Error("No person ID provided");
 

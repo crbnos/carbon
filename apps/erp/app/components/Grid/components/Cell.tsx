@@ -9,10 +9,10 @@ import { flexRender } from "@tanstack/react-table";
 import { memo, useState } from "react";
 import { LuPencil } from "react-icons/lu";
 import type { EditableTableCellComponent } from "~/components/Editable";
+import { getAccessorKey } from "~/components/Grid/utils";
 import { CellContent } from "~/components/Table/components/CellContent";
 import { getColumnLabel } from "~/components/Table/utils";
 import { useMovingCellRef } from "~/hooks";
-import { getAccessorKey } from "../utils";
 
 const logger = getLogger("erp", "cell");
 

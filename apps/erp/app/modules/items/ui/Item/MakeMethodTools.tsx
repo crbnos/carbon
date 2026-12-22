@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { ITEM_TYPE_PAGES, Permissions } from "@carbon/database/access";
 import { makeMethodStatus } from "@carbon/database/lifecycle";
 import { Number, SelectControlled, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -68,20 +68,21 @@ import { createPortalSlot } from "~/components/Layout/Mobile/slots";
 import { RecordAction } from "~/components/Layout/RecordHeader";
 import { Confirm } from "~/components/Modals";
 import { usePermissions, useUser } from "~/hooks";
-import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
 import {
   getMethodValidator,
+  itemPageGate,
   makeMethodVersionValidator
-} from "../../items.models";
-import type { ChangeNoticeForItem } from "../../items.service";
-import type { MakeMethod } from "../../types";
+} from "~/modules/items/items.models";
+import type { ChangeNoticeForItem } from "~/modules/items/items.service";
+import type { MakeMethod } from "~/modules/items/types";
 import {
   CreateChangeNoticeModal,
   ItemChangeNoticeLock,
   useItemOpenChangeNotices
-} from "../ChangeNotice";
-import { getPathToMakeMethod } from "../Methods/utils";
+} from "~/modules/items/ui/ChangeNotice";
+import { getPathToMakeMethod } from "~/modules/items/ui/Methods/utils";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import { getLinkToItemDetails } from "./ItemForm";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
 
@@ -132,7 +133,7 @@ const MakeMethodTools = ({
   const activeMethodModal = useDisclosure();
   const canCreateChangeNotice =
     (type === "Part" || type === "Tool") &&
-    permissions.has({ "parts.changeNotices": "Create" });
+    permissions.has(Permissions.Parts.ChangeNotices.Create);
   const itemLink = type && itemId ? getLinkToItemDetails(type, itemId) : null;
 
   // Version creation is locked while an open change notice owns this item
@@ -360,7 +361,7 @@ const MakeMethodTools = ({
                 );
               })}
             <DropdownMenuSeparator />
-            {permissions.has({ [ITEM_TYPE_PAGES[type]]: "Create" }) && (
+            {permissions.has(itemPageGate(type, "Create")) && (
               <ItemChangeNoticeLock
                 changeNotices={openChangeNotices}
                 isLocked={isChangeNoticeLocked}

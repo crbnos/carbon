@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -220,7 +221,7 @@ const WebhooksTable = memo((props: WebhooksTableProps) => {
         }}
         primaryAction={
           <HStack>
-            {permissions.has({ "settings.webhooks": "Edit" }) && (
+            {permissions.has(Permissions.Settings.Webhooks.Edit) && (
               <New
                 label={t`Webhook`}
                 to={`${path.to.newWebhook}?${params.toString()}`}

@@ -9,7 +9,11 @@ import type {
   WorkflowCatalog,
   WorkflowIssue
 } from "@carbon/ee/workflows";
-import { DATA_OPERATIONS, operationsFor } from "@carbon/ee/workflows";
+import {
+  DATA_OPERATIONS,
+  operationsFor,
+  pickableProperties
+} from "@carbon/ee/workflows";
 import {
   Button,
   IconButton,
@@ -22,12 +26,12 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
-import { useWorkflowCatalog } from "../../catalog";
-import { useDataOperationLabel } from "../../dataOperationLabels";
-import type { FieldContext } from "../../fields/types";
-import ClauseRow from "../ClauseRow";
-import { CombinatorToggle } from "../CombinatorToggle";
-import { Section } from "../layout";
+import { useWorkflowCatalog } from "~/modules/workflows/ui/Builder/catalog";
+import ClauseRow from "~/modules/workflows/ui/Builder/config/ClauseRow";
+import { CombinatorToggle } from "~/modules/workflows/ui/Builder/config/CombinatorToggle";
+import { Section } from "~/modules/workflows/ui/Builder/config/layout";
+import { useDataOperationLabel } from "~/modules/workflows/ui/Builder/dataOperationLabels";
+import type { FieldContext } from "~/modules/workflows/ui/Builder/fields/types";
 
 const newClause = (): Clause => ({
   left: {
@@ -54,8 +58,7 @@ function fieldChoicesFor(
   // catalog rather than the type. Offering only object fields left `pluck` over
   // a lookup's results validating but with nothing to choose.
   if (itemType?.kind === "entity") {
-    const entity = catalog.getEntity(itemType.of);
-    return Object.entries(entity?.properties ?? {}).map(([name, type]) => ({
+    return pickableProperties(catalog, itemType.of).map(([name, type]) => ({
       path: name,
       type
     }));

@@ -17,10 +17,11 @@ cd tests && pnpm exec vitest list integration/users/deactivate-user
 
 ## Rules no test proves yet
 
+- Every SCIM request and settings write needs the `SCIM` entitlement except `turnOffScimConnection`, so a downgraded company can turn SCIM off.
 - Turning off clears `tokenHash` and `tokenPreview` and keeps the connection, the SCIM people, the groups and the mappings (`turnOffScimConnection`). An IdP never forgets the ids Carbon gave it. `createScimConnection` resumes a turned-off row; `regenerateScimToken` never turns one on.
 - Every read and write goes through a `scimUser` row: an employee the IdP never provisioned is never listed or changed.
 - Unknown attributes are ignored, never refused: a refusal quarantines Entra's job. Okta custom apps send PUT for every update; Entra sends `op` capitalised, booleans as `"True"`, and one no-path `replace` with dotted keys.
-- Deactivation (`active` → false, or DELETE) calls `deactivateUser` (`@carbon/auth/users.server`). With no `userToCompany` row left, it signs the person out everywhere (`signUserAccessToken` with no `session_id`). DELETE also deletes the `scimUser` row, so the next GET answers 404.
+- Deactivation (`active` → false, or DELETE) calls `deactivateUser` (`@carbon/auth/users.server`). With no `userToCompany` row left, it signs the person out everywhere (`signUserToken`, which carries no `session_id`). DELETE also deletes the `scimUser` row, so the next GET answers 404.
 - `active` is stored after Carbon acts on it: when `deactivateUser` fails, the row stays active and the request answers 500, so the IdP retries. A failed sign-out is only logged.
 - Only a change of `active` moves membership, so a manual deactivation in Carbon sticks until the IdP deactivates and reactivates the person.
 - The sign-in email never changes from SCIM. The name is written to `user` only while the person belongs to no other company.
@@ -35,14 +36,14 @@ cd tests && pnpm exec vitest list integration/users/deactivate-user
 - The handlers: `users.server.ts`, `groups.server.ts`. Membership and types: `access.server.ts`. What they share: `shared.server.ts`.
 - Pure parts: `protocol.ts` (filters, PATCH, resource bodies, discovery), `mapping.ts` (`pickEmployeeType`, `planGroupMappingSave`).
 - The settings card: `connections.server.ts`, UI `ScimProvisioning.ee.tsx`, action `apps/erp/app/routes/x+/settings+/scim.tsx`.
-- Tables: `20261218081427_scim-provisioning.sql`.
+- Tables: `20261222143127_scim-provisioning.sql`.
 
 ## Domain terms
 
 - Connection — one `scimConnection` per company: the token hash and preview, the default employee type and location. Turned off means `tokenHash IS NULL`.
 - SCIM user — a `scimUser` row: the IdP's view of one person; its `id` is the SCIM resource id.
 - Mapped group — a `scimGroup` with an `employeeTypeId`. `priority` orders them; Save numbers them in steps of 10 (`planGroupMappingSave`).
-- Actor label — every SCIM write is audited as "SCIM": `labelAsScim` in a transaction, `getCarbonServiceRoleAs("SCIM")` for `deactivateUser`.
+- Actor label — every SCIM write is audited as "SCIM": `labelAsScim` in a transaction, `actorLabel: "SCIM"` for `deactivateUser`.
 
 ## Never
 
@@ -53,7 +54,7 @@ cd tests && pnpm exec vitest list integration/users/deactivate-user
 
 ## How it connects
 
-- @carbon/auth — `deactivateUser`, `deleteUserApiKeys`, `getCarbonServiceRoleAs`.
+- @carbon/auth — `deactivateUser` (which also deletes the person's API keys), `signUserToken`.
 - audit log — the actor label; see `.claude/rules/audit-log-system.md`.
 - backups — a restore brings SCIM back turned off, and a foreign restore or import loads no SCIM rows; see `packages/jobs/src/backups/AGENTS.md`.
 - users (erp) — the "SCIM" badge (`getScimManagedUserIds`), the no-permissions warning (`getEmployeeTypesWithoutPermissions`) and the owned-field locks.
@@ -67,7 +68,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/2026-10-30-scim-provisioning.md`, research `.ai/research/scim-provisioning.md`
 - User docs: `docs/content/docs/reference/scim-provisioning.mdx`
 
 ## Code outside this folder

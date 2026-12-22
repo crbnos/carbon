@@ -33,9 +33,9 @@ import ExchangeRate from "~/components/Form/ExchangeRate";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, useUser } from "~/hooks";
 import type { DimensionWithValues } from "~/modules/accounting/ui/JournalEntries/types";
+import type { reimbursementUpdateValidator } from "~/modules/invoicing/invoicing.models";
+import { reimbursementUpdateValidator as validator } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
-import type { reimbursementUpdateValidator } from "../../invoicing.models";
-import { reimbursementUpdateValidator as validator } from "../../invoicing.models";
 
 type ReimbursementEditFormProps = {
   reimbursementId: string;

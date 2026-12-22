@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,9 +17,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "production.pauseReasons": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Production.PauseReasons.View
+  );
 
   const { pauseReasonId } = params;
   if (!pauseReasonId) throw notFound("pauseReasonId not found");
@@ -42,9 +44,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api } = await authorize(request, {
-    "production.pauseReasons": "Edit"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Production.PauseReasons.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(pauseReasonValidator).validate(formData);

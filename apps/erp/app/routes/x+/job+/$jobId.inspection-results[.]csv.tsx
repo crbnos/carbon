@@ -7,6 +7,7 @@
 // page by page, so the file is never held in memory.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { encodeCsvTable } from "@carbon/files/csv";
 import { parseInspectionSpec } from "@carbon/utils/inspection-spec";
 import type { LoaderFunctionArgs } from "react-router";
@@ -29,9 +30,10 @@ const FIXED = [
 ];
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
   const { jobId } = params;
   if (!jobId) throw new Response("Not found", { status: 404 });
   const stepKey = new URL(request.url).searchParams.get("stepKey") || undefined;

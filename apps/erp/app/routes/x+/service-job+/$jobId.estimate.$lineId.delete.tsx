@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
@@ -14,7 +15,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { jobId, lineId } = input.params;
-  const { api } = await authorize(args.request, { "service.jobs": "Full" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Full);
   const result = await api.service.deleteServiceJobEstimateLine({
     serviceJobId: jobId,
     id: lineId

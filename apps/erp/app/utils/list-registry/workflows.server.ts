@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { WORKFLOW_RUN_LIST_EXPORT_VALUES } from "~/modules/workflows/ui/Runs/workflow-run-list-export";
 import { WORKFLOW_LIST_EXPORT_VALUES } from "~/modules/workflows/ui/workflow-list-export";
 import type { WorkflowLastRun } from "~/modules/workflows/workflows.service";
@@ -57,7 +58,7 @@ export async function withWorkflowListExtras<
 
 export const workflowsList = searchList({
   key: "workflows",
-  gate: { "workflows.workflows": "View" },
+  gate: Permissions.Workflows.Workflows.View,
   paging: WORKFLOWS_PAGING,
   service: getWorkflows,
   rows: withWorkflowListExtras,
@@ -85,7 +86,7 @@ async function withWorkflowRunRecordNames<
 
 export const workflowRunsList = searchList({
   key: "workflow-runs",
-  gate: { "workflows.runs": "View" },
+  gate: Permissions.Workflows.Runs.View,
   paging: WORKFLOW_RUNS_PAGING,
   service: getWorkflowRuns,
   rows: withWorkflowRunRecordNames,

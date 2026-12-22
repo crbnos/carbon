@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardContent,
@@ -23,7 +24,7 @@ import IssueStatus from "~/modules/quality/ui/Issue/IssueStatus";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "purchasing.returns": "View" });
+  const { api } = await authorize(request, Permissions.Purchasing.Returns.View);
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

@@ -6,6 +6,7 @@
 // read refused by PostgREST.
 
 import "~/modules/carbon.server";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -41,11 +42,10 @@ test("fails the page instead of showing no open invoices when the count read fai
     { module: "Invoicing", page: "invoicing.purchaseInvoices", level: "View" }
   ]);
 
-  const thrown = await loader({
-    request: new Request("http://localhost/x/purchasing", { headers }),
-    params: {},
-    context: {}
-  } as never).catch((response: unknown) => response);
+  const thrown = await callRoute(
+    loader,
+    new Request("http://localhost/x/purchasing", { headers })
+  ).catch((response: unknown) => response);
 
   if (!(thrown instanceof Response)) throw thrown;
   expect({ status: thrown.status, text: await thrown.text() }).toEqual({

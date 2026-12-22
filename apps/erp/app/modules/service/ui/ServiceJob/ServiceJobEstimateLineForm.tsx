@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -38,9 +39,9 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
+import { serviceJobEstimateLineValidator } from "~/modules/service/service.models";
 import type { MethodItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { serviceJobEstimateLineValidator } from "../../service.models";
 import { useItemSalePrice } from "./useItemSalePrice";
 
 type ServiceJobEstimateLineFormProps = {
@@ -75,7 +76,8 @@ const ServiceJobEstimateLineForm = ({
   const getSalePrice = useItemSalePrice();
 
   const isEditing = !!initialValues.id;
-  const isDisabled = isLocked || !permissions.has({ "service.jobs": "Edit" });
+  const isDisabled =
+    isLocked || !permissions.has(Permissions.Service.Jobs.Edit);
 
   const [lineType, setLineType] = useState<LineType>(
     isEditing && initialValues.itemId ? "Item" : "Labor"

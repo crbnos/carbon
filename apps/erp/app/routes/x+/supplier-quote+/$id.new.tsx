@@ -6,6 +6,7 @@ import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -15,7 +16,7 @@ import {
 } from "~/modules/purchasing/purchasing.models";
 import {
   getSupplierQuote,
-  upsertSupplierQuoteLine
+  insertSupplierQuoteLine
 } from "~/modules/purchasing/purchasing.service";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { setCustomFields } from "~/utils/form";
@@ -24,16 +25,18 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "purchasing.supplierQuotes": "Create"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.Create
+  );
 
   const { id: supplierQuoteId } = params;
   if (!supplierQuoteId) throw new Error("Could not find supplierQuoteId");
 
-  const { client: viewClient } = await authorize(request, {
-    "purchasing.supplierQuotes": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.View
+  );
   const quote = await getSupplierQuote(viewClient, supplierQuoteId);
   await requireUnlocked({
     request,
@@ -67,12 +70,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
       : null
   ]);
 
-  const createQuotationLine = await upsertSupplierQuoteLine(serviceRole, {
+  const createQuotationLine = await insertSupplierQuoteLine(serviceRole, {
     ...d,
     supplierQuoteId,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (createQuotationLine.error) {

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -271,7 +272,7 @@ const RiskRegistersTable = memo((props: RiskRegistersTableProps) => {
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
-          disabled={!permissions.has({ "quality.risks": "Full" })}
+          disabled={!permissions.has(Permissions.Quality.Risks.Full)}
           onClick={() => onDelete(row)}
         >
           <MenuIcon icon={<LuTrash />} />
@@ -291,7 +292,7 @@ const RiskRegistersTable = memo((props: RiskRegistersTableProps) => {
         columns={columns}
         count={count ?? 0}
         primaryAction={
-          permissions.has({ "quality.risks": "Create" }) && (
+          permissions.has(Permissions.Quality.Risks.Create) && (
             <New label={t`Risk`} to={`new?${params.toString()}`} />
           )
         }

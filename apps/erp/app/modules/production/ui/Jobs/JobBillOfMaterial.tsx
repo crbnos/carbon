@@ -4,6 +4,7 @@
 
 "use client";
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { needsPullFrom } from "@carbon/database/strict-backflush";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -88,18 +89,18 @@ import {
   MaterialRowDetails,
   MaterialRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import type { jobOperationValidator } from "~/modules/production/production.models";
+import {
+  jobMaterialValidator,
+  jobMaterialValidatorForReleasedJob
+} from "~/modules/production/production.models";
+import type { Job } from "~/modules/production/types";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import type { action as updateMaterialAction } from "~/routes/x+/job+/methods+/$jobId.material.$id";
 import type { action as createMaterialAction } from "~/routes/x+/job+/methods+/$jobId.material.new";
 import type { Item as ItemType } from "~/stores";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { jobOperationValidator } from "../../production.models";
-import {
-  jobMaterialValidator,
-  jobMaterialValidatorForReleasedJob
-} from "../../production.models";
-import type { Job } from "../../types";
 
 type Material = z.infer<typeof jobMaterialValidator> & {
   requiresBatchTracking: boolean;
@@ -325,10 +326,11 @@ const JobBillOfMaterial = ({
     jobData?.job?.status ?? ""
   );
   const isReadOnly =
-    isDisabled || !permissions.has({ "production.jobs": "Edit" });
+    isDisabled || !permissions.has(Permissions.Production.Jobs.Edit);
 
   const onToggleItem = (id: string) => {
-    if (!permissions.has({ "production.jobs": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Production.Jobs.Edit) || isDisabled)
+      return;
     setCheckedState((prev) => ({
       ...prev,
       [id]: !prev[id]
@@ -336,7 +338,8 @@ const JobBillOfMaterial = ({
   };
 
   const onAddItem = () => {
-    if (!permissions.has({ "production.jobs": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Production.Jobs.Edit) || isDisabled)
+      return;
     const materialId = nanoid();
     setSelectedItemId(materialId);
     setSearchParams({ materialId: materialId });
@@ -367,7 +370,8 @@ const JobBillOfMaterial = ({
   // One request for every saved row, so "Delete Selected" removes the checked
   // rows together rather than racing one fetcher submit per row.
   const onRemoveItems = (ids: string[]) => {
-    if (!permissions.has({ "production.jobs": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Production.Jobs.Edit) || isDisabled)
+      return;
 
     const without = <T,>(state: Record<string, T>) =>
       Object.fromEntries(
@@ -401,7 +405,8 @@ const JobBillOfMaterial = ({
   );
 
   const onReorder = (items: ItemWithData[]) => {
-    if (!permissions.has({ "production.jobs": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Production.Jobs.Edit) || isDisabled)
+      return;
 
     const newOrderState = items.reduce<OrderState>((acc, item, index) => {
       acc[item.id] = index + 1;
@@ -562,7 +567,7 @@ const JobBillOfMaterial = ({
               ref={addItemButtonRef}
               variant="secondary"
               isDisabled={
-                isDisabled || !permissions.has({ "production.jobs": "Edit" })
+                isDisabled || !permissions.has(Permissions.Production.Jobs.Edit)
               }
               onClick={onAddItem}
             >
@@ -592,7 +597,7 @@ const JobBillOfMaterial = ({
                     variant="secondary"
                     isDisabled={
                       isDisabled ||
-                      !permissions.has({ "production.jobs": "Edit" })
+                      !permissions.has(Permissions.Production.Jobs.Edit)
                     }
                     onClick={onAddItem}
                   >

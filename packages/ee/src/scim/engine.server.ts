@@ -3,18 +3,18 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 /**
- * The SCIM 2.0 server behind `/scim/v2` (spec:
- * `.ai/specs/2026-10-30-scim-provisioning.md`): the token names the company,
- * then the entitlement lock (`requireEntitlement(…, "SCIM")`) runs inside
+ * The SCIM 2.0 server behind `/scim/v2`: the token names the company, then
+ * the entitlement lock (`requireEntitlement(…, "SCIM")`) runs inside
  * commercial code on every request. The ERP route only hands the request over.
  */
 
 import { hashApiKey } from "@carbon/auth/auth.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { getAppUrl } from "@carbon/env";
+import { EntitlementError } from "@carbon/errors";
 import { Ratelimit, redis } from "@carbon/kv";
 import { type Kysely, sql } from "kysely";
-import { EntitlementError, requireEntitlement } from "../entitlements.server";
+import { requireEntitlement } from "../entitlements.server";
 import {
   createGroup,
   deleteGroup,
@@ -124,7 +124,7 @@ async function handleForCompany(
   connection: ScimConnectionRow
 ): Promise<Response> {
   try {
-    await requireEntitlement(deps.serviceRole, connection.companyId, "SCIM");
+    await requireEntitlement(connection.companyId, "SCIM");
   } catch (err) {
     if (err instanceof EntitlementError) {
       return scimError(

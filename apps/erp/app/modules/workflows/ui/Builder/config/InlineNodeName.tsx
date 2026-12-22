@@ -6,7 +6,7 @@ import { slugifyNodeName } from "@carbon/ee/workflows";
 import { useLingui } from "@lingui/react/macro";
 import { useRef, useState } from "react";
 import { LuPencil } from "react-icons/lu";
-import { nodeNameLabel } from "../labelKeys";
+import { nodeNameLabel } from "~/modules/workflows/ui/Builder/labelKeys";
 
 type Props = {
   name: string;

@@ -9,7 +9,7 @@ import {
   type LineageNode,
   pointAlongPolyline,
   smoothStepPolyline
-} from "../utils";
+} from "~/modules/inventory/ui/Traceability/utils";
 import { resolveEdgeLabelPositions } from "./core";
 
 const node = (id: string, x: number, y: number): LineageNode =>

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { contractDurationOf } from "../../sales.models";
+import { contractDurationOf } from "~/modules/sales/sales.models";
 import ContractAmendments from "./ContractAmendments";
 import ContractAmendModal from "./ContractAmendModal";
 import ContractBillTo, { ContractRevenueMigration } from "./ContractBillTo";

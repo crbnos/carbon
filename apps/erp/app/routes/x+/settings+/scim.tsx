@@ -6,7 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
+import { Permissions } from "@carbon/database/access";
 import {
   createScimConnection,
   regenerateScimToken,
@@ -14,6 +14,7 @@ import {
   turnOffScimConnection,
   updateScimConnection
 } from "@carbon/ee/scim.server";
+import { EntitlementError } from "@carbon/errors";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
@@ -35,9 +36,10 @@ export async function loader() {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "settings.security": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.Security.Edit
+  );
 
   const formData = await request.formData();
   const intent = formData.get("intent");
@@ -66,9 +68,9 @@ export async function action({ request }: ActionFunctionArgs) {
           input
         );
         if (!created.data) {
-          return refuse(created.error ?? "Failed to set up SCIM");
+          return await refuse(created.error ?? "Failed to set up SCIM");
         }
-        return reply(success("SCIM provisioning is set up"), {
+        return await reply(success("SCIM provisioning is set up"), {
           token: created.data.token
         });
       }
@@ -78,8 +80,8 @@ export async function action({ request }: ActionFunctionArgs) {
         getDatabaseClient(),
         input
       );
-      if (updated.error) return refuse(updated.error);
-      return reply(success("SCIM provisioning saved"));
+      if (updated.error) return await refuse(updated.error);
+      return await reply(success("SCIM provisioning saved"));
     }
 
     if (intent === "regenerate") {
@@ -88,11 +90,11 @@ export async function action({ request }: ActionFunctionArgs) {
         userId
       });
       if (!regenerated.data) {
-        return refuse(
+        return await refuse(
           regenerated.error ?? "Failed to regenerate the SCIM token"
         );
       }
-      return reply(
+      return await reply(
         success("New SCIM token made. The old token no longer works."),
         { token: regenerated.data.token }
       );
@@ -109,8 +111,8 @@ export async function action({ request }: ActionFunctionArgs) {
         getDatabaseClient(),
         { ...validation.data, companyId, userId }
       );
-      if (saved.error) return refuse(saved.error, { success: false });
-      return reply(success("Group mappings saved"), { success: true });
+      if (saved.error) return await refuse(saved.error, { success: false });
+      return await reply(success("Group mappings saved"), { success: true });
     }
 
     if (intent === "delete") {
@@ -118,7 +120,7 @@ export async function action({ request }: ActionFunctionArgs) {
         companyId,
         userId
       });
-      if (turnedOff.error) return refuse(turnedOff.error);
+      if (turnedOff.error) return await refuse(turnedOff.error);
       throw redirect(
         path.to.security,
         await flash(request, success("SCIM provisioning is turned off"))
@@ -126,7 +128,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
   } catch (err) {
     if (err instanceof EntitlementError) {
-      return refuse("SCIM provisioning requires the Business plan");
+      return await refuse("SCIM provisioning requires the Business plan");
     }
     if (err instanceof Response) throw err;
     logger.error("SCIM settings action failed", {
@@ -134,8 +136,8 @@ export async function action({ request }: ActionFunctionArgs) {
       intent,
       error: err
     });
-    return refuse("Failed to save SCIM provisioning");
+    return await refuse("Failed to save SCIM provisioning");
   }
 
-  return refuse("Unknown intent");
+  return await refuse("Unknown intent");
 }

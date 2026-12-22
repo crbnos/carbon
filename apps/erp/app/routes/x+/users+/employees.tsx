@@ -4,6 +4,7 @@
 
 import { error } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
+import { hasScrapApprovalRules } from "@carbon/ee/approvals/scrap.server";
 import { getScimManagedUserIds } from "@carbon/ee/scim.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
@@ -30,14 +31,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
     bypassRls: true,
     // The invites and the MFA users cover the whole company, so page 1 has them.
     firstPage: async ({ api, client, companyId }) => {
-      const [employeeTypes, invites, mfaUsers, scimManaged] = await Promise.all(
-        [
+      const [employeeTypes, invites, mfaUsers, scrapApproverPins, scimManaged] =
+        await Promise.all([
           api.users.getEmployeeTypes({}),
           api.users.getUnrevokedInviteEmails({}),
           api.users.getUsersWithVerifiedMfa({}),
+          // Scrap approvers sign with a console PIN, console mode on or off.
+          hasScrapApprovalRules(client, companyId).catch((err) => {
+            logger.error("Failed to read scrap approval rules", {
+              error: err,
+              companyId
+            });
+            return false;
+          }),
           getScimManagedUserIds(client, companyId)
-        ]
-      );
+        ]);
       if (scimManaged.error) {
         logger.error("Failed to load the people SCIM manages", {
           error: scimManaged.error,
@@ -65,6 +73,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       return {
         employeeTypes: employeeTypes.data?.rows ?? [],
         unrevokedInviteEmails: invites.data?.map((i) => i.email) ?? [],
+        scrapApproverPins,
         // Surfaced rather than swallowed: a missing/stale RPC (e.g. PostgREST's
         // schema cache not yet reloaded after the migration) otherwise looks
         // exactly like "nobody has 2FA", which is a silently wrong answer.
@@ -88,7 +97,8 @@ export default function UsersEmployeesRoute() {
     employeeTypes,
     unrevokedInviteEmails,
     mfaEnrolledUserIds,
-    scimManagedUserIds
+    scimManagedUserIds,
+    scrapApproverPins
   } = useLoaderData<typeof loader>();
 
   return (
@@ -101,6 +111,7 @@ export default function UsersEmployeesRoute() {
         unrevokedInviteEmails={unrevokedInviteEmails}
         mfaEnrolledUserIds={mfaEnrolledUserIds}
         scimManagedUserIds={scimManagedUserIds}
+        scrapApproverPins={scrapApproverPins}
       />
       <RecordOutlet />
     </VStack>

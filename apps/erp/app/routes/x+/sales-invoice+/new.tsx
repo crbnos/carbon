@@ -7,6 +7,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -36,9 +37,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // Writes on GET: a link on another site must not trigger it.
   rejectCrossSiteNavigation(request);
   // we don't use the client here -- if they have this permission, we'll upgrade to a service role if needed
-  const { companyId, userId } = await authorize(request, {
-    "invoicing.salesInvoices": "Create"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.Create
+  );
 
   const url = new URL(request.url);
   const sourceDocument = url.searchParams.get("sourceDocument") ?? undefined;
@@ -99,9 +101,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api } = await authorize(request, {
-    "invoicing.salesInvoices": "Create"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(salesInvoiceValidator).validate(formData);
@@ -117,7 +120,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const result = await api.invoicing.insertSalesInvoice({
     ...d,
     invoiceId: d.invoiceId || undefined,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (result.error || !result.data) {

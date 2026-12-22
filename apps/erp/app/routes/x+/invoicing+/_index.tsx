@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import {
+  anyOf,
+  holdsGate,
+  pagesOf,
+  Permissions
+} from "@carbon/database/access";
 import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
@@ -66,17 +71,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const can = {
     receivables: holdsGate(
       permissions,
-      { "invoicing.receivables": "View" },
+      Permissions.Invoicing.Receivables.View,
       companyId
     ),
     payables: holdsGate(
       permissions,
-      { "invoicing.payables": "View" },
+      Permissions.Invoicing.Payables.View,
       companyId
     ),
     payments: holdsGate(
       permissions,
-      { "invoicing.payments": "View" },
+      Permissions.Invoicing.Payments.View,
       companyId
     )
   };

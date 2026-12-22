@@ -8,6 +8,7 @@ import { serialNumberTimings } from "@carbon/database/serial-number-timing";
 import { stepOrderPolicies } from "@carbon/database/step-order-policy";
 import {
   blockSchema,
+  DEFAULT_DOCUMENT_SETTINGS,
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
@@ -15,6 +16,7 @@ import {
   themeSchema
 } from "@carbon/documents/template";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import { MOUNT_ENTITY_TYPES } from "@carbon/ee/mount";
 import { isValidTimeZone } from "@carbon/utils/geo";
 import { labelSizes } from "@carbon/utils/labels";
 import type { ThemeName } from "@carbon/utils/themes";
@@ -24,7 +26,7 @@ import { zfd } from "zod-form-data";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
 import { DataType } from "~/modules/shared/types";
-import { grantsField } from "~/modules/users/users.models";
+import { accessVersionField, grantsField } from "~/modules/users/users.models";
 
 export const modulesType = [
   "Accounting",
@@ -79,6 +81,7 @@ export const apiKeyValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
   grants: grantsField,
+  expectedVersion: zfd.text(accessVersionField),
   /** Requests per minute. Saved on a single-tenant deployment only. */
   rateLimit: zfd.numeric(
     z
@@ -556,8 +559,8 @@ export const shelfLifeSettingsValidator = z.object({
     .default("AllInputs"),
   // What happens when an operator tries to consume an expired tracked
   // entity. 'Warn' lets it through with a banner; 'Block' rejects;
-  // 'BlockWithOverride' rejects unless the caller has inventory:update
-  // and supplies an override reason that gets audit-logged.
+  // 'BlockWithOverride' rejects unless the operator enters a reason. The
+  // reason is saved on the batch's history.
   expiredEntityPolicy: z.enum(expiredEntityPolicies).default("Block")
 });
 
@@ -917,8 +920,8 @@ export const accountMappingAiSuggestValidator = z.object({
  * never syncs per POSTING_POLICY); `sourceTypeConfigs` is a repeated hidden
  * field of "<sourceType>|<granularity>" carrying each non-Manual
  * journal-represented type's granularity; `familyAr`/`familyAp` are the
- * AR/AP representation modes ("journals" is schema-valid but UI-gated until
- * the spec's Phase 4 ships).
+ * AR/AP representation modes ("journals" is schema-valid but UI-gated: it has
+ * not shipped).
  */
 export const postingSyncSettingsValidator = z.object({
   intent: z.literal("update-posting-settings"),
@@ -948,6 +951,22 @@ export const postingSyncSettingsValidator = z.object({
 export const syncEnabledValidator = z.object({
   intent: z.literal("update-sync-enabled"),
   syncEnabled: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+/** Turns Send NCs to Mount on or off; the switch saves as soon as it flips. */
+export const mountNcSyncValidator = z.object({
+  intent: z.literal("update-mount-nc-sync"),
+  ncSync: z.enum(["true", "false"]).transform((value) => value === "true")
+});
+
+/**
+ * Turns Mount push on change on or off for one entity type (the switch beside
+ * its Push action in the integration drawer).
+ */
+export const mountPushOnChangeValidator = z.object({
+  intent: z.literal("update-mount-push-on-change"),
+  entityType: z.enum(MOUNT_ENTITY_TYPES),
+  pushOnChange: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
 /**
@@ -1167,6 +1186,28 @@ export const documentTemplateValidator = zfd.formData({
     sectionConfigSchema,
     "Invalid header config"
   ).optional()
+});
+
+/**
+ * The draft a template preview prints. Settings or a header config that do not
+ * match their schema print the defaults: the preview must keep drawing while
+ * the editor's draft is mid-change. Text that is not JSON is refused.
+ */
+export const documentTemplatePreviewValidator = zfd.formData({
+  blocks: jsonField(z.array(blockSchema), "Invalid document template blocks"),
+  theme: jsonField(themeSchema, "Invalid document theme"),
+  settings: jsonField(
+    documentSettingsSchema.catch(() => ({ ...DEFAULT_DOCUMENT_SETTINGS })),
+    "Invalid document settings"
+  ),
+  headerSectionId: zfd.text(z.string().optional()),
+  footerSectionId: zfd.text(z.string().optional()),
+  headerConfig: jsonField(
+    sectionConfigSchema.catch(() => ({})),
+    "Invalid header config"
+  ).optional(),
+  previewId: zfd.text(z.string().optional()),
+  labelSizeId: zfd.text(z.string().optional())
 });
 
 /** One document's draft as the editor holds it; the server keeps only what differs. */

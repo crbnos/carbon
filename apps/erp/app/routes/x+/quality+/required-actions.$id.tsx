@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -19,7 +20,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) throw new Error("Required action ID is required");
 
-  const { api } = await authorize(request, { "quality.actionTypes": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Quality.ActionTypes.View
+  );
 
   const result = await api.quality.getRequiredAction({ requiredActionId: id });
   if (!result.data) {
@@ -37,9 +41,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { id } = params;
   if (!id) throw new Error("Required action ID is required");
 
-  const { client, userId } = await authorize(request, {
-    "quality.actionTypes": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Quality.ActionTypes.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(requiredActionValidator).validate(

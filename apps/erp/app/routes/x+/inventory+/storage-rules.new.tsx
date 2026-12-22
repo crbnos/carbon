@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { upsertEnforcementRule } from "@carbon/ee/rules.server";
 import { validationError, validator } from "@carbon/form";
@@ -21,7 +22,7 @@ const isTargetType = (value: string | null): value is TargetType =>
   value === "item" || value === "workCenter";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "inventory.storageRules": "Create" });
+  await authorize(request, Permissions.Inventory.StorageRules.Create);
   const url = new URL(request.url);
   const raw = url.searchParams.get("targetType");
   return { targetType: isTargetType(raw) ? raw : ("item" as TargetType) };
@@ -29,13 +30,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "inventory.storageRules": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Inventory.StorageRules.Create
+  );
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "STORAGE_RULES",
     redirectTo: path.to.storageRules

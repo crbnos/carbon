@@ -5,6 +5,7 @@
 import { error, notFound, useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { Button, Heading } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
@@ -28,9 +29,10 @@ import { getUserDefaults } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "inventory.quantities": "View"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Inventory.Quantities.View
+  );
 
   const { itemId } = params;
   if (!itemId) throw notFound("itemId not found");

@@ -40,7 +40,9 @@ const RAMP_SETTINGS_PATHS = [
   "pullBills",
   "pullReimbursements",
   "pushPurchaseOrders",
-  "pushInvoices"
+  "pushInvoices",
+  "codeBillsFromInvoice",
+  "billDefaultCoding"
 ] as const;
 
 type RampSettingsPath = (typeof RAMP_SETTINGS_PATHS)[number];
@@ -103,8 +105,7 @@ export type RampOAuthConnection = {
   grantedScopes?: string[];
   /**
    * Which system holds Ramp's accounting connection. UNDEFINED means unknown,
-   * not absent — Carbon may be unable to read it at all (see the open question
-   * in `.ai/plans/implemented/2026-09-23-spend-push-only-mode.md`).
+   * not absent — Carbon may be unable to read it at all.
    */
   accountingConnectionProvider?: string;
 };
@@ -342,6 +343,9 @@ const RAMP_ENVIRONMENT_STATE = {
     // The entity filter names an entity of the old environment; convergence
     // refuses an id the new one does not have.
     "entityId",
+    // Names an option of the old environment's accounting fields. Ramp
+    // refuses a whole bill that selects an option it does not know.
+    "billDefaultCoding",
     "cursors",
     "accountingConnectionProvider",
     "grantedScopes"

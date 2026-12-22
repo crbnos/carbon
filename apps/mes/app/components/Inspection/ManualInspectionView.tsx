@@ -27,7 +27,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuCheck, LuScan, LuX } from "react-icons/lu";
 import { useSearchParams } from "react-router";
-import { useQueueTitles } from "#/components/AppSidebar";
+import {
+  ScrapApprovalStep,
+  useScrapApproval
+} from "#/components/JobOperation/components/ScrapApproval";
 import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import type {
@@ -37,7 +40,12 @@ import type {
   InspectionSamplingPlan,
   InspectionTrackedEntity
 } from "#/services/types";
-import { OriginInput, readOrigin, useOrigin } from "#/utils/origin";
+import {
+  OriginInput,
+  readOrigin,
+  useOrigin,
+  useQueueBack
+} from "#/utils/origin";
 import { path } from "#/utils/path";
 import {
   InspectionLotBody,
@@ -95,15 +103,13 @@ export function ManualInspectionView({
   const bottomBarRef = useMesBottomBar();
   const { t } = useLingui();
   const { isPhone } = useViewport();
-  const titles = useQueueTitles();
 
   // Back returns to the page the lot was opened from, else the Inspections
   // queue (not Schedule, the default of an operation).
   const [searchParams] = useSearchParams();
   const origin = useOrigin();
-  const back = readOrigin(searchParams)
-    ? origin
-    : { to: path.to.inspections, label: titles.inspections };
+  const inspections = useQueueBack("inspections");
+  const back = readOrigin(searchParams) ? origin : inspections;
 
   const isSerial = inspection.item?.itemTrackingType === "Serial";
 
@@ -396,7 +402,14 @@ function VerdictBody({
   const [reason, setReason] = useState("");
   // As the ERP's Reject Lot: an NCR for MRB disposition unless turned off.
   const [createNcr, setCreateNcr] = useState(true);
-  const fetcher = useAction<{}>({});
+  // A scrap approval rule answers an untracked lot's Reject with the
+  // approvers; the modal stays open for the approver's PIN.
+  const approval = useScrapApproval();
+  const fetcher = useAction<{}>({
+    onSettled: (data) => {
+      approval.settle(data);
+    }
+  });
   const busy = fetcher.state !== "idle";
   const missingReason = requireReason && reason.trim().length === 0;
 
@@ -452,6 +465,9 @@ function VerdictBody({
               ) : null}
             </label>
           ) : null}
+          {decision === "Reject" ? (
+            <ScrapApprovalStep approval={approval} isSubmitting={busy} />
+          ) : null}
         </VStack>
       </ModalBody>
       <ModalFooter>
@@ -464,10 +480,12 @@ function VerdictBody({
           type="submit"
           variant={decision === "Reject" ? "destructive" : "primary"}
           isLoading={busy}
-          isDisabled={busy || missingReason}
+          isDisabled={busy || missingReason || approval.isIncomplete}
         >
           {decision === "Accept" ? (
             <Trans>Accept</Trans>
+          ) : approval.prompt ? (
+            <Trans>Approve and Reject Lot</Trans>
           ) : (
             <Trans>Reject</Trans>
           )}

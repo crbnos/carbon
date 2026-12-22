@@ -11,6 +11,7 @@ import { updateSubscriptionQuantityForCompany } from "@carbon/stripe/stripe.serv
 import { Edition } from "@carbon/utils/types";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
+import { getJobDatabaseClient } from "../../../db";
 import { sendCompanyEmail } from "../../../email/company-email";
 import {
   type AdminOutcome,
@@ -101,20 +102,24 @@ export const userAdminFunction = inngest.createFunction(
                 "The invite was sent again or accepted after the revoke: nothing deactivated"
             };
           }
-          const deactivated = await deactivateUser(
-            serviceRole,
-            payload.id,
-            payload.companyId,
-            payload.actorId,
-            payload.ip
-          );
-          if (!deactivated.success) {
-            return { outcome: "failed", message: deactivated.message };
+          const deactivated = await deactivateUser(getJobDatabaseClient(), {
+            userId: payload.id,
+            companyId: payload.companyId,
+            actorId: payload.actorId,
+            ip: payload.ip
+          });
+          if (deactivated.isErr()) {
+            const { error } = deactivated;
+            // The last active Admin stays: a refusal, not a failure to retry.
+            return {
+              outcome: error.category === "internal" ? "failed" : "skipped",
+              message: error.message
+            };
           }
           if (CarbonEdition === Edition.Cloud) {
             await updateSubscriptionQuantityForCompany(payload.companyId);
           }
-          return { outcome: "done", message: deactivated.message };
+          return { outcome: "done", message: deactivated.value.message };
         }
       );
     }

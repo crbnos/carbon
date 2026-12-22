@@ -45,6 +45,21 @@ describe("routeGateNamesPage", () => {
     ).toEqual([]);
   });
 
+  it("reads a Permissions entry as the page it names", () => {
+    expect(
+      scanRoute(
+        "inventory+/receipts.tsx",
+        gated(`{ ...Permissions.Inventory.Receipts.View }`)
+      )
+    ).toEqual([]);
+    expect(
+      scanRoute(
+        "resources+/work-centers.new.tsx",
+        gated(`Permissions.Inventory.StorageRules.Create`)
+      )[0]?.message
+    ).toContain("names inventory.storageRules");
+  });
+
   it("flags a gate on another page", () => {
     const [violation, ...rest] = scanRoute(
       "resources+/work-centers.new.tsx",

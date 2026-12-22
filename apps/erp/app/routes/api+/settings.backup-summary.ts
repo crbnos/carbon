@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoaderFunctionArgs } from "react-router";
 import { canManageBackups } from "~/modules/settings/settings.service";
@@ -33,9 +34,9 @@ async function countEntity(
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, email } = await authorize(
     request,
-    { "settings.backups": "View" }
+    Permissions.Settings.Backups.View
   );
-  if (!(await canManageBackups(client, companyId, email)))
+  if (!(await canManageBackups(companyId, email)))
     throw new Response("Not found", { status: 404 });
 
   // Keys and counts only — the popover owns the labels (msg descriptors it

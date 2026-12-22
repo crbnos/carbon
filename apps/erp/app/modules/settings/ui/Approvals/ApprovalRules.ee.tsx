@@ -2,9 +2,11 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import {
   type ApprovalRule,
-  approvalDocumentTypesWithAmounts
+  approvalDocumentTypesWithAmounts,
+  tierCeilings
 } from "@carbon/ee/approvals";
 import {
   Button,
@@ -32,6 +34,7 @@ type ApprovalRulesProps = {
   supplierRules: ApprovalRule[];
   changeOrderRules: ApprovalRule[];
   changeRequestRules?: ApprovalRule[];
+  scrapRules: ApprovalRule[];
 };
 
 const ApprovalRules = memo(
@@ -40,19 +43,17 @@ const ApprovalRules = memo(
     qdRules,
     supplierRules,
     changeOrderRules,
-    changeRequestRules = []
+    changeRequestRules = [],
+    scrapRules
   }: ApprovalRulesProps) => {
     const permissions = usePermissions();
-    const canCreate = permissions.has({ "settings.approvalRules": "Edit" });
+    const canCreate = permissions.has(Permissions.Settings.ApprovalRules.Edit);
 
-    // A rule's ceiling is the next-higher tier's minimum (null for the top tier).
-    const nextTierFloor = useMemo(() => {
-      const floors = Array.from(
-        new Set(poRules.map((r) => r.lowerBoundAmount ?? 0))
-      ).sort((a, b) => a - b);
-      return (lowerBoundAmount: number): number | null =>
-        floors.find((f) => f > lowerBoundAmount) ?? null;
-    }, [poRules]);
+    const nextTierFloor = useMemo(() => tierCeilings(poRules), [poRules]);
+    const nextScrapTierFloor = useMemo(
+      () => tierCeilings(scrapRules),
+      [scrapRules]
+    );
 
     return (
       <ScrollArea className="h-full w-full">
@@ -272,6 +273,51 @@ const ApprovalRules = memo(
                           key={rule.id}
                           rule={rule}
                           documentType="projectChangeRequest"
+                        />
+                      ))}
+                  </VStack>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between max-md:flex-col max-md:items-start max-md:gap-3">
+                  <div>
+                    <CardTitle className="text-lg">
+                      <Trans>Scrap</Trans>
+                    </CardTitle>
+                    <CardDescription className="text-sm">
+                      <Trans>
+                        Require an approver's PIN on the shop floor before scrap
+                        at or above an estimated material value is recorded
+                      </Trans>
+                    </CardDescription>
+                  </div>
+                  {canCreate && (
+                    <Button variant="primary" leftIcon={<LuPlus />} asChild>
+                      <Link to={path.to.newApprovalRule("scrap")}>
+                        <Trans>New Rule</Trans>
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {scrapRules.length === 0 ? (
+                  <Empty className="my-4" />
+                ) : (
+                  <VStack spacing={3} className="items-stretch">
+                    {scrapRules
+                      .filter((r) => r.id)
+                      .map((rule) => (
+                        <ApprovalRuleCard
+                          key={rule.id}
+                          rule={rule}
+                          documentType="scrap"
+                          upperBound={nextScrapTierFloor(
+                            rule.lowerBoundAmount ?? 0
+                          )}
                         />
                       ))}
                   </VStack>

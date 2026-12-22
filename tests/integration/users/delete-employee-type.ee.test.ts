@@ -8,6 +8,7 @@
 // delete that removes nothing says so instead of reporting success.
 
 import { deleteEmployeeType } from "@carbon/ee/permissions.server";
+import { NotFoundError, ValidationError } from "@carbon/errors";
 import type { Company } from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
@@ -60,11 +61,10 @@ describe("deleteEmployeeType", () => {
     });
 
     expect(result).toEqual({
-      error: {
-        code: "validation",
+      error: new ValidationError({
         message:
           "Move these people to another employee type first: Pat Gone (Inactive)."
-      }
+      })
     });
   });
 
@@ -84,11 +84,10 @@ describe("deleteEmployeeType", () => {
     });
 
     expect(result).toEqual({
-      error: {
-        code: "validation",
+      error: new ValidationError({
         message:
           "Move these people to another employee type first: Pat A, Pat B, Pat C, Pat D, Pat E and 1 more."
-      }
+      })
     });
   });
 
@@ -117,11 +116,10 @@ describe("deleteEmployeeType", () => {
     });
 
     expect(result).toEqual({
-      error: {
-        code: "validation",
+      error: new ValidationError({
         message:
           "SCIM provisioning gives new people this employee type. Choose another default type in SCIM settings first."
-      }
+      })
     });
   });
 
@@ -156,7 +154,7 @@ describe("deleteEmployeeType", () => {
       expect(
         await deleteEmployeeType(client, { companyId: company.companyId, id })
       ).toEqual({
-        error: { code: "notFound", message: "Employee type not found" }
+        error: new NotFoundError({ message: "Employee type not found" })
       });
     }
     const left = await company.db

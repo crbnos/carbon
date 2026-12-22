@@ -2,11 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Import a chart of accounts (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md)
-// from two CSVs: the customer's chart, and the default accounts template
-// filled with their account numbers. Both are required. `plan` shows what the
-// files would do; `apply` runs the same plan in one transaction through the
-// apply-account-import server function.
+// Import a chart of accounts from two CSVs: the customer's chart, and the
+// default accounts template filled with their account numbers. Both are
+// required. `plan` shows what the files would do; `apply` runs the same plan in
+// one transaction through the apply-account-import server function.
 
 import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";

@@ -6,24 +6,22 @@ import "server-only";
 import { type Highlighter, createHighlighter } from "shiki";
 
 // One highlighter per build worker, reused across every endpoint.
-let highlighterPromise: Promise<Highlighter> | null = null;
+let highlighterPromise: Promise<Highlighter> | undefined;
 function getHighlighter() {
-  if (!highlighterPromise) {
-    highlighterPromise = createHighlighter({
-      themes: ["github-dark-default"],
-      langs: [
-        "bash",
-        "javascript",
-        "python",
-        "go",
-        "php",
-        "ruby",
-        "java",
-        "csharp",
-        "json"
-      ]
-    });
-  }
+  highlighterPromise ??= createHighlighter({
+    themes: ["github-dark-default"],
+    langs: [
+      "bash",
+      "javascript",
+      "python",
+      "go",
+      "php",
+      "ruby",
+      "java",
+      "csharp",
+      "json"
+    ]
+  });
   return highlighterPromise;
 }
 

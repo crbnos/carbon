@@ -247,7 +247,7 @@ export async function createScimConnection(
   db: Kysely<KyselyDatabase>,
   input: ScimConnectionInput
 ): Promise<Result<{ token: string }>> {
-  await requireEntitlement(serviceRole, input.companyId, "SCIM");
+  await requireEntitlement(input.companyId, "SCIM");
 
   const refusal = await missingDefault(db, input.companyId, input);
   if (refusal) return { data: null, error: refusal };
@@ -307,7 +307,7 @@ export async function updateScimConnection(
   db: Kysely<KyselyDatabase>,
   input: ScimConnectionInput
 ): Promise<Result<{ changed: number }>> {
-  await requireEntitlement(serviceRole, input.companyId, "SCIM");
+  await requireEntitlement(input.companyId, "SCIM");
 
   const refusal = await missingDefault(db, input.companyId, input);
   if (refusal) return { data: null, error: refusal };
@@ -343,7 +343,7 @@ export async function regenerateScimToken(
   serviceRole: SupabaseClient<Database>,
   input: { companyId: string; userId: string }
 ): Promise<Result<{ token: string }>> {
-  await requireEntitlement(serviceRole, input.companyId, "SCIM");
+  await requireEntitlement(input.companyId, "SCIM");
 
   const { token, tokenHash, tokenPreview } = generateScimToken();
   const updated = await serviceRole
@@ -412,7 +412,7 @@ export async function saveScimGroupMappings(
     groups: GroupMappingChoice[];
   }
 ): Promise<Result<{ changed: number }>> {
-  await requireEntitlement(serviceRole, input.companyId, "SCIM");
+  await requireEntitlement(input.companyId, "SCIM");
 
   const connection = await serviceRole
     .from("scimConnection")

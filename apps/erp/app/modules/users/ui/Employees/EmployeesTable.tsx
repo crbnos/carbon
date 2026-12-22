@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { subjectGates } from "@carbon/ee/permission-grants";
 import {
   Badge,
@@ -51,13 +52,16 @@ import {
   ResendInviteModal,
   RevokeInviteModal
 } from "~/modules/users/ui";
+import { useBulkUserActionFetcher } from "~/modules/users/ui/components/AllMatchingUsers";
 import {
+  bulkPermissionsGate,
   canBulkActOnUser,
-  nonOperatorPinResetPermission
+  deactivateUsersGate,
+  nonOperatorPinResetPermission,
+  resendInvitesGate
 } from "~/modules/users/users.models";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import { useBulkUserActionFetcher } from "../components/AllMatchingUsers";
 
 type EmployeesTableProps = {
   data: Employee[];
@@ -68,6 +72,8 @@ type EmployeesTableProps = {
   mfaEnrolledUserIds: string[];
   /** The people an identity provider manages over SCIM. */
   scimManagedUserIds: string[];
+  /** A scrap approval rule is on: approvers need a console PIN to sign. */
+  scrapApproverPins?: boolean;
 };
 
 const defaultColumnVisibility = {
@@ -83,7 +89,8 @@ const EmployeesTable = memo(
     employeeTypes,
     unrevokedInviteEmails,
     mfaEnrolledUserIds,
-    scimManagedUserIds
+    scimManagedUserIds,
+    scrapApproverPins = false
   }: EmployeesTableProps) => {
     const { t } = useLingui();
     const navigate = useNavigate();
@@ -355,7 +362,7 @@ const EmployeesTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               onClick={() => open("permissions", bulkEditDrawer.onOpen)}
               disabled={
-                !permissions.has(subjectGates("Edit").person) ||
+                !permissions.has(bulkPermissionsGate) ||
                 (!allMatching && usersFor("permissions").length === 0)
               }
             >
@@ -367,7 +374,7 @@ const EmployeesTable = memo(
             <DropdownMenuItem
               onClick={() => open("invite", resendInviteModal.onOpen)}
               disabled={
-                !permissions.has({ "users.accounts": "Create" }) ||
+                !permissions.has(resendInvitesGate) ||
                 (!allMatching && usersFor("invite").length === 0)
               }
             >
@@ -379,7 +386,7 @@ const EmployeesTable = memo(
             <DropdownMenuItem
               onClick={() => open("deactivate", deactivateEmployeeModal.onOpen)}
               disabled={
-                !permissions.has({ "users.accounts": "Full" }) ||
+                !permissions.has(deactivateUsersGate) ||
                 (!allMatching && usersFor("deactivate").length === 0)
               }
             >
@@ -422,9 +429,10 @@ const EmployeesTable = memo(
                   <Trans>Edit Permissions</Trans>
                 </MenuItem>
                 {/* A hint only: the row has no operator flag or type, so the
-                    synthetic email stands in; resetConsoleOperatorPin decides. */}
-                {settings.consoleEnabled &&
-                  permissions.has({ "users.operators": "Edit" }) &&
+                    synthetic email stands in; resetConsoleOperatorPin decides.
+                    Scrap approvers sign with the same PIN. */}
+                {(settings.consoleEnabled || scrapApproverPins) &&
+                  permissions.has(Permissions.Users.Operators.Edit) &&
                   (permissions.has(nonOperatorPinResetPermission) ||
                     isConsoleOperatorEmail(row.email)) && (
                     <MenuItem
@@ -465,7 +473,7 @@ const EmployeesTable = memo(
             ) : (
               <>
                 <MenuItem
-                  disabled={!permissions.has({ "users.accounts": "Create" })}
+                  disabled={!permissions.has(Permissions.Users.Accounts.Create)}
                   onClick={() => {
                     setBulkAllMatching(null);
                     setSelectedUserIds([row.id!]);
@@ -480,7 +488,7 @@ const EmployeesTable = memo(
                   )}
                 </MenuItem>
                 {hasUnrevokedInvite &&
-                  permissions.has({ "users.accounts": "Full" }) && (
+                  permissions.has(Permissions.Users.Accounts.Full) && (
                     <MenuItem
                       onClick={() => {
                         setSelectedUserIds([row.id!]);
@@ -505,6 +513,7 @@ const EmployeesTable = memo(
         permissions,
         resendInviteModal,
         revokeInviteModal,
+        scrapApproverPins,
         settings.consoleEnabled,
         unrevokedInviteSet
       ]
@@ -519,7 +528,7 @@ const EmployeesTable = memo(
           infinite={infinite}
           defaultColumnVisibility={defaultColumnVisibility}
           primaryAction={
-            permissions.has({ "users.accounts": "Create" }) && (
+            permissions.has(Permissions.Users.Accounts.Create) && (
               <New label={t`Account`} to={`new?${params.toString()}`} />
             )
           }

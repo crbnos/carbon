@@ -40,6 +40,7 @@ cd tests && pnpm exec vitest list integration/workflows
 - Current item — the element of the one list a filter or a repeating action works through (`batchPlan`).
 - Template — text with variables in it. It is valid only where a string is expected, and it fails whole when one part does not resolve.
 - Custom field overlay — a company's custom fields, merged over the generated catalog at run time (`buildCatalogOverlay`). A real column wins.
+- Internal column — a row's `id`, or text holding another row's id. The builder never lists one; it lists the record's number instead, labeled "Job ID" (`isInternalColumn`, `pickableProperties`). A saved workflow that names one still runs.
 - Trigger row — a `workflowTriggerEvent` row. One exists only while the workflow has a published version whose trigger names that event.
 
 ## Never
@@ -68,8 +69,6 @@ Zod unions here stay flat. The ERP is near the compiler's instantiation limit, s
 
 ## Design records
 
-- Schema, validator, runtime: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`
-- Actions and operations: `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
 - Catalog: `packages/ee/src/workflows/docs/workflow-event-catalog.md`
 - Matcher and trigger rows: `packages/jobs/src/workflows/docs/workflow-matcher.md`
 - Engine: `packages/jobs/src/workflows/docs/workflow-engine.md`

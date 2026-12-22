@@ -6,6 +6,7 @@ import { CONTROLLED_ENVIRONMENT, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getEmployeeTypesWithoutPermissions,
   getScimConnection
@@ -83,9 +84,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.security": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Security.View
+  );
 
   // The SP URLs are un-prefixed on purpose: GoTrue self-declares its SP
   // entityID and ACS from API_EXTERNAL_URL (no /auth/v1) and validates each
@@ -358,7 +360,7 @@ export default function Security() {
     useLoaderData<typeof loader>();
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "settings.security": "Edit" });
+  const canEdit = permissions.has(Permissions.Settings.Security.Edit);
   const mfaFetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       if (!data) return;

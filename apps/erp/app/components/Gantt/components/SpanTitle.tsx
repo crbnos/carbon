@@ -5,7 +5,11 @@
 import { Badge, cn } from "@carbon/react";
 import { Fragment } from "react";
 import { LuChevronRight } from "react-icons/lu";
-import type { GantEventLevel, GantEventStyle, GanttEvent } from "../types";
+import type {
+  GantEventLevel,
+  GantEventStyle,
+  GanttEvent
+} from "~/components/Gantt/types";
 
 type SpanTitleProps = {
   message: string;

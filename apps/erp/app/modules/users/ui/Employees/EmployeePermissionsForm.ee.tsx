@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { MODULES } from "@carbon/database/access";
 import type { StoredGrant } from "@carbon/database/access-write";
 import { subjectGates } from "@carbon/ee/permission-grants";
 import { ValidatedForm } from "@carbon/form";
@@ -12,23 +13,28 @@ import {
   Avatar,
   Button,
   HStack,
+  IconButton,
   Modal,
   ModalBody,
   ModalContent,
   ModalFooter,
   ModalHeader,
   ModalTitle,
+  useLevelWord,
   useRouteDialog
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { LuX } from "react-icons/lu";
 import type { z } from "zod";
 import { Hidden, Select, Submit } from "~/components/Form";
+import { UpgradeOverlayUpgradeButton } from "~/components/UpgradeOverlay";
 import { usePermissions } from "~/hooks";
+import AccessGrid from "~/modules/users/ui/components/AccessGrid.ee";
 import { employeeValidator } from "~/modules/users/users.models";
+import { pageLabel } from "~/modules/users/users.utils";
 import { path } from "~/utils/path";
-import AccessGrid from "../components/AccessGrid.ee";
 
 /** `admin`: the company's own Admin type (`isAdminType`). */
 type EmployeeType = { id: string; name: string; admin: boolean };
@@ -50,7 +56,43 @@ type EmployeePermissionsFormProps = {
     /** The person's own overrides. */
     grants: StoredGrant[];
   };
+  /** A plan without the Permissions feature: own settings can only be removed. */
+  removeOnly?: boolean;
 };
+
+/** "Module" for a module row, "Module › Page" for a page row. */
+function grantLabel(grant: StoredGrant) {
+  if (grant.page !== null) return pageLabel(grant.page);
+  return MODULES.find((m) => m.enum === grant.module)?.label ?? grant.module;
+}
+
+/** A section's title and help, with the one action that clears the person's overrides. */
+function SectionHeader({
+  title,
+  description,
+  onReset
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  /** Shown only when there is something to reset. */
+  onReset?: () => void;
+}) {
+  return (
+    <div className="flex items-end justify-between gap-4">
+      <div>
+        <h3 className="text-sm font-medium">{title}</h3>
+        {description ? (
+          <p className="text-xs text-muted-foreground">{description}</p>
+        ) : null}
+      </div>
+      {onReset ? (
+        <Button variant="ghost" size="sm" onClick={onReset}>
+          <Trans>Reset all overrides</Trans>
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 
 const EmployeePermissionsForm = ({
   employee,
@@ -59,9 +101,11 @@ const EmployeePermissionsForm = ({
   effectiveAccess,
   isScimManaged = false,
   isTypeSetByScim = false,
-  initialValues
+  initialValues,
+  removeOnly = false
 }: EmployeePermissionsFormProps) => {
   const { t } = useLingui();
+  const levelWord = useLevelWord();
   const dialog = useRouteDialog();
   const permissions = usePermissions();
   const onClose = dialog.close;
@@ -81,6 +125,8 @@ const EmployeePermissionsForm = ({
   const isDirty =
     employeeTypeId !== initialValues.employeeType ||
     JSON.stringify(grants) !== JSON.stringify(initialValues.grants);
+  const resetOverrides =
+    grants.length > 0 && canEdit ? () => setGrants([]) : undefined;
 
   return (
     <Modal
@@ -98,6 +144,7 @@ const EmployeePermissionsForm = ({
           defaultValues={initialValues}
         >
           <Hidden name="id" />
+          <Hidden name="expectedVersion" />
           <Hidden name="grants" value={JSON.stringify(grants)} />
           <ModalHeader>
             <div className="flex items-center gap-3">
@@ -145,52 +192,99 @@ const EmployeePermissionsForm = ({
                 label: et.name
               }))}
               placeholder={t`Select Employee Type`}
-              isReadOnly={!canEdit || isTypeSetByScim}
+              isReadOnly={!canEdit || removeOnly || isTypeSetByScim}
               onChange={(option) => {
                 if (option) setEmployeeTypeId(option.value);
               }}
             />
 
-            <section className="flex flex-col gap-3">
-              <div className="flex items-end justify-between gap-4">
+            {removeOnly ? (
+              <section className="flex flex-col gap-3">
+                <SectionHeader
+                  title={<Trans>Own settings</Trans>}
+                  description={
+                    <Trans>
+                      Remove a setting to give this person the type's access
+                      there again. Raising or adding access needs an upgrade.
+                    </Trans>
+                  }
+                  onReset={resetOverrides}
+                />
+                <ul className="divide-y rounded-lg border">
+                  {grants.map((grant) => {
+                    const label = grantLabel(grant);
+                    return (
+                      <li
+                        key={`${grant.module}:${grant.page ?? ""}`}
+                        className="flex items-center gap-3 px-4 py-2 text-sm"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {levelWord(grant.level)}
+                        </span>
+                        <IconButton
+                          aria-label={t`Remove ${label}`}
+                          title={t`Remove`}
+                          icon={<LuX />}
+                          variant="ghost"
+                          size="sm"
+                          isDisabled={!canEdit}
+                          onClick={() =>
+                            setGrants(
+                              grants.filter(
+                                (g) =>
+                                  g.module !== grant.module ||
+                                  g.page !== grant.page
+                              )
+                            )
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                  {grants.length === 0 ? (
+                    <li className="px-4 py-6 text-center text-sm text-muted-foreground">
+                      <Trans>
+                        This person has no own settings. They have the type's
+                        access.
+                      </Trans>
+                    </li>
+                  ) : null}
+                </ul>
                 <div>
-                  <h3 className="text-sm font-medium">
-                    <Trans>Permissions</Trans>
-                  </h3>
-                  {isAdmin ? null : (
-                    <p className="text-xs text-muted-foreground">
+                  <UpgradeOverlayUpgradeButton />
+                </div>
+              </section>
+            ) : (
+              <section className="flex flex-col gap-3">
+                <SectionHeader
+                  title={<Trans>Permissions</Trans>}
+                  description={
+                    isAdmin ? null : (
                       <Trans>
                         Check a module to override the type on all its pages, or
                         expand it to override one page.
                       </Trans>
-                    </p>
+                    )
+                  }
+                  onReset={isAdmin ? undefined : resetOverrides}
+                />
+                <AccessGrid
+                  value={grants}
+                  onChange={setGrants}
+                  mode={{
+                    edits: "overrides",
+                    inherited,
+                    from: type?.name ?? t`Role`
+                  }}
+                  admin={isAdmin}
+                  gained={Object.fromEntries(
+                    effectiveAccess.map((row) => [row.page, row.gained])
                   )}
-                </div>
-                {grants.length > 0 && !isAdmin && canEdit ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setGrants([])}
-                  >
-                    <Trans>Reset all overrides</Trans>
-                  </Button>
-                ) : null}
-              </div>
-              <AccessGrid
-                value={grants}
-                onChange={setGrants}
-                mode={{
-                  edits: "overrides",
-                  inherited,
-                  from: type?.name ?? t`Role`
-                }}
-                admin={isAdmin}
-                gained={Object.fromEntries(
-                  effectiveAccess.map((row) => [row.page, row.gained])
-                )}
-                isDisabled={!canEdit}
-              />
-            </section>
+                  isDisabled={!canEdit}
+                />
+              </section>
+            )}
           </ModalBody>
           <ModalFooter>
             <HStack>

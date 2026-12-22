@@ -10,6 +10,8 @@ import {
   MOUNT_PUBLISH_ACTION_IDS
 } from "./lib/constants";
 
+// No `pushOnChange` here: the switches beside the Push actions own it, and a
+// settings save writes every key of this schema, which would turn them off.
 const MountSettingsSchema = z.object({
   clientId: z.string().min(1),
   clientSecret: z.string(),
@@ -27,7 +29,14 @@ const MountSettingsSchema = z.object({
   scope: z.string().optional(),
   partDefinitionSlug: z.string().min(1),
   customerTypeTitle: z.string().optional(),
-  supplierTypeTitle: z.string().optional()
+  supplierTypeTitle: z.string().optional(),
+  // Send NCs to Mount is not here: its switch on the Non-conformances tab and
+  // the Actions tab saves on its own. An empty field means the default wait,
+  // never zero: z.coerce reads "" as 0.
+  ncCompleteAfterMinutes: z.preprocess(
+    (value) => (value === "" || value === null ? undefined : value),
+    z.coerce.number().int().min(0).max(10080).default(60)
+  )
 });
 
 export const Mount = defineIntegration({
@@ -40,7 +49,7 @@ export const Mount = defineIntegration({
   shortDescription:
     "Publish customers, suppliers, and parts to your Mount quality system.",
   description:
-    "Mount is a quality management system, where teams record non-conformances and corrective actions, run audits, and manage risk and compliance. This integration will push data from Carbon to Mount.",
+    "Mount is a quality management system, where teams record non-conformances and corrective actions, run audits, and manage risk and compliance. It pushes customers, suppliers and parts from Carbon to Mount, and can send NCs to Mount and complete them in Carbon when Mount closes them.",
   images: [],
   settingGroups: [
     {
@@ -51,6 +60,11 @@ export const Mount = defineIntegration({
       name: "Mapping",
       description:
         "Where Carbon records land in Mount. Parts are Objects under a definition you choose; customers and suppliers are Companies distinguished by type."
+    },
+    {
+      name: "Non-conformances",
+      description:
+        "Send NCs raised in Carbon to Mount, show Mount's status on them, and complete them in Carbon when Mount closes them."
     }
   ],
   settings: [
@@ -132,6 +146,16 @@ export const Mount = defineIntegration({
       type: "text" as const,
       required: false,
       value: ""
+    },
+    {
+      name: "ncCompleteAfterMinutes",
+      label: "Wait before completing (minutes)",
+      description:
+        "Time between the close in Mount and the completion in Carbon, so a close made by mistake can be undone in Mount.",
+      group: "Non-conformances",
+      type: "number" as const,
+      required: false,
+      value: 60
     }
   ],
   schema: MountSettingsSchema,

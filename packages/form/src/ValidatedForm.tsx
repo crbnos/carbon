@@ -363,14 +363,19 @@ export function ValidatedForm<
   };
 
   const actionData = useActionData();
+  const responseData = fetcher
+    ? fetcher.data
+    : hasSubmitted
+      ? actionData
+      : null;
+  const formError = readFormError(responseData);
   const serverResponse = readValidationErrorResponse(
     id,
     fetcher ? fetcher.data : actionData,
     fetcher !== undefined
   );
 
-  // A post resolves when the router settles, and rejects when the action
-  // answered with field errors. RVF ends the submission on either. The router
+  // A refused save must leave edits dirty even without field errors. The router
   // renders its states in transitions, so React may never render the busy one:
   // the submit's own promise then says it is over, once its answer is rendered.
   const submitWithRouter = useSubmit();
@@ -394,7 +399,7 @@ export function ValidatedForm<
     }
     if (!pending.started) return;
     pendingPost.current = null;
-    if (serverResponse) pending.reject();
+    if (serverResponse || formError) pending.reject();
     else pending.resolve();
   });
 
@@ -476,9 +481,7 @@ export function ValidatedForm<
       store.getState().setAllTouched({});
       await onAfterSubmit?.();
     },
-    // The router rejects with no reason when the action answers with field
-    // errors. That still ends the submission, as it always did. Anything else
-    // was thrown by a handler: RVF caught it, so it is raised again here.
+    // Form and field errors reject without a reason. Rethrow handler errors.
     onSubmitFailure: async (error: unknown) => {
       if (error === undefined) await onAfterSubmit?.();
       else void Promise.reject(error);
@@ -496,12 +499,6 @@ export function ValidatedForm<
 
   useRegisterFormScope(id, form.scope(), form);
 
-  const responseData = fetcher
-    ? fetcher.data
-    : hasSubmitted
-      ? actionData
-      : null;
-  const formError = readFormError(responseData);
   const serverFieldErrors = serverResponse?.fieldErrors;
   useEffect(() => {
     if (serverFieldErrors) focusErrors(serverFieldErrors);

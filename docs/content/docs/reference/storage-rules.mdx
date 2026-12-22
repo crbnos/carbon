@@ -18,7 +18,7 @@ Each rule holds a small **condition tree**, a match kind over one or more field/
 
 - **Match kind**: `all` (every condition must hold), `any` (at least one), or `none` (none may hold).
 - **Field**: chosen from a fixed registry: item facts (`item.type`, `item.replenishmentSystem`,
-  `item.itemTrackingType`, custom fields), storage location (`storageUnit.storageTypeId`,
+  `item.itemTrackingType`, the item's storage type `item.storageTypeId`, custom fields), storage location (`storageUnit.storageTypeId`,
   `storageUnit.locationId`), work-center facts, and the line's `transaction.quantity`.
 - **Operator**: `eq`, `neq`, `in`, `notIn`, `isSet`, `isNotSet`, `gt`, `lt`.
 
@@ -30,6 +30,24 @@ don't.
 Aside from the `isSet` / `isNotSet` checks, a condition pointing at a field that has **no value** fails as a
 *"…is required"* violation. So the same rules double as presence checks (for instance, require a lot number
 before a <Term>shipment</Term> can post).
+</Callout>
+
+## Comparing two fields
+
+A condition can compare a storage unit's field with the item's field instead of a fixed value. On the storage
+unit's field, with `eq` or `neq`, choose **"Compare with field"** under the row, then pick the item's field. The
+choice appears only when the item has a field with the same list of values: the storage unit's **"Storage
+type"** and the **"Item storage type"**. The storage unit's field always goes first.
+
+For example, to keep frozen goods in frozen storage, give each item a **"Storage Type"** on its **Inventory**
+tab. Then add a rule on **receipt** and **place** where **"Storage type"** `eq` **"Item storage type"**, with the
+message `{item.id} needs a Frozen storage unit`. A storage unit carries its own storage types and those of the
+units it sits in, and the condition holds when any of them matches.
+
+<Callout type="note">
+When the item has no storage type, the comparison is left out of the rule, under any match kind: an item with no
+storage type passes anywhere, and a rule with nothing else left to check passes. A storage unit with no storage
+type fails for an item that has one, with the rule's own message.
 </Callout>
 
 ## Operators

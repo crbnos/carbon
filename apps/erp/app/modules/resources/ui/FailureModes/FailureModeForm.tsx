@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -30,11 +31,11 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   failureModeValidator,
   maintenanceFailureModeType
-} from "../../resources.models";
+} from "~/modules/resources/resources.models";
+import { path } from "~/utils/path";
 
 type FailureModeFormProps = {
   initialValues: z.infer<typeof failureModeValidator>;
@@ -68,8 +69,8 @@ const FailureModeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "resources.failureModes": "Edit" })
-    : !permissions.has({ "resources.failureModes": "Create" });
+    ? !permissions.has(Permissions.Resources.FailureModes.Edit)
+    : !permissions.has(Permissions.Resources.FailureModes.Create);
 
   return (
     <ModalDrawerProvider type={type}>

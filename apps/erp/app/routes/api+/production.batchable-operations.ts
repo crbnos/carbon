@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import type { getBatchableOperations } from "~/modules/production/production.service";
 import type { BatchCandidate, BatchMaterial } from "~/modules/production/types";
@@ -48,9 +49,10 @@ export type HiddenOps = {
  * on this process the RPC excluded).
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "production.batches": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Production.Batches.View
+  );
 
   const url = new URL(request.url);
   const locationId = url.searchParams.get("location");

@@ -115,16 +115,12 @@ const viaInternalUrl =
 export const getCarbonClient = (
   supabaseKey: string,
   accessToken?: string,
-  fetch: typeof globalThis.fetch = storageReadFetch,
-  extraHeaders?: Record<string, string>
+  fetch: typeof globalThis.fetch = storageReadFetch
 ): SupabaseClient<Database, "public"> => {
   // Always explicit. Left to supabase-js, a new-format key (`sb_secret_…`) is
   // not sent as the bearer on Edge Function calls, and those functions tell a
   // service-role caller from anyone else by this header.
-  const headers = {
-    ...extraHeaders,
-    Authorization: `Bearer ${accessToken ?? supabaseKey}`
-  };
+  const headers = { Authorization: `Bearer ${accessToken ?? supabaseKey}` };
 
   const client = createClient<Database, "public">(SUPABASE_URL!, supabaseKey, {
     auth: {
@@ -173,7 +169,8 @@ export const createCarbonWithAuthGetter = (
     async accessToken() {
       if (!store.current) return null;
       const state = store.current.getState();
-      return state.accessToken;
+      // No token: the anon key, which RLS gives nothing.
+      return state.accessToken || null;
     }
   });
 };

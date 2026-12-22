@@ -26,12 +26,12 @@ Applies to route files: loaders, actions, layouts and their exports. The rest is
 
 - Never answer with `json(...)`.
 - Never export `shouldRevalidate` from a layout to skip its loader. Only the root and the app shell skip.
-- Never export a `clientAction`.
 
 ## Enforced by a check
 
 - `no-bare-outlet`: a route under `/x` renders `RecordOutlet`, not `Outlet`.
-- `index-redirect-before-loaders`: an index route that only redirects exports `middleware = [redirectBeforeLoaders(loader)]`.
+- `no-restricted-exports` (oxlint): no route exports a `clientAction`.
+- `carbon/index-redirect-before-loaders`: an index route that only redirects exports `middleware = [redirectBeforeLoaders(loader)]`.
 
 ## Copy from
 

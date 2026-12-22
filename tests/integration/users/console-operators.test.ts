@@ -16,7 +16,13 @@ import { sql } from "kysely";
 import { describe } from "vitest";
 import * as users from "~/modules/users/users.server";
 
-const OPERATORS = { "users.operators": "all" } as const;
+// The operator rows are written outside RLS, so adding one also needs the
+// account and employee pages.
+const OPERATORS = {
+  "users.operators": "all",
+  "users.accounts": "all",
+  "people.employees": "all"
+} as const;
 
 /** The company's Console Operator employee type, with the group its
  *  employees join, as a company's seed makes them. */
@@ -74,6 +80,36 @@ const operator = (company: Company) => ({
 });
 
 describe("adding a console operator", () => {
+  // The PIN comes back to the caller, who can then act as the operator: the
+  // type may hold no more than the caller does.
+  test("refuses an operator whose type holds more than the caller, and adds none", async ({
+    as,
+    company
+  }) => {
+    const typeId = await operatorType(company);
+    await seedBatch(company, (trx) =>
+      trx
+        .insertInto("permission")
+        .values({
+          module: "Accounting",
+          page: null,
+          level: "Full",
+          employeeTypeId: typeId,
+          companyId: company.companyId,
+          createdBy: "system"
+        })
+        .execute()
+    );
+
+    const result = await users.addConsoleOperator(
+      as.employee(OPERATORS),
+      operator(company)
+    );
+
+    expect(result).toBeRefused({ category: "forbidden" });
+    expect(await operatorsOf(company, typeId)).toEqual([]);
+  });
+
   test("gives them the Console Operator type and a PIN that signs them in", async ({
     as,
     company

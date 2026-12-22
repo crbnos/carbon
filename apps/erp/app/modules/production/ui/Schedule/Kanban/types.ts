@@ -7,8 +7,8 @@ import {
   deadlineTypes,
   jobOperationStatus,
   jobStatus
-} from "../../../production.models";
-import type { ProductionEvent } from "../../../types";
+} from "~/modules/production/production.models";
+import type { ProductionEvent } from "~/modules/production/types";
 
 export const columnValidator = z.object({
   id: z.string(),

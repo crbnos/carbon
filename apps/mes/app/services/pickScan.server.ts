@@ -169,7 +169,9 @@ export async function confirmListScan(
     itemId: string;
     quantity: number;
     expected: { lineId: string; picked: number }[];
-  }
+  },
+  /** The operator's client: the posting runs as them. */
+  operator: Client
 ): Promise<{ data: { quantity: number }; error: null } | { error: string }> {
   const read = await readScanLines(client, {
     companyId: args.companyId,
@@ -204,7 +206,7 @@ export async function confirmListScan(
 
   const result = await erpPosting(
     "post-picking",
-    { client, companyId: args.companyId, userId: args.userId },
+    { client: operator, companyId: args.companyId, userId: args.userId },
     {
       type: "inventoryLines",
       pickingListId: args.pickingListId,

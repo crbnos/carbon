@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, Select, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -37,19 +38,22 @@ import {
   useUser
 } from "~/hooks";
 import MaintenancePriority from "~/modules/resources/ui/Maintenance/MaintenancePriority";
-import type { action as coverageAction } from "~/routes/x+/service-job+/$jobId.coverage";
-import type { action as updateAction } from "~/routes/x+/service-job+/update";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
-import type { ServiceCoverage, ServiceJobPriority } from "../../service.models";
+import type {
+  ServiceCoverage,
+  ServiceJobPriority
+} from "~/modules/service/service.models";
 import {
   serviceBillingMethods,
   serviceCoverages,
   serviceJobPriorities,
   serviceWorkSites
-} from "../../service.models";
-import type { ServiceJobDetail } from "../../types";
-import { WarrantyBadge } from "../ServiceStatus";
+} from "~/modules/service/service.models";
+import type { ServiceJobDetail } from "~/modules/service/types";
+import { WarrantyBadge } from "~/modules/service/ui/ServiceStatus";
+import type { action as coverageAction } from "~/routes/x+/service-job+/$jobId.coverage";
+import type { action as updateAction } from "~/routes/x+/service-job+/update";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import CoverageBadge from "./CoverageBadge";
 import ServiceJobStatus from "./ServiceJobStatus";
 import {
@@ -111,7 +115,8 @@ const ServiceJobProperties = () => {
   );
 
   const isLocked = isServiceJobLocked(job?.status);
-  const isDisabled = isLocked || !permissions.has({ "service.jobs": "Edit" });
+  const isDisabled =
+    isLocked || !permissions.has(Permissions.Service.Jobs.Edit);
   // The customer saw the estimate at this rate.
   const isBillRateLocked =
     job?.estimateStatus === "Sent" || job?.estimateStatus === "Accepted";
@@ -274,7 +279,7 @@ const ServiceJobProperties = () => {
             </span>
             <RentalAgreementLabel
               rental={job.rentalAgreement}
-              canView={permissions.has({ "sales.rentalAgreements": "View" })}
+              canView={permissions.has(Permissions.Sales.RentalAgreements.View)}
             />
           </HStack>
         ) : (

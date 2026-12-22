@@ -5,6 +5,7 @@
 import { getAppUrl } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import { Permissions } from "@carbon/database/access";
 import { Ramp } from "@carbon/ee";
 import {
   completeRampConnect,
@@ -66,9 +67,10 @@ function readRampCallback(searchParams: URLSearchParams): RampCallback {
  * integration's Details drawer.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { userId, companyId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { userId, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const url = new URL(request.url);
   const consumed = await consumeOAuthState(

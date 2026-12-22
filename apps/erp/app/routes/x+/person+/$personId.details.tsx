@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getScimOwnedFields } from "@carbon/ee/scim.server";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
@@ -15,9 +16,10 @@ import { useUser } from "~/hooks";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, companyId } = await authorize(request, {
-    "people.employees": "View"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.People.Employees.View
+  );
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");

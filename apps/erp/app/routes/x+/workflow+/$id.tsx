@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { readWorkflowVersion } from "@carbon/ee/workflows";
 import {
@@ -76,12 +77,12 @@ export const shouldRevalidate = deferRootActionPost(
 );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "workflows.workflows": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Workflows.Workflows.View
+  );
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WORKFLOWS",
     redirectTo: path.to.workflows
@@ -179,7 +180,7 @@ export default function WorkflowBuilderRoute() {
 
   // Two reasons, two behaviours: a locked version still allows dragging to tidy the
   // layout, a missing permission does not.
-  const canEdit = permissions.has({ "workflows.workflows": "Edit" });
+  const canEdit = permissions.has(Permissions.Workflows.Workflows.Edit);
   const isOwner = workflow.ownerId === userId;
 
   if (!definition || !versionId) {
@@ -216,7 +217,7 @@ export default function WorkflowBuilderRoute() {
             onIssues={issuesDisclosure.onOpen}
           />
           {isVersionLocked &&
-            permissions.has({ "workflows.workflows": "Create" }) && (
+            permissions.has(Permissions.Workflows.Workflows.Create) && (
               <WorkflowLockModal
                 workflowId={workflow.id}
                 versionId={versionId}
@@ -226,9 +227,9 @@ export default function WorkflowBuilderRoute() {
             <WorkflowBuilder
               workflowId={workflow.id}
               canvasState={canvasState}
-              canPersistCanvasState={permissions.has({
-                "workflows.workflows": "Edit"
-              })}
+              canPersistCanvasState={permissions.has(
+                Permissions.Workflows.Workflows.Edit
+              )}
             />
             {issuesDisclosure.isOpen && (
               <IssuesPanel onDismiss={issuesDisclosure.onClose} />

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import LeasePurchaseModal from "./LeasePurchaseModal";
 import LeaseTerminateModal from "./LeaseTerminateModal";
@@ -48,7 +49,7 @@ export function useLeaseAssetActions({
 
   const canChange =
     lease.status === "Active" &&
-    permissions.has({ "purchasing.leases": "Edit" });
+    permissions.has(Permissions.Purchasing.Leases.Edit);
 
   const stateOf = (line: LeaseLine): LeaseAssetActionState => {
     const isActive = canChange && line.status === "Active";

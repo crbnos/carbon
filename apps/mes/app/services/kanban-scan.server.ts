@@ -4,8 +4,9 @@
 
 // The kanban Start and Complete scans (`x+/start.$operationId.tsx`,
 // `x+/end.$operationId.tsx`): a GET from the MES kanban wedge, the ERP kanban
-// card or a printed traveler QR, which names a unit only when the screen held
-// one. The routes authenticate and pass their clients in.
+// card or a printed traveler QR, or the POST of a camera scan's confirm. A
+// scan names a unit only when the screen held one. The routes authenticate and
+// pass their clients in.
 
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
@@ -32,10 +33,12 @@ import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { erpPosting } from "#/services/erp";
+import { productionEventType } from "#/services/models";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall,
+  getScannedOperation,
   insertProductionQuantity,
   postEndedProductionEvents
 } from "#/services/operations.service";
@@ -48,15 +51,18 @@ import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "kanban-scan");
 
-export type KanbanScanDeps = {
-  /** The service role. */
-  client: SupabaseClient<Database>;
+export type StartScanDeps = {
+  serviceRole: SupabaseClient<Database>;
   db: () => Kysely<KyselyDatabase>;
-  post: typeof erpPosting;
-  /** Throws unless the caller may write machine time. */
-  requireMachinePermission: () => Promise<unknown>;
   /** Whether the caller holds a gate (the next-job bypass). */
   permitted: (gate: PageGate) => boolean | Promise<boolean>;
+};
+
+export type EndScanDeps = {
+  client: SupabaseClient<Database>;
+  serviceRole: SupabaseClient<Database>;
+  post: typeof erpPosting;
+  db: () => Kysely<KyselyDatabase>;
 };
 
 type ScanArgs = {
@@ -66,21 +72,52 @@ type ScanArgs = {
   operationId: string;
 };
 
+/**
+ * What a scanned start or end link names, for the operator to confirm before
+ * it writes. Throws a redirect to the operations list when the link names no
+ * operation in this company.
+ */
+export async function scannedOperationConfirmation(
+  client: SupabaseClient<Database>,
+  {
+    request,
+    companyId,
+    operationId
+  }: Pick<ScanArgs, "request" | "companyId" | "operationId">
+) {
+  const operation = await getScannedOperation(client, operationId, companyId);
+  if (operation.error || !operation.data) {
+    throw redirect(
+      path.to.operations,
+      await flash(
+        request,
+        error(operation.error, "Operation not found", { operationId })
+      )
+    );
+  }
+  const item = operation.data.jobMakeMethod?.item;
+  return {
+    description: operation.data.description,
+    jobReadableId: operation.data.job?.jobId ?? null,
+    itemReadableId: item?.readableIdWithRevision ?? null,
+    itemName: item?.name ?? null
+  };
+}
+
+/** The timer a start link's `?type=` names; Labor when it names none or another. */
+export function scanStartType(url: URL): (typeof productionEventType)[number] {
+  const type = url.searchParams.get("type");
+  return productionEventType.find((known) => known === type) ?? "Labor";
+}
+
 /** Starts a timer on the operation (the kanban Start card). Throws a redirect. */
 export async function startOperationByScan(
-  deps: KanbanScanDeps,
+  deps: StartScanDeps,
   { request, companyId, userId, operationId }: ScanArgs
 ): Promise<never> {
   const url = new URL(request.url);
-  const serviceRole = deps.client;
-
-  let type = (url.searchParams.get("type") ?? "Labor") as
-    | "Setup"
-    | "Labor"
-    | "Machine";
-  if (!["Setup", "Labor", "Machine"].includes(type)) {
-    type = "Labor";
-  }
+  const { serviceRole } = deps;
+  const type = scanStartType(url);
 
   const jobOperation = await serviceRole
     .from("jobOperation")
@@ -91,7 +128,7 @@ export async function startOperationByScan(
 
   if (jobOperation.error || !jobOperation.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobOperation.error, "Failed to fetch job operation")
@@ -103,7 +140,7 @@ export async function startOperationByScan(
   // the floor rule below, this must run BEFORE the timer re-open.
   if (jobOperation.data.operationType === "Outside Processing") {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, OUTSIDE_PROCESSING_REFUSAL))
     );
   }
@@ -121,7 +158,7 @@ export async function startOperationByScan(
   });
   if (floor.refusal) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, floor.refusal))
     );
   }
@@ -145,7 +182,7 @@ export async function startOperationByScan(
   // floor rule, before any timer is touched.
   if (gates.nextJob) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, nextJobMessage(gates.nextJob)))
     );
   }
@@ -268,12 +305,9 @@ export async function startOperationByScan(
   // A machine has one machine time: a Machine start ends every open Machine
   // event on the work center (from any operator or the sensor) and, with a
   // device, the open unattributed time, in one transaction with the new
-  // event. That write skips RLS, so its permission is checked first.
+  // event. That write skips RLS; the route's gate is its permission.
   const machineWorkCenterId =
     type === "Machine" ? jobOperation.data.workCenterId : null;
-  if (machineWorkCenterId) {
-    await deps.requireMachinePermission();
-  }
 
   // A member of a running batch clocks the batch's shared timer, as the timer Start does.
   const inRunningBatch =
@@ -322,7 +356,7 @@ export async function startOperationByScan(
   }
   if (startEvent.error) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         // A busy machine is a refusal, not a failure: no cause is logged.
@@ -381,12 +415,12 @@ export async function startOperationByScan(
 
 /** Completes a unit (or the scan's quantity) at the operation (the kanban Complete card). */
 export async function endOperationByScan(
-  deps: Pick<KanbanScanDeps, "client" | "post">,
+  deps: EndScanDeps,
   { request, companyId, userId, operationId }: ScanArgs
 ) {
   const url = new URL(request.url);
   const requestedUnitId = url.searchParams.get("trackedEntityId");
-  const serviceRole = deps.client;
+  const { client, serviceRole } = deps;
 
   const [jobOperation, productionQuantities] = await Promise.all([
     serviceRole
@@ -409,7 +443,7 @@ export async function endOperationByScan(
     !jobOperation.data.jobMakeMethodId
   ) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...error(jobOperation.error, "Failed to fetch job operation"),
         flash: "error"
@@ -440,7 +474,7 @@ export async function endOperationByScan(
 
   if (jobMakeMethod.error || !jobMakeMethod.data) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobMakeMethod.error, "Failed to fetch job make method")
@@ -564,9 +598,11 @@ export async function endOperationByScan(
       }
 
       if (jobMakeMethod.data.requiresSerialTracking && trackedEntityId) {
+        // The issue posts as the system: the Complete gate passed, and the
+        // backflush it runs is a side effect (`conventions-services.md`).
         const response = await deps.post(
           "issue",
-          { companyId, userId },
+          { companyId, userId, client: serviceRole },
           {
             type: "jobOperationSerialComplete",
             quantity: 1,
@@ -614,11 +650,14 @@ export async function endOperationByScan(
         }
 
         if (willBeFinished) {
-          const finishOperation = await finishJobOperation(serviceRole, {
-            jobOperationId: jobOperation.data.id,
-            userId,
-            companyId
-          });
+          const finishOperation = await finishJobOperation(
+            { client: serviceRole, db: deps.db },
+            {
+              jobOperationId: jobOperation.data.id,
+              userId,
+              companyId
+            }
+          );
 
           if (finishOperation.error) {
             return redirect(
@@ -631,7 +670,7 @@ export async function endOperationByScan(
           }
 
           return redirect(
-            path.to.operations,
+            path.to.authenticatedRoot,
             await flash(request, {
               ...success("Operation finished successfully"),
               flash: "success"
@@ -669,7 +708,7 @@ export async function endOperationByScan(
       } else if (jobMakeMethod.data.requiresBatchTracking) {
         const response = await deps.post(
           "issue",
-          { companyId, userId },
+          { companyId, userId, client: serviceRole },
           {
             type: "jobOperationBatchComplete",
             quantity: quantityToComplete,
@@ -723,7 +762,9 @@ export async function endOperationByScan(
         jobOperationId: operationId,
         quantity: quantityToComplete,
         companyId,
-        userId
+        userId,
+        client: serviceRole,
+        post: deps.post
       });
 
       if (check.error) {
@@ -737,7 +778,7 @@ export async function endOperationByScan(
       }
 
       const insertProduction = await insertProductionQuantity(
-        serviceRole,
+        { client, db: deps.db },
         {
           quantity: quantityToComplete,
           jobOperationId: jobOperation.data.id,
@@ -752,10 +793,12 @@ export async function endOperationByScan(
         return redirect(
           path.to.operation(operationId),
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );
@@ -763,7 +806,7 @@ export async function endOperationByScan(
 
       const issued = await deps.post(
         "issue",
-        { companyId, userId },
+        { companyId, userId, client: serviceRole },
         {
           id: operationId,
           type: "jobOperation",
@@ -787,11 +830,14 @@ export async function endOperationByScan(
   }
 
   if (willBeFinished) {
-    const finishOperation = await finishJobOperation(serviceRole, {
-      jobOperationId: jobOperation.data.id,
-      userId,
-      companyId
-    });
+    const finishOperation = await finishJobOperation(
+      { client: serviceRole, db: deps.db },
+      {
+        jobOperationId: jobOperation.data.id,
+        userId,
+        companyId
+      }
+    );
 
     if (finishOperation.error) {
       return redirect(
@@ -804,7 +850,7 @@ export async function endOperationByScan(
     }
 
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...success("Operation finished successfully"),
         flash: "success"

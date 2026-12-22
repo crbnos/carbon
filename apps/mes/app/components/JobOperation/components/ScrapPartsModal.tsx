@@ -10,6 +10,7 @@ import { Hidden, ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
+  Combobox,
   cn,
   IconButton,
   Input,
@@ -38,6 +39,11 @@ import type { loader } from "#/routes/x+/scrap-parts.$operationId";
 import { scrapPartsValidator } from "#/services/models";
 import { path } from "#/utils/path";
 import { QuantityKeypad } from "./QuantityKeypad";
+import {
+  type ScrapApprovalState,
+  ScrapApprovalStep,
+  useScrapApproval
+} from "./ScrapApproval";
 import { useScrapReasons } from "./ScrapReason";
 
 type Reason = { value: string; label: string };
@@ -163,7 +169,8 @@ export function useScrapParts(operationId: string) {
  */
 function useScrapTicket(
   parts: ScrappableGroup[] | undefined,
-  focusMaterialId: string | undefined
+  focusMaterialId: string | undefined,
+  onCountChange: () => void
 ) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const units = useMemo(() => {
@@ -182,7 +189,8 @@ function useScrapTicket(
     own.find((u) => u.kind === "count") ?? (own.length === 1 ? own[0] : null);
   const countOf = (key: string) =>
     counts[key] ?? (key === start?.key ? Math.min(1, start.max ?? 1) : 0);
-  const setCount = (unit: Unit, value: number) =>
+  const setCount = (unit: Unit, value: number) => {
+    onCountChange();
     setCounts((prev) => ({
       ...prev,
       [unit.key]: Math.max(
@@ -190,6 +198,7 @@ function useScrapTicket(
         unit.max === undefined ? value : Math.min(value, unit.max)
       )
     }));
+  };
   // A tap adds one; a serial, only ever one, toggles.
   const tap = (unit: Unit) =>
     setCount(
@@ -217,12 +226,12 @@ function useScrapTicket(
         }
   );
   // A tracked part scrapped by count also needs its replacement scanned in.
-  const anyTracked = counted.some((u) => u.entity || u.part.isTracked);
+  const anyTracked = counted.some((u) => u.entity || u.part.trackingType);
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
   // A hint only: the posting refuses the shelf for any other part.
   const canPickShelf =
     counted.length > 0 &&
-    counted.every((u) => !u.entity && shelfReplacementAllowed(u.part));
+    counted.every((u) => shelfReplacementAllowed(u.entity ?? u.part));
 
   return {
     units,
@@ -308,6 +317,10 @@ function ScrapPartsForm({
   // Phones show one pane at a time: the parts, then the ticket.
   const [step, setStep] = useState<"parts" | "review">("parts");
 
+  // A scrap approval rule answers the first submit with the approvers; the
+  // dialog stays open for the approver's PIN and sends the same form again.
+  const approval = useScrapApproval();
+  // The approver signs the value shown: new counts are valued again.
   const {
     units,
     countOf,
@@ -318,7 +331,7 @@ function ScrapPartsForm({
     anyTracked,
     total,
     canPickShelf
-  } = useScrapTicket(loaded.data?.parts, focusMaterialId);
+  } = useScrapTicket(loaded.data?.parts, focusMaterialId, approval.reset);
   // Never preselected: the operator says who gets the replacement.
   const [pickedReplacement, setPickedReplacement] =
     useState<Replacement | null>(null);
@@ -334,12 +347,31 @@ function ScrapPartsForm({
     ticketReasons
   } = useScrapReasonChoice();
 
-  const missing = useMissingStep(total, reasonId, replacement);
+  // The batch taken off the shelf for each scrapped batch, by tile.
+  const [taken, setTaken] = useState<Record<string, string>>({});
+  const shelfBatches =
+    replacement === "Shelf" ? counted.filter((u) => u.entity) : [];
+  const postedLines =
+    replacement === "Shelf"
+      ? lines.map((line, i) =>
+          counted[i].entity
+            ? { ...line, replacementTrackedEntityId: taken[counted[i].key] }
+            : line
+        )
+      : lines;
+
+  const missing = useMissingStep(
+    total,
+    reasonId,
+    replacement,
+    shelfBatches.some((u) => !taken[u.key])
+  );
 
   const action = useScrapAction({
     reasonId,
     replacement,
     anyTracked,
+    approval,
     onClose
   });
 
@@ -353,7 +385,7 @@ function ScrapPartsForm({
     >
       <Hidden name="jobOperationId" value={operationId} />
       <Hidden name="idempotencyKey" value={idempotencyKey} />
-      <Hidden name="lines" value={JSON.stringify(lines)} />
+      <Hidden name="lines" value={JSON.stringify(postedLines)} />
       <Hidden name="scrapReasonId" value={reasonId ?? ""} />
       <Hidden name="replacement" value={replacement ?? ""} />
       <ModalHeader className="mb-3">
@@ -419,6 +451,20 @@ function ScrapPartsForm({
                   onPick={setPickedReplacement}
                 />
               )}
+              {shelfBatches.length > 0 && (
+                <TicketTakenBatches
+                  units={shelfBatches}
+                  operationId={operationId}
+                  taken={taken}
+                  onTake={(key, id) =>
+                    setTaken((prev) => ({ ...prev, [key]: id }))
+                  }
+                />
+              )}
+              <ScrapApprovalStep
+                approval={approval}
+                isSubmitting={action.isPending}
+              />
             </div>
 
             <div className="flex flex-col gap-2 border-t bg-card p-4 md:p-5">
@@ -433,9 +479,15 @@ function ScrapPartsForm({
                 size="lg"
                 className="h-16 w-full text-xl"
                 isLoading={action.isPending}
-                isDisabled={action.isPending || missing !== null}
+                isDisabled={
+                  action.isPending || missing !== null || approval.isIncomplete
+                }
               >
-                <ScrapLabel total={total} />
+                {approval.prompt ? (
+                  <Trans>Approve and Scrap</Trans>
+                ) : (
+                  <ScrapLabel total={total} />
+                )}
               </Button>
             </div>
           </aside>
@@ -450,16 +502,19 @@ function useScrapAction({
   reasonId,
   replacement,
   anyTracked,
+  approval,
   onClose
 }: {
   reasonId: string | null;
   replacement: Replacement | null;
   anyTracked: boolean;
+  approval: ScrapApprovalState;
   onClose: () => void;
 }) {
   const { t } = useLingui();
   return useAction<{ success: boolean; message: string }>({
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (approval.settle(data)) return;
       if (reasonId) rememberReason(reasonId);
       toast.success(
         [
@@ -473,7 +528,10 @@ function useScrapAction({
       );
       onClose();
     },
-    onError: (data) => toast.error(data.message)
+    onError: (data) => {
+      approval.settle(data);
+      toast.error(data.message);
+    }
   });
 }
 
@@ -481,12 +539,14 @@ function useScrapAction({
 function useMissingStep(
   total: number,
   reasonId: string | null,
-  replacement: Replacement | null
+  replacement: Replacement | null,
+  batchToScan: boolean
 ) {
   const { t } = useLingui();
   if (total === 0) return t`Tap the ruined parts`;
   if (!reasonId) return t`Say why`;
   if (!replacement) return t`Say who gets the replacement`;
+  if (batchToScan) return t`Scan the batch you took`;
   return null;
 }
 
@@ -633,6 +693,91 @@ function TicketReplacement({
         </Tile>
       </div>
     </Section>
+  );
+}
+
+/**
+ * The batch the operator took off the shelf for each scrapped batch: scanned
+ * or picked from the item's lots here, each shown with its bin. The posting
+ * issues it to the unit from that bin.
+ */
+function TicketTakenBatches({
+  units,
+  operationId,
+  taken,
+  onTake
+}: {
+  units: Unit[];
+  operationId: string;
+  taken: Record<string, string>;
+  onTake: (key: string, trackedEntityId: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Section title={t`Batch you took`}>
+      {units.map((unit) => (
+        <TakenBatch
+          key={unit.key}
+          unit={unit}
+          operationId={operationId}
+          value={taken[unit.key] ?? ""}
+          onChange={(id) => onTake(unit.key, id)}
+        />
+      ))}
+    </Section>
+  );
+}
+
+function TakenBatch({
+  unit,
+  operationId,
+  value,
+  onChange
+}: {
+  unit: Unit;
+  operationId: string;
+  value: string;
+  onChange: (trackedEntityId: string) => void;
+}) {
+  const { t } = useLingui();
+  const lots = useLoaderQuery<{
+    data: {
+      id: string;
+      readableId: string | null;
+      status: string | null;
+      quantity: number;
+      storageUnitName: string | null;
+    }[];
+  }>(path.to.api.batchNumbers(unit.part.itemId, operationId));
+  const replaced = unit.entity!.readableId;
+  const options = (lots.data?.data ?? [])
+    .filter(
+      (lot) =>
+        lot.status === "Available" && lot.id !== unit.entity!.trackedEntityId
+    )
+    .map((lot) => ({
+      value: lot.id,
+      label: lot.readableId ?? lot.id,
+      helper: [
+        lot.storageUnitName ?? t`Location not known`,
+        t`${lot.quantity} available`
+      ].join(" · ")
+    }));
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">
+        <Trans>
+          {unit.part.readableId} for {replaced}
+        </Trans>
+      </span>
+      <Combobox
+        aria-label={t`Batch taken for ${replaced}`}
+        placeholder={t`Scan or pick the batch`}
+        value={value}
+        onChange={onChange}
+        options={options}
+      />
+    </div>
   );
 }
 

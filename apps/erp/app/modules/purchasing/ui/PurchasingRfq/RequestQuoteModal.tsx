@@ -40,13 +40,13 @@ import { useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { useSupplierApprovalRequired, useUser } from "~/hooks";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
-import type { loader } from "~/routes/api+/purchasing.request-quote.$itemId";
-import { useSuppliers } from "~/stores/suppliers";
-import { path } from "~/utils/path";
 import {
   groupRequestQuoteLines,
   type RequestQuoteLine
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
+import type { loader } from "~/routes/api+/purchasing.request-quote.$itemId";
+import { useSuppliers } from "~/stores/suppliers";
+import { path } from "~/utils/path";
 
 type RequestQuoteModalProps = {
   itemId: string;

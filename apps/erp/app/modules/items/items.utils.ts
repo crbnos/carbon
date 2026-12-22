@@ -13,8 +13,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   SupplierPartPricing,
   SupplierPriceMap
-} from "../shared/shared.models";
-import { lookupBuyPriceFromMap } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import { lookupBuyPriceFromMap } from "~/modules/shared/shared.utils";
 
 const logger = getLogger("erp", "items");
 

@@ -6,6 +6,7 @@ import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { getJobExpediteForecast } from "~/modules/production/production.service";
@@ -14,9 +15,10 @@ import { getDatabaseClient } from "~/services/database.server";
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   // Read-only "best case" what-if — no writes happen, so view is sufficient.
-  const { companyId, userId } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
 
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
