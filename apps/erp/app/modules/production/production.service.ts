@@ -4868,6 +4868,49 @@ export async function updateJobStatus(
  * raises its workflow moment, and a release is tracked. A re-save or a
  * refused move announces nothing (`jobStatusMoment`).
  */
+/**
+ * Release a rework job: issue its units from stock and set it Ready, in one
+ * transaction, so a unit that is no longer in stock leaves the job Draft or
+ * Planned. `updated` is false when the job left Draft and Planned meanwhile.
+ * The caller raises the status moment after this returns.
+ */
+export async function releaseReworkJob(
+  db: Kysely<KyselyDatabase>,
+  { id, companyId, userId }: { id: string; companyId: string; userId: string }
+): Promise<{
+  updated: boolean;
+  priorStatus: (typeof jobStatuses)[number] | null;
+}> {
+  return db.transaction().execute(async (trx) => {
+    const job = await trx
+      .selectFrom("job")
+      .select("status")
+      .where("id", "=", id)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    const from: string[] = jobStatus
+      .from("Ready")
+      .filter((status) => status === "Draft" || status === "Planned");
+    if (!job || !from.includes(job.status)) {
+      return { updated: false, priorStatus: job?.status ?? null };
+    }
+    await inventoryPostings.issueJobReworkUnits(trx, {
+      jobId: id,
+      companyId,
+      userId
+    });
+    await trx
+      .updateTable("job")
+      .set({ status: "Ready", completedDate: null, updatedBy: userId })
+      .where("id", "=", id)
+      .where("companyId", "=", companyId)
+      .where("status", "in", jobStatus.from("Ready"))
+      .execute();
+    return { updated: true, priorStatus: job.status };
+  });
+}
+
 export async function raiseJobStatusMoment(change: {
   id: string;
   companyId: string;

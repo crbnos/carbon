@@ -368,7 +368,9 @@ export const releaseCheckedJobs = defineServiceFn({
     const purchaseOrders = { ...purchaseOrdersBySupplierId };
     const releasedJobIds: string[] = [];
     const warnings: { jobId: string; message: string }[] = [];
-    const report = (failure: (InternalError | ConflictError) | null) => ({
+    const report = (
+      failure: (InternalError | ConflictError | ValidationError) | null
+    ) => ({
       purchaseOrdersBySupplierId: purchaseOrders,
       releasedJobIds,
       warnings,
@@ -383,6 +385,20 @@ export const releaseCheckedJobs = defineServiceFn({
       purchaseOrders
     );
     if (targetRefusal) return new RuleError({ message: targetRefusal });
+
+    const reworkJobIds = new Set(
+      jobIds.length > 0
+        ? (
+            await ctx.asSystem.pg
+              .selectFrom("job")
+              .select("id")
+              .where("id", "in", jobIds)
+              .where("companyId", "=", companyId)
+              .where("reworkFromStock", "=", true)
+              .execute()
+          ).map((job) => job.id)
+        : []
+    );
 
     for (const id of jobIds) {
       const recalc = await service.recalculateJobRequirements(
@@ -415,20 +431,66 @@ export const releaseCheckedJobs = defineServiceFn({
         });
       }
 
+      // A rework job takes its units from stock in the transaction that sets
+      // it Ready: a unit no longer in stock leaves the job unreleased.
+      if (reworkJobIds.has(id)) {
+        const released = await Result.tryPromise({
+          try: () =>
+            service.releaseReworkJob(ctx.asSystem.pg, {
+              id,
+              companyId,
+              userId
+            }),
+          catch: (error) => error
+        });
+        if (released.isErr()) {
+          const error = released.error;
+          if (error instanceof ValidationError) return report(error);
+          const refused = service.ruleRefusal(error);
+          if (refused) return report(refused);
+          return report(
+            new InternalError({
+              message: "The job could not be released",
+              cause: error
+            })
+          );
+        }
+        if (released.value.priorStatus) {
+          await service.raiseJobStatusMoment({
+            id,
+            companyId,
+            updatedBy: userId,
+            source,
+            updated: released.value.updated,
+            priorStatus: released.value.priorStatus,
+            status: "Ready"
+          });
+        }
+        if (!released.value.updated) {
+          return report(
+            new ConflictError({
+              message: "The job is no longer Draft or Planned"
+            })
+          );
+        }
+      }
+
       // Only a job still waiting for release flips: the caller checked the
       // status before the recalculation and MRP above, and someone may have
       // cancelled or released it since.
-      const update = await service.updateJobStatus(
-        ctx.asCaller.supabase,
-        {
-          id,
-          companyId,
-          status: "Ready",
-          updatedBy: userId,
-          fromStatuses: ["Draft", "Planned"]
-        },
-        { source }
-      );
+      const update = reworkJobIds.has(id)
+        ? { error: null, updated: true }
+        : await service.updateJobStatus(
+            ctx.asCaller.supabase,
+            {
+              id,
+              companyId,
+              status: "Ready",
+              updatedBy: userId,
+              fromStatuses: ["Draft", "Planned"]
+            },
+            { source }
+          );
       if (update.error) {
         return report(
           new InternalError({
