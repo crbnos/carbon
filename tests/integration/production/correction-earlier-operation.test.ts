@@ -11,6 +11,7 @@ import {
   type Actor,
   createServiceContext
 } from "@carbon/api/service-fn.server";
+import { getCorrectionSuggestion } from "@packages/lib/src/production/step-record";
 import {
   type Company,
   createJob,
@@ -238,6 +239,29 @@ test("a correction that goes back to an operation after the one that found the p
       .where("jobId", "=", job.jobId)
       .execute()
   ).toEqual([]);
+});
+
+test("a result whose correction has no operations suggests none, as the correction cannot start", async ({
+  company: f
+}) => {
+  const job = await fourOperationJob(f, "op2");
+  const suggest = () =>
+    getCorrectionSuggestion(getTestServiceRoleClient(), {
+      jobOperationStepId: job.step,
+      index: 0,
+      value: "Fail",
+      companyId: f.companyId
+    });
+  expect(await suggest()).toMatchObject({
+    suggestedJobCorrectionId: job.correction
+  });
+
+  await f.db
+    .updateTable("jobCorrection")
+    .set({ definition: { version: 1, operations: [], materials: [] } })
+    .where("id", "=", job.correction)
+    .execute();
+  expect(await suggest()).toBeNull();
 });
 
 test("a correction whose earlier operation is gone is refused", async ({

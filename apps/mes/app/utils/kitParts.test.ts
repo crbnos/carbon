@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { KitPartUsedHere } from "#/services/operations.service";
-import { kitPartsByStep } from "./kitParts";
+import { kitPartsByStep, withKitPartsUsedHere } from "./kitParts";
 
 const via = {
   kitMaterialId: "kit-line",
@@ -54,5 +54,26 @@ describe("kitPartsByStep", () => {
       ["DF-1510", 2],
       ["DF-1520", 4]
     ]);
+  });
+});
+
+describe("withKitPartsUsedHere", () => {
+  it("is one promise for the same loader promises, so a suspended render that runs again waits on it", async () => {
+    const procedure = Promise.resolve({ attributes: [] as string[] });
+    const materials = Promise.resolve({ kitPartsUsedHere: [screws] });
+    const first = withKitPartsUsedHere(procedure, materials);
+    expect(withKitPartsUsedHere(procedure, materials)).toBe(first);
+    expect(await first).toEqual({ attributes: [], kitPartsUsedHere: [screws] });
+    // A reload brings new promises, and with them a new answer.
+    expect(
+      withKitPartsUsedHere(Promise.resolve({ attributes: [] }), materials)
+    ).not.toBe(first);
+  });
+
+  it("shows the steps without kit parts when the materials fail to load", async () => {
+    const failed = Promise.reject(new Error("down"));
+    await expect(
+      withKitPartsUsedHere(Promise.resolve({ attributes: [] }), failed)
+    ).resolves.toEqual({ attributes: [], kitPartsUsedHere: [] });
   });
 });

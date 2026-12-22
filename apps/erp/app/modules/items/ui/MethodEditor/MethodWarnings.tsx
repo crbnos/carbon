@@ -98,6 +98,8 @@ export function useWarningText(): (
         return t`No step result leads to this correction.`;
       case "unlimited-reinspect":
         return t`This correction re-inspects with no attempt limit.`;
+      case "correction-no-operations":
+        return t`This correction has no operations, so a job cannot start it.`;
       case "unlimited-return":
         return t`This correction goes back to an earlier operation with no attempt limit.`;
       case "no-return-target":

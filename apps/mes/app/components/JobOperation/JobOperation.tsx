@@ -134,7 +134,7 @@ import {
   kanbanCompleteTarget,
   soleUnitId
 } from "#/utils/kanban";
-import { kitPartsByStep } from "#/utils/kitParts";
+import { kitPartsByStep, withKitPartsUsedHere } from "#/utils/kitParts";
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
@@ -428,21 +428,8 @@ export const JobOperation = ({
 
   const [items] = useItems();
   // The steps wait for the kit parts they use, so a step never shows without
-  // them. A failed read shows the steps without kit parts.
-  const procedureWithKitParts = useMemo(
-    () =>
-      Promise.all([
-        procedure,
-        materials.then(
-          (resolved) => resolved.kitPartsUsedHere ?? [],
-          () => [] as KitPartUsedHere[]
-        )
-      ]).then(([resolved, kitPartsUsedHere]) => ({
-        ...resolved,
-        kitPartsUsedHere
-      })),
-    [procedure, materials]
-  );
+  // them. Not a memo: see `withKitPartsUsedHere`.
+  const procedureWithKitParts = withKitPartsUsedHere(procedure, materials);
   const { downloadFile, downloadModel, getFilePath } = useFiles(job);
 
   const attributeRecordModal = useDisclosure();

@@ -393,7 +393,9 @@ export async function getCorrectionSuggestion(
     // the operation's other corrections are not offered here.
     client
       .from("jobCorrection")
-      .select("id, name, returnTo, targetJobOperationId, maxAttempts")
+      .select(
+        "id, name, returnTo, targetJobOperationId, maxAttempts, definition"
+      )
       .eq("id", match.jobCorrectionId)
       .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
       .eq("companyId", args.companyId),
@@ -405,6 +407,15 @@ export async function getCorrectionSuggestion(
       .single()
   ]);
   if (corrections.error || jobMakeMethod.error) return null;
+  // A correction with no operations cannot start (`triggerCorrection` refuses
+  // it): it is not offered, and the record closes as for an unmapped result.
+  const startable = corrections.data.filter((correction) => {
+    const definition = correction.definition as {
+      operations?: unknown[];
+    } | null;
+    return (definition?.operations?.length ?? 0) > 0;
+  });
+  if (startable.length === 0) return null;
 
   // A serial unit is the record's position in the unit axis.
   let trackedEntityId: string | null = null;
@@ -447,7 +458,7 @@ export async function getCorrectionSuggestion(
   }
 
   const positionById = new Map<string, number>();
-  if (corrections.data.some((correction) => correction.targetJobOperationId)) {
+  if (startable.some((correction) => correction.targetJobOperationId)) {
     const routing = await client
       .from("jobOperation")
       .select("id")
@@ -467,8 +478,8 @@ export async function getCorrectionSuggestion(
     reason: match.reason,
     trackedEntityId,
     suggestedJobCorrectionId: match.jobCorrectionId,
-    corrections: corrections.data.map(
-      ({ targetJobOperationId, ...correction }) => ({
+    corrections: startable.map(
+      ({ targetJobOperationId, definition: _definition, ...correction }) => ({
         ...correction,
         targetOperationPosition: targetJobOperationId
           ? (positionById.get(targetJobOperationId) ?? null)

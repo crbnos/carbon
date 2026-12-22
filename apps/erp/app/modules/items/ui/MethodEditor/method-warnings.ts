@@ -24,6 +24,7 @@ import {
 export type MethodWarningCode =
   | FlowWarningCode
   | "kit-parts-unplaced"
+  | "correction-no-operations"
   | "part-at-no-step"
   | "part-off-operation"
   | "kit-empty"
@@ -110,8 +111,13 @@ export function methodWarnings(
     if (w.code === "part-no-operation" && operations.length === 0) continue;
     push(w.code, w.target);
   }
-  for (const correction of corrections)
+  for (const correction of corrections) {
     if (!reached.has(correction)) push("unreachable-correction", correction);
+    // A job refuses to start a correction with nothing to run.
+    const own = model.children.get(groupKey(correction, "operation")) ?? [];
+    if (!own.some((op) => !isGone(model, op)))
+      push("correction-no-operations", correction);
+  }
 
   for (const [material] of partsOffOperation(model))
     push("part-off-operation", material);

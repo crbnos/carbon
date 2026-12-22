@@ -374,6 +374,26 @@ describe("correction warnings", () => {
     );
     expect(warn()).toEqual([]);
   });
+
+  it("names a correction with no operations of its own, which a job cannot start", () => {
+    const d = withCorrection();
+    const model = buildModel(d);
+    const warn = () =>
+      methodWarnings(model, d, flowInputOf(model, d))
+        .filter((w) => w.code === "correction-no-operations")
+        .map((w) => w.target);
+    expect(warn()).toEqual(["correction:mcor_a"]);
+    createRow(
+      model,
+      {
+        entity: "operation",
+        parent: rowKey("correction", "mcor_a"),
+        fields: { description: "Repair" }
+      },
+      "rep"
+    );
+    expect(warn()).toEqual([]);
+  });
 });
 
 describe("work center and process", () => {
