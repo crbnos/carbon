@@ -14,7 +14,9 @@ import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
+import { SUPPLIER_CONTACT_EMAIL_REQUIRED } from "~/modules/purchasing/purchasing.models";
 import { updateSupplierContact } from "~/modules/purchasing/purchasing.server";
+import { CUSTOMER_CONTACT_EMAIL_REQUIRED } from "~/modules/sales/sales.models";
 import { updateCustomerContact } from "~/modules/sales/sales.server";
 import { action as saveCustomerContactForm } from "~/routes/x+/customer+/$customerId.contacts.$customerContactId";
 import { action as saveSupplierContactForm } from "~/routes/x+/supplier+/$supplierId.contacts.$supplierContactId";
@@ -305,6 +307,79 @@ describe.each(["customer", "supplier"] as const)(
           locationId: first,
           customFields: { grade, region: "North" }
         });
+      }
+    );
+
+    // A billing sync sends "" for a name it does not have.
+    test("stores a blank name as no name, so the contact goes by its email", async ({
+      as,
+      company
+    }) => {
+      const { contactId } = await contact(company, party, {
+        email: "ada@example.com"
+      });
+
+      const result = await updates[party](as.system(), contactId, {
+        firstName: "",
+        lastName: " ",
+        title: "  "
+      });
+
+      expect(result).toBeOk({ id: contactId });
+      expect(
+        await company.db
+          .selectFrom("contact")
+          .select(["firstName", "lastName", "title", "fullName"])
+          .where("id", "=", contactId)
+          .where("companyId", "=", company.companyId)
+          .executeTakeFirstOrThrow()
+      ).toEqual({
+        firstName: null,
+        lastName: null,
+        title: null,
+        fullName: "ada@example.com"
+      });
+    });
+
+    // The email setting of the other side holds for a contact linked to it.
+    test.for([
+      ["refuses", true],
+      ["saves", false]
+    ] as const)(
+      `%s an email cleared while ${other(party)} contacts need one, linked to a ${other(party)}: %s`,
+      async ([, linked], { as, company }) => {
+        const { contactId } = await contact(company, party, {
+          email: "ada@example.com"
+        });
+        if (linked) await linkToTwin(company, other(party), contactId);
+        await company.db
+          .updateTable("companySettings")
+          .set(
+            party === "customer"
+              ? { requireSupplierContactEmail: true }
+              : { requireCustomerContactEmail: true }
+          )
+          .where("id", "=", company.companyId)
+          .execute();
+
+        const result = await updates[party](as.system(), contactId, {
+          email: null
+        });
+
+        if (linked) {
+          expect(result).toBeRefused({
+            category: "rule",
+            message:
+              party === "customer"
+                ? SUPPLIER_CONTACT_EMAIL_REQUIRED
+                : CUSTOMER_CONTACT_EMAIL_REQUIRED
+          });
+        } else {
+          expect(result).toBeOk({ id: contactId });
+        }
+        expect((await stored(company, party, contactId)).email).toBe(
+          linked ? "ada@example.com" : null
+        );
       }
     );
 

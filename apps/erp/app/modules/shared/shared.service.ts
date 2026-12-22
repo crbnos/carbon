@@ -246,7 +246,7 @@ import {
   resolveTrackedEntityBins,
   type TrackedEntityBin
 } from "@carbon/utils/resolve-tracked-entity-bin";
-import { escapeLike } from "@carbon/utils/supabase";
+import { escapeLike, sanitize } from "@carbon/utils/supabase";
 import { taxableBase } from "@carbon/utils/tax";
 import {
   type CalendarDate,
@@ -367,6 +367,356 @@ export async function isContactEmailRequired(
   return party === "supplier"
     ? settings?.requireSupplierContactEmail === true
     : settings?.requireCustomerContactEmail === true;
+}
+
+/**
+ * Why a contact may not be left without an email, or null. A contact linked
+ * to both a supplier and a customer is held to both settings; `side`'s own
+ * message comes first.
+ */
+export async function contactEmailRequiredMessage(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  contactId: string,
+  side: "supplier" | "customer"
+): Promise<string | null> {
+  const linkedTo = (table: "supplierContact" | "customerContact") =>
+    db
+      .selectFrom(table)
+      .select("id")
+      .where("contactId", "=", contactId)
+      .where("companyId", "=", companyId);
+  const row = await db
+    .selectFrom("companySettings")
+    .select((eb) => [
+      "requireSupplierContactEmail",
+      "requireCustomerContactEmail",
+      eb.exists(linkedTo("supplierContact")).as("supplier"),
+      eb.exists(linkedTo("customerContact")).as("customer")
+    ])
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  const supplier = Boolean(row?.requireSupplierContactEmail && row.supplier);
+  const customer = Boolean(row?.requireCustomerContactEmail && row.customer);
+  if (supplier && (side === "supplier" || !customer)) {
+    return SUPPLIER_CONTACT_EMAIL_REQUIRED;
+  }
+  return customer ? CUSTOMER_CONTACT_EMAIL_REQUIRED : null;
+}
+
+/** Fields to write, a blank or left-blank one as null: a contact's name of ""
+ *  is stored as no name, so its label falls back to the email. */
+export function blankAsNull<
+  T extends Record<string, string | null | undefined>
+>(fields: T): { [K in keyof T]: string | null } {
+  return Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [
+      key,
+      value?.trim() ? value : null
+    ])
+  ) as { [K in keyof T]: string | null };
+}
+
+const PARTY_DEFAULTS = {
+  supplierPayment: {
+    side: "supplier",
+    party: "invoiceSupplierId",
+    location: "invoiceSupplierLocationId",
+    contact: "invoiceSupplierContactId",
+    label: "invoice",
+    lookup: ["paymentTermId", "paymentTerm"]
+  },
+  supplierShipping: {
+    side: "supplier",
+    party: "shippingSupplierId",
+    location: "shippingSupplierLocationId",
+    contact: "shippingSupplierContactId",
+    label: "shipping",
+    lookup: ["shippingMethodId", "shippingMethod"]
+  },
+  customerPayment: {
+    side: "customer",
+    party: "invoiceCustomerId",
+    location: "invoiceCustomerLocationId",
+    contact: "invoiceCustomerContactId",
+    label: "invoice",
+    lookup: ["paymentTermId", "paymentTerm"]
+  },
+  customerShipping: {
+    side: "customer",
+    party: "shippingCustomerId",
+    location: "shippingCustomerLocationId",
+    contact: "shippingCustomerContactId",
+    label: "shipping",
+    lookup: ["shippingMethodId", "shippingMethod"]
+  }
+} as const;
+
+/**
+ * Saves a supplier's or customer's invoice-to or ship-to defaults: the party,
+ * its location and contact, and the other fields of `update` (stamped, with
+ * the supplier's or customer's id). A field left out keeps its value; null or
+ * undefined clears it. An empty party is the supplier or customer itself, as
+ * a new order reads it.
+ *
+ * - A location or contact chosen anew must be the party's; another one, or
+ *   another company's, is refused.
+ * - One kept from before is cleared when the party changes to one it is not
+ *   of. The edit forms send the old values back with a changed party.
+ * - The write holds only while the party is the one read, so a location is
+ *   never saved against a party changed meanwhile.
+ */
+export async function updatePartyDefaults(
+  ctx: ServiceContext,
+  table: keyof typeof PARTY_DEFAULTS,
+  update: Record<string, unknown>
+): Promise<ServiceError | null> {
+  const { side, party, location, contact, label, lookup } =
+    PARTY_DEFAULTS[table];
+  const owner = `${side}Id` as "supplierId";
+  const ownerId = String(update[owner]);
+  const companyId = ctx.company.id;
+  const db = ctx.asSystem.supabase;
+  // The cast only narrows the union so supabase-js can type the builder.
+  const read = await db
+    .from(table as "supplierPayment")
+    .select("*")
+    .eq(owner, ownerId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (read.error) return refusal(read.error);
+  if (!read.data) {
+    return new NotFoundError({
+      message: `${side === "supplier" ? "Supplier" : "Customer"} not found`
+    });
+  }
+  const stored = read.data as unknown as Record<string, string | null>;
+  const sent = (column: string) => column in update;
+  const next = (column: string) =>
+    sent(column)
+      ? ((update[column] as string | null | undefined) ?? null)
+      : (stored[column] ?? null);
+  const partyId = next(party) ?? ownerId;
+  const moved = partyId !== (stored[party] ?? ownerId);
+
+  const [lookupColumn, lookupTable] = lookup;
+  const term = next(lookupColumn);
+  if (term !== null && term !== stored[lookupColumn]) {
+    const refused = await refuseUnlessOwned(ctx, lookupTable, { id: term });
+    if (refused) return refused;
+  }
+
+  const row: Record<string, unknown> = { ...update };
+  for (const [column, noun] of [
+    [location, "location"],
+    [contact, "contact"]
+  ] as const) {
+    const id = next(column);
+    const chosen = id !== (stored[column] ?? null);
+    if (id === null || (!chosen && !moved)) continue;
+    const own = await db
+      .from(
+        `${side}${noun === "location" ? "Location" : "Contact"}` as "supplierLocation"
+      )
+      .select("id")
+      .eq("id", id)
+      .eq(owner, partyId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (own.error) return refusal(own.error);
+    if (own.data) continue;
+    if (chosen) {
+      return new NotFoundError({
+        message: `${label === "invoice" ? "Invoice" : "Shipping"} ${noun} not found for the ${label} ${side}`
+      });
+    }
+    row[column] = null;
+  }
+
+  // As the system: the gate checked the page that owns these rows, and the
+  // read above proved the row is the company's.
+  let write = db
+    .from(table as "supplierPayment")
+    .update(
+      sanitize(row) as Database["public"]["Tables"]["supplierPayment"]["Update"]
+    )
+    .eq(owner, ownerId)
+    .eq("companyId", companyId);
+  const guarded = [party, location, contact].some(sent);
+  if (guarded) {
+    const was = stored[party] ?? null;
+    write =
+      was === null
+        ? write.is(party as "invoiceSupplierId", null)
+        : write.eq(party as "invoiceSupplierId", was);
+  }
+  const written = await write.select(owner);
+  if (written.error) return refusal(written.error);
+  if (written.data.length > 0) return null;
+  return new ConflictError({
+    message: `The ${label} ${side} changed while this was saved. Save again.`
+  });
+}
+
+/**
+ * Why an update of a supplier or customer must be refused, or null: what its
+ * edit form cannot send. Its id cannot change; a contact must be its own; a
+ * type or status must be the company's; an account manager must be an active
+ * employee. Only values that change are checked, so one stored before stays.
+ */
+export async function partyUpdateRefusal(
+  ctx: ServiceContext,
+  side: "supplier" | "customer",
+  update: { id: string; readableId?: string } & Record<string, unknown>
+): Promise<ServiceError | null> {
+  const companyId = ctx.company.id;
+  const db = ctx.asSystem.supabase;
+  const name = side === "supplier" ? "Supplier" : "Customer";
+  const read = await db
+    .from(side as "supplier")
+    .select("*")
+    .eq("id", update.id)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (read.error) return refusal(read.error);
+  if (!read.data) return new NotFoundError({ message: `${name} not found` });
+  const stored = read.data as unknown as Record<string, unknown>;
+  const changed = (column: string): string | null => {
+    const value = update[column];
+    return typeof value === "string" && value !== stored[column] ? value : null;
+  };
+
+  if (update.readableId !== undefined && changed("readableId")) {
+    return new RuleError({
+      message: `${name} ID cannot be changed after creation`
+    });
+  }
+  const contactId = changed(
+    side === "supplier" ? "purchasingContactId" : "salesContactId"
+  );
+  if (contactId) {
+    const own = await db
+      .from(`${side}Contact` as "supplierContact")
+      .select("id")
+      .eq("id", contactId)
+      .eq(`${side}Id` as "supplierId", update.id)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (own.error) return refusal(own.error);
+    if (!own.data) {
+      return new NotFoundError({
+        message: `Contact not found for this ${side}`
+      });
+    }
+  }
+  const lookups =
+    side === "supplier"
+      ? ([["supplierTypeId", "supplierType"]] as const)
+      : ([
+          ["customerTypeId", "customerType"],
+          ["customerStatusId", "customerStatus"]
+        ] as const);
+  for (const [column, table] of lookups) {
+    const id = changed(column);
+    if (!id) continue;
+    const refused = await refuseUnlessOwned(ctx, table, { id });
+    if (refused) return refused;
+  }
+  const manager = changed("accountManagerId");
+  if (manager && !(await isActiveCompanyEmployee(db, companyId, manager))) {
+    return new NotFoundError({
+      message: "The account manager is not an active employee of the company"
+    });
+  }
+  return null;
+}
+
+/**
+ * What an update of tax settings must be written over, so a supplier or
+ * customer is never left tax exempt without a reason: "refused" when the
+ * update alone does that, a stored reason when it sets the exemption alone,
+ * no exemption when it clears the reason alone. As one condition of the
+ * write, two updates at once cannot each pass half of it.
+ */
+export function taxExemptionGuard(update: {
+  taxExempt?: boolean;
+  taxExemptionReason?: string | null;
+}): "refused" | "reasonStored" | "notExempt" | null {
+  const reasonSent = "taxExemptionReason" in update;
+  const reason = update.taxExemptionReason ?? null;
+  if (update.taxExempt === true) {
+    if (!reasonSent) return "reasonStored";
+    return reason === null ? "refused" : null;
+  }
+  if (update.taxExempt === undefined && reasonSent && reason === null) {
+    return "notExempt";
+  }
+  return null;
+}
+
+/**
+ * Writes a supplier or customer location's address fields and returns the
+ * address id the location should now hold. When another location shares the
+ * row (an import can link one address to two parties), the location gets its
+ * own copy, so the other keeps its address. The address row is locked first,
+ * so edits of the sharers take turns. Run it in a transaction.
+ */
+export async function writeLocationAddress(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  location: {
+    table: "supplierLocation" | "customerLocation";
+    id: string;
+    addressId: string;
+  },
+  fields: Database["public"]["Tables"]["address"]["Update"]
+): Promise<string> {
+  const { table, id, addressId } = location;
+  const address = await db
+    .selectFrom("address")
+    .selectAll()
+    .where("id", "=", addressId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  const holders = await db
+    .selectFrom("supplierLocation")
+    .select(["id", sql<string>`'supplierLocation'`.as("table")])
+    .where("addressId", "=", addressId)
+    .where("companyId", "=", companyId)
+    .unionAll(
+      db
+        .selectFrom("customerLocation")
+        .select(["id", sql<string>`'customerLocation'`.as("table")])
+        .where("addressId", "=", addressId)
+        .where("companyId", "=", companyId)
+    )
+    .execute();
+  // Read after the lock: an edit that ran first may have moved the location.
+  if (
+    !address ||
+    !holders.some((holder) => holder.table === table && holder.id === id)
+  ) {
+    throw new ConflictError({
+      message: "The location changed while this was saved. Save again."
+    });
+  }
+  if (holders.length === 1) {
+    await db
+      .updateTable("address")
+      .set(fields)
+      .where("id", "=", addressId)
+      .where("companyId", "=", companyId)
+      .execute();
+    return addressId;
+  }
+  const { id: _shared, ...copy } = address;
+  const created = await db
+    .insertInto("address")
+    .values({ ...copy, ...fields, companyId })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return created.id;
 }
 
 export async function deleteNote(

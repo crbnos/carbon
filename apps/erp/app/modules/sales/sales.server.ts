@@ -100,9 +100,11 @@ import { stepResultSpecFields } from "~/modules/shared/shared.models";
 import {
   getCompanyTimeZone,
   getLocationTimeZone,
+  partyUpdateRefusal,
   refuseUnlessOwned,
   refuseWithoutEmailDelivery,
   sendSalesOrderEmail,
+  updatePartyDefaults,
   upsertExternalLink
 } from "~/modules/shared/shared.service";
 import {
@@ -8742,8 +8744,11 @@ export const createCustomer = defineServiceFn({
  * Change the customer with `id`.
  *
  * @remarks
- * Returns the customer's `id`.
+ * Returns the customer's `id`. A field left out keeps its value; null clears
+ * it. The sales contact must be one of the customer's.
  *
+ * @param readableId - Left out or sent unchanged: it cannot be changed after
+ *   creation.
  * @param customerStatusId - The customer's status. See
  *   sales_getCustomerStatuses.
  * @param customerTypeId - The customer's type. See sales_getCustomerTypes.
@@ -8755,7 +8760,7 @@ export const updateCustomer = defineServiceFn({
   input: z
     .looseObject({
       readableId: z.string().optional(),
-      name: z.string().min(1),
+      name: z.string().trim().min(1, { message: "Name is required" }),
       customerStatusId: z.string().nullable().optional(),
       customerTypeId: z.string().nullable().optional(),
       accountManagerId: z.string().nullable().optional(),
@@ -8776,6 +8781,8 @@ export const updateCustomer = defineServiceFn({
     .required({ id: true }),
   permission: Permissions.Sales.Customers.Edit,
   async run(ctx, input) {
+    const refused = await partyUpdateRefusal(ctx, "customer", input);
+    if (refused) return refused;
     return unwrap(
       ctx,
       await service.upsertCustomer(
@@ -8895,9 +8902,10 @@ export const getCustomerItemPriceOverrideById = defineServiceFn({
  * Change a customer contact's details.
  *
  * @remarks
- * A field left out keeps its stored value; null clears it. Refused
- * when the contact would have neither a name nor an email, or no email while
- * the company requires one, or when the location is not one of the customer's.
+ * A field left out keeps its stored value; null or a blank one clears it.
+ * Refused when the contact would have neither a name nor an email, or no email
+ * while the company requires one of a customer or supplier it is linked to, or
+ * when the location is not one of the customer's.
  *
  * @param contactId - The contact record to change, not the customer
  *   contact link.
@@ -8928,8 +8936,7 @@ export const updateCustomerContact = defineServiceFn({
       mobilePhone: z.string().nullable().optional(),
       homePhone: z.string().nullable().optional(),
       workPhone: z.string().nullable().optional(),
-      notes: z.string().nullable().optional(),
-      customerLocationId: z.string().optional()
+      notes: z.string().nullable().optional()
     }),
     customerLocationId: z.string().optional(),
     customFields: customFieldValues.optional()
@@ -8959,15 +8966,23 @@ export const updateCustomerContact = defineServiceFn({
 /**
  * Change a customer location's name and address.
  *
+ * @remarks
+ * An address field left out keeps its value; null clears it. Returns the
+ * location's address id: a new one when the address was shared with another
+ * location, which keeps the old one unchanged.
+ *
  * @param addressId - The address record of the location, not the
  *   location's own id.
+ * @param customerLocationId - The location to change. Needed only when
+ *   several customer locations share the address.
  *
  * @mcp
  */
 export const updateCustomerLocation = defineServiceFn({
   input: z.looseObject({
     addressId: z.string(),
-    name: z.string(),
+    customerLocationId: z.string().optional(),
+    name: z.string().min(1, { message: "Name is required" }),
     address: z.looseObject({
       addressLine1: z.string().nullable().optional(),
       addressLine2: z.string().nullable().optional(),
@@ -9001,6 +9016,7 @@ export const updateCustomerLocation = defineServiceFn({
     const settled = await ctx.transaction((tx) =>
       service.updateCustomerLocation(tx.asSystem.pg, companyId, {
         addressId: input.addressId,
+        customerLocationId: input.customerLocationId,
         name: input.name,
         address: input.address,
         taxCodeId: input.taxCodeId,
@@ -9020,6 +9036,12 @@ export const updateCustomerLocation = defineServiceFn({
 /**
  * Change a customer's bill-to and payment term defaults.
  *
+ * @remarks
+ * A field left out keeps its value; null clears it. No invoice customer means
+ * the customer itself. The location and contact must be the invoice
+ * customer's: a new one that is not is refused, and one kept is cleared when
+ * the invoice customer changes.
+ *
  * @param invoiceCustomerId - The customer that is invoiced.
  * @param invoiceCustomerLocationId - The invoiced customer's location.
  * @param invoiceCustomerContactId - The invoiced customer's contact.
@@ -9037,18 +9059,22 @@ export const updateCustomerPayment = defineServiceFn({
   }),
   permission: Permissions.Sales.Customers.Edit,
   async run(ctx, input) {
-    return unwrap(
+    return updatePartyDefaults(
       ctx,
-      await service.updateCustomerPayment(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "customerPayment",
+      payload(ctx, input).forUpdate()
     );
   }
 });
 
 /**
  * Change a customer's ship-to, shipping method and incoterm defaults.
+ *
+ * @remarks
+ * A field left out keeps its value; null clears it. No shipping customer
+ * means the customer itself. The location and contact must be the shipping
+ * customer's: a new one that is not is refused, and one kept is cleared when
+ * the shipping customer changes.
  *
  * @param shippingCustomerId - The customer that is shipped to.
  * @param shippingCustomerLocationId - The shipped-to customer's location.
@@ -9084,23 +9110,26 @@ export const updateCustomerShipping = defineServiceFn({
   }),
   permission: Permissions.Sales.Customers.Edit,
   async run(ctx, input) {
-    return unwrap(
+    return updatePartyDefaults(
       ctx,
-      await service.updateCustomerShipping(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "customerShipping",
+      payload(ctx, input).forUpdate()
     );
   }
 });
 
 /**
- * Change a customer's tax ids and exemption.
+ * Change a customer's tax ids, exemption and default tax code.
+ *
+ * @remarks
+ * A field left out keeps its value; null clears it. Refused when the
+ * customer would be tax exempt without a reason.
  *
  * @param taxExempt - True when the customer pays no tax.
  * @param taxExemptionReason - Why the customer is exempt.
  * @param taxExemptionCertificatePath - The stored exemption certificate
  *   file. Null clears it.
+ * @param taxCodeId - The customer's default tax code. Null clears it.
  *
  * @mcp
  */
@@ -9127,7 +9156,8 @@ export const updateCustomerTax = defineServiceFn({
       .nullable()
       .optional(),
     taxExemptionCertificateNumber: z.string().nullable().optional(),
-    taxExemptionCertificatePath: z.string().nullable().optional()
+    taxExemptionCertificatePath: z.string().nullable().optional(),
+    taxCodeId: z.string().nullish()
   }),
   permission: Permissions.Sales.Customers.Edit,
   async run(ctx, input) {

@@ -154,9 +154,11 @@ import {
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting,
   isActiveCompanyEmployee,
+  partyUpdateRefusal,
   refuseKeyWithout,
   refuseUnlessOwned,
-  refuseWithoutEmailDelivery
+  refuseWithoutEmailDelivery,
+  updatePartyDefaults
 } from "~/modules/shared/shared.service";
 import { designatedApproverId } from "~/modules/shared/shared.service";
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
@@ -6965,9 +6967,10 @@ export const updatePurchaseOrderFavorite = defineServiceFn({
  * Change a supplier contact's details.
  *
  * @remarks
- * A field left out keeps its value; null clears it. Refused when the
- * contact would have neither a name nor an email, or no email while the
- * company requires one, or when the location is not one of the supplier's.
+ * A field left out keeps its value; null or a blank one clears it. Refused
+ * when the contact would have neither a name nor an email, or no email while
+ * the company requires one of a supplier or customer it is linked to, or when
+ * the location is not one of the supplier's.
  *
  * @param contactId - The contact's id (not the supplier contact's).
  * @param supplierContactId - The supplier contact to change, for a contact
@@ -6995,8 +6998,7 @@ export const updateSupplierContact = defineServiceFn({
       mobilePhone: z.string().nullable().optional(),
       homePhone: z.string().nullable().optional(),
       workPhone: z.string().nullable().optional(),
-      notes: z.string().nullable().optional(),
-      supplierLocationId: z.string().optional()
+      notes: z.string().nullable().optional()
     }),
     supplierLocationId: z.string().optional(),
     customFields: customFieldValues.optional()
@@ -7027,16 +7029,22 @@ export const updateSupplierContact = defineServiceFn({
  * Change a supplier location's address.
  *
  * @remarks
- * Writes the location's `name` and its address fields.
+ * Writes the location's `name` and its address fields. An address field left
+ * out keeps its value; null clears it. Returns the location's address id: a
+ * new one when the address was shared with another location, which keeps
+ * the old one unchanged.
  *
  * @param addressId - The id of the location's address (not the supplier
  *   location's).
+ * @param supplierLocationId - The location to change. Needed only when
+ *   several supplier locations share the address.
  * @mcp
  */
 export const updateSupplierLocation = defineServiceFn({
   input: z.looseObject({
     addressId: z.string(),
-    name: z.string(),
+    supplierLocationId: z.string().optional(),
+    name: z.string().min(1, { message: "Name is required" }),
     address: z.looseObject({
       addressLine1: z.string().nullable().optional(),
       addressLine2: z.string().nullable().optional(),
@@ -7053,6 +7061,7 @@ export const updateSupplierLocation = defineServiceFn({
     const settled = await ctx.transaction((tx) =>
       service.updateSupplierLocation(tx.asSystem.pg, companyId, {
         addressId: input.addressId,
+        supplierLocationId: input.supplierLocationId,
         name: input.name,
         address: input.address,
         customFields: input.customFields
@@ -7073,7 +7082,10 @@ export const updateSupplierLocation = defineServiceFn({
  *
  * @remarks
  * Sets the invoice-to supplier, contact and location and the payment term of
- * `supplierId`.
+ * `supplierId`. A field left out keeps its value; null clears it. No invoice
+ * supplier means the supplier itself. The location and contact must be the
+ * invoice supplier's: a new one that is not is refused, and one kept is
+ * cleared when the invoice supplier changes.
  *
  * @mcp
  */
@@ -7088,12 +7100,10 @@ export const updateSupplierPayment = defineServiceFn({
   }),
   permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
-    return unwrap(
+    return updatePartyDefaults(
       ctx,
-      await service.updateSupplierPayment(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "supplierPayment",
+      payload(ctx, input).forUpdate()
     );
   }
 });
@@ -7154,7 +7164,10 @@ export const updateSupplierQuoteStatus = defineServiceFn({
  *
  * @remarks
  * Sets the shipping supplier, contact and location, shipping method, incoterm
- * and incoterm location of `supplierId`.
+ * and incoterm location of `supplierId`. A field left out keeps its value;
+ * null clears it. No shipping supplier means the supplier itself. The
+ * location and contact must be the shipping supplier's: a new one that is
+ * not is refused, and one kept is cleared when the shipping supplier changes.
  *
  * @mcp
  */
@@ -7186,12 +7199,10 @@ export const updateSupplierShipping = defineServiceFn({
   }),
   permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
-    return unwrap(
+    return updatePartyDefaults(
       ctx,
-      await service.updateSupplierShipping(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "supplierShipping",
+      payload(ctx, input).forUpdate()
     );
   }
 });
@@ -7221,7 +7232,9 @@ export const getSupplierTax = defineServiceFn({
  *
  * @remarks
  * Sets the tax and VAT numbers, EORI, exemption flag, reason and certificate,
- * and default tax code of `supplierId`.
+ * and default tax code of `supplierId`. A field left out keeps its value;
+ * null clears it. Refused when the supplier would be tax exempt without a
+ * reason.
  *
  * @mcp
  */
@@ -8063,15 +8076,19 @@ export const createSupplier = defineServiceFn({
  * Change a supplier.
  *
  * @remarks
- * `id` and `name` are required; send the current name to keep it.
+ * `id` and `name` are required; send the current name to keep it. Any other
+ * field left out keeps its value; null clears it. The purchasing contact must
+ * be one of the supplier's.
  *
+ * @param readableId - Left out or sent unchanged: it cannot be changed after
+ *   creation.
  * @mcp
  */
 export const updateSupplier = defineServiceFn({
   input: z
     .looseObject({
       readableId: z.string().optional(),
-      name: z.string().min(1),
+      name: z.string().trim().min(1, { message: "Name is required" }),
       supplierStatus: z
         .enum(["Active", "Inactive", "Pending", "Rejected"])
         .nullable()
@@ -8095,6 +8112,8 @@ export const updateSupplier = defineServiceFn({
     .required({ id: true }),
   permission: Permissions.Purchasing.Suppliers.Edit,
   async run(ctx, input) {
+    const refused = await partyUpdateRefusal(ctx, "supplier", input);
+    if (refused) return refused;
     return unwrap(
       ctx,
       await service.upsertSupplier(
