@@ -125,10 +125,11 @@ export default function KanbanRedirectRoute() {
       case "openJob":
         return t`Its job ${made.jobReadableId} is still open, so nothing is made`;
       case "job":
+        // A job that fails the release checks stays Draft.
         return made.startsTimer
-          ? t`Creates a job, releases it and starts a timer on its first operation`
+          ? t`Creates a job; if it passes the release checks, releases it and starts a timer on its first operation`
           : made.releases
-            ? t`Creates a job and releases it`
+            ? t`Creates a job, and releases it if it passes the release checks`
             : t`Creates a job`;
     }
   }
