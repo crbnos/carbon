@@ -226,6 +226,7 @@ export function AccountMapping({
       providerAccountRanker(
         chart.map((account) => ({
           name: account.name,
+          code: account.code,
           accountType: account.accountType,
           option: { value: account.id, label: providerAccountLabel(account) }
         }))
@@ -591,6 +592,7 @@ function AccountMappingRow({
   chartById: Map<string, AccountMappingChartAccount>;
   rankChartOptions: (account: {
     name: string;
+    number: string | null;
     accountType: string | null;
   }) => { option: ProviderAccountOption }[];
   canUpdate: boolean;
@@ -606,6 +608,7 @@ function AccountMappingRow({
   const options = useMemo(() => {
     const ranked = rankChartOptions({
       name: accountName ?? "",
+      number: accountNumber,
       accountType
     }).map(({ option }) => option);
     if (!currentExternalId || chartById.has(currentExternalId)) {
@@ -617,6 +620,7 @@ function AccountMappingRow({
     return [{ value: currentExternalId, label: fallbackLabel }, ...ranked];
   }, [
     accountName,
+    accountNumber,
     accountType,
     chartById,
     rankChartOptions,

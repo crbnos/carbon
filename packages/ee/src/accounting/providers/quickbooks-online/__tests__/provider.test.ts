@@ -856,7 +856,8 @@ describe("QboProvider entity reads/writes", () => {
 describe("QuickBooks chart of accounts", () => {
   // The Id is QuickBooks' internal key. Read as an account number it showed
   // beside the name and matched unrelated Carbon account numbers by code.
-  it("gives an account without a number no code", async () => {
+  // A sub-account's own name repeats under other parents; its full name not.
+  it("gives an account without a number no code, and a sub-account its full name", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({
         QueryResponse: {
@@ -871,6 +872,12 @@ describe("QuickBooks chart of accounts", () => {
               AcctNum: "1200",
               Name: "Accounts Receivable (A/R)",
               AccountType: "Accounts Receivable"
+            },
+            {
+              Id: "86",
+              Name: "Gas",
+              FullyQualifiedName: "Utilities:Gas",
+              AccountType: "Expense"
             }
           ]
         }
@@ -890,6 +897,12 @@ describe("QuickBooks chart of accounts", () => {
         code: "1200",
         name: "Accounts Receivable (A/R)",
         accountType: "Accounts Receivable"
+      },
+      {
+        id: "86",
+        code: null,
+        name: "Utilities:Gas",
+        accountType: "Expense"
       }
     ]);
   });

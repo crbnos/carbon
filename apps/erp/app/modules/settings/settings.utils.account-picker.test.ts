@@ -5,32 +5,38 @@
 import { describe, expect, it } from "vitest";
 import { accountNameWords, providerAccountRanker } from "./settings.utils";
 
-const provider = (name: string, accountType: string | null = null) => ({
-  name,
-  accountType
-});
+const provider = (
+  name: string,
+  accountType: string | null = null,
+  code: string | null = null
+) => ({ name, code, accountType });
 
 const order = (
   chart: ReturnType<typeof provider>[],
-  name: string,
-  accountType: string | null = null
-) => providerAccountRanker(chart)({ name, accountType }).map((a) => a.name);
+  account: { name: string; number?: string; accountType?: string }
+) =>
+  providerAccountRanker(chart)({
+    name: account.name,
+    number: account.number ?? null,
+    accountType: account.accountType ?? null
+  }).map((entry) => entry.name);
 
 describe("the words an account name is matched on", () => {
-  it("reads plurals as singular and drops filler words", () => {
-    expect([...accountNameWords("Cost of Goods Sold")]).toEqual([
-      "cost",
-      "good",
-      "sold"
-    ]);
-    expect([...accountNameWords("Accounts Receivable (A/R)")]).toEqual([
-      "account",
-      "receivable"
-    ]);
-    expect([...accountNameWords("Utilities & Taxes")]).toEqual([
-      "utility",
-      "tax"
-    ]);
+  it.each([
+    ["Foreign Exchange Losses", "Foreign Exchange Loss"],
+    ["Employee Bonuses", "Employee Bonus"],
+    ["Taxes", "Tax"],
+    ["Utilities", "Utility"],
+    ["Expenses", "Expense"],
+    ["Warehouses", "Warehouse"],
+    ["Exchange Gain or Loss", "Exchange Gain and Loss"],
+    ["Accounts Receivable (A/R)", "Accounts Receivable"]
+  ])("reads %s and %s as the same words", (a, b) => {
+    expect(accountNameWords(a)).toEqual(accountNameWords(b));
+  });
+
+  it("tells different words apart", () => {
+    expect(accountNameWords("Loss")).not.toEqual(accountNameWords("Lease"));
   });
 });
 
@@ -48,7 +54,7 @@ describe("the order of a provider account picker", () => {
           provider("Utilities Expense"),
           provider("Checking")
         ],
-        "Office Supplies Expense"
+        { name: "Office Supplies Expense" }
       )
     ).toEqual([
       "Office Supplies",
@@ -68,9 +74,40 @@ describe("the order of a provider account picker", () => {
           provider("Bank Charges Expense"),
           provider("Rent or Lease")
         ],
-        "Rent Expense"
+        { name: "Rent Expense" }
       )
     ).toEqual(["Rent or Lease", "Advertising Expense", "Bank Charges Expense"]);
+  });
+
+  it("puts the exact name above longer names that share it", () => {
+    expect(
+      order(
+        [
+          provider("Sales of Product Income", "Income"),
+          provider("Sales Discounts", "Income"),
+          provider("Sales", "Income"),
+          provider("Services", "Income")
+        ],
+        { name: "Sales", accountType: "Income" }
+      )
+    ).toEqual([
+      "Sales",
+      "Sales Discounts",
+      "Sales of Product Income",
+      "Services"
+    ]);
+  });
+
+  it("puts the provider account whose code is the account number first", () => {
+    expect(
+      order(
+        [
+          provider("Sales", "Income", "4010"),
+          provider("Revenue", "Income", "4000")
+        ],
+        { name: "Sales", number: "4000", accountType: "Income" }
+      )
+    ).toEqual(["Revenue", "Sales"]);
   });
 
   it("puts an account of the same type first when no name is closer", () => {
@@ -81,8 +118,7 @@ describe("the order of a provider account picker", () => {
           provider("Services", "Income"),
           provider("Checking", "Bank")
         ],
-        "Sales",
-        "Income"
+        { name: "Sales", accountType: "Income" }
       )
     ).toEqual(["Services", "Bank Charges", "Checking"]);
   });
@@ -95,8 +131,7 @@ describe("the order of a provider account picker", () => {
           provider("Checking"),
           provider("Savings")
         ],
-        "Clearing",
-        null
+        { name: "Clearing" }
       )
     ).toEqual(["Undeposited Funds", "Checking", "Savings"]);
   });

@@ -907,8 +907,9 @@ export class QboProvider extends BaseProvider {
    * the account type, whose QBO names Carbon's chart shares.
    * QBO account numbers (`AcctNum`) are optional, and `code` is null
    * without one: the `Id` is QBO's internal key, and read as a number it
-   * would match unrelated Carbon account numbers. Returns [] on failure,
-   * mirroring Xero's forgiving contract.
+   * would match unrelated Carbon account numbers. The name is the full
+   * name, so two sub-accounts of one name under different parents differ.
+   * Returns [] on failure, mirroring Xero's forgiving contract.
    */
   async listChartOfAccounts(): Promise<
     Array<{
@@ -926,7 +927,7 @@ export class QboProvider extends BaseProvider {
       return accounts.map((account) => ({
         id: account.Id,
         code: account.AcctNum ?? null,
-        name: account.Name,
+        name: account.FullyQualifiedName ?? account.Name,
         accountType: account.AccountType
       }));
     } catch (error) {
