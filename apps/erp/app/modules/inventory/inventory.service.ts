@@ -32881,7 +32881,7 @@ async function assertTravelerRequirementOpen(
     companyId: string;
     jobMaterial: Selectable<KyselyDatabase["jobMaterial"]>;
     parentTrackedEntityId: string;
-    /** What the dialog issues now; a traveler scan leaves it out. */
+    /** What the dialog or workflow issues now. A traveler scan leaves it out. */
     issuing?: number;
   }
 ): Promise<void> {
@@ -33212,8 +33212,14 @@ async function consumeTrackedEntitiesIntoOperation(
     postingStatus: AutomaticJournalStatus;
     accountDefaults: ConsumeAccountDefaults;
     dimensionMap: Map<string, string>;
-    /** The transfer that closed out this load, for replay under its lock. */
-    refill?: { stockTransferId: string; incomingId: string };
+    /** A refill has already locked both lots, then the material, in this transaction. */
+    refill?: {
+      stockTransferId: string;
+      incomingId: string;
+      projectId: string | null;
+      previous: Selectable<KyselyDatabase["trackedEntity"]>;
+      material: Selectable<KyselyDatabase["jobMaterial"]>;
+    };
     /** An administrator records this after the fact (`linkPartToUnit`). */
     correction?: {
       reason: string;
@@ -33236,18 +33242,20 @@ async function consumeTrackedEntitiesIntoOperation(
   // Locked (id order, as every lot draw takes them) before the quantity and
   // the ledger are read: a partial draw writes the lot's quantity as an
   // absolute value, so an adjustment that committed meanwhile must count.
-  const trackedEntities = await trx
-    .selectFrom("trackedEntity")
-    .where(
-      "id",
-      "in",
-      children.map((child) => child.trackedEntityId)
-    )
-    .where("companyId", "=", companyId)
-    .selectAll()
-    .orderBy("id")
-    .forUpdate()
-    .execute();
+  const trackedEntities = refill
+    ? [refill.previous]
+    : await trx
+        .selectFrom("trackedEntity")
+        .where(
+          "id",
+          "in",
+          children.map((child) => child.trackedEntityId)
+        )
+        .where("companyId", "=", companyId)
+        .selectAll()
+        .orderBy("id")
+        .forUpdate()
+        .execute();
 
   const itemLedgers = await trx
     .selectFrom("itemLedger")
@@ -33306,27 +33314,9 @@ async function consumeTrackedEntitiesIntoOperation(
     if (travelerScan || refuseOverIssue || refuseOvershoot) {
       jobMaterialQuery = jobMaterialQuery.forUpdate();
     }
-    jobMaterial = await jobMaterialQuery.executeTakeFirst();
+    jobMaterial =
+      refill?.material ?? (await jobMaterialQuery.executeTakeFirst());
 
-    // An unplanned material has no requirement for the dialog to exceed.
-    const planned =
-      (jobMaterial?.estimatedQuantity ?? jobMaterial?.quantity ?? 0) > 0;
-    if (
-      (travelerScan || (refuseOverIssue && planned)) &&
-      jobMaterial &&
-      firstTrackedEntity?.sourceDocumentId === jobMaterial.itemId
-    ) {
-      await assertTravelerRequirementOpen(trx, {
-        companyId,
-        jobMaterial,
-        parentTrackedEntityId,
-        // `refuseOvershoot` callers refuse the excess themselves, below.
-        issuing:
-          refuseOverIssue && !refuseOvershoot
-            ? roundedChildTotal(children)
-            : undefined
-      });
-    }
     // The caller judged the need before this lock; another issue may have
     // filled part of it since.
     if (refuseOvershoot && jobMaterial) {
@@ -33343,6 +33333,23 @@ async function consumeTrackedEntitiesIntoOperation(
               : `This job already has all its ${name}`
         });
       }
+    }
+
+    // An unplanned material has no requirement for the dialog to exceed.
+    const planned =
+      (jobMaterial?.estimatedQuantity ?? jobMaterial?.quantity ?? 0) > 0;
+    if (
+      (travelerScan || (refuseOverIssue && planned)) &&
+      jobMaterial &&
+      firstTrackedEntity?.sourceDocumentId === jobMaterial.itemId
+    ) {
+      await assertTravelerRequirementOpen(trx, {
+        companyId,
+        jobMaterial,
+        parentTrackedEntityId,
+        // The job-wide limit above cannot enforce a serial's own requirement.
+        issuing: refuseOverIssue ? roundedChildTotal(children) : undefined
+      });
     }
 
     // Check if any tracked entity has a different sourceDocumentId than the material's itemId
@@ -33496,6 +33503,10 @@ async function consumeTrackedEntitiesIntoOperation(
       trackedEntityStripe(itemLedgers, entity.id)
     ])
   );
+  if (refill && entityStripes.get(refill.previous.id) !== refill.projectId)
+    throw new ValidationError({
+      message: "The previous batch changed stock owner."
+    });
   await assertEntitiesInStripes(
     trx,
     companyId,
@@ -33536,6 +33547,14 @@ async function consumeTrackedEntitiesIntoOperation(
     parentTrackedEntityId,
     jobMaterial.jobMakeMethodId
   );
+  if (
+    refill &&
+    (parentTrackedEntity.jobMakeMethodId !== jobMaterial.jobMakeMethodId ||
+      trackedEntityStatus.is("spent", parentTrackedEntity.status))
+  )
+    throw new ValidationError({
+      message: "The job no longer has this output unit."
+    });
   // Checked on the locked row: a scrap can commit up to here.
   if (correction && parentTrackedEntity.status === "Scrapped") {
     throw new RuleError({
@@ -34682,6 +34701,9 @@ export async function lockProductionOutputsForPosting(
       "unit.status",
       "unit.readableId",
       "unit.quantity",
+      sql<string | null>`unit.attributes ->> 'Job Make Method'`.as(
+        "jobMakeMethodId"
+      ),
       "method.requiresSerialTracking",
       "item.itemTrackingType"
     ])
@@ -35739,6 +35761,54 @@ async function deliverMaterialRequestLots(
   };
 }
 
+type RefillAssignment = {
+  companyId: string;
+  jobId: string;
+  materialId: string;
+  jobOperationId: string;
+  jobMakeMethodId: string;
+  itemId: string;
+  stockUnit: string;
+  storageUnitId: string;
+};
+
+/** The job lock doesn't protect edits to the material or its item. When
+ * issuing, take both lot locks before checking the assignment here. */
+export async function lockRefillMaterial(
+  trx: Transaction<KyselyDatabase>,
+  args: RefillAssignment
+) {
+  const material = await trx
+    .selectFrom("jobMaterial as m")
+    .innerJoin("item as i", (join) =>
+      join
+        .onRef("i.id", "=", "m.itemId")
+        .onRef("i.companyId", "=", "m.companyId")
+    )
+    .selectAll("m")
+    .where("m.companyId", "=", args.companyId)
+    .where("m.id", "=", args.materialId)
+    .where("m.jobId", "=", args.jobId)
+    .where("m.jobOperationId", "=", args.jobOperationId)
+    .where("m.jobMakeMethodId", "=", args.jobMakeMethodId)
+    .where("m.itemId", "=", args.itemId)
+    .where("m.methodType", "!=", "Make to Order")
+    .where("m.storageUnitId", "=", args.storageUnitId)
+    .where("m.requiresBatchTracking", "=", true)
+    .where("m.unitOfMeasureCode", "=", args.stockUnit)
+    .where("i.unitOfMeasureCode", "=", args.stockUnit)
+    .where("i.itemTrackingType", "=", "Batch")
+    .forUpdate("m")
+    .forShare("i")
+    .executeTakeFirst();
+  if (!material)
+    throw new ValidationError({
+      message:
+        "The assigned material must be batch tracked and use its stock unit of measure."
+    });
+  return material;
+}
+
 /**
  * The caller locks the completed transfer and job before reconstructing the
  * two loads. The pre-refill ledger balance measures usage, but only the
@@ -35746,17 +35816,11 @@ async function deliverMaterialRequestLots(
  */
 export async function consumeRefillRemainder(
   trx: Transaction<KyselyDatabase>,
-  args: {
+  args: RefillAssignment & {
     db: Kysely<KyselyDatabase>;
-    jobId: string;
-    materialId: string;
-    jobOperationId: string;
-    companyId: string;
     userId: string;
-    itemId: string;
     parentTrackedEntityId: string;
     locationId: string;
-    storageUnitId: string;
     stockTransferId: string;
     trackedEntityId: string;
     incomingId: string;
@@ -35787,39 +35851,10 @@ export async function consumeRefillRemainder(
     });
   }
 
-  // Recognize retries before rejecting the already consumed lot.
-  const replay = await trx
-    .selectFrom("trackedActivity")
-    .select([
-      sql<string>`attributes ->> 'Previous Batch'`.as("previous"),
-      sql<string>`attributes ->> 'Incoming Batch'`.as("incoming")
-    ])
-    .where("companyId", "=", companyId)
-    .where("type", "=", "Consume")
-    .where("sourceDocument", "=", "Job Material")
-    .where("sourceDocumentId", "=", materialId)
-    .where(sql<string>`attributes ->> 'Refill Transfer'`, "=", stockTransferId)
-    .executeTakeFirst();
-  if (replay) {
-    if (replay.previous !== trackedEntityId || replay.incoming !== incomingId) {
-      throw new ValidationError({
-        message: "This transfer already closed a different batch."
-      });
-    }
-    return { issued: 0 };
-  }
-
   const ids = [trackedEntityId, incomingId];
   const lots = await trx
     .selectFrom("trackedEntity")
-    .select([
-      "id",
-      "itemId",
-      "sourceDocumentId",
-      "quantity",
-      "status",
-      "expirationDate"
-    ])
+    .selectAll()
     .where("companyId", "=", companyId)
     .where("id", "in", ids)
     .orderBy("id")
@@ -35849,43 +35884,20 @@ export async function consumeRefillRemainder(
   }
   await assertSerialsOffQualityHold(trx, companyId, ids);
 
-  const line = await trx
-    .selectFrom("jobMaterial as m")
-    .innerJoin("job as j", (join) =>
-      join
-        .onRef("j.id", "=", "m.jobId")
-        .onRef("j.companyId", "=", "m.companyId")
-    )
-    .innerJoin("storageUnit as b", (join) =>
-      join
-        .onRef("b.id", "=", "m.storageUnitId")
-        .onRef("b.companyId", "=", "m.companyId")
-    )
-    .select(["m.jobMakeMethodId", "j.projectId"])
-    .where("m.companyId", "=", companyId)
-    .where("m.id", "=", materialId)
-    .where("m.jobId", "=", args.jobId)
-    .where("m.jobOperationId", "=", args.jobOperationId)
-    .where("m.itemId", "=", itemId)
-    .where("m.methodType", "!=", "Make to Order")
-    .where("m.storageUnitId", "=", storageUnitId)
-    .where("j.locationId", "=", locationId)
-    .where("j.status", "in", jobStatus.sets.issuable)
-    .where("b.locationId", "=", locationId)
-    .where("b.active", "=", true)
-    .where("b.effectiveNettable", "=", true)
-    .forUpdate("m")
-    .forShare("b")
+  const material = await lockRefillMaterial(trx, args);
+  const bin = await trx
+    .selectFrom("storageUnit")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "=", storageUnitId)
+    .where("locationId", "=", locationId)
+    .where("active", "=", true)
+    .where("effectiveNettable", "=", true)
+    .forShare()
     .executeTakeFirst();
-  if (
-    !line ||
-    !(await loadDemandStripes(trx, companyId, line.projectId)).includes(
-      projectId
-    )
-  ) {
+  if (!bin) {
     throw new ValidationError({
-      message:
-        "The refill no longer matches the job, material, stock owner or bin."
+      message: "The refill needs an active, nettable bin at the job's location."
     });
   }
 
@@ -35917,25 +35929,6 @@ export async function consumeRefillRemainder(
         "The previous batch is no longer fully available in the refill bin."
     });
   }
-  const unit = await trx
-    .selectFrom("trackedEntity")
-    .select("id")
-    .where("companyId", "=", companyId)
-    .where("id", "=", parentTrackedEntityId)
-    .where(
-      sql<string>`attributes ->> 'Job Make Method'`,
-      "=",
-      line.jobMakeMethodId
-    )
-    .where("status", "not in", trackedEntityStatus.sets.spent)
-    .forUpdate()
-    .executeTakeFirst();
-  if (!unit) {
-    throw new ValidationError({
-      message: "The job no longer has this output unit."
-    });
-  }
-
   await consumeTrackedEntitiesIntoOperation(trx, {
     db: args.db,
     companyId,
@@ -35947,7 +35940,7 @@ export async function consumeRefillRemainder(
     children: [{ trackedEntityId, quantity }],
     refuseOverIssue: true,
     refuseOvershoot: true,
-    refill: { stockTransferId, incomingId },
+    refill: { stockTransferId, incomingId, projectId, previous: old, material },
     companyToday,
     postingStatus: await journalPostingStatus(trx, companyId),
     ...(await loadConsumeAccountingContext(trx, companyId))
@@ -38722,6 +38715,7 @@ export async function issueMaterial(
         parentTrackedEntityId,
         scrapReasonId,
         makeReplacement,
+        expectedQuantity,
         companyId,
         userId
       } = validatedPayload;
@@ -38774,7 +38768,25 @@ export async function issueMaterial(
         await assertPostingStatusUnchanged(trx, companyId, postingStatusScrap);
         const entity = trackedEntity.data!;
         const material = jobMaterial.data!;
-        const quantity = Number(entity.quantity);
+        let quantity = Number(entity.quantity);
+        // A scrap an approval valued scraps only that quantity: the entity is
+        // re-read under its lock, so a write since the approval cannot raise it.
+        if (expectedQuantity !== undefined) {
+          const locked = await trx
+            .selectFrom("trackedEntity")
+            .select("quantity")
+            .where("id", "=", trackedEntityId)
+            .where("companyId", "=", companyId)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!locked || !equals(Number(locked.quantity), expectedQuantity)) {
+            throw new ConflictError({
+              message:
+                "The quantity of this part changed since the scrap was approved. Scrap it again so an approver can approve the new quantity."
+            });
+          }
+          quantity = expectedQuantity;
+        }
 
         const job = await trx
           .selectFrom("job")

@@ -14,6 +14,7 @@ import {
   isFkDisplayTable
 } from "@carbon/database/audit.config";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { fetchAll } from "@carbon/database/fetch-all";
 import {
   needsReconnect,
   readConnections,
@@ -28,13 +29,15 @@ import type {
   WorkflowIssue
 } from "@carbon/ee/workflows";
 import {
-  createWorkflowCatalog,
   INTEGRATION_CONNECTION_INPUT,
   readWorkflowVersion,
   syncWorkflowTriggers,
   validateDefinition
 } from "@carbon/ee/workflows";
-import { requireWorkflowsEntitlement } from "@carbon/ee/workflows.server";
+import {
+  getWorkflowCatalog,
+  requireWorkflowsEntitlement
+} from "@carbon/ee/workflows.server";
 import { EntitlementError } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import {
@@ -51,6 +54,7 @@ import { searchFilter } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { z } from "zod";
+import { DataType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 import type { Filter, GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
@@ -768,7 +772,8 @@ export async function publishWorkflowVersion(
     return { ok: false, issues: [], message: read.message };
   }
 
-  const issues = validateDefinition(read.definition, createWorkflowCatalog());
+  const catalog = await getWorkflowCatalog(client, companyId);
+  const issues = validateDefinition(read.definition, catalog);
   if (issues.length) {
     return { ok: false, issues };
   }
@@ -1096,5 +1101,24 @@ function optionRows(answer: unknown): ProviderOption[] {
  */
 export const OPTIONS_PROVIDERS: Record<string, OptionsProvider> = {
   [CONNECTION_PROVIDER]: connectionProvider,
-  [PROPERTY_PROVIDER]: propertyProvider
+  [PROPERTY_PROVIDER]: propertyProvider,
+  "job.numericFields": {
+    permission: Permissions.Production.Jobs.Edit,
+    resolve: async ({ companyId }) => {
+      const client = getCarbonServiceRole();
+      const { data, error } = await fetchAll<ProviderOption>(() =>
+        client
+          .from("customField")
+          .select("value:id,label:name")
+          .eq("companyId", companyId)
+          .eq("table", "job")
+          .eq("active", true)
+          .eq("dataTypeId", DataType.Numeric)
+          .order("name")
+          .order("id")
+      );
+      if (error) throw error;
+      return { options: data ?? [], emptyHref: path.to.customFields };
+    }
+  }
 };

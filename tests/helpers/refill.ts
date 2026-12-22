@@ -3,8 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  createWorkflowCatalog,
-  buildCatalogOverlay,
   workflowDefinitionSchema,
   SUCCESS_HANDLE,
   DEFAULT_HANDLE
@@ -23,7 +21,8 @@ export async function seedRefill(
   shelfId: string,
   remaining: number,
   soon: string,
-  later: string
+  later: string,
+  reissuedTo?: string
 ) {
   const { companyId, locationId } = f;
   const itemId = s.itemId;
@@ -31,6 +30,7 @@ export async function seedRefill(
     newId = itemId + "-new",
     fieldId = itemId + "-rate";
   const first = "2026-01-01T09:00:00Z",
+    drawn = "2026-01-02T09:00:00Z",
     next = "2026-01-03T09:00:00Z";
   const loads = [
     { id: oldId, quantity: 10, createdAt: first },
@@ -41,7 +41,12 @@ export async function seedRefill(
   await seedBatch(f, async (trx) => {
     await trx
       .updateTable("jobMaterial")
-      .set({ storageUnitId: shelfId })
+      .set({
+        storageUnitId: shelfId,
+        quantity: 10,
+        estimatedQuantity: 10,
+        quantityIssued: reissuedTo ? 0 : 10 - remaining
+      })
       .where("companyId", "=", companyId)
       .where("id", "=", s.line.id)
       .execute();
@@ -106,6 +111,7 @@ export async function seedRefill(
       .values({
         ...common,
         id: "draw-" + oldId,
+        createdAt: drawn,
         type: "Consume",
         sourceDocument: "Job Material",
         sourceDocumentId: s.line.id,
@@ -117,6 +123,7 @@ export async function seedRefill(
       .values({
         ...common,
         trackedActivityId: "draw-" + oldId,
+        createdAt: drawn,
         trackedEntityId: oldId,
         quantity: 10 - remaining
       })
@@ -133,22 +140,26 @@ export async function seedRefill(
       quantity,
       createdAt
     }));
+    const movement = (documentId: string, quantity: number) => ({
+      ...common,
+      locationId,
+      itemId,
+      storageUnitId: shelfId,
+      trackedEntityId: oldId,
+      entryType: "Consumption" as const,
+      documentType: "Job Consumption" as const,
+      documentId,
+      quantity,
+      createdAt: drawn
+    });
     await trx
       .insertInto("itemLedger")
       .values([
         arrivals[0]!,
-        {
-          ...common,
-          locationId,
-          itemId,
-          storageUnitId: shelfId,
-          trackedEntityId: oldId,
-          entryType: "Consumption",
-          documentType: "Job Consumption",
-          documentId: s.jobId,
-          quantity: remaining - 10,
-          createdAt: "2026-01-02T09:00:00Z"
-        },
+        movement(s.jobId, remaining - 10),
+        ...(reissuedTo
+          ? [movement(s.jobId, 10), movement(reissuedTo, -10)]
+          : []),
         arrivals[1]!
       ])
       .execute();
@@ -182,7 +193,8 @@ export async function seedRefill(
   return { itemId, oldId, newId, fieldId, rateField, read };
 }
 
-/** Start with the job in the cache so a stale read takes the wrong branch. */
+export type RefillFlow = "combined" | "separate" | "schedule";
+
 export function refillSteps(
   f: Company,
   input: {
@@ -191,8 +203,10 @@ export function refillSteps(
     stockTransferId: string;
     rateField: string;
   },
-  fieldId: string
+  ownerId: string,
+  flow: RefillFlow
 ) {
+  const scheduled = flow === "schedule";
   const position = { x: 0, y: 0 };
   const entity = (of: string, value: string) => ({
     kind: "literal",
@@ -204,6 +218,17 @@ export function refillSteps(
     type: { kind: "primitive", of },
     value
   });
+  const material = {
+    jobId: entity("job", input.jobId),
+    stockTransferId: {
+      kind: "ref",
+      nodeId: "start",
+      output: "record",
+      path: []
+    },
+    itemId: entity("item", input.itemId)
+  };
+  const rateField = literal("string", input.rateField);
   const definition = workflowDefinitionSchema.parse({
     nodes: [
       {
@@ -211,106 +236,122 @@ export function refillSteps(
         name: "start",
         type: "trigger",
         position,
-        data: { events: ["job.status.changed"] }
+        data: scheduled
+          ? {
+              events: [],
+              schedule: { freq: "Daily", hour: 7, minute: 0, tz: "UTC" }
+            }
+          : { events: ["stockTransfer.status.changed"] }
       },
-      {
-        id: "refill",
-        name: "refill",
-        type: "action",
-        position,
-        data: {
-          action: "job.consumePreviousBatch",
-          inputs: {
-            jobId: { kind: "ref", nodeId: "start", output: "record", path: [] },
-            stockTransferId: entity("stockTransfer", input.stockTransferId),
-            itemId: entity("item", input.itemId),
-            rateField: literal("string", input.rateField)
-          }
-        }
-      },
-      {
-        id: "rate",
-        name: "rate",
-        type: "condition",
-        position,
-        data: {
-          paths: [
-            {
-              id: "measured",
-              kind: "if",
-              combinator: "and",
-              clauses: [
+      scheduled
+        ? {
+            id: "find",
+            name: "find",
+            type: "lookup",
+            position,
+            data: {
+              entity: "job",
+              returns: "one",
+              match: [
                 {
-                  left: {
-                    kind: "ref",
-                    nodeId: "refill",
-                    output: "record",
-                    path: ["customFields." + fieldId]
-                  },
+                  field: "id",
                   operator: "eq",
-                  right: literal("number", 4)
+                  value: literal("string", input.jobId)
                 }
               ]
-            },
-            { id: "stale", kind: "else", combinator: "and", clauses: [] }
-          ]
-        }
-      }
+            }
+          }
+        : {
+            id: "refill",
+            name: "refill",
+            type: "action",
+            position,
+            data: {
+              action: "job.consumePreviousBatch",
+              inputs:
+                flow === "separate" ? material : { ...material, rateField }
+            }
+          },
+      flow === "separate"
+        ? {
+            id: "rate",
+            name: "rate",
+            type: "action",
+            position,
+            data: {
+              action: "job.recalculateConsumptionRate",
+              inputs: { ...material, rateField }
+            }
+          }
+        : {
+            id: "rate",
+            name: "rate",
+            type: "condition",
+            position,
+            data: {
+              paths: [
+                {
+                  id: "measured",
+                  kind: "if",
+                  combinator: "and",
+                  clauses: [
+                    {
+                      left: {
+                        kind: "ref",
+                        nodeId: scheduled ? "find" : "refill",
+                        output: scheduled ? "result" : "record",
+                        path: ["customFields." + input.rateField]
+                      },
+                      operator: "eq",
+                      right: literal("number", 4)
+                    }
+                  ]
+                },
+                { id: "stale", kind: "else", combinator: "and", clauses: [] }
+              ]
+            }
+          }
     ],
     edges: [
       {
         id: "first",
         source: "start",
         sourceHandle: DEFAULT_HANDLE,
-        target: "refill",
+        target: scheduled ? "find" : "refill",
         targetHandle: "in"
       },
       {
         id: "next",
-        source: "refill",
+        source: scheduled ? "find" : "refill",
         sourceHandle: SUCCESS_HANDLE,
         target: "rate",
         targetHandle: "in"
       }
     ]
   });
-  const catalog = createWorkflowCatalog(
-    buildCatalogOverlay([
-      {
-        table: "job",
-        id: fieldId,
-        active: true,
-        dataTypeId: 4,
-        listOptions: null,
-        name: input.rateField
-      }
-    ])
-  );
-  const record = {
-    id: input.jobId,
-    status: "Ready",
-    customFields: { [fieldId]: 1 }
-  };
+  const record = { id: input.stockTransferId, status: "Completed" };
+  const dueAt = "2026-01-03T09:01:00Z";
   return {
-    catalog,
     definition,
     payload: {
-      runId: "run",
+      runId: crypto.randomUUID(),
       companyId: f.companyId,
       workflowId: "wf",
       workflowVersionId: "v1",
-      eventId: "job.status.changed",
-      ownerId: USER,
+      ownerId,
+      eventId: scheduled ? "schedule" : "stockTransfer.status.changed",
       sourceEventId: "event",
-      trigger: {
-        kind: "record" as const,
-        table: "job",
-        recordId: input.jobId,
-        operation: "UPDATE" as const,
-        record,
-        before: { ...record, status: "Draft" },
-        after: record
-      }
+      trigger: scheduled
+        ? { kind: "schedule" as const, dueAt }
+        : {
+            kind: "record" as const,
+            table: "stockTransfer",
+            recordId: record.id,
+            operation: "UPDATE" as const,
+            record,
+            before: { ...record, status: "Released" },
+            after: record
+          }
     }
   };
 }

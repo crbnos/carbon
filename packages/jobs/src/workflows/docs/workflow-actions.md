@@ -16,23 +16,22 @@ cd tests && pnpm exec vitest list integration/workflows/update integration/workf
 
 ## Rules no test proves yet
 
-- A create action runs the ERP's own operation through `callOperation`, checked against the owner's permissions (the dispatcher wired in `apps/erp/app/routes/api+/inngest.ts`).
 - A channel the company cannot use (email without the plan, Slack without a connection) is skipped by the notify job; the step does not fail.
 
 ## Where to start reading
 
-- `job.consumePreviousBatch` and `job.recalculateConsumptionRate` use the create dispatcher and return the job. Both need a completed transfer into the material’s bin. The rate action requires a numeric Job field name. The consume action accepts one to save the rate in the same transaction.
+- `job.consumePreviousBatch` and `job.recalculateConsumptionRate` use the create dispatcher and return the job after a refill. A first load or an unrelated transfer skips the step and stops its branch. The rate action requires a numeric Job field ID. The consume action accepts one to save the rate in the same transaction.
 - Routing an action: `createWorkflowServices` (`actions/services.ts`). It routes off the catalog through `getActionRoute`, never off the shape of the id.
 - Updating a record: `runUpdateAction` (`actions/update.ts`). Its order is the contract: entity, record, record in this company, values, every foreign key in this company, then the write.
 - Creating a record: `runCreateAction`, through `getWorkflowDispatch`. The step's summary is the `summary` the operation returns, else "Created {id}.". `job.issueMaterial` uses this route: it calls `issueItemToJob` (production) and reports what it issued.
 - Operations: `runOperation`; each needs a declaration in `WORKFLOW_OPERATIONS` and an entry in `COMPUTATIONS`.
-- The Find step: `runSearch` (`actions/search.ts`).
+- The Find step uses `runSearch` (`actions/search.ts`). It reads custom fields in the same query and keeps only the fields in the owner's catalog.
 - Outbound calls: `runWebhookAction`, `checkOutboundUrl`, `guardedLookup`.
 
 ## Domain terms
 
 - Action — something Carbon does to its own data, or `notify` and `webhook` (`BUILT_IN_ACTIONS`). An integration step is a separate node kind; see `packages/jobs/src/workflows/docs/workflow-integrations.md`.
-- Dispatcher — one slot `@carbon/jobs` exposes (`setWorkflowDispatch`) because it cannot import ERP modules. The ERP fills it on first request, so create actions use the app's sequences, defaults and required fields.
+- Dispatcher — the ERP registers `callOperation` through `wireWorkflowDispatch` in `apps/erp/app/utils/workflow-dispatch.server.ts`. Both Test Run and Inngest register it before execution because either can run first.
 - Tenancy check — every foreign key a workflow writes must exist in the run's company (`existsInCompany`). Postgres accepts a composite pair that is wrong at the app level, and an entity id may come from any earlier step.
 - Company membership — `user` has no `companyId`; it belongs through `userToCompany` (`COMPANY_MEMBERSHIP`). Every company-scoped read goes through `selectInCompany`. `user` RLS shows every user who shares any company with the reader, so the company filter is the only fence.
 - Recipient — a role is a group, and each user has an identity group with their own id, so `notify` sends to groups only. In-app is always added; the builder shows it ticked and disabled.

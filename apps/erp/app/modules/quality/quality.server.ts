@@ -49,6 +49,10 @@ import {
   updateChangeNotice
 } from "~/modules/items/items.service";
 import {
+  approveErpStockScraps,
+  settleErpScrapApprovals
+} from "~/modules/production/production.service";
+import {
   deletePurchaseReturnOrder,
   insertPurchaseReturnOrder,
   setPurchaseReturnOrderLineTrackedEntities,
@@ -480,7 +484,11 @@ export const setIssueStatus = defineServiceFn({
  * is) posts through `post-nonconformance`, and the units change status; a
  * failure leaves the issue open. An NCR with a Partial receipt lot beside
  * another lot is refused, and so is a Partial untracked lot's NCR with no
- * disposition row for the lot's item. The company's integrations are told.
+ * disposition row for the lot's item. When a scrap approval rule applies to
+ * the estimated value of the stock its Scrap rows write off (a Partial lot's
+ * held remainder included), only a user who can approve at that tier
+ * completes it, and an API key is refused; the approval is recorded with the
+ * write-off. The company's integrations are told.
  *
  * @mcp
  */
@@ -491,15 +499,19 @@ export const completeIssue = defineServiceFn({
   async run(ctx, { id }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+    const scrap = service.issueScrapApproval(ctx);
     const result = await service.closeIssue(
       ctx.asSystem.supabase,
       ctx.asSystem.pg,
       {
         nonConformanceId: id,
         companyId,
-        userId
+        userId,
+        scrapApproval: scrap.hook
       }
     );
+    const scrapRefused = scrap.refusal();
+    if (scrapRefused) return scrapRefused;
     if (result.error) {
       return new RuleError({
         message: result.error.message ?? "Failed to close NCR",
@@ -1464,6 +1476,10 @@ export const cancelManualInspection = defineServiceFn({
  * the `reason` go in its description. A failure after the issue was inserted
  * deletes it again; the lot stays rejected. A repeated Reject on a Failed lot
  * posts nothing new and keeps the lot's NCR; it can still open a missing one.
+ * When a scrap approval rule applies to the estimated value of the write-off
+ * (the lot's quantity at the item's cost), only a user who can approve at
+ * that tier rejects the lot, and an API key is refused; the approval is
+ * recorded with the write-off. The shop floor asks an approver's PIN first.
  *
  * @param reason - Why the lot is rejected. Required when no characteristic
  * reached its rejection number and no sample failed (a suspected counterfeit,
@@ -1482,6 +1498,35 @@ export const rejectInspection = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
+    // An untracked lot's write-off meets the scrap approval rules before the
+    // lot is decided: a refusal leaves it open. The shop floor, which posts
+    // as the system, asked an approver's PIN already.
+    const estimate = await Result.tryPromise({
+      try: () =>
+        engine.rejectWriteOffEstimate(ctx.asSystem.pg, { id, companyId }),
+      catch: (cause) =>
+        new InternalError({
+          message: "Could not check whether this scrap needs approval",
+          cause
+        })
+    });
+    if (estimate.isErr()) return estimate.error;
+    const approval = estimate.value
+      ? await approveErpStockScraps(ctx, [
+          {
+            itemId: estimate.value.itemId,
+            quantity: estimate.value.quantity,
+            notes: `${estimate.value.readableId} rejected`
+          }
+        ])
+      : { scrapRequests: [] };
+    if (isServiceError(approval)) return approval;
+    const scrapRequestIds = approval.scrapRequests.map(
+      (request) => request.scrapRequestId
+    );
+
+    // A failure once this is set is the commit's own: it may have written.
+    let decidedInTransaction = false;
     const rejected = await ctx.transaction(async (tx) => {
       const decided = await engine.dispositionInspection(tx.asSystem.pg, {
         id,
@@ -1525,8 +1570,21 @@ export const rejectInspection = defineServiceFn({
           });
         }
       }
+      decidedInTransaction = true;
       return decided.data;
     });
+    // A refused decision, or a throw in the body, rolled back.
+    await settleErpScrapApprovals(
+      ctx,
+      scrapRequestIds,
+      rejected.isErr()
+        ? decidedInTransaction
+          ? { error: rejected.error.cause }
+          : "refused"
+        : rejected.value?.writeOff
+          ? "written"
+          : "refused"
+    );
     if (rejected.isErr()) return rejected.error;
 
     if (!createNcr) return { id, issueId: null };

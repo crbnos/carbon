@@ -45,6 +45,7 @@ export interface EntityLoader {
 
 export type ActionOutcome =
   | { ok: true; outputs: Record<string, RuntimeValue>; summary?: string }
+  | { ok: true; skipped: true; outputs: Record<string, never>; summary: string }
   | { ok: false; error: string };
 
 export type OperationOutcome =

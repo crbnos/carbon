@@ -35,6 +35,8 @@ const DATABASE_WORKERS = getWorkerConcurrency("integration", {
 // rest, one at a time.
 const ALONE = [
   "integration/inventory/receipt-serial-entry.test.ts",
+  // Two cases watch scrapRequest with a trigger of their own.
+  "integration/inventory/scrap-approval.test.ts",
   "integration/platform/authz-helpers.test.ts",
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"
@@ -42,6 +44,7 @@ const ALONE = [
 // These sign a user's token with the local stack's JWT secret and call its API;
 // every other file keeps the stubs below, so a route's own client reaches nothing.
 const AS_A_USER = [
+  "integration/production/batch-refill.test.ts",
   "integration/items/change-notice-new-item-as-user.test.ts",
   "integration/mes/console-toggle.test.ts",
   "integration/platform/console-operator-client.test.ts",

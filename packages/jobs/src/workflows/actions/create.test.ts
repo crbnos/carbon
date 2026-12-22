@@ -68,6 +68,15 @@ describe("runCreateAction", () => {
     });
   });
 
+  it("keeps a skipped operation from handing on an unchanged record", async () => {
+    const summary = "This transfer did not refill the bin.";
+    const { outcome } = await create({
+      success: true,
+      data: { id: "job_1", skipped: true, summary }
+    });
+    expect(outcome).toEqual({ ok: true, skipped: true, summary, outputs: {} });
+  });
+
   it("surfaces a dispatcher that refused", async () => {
     const { outcome } = await create({
       success: false,

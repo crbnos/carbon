@@ -30,7 +30,7 @@ const balance = {
   projectId: null,
   remaining: 2,
   opening: 0,
-  otherMovement: 0
+  otherMovements: 0
 };
 
 describe("a completed refill of a dedicated bin", () => {
@@ -88,11 +88,11 @@ describe("a completed refill of a dedicated bin", () => {
     ["a top-up of existing stock", [{ ...balance, opening: 1 }]],
     [
       "depletion from a transfer out instead of job use",
-      [{ ...balance, otherMovement: -2 }]
+      [{ ...balance, otherMovements: 1 }]
     ],
     [
       "an adjustment even when no stock remains",
-      [{ ...balance, remaining: 0, otherMovement: 3 }]
+      [{ ...balance, remaining: 0, otherMovements: 3 }]
     ]
   ] as const)("rejects an inconsistent bin balance (%s)", (_, balances) => {
     expect(decideRefill("fill", [load, previous], balances).kind).toBe(

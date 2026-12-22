@@ -135,6 +135,20 @@ import {
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
 import { rewriteValueEditRowKeys } from "@carbon/documents/template";
+import type { ScrapDescription, ScrapSubject } from "@carbon/ee/approvals";
+import {
+  authorizeScrapApprover,
+  describeScrap,
+  describeStockScraps,
+  discardScrapApproval,
+  getScrapApprovalRequirement,
+  hasEnabledScrapRule,
+  hasScrapApprovalRules,
+  markScrapApprovalPosted,
+  recordScrapApprovals,
+  scrapWriteFailure,
+  stockScrapSettlement
+} from "@carbon/ee/approvals/scrap.server";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import {
   deleteDemandProjections,
@@ -146,6 +160,7 @@ import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import {
   ConflictError,
   EntitlementError,
+  ForbiddenError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -5608,12 +5623,18 @@ export async function upsertProductionQuantity(
         id: string;
         updatedBy: string;
         companyId: string;
-      })
+      }),
+  /**
+   * An update writes only while the row still holds these: a correction
+   * read before another one landed must not overwrite it. No row comes back
+   * when it changed.
+   */
+  expected?: { type: string; quantity: number; jobOperationId: string }
 ) {
   if ("updatedBy" in productionQuantity) {
     const { id, updatedBy, companyId, ...updateData } = productionQuantity;
 
-    return client
+    let update = client
       .from("productionQuantity")
       .update({
         ...sanitize(updateData),
@@ -5621,9 +5642,18 @@ export async function upsertProductionQuantity(
         updatedAt: new Date().toISOString()
       })
       .eq("id", id)
-      .eq("companyId", companyId)
-      .select()
-      .single();
+      .eq("companyId", companyId);
+    if (expected) {
+      update = update
+        .eq(
+          "type",
+          expected.type as Database["public"]["Enums"]["productionQuantityType"]
+        )
+        .eq("quantity", expected.quantity)
+        .eq("jobOperationId", expected.jobOperationId);
+      return update.select().maybeSingle();
+    }
+    return update.select().single();
   } else {
     return (
       client
@@ -5634,6 +5664,276 @@ export async function upsertProductionQuantity(
         .single()
     );
   }
+}
+
+/**
+ * Scrap typed in on a job's quantities, met against the scrap approval rules.
+ *
+ * @remarks
+ * There is no tablet and no second person at a desk, so an approver at the
+ * scrap's tier records it on their own authority and everyone else is
+ * refused; an API key is refused, since no person stands behind it. Returns
+ * the `scrapRequest` written for it (null under every tier) and the quantity
+ * it was valued at (null when no rule is enabled). The caller writes that
+ * quantity, so a scrap under every tier cannot grow past its valuation
+ * either, then calls `settleErpScrapApproval`.
+ */
+export async function approveErpScrap(
+  ctx: ServiceContext,
+  scrap: Extract<ScrapSubject, { type: "operation" | "item" }>
+): Promise<
+  { scrapRequestId: string | null; quantity: number | null } | ServiceError
+> {
+  const described: { scrap: ScrapDescription | null } = { scrap: null };
+  const approved = await approveErpScraps(
+    ctx,
+    async () => {
+      described.scrap = await describeScrap(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        scrap
+      );
+      return [described.scrap];
+    },
+    // Operation scrap can go to the tablet; stock scrap has no tablet step.
+    scrap.type === "operation"
+  );
+  if (isServiceError(approved)) return approved;
+  // The quantity the tiers were met at, approved or under every tier: a
+  // whole tracked entity resolved once, so the posting cannot scrap more
+  // than was valued.
+  const valued = described.scrap?.quantity ?? 0;
+  return {
+    scrapRequestId: approved.scrapRequests[0]?.scrapRequestId ?? null,
+    quantity: valued > 0 ? valued : null
+  };
+}
+
+/**
+ * Untracked stock of several items written off at once in the ERP, as
+ * completing an issue writes off its Scrap rows, met against the scrap
+ * approval rules as `approveErpScrap` meets one scrap.
+ *
+ * @remarks
+ * The rules are met by the total value, so spreading a write-off over rows
+ * passes no tier. Each item is recorded as its own `scrapRequest`, returned
+ * with its item. The caller posts, then calls `settleErpScrapApprovals`.
+ * `unattended`: an integration asked for the write-off as the system, with no
+ * approver's PIN taken before it, so a scrap a rule applies to is refused.
+ */
+export async function approveErpStockScraps(
+  ctx: ServiceContext,
+  scraps: { itemId: string; quantity: number; notes?: string | null }[],
+  { unattended = false }: { unattended?: boolean } = {}
+): Promise<{ scrapRequests: RecordedScrapApproval[] } | ServiceError> {
+  return approveErpScraps(
+    ctx,
+    () => describeStockScraps(ctx.asSystem.pg, ctx.company.id, scraps),
+    false,
+    unattended
+  );
+}
+
+/** A `scrapRequest` the ERP recorded for a scrap, and the item it scraps. */
+export type RecordedScrapApproval = {
+  scrapRequestId: string;
+  itemId: string | null;
+};
+
+async function approveErpScraps(
+  ctx: ServiceContext,
+  describe: () => Promise<ScrapDescription[]>,
+  atTablet: boolean,
+  unattended = false
+): Promise<{ scrapRequests: RecordedScrapApproval[] } | ServiceError> {
+  const companyId = ctx.company.id;
+  const serviceRole = ctx.asSystem.supabase;
+  const db = ctx.asSystem.pg;
+  const none = { scrapRequests: [] };
+  // The platform itself (a seed, a posting) records scrap as the system.
+  if (ctx.actor.type === "system" && !unattended) return none;
+
+  let scraps: ScrapDescription[];
+  let estimatedValue: number;
+  try {
+    if (!(await hasScrapApprovalRules(serviceRole, companyId))) return none;
+    scraps = (await describe()).filter((scrap) => scrap.quantity > 0);
+    if (scraps.length === 0) return none;
+    const requirement = await getScrapApprovalRequirement(serviceRole, db, {
+      companyId,
+      recordedBy: ctx.auditUserId,
+      estimatedValue: round(
+        scraps.reduce((sum, scrap) => sum + scrap.estimatedValue, 0)
+      )
+    });
+    if (!requirement.required) return none;
+    estimatedValue = requirement.estimatedValue;
+  } catch (error) {
+    return new InternalError({
+      message: "Could not check whether this scrap needs approval",
+      cause: error
+    });
+  }
+
+  if (ctx.actor.type === "system") {
+    return new ForbiddenError({
+      message:
+        "Scrap of this value needs an approver's sign-off, which an integration cannot give. Ask an approver for this value to complete it in Carbon."
+    });
+  }
+  if (ctx.actor.type !== "user") {
+    return new ForbiddenError({
+      message: atTablet
+        ? "Scrap of this value needs an approver's sign-off, which an API key cannot give. Record it on the shop floor, where an approver enters their PIN."
+        : "Scrap of this value needs an approver's sign-off, which an API key cannot give. Ask an approver for this value to record it."
+    });
+  }
+  // An approver of a lower tier is refused too, so the message speaks of the value.
+  const needsApprover = atTablet
+    ? "You cannot approve scrap of this value. Record it on the shop floor, where an approver enters their PIN, or ask an approver for this value to record it."
+    : "You cannot approve scrap of this value. Ask an approver for this value to record it.";
+
+  let authority: Awaited<ReturnType<typeof authorizeScrapApprover>>;
+  try {
+    authority = await authorizeScrapApprover(serviceRole, {
+      companyId,
+      approverId: ctx.auditUserId,
+      recordedBy: ctx.auditUserId,
+      estimatedValue,
+      allowSelf: true
+    });
+  } catch (error) {
+    return new InternalError({
+      message: "Could not check whether you can approve this scrap",
+      cause: error
+    });
+  }
+  if (authority.error) return new ForbiddenError({ message: needsApprover });
+
+  try {
+    const recorded = await recordScrapApprovals(db, {
+      companyId,
+      scraps,
+      recordedBy: ctx.auditUserId,
+      approvedBy: ctx.auditUserId,
+      decisionNotes: "Recorded in the ERP by an approver"
+    });
+    return {
+      scrapRequests: recorded.map(({ scrapRequestId, itemId }) => ({
+        scrapRequestId,
+        itemId
+      }))
+    };
+  } catch (error) {
+    return new InternalError({
+      message: "Failed to record the scrap approval",
+      cause: error
+    });
+  }
+}
+
+/**
+ * How a Scrap row is written. While a scrap rule is enabled (`ruled`) the
+ * database refuses one from an API role, so it goes in as the system after
+ * `approveErpScrap`. With no rule the caller writes it like any other row,
+ * which keeps the row's workflow run tag.
+ */
+export async function scrapQuantityWriter(ctx: ServiceContext) {
+  const ruled = await hasEnabledScrapRule(
+    ctx.asSystem.supabase,
+    ctx.company.id
+  );
+  return {
+    ruled,
+    client: ruled ? ctx.asSystem.supabase : ctx.asCaller.supabase
+  };
+}
+
+/**
+ * What came of the write an approval was recorded for: written, refused (it
+ * did not happen), or failed with an error that may or may not have written.
+ */
+export type ScrapWriteOutcome = "written" | "refused" | { error: unknown };
+
+/**
+ * Closes the approval `approveErpScrap` recorded: marks it posted once the
+ * quantity is written, removes it when the write is known not to have
+ * happened, and otherwise keeps it, not confirmed.
+ */
+export async function settleErpScrapApproval(
+  ctx: ServiceContext,
+  scrapRequestId: string | null,
+  outcome: ScrapWriteOutcome
+): Promise<void> {
+  await settleErpScrapApprovals(
+    ctx,
+    scrapRequestId ? [scrapRequestId] : [],
+    outcome
+  );
+}
+
+/** `settleErpScrapApproval` for the approvals `approveErpStockScraps` recorded. */
+export async function settleErpScrapApprovals(
+  ctx: ServiceContext,
+  scrapRequestIds: string[],
+  outcome: ScrapWriteOutcome
+): Promise<void> {
+  if (scrapRequestIds.length === 0) return;
+  const args = { companyId: ctx.company.id, scrapRequestIds };
+  const settlement =
+    typeof outcome === "string" ? outcome : scrapWriteFailure(outcome.error);
+  try {
+    if (settlement === "written") {
+      await markScrapApprovalPosted(ctx.asSystem.pg, {
+        ...args,
+        userId: ctx.auditUserId
+      });
+    } else if (settlement === "refused") {
+      await discardScrapApproval(ctx.asSystem.pg, args);
+    } else {
+      // The write may have committed before its answer was lost: the record
+      // stays with no `postedAt`, rather than posted scrap with no approval.
+      logger.warning(
+        "Scrap write failed without a refusal; approval kept",
+        args
+      );
+    }
+  } catch (error) {
+    logger.error("Failed to settle a scrap approval", {
+      ...args,
+      settlement,
+      error
+    });
+  }
+}
+
+/**
+ * `settleErpScrapApprovals` for the approvals of a write-off of several items
+ * (`approveErpStockScraps`): once written, an item a Scrap movement wrote off
+ * is marked posted, and one that wrote off nothing is removed.
+ */
+export async function settleErpStockScrapApprovals(
+  ctx: ServiceContext,
+  scrapRequests: RecordedScrapApproval[],
+  outcome: ScrapWriteOutcome,
+  writtenOffItemIds: string[]
+): Promise<void> {
+  if (outcome !== "written") {
+    await settleErpScrapApprovals(
+      ctx,
+      scrapRequests.map((request) => request.scrapRequestId),
+      outcome
+    );
+    return;
+  }
+  const { written, refused } = stockScrapSettlement(
+    scrapRequests,
+    writtenOffItemIds
+  );
+  await Promise.all([
+    settleErpScrapApprovals(ctx, written, "written"),
+    settleErpScrapApprovals(ctx, refused, "refused")
+  ]);
 }
 
 /**
@@ -35308,6 +35608,35 @@ export async function getJobMaterialIssue(
   return job && item ? { job, item, lines } : null;
 }
 
+/** A batch issue needs one open serial at the operation or one live output lot. */
+export async function resolveIssueOutput(
+  ctx: ServiceContext,
+  args: { jobOperationId: string; jobMakeMethodId: string; jobName?: string }
+) {
+  const companyId = ctx.company.id;
+  const work = await resolveWorkUnit({
+    client: ctx.asSystem.supabase,
+    companyId,
+    operationId: args.jobOperationId,
+    mode: "require"
+  });
+  if (work.kind === "refuse") return new RuleError({ message: work.message });
+  if (work.kind === "unit") return work.unitId;
+
+  const units = await getLiveMakeMethodUnits(ctx.asSystem.pg, {
+    companyId,
+    jobMakeMethodId: args.jobMakeMethodId
+  });
+  if (units.length === 1) return units[0]!;
+  return new RuleError({
+    message: !args.jobName
+      ? "The job must have one open output unit. Issue the material at the station."
+      : units.length === 0
+        ? `${args.jobName} has no unit to issue into.`
+        : `${args.jobName} has more than one unit to issue into. Issue it at the station.`
+  });
+}
+
 /** A refill belongs to the bin on a single material line. Serializing on the
  * transfer also makes a retried workflow see the first run's Consume activity. */
 export async function applyBatchRefill(
@@ -35348,24 +35677,17 @@ export async function applyBatchRefill(
     if (transfer.locationId !== job.locationId)
       return {
         id: jobId,
+        skipped: true,
         summary: "The transfer is outside the job’s location. Nothing changed."
       };
     const lines = await trx
       .selectFrom("jobMaterial as m")
-      .innerJoin("item as i", (join) =>
-        join
-          .onRef("i.id", "=", "m.itemId")
-          .onRef("i.companyId", "=", "m.companyId")
-      )
       .select([
         "m.id",
         "m.storageUnitId",
         "m.jobOperationId",
         "m.jobMakeMethodId",
-        "m.unitOfMeasureCode",
-        "i.unitOfMeasureCode as stockUnit",
-        "i.itemTrackingType",
-        "m.requiresBatchTracking"
+        "m.unitOfMeasureCode as stockUnit"
       ])
       .where("m.companyId", "=", companyId)
       .where("m.jobId", "=", jobId)
@@ -35381,20 +35703,12 @@ export async function applyBatchRefill(
       !line ||
       lines.length !== 1 ||
       !line.jobOperationId ||
+      !line.stockUnit ||
       !line.storageUnitId
     )
       throw new ValidationError({
         message:
           "Choose one job material with an operation and an assigned storage unit."
-      });
-    if (
-      line.itemTrackingType !== "Batch" ||
-      !line.requiresBatchTracking ||
-      line.unitOfMeasureCode !== line.stockUnit
-    )
-      throw new ValidationError({
-        message:
-          "The material must be batch tracked and use its stock unit of measure."
       });
     const keys = {
       companyId,
@@ -35402,104 +35716,100 @@ export async function applyBatchRefill(
       itemId,
       stockTransferId,
       materialId: line.id,
+      jobOperationId: line.jobOperationId,
+      jobMakeMethodId: line.jobMakeMethodId,
+      stockUnit: line.stockUnit,
       storageUnitId: line.storageUnitId,
       locationId: job.locationId
     };
     const refill = await readRefill(trx, keys);
-    if (refill.kind === "skip") return { id: jobId, summary: refill.message };
+    if (refill.kind === "skip")
+      return { id: jobId, skipped: true, summary: refill.message };
     if (refill.kind === "refuse")
       throw new ValidationError({ message: refill.message });
+    // The original output may have finished since this transfer was posted.
+    if (consume) {
+      const replay = await trx
+        .selectFrom("trackedActivity")
+        .select([
+          sql<string>`attributes ->> 'Previous Batch'`.as("previous"),
+          sql<string>`attributes ->> 'Incoming Batch'`.as("incoming")
+        ])
+        .where("companyId", "=", companyId)
+        .where("type", "=", "Consume")
+        .where("sourceDocument", "=", "Job Material")
+        .where("sourceDocumentId", "=", line.id)
+        .where(
+          sql<string>`attributes ->> 'Refill Transfer'`,
+          "=",
+          stockTransferId
+        )
+        .executeTakeFirst();
+      if (replay) {
+        if (
+          replay.previous !== refill.trackedEntityId ||
+          replay.incoming !== refill.incomingId
+        )
+          throw new ValidationError({
+            message: "This transfer already closed a different batch."
+          });
+        return {
+          id: jobId,
+          skipped: true,
+          summary: "This refill already consumed the previous batch."
+        };
+      }
+    }
     if (!jobStatus.is("issuable", job.status))
       throw new RuleError({ message: "This job no longer accepts material." });
-    const stripes = await loadDemandStripes(trx, companyId, job.projectId);
-    if (!stripes.includes(refill.projectId))
-      throw new ValidationError({
-        message: "This stock belongs to another project."
-      });
 
-    let fieldId: string | undefined;
+    let fieldName: string | undefined;
     if (rateField) {
-      const fields = await trx
+      const field = await trx
         .selectFrom("customField")
-        .select("id")
+        .select("name")
         .where("companyId", "=", companyId)
         .where("table", "=", "job")
-        .where("name", "=", rateField)
+        .where("id", "=", rateField)
         .where("active", "=", true)
         .where("dataTypeId", "=", DataType.Numeric)
-        .limit(2)
         .forShare()
-        .execute();
-      if (fields.length !== 1)
+        .executeTakeFirst();
+      if (!field)
         throw new ValidationError({
-          message:
-            "Enter the exact name of one active numeric Job custom field."
+          message: "Select an active numeric Job custom field."
         });
-      fieldId = fields[0]!.id;
+      fieldName = field.name;
     }
     let summary = "";
     if (consume && refill.remaining > 0) {
-      const work = await resolveWorkUnit({
-        client: ctx.asSystem.supabase,
-        companyId,
-        operationId: line.jobOperationId,
-        mode: "require"
-      });
-      if (work.kind === "refuse")
-        throw new RuleError({ message: work.message });
-      const units =
-        work.kind === "unit"
-          ? [work.unitId]
-          : await getLiveMakeMethodUnits(trx, {
-              companyId,
-              jobMakeMethodId: line.jobMakeMethodId
-            });
-      if (units.length !== 1)
-        throw new RuleError({
-          message:
-            "The job must have one open output unit. Issue the material at the station."
-        });
+      const parentTrackedEntityId = await resolveIssueOutput(ctx, keys);
+      if (parentTrackedEntityId instanceof RuleError)
+        throw parentTrackedEntityId;
       const { issued } = await inventoryPostings.consumeRefillRemainder(trx, {
         ...keys,
         db,
         userId,
-        jobOperationId: line.jobOperationId,
-        parentTrackedEntityId: units[0]!,
+        parentTrackedEntityId,
         trackedEntityId: refill.trackedEntityId,
         incomingId: refill.incomingId,
         projectId: refill.projectId,
         remaining: refill.remaining
       });
-      if (!issued)
-        return {
-          id: jobId,
-          summary: "This refill already consumed the previous batch."
-        };
       summary = `Issued ${issued} ${line.stockUnit} from the previous batch to ${job.jobId}.`;
     } else {
-      // A rate-only step also needs a stable assignment. The stock posting
-      // takes this lock itself, after the batch locks.
-      const assigned = await trx
-        .selectFrom("jobMaterial")
-        .select("id")
-        .where("companyId", "=", companyId)
-        .where("id", "=", line.id)
-        .where("jobId", "=", jobId)
-        .where("itemId", "=", itemId)
-        .where("jobOperationId", "=", line.jobOperationId)
-        .where("storageUnitId", "=", line.storageUnitId)
-        .where("methodType", "!=", "Make to Order")
-        .forShare()
-        .executeTakeFirst();
-      if (!assigned)
-        throw new RuleError({
-          message: "The job material changed during the refill."
+      await inventoryPostings.lockRefillMaterial(trx, keys);
+      const stripes = await loadDemandStripes(trx, companyId, job.projectId);
+      if (!stripes.includes(refill.projectId))
+        throw new ValidationError({
+          message: "This stock belongs to another project."
         });
+      // A fully used batch still has a rate for the next workflow step to calculate.
       if (consume) summary = "The previous batch was already empty.";
     }
-    if (fieldId) {
+    if (rateField) {
       // A repeated calculation must not emit another job change.
-      const value = JSON.stringify({ [fieldId]: refill.rate });
+      const value = JSON.stringify({ [rateField]: refill.rate });
       await trx
         .updateTable("job")
         .set({
@@ -35512,14 +35822,14 @@ export async function applyBatchRefill(
         .where(sql<boolean>`("customFields" @> ${value}::jsonb) IS NOT TRUE`)
         .execute();
       summary =
-        `${summary} ${rateField}: ${refill.rate} ${line.stockUnit} per day.`.trim();
+        `${summary} ${fieldName}: ${refill.rate} ${line.stockUnit} per day.`.trim();
     }
     return { id: jobId, summary };
   });
 }
 
 /** The ids of a make method's units that are not consumed, rejected or scrapped. */
-export async function getLiveMakeMethodUnits(
+async function getLiveMakeMethodUnits(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; jobMakeMethodId: string }
 ): Promise<string[]> {

@@ -40,7 +40,7 @@ cd tests && pnpm exec vitest list integration/workflows/run
 - Item key — a record's own id, or a hash of the value (`itemKeyFor`). Never a list position: a list in another order would run everything again.
 - Aggregate row — after a repeating step, one row under `node:<nodeId>` with an empty item key. It succeeds if any item succeeded; a failed item fails the run. Its `statusReason` names dropped and failed items.
 - `before` / `after` — the same record id as `record`. Each carries its own inline `row`; the shared entity cache holds the current state only (`triggerOutputs`).
-- Skip with a reason — missing data skips a node. A condition whose operand cannot be resolved stops; it does not fall through to its `else`.
+- Skip with a reason — missing data or an explicit `skipped: true` from a dispatched action stops that branch. A condition whose operand cannot be resolved stops before its `else`.
 
 ## Never
 

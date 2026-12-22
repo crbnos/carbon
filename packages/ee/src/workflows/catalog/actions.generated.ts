@@ -63,7 +63,8 @@ export const WORKFLOW_ACTION_CATALOG: Record<string, BuiltAction> = {
         type: { kind: "primitive", of: "string" },
         required: false,
         description:
-          "Enter the exact name of a Numeric custom field on the job. Use a separate field for each material."
+          "Select a numeric Job custom field. Use a separate field for each material.",
+        options: { provider: "job.numericFields" }
       }
     },
     outputs: { record: { kind: "entity", of: "job" } },
@@ -124,7 +125,8 @@ export const WORKFLOW_ACTION_CATALOG: Record<string, BuiltAction> = {
         type: { kind: "primitive", of: "string" },
         required: true,
         description:
-          "Enter the exact name of a Numeric custom field on the job. Use a separate field for each material."
+          "Select a numeric Job custom field. Use a separate field for each material.",
+        options: { provider: "job.numericFields" }
       }
     },
     outputs: { record: { kind: "entity", of: "job" } },

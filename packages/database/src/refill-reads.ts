@@ -24,7 +24,7 @@ type Balance = {
   projectId: string | null;
   remaining: number;
   opening: number;
-  otherMovement: number;
+  otherMovements: number;
 };
 
 type Refill =
@@ -84,7 +84,7 @@ export function decideRefill(
       (balance.trackedEntityId !== previous.trackedEntityId ||
         balance.projectId !== previous.projectId ||
         balance.opening !== 0 ||
-        balance.otherMovement !== 0))
+        balance.otherMovements !== 0))
   ) {
     return {
       kind: "refuse",
@@ -191,39 +191,47 @@ export async function readRefill(
   const [incoming, previous] = loads;
   if (!incoming || incoming.transferId !== stockTransferId)
     return decideRefill(stockTransferId, loads, []);
-  // Include every movement in the balance. A partial issue draws down the
-  // parent by a Batch Split and consumes the child, whose balance is zero.
-  // Both a split and a whole draw must belong to this exact material line.
-  // A transfer out or an adjustment cannot teach the workflow a new rate.
+  // A split child normally nets to zero, but so does a return followed by
+  // another operation's draw. Keep children with any unexplained movement.
+  // The issue writes both rows with the same transaction timestamp. Matching
+  // it prevents a later reissue of the same lot from validating an earlier draw.
   const start = previous?.entry ?? incoming.entry;
   const { rows: balances } = await sql<Balance>`
-    SELECT il."trackedEntityId", il."projectId", sum(il.quantity)::float8 AS remaining,
-           coalesce(sum(il.quantity) FILTER (WHERE il."entryNumber" < ${start}), 0)::float8 AS opening,
-           coalesce(sum(il.quantity) FILTER (
-             WHERE il."entryNumber" > ${start}
-               AND split.id IS NULL
-               AND NOT EXISTS (
-                 SELECT 1 FROM "trackedActivityInput" ai
-                 JOIN "trackedActivity" a ON a.id = ai."trackedActivityId"
-                   AND a."companyId" = ai."companyId"
-                 WHERE il."documentType" = 'Job Consumption' AND il."documentId" = ${jobId}
-                   AND ai."companyId" = ${companyId} AND ai."trackedEntityId" = il."trackedEntityId"
-                   AND ai.quantity = -il.quantity AND a.type = 'Consume'
-                   AND a."sourceDocument" = 'Job Material' AND a."sourceDocumentId" = ${materialId}
-               )
-           ), 0)::float8 AS "otherMovement"
-    FROM "itemLedger" il
-    LEFT JOIN "trackedActivity" split
-      ON il."documentType" = 'Batch Split' AND split.id = il."documentId"
-      AND split."companyId" = ${companyId} AND split.type = 'Split'
-      AND split."sourceDocument" = 'Job Material' AND split."sourceDocumentId" = ${materialId}
-    WHERE il."companyId" = ${companyId} AND il."locationId" = ${locationId}
-      AND il."itemId" = ${itemId} AND il."storageUnitId" = ${storageUnitId}
-      AND il."entryNumber" < ${incoming.entry}
-    GROUP BY il."trackedEntityId", il."projectId"
-    HAVING sum(il.quantity) <> 0 OR (
-      il."trackedEntityId" = ${previous?.trackedEntityId ?? null}
-      AND il."projectId" IS NOT DISTINCT FROM ${previous?.projectId ?? null}::text
+    WITH balances AS (
+      SELECT il."trackedEntityId", il."projectId", sum(il.quantity)::float8 AS remaining,
+             coalesce(sum(il.quantity) FILTER (WHERE il."entryNumber" < ${start}), 0)::float8 AS opening,
+             bool_or(il."entryNumber" > ${start} AND il."documentType" = 'Batch Split'
+               AND il.quantity > 0) AS "splitChild",
+             count(*) FILTER (
+               WHERE il."entryNumber" > ${start}
+                 AND NOT EXISTS (
+                   SELECT 1 FROM "trackedActivity" split
+                   WHERE il."documentType" = 'Batch Split' AND split.id = il."documentId"
+                     AND split."companyId" = ${companyId} AND split.type = 'Split'
+                     AND split."sourceDocument" = 'Job Material' AND split."sourceDocumentId" = ${materialId}
+                 )
+                 AND NOT EXISTS (
+                   SELECT 1 FROM "trackedActivityInput" ai
+                   JOIN "trackedActivity" a ON a.id = ai."trackedActivityId"
+                     AND a."companyId" = ai."companyId"
+                   WHERE il."documentType" = 'Job Consumption' AND il."documentId" = ${jobId}
+                     AND ai."companyId" = ${companyId} AND ai."trackedEntityId" = il."trackedEntityId"
+                     AND ai.quantity = -il.quantity AND a.type = 'Consume'
+                     AND a."createdAt" = il."createdAt"
+                     AND a."sourceDocument" = 'Job Material' AND a."sourceDocumentId" = ${materialId}
+                 )
+             )::int AS "otherMovements"
+      FROM "itemLedger" il
+      WHERE il."companyId" = ${companyId} AND il."locationId" = ${locationId}
+        AND il."itemId" = ${itemId} AND il."storageUnitId" = ${storageUnitId}
+        AND il."entryNumber" < ${incoming.entry}
+      GROUP BY il."trackedEntityId", il."projectId"
+    )
+    SELECT "trackedEntityId", "projectId", remaining, opening, "otherMovements"
+    FROM balances
+    WHERE remaining <> 0 OR ("splitChild" AND "otherMovements" > 0) OR (
+      "trackedEntityId" = ${previous?.trackedEntityId ?? null}
+      AND "projectId" IS NOT DISTINCT FROM ${previous?.projectId ?? null}::text
     )
     LIMIT 2
   `.execute(trx);

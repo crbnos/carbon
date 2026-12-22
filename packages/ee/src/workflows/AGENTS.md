@@ -28,6 +28,7 @@ cd tests && pnpm exec vitest list integration/workflows
 - May this workflow be activated: `validateDefinition`. An empty list means yes (`packages/ee/src/workflows/definition/validate.ts`).
 - What a node type declares about itself: `NODE_KINDS`.
 - The catalogs: `createWorkflowCatalog` (`packages/ee/src/workflows/catalog/catalog.ts`), built by `buildCatalog` (`packages/ee/src/workflows/catalog/build.ts`) from the hand-written files in `packages/ee/src/workflows/catalog/`.
+- The server reads the owner's active fields with `readWorkflowCustomFields` in `packages/ee/src/workflows.server.ts`. Publish and Test Run use `getWorkflowCatalog` there. Durable runs save the rows in the `custom-fields` step.
 - The engine's pure half: `EXECUTORS` in `packages/ee/src/workflows/runtime/executors.ts`. The half that runs is in `packages/jobs/src/workflows/`.
 
 ## Domain terms

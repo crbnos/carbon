@@ -113,8 +113,9 @@ function refillAction(
         type: t.string,
         required: rateRequired,
         label: "daily rate field",
+        options: { provider: "job.numericFields" },
         description:
-          "Enter the exact name of a Numeric custom field on the job. Use a separate field for each material."
+          "Select a numeric Job custom field. Use a separate field for each material."
       }
     },
     outputs: { record: t.entity("job") },

@@ -31,7 +31,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 
 ## Where to start reading
 
-- `consumePreviousBatch` and `recalculateConsumptionRate` share `applyBatchRefill` in `production.service.ts`.
+- `consumePreviousBatch` and `recalculateConsumptionRate` share `applyBatchRefill` in `production.service.ts`. It recognizes a retry before asking `resolveIssueOutput` for an open unit.
 - Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
 - Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory` (`production.server.ts`).
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).

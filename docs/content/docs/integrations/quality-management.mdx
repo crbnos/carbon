@@ -68,7 +68,7 @@ Carbon reads Mount every 5 minutes. When Mount starts work on an NC, a Registere
 | Scrap, serial part | Sets Scrap on every part still Pending, then completes the issue, if every part is serial-tracked with its units on the issue |
 | Any other value, or none | Lists the issue under **Ready to complete** for a person |
 
-Carbon waits before completing, 60 minutes by default (**Wait before completing**), so a close made by mistake can be undone in Mount. Carbon never changes a disposition a person already set: if it differs, the issue waits for a person. An issue that needs an approval in Carbon, or has no parts, also waits for a person.
+Carbon waits before completing, 60 minutes by default (**Wait before completing**), so a close made by mistake can be undone in Mount. Carbon never changes a disposition a person already set: if it differs, the issue waits for a person. An issue that needs an approval in Carbon, or has no parts, also waits for a person. So does one whose scrap meets a scrap [approval rule](/docs/reference/approvals#scrap-at-the-tablet): an approver completes it.
 
 The completion closes the issue through the checks of the **Complete** button. When one of them refuses, the parts keep the disposition Carbon set, and the issue is listed under **Ready to complete** with the reason.
 

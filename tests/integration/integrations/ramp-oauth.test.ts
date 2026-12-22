@@ -665,6 +665,9 @@ const DOCUMENT_LINKS = [
   "reimbursement"
 ];
 
+/** A Default coding that names an option of the old environment's fields. */
+const DEFAULT_CODING = JSON.stringify(["dept-field", "dept-manufacturing"]);
+
 /**
  * Ramp-side ids of a connected company, its links, a warning each way and a
  * push still to send. `documents`: whether documents synced.
@@ -680,6 +683,7 @@ async function seedRampState(company: Company, { documents = true } = {}) {
         connectionId: "conn-old",
         webhookId: "webhook-old",
         entityId: "entity-old",
+        billDefaultCoding: DEFAULT_CODING,
         "cursors.repaymentsRepaidAt": "2026-09-01T00:00:00Z"
       },
       p_secret_patch: { webhookSecret: "old-webhook-secret" }
@@ -745,6 +749,7 @@ async function rampState(company: Company) {
     connectionId: metadata.connectionId,
     webhookSecret: metadata.webhookSecret,
     entityId: metadata.entityId,
+    billDefaultCoding: metadata.billDefaultCoding,
     cursors: metadata.cursors,
     mappings: mappings.map((m) => m.entityType).sort(),
     inbox: inbox.map((row) => `${row.direction} ${row.status}`).sort()
@@ -777,6 +782,7 @@ test("clears the old environment's ids when an uninstalled connection with nothi
     connectionId: "conn-1",
     webhookSecret: "webhook-secret",
     entityId: undefined,
+    billDefaultCoding: undefined,
     cursors: undefined,
     mappings: [],
     inbox: ["push-to-accounting Pending"]
@@ -788,6 +794,7 @@ const seededRampState = {
   connectionId: "conn-old",
   webhookSecret: "old-webhook-secret",
   entityId: "entity-old",
+  billDefaultCoding: DEFAULT_CODING,
   cursors: { repaymentsRepaidAt: "2026-09-01T00:00:00Z" },
   mappings: [...SETUP_LINKS, ...DOCUMENT_LINKS].sort(),
   inbox: SEEDED_INBOX

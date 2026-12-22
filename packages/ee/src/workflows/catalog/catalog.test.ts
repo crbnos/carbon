@@ -233,7 +233,10 @@ describe("validateDefinition against the real catalog", () => {
         batchable: false,
         inputs: {
           stockTransferId: { type: t.entity("stockTransfer"), required: true },
-          rateField: { required: rateRequired }
+          rateField: {
+            required: rateRequired,
+            options: { provider: "job.numericFields" }
+          }
         }
       });
       const action = need(catalog.getAction(id), id);
@@ -245,9 +248,7 @@ describe("validateDefinition against the real catalog", () => {
       );
       expect(action.outputs.record).toEqual(t.entity("job"));
       expect(getActionRoute(id)).toEqual({ call });
-      expect(validateDefinition(refill(id, "Daily usage"), catalog)).toEqual(
-        []
-      );
+      expect(validateDefinition(refill(id, "field-1"), catalog)).toEqual([]);
       const issues = validateDefinition(refill(id), catalog);
       expect(
         issues.map(({ code, nodeId, field }) => ({ code, nodeId, field }))
