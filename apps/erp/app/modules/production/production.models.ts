@@ -6,6 +6,7 @@ import type { Database, WeekStartDay } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
 import { Permissions } from "@carbon/database/access";
 import * as lifecycle from "@carbon/database/lifecycle";
+import { equals } from "@carbon/database/precision";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { groupBy } from "@carbon/utils/object";
 import {
@@ -602,6 +603,58 @@ export const jobValidator = baseJobValidator
     {
       message: "A job completes to project stock or to a fixed asset, not both",
       path: ["receiveToProjectStock"]
+    }
+  );
+
+/** One unit a rework job takes from stock: a serial, a lot quantity, or a
+ * quantity of an untracked item at a storage unit. */
+export const reworkUnitValidator = z.object({
+  trackedEntityId: z.string().min(1).optional(),
+  locationId: z.string().min(1, { message: "Location is required" }),
+  storageUnitId: z.string().min(1).optional(),
+  quantity: z
+    .number()
+    .positive({ message: "Quantity must be greater than zero" }),
+  nonConformanceItemId: z.string().min(1).optional(),
+  salesReturnOrderLineId: z.string().min(1).optional()
+});
+
+/** A rework units list, as the job form and `setJobReworkUnits` send it. */
+export const reworkUnitsInput = jsonInput(
+  z.array(reworkUnitValidator).min(1, { message: "Pick the units to rework" })
+);
+
+/**
+ * A job that reworks units already in stock. Its quantity is its units' total,
+ * and it returns them to stock: it completes to no fixed asset or project.
+ */
+export const reworkJobValidator = jobValidator
+  .safeExtend({
+    units: reworkUnitsInput,
+    methodCorrectionId: zfd.text(z.string().optional())
+  })
+  .refine(
+    (data) =>
+      equals(
+        data.units.reduce((sum, unit) => sum + unit.quantity, 0),
+        data.quantity
+      ),
+    {
+      message: "The units must add up to the job's quantity",
+      path: ["units"]
+    }
+  )
+  .refine(
+    (data) =>
+      !(
+        data.fixedAssetClassId ||
+        data.fixedAssetId ||
+        data.consumeToProject ||
+        data.receiveToProjectStock
+      ),
+    {
+      message: "A rework job returns its units to stock",
+      path: ["units"]
     }
   );
 
