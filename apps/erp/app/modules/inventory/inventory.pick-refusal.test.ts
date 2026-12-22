@@ -71,9 +71,8 @@ describe("what is short", () => {
       "Only 1 of P-100 is in stock to pick for lines of project Apollo, and they need 3 of the 5 scanned."
     ]
   ])("%s", (_, overrides, head) => {
-    expect(
-      pickRefusalMessage(shortfall(overrides)).startsWith(`${head} `)
-    ).toBe(true);
+    const message = pickRefusalMessage(shortfall(overrides));
+    expect(message.slice(0, head.length + 1)).toBe(`${head} `);
   });
 });
 
@@ -111,9 +110,8 @@ describe("advice from where the pick came", () => {
       "Correct the stock count, or pick the lines one at a time."
     ]
   ])("%s", (_, overrides, advice) => {
-    expect(
-      pickRefusalMessage(shortfall(overrides)).endsWith(` ${advice}`)
-    ).toBe(true);
+    const message = pickRefusalMessage(shortfall(overrides));
+    expect(message.slice(-(advice.length + 1))).toBe(` ${advice}`);
   });
 });
 
