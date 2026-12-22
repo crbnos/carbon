@@ -119,7 +119,6 @@ export function PinInOverlay({
   const [leaving, setLeaving] = useState(false);
   const pinLabelId = useId();
   const pinErrorId = useId();
-  const noPinHintId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
   useInertOutside(overlayRef);
 
@@ -475,20 +474,17 @@ export function PinInOverlay({
               className="w-full text-muted-foreground"
               disabled={changingPin}
               isLoading={navigation.formAction === path.to.logout}
-              aria-describedby={stationHasPin ? undefined : noPinHintId}
             >
               <LuPower className="mr-2 h-4 w-4" aria-hidden />
               <Trans>Sign out of this terminal</Trans>
             </Button>
           </Form>
           {!stationHasPin && (
-            <p
-              id={noPinHintId}
-              className="px-3 pb-1 text-center text-xs text-muted-foreground text-pretty"
-            >
+            <p className="px-4 pb-1 text-center text-xs text-muted-foreground text-balance">
               <Trans>
-                {stationName} has no console PIN, so sign out to leave console
-                mode.
+                {stationName} has no console PIN to exit with. An admin can set
+                one in{" "}
+                <span className="whitespace-nowrap">Users › Accounts</span>.
               </Trans>
             </p>
           )}

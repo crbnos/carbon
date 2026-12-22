@@ -163,9 +163,10 @@ export function useUserNav({
   const itarDisclosure = useDisclosure();
 
   // useUser().id returns the effective (operator) ID — read the original station user ID directly
-  const routeData = useRouteData<{ user: { id: string } | null }>(
-    path.to.authenticatedRoot
-  );
+  const routeData = useRouteData<{
+    user: { id: string } | null;
+    stationHasPin: boolean;
+  }>(path.to.authenticatedRoot);
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
@@ -181,6 +182,7 @@ export function useUserNav({
 
   return {
     stationName,
+    stationHasPin: routeData?.stationHasPin ?? true,
     mode,
     modePreference,
     onModeChange,
@@ -223,6 +225,7 @@ export function UserNav({
   }, [accountSettingsOpen]);
   const {
     stationName,
+    stationHasPin,
     mode,
     modePreference,
     onModeChange,
@@ -391,7 +394,7 @@ export function UserNav({
         onClose={consoleConfirm.onClose}
         onConfirm={confirmConsoleMode}
         isPending={consoleTogglePending}
-        stationName={stationName}
+        stationHasPin={stationHasPin}
       />
     </>
   );

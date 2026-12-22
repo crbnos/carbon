@@ -487,7 +487,7 @@ export function MoreSheet({
         onClose={user.consoleConfirm.onClose}
         onConfirm={user.confirmConsoleMode}
         isPending={user.consoleTogglePending}
-        stationName={stationName}
+        stationHasPin={user.stationHasPin}
       />
     </>
   );

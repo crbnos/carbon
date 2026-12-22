@@ -241,8 +241,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
       : Promise.resolve({ count: 0 }),
-    // Only a station with a console PIN gets "Exit console mode" in the picker.
-    consoleMode
+    // Whether the station can leave by "Exit console mode": the picker shows it
+    // only then, and the turn-on dialog warns the account that has no PIN.
+    consoleMode ||
+    (ctx && holdsGate(ctx.permissions, consoleTogglePermission, companyId))
       ? stationHasConsolePin(companyId, userId)
       : Promise.resolve(false)
   ]);

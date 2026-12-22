@@ -105,6 +105,7 @@ export const path = {
     endIdleTimers: `${x}/idle-stop`,
     idleHeartbeat: `${x}/idle-heartbeat`,
     erpAccountSecurity: `${ERP_URL}/x/account/security`,
+    erpAccounts: `${ERP_URL}/x/users/employees`,
     // The ERP's API routes, through the proxy (`x+/proxy.$.tsx`).
     erpApi: `${x}/proxy/api`,
     erpInspection: (id: string) => `${ERP_URL}/x/inspection/${id}`,
