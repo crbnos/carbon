@@ -108,7 +108,8 @@ export async function scannedOperationConfirmation(
 
 /**
  * What confirming a scanned end link records, as `endOperationByScan` works
- * it out; null when it cannot be read, and the confirm then says nothing of it.
+ * it out; null when it cannot be read, and the confirm then says nothing of
+ * it. A missing operation is `scannedOperationConfirmation`'s 404.
  */
 export async function scannedCompletion(
   client: SupabaseClient<Database>,
@@ -119,7 +120,7 @@ export async function scannedCompletion(
     operationId,
     companyId
   );
-  if (operation.error || !operation.data || recorded.error) {
+  if (operation.error || recorded.error) {
     logger.warning("Could not read what a scanned Complete records", {
       companyId,
       operationId,
@@ -127,6 +128,7 @@ export async function scannedCompletion(
     });
     return null;
   }
+  if (!operation.data) return null;
   const scan = completeScanQuantity({
     completeAll: operation.data.completeAllOnScan ?? false,
     operationQuantity: operation.data.operationQuantity,

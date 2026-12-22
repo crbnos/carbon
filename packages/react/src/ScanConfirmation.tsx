@@ -9,8 +9,9 @@ import { Heading } from "./Heading";
 
 /**
  * What a printed code's link shows when it was opened from outside Carbon,
- * such as a phone's camera app: nothing has happened yet. The confirm button posts
- * to the route's own action at the same URL, which does what the scan asks.
+ * such as a phone's camera app: nothing has happened yet. The confirm button
+ * posts to the route's own action at the same URL, which does what the scan
+ * asks.
  */
 export function ScanConfirmation({
   title,
@@ -22,7 +23,7 @@ export function ScanConfirmation({
   title: string;
   /** What tells the person it is the right record; empty ones are left out. */
   details: Array<string | number | null>;
-  /** What confirming does beyond the label: how much it records, a timer it starts. */
+  /** What confirming does beyond the label: how much it records, a timer. */
   note?: string | null;
   confirmLabel: string;
   cancelTo: string;

@@ -248,4 +248,11 @@ describe("completeScanConfirmation", () => {
       completeScanConfirmation({ quantity: 4, finishes: true }, true)
     ).toEqual({ quantity: 1, finishes: false });
   });
+
+  // The write records no unit then, and finishes the operation.
+  it("says a serial part's scan with nothing left finishes the operation", () => {
+    expect(
+      completeScanConfirmation({ quantity: 0, finishes: true }, true)
+    ).toEqual({ quantity: 0, finishes: true });
+  });
 });

@@ -136,11 +136,12 @@ export function completeScanQuantity(operation: {
  * What a Complete scan's confirm says it records. A serial part's scan
  * completes one unit; whether it then finishes the operation depends on the
  * unit (the first operation moves on to the next one), so that is not said.
+ * With nothing left it records nothing and finishes as any part does.
  */
 export function completeScanConfirmation(
   scan: { quantity: number; finishes: boolean },
   requiresSerialTracking: boolean
 ): { quantity: number; finishes: boolean } {
-  if (!requiresSerialTracking) return scan;
-  return { quantity: Math.min(scan.quantity, 1), finishes: false };
+  if (!requiresSerialTracking || scan.quantity === 0) return scan;
+  return { quantity: 1, finishes: false };
 }
