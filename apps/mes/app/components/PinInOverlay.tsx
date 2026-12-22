@@ -102,7 +102,6 @@ export function PinInOverlay({
   companyId: string;
   locationEmployeeIds: string[];
   sessionUserId?: string;
-  /** Whether the station account has a console PIN to leave console mode by. */
   stationHasPin: boolean;
   hasPinnedUser?: boolean;
   dismissable?: boolean;

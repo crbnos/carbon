@@ -191,6 +191,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const consoleMode = ctx?.consoleMode ?? false;
   const pinnedInUser = ctx?.pinnedInUser ?? null;
   const effectiveUserId = ctx?.effectiveUserId ?? userId;
+  const seesConsoleControls =
+    consoleMode ||
+    holdsGate(ctx?.permissions, consoleTogglePermission, companyId);
 
   const serviceRole = getCarbonServiceRole();
 
@@ -241,12 +244,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
       : Promise.resolve({ count: 0 }),
-    // Whether the station can leave by "Exit console mode": the picker shows it
-    // only then, and the turn-on dialog warns the account that has no PIN.
-    consoleMode ||
-    (ctx && holdsGate(ctx.permissions, consoleTogglePermission, companyId))
-      ? stationHasConsolePin(companyId, userId)
-      : Promise.resolve(false)
+    seesConsoleControls ? stationHasConsolePin(companyId, userId) : false
   ]);
 
   // A failed read is the database or the API being briefly away — a deploy

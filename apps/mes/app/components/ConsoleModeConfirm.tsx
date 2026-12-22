@@ -19,7 +19,7 @@ import { Trans } from "@lingui/react/macro";
 import { LuArrowUpRight, LuKeyRound } from "react-icons/lu";
 import { path } from "#/utils/path";
 
-/** Asks the signed-in account before this browser becomes a shared terminal. */
+/** Asks before this browser becomes a shared terminal. */
 export function ConsoleModeConfirm({
   open,
   onClose,
@@ -31,7 +31,6 @@ export function ConsoleModeConfirm({
   onClose: () => void;
   onConfirm: () => void;
   isPending: boolean;
-  /** Whether the signed-in account has a console PIN to leave console mode by. */
   stationHasPin: boolean;
 }) {
   return (
