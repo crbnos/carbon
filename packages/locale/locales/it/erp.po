@@ -7887,8 +7887,17 @@ msgstr "Cancella valore"
 msgid "Cleared {cleared} account mappings"
 msgstr "Rimossi {cleared} mapping di account"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Rimossa un'aliquota obbligatoria di questo codice fiscale. I documenti che lo usano restano in attesa finché non viene di nuovo associato."
+
 msgid "Cleared account mapping"
 msgstr "Mapping di account rimosso"
+
+msgid "Cleared dimension value mapping"
+msgstr "Associazione del valore di dimensione rimossa"
+
+msgid "Cleared tax code mapping"
+msgstr "Associazione del codice fiscale rimossa"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Rimosso il mapping di un account obbligatorio. Le registrazioni che lo usano restano in attesa finché non viene mappato di nuovo."

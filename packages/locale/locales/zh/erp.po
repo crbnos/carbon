@@ -7887,8 +7887,17 @@ msgstr "清除值"
 msgid "Cleared {cleared} account mappings"
 msgstr "已清除 {cleared} 个账户映射"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "已清除此税码的必需税率。使用该税码的文档将等待，直到重新映射。"
+
 msgid "Cleared account mapping"
 msgstr "已清除账户映射"
+
+msgid "Cleared dimension value mapping"
+msgstr "已清除维度值映射"
+
+msgid "Cleared tax code mapping"
+msgstr "已清除税码映射"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "已清除一个必需账户的映射。过账到该账户的记录将等待，直到重新映射。"

@@ -7887,8 +7887,17 @@ msgstr "Wert löschen"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared} Kontenzuordnungen entfernt"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Ein erforderlicher Steuersatz dieses Steuerschlüssels wurde entfernt. Dokumente, die ihn verwenden, werden zurückgehalten, bis er wieder zugeordnet ist."
+
 msgid "Cleared account mapping"
 msgstr "Kontenzuordnung entfernt"
+
+msgid "Cleared dimension value mapping"
+msgstr "Zuordnung des Dimensionswerts entfernt"
+
+msgid "Cleared tax code mapping"
+msgstr "Zuordnung des Steuerschlüssels entfernt"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Zuordnung eines erforderlichen Kontos entfernt. Datensätze, die auf dieses Konto buchen, warten, bis es wieder zugeordnet ist."

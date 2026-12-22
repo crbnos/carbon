@@ -7887,8 +7887,17 @@ msgstr "Limpiar valor"
 msgid "Cleared {cleared} account mappings"
 msgstr "Se quitaron {cleared} asignaciones de cuentas"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Se eliminó una tasa obligatoria de este código fiscal. Los documentos que lo usan quedan en espera hasta que se vuelva a asignar."
+
 msgid "Cleared account mapping"
 msgstr "Se quitó la asignación de cuenta"
+
+msgid "Cleared dimension value mapping"
+msgstr "Se eliminó la asignación del valor de dimensión"
+
+msgid "Cleared tax code mapping"
+msgstr "Se eliminó la asignación del código fiscal"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Se quitó la asignación de una cuenta requerida. Los registros que se contabilizan en ella esperan hasta que se vuelva a asignar."

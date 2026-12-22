@@ -7887,8 +7887,17 @@ msgstr "Очистить значение"
 msgid "Cleared {cleared} account mappings"
 msgstr "Удалено сопоставлений счетов: {cleared}"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Удалена обязательная ставка этого налогового кода. Документы, которые его используют, ждут, пока код не будет сопоставлен снова."
+
 msgid "Cleared account mapping"
 msgstr "Сопоставление счета удалено"
+
+msgid "Cleared dimension value mapping"
+msgstr "Удалено сопоставление значения измерения"
+
+msgid "Cleared tax code mapping"
+msgstr "Удалено сопоставление налогового кода"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Удалено сопоставление обязательного счета. Записи, проводимые на этот счет, ждут, пока он не будет сопоставлен снова."

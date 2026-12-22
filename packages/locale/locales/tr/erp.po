@@ -7887,8 +7887,17 @@ msgstr "Değeri temizle"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared} muhasebe hesabı eşlemesi kaldırıldı"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Bu vergi kodunun gerekli oranı kaldırıldı. Bunu kullanan belgeler, yeniden eşlenene kadar beklemede kalır."
+
 msgid "Cleared account mapping"
 msgstr "Muhasebe hesabı eşlemesi kaldırıldı"
+
+msgid "Cleared dimension value mapping"
+msgstr "Boyut değeri eşlemesi kaldırıldı"
+
+msgid "Cleared tax code mapping"
+msgstr "Vergi kodu eşlemesi kaldırıldı"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Gerekli bir hesabın eşlemesi kaldırıldı. Bu hesaba kayıt yapan belgeler, hesap yeniden eşlenene kadar bekler."

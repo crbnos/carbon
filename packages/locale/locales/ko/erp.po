@@ -7887,8 +7887,17 @@ msgstr "값 지우기"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared}개 계정 매핑 해제됨"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "이 세금 코드의 필수 세율이 해제되었습니다. 이 코드를 사용하는 문서는 다시 매핑될 때까지 대기합니다."
+
 msgid "Cleared account mapping"
 msgstr "계정 매핑 해제됨"
+
+msgid "Cleared dimension value mapping"
+msgstr "차원 값 매핑이 해제되었습니다"
+
+msgid "Cleared tax code mapping"
+msgstr "세금 코드 매핑이 해제되었습니다"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "필수 계정의 매핑을 해제했습니다. 이 계정에 전기되는 레코드는 다시 매핑될 때까지 대기합니다."

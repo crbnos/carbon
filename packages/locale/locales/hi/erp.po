@@ -7887,8 +7887,17 @@ msgstr "मान साफ़ करें"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared} खाता मैपिंग हटाई गईं"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "इस कर कोड की आवश्यक दर हटा दी गई। इसका उपयोग करने वाले दस्तावेज़ तब तक रुके रहेंगे जब तक इसे फिर से मैप नहीं किया जाता।"
+
 msgid "Cleared account mapping"
 msgstr "खाता मैपिंग हटाई गई"
+
+msgid "Cleared dimension value mapping"
+msgstr "आयाम मान की मैपिंग हटा दी गई"
+
+msgid "Cleared tax code mapping"
+msgstr "कर कोड की मैपिंग हटा दी गई"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "एक आवश्यक खाते की मैपिंग हटाई गई। इस खाते में पोस्ट होने वाले रिकॉर्ड दोबारा मैप होने तक प्रतीक्षा करेंगे।"

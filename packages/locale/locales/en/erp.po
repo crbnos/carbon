@@ -7887,8 +7887,17 @@ msgstr "Clear value"
 msgid "Cleared {cleared} account mappings"
 msgstr "Cleared {cleared} account mappings"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+
 msgid "Cleared account mapping"
 msgstr "Cleared account mapping"
+
+msgid "Cleared dimension value mapping"
+msgstr "Cleared dimension value mapping"
+
+msgid "Cleared tax code mapping"
+msgstr "Cleared tax code mapping"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."

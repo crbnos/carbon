@@ -7887,8 +7887,17 @@ msgstr "Effacer la valeur"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared} mappages de comptes supprimés"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Taux requis de ce code fiscal supprimé. Les documents qui l'utilisent restent en attente jusqu'à son nouveau rattachement."
+
 msgid "Cleared account mapping"
 msgstr "Mappage de compte supprimé"
+
+msgid "Cleared dimension value mapping"
+msgstr "Rattachement de la valeur d'axe analytique supprimé"
+
+msgid "Cleared tax code mapping"
+msgstr "Rattachement du code fiscal supprimé"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Mappage d'un compte requis supprimé. Les enregistrements qui y sont comptabilisés attendent qu'il soit de nouveau mappé."

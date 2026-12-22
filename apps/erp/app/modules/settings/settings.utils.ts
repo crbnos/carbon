@@ -1047,3 +1047,93 @@ export function providerAccountRanker<
     return scored.map(({ entry }) => entry);
   };
 }
+
+/**
+ * What a row's save does to one mapped field: map the value chosen, clear the
+ * value the row loaded with, or nothing when the field is as it loaded. A
+ * field compared with the live mapping instead would clear one set since the
+ * row loaded.
+ */
+function mappedFieldChange(
+  loaded: string | undefined,
+  chosen: string | undefined
+): { map: string } | { clear: string } | null {
+  if ((chosen ?? "") === (loaded ?? "")) return null;
+  return chosen ? { map: chosen } : { clear: loaded! };
+}
+
+export function taxCodeRowChanges(row: {
+  taxCodeId: string;
+  salesExternalId?: string;
+  purchaseExternalId?: string;
+  salesLoadedExternalId?: string;
+  purchaseLoadedExternalId?: string;
+}): {
+  mappings: {
+    taxCodeId: string;
+    direction: "sales" | "purchase";
+    externalId: string;
+  }[];
+  clear: {
+    taxCodeId: string;
+    direction: "sales" | "purchase";
+    externalId: string;
+  }[];
+} {
+  const changes: ReturnType<typeof taxCodeRowChanges> = {
+    mappings: [],
+    clear: []
+  };
+  for (const [direction, loaded, chosen] of [
+    ["sales", row.salesLoadedExternalId, row.salesExternalId],
+    ["purchase", row.purchaseLoadedExternalId, row.purchaseExternalId]
+  ] as const) {
+    const change = mappedFieldChange(loaded, chosen);
+    if (!change) continue;
+    if ("map" in change) {
+      changes.mappings.push({
+        taxCodeId: row.taxCodeId,
+        direction,
+        externalId: change.map
+      });
+    } else {
+      changes.clear.push({
+        taxCodeId: row.taxCodeId,
+        direction,
+        externalId: change.clear
+      });
+    }
+  }
+  return changes;
+}
+
+export function dimensionValueRowChanges(row: {
+  dimensionId: string;
+  valueId: string;
+  externalId?: string;
+  externalName?: string;
+  loadedExternalId?: string;
+}): {
+  mappings: {
+    dimensionId: string;
+    valueId: string;
+    externalId: string;
+    externalName?: string;
+  }[];
+  clear: { dimensionId: string; valueId: string; externalId: string }[];
+} {
+  const { dimensionId, valueId, externalName } = row;
+  const change = mappedFieldChange(row.loadedExternalId, row.externalId);
+  if (!change) return { mappings: [], clear: [] };
+  return "map" in change
+    ? {
+        mappings: [
+          { dimensionId, valueId, externalId: change.map, externalName }
+        ],
+        clear: []
+      }
+    : {
+        mappings: [],
+        clear: [{ dimensionId, valueId, externalId: change.clear }]
+      };
+}

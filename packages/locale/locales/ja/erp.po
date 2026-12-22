@@ -7887,8 +7887,17 @@ msgstr "値をクリア"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared}個の勘定科目マッピングを解除しました"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "この税コードの必須税率の紐付けを解除しました。この税コードを使用するドキュメントは、再度紐付けされるまで送信が保留されます。"
+
 msgid "Cleared account mapping"
 msgstr "勘定科目マッピングを解除しました"
+
+msgid "Cleared dimension value mapping"
+msgstr "ディメンション値の紐付けを解除しました"
+
+msgid "Cleared tax code mapping"
+msgstr "税コードの紐付けを解除しました"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "必須の勘定科目のマッピングを解除しました。この勘定科目に記帳するレコードは、再度マッピングされるまで待機します。"

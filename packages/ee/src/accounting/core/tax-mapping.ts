@@ -122,6 +122,57 @@ export async function getTaxCodeMappings(
   }
 }
 
+/**
+ * Remove an integration's tax-code mappings for these codes and directions,
+ * each only while it still maps to the rate the caller read, so they read as
+ * unmapped: a document that uses one waits until it is mapped again.
+ * @returns `cleared`: the mappings removed. `changed`: those mapped to another
+ * rate since the read, left as they are.
+ */
+export async function clearTaxCodeMappings(
+  db: Db,
+  args: {
+    companyId: string;
+    integration: string;
+    mappings: {
+      taxCodeId: string;
+      direction: TaxDirection;
+      externalId: string;
+    }[];
+  }
+): Promise<{
+  data: {
+    cleared: { taxCodeId: string; direction: TaxDirection }[];
+    changed: { taxCodeId: string; direction: TaxDirection }[];
+  } | null;
+  error: string | null;
+}> {
+  try {
+    const { removed, changed } = await createMappingService(
+      db,
+      args.companyId
+    ).unlinkIfUnchanged(
+      TAX_CODE_MAPPING_ENTITY_TYPE,
+      args.mappings.map((m) => ({
+        entityId: buildTaxCodeMappingEntityId(m.taxCodeId, m.direction),
+        externalId: m.externalId
+      })),
+      args.integration
+    );
+    const parse = (entityIds: string[]) =>
+      entityIds.flatMap((entityId) => {
+        const parsed = parseTaxCodeMappingEntityId(entityId);
+        return parsed ? [parsed] : [];
+      });
+    return {
+      data: { cleared: parse(removed), changed: parse(changed) },
+      error: null
+    };
+  } catch (err) {
+    return { data: null, error: toErrorMessage(err) };
+  }
+}
+
 /** `<taxCodeId>:<direction>` → mapping, for the syncers' lookups. */
 export function buildTaxCodeMappingLookup(
   mappings: ReadonlyArray<TaxCodeMapping>

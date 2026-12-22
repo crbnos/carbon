@@ -7887,8 +7887,17 @@ msgstr "Wyczyść wartość"
 msgid "Cleared {cleared} account mappings"
 msgstr "Usunięto {cleared} mapowań kont"
 
+msgid "Cleared a required rate of this tax code. Documents that use it wait until it is mapped again."
+msgstr "Usunięto wymaganą stawkę tego kodu podatkowego. Dokumenty, które go używają, czekają na ponowne powiązanie."
+
 msgid "Cleared account mapping"
 msgstr "Usunięto mapowanie konta"
+
+msgid "Cleared dimension value mapping"
+msgstr "Usunięto powiązanie wartości wymiaru"
+
+msgid "Cleared tax code mapping"
+msgstr "Usunięto powiązanie kodu podatkowego"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
 msgstr "Usunięto mapowanie wymaganego konta. Rekordy księgowane na to konto czekają, aż zostanie ponownie zmapowane."
