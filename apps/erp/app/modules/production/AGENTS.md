@@ -33,6 +33,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
 - Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory` (`production.server.ts`).
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
+- Rework from stock: `createReworkJob`; release `issueJobReworkUnits` (inventory); receipt `util.receive_job_output`.
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - A job's method page: the method editor with `jobMethodPanels` and `JobLiveProvider` (`ui/Jobs/JobMethodPanels.tsx`): live state, events, chat, step records.
@@ -42,7 +43,8 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 
 ## Domain terms
 
-- Job — Draft → Planned → Ready → In Progress → Paused → Completed → Closed, plus Cancelled (`jobStatus`). Ready is shown as "Released". Completed, Closed and Cancelled are locked (`isJobLocked`). Overdue and Due Today are deprecated values of the enum.
+- Job — Draft → Planned → Ready → In Progress → Paused → Completed → Closed, plus Cancelled (`jobStatus`). Ready is shown as "Released". Completed, Closed and Cancelled are locked (`isJobLocked`). Overdue and Due Today are deprecated.
+- Rework job — `reworkFromStock`, fixed at create: units are `jobReworkUnit` rows, not materials. Not supply.
 - Planned, not Draft, is supply. MRP counts a Planned job. The scheduler places only Ready, In Progress and Paused jobs (`activeJobStatuses`).
 - Operation batch — several job operations in one run on a batchable process (`jobOperationBatchStatus`; Active is shown as "Released"). Each member stays its own job's operation, and time is split by `operationQuantity`. It is not a batch (lot) number.
 - Floor rule — a batched operation is on the floor when its batch is released, whatever its job's status; an unbatched one follows its job (`floorRule`).
@@ -74,12 +76,6 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - `@carbon/planning` — `runLocationSchedule` and `runMrp` run in process.
 - MES — `apps/mes` records time and quantities on the same tables.
 - `@carbon/ee` — machine time from OEE devices (`postEndedMachineEvents`).
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
 
 ## Design records
 

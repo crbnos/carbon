@@ -41,6 +41,7 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 - Inspection plan — the screens' name for an `inspectionDocument`: a drawing or model with characteristics (`inspectionFeature`). Only a Draft version is edited; lots read the plan live.
 - Inspection lot — one `inspection` row. Its source is a Receipt, a Job Operation or Manual (`inspectionSourceDocuments`). Passed, Failed, Partial and Cancelled are final.
 - Job Operation lot — the ERP records its verdict only. The MES decides what happens to the parts (complete, scrap, rework).
+- NCR Rework hold — closing an NCR leaves On Hold a unit that an open rework job holds; the job's receipt frees it.
 - Goods-in hold — a receipt lot holds its stock in its storage unit until the lot is decided. See `apps/erp/app/modules/quality/docs/inspection-system.md`.
 - Partial — part of a receipt lot is accepted. The rest stays held until the lot's NCR closes.
 - Sampling — resolved per characteristic: its own rule, else the plan's default rule, else inspect all.

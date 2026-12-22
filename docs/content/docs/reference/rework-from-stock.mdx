@@ -1,0 +1,101 @@
+---
+title: Rework jobs
+description: Rework units already in stock on a job. The same serial or lot comes back at its old cost plus the rework, and the job is never new supply.
+---
+
+A <Term>rework job</Term> fixes units you already have: finished goods in stock, a serial a quality issue holds, or a unit a customer sent back. The units go into the job when you release it and come back to stock when the job receives them. A serial keeps its serial number and a lot keeps its lot number.
+
+A rework job is a normal [job](/docs/reference/jobs) with one difference: its units are not on the bill of materials. Planning does not count the job as supply, and the units make no demand.
+
+<Screenshot label="A released rework job's details page with the Rework badge beside the job ID and the Units to rework card listing two serials with their issued quantities" caption="The job page lists the units the job holds." />
+
+## Where a rework job comes from
+
+Every start opens the **New Job** page on its **Rework** tab, with the item, location and units filled in.
+
+| Start | Where | What it fills in |
+|---|---|---|
+| The New Job page | **Production → Jobs → New**, the **Rework** tab | Nothing. Pick the item and its units |
+| A serial or lot | **Rework this unit** in the [traceability](/docs/reference/traceability) sidebar, for a unit that is Available or On Hold | That unit, at its location and storage unit |
+| A quality issue | **Create Rework Job** on a line of the issue's **Rework** card. The card lists the lines dispositioned Rework | The line's unit and quantity |
+| A customer return | **Create Rework Job** in a received [RMA](/docs/reference/rmas) line's menu, while the unit has not shipped again | The returned unit |
+
+The job's rework choice is fixed when you create it. To change it, cancel the job and make a new one.
+
+## The Rework tab
+
+<FieldTable>
+  <Field name="Item" required>The item every unit must be. A rework job reworks one item.</Field>
+  <Field name="Location" required>Where the units are. The unit picker lists this location's stock only.</Field>
+  <Field name="Correction">One of the item's [method corrections](/docs/reference/methods). Its operations, steps and materials become the job's routing. Leave it empty to plan the routing yourself.</Field>
+  <Field name="Units to rework" required>One row per unit: a serial, a quantity of a lot, or a quantity of an untracked item at a storage unit. Only stock that is Available or On Hold is listed.</Field>
+  <Field name="Quantity">Read-only: the total of the units. Editing the units later changes it too.</Field>
+  <Field name="Deadline Type, Due Date">The same as on any job.</Field>
+</FieldTable>
+
+<Callout type="warn" title="Without a correction, add the operations before you release">
+A job is released only with operations. A rework job made without a correction starts with none, so add them on the job's method page first.
+</Callout>
+
+Extra parts the rework needs are normal job materials, and planning sees them as demand. A material of the job's own item is refused: the units come through the Rework tab, never the bill of materials. **Get Method** is not available on a rework job, because it would copy the method that builds the item from parts.
+
+## What happens to the units
+
+| Job event | The units | Inventory and cost |
+|---|---|---|
+| Created (Draft or Planned) | Listed on the job. **Edit units** changes them. | No change. The units stay on hand. |
+| Released | Issued. A serial or lot becomes Consumed. Part of a lot is split off first, and the rest stays in stock. | Each unit leaves inventory into the job's <Term>WIP</Term> at its current cost. |
+| Scrapped during rework | Scrapped with **Scrap** on its row. A serial or lot is scrapped whole. | The unit's issued cost leaves WIP. The rework already spent on it stays for the units received. |
+| Received | Back in stock and Available, with the same serial or lot number. An untracked quantity returns to its storage unit. | See [Cost at receipt](#cost-at-receipt). |
+
+Release refuses a unit that is no longer in stock, and the job stays Planned. On the shop floor, the [MES](/docs/reference/mes) lists the job's serials as its units, so operators record each step against the real serial.
+
+The unit's [traceability](/docs/reference/traceability) history shows a **Rework** activity at release and a **Rework Receipt** activity at receipt.
+
+## Cost at receipt
+
+| Costing method | The received units | WIP after receipt |
+|---|---|---|
+| Average | Their issued cost plus all the rework cost. The item's average cost moves. | 0 |
+| FIFO, LIFO | The same total. A serial gets its own cost layer, so its new cost stays with it. | 0 |
+| Standard | The item's standard cost. | The rework cost. [Closing the job](/docs/reference/jobs) writes it to <Term>production variance</Term>. |
+
+When a unit is scrapped, the units received carry all the rework cost.
+
+<Callout type="note" title="A lot's new cost is not tied to the lot">
+A reworked serial keeps its cost on its own cost layer. A reworked lot comes back as one cost layer that does not name the lot, so the lot's new cost is an ordinary FIFO or LIFO layer of the item.
+</Callout>
+
+## Units on hold for a quality issue
+
+A unit an [issue](/docs/reference/issues) holds can go on a rework job made from that issue's line. A unit on hold for any other reason is refused at release.
+
+Closing the issue does not release the unit while its rework job is open. The unit stays On Hold until the rework job receives it, so a half-fixed unit cannot ship.
+
+## Related
+
+<Cards>
+  <Card title="Jobs" href="/docs/reference/jobs">Statuses, release and close for every job.</Card>
+  <Card title="Methods" href="/docs/reference/methods">Method corrections, the routings a rework job can copy.</Card>
+  <Card title="Issues" href="/docs/reference/issues">Dispositions and the holds they place on units.</Card>
+</Cards>
+
+<AgentContext>
+A rework job is a `job` row with `reworkFromStock = true`; its units are `jobReworkUnit` rows (trackedEntityId or storageUnitId, quantity, quantityIssued, quantityReceived, quantityScrapped, and an optional nonConformanceItemId or salesReturnOrderLineId). Operations: `createReworkJob`, `setJobReworkUnits`, `scrapReworkUnit` (`production.server.ts`). Release issues units in `issueJobReworkUnits`; receipt is the rework branch of `receive_job_output`. Rework jobs are left out of `openProductionOrders` and `get_inventory_quantities`.
+
+Messages and their causes:
+
+- "A job's rework choice cannot change": `reworkFromStock` is fixed at creation.
+- "Rework units change only while the job is Draft or Planned": the job is released. Units are fixed after release; scrap a failed unit instead.
+- "Only a rework job takes rework units": the job was made as a normal job.
+- "A rework unit must be the job's item" / "A rework unit's serial or lot must be the job's item": a unit of another item was picked.
+- "This serial is already on an open rework job": another open rework job (any status before Completed, Cancelled or Closed) lists the serial. The picker can still show it; remove it from the other job first.
+- "Storage unit … is not at the location of job …": the storage unit is at another location.
+- "The correction is not on this item's method": the chosen correction belongs to another item.
+- "… is not in stock" / "… is … and cannot be reworked" at release: the unit was shipped, consumed or scrapped since the job was made, or another issue holds it. The job stays Planned.
+- "A rework job has no make method to get": Get Method on a rework job.
+- "A rework unit is scrapped only while its job is in progress": scrap is for Ready, In Progress and Paused jobs.
+- "A serial or lot is scrapped whole" / "The job holds only N of this unit": scrap quantity is wrong.
+- "Release the rework job first: its units are not issued" / "The rework job has only N units to complete": completion before release, or more than the units held.
+- The release dialog shows "Missing Operations": a rework job made without a correction has no operations. Add them on the job's method page.
+</AgentContext>
